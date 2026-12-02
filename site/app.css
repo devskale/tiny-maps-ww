@@ -212,7 +212,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-row { display: block; margin: 8px 0 0; font: 500 16px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--fg); overflow-wrap: anywhere; }
 .card-link { color: #9FD4FF; text-decoration: none; }
 .card-link:hover { text-decoration: underline; }
-.card-route { display: block; width: 100%; margin-top: 12px; padding: 9px 12px; border: 0; background: var(--route); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.card-route { display: block; width: 100%; margin-top: 12px; padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; text-box: trim-both cap alphabetic; }
 .card-route:hover { background: #B566F5; }
 
 /* the trip to the waypoint, top centre */
@@ -367,7 +367,11 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
   /* full width at the bottom of the sheet; above the home bar, not on top of it (the bar's space is the padding) */
-  .card-route { position: sticky; bottom: 0; margin: 12px -14px 0; width: calc(100% + 28px); padding: 12px 12px max(12px, env(safe-area-inset-bottom, 0px)); font-size: 16px; }
+  /* a normal-height button inside the sheet; the home bar gets the sheet's own colour below it (the border), so the
+     label sits in the middle of the purple and not above a padding for the home bar */
+  .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
+    border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box;
+    box-shadow: 0 -10px 0 rgb(9 15 26); }
   .trip { z-index: 4; max-height: 60%; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .trip { width: auto; }
   .trip-row { flex-wrap: wrap; gap: 8px 10px; padding: 2px 12px 10px; }
