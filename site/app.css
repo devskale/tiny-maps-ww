@@ -46,7 +46,10 @@ html[data-city="welt"], html[data-city="welt"] body { background: #110B2B; }
 #map { position: absolute; inset: 0; background: linear-gradient(#8DBBE8, #C6CFDA 42%, var(--land) 42%); }
 /* loading screen until the live map has drawn, the way games do it: the picture full and bright,
    the logo large in the lower left, a tip along the bottom, a small spinner in the lower right */
-.poster { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: #05080D; transition: opacity .6s; }
+.poster { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: #2E91B0; transition: opacity .6s; }
+/* iOS colours the status bar of a home-screen app from what is at the top of the page while it starts, and that is
+   this loading screen: sea blue on Austria and the cities, the night sky on the world (was near black) */
+html[data-city="welt"] .poster { background: #110B2B; }
 .poster.gone { opacity: 0; pointer-events: none; }
 .intro { position: absolute; inset: 0; z-index: 1; }
 .intro p { margin: 0; }
