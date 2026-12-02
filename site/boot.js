@@ -11,10 +11,11 @@ const EN = (() => { const q = new URLSearchParams(location.search).get("lang"); 
 const TIP = Math.floor(Math.random() * TIPS.length);
 { const t = document.getElementById("introTip"); const list = EN ? TIPS_EN : TIPS; if (t) t.textContent = (EN ? "Tip: " : "Tipp: ") + list[TIP];
   if (EN) { document.documentElement.lang = "en"; const sub = document.querySelector(".intro-sub"); if (sub && sub.textContent === "Karte") sub.textContent = "Map";
-    const c = document.querySelector(".intro-city"); if (c) c.dataset.de = c.textContent; if (c && c.textContent === "Wien") c.textContent = "Vienna"; if (c && c.textContent === "Österreich") c.textContent = "Austria"; } }
-// iOS home-screen apps: the status bar is drawn by the system ("default" style, theme colour sea blue). The
-// see-through style would let the map run under it, but iOS then sizes the app short by the status bar and leaves
-// a band at the bottom (WebKit bugs 313800, 301994), so it is not used.
+    const c = document.querySelector(".intro-city"); if (c) c.dataset.de = c.textContent; if (c && c.textContent === "Wien") c.textContent = "Vienna"; if (c && c.textContent === "Österreich") c.textContent = "Austria"; if (c && c.textContent === "Welt") c.textContent = "World"; } }
+// iOS home-screen apps: the status bar is drawn by the system ("default" style). Its colour follows the top of the
+// page while the app starts, the loading screen (app.css .poster: sea blue, night sky on the world). The see-through
+// style would let the map run under it, but iOS then sizes the app short by the status bar and leaves a band at the
+// bottom (WebKit bugs 313800, 301994), so it is not used.
 // after the keyboard closes iOS can leave the whole page scrolled up: put it back
 const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };
 addEventListener("focusout", () => setTimeout(unshift, 60));
@@ -22,7 +23,7 @@ window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60))
 window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
 // Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-const V = "20261202204656";
+const V = "20261202205202";
 const DV = "60e45d5da9df";
 // any other language: the same tip and the city name once its small language file is here
 if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
