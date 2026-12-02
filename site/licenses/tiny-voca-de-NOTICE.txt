@@ -1,0 +1,30 @@
+tiny-voca-de
+Copyright 2026 marselnenaj
+
+This product is a German version of tiny-voca by Muhammed Nazeem (n4ze3m),
+https://github.com/n4ze3m/tiny-voca, licensed under the Apache License 2.0.
+The architecture, the training code and the recipe come from tiny-voca.
+
+Files of tiny-voca changed for tiny-voca-de carry a "Changed for tiny-voca-de"
+line at the top: src/tiny_voca/align.py, config.py, export.py, infer.py,
+text.py and tests/test_infer.py. The English browser demo (web/) and its test
+were removed. New files: the German front end (src/tiny_voca/text_de.py,
+src/tiny_voca/de_symbols.json, tools/espeak-de.mjs), tools/, voice-design/,
+configs/de/, scripts/check_onnx_de.py, scripts/compare_de.py,
+scripts/speed_onnx.py, tests/test_german.py and docs/data-de.md.
+
+docs/tiny-voca-README.md, docs/model.md, docs/annotations-v3.md,
+docs/model-card/ and docs/dataset-card/ are tiny-voca's documentation of the
+English model and its dataset (that dataset is CC BY 4.0; it was not used for
+tiny-voca-de).
+
+The weights of tiny-voca-de were trained from random initialisation on:
+- Thorsten-Voice TV-2022.10-Neutral, Thorsten Mueller (CC0-1.0)
+- HUI-Audio-Corpus-German, speaker Hokuspokus (CC0)
+- speech generated with Qwen3-TTS 1.7B VoiceDesign and Base (Apache-2.0),
+  including the reference clips in voice-design/references/
+Details: docs/data-de.md.
+
+eSpeak NG (GPL-3.0-or-later) produces the phonemes at run time. It is not
+part of this repository or the weights; it is installed separately through
+the espeakng-loader Python package or the espeak-ng npm package.

@@ -1,0 +1,130 @@
+// German is written in the code and English comes from this file; the other 48 languages (the ones Omarchy speaks)
+// come from /i18n/<code>.json, fetched once at start. The language follows ?lang= in the address, else the
+// browser. Nothing is stored.
+export const LANGS = [["de", "Deutsch"], ["en", "English"], ["ar", "العربية"], ["bn", "বাংলা"], ["bg", "Български"], ["ca", "Català"],
+  ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["hr", "Hrvatski"], ["cs", "Čeština"], ["da", "Dansk"], ["nl", "Nederlands"], ["et", "Eesti"],
+  ["fil", "Filipino"], ["fi", "Suomi"], ["fr", "Français"], ["el", "Ελληνικά"], ["he", "עברית"], ["hi", "हिन्दी"], ["hu", "Magyar"],
+  ["is", "Íslenska"], ["id", "Bahasa Indonesia"], ["ga", "Gaeilge"], ["it", "Italiano"], ["ja", "日本語"], ["ko", "한국어"], ["lv", "Latviešu"],
+  ["lt", "Lietuvių"], ["ms", "Bahasa Melayu"], ["no", "Norsk"], ["fa", "فارسی"], ["pl", "Polski"], ["pt-BR", "Português (Brasil)"],
+  ["pt", "Português (Portugal)"], ["ro", "Română"], ["ru", "Русский"], ["sr", "Српски"], ["si", "සිංහල"], ["sk", "Slovenčina"],
+  ["sl", "Slovenščina"], ["es-MX", "Español"], ["sw", "Kiswahili"], ["sv", "Svenska"], ["ta", "தமிழ்"], ["th", "ไทย"], ["tr", "Türkçe"],
+  ["uk", "Українська"], ["ur", "اردو"], ["uz", "Oʻzbekcha"], ["vi", "Tiếng Việt"]];
+const CODES = new Map(LANGS.map(([c]) => [c.toLowerCase(), c]));
+// a browser language to one of ours: exact first, then by its first part (de-AT -> de, es-AR -> es-MX, nb -> no)
+function match(tag) {
+  const t = String(tag || "").toLowerCase().replace("_", "-");
+  if (CODES.has(t)) return CODES.get(t);
+  if (/^zh-(tw|hk|mo|hant)/.test(t)) return "zh-TW";
+  const base = t.split("-")[0];
+  const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
+  return alias[base] || CODES.get(base) || null;
+}
+export const LANG = (() => {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (q && match(q)) return match(q);
+  for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) { const m = match(l); if (m) return m; }
+  return "en";
+})();
+export const LOCALE = LANG === "de" ? "de-AT" : LANG === "en" ? "en-GB" : LANG;
+export const RTL = ["ar", "he", "fa", "ur"].includes(LANG);
+export const HAS_VOICE = LANG === "de" || LANG === "en";
+// the name field of the map tiles for this language (OpenMapTiles name:xx), with Latin and local names after it
+export const NAME_KEYS = { "zh-CN": ["name:zh", "name:zh-Hans"], "zh-TW": ["name:zh-Hant", "name:zh"], "pt-BR": ["name:pt"], "es-MX": ["name:es"], no: ["name:no", "name:nb"] }[LANG]
+  || [`name:${LANG}`];
+const V = new URL(import.meta.url).searchParams.get("v") || "";
+const T = LANG === "de" || LANG === "en" ? null : await fetch(`/i18n/${LANG}.json?v=${V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+const EN = {
+  "suche...": "searching...", "Suche Adresse...": "Searching for the address...", "Nichts gefunden.": "Nothing found.", "Enter: Adresse suchen": "Enter: search addresses",
+  // HUD, planner, card, navigation (page markup)
+  "3D-Häuser": "3D buildings", "Ab": "From", "An": "By", "Ansagen ein oder aus": "Voice on or off", "Auf der Karte wählen": "Pick on the map",
+  "Auto": "Car", "Beenden": "End", "Datenschutz": "Privacy", "Datum und Uhrzeit": "Date and time", "Die Karte braucht JavaScript.": "The map needs JavaScript.",
+  "GPS schwach": "Weak GPS", "Impressum": "Legal notice", "Jetzt": "Now", "Kamera": "Camera", "Karte verbessern": "Improve the map",
+  "Kreisen": "Orbit", "Legende": "Legend", "Link zu dieser Ansicht kopieren": "Copy a link to this view", "Los": "Go", "Mein Standort": "My location",
+  "Mein Standort als Start": "My location as start", "Meinen Standort verwenden": "Use my location", "Nach Norden drehen": "Turn to north",
+  "Näher": "Closer", "Ort": "Place", "Quellen": "Sources", "Rad": "Bike", "Route hierher": "Route here", "Route planen": "Plan a route",
+  "Route schließen": "Close route", "Schließen": "Close", "Start": "Start", "Start auf der Karte wählen": "Pick the start on the map", "Start hier": "Start here",
+  "Start: Ort, Adresse oder Mein Standort": "Start: place, address or my location", "Suche": "Search", "Verkehrsmittel": "Mode",
+  "Weiter weg": "Farther", "Woher?": "From where?", "Zeit": "Time", "Ziel": "Destination", "Ziel hier": "Destination here",
+  "Ziel: Ort oder Adresse": "Destination: place or address", "Zu Fuß": "Walk", "Zu mir": "To me", "Zurück zu mir": "Back to me", "Öffis": "Transit",
+  // credits
+  "Alle Orte als Liste": "All places as a list", "Kartendaten": "Map data", "OpenStreetMap-Mitwirkende": "OpenStreetMap contributors",
+  "Innere Stadt in Pixeln (Probe)": "Innere Stadt in pixels (test)", "Auto-, Rad- und Fußrouten": "Car, bike and walking routes",
+  "Abfahrten und Öffi-Routen": "Departures and transit routes", "Bezirke": "Districts", "Stadtteile aus OpenStreetMap.": "Districts from OpenStreetMap.",
+  "Idee und Farben nach": "Idea and colours after", "Karte": "Map",
+  // legend
+  "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
+  "Wahrzeichen und Öffis": "Landmarks and transit", "Essen": "Food", "Ausgehen und Kultur": "Going out and culture", "Einkaufen": "Shopping",
+  "Unterwegs": "Out and about", "Freizeit": "Leisure",
+  // messages and states
+  "Dein Browser kann die Karte nicht zeichnen (WebGL fehlt).": "Your browser cannot draw the map (no WebGL).",
+  "Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.":
+    "Map of {city}. Drag to move, scroll to zoom, right mouse button to turn and tilt. A click sets a waypoint.",
+  "Punkt auf der Karte": "Point on the map", "kein Weg": "no route", "keine Route gefunden": "no route found", ", letztes Stück schieben": ", push the bike for the last bit",
+  "Routenplaner schließen": "Close route planner", "Ziel löschen": "Clear destination", "Österreich": "Austria",
+  "Jetzt offen": "Open now", "Jetzt geschlossen": "Closed now", "Küche: ": "Cuisine: ",
+  "Straßenbahn": "Tram", "Zug": "Train", "Andere": "Other", "Bus": "Bus", "Fußweg": "Walk",
+  "Gerade keine Abfahrten.": "No departures right now.", "Abfahrten gerade nicht abrufbar, gleich nochmal probieren.": "Departures are not available right now, try again in a moment.",
+  "keine Öffi-Verbindung": "no transit connection", "{a} bis {b}": "{a} to {b}", "Spätere Verbindungen": "Later connections", "zu Fuß": "walk",
+  "Öffnen": "Open", "Dorthin": "Go there",
+  "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "You are not in {city} right now. On maps.nenaj.at you can see yourself anywhere in Austria.",
+  "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "You are not in {city} right now. The arrow stays where it is.",
+  "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.":
+    "Location is blocked. On an iPhone: Settings, then Chrome or Safari, then Location to “While Using”, and reload the page.",
+  "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Location not allowed. Allow it in your browser's site settings.",
+  "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Location not available right now. Try again outdoors.",
+  "{city} mit allen Details öffnen": "Open {city} with full detail", "Tipp auf die Karte, wo du losgehst.": "Tap the map where you start.",
+  "Suche gerade nicht erreichbar.": "Search is not available right now.", "Für die Navigation brauche ich deinen echten Standort.": "Navigation needs your real location.",
+  "Keine Route für die Navigation gefunden.": "No route found for navigation.", "Ziel erreicht.": "You have arrived.", "Stimme lädt": "Voice loading",
+  "Ankunft {t}": "arrival {t}", "danach {m}": "then {m}", "in": "onto",
+  "Gesucht": "Wanted", "Fahndung abgeschüttelt": "Lost them", "Fahndungslevel: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
+  "Fahndungslevel {n} von 6": "Wanted level {n} of 6", "Fahndungslevel {n}": "Wanted level {n}",
+  "Sprachansagen gibt es derzeit nur auf Deutsch.": "Voice guidance is only available in German for now.",
+  "Länder als Insel": "Countries as an island", "Land suchen": "Find a country", "Nachbarn dazu": "Add neighbours", "Ganze Welt": "Whole world", "Entfernen": "Remove",
+  "Gerade ist sehr viel los. Bitte gleich nochmal probieren.": "It is very busy right now. Please try again in a moment.",
+};
+// category names by key, and the Bundesländer
+const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", bahnhof: "S-Bahn, stations", tram: "Trams", restaurant: "Restaurants",
+  wirtshaus: "Taverns", kaffeehaus: "Coffee houses", heuriger: "Wine taverns", wuerstel: "Sausage stands", kebab: "Kebab", pizza: "Pizza",
+  fastfood: "Fast food", eis: "Ice cream", baeckerei: "Bakeries", vegan: "Vegan", vegetarisch: "Vegetarian", koscher: "Kosher", halal: "Halal",
+  bar: "Bars and pubs", club: "Clubs", theater: "Theatre and opera", kino: "Cinemas", museum: "Museums", bibliothek: "Libraries", kirche: "Places of worship",
+  markt: "Markets", supermarkt: "Supermarkets", trafik: "Tobacconists (Trafik)", buch: "Bookshops", mode: "Fashion", friseur: "Hairdressers", tattoo: "Tattoo",
+  hotel: "Hotels", trinkbrunnen: "Drinking fountains", wc: "Toilets", bankomat: "ATMs", apotheke: "Pharmacies", post: "Post offices", citybike: "Bike rental",
+  laden: "EV charging", tanke: "Petrol stations", werkstatt: "Car repair", waschanlage: "Car washes", spital: "Hospitals", polizei: "Police", uni: "Universities", bad: "Pools", spielplatz: "Playgrounds",
+  hundezone: "Dog zones", fitness: "Fitness", stadion: "Stadiums" };
+const PLACES = { Wien: "Vienna", "Österreich": "Austria", Welt: "World", "Niederösterreich": "Lower Austria", "Oberösterreich": "Upper Austria", Steiermark: "Styria",
+  Tirol: "Tyrol", "Kärnten": "Carinthia" };
+
+const fill = (out, vars) => { if (vars) for (const k in vars) out = out.split(`{${k}}`).join(vars[k]); return out; };
+// a German text of the page in this language (English when a translation is missing)
+export function t(s, vars) {
+  return fill(LANG === "de" ? s : T?.ui?.[s] ?? EN[s] ?? s, vars);
+}
+export const catLabel = (key, label) => (LANG === "de" ? label : T?.cats?.[key] ?? CATS[key] ?? label);
+export const placeName = (name) => (LANG === "de" ? name : T?.places?.[name] ?? PLACES[name] ?? name);
+// navigation phrases, written in English in the code ("Turn {dir}")
+export const nav = (s, vars) => fill(T?.nav?.[s] ?? s, vars);
+export const continent = (de, en) => (LANG === "de" ? de : T?.continents?.[de] ?? en);
+export const tipText = (de, en) => (LANG === "de" ? de : T?.tips?.[de] ?? en);
+
+// the page's own text: every text node and label whose words are in the table
+export function translatePage(root = document.body) {
+  if (LANG === "de") return;
+  const has = (k) => (T?.ui?.[k] ?? EN[k]) != null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const todo = [];
+  while (walker.nextNode()) todo.push(walker.currentNode);
+  for (const n of todo) {
+    const m = n.data.match(/^(\s*[.,]?\s*)([\s\S]*?)(\s*[.,]?\s*)$/);
+    if (!m || !m[2]) continue;
+    const key = m[2].replace(/\s+/g, " ");
+    if (has(key)) n.data = m[1] + t(key) + m[3];
+    else if (placeName(key) !== key) n.data = m[1] + placeName(key) + m[3];
+  }
+  for (const el of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
+    for (const a of ["aria-label", "title", "placeholder"]) {
+      const v = el.getAttribute(a);
+      if (v && has(v)) el.setAttribute(a, t(v));
+    }
+  }
+}

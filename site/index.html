@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="de-AT" data-city="wien">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wien, Karte</title>
+<meta name="description" content="Ganz Wien als Karte im Videospiel-Look: 20.000 Blips von Kaffeehäusern über Heurige bis zu Würstelständen, 3D-Häuser, eine Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
+<meta name="theme-color" content="#2E91B0">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2E91B0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2E91B0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wien">
+<link rel="canonical" href="https://vienna.nenaj.at/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wien, Karte">
+<meta property="og:description" content="Ganz Wien als Karte im Videospiel-Look: 22.000 Blips vom Würstelstand bis zum Heurigen, 3D-Häuser, Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
+<meta property="og:url" content="https://vienna.nenaj.at/">
+<meta property="og:image" content="https://vienna.nenaj.at/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Wien als 3D-Karte mit Blips, Route und Bezirksname">
+<meta property="og:site_name" content="Wien, Karte">
+<meta property="og:locale" content="de_AT">
+<meta name="twitter:title" content="Wien, Karte">
+<meta name="twitter:image" content="https://vienna.nenaj.at/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css?v=20261202180049">
+</head>
+<body>
+<div id="app">
+  <div id="map" role="application" aria-label="Karte von Wien"></div>
+  <div class="poster" id="poster">
+    <div class="intro" aria-hidden="true">
+      <div class="intro-logo"><p class="intro-city">Wien</p><p class="intro-sub">Karte</p></div>
+      <p class="intro-tip" id="introTip">Tipp: Ein Rechtsklick oder langes Drücken auf die Karte setzt Start oder Ziel.</p>
+      <div class="intro-spin"><span></span></div>
+    </div>
+  </div>
+  <div class="tip" id="tip" hidden></div>
+
+  <nav class="legend" id="legend" aria-label="Legende">
+    <button class="legend-head" id="legendToggle" type="button" aria-expanded="true" aria-controls="legendList">
+      <span class="legend-title">Wien</span>
+      <span class="legend-total" id="legendTotal"></span>
+      <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <ul class="legend-list" id="legendList"></ul>
+  </nav>
+
+  <div class="top-tint" aria-hidden="true"></div>
+  <div class="lights" aria-hidden="true"></div>
+  <div class="wanted" id="wanted" hidden></div>
+  <p class="cheat" id="cheat" hidden></p>
+  <div class="controls" role="group" aria-label="Kamera">
+    <button id="mode" type="button" aria-pressed="true" title="3D-Häuser">3D</button>
+    <button id="orbit" type="button" aria-pressed="false" aria-label="Kreisen" title="Kreisen">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-2.1-4.65" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.4 5.6h3.4V2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button id="plan" type="button" aria-label="Route planen" title="Route planen">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="5" r="2.4" fill="currentColor"/><path d="M7 14h4.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="share" type="button" aria-label="Link zu dieser Ansicht kopieren" title="Link zu dieser Ansicht kopieren">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="locate" type="button" aria-label="Meinen Standort verwenden" title="Meinen Standort verwenden">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button id="home" type="button" aria-label="Zu mir" title="Zu mir">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 15.5 17 10 13.8 4.5 17z" fill="currentColor"/></svg>
+    </button>
+    <button id="zin" class="gap" type="button" aria-label="Näher" title="Näher">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+    </button>
+    <button id="zout" type="button" aria-label="Weiter weg" title="Weiter weg">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+    </button>
+    <button id="north" class="gap" type="button" aria-label="Nach Norden drehen" title="Nach Norden drehen">
+      <svg id="needle" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 13.5 10h-7z" fill="#C8102E"/><path d="M10 18 6.5 10h7z" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div class="radar" aria-hidden="true">
+    <div id="radarMap"></div>
+    <svg class="radar-me" id="radarMe" viewBox="0 0 48 48"><path d="M24 24 L12.5 3.5 A22 22 0 0 1 35.5 3.5 Z" fill="#FF3F9B" opacity=".45"/><circle cx="24" cy="24" r="9" fill="#FF3F9B" stroke="#fff" stroke-width="4"/></svg>
+    <span class="radar-wp" id="radarWp" hidden></span>
+    <span class="radar-n" id="radarN">N</span>
+  </div>
+
+  <section class="card" id="card" hidden aria-label="Ort">
+    <header class="card-head">
+      <img id="cardIcon" alt="">
+      <div class="card-title"><h2 id="cardName"></h2><p id="cardKind"></p></div>
+      <button id="cardClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    </header>
+    <div class="card-lines" id="cardLines" hidden></div>
+    <p class="card-status" id="cardStatus" hidden></p>
+    <div class="card-deps" id="cardDeps" hidden></div>
+    <div class="card-hours" id="cardHours" hidden></div>
+    <p class="card-row" id="cardCuisine" hidden></p>
+    <p class="card-row" id="cardAddr" hidden></p>
+    <a class="card-row card-link" id="cardWeb" hidden target="_blank" rel="noopener"></a>
+    <a class="card-row card-link" id="cardPhone" hidden></a>
+    <button class="card-route" id="cardRoute" type="button">Route hierher</button>
+  </section>
+
+  <div class="trip" id="trip" hidden>
+    <div class="ends">
+      <div class="end"><span class="end-dot is-start" aria-hidden="true"></span>
+        <input id="startInput" type="search" placeholder="Start: Ort, Adresse oder Mein Standort" autocomplete="off" enterkeyhint="search" aria-label="Start" aria-controls="suggest">
+        <button id="startPick" class="end-btn" type="button" aria-label="Start auf der Karte wählen" title="Start auf der Karte wählen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s6-5.4 6-10a6 6 0 0 0-12 0c0 4.6 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg></button>
+        <button id="startHere" class="end-btn" type="button" aria-label="Mein Standort als Start" title="Mein Standort als Start"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
+      <div class="end"><span class="end-dot is-goal" aria-hidden="true"></span>
+        <input id="goalInput" type="search" placeholder="Ziel: Ort oder Adresse" autocomplete="off" enterkeyhint="search" aria-label="Ziel" aria-controls="suggest">
+        <button id="tripClear" class="end-btn" type="button" aria-label="Route schließen" title="Route schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+      </div>
+      <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+    </div>
+    <div class="trip-row">
+      <span class="trip-modes" id="tripModes" role="group" aria-label="Verkehrsmittel">
+        <button type="button" data-mode="auto" aria-pressed="true">Auto</button><button type="button" data-mode="rad" aria-pressed="false">Rad</button><button type="button" data-mode="fuss" aria-pressed="false">Zu Fuß</button><button type="button" data-mode="oeffi" aria-pressed="false">Öffis</button>
+      </span>
+      <span class="trip-dist" id="tripDist"></span>
+    </div>
+    <div class="trip-ask" id="tripAsk" hidden>
+      <span>Woher?</span>
+      <button type="button" id="askHere">Mein Standort</button><button type="button" id="askMap">Auf der Karte wählen</button>
+    </div>
+    <div class="when" id="tripWhen" hidden>
+      <span class="when-modes" role="group" aria-label="Zeit">
+        <button type="button" data-when="now" aria-pressed="true">Jetzt</button><button type="button" data-when="dep" aria-pressed="false">Ab</button><button type="button" data-when="arr" aria-pressed="false">An</button>
+      </span>
+      <input id="whenInput" type="datetime-local" aria-label="Datum und Uhrzeit" hidden>
+    </div>
+    <div class="options" id="tripOptions" hidden></div>
+    <div class="trip-legs" id="tripLegs" hidden></div>
+    <button class="go" id="navGo" type="button" hidden>Los</button>
+  </div>
+
+  <div class="ctx" id="ctx" hidden role="menu">
+    <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button>
+  </div>
+
+  <section class="nav-top" id="navTop" hidden aria-live="polite">
+    <div class="nav-turn"><svg id="navGlyph" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="navIn"></span></div>
+    <div class="nav-text"><span class="nav-what" id="navWhat"></span><span class="nav-street" id="navStreet"></span><span class="nav-then" id="navThen"></span></div>
+  </section>
+  <button class="nav-recenter" id="navRecenter" type="button" hidden>Zurück zu mir</button>
+  <p class="nav-gps" id="navGps" hidden>GPS schwach</p>
+  <section class="nav-bottom" id="navBottom" hidden>
+    <div class="nav-left"><span class="nav-time" id="navTime"></span><span class="nav-rest" id="navRest"></span></div>
+    <button class="nav-voice" id="navVoice" data-loading="Stimme lädt" type="button" aria-pressed="true" aria-label="Ansagen ein oder aus" title="Ansagen ein oder aus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor"/><path class="wave" d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="nav-end" id="navEnd" type="button">Beenden</button>
+  </section>
+
+  <div class="where">
+    <div class="sign" id="sign" hidden><span class="sign-nr" id="signNr"></span><span id="signStreet"></span></div>
+    <div class="bezirk" id="bezirk">Wien</div>
+  </div>
+
+  <div class="foot" id="foot">
+    <a href="/impressum">Impressum</a>
+    <a href="/datenschutz">Datenschutz</a>
+    <button class="credit-toggle" id="creditToggle" type="button" aria-expanded="false" aria-controls="credit">Quellen</button>
+    <a id="langSwitch" href="?lang=en" hreflang="en" lang="en">English</a>
+  </div>
+  <p class="credit" id="credit">
+    <a href="/orte/">Alle Orte als Liste</a>.
+    Kartendaten <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>,
+    <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>,
+    <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.
+    <span id="pixelLink"><a href="/pixel/">Innere Stadt in Pixeln (Probe)</a>.</span>
+    Suche <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.
+    Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
+    <span id="wlCredit">Abfahrten und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>.</span>
+    <span id="districtCredit">Bezirke <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>
+    Idee und Farben nach <a href="https://tiny.london/" target="_blank" rel="noopener">tiny.london</a>.
+    <a href="/impressum">Impressum</a>,
+    <a href="/datenschutz">Datenschutz</a>
+  </p>
+  <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
+  <p class="notice" id="notice" role="status" hidden></p>
+</div>
+<script type="module" src="/boot.js?v=20261202180049"></script>
+</body>
+</html>

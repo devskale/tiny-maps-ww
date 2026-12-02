@@ -1,0 +1,31 @@
+// Link preview per city: a fresh 3D view of the city without HUD, the city name set large. Also the icon PNGs.
+import { createRequire } from "node:module";
+import { launch } from "./browser.mjs";
+import fs from "node:fs";
+const [pwDir, base, out, pageBase] = process.argv.slice(2); // base: repo root server, pageBase: site/ server
+const { chromium } = createRequire(import.meta.url)(pwDir);
+const b = await launch(chromium, [new URL(base).port, new URL(pageBase).port]);
+const cities = JSON.parse(fs.readFileSync("site/data/cities.json", "utf8"));
+for (const c of Object.values(cities).filter((x) => !process.env.ONLY || process.env.ONLY.split(",").includes(x.slug))) {
+  if (fs.existsSync(`${out}/shot-${c.slug}.png`) && process.env.REUSE_SHOTS) { await text(c); continue; }
+  const m = await b.newPage({ viewport: { width: 1200, height: 630 } });
+  const view = c.mode === "tiles" ? `#map=7.2/47.65/13.4/0/0` : c.mode === "world" ? `#map=2.15/28/14/0/0` : `#map=${c.zoom + 0.2}/${c.start[1]}/${c.start[0]}/-28/58`;
+  await m.goto(`${pageBase}/c/${c.slug}.html?test${view}`, { waitUntil: "load" });
+  await m.waitForFunction(() => document.querySelectorAll(".kind").length > 5, null, { timeout: 40000 }).catch(() => {});
+  await m.addStyleTag({ content: ".legend,.controls,.radar,.where,.credit,.foot,.trip,.card,.city-mark{display:none!important}" });
+  await m.waitForTimeout(9000);
+  await m.screenshot({ path: `${out}/shot-${c.slug}.png` });
+  await m.close();
+  await text(c);
+}
+async function text(c) {
+  const p = await b.newPage({ viewport: { width: 1200, height: 1200 } });
+  const kick = c.mode === "tiles" ? "Ganz Österreich, alle Städte" : c.mode === "world" ? "Every country an island" : "Orte, Routen, 3D";
+  await p.goto(`${base}/scripts/og.html?shot=/.og/shot-${c.slug}.png&name=${encodeURIComponent(c.mode === "tiles" ? "Österreich" : c.mode === "world" ? "World" : c.name)}&kick=${encodeURIComponent(kick)}&sub=${c.mode === "world" ? "MAP" : "KARTE"}`, { waitUntil: "load" });
+  await p.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 10000 });
+  await p.waitForTimeout(300);
+  await (await p.$("#og")).screenshot({ path: `${out}/og-${c.slug}.png` });
+  await p.close();
+  console.log("og", c.slug);
+}
+await b.close();

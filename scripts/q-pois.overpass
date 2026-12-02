@@ -1,0 +1,16 @@
+[out:json][timeout:300];
+area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
+(
+  nwr(area.w)["tourism"="attraction"]["wikidata"];
+  nwr(area.w)["tourism"="museum"];
+  nwr(area.w)["tourism"="viewpoint"];
+  nwr(area.w)["railway"="station"];
+  nwr(area.w)["amenity"="cafe"];
+  nwr(area.w)["cuisine"~"heuriger"];
+  nwr(area.w)["heuriger"];
+  nwr(area.w)["amenity"="fast_food"]["cuisine"~"sausage"];
+  nwr(area.w)["amenity"~"^(bar|pub|nightclub|theatre|cinema|marketplace|hospital|police|fuel|public_bath|pharmacy|bicycle_rental|ice_cream)$"];
+  nwr(area.w)["leisure"~"^(stadium|water_park|swimming_area|fitness_centre)$"];
+  nwr(area.w)["shop"~"^(tobacco|hairdresser|tattoo|supermarket|bakery|clothes)$"];
+);
+out center tags qt;

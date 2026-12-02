@@ -1,0 +1,4 @@
+{
+  "_comment": "Cloudflare Web Analytics (cookieless). Token from the dashboard, JS snippet setup, automatic setup off. Empty = no beacon. Read by scripts/pages.py and scripts/seo.py; the privacy pages describe it.",
+  "cfBeaconToken": ""
+}

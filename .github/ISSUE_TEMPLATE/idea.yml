@@ -1,0 +1,11 @@
+name: Idea
+description: A feature, a new city or a kind of place
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like the map to do?
+      description: Describe the situation where you would use it
+    validations:
+      required: true

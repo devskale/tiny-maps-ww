@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""Turn the raw Overpass / Stadt Wien downloads in data/ into the small files the page loads.
+
+data/pois.osm.json     -> site/data/pois.json      (category index, lon, lat, name)
+data/bezirke.ogd.json  -> site/data/bezirke.json   (23 districts, simplified)
+data/ubahn.osm.json    -> site/data/ubahn.json     (U1-U6 as lines in their colours)
+Lucide icons + own     -> site/icons.js
+"""
+import json
+import math
+import os
+import re
+import sys
+sys.setrecursionlimit(100000)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+OUT = os.path.join(ROOT, "site", "data")
+LUCIDE = sys.argv[1] if len(sys.argv) > 1 else None
+ONLY = sys.argv[2:]  # optional city slugs to build; default all
+
+# Each city: its subdomain, the OSM boundary relation, where the camera starts, how districts are named.
+CITIES = [
+    {"slug": "wien", "host": "vienna", "name": "Wien", "rel": 109166, "start": [16.37245, 48.20850], "zoom": 15.4,
+     "districts": "wien-ogd", "areaWord": "Bezirk", "lines": ["subway"]},
+    {"slug": "graz", "host": "graz", "name": "Graz", "rel": 34719, "start": [15.43845, 47.07067], "zoom": 15.6,
+     "districts": "osm", "areaWord": "Bezirk", "lines": ["tram"]},
+    {"slug": "linz", "host": "linz", "name": "Linz", "rel": 86708, "start": [14.28635, 48.30587], "zoom": 15.6,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": ["tram"]},
+    {"slug": "salzburg", "host": "salzburg", "name": "Salzburg", "rel": 86538, "start": [13.04395, 47.79941], "zoom": 15.7,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": ["trolleybus"]},
+    {"slug": "innsbruck", "host": "innsbruck", "name": "Innsbruck", "rel": 4835169, "start": [11.39365, 47.26857], "zoom": 15.7,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": ["tram"]},
+    {"slug": "klagenfurt", "host": "klagenfurt", "name": "Klagenfurt", "rel": 105870, "start": [14.30797, 46.62386], "zoom": 15.7,
+     "districts": "osm", "areaWord": "Bezirk", "lines": []},
+    {"slug": "stpoelten", "host": "stpoelten", "name": "St. Pölten", "rel": 134351, "start": [15.62533, 48.20409], "zoom": 15.8,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": []},
+    {"slug": "bregenz", "host": "bregenz", "name": "Bregenz", "rel": 75073, "start": [9.74710, 47.50310], "zoom": 15.8,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": []},
+    {"slug": "eisenstadt", "host": "eisenstadt", "name": "Eisenstadt", "rel": 79747, "start": [16.52490, 47.84590], "zoom": 15.8,
+     "districts": "osm", "areaWord": "Stadtteil", "lines": []},
+]
+CITY = CITIES[0]
+# All of Austria: blips straight from the map tiles, no baked data, no street graph.
+AUSTRIA = {"slug": "oesterreich", "host": "maps", "name": "Österreich", "start": [13.35, 47.7], "zoom": 7.1,
+           "areaWord": "Ort", "bounds": [[7.6, 45.4], [19.0, 50.0]], "mode": "tiles"}
+# The whole world (world.nenaj.at): blips straight from the map tiles, no island, no own data.
+WORLD = {"slug": "welt", "host": "world", "name": "Welt", "start": [12.0, 30.0], "zoom": 1.9, "areaWord": "Ort",
+         "bounds": [[-180, -85], [180, 85]], "mode": "world"}
+
+
+def use_city(c):
+    global DATA, OUT, CITY
+    CITY = c
+    DATA = os.path.join(ROOT, "data", c["slug"])
+    OUT = os.path.join(ROOT, "site", "data", c["slug"])
+    os.makedirs(OUT, exist_ok=True)
+
+# key, label, icon, group. Order is the legend order and the draw priority.
+GROUPS = ["Wahrzeichen und Öffis", "Essen", "Ausgehen und Kultur", "Einkaufen", "Unterwegs", "Freizeit"]
+CATS = [
+    ("sehenswert", "Sehenswürdigkeiten", "star", 0),
+    ("aussicht", "Aussichtspunkte", "binoculars", 0),
+    ("ubahn", "U-Bahn", "U", 0),
+    ("bahnhof", "S-Bahn, Bahnhöfe", "S", 0),
+    ("tram", "Straßenbahn", "tram-front", 0),
+    ("restaurant", "Restaurants", "utensils", 1),
+    ("wirtshaus", "Wirtshäuser", "soup", 1),
+    ("kaffeehaus", "Kaffeehäuser", "coffee", 1),
+    ("heuriger", "Heurige", "grape", 1),
+    ("wuerstel", "Würstelstände", "wurst", 1),
+    ("kebab", "Kebab", "sandwich", 1),
+    ("pizza", "Pizza", "pizza", 1),
+    ("fastfood", "Fast Food", "hamburger", 1),
+    ("eis", "Eissalons", "ice-cream-cone", 1),
+    ("baeckerei", "Bäckereien", "croissant", 1),
+    ("vegan", "Vegan", "vegan", 1),
+    ("vegetarisch", "Vegetarisch", "leaf", 1),
+    ("koscher", "Koscher", "utensils-crossed", 1),
+    ("halal", "Halal", "utensils-crossed", 1),
+    ("bar", "Bars und Pubs", "beer", 2),
+    ("club", "Clubs", "martini", 2),
+    ("theater", "Theater und Oper", "drama", 2),
+    ("kino", "Kinos", "clapperboard", 2),
+    ("museum", "Museen", "landmark", 2),
+    ("bibliothek", "Bibliotheken", "library", 2),
+    ("kirche", "Gotteshäuser", "church", 2),
+    ("markt", "Märkte", "store", 3),
+    ("supermarkt", "Supermärkte", "shopping-cart", 3),
+    ("trafik", "Trafiken", "cigarette", 3),
+    ("buch", "Buchhandlungen", "book-open", 3),
+    ("mode", "Mode", "shirt", 3),
+    ("friseur", "Friseure", "scissors", 3),
+    ("tattoo", "Tattoo", "pen-tool", 3),
+    ("hotel", "Hotels", "bed-double", 4),
+    ("trinkbrunnen", "Trinkbrunnen", "droplet", 4),
+    ("wc", "WCs", "toilet", 4),
+    ("bankomat", "Bankomaten", "banknote", 4),
+    ("apotheke", "Apotheken", "pill", 4),
+    ("post", "Post", "mail", 4),
+    ("citybike", "Leihräder", "bike", 4),
+    ("laden", "E-Ladestationen", "plug-zap", 4),
+    ("tanke", "Tankstellen", "fuel", 4),
+    ("werkstatt", "Werkstätten", "spray-can", 4),
+    ("waschanlage", "Waschanlagen", "droplets", 4),
+    ("spital", "Spitäler", "hospital", 4),
+    ("polizei", "Polizei", "shield", 4),
+    ("uni", "Unis", "graduation-cap", 4),
+    ("bad", "Bäder", "waves", 5),
+    ("spielplatz", "Spielplätze", "baby", 5),
+    ("hundezone", "Hundezonen", "dog", 5),
+    ("fitness", "Fitness", "dumbbell", 5),
+    ("stadion", "Stadien", "trophy", 5),
+]
+KEYS = [c[0] for c in CATS]
+DIETS = {"vegan": "vegan", "vegetarian": "vegetarisch", "kosher": "koscher", "halal": "halal"}
+WIRTS = re.compile(r"beisl|wirtshaus|gasthaus|gastwirtschaft|heuriger", re.I)
+
+
+def category(t):
+    cuisine = t.get("cuisine", "")
+    amen = t.get("amenity", "")
+    if t.get("station") == "miniature":
+        return None
+    if t.get("railway") == "tram_stop":
+        return "tram"
+    if t.get("railway") in ("station", "halt"):
+        return "ubahn" if t.get("station") == "subway" or t.get("subway") == "yes" else "bahnhof"
+    if "heuriger" in cuisine or t.get("heuriger") not in (None, "no"):
+        return "heuriger"
+    if amen == "fast_food" and "sausage" in cuisine:
+        return "wuerstel"
+    if amen in ("fast_food", "restaurant") and "kebab" in cuisine:
+        return "kebab"
+    if amen in ("fast_food", "restaurant") and "pizza" in cuisine:
+        return "pizza"
+    if amen in ("fast_food", "food_court"):
+        return "fastfood"
+    if amen == "restaurant":
+        if re.search(r"austrian|regional|viennese|wiener", cuisine) or WIRTS.search(t.get("name", "")):
+            return "wirtshaus"
+        return "restaurant"
+    tour = t.get("tourism", "")
+    if tour == "attraction":
+        return "sehenswert"
+    if tour == "museum":
+        return "museum"
+    if tour == "viewpoint":
+        return "aussicht"
+    if tour in ("hotel", "hostel"):
+        return "hotel"
+    simple = {
+        "cafe": "kaffeehaus", "bar": "bar", "pub": "bar", "biergarten": "bar", "nightclub": "club", "theatre": "theater",
+        "cinema": "kino", "marketplace": "markt", "hospital": "spital", "police": "polizei",
+        "fuel": "tanke", "public_bath": "bad", "pharmacy": "apotheke", "bicycle_rental": "citybike",
+        "ice_cream": "eis", "drinking_water": "trinkbrunnen", "toilets": "wc", "atm": "bankomat",
+        "library": "bibliothek", "place_of_worship": "kirche", "post_office": "post", "university": "uni",
+        "charging_station": "laden",
+    }
+    if amen in simple:
+        return simple[amen]
+    leis = t.get("leisure", "")
+    leisure = {"stadium": "stadion", "water_park": "bad", "swimming_area": "bad", "fitness_centre": "fitness",
+               "playground": "spielplatz", "dog_park": "hundezone"}
+    if leis in leisure:
+        return leisure[leis]
+    if amen == "car_wash":
+        return "waschanlage"
+    shop = {"tobacco": "trafik", "hairdresser": "friseur", "tattoo": "tattoo", "supermarket": "supermarkt",
+            "bakery": "baeckerei", "clothes": "mode", "books": "buch", "car_repair": "werkstatt", "tyres": "werkstatt"}
+    return shop.get(t.get("shop", ""))
+
+
+def details(t):
+    """What the info card shows for a business: hours, address, website, phone, cuisine."""
+    addr = " ".join(x for x in (t.get("addr:street", ""), t.get("addr:housenumber", "")) if x)
+    if addr and t.get("addr:postcode"):
+        addr += ", " + t["addr:postcode"]
+    web = t.get("website") or t.get("contact:website") or ""
+    phone = t.get("phone") or t.get("contact:phone") or ""
+    hours = t.get("opening_hours", "")
+    cuisine = t.get("cuisine", "").replace("_", " ").replace(";", ", ")
+    row = [hours, addr, web, phone, cuisine, t.get("wheelchair", "")]
+    return row if any(row) else None
+
+
+def ubahn_lines():
+    """For each transit line, its shape, to tell which lines stop at a station."""
+    try:
+        fc = json.load(open(os.path.join(OUT, "lines.json")))
+    except (OSError, ValueError):
+        return []
+    return [(f["properties"]["ref"], [p for line in f["geometry"]["coordinates"] for p in line]) for f in fc["features"]]
+
+
+def wl_stops():
+    """Wiener Linien stop list: name and position per DIVA number, for live departures."""
+    path = os.path.join(DATA, "wl-haltestellen.csv")
+    if not os.path.exists(path):
+        return []
+    rows = []
+    for line in open(path, encoding="utf-8").read().splitlines()[1:]:
+        f = line.split(";")
+        try:
+            rows.append((f[0], norm(f[1]), float(f[4]), float(f[5])))
+        except (IndexError, ValueError):
+            pass
+    return rows
+
+
+def norm(n):
+    n = n.lower().replace("ß", "ss").replace("straße", "str").replace("strasse", "str")
+    n = re.sub(r"^(wien\s+|bahnhof\s+|u-?bahn-?station\s+)", "", n)
+    return re.sub(r"[^a-z0-9äöü]", "", n.replace("hauptbahnhof", "hbf").replace("bf.", "bf"))
+
+
+def diva_for(name, lon, lat, stops):
+    best, bd = None, 1e9
+    nn = norm(name)
+    for diva, sn, x, y in stops:
+        d = math.hypot((x - lon) * 74000, (y - lat) * 111000)
+        if d > 400:
+            continue
+        score = d - (300 if sn == nn else 150 if (nn and (nn in sn or sn in nn)) else 0)
+        if score < bd:
+            best, bd = diva, score
+    return best or ""
+
+
+def pois():
+    elements = json.load(open(os.path.join(DATA, "pois.osm.json")))["elements"]
+    extra = os.path.join(DATA, "extra.osm.json")  # kinds added later (scripts/fetch_extra.py)
+    if os.path.exists(extra):
+        elements += json.load(open(extra))["elements"]
+    lines = ubahn_lines()
+    stops = wl_stops()
+    pts, seen, det, det_idx = [], set(), [], {}
+    for e in elements:
+        t = e.get("tags", {})
+        lon = e.get("lon", e.get("center", {}).get("lon"))
+        lat = e.get("lat", e.get("center", {}).get("lat"))
+        if lon is None:
+            continue
+        name = (t.get("name") or t.get("brand") or "").strip()
+        cats = [category(t)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]
+        for c in cats:
+            if not c:
+                continue
+            if c in ("ubahn", "bahnhof", "tram"):
+                if not name:
+                    continue
+                name = re.sub(r"^(U-Bahn-Station|U-Bahnstation)\s+", "", name)
+                key = (c, name)  # one blip per station, not one per platform node
+            else:
+                key = (c, e["type"], e["id"])
+            if key in seen:
+                continue
+            seen.add(key)
+            d = -1
+            info = details(t)
+            if c in ("ubahn", "tram", "bahnhof"):
+                near = sorted({ref for ref, ps in lines
+                               if any(abs(x - lon) < 0.0012 and abs(y - lat) < 0.0008 for x, y in ps)})
+                diva = diva_for(name, lon, lat, stops) if stops else ""
+                info = (info or ["", "", "", "", "", ""]) + [" ".join(near), diva]
+            if info:
+                oid = (e["type"], e["id"], c in ("ubahn", "tram", "bahnhof"))
+                if oid not in det_idx:
+                    det_idx[oid] = len(det)
+                    det.append(info)
+                d = det_idx[oid]
+            pts.append([KEYS.index(c), round(lon, 5), round(lat, 5), name, d])
+    counts = {k: 0 for k in KEYS}
+    for p in pts:
+        counts[KEYS[p[0]]] += 1
+    cats = [{"key": k, "label": l, "group": g, "n": counts[k]} for k, l, _, g in CATS]
+    json.dump({"groups": GROUPS, "cats": cats, "pts": pts}, open(os.path.join(OUT, "pois.json"), "w"),
+              ensure_ascii=False, separators=(",", ":"))
+    json.dump(det, open(os.path.join(OUT, "details.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    CITY["count"] = sum(v for k, v in counts.items() if k not in DIETS.values())
+    CITY["kinds"] = {k: v for k, v in counts.items() if v}  # the legend of the city page counts its own places
+    print("pois", len(pts), "details", len(det), {k: v for k, v in counts.items()})
+
+
+def rdp(points, eps):
+    if len(points) < 3:
+        return points
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    dx, dy = x2 - x1, y2 - y1
+    norm = math.hypot(dx, dy) or 1e-12
+    dmax, idx = 0.0, 0
+    for i in range(1, len(points) - 1):
+        x, y = points[i]
+        d = abs(dy * x - dx * y + x2 * y1 - y2 * x1) / norm
+        if d > dmax:
+            dmax, idx = d, i
+    if dmax > eps:
+        return rdp(points[: idx + 1], eps)[:-1] + rdp(points[idx:], eps)
+    return [points[0], points[-1]]
+
+
+def ring(r, eps=0.00008):
+    pts = [[round(x, 5), round(y, 5)] for x, y in r]
+    half = len(pts) // 2  # a closed ring starts and ends on one point, so simplify it in two halves
+    out = rdp(pts[: half + 1], eps)[:-1] + rdp(pts[half:], eps)
+    if out[0] != out[-1]:
+        out.append(out[0])
+    return out if len(out) >= 4 else None
+
+
+def join_rings(ways):
+    """Join member ways into closed rings (an OSM multipolygon's outline comes in pieces)."""
+    pieces = [list(w) for w in ways if len(w) > 1]
+    rings = []
+    while pieces:
+        cur = pieces.pop()
+        changed = True
+        while cur[0] != cur[-1] and changed:
+            changed = False
+            for i, p in enumerate(pieces):
+                if p[0] == cur[-1]:
+                    cur += p[1:]
+                elif p[-1] == cur[-1]:
+                    cur += p[::-1][1:]
+                elif p[-1] == cur[0]:
+                    cur = p + cur[1:]
+                elif p[0] == cur[0]:
+                    cur = p[::-1] + cur[1:]
+                else:
+                    continue
+                pieces.pop(i)
+                changed = True
+                break
+        if cur[0] == cur[-1] and len(cur) >= 4:
+            rings.append(cur)
+    return rings
+
+
+def bezirke():
+    if CITY["districts"] == "wien-ogd":
+        raw = json.load(open(os.path.join(DATA, "districts.ogd.json")))
+        feats = []
+        for f in raw["features"]:
+            p, g = f["properties"], f["geometry"]
+            polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+            coords = []
+            for poly in polys:
+                rings = [x for x in (ring(r) for r in poly) if x]
+                if rings:
+                    coords.append(rings)
+            feats.append({"type": "Feature", "properties": {"nr": int(p["BEZNR"]), "name": p["NAMEK"]},
+                          "geometry": {"type": "MultiPolygon", "coordinates": coords}})
+        feats.sort(key=lambda f: f["properties"]["nr"])
+        assert len(feats) == 23, len(feats)
+    else:
+        raw = json.load(open(os.path.join(DATA, "districts.osm.json")))["elements"]
+        by_level = {}
+        for e in raw:
+            by_level.setdefault(e["tags"].get("admin_level"), []).append(e)
+        # the level that splits the city into a readable number of parts
+        good = {lv: es for lv, es in by_level.items() if 3 <= len(es) <= 60 and lv != "6"}
+        feats = []
+        if good:
+            level = min(good, key=lambda lv: abs(len(good[lv]) - 15))
+            for e in good[level]:
+                outer = [[(p["lon"], p["lat"]) for p in m["geometry"]] for m in e.get("members", [])
+                         if m["type"] == "way" and m.get("geometry") and m.get("role") in ("outer", "")]
+                rings = [x for x in (ring(r) for r in join_rings(outer)) if x]
+                if not rings:
+                    continue
+                name = re.sub(r"^(Katastralgemeinde|KG|Stadtteil|Bezirk)\s+", "", e["tags"].get("name", ""))
+                name = re.sub(r"^(Graz|Linz|Salzburg|Innsbruck|Villach|Wels|St\. Pölten|Klagenfurt am Wörthersee)[- ,]+", "", name)
+                feats.append({"type": "Feature", "properties": {"name": name},
+                              "geometry": {"type": "MultiPolygon", "coordinates": [[r] for r in rings]}})
+            print("districts level", level, len(feats))
+    json.dump({"type": "FeatureCollection", "features": feats}, open(os.path.join(OUT, "districts.json"), "w"),
+              ensure_ascii=False, separators=(",", ":"))
+    print("districts", len(feats))
+
+
+LINE_DEFAULT = {"subway": "#1D4E9E", "tram": "#D7263D", "light_rail": "#8E44AD", "trolleybus": "#1E88E5"}
+
+
+def ubahn():
+    path = os.path.join(DATA, "lines.osm.json")
+    try:
+        raw = json.load(open(path))
+    except (OSError, ValueError):
+        print("ubahn: no data, skipped")
+        return
+    # one direction per line (the relation with the most ways), so each line is drawn once, not per track
+    best = {}
+    for e in raw["elements"]:
+        if e["tags"].get("route") not in CITY["lines"]:
+            continue
+        ref = e["tags"].get("ref")
+        n = sum(1 for m in e.get("members", []) if m["type"] == "way")
+        if ref not in best or n > best[ref][0]:
+            best[ref] = (n, e)
+    lines = {}
+    for _, e in best.values():
+        ref = e["tags"].get("ref")
+        col = e["tags"].get("colour") or LINE_DEFAULT.get(e["tags"].get("route"), "#1D4E9E")
+        ln = lines.setdefault(ref, {"colour": col, "ways": {}})
+        for m in e.get("members", []):
+            if m["type"] == "way" and m.get("geometry") and m.get("role", "") in ("", "forward", "backward"):
+                ln["ways"][m["ref"]] = rdp([[round(p["lon"], 5), round(p["lat"], 5)] for p in m["geometry"]], 0.00003)
+    feats = [{"type": "Feature", "properties": {"ref": ref, "colour": v["colour"]},
+              "geometry": {"type": "MultiLineString", "coordinates": list(v["ways"].values())}}
+             for ref, v in sorted(lines.items()) if v["ways"]]
+    json.dump({"type": "FeatureCollection", "features": feats}, open(os.path.join(OUT, "lines.json"), "w"),
+              separators=(",", ":"))
+    print("ubahn", [(f["properties"]["ref"], len(f["geometry"]["coordinates"])) for f in feats])
+
+
+# Own pictogram in the Lucide manner (24 grid, 2px stroke): a Burenwurst with a line of mustard.
+WURST = ('<path d="M5.5 17.5c-1.6-1.6-1.4-4 .4-5.8l5.8-5.8c1.8-1.8 4.2-2 5.8-.4s1.4 4-.4 5.8l-5.8 5.8'
+         'c-1.8 1.8-4.2 2-5.8.4z"/><path d="M8.5 14.5c1-.2 1.2-1.2 2.2-1.4s1.2-1.2 2.2-1.4 1.2-1.2 2.2-1.4"/>')
+
+
+def icons():
+    out = {}
+    for _, _, icon, _ in CATS:
+        if icon in ("U", "S"):
+            continue
+        if icon == "wurst":
+            out[icon] = WURST
+            continue
+        svg = open(os.path.join(LUCIDE, "icons", icon + ".svg")).read()
+        body = svg[svg.index(">", svg.index("<svg")) + 1: svg.rindex("</svg>")]
+        out[icon] = re.sub(r"\s+", " ", body).strip()
+    js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except wurst which is drawn for this map.\n"
+          "export const ICONS = " + json.dumps(out, indent=1) + ";\n"
+          "export const CAT_ICON = " + json.dumps({k: i for k, _, i, _ in CATS}) + ";\n")
+    open(os.path.join(ROOT, "site", "icons.js"), "w").write(js)
+    print("icons", len(out))
+
+
+ROAD_CLASSES = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
+                "living_street", "link"]
+
+
+def roads():
+    """Routable street graph: junction nodes, edges with length, class and direction, and their shape."""
+    path = os.path.join(DATA, "roads.osm.json")
+    if not os.path.exists(path):
+        print("roads: no data, skipped")
+        return
+    ways = [e for e in json.load(open(path))["elements"] if e["type"] == "way" and e.get("geometry")]
+    use = {}
+    for w in ways:
+        for i, n in enumerate(w["nodes"]):
+            use[n] = use.get(n, 0) + (2 if i in (0, len(w["nodes"]) - 1) else 1)
+    idx, nodes = {}, []
+    edges, geom, gofs = [], [], [0]
+
+    def node(nid, p):
+        if nid not in idx:
+            idx[nid] = len(nodes)
+            nodes.append((round(p["lon"] * 1e5), round(p["lat"] * 1e5)))
+        return idx[nid]
+
+    def metres(a, b):
+        dx = (b["lon"] - a["lon"]) * 111320 * math.cos(math.radians(CITY["start"][1]))
+        dy = (b["lat"] - a["lat"]) * 110540
+        return math.hypot(dx, dy)
+
+    for w in ways:
+        t = w["tags"]
+        hw = t["highway"]
+        cls = ROAD_CLASSES.index("link") if hw.endswith("_link") else ROAD_CLASSES.index(hw)
+        ow = t.get("oneway", "")
+        if ow in ("yes", "true", "1") or t.get("junction") in ("roundabout", "circular") or \
+                (hw in ("motorway", "motorway_link") and ow != "no"):
+            flag = 1
+        elif ow == "-1":
+            flag = 2
+        else:
+            flag = 0
+        ns, gs = w["nodes"], w["geometry"]
+        start, length, inner = 0, 0.0, []
+        for i in range(1, len(ns)):
+            length += metres(gs[i - 1], gs[i])
+            if use.get(ns[i], 0) > 1 or i == len(ns) - 1:
+                a, b = node(ns[start], gs[start]), node(ns[i], gs[i])
+                if a != b:
+                    pts = rdp([[g["lon"], g["lat"]] for g in gs[start:i + 1]], 0.00002)[1:-1]
+                    edges.extend([a, b, max(1, round(length)), cls, flag])
+                    for lon, lat in pts:
+                        geom.extend([round(lon * 1e5), round(lat * 1e5)])
+                    gofs.append(len(geom) // 2)
+                start, length = i, 0.0
+    flat_nodes, px, py = [], 0, 0
+    for x, y in nodes:
+        flat_nodes.extend([x - px, y - py])
+        px, py = x, y
+    flat_geom, px, py = [], 0, 0
+    for i in range(0, len(geom), 2):
+        flat_geom.extend([geom[i] - px, geom[i + 1] - py])
+        px, py = geom[i], geom[i + 1]
+    xs = [x for x, _ in nodes]
+    ys = [y for _, y in nodes]
+    CITY["bounds"] = [[min(xs) / 1e5 - .03, min(ys) / 1e5 - .02], [max(xs) / 1e5 + .03, max(ys) / 1e5 + .02]]
+    out = {"classes": ROAD_CLASSES, "n": flat_nodes, "e": edges, "g": flat_geom, "go": gofs}
+    json.dump(out, open(os.path.join(OUT, "roads.json"), "w"), separators=(",", ":"))
+    print("roads", len(nodes), "nodes", len(edges) // 5, "edges", os.path.getsize(os.path.join(OUT, "roads.json")) // 1024, "KB")
+
+
+# ---------- all of Austria: places cut into cells the map loads as you look around ----------
+CELL = 0.1  # degrees; about 7.5 x 11 km
+TOP = {"sehenswert", "ubahn", "bahnhof"}  # always loaded: the overview
+
+
+def austria():
+    src = os.path.join(ROOT, "data", "at")
+    # the country download (chunks) plus each city's own, fuller download; the same OSM object counts once
+    files = [os.path.join(src, f) for f in sorted(os.listdir(src)) if f.endswith(".osm.json")] if os.path.isdir(src) else []
+    files += [os.path.join(ROOT, "data", c["slug"], "pois.osm.json") for c in CITIES if os.path.exists(os.path.join(ROOT, "data", c["slug"], "pois.osm.json"))]
+    out = os.path.join(ROOT, "site", "data", "at")
+    os.makedirs(os.path.join(out, "c"), exist_ok=True)
+    os.makedirs(os.path.join(out, "d"), exist_ok=True)
+    # line shapes of every city, for the line badges at stations
+    lines = []
+    for c in CITIES:
+        lp = os.path.join(ROOT, "site", "data", c["slug"], "lines.json")
+        if os.path.exists(lp):
+            lines += [(f["properties"]["ref"], [p for ln in f["geometry"]["coordinates"] for p in ln]) for f in json.load(open(lp))["features"]]
+    merged = {"type": "FeatureCollection", "features": []}
+    for c in CITIES:
+        lp = os.path.join(ROOT, "site", "data", c["slug"], "lines.json")
+        if os.path.exists(lp):
+            merged["features"] += json.load(open(lp))["features"]
+    json.dump(merged, open(os.path.join(out, "lines.json"), "w"), separators=(",", ":"))
+    global DATA
+    DATA = os.path.join(ROOT, "data", "wien")
+    stops = wl_stops()  # Wiener Linien stop numbers, for live departures in Wien
+    wien_box = (16.18, 48.11, 16.58, 48.33)
+    cells, top, seen = {}, {"p": [], "d": []}, set()
+    counts = {k: 0 for k in KEYS}
+    for fname in files:
+        for e in json.load(open(fname))["elements"]:
+            t = e.get("tags", {})
+            lon = e.get("lon", e.get("center", {}).get("lon"))
+            lat = e.get("lat", e.get("center", {}).get("lat"))
+            if lon is None:
+                continue
+            name = (t.get("name") or t.get("brand") or "").strip()
+            for c in [category(t)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]:
+                if not c:
+                    continue
+                if c in ("ubahn", "bahnhof", "tram"):
+                    if not name:
+                        continue
+                    name = re.sub(r"^(U-Bahn-Station|U-Bahnstation)\s+", "", name)
+                    key = (c, name, round(lon, 2), round(lat, 2))  # one blip per station
+                else:
+                    key = (c, e["type"], e["id"])
+                if key in seen:
+                    continue
+                seen.add(key)
+                info = details(t)
+                if c in ("ubahn", "tram", "bahnhof"):
+                    near = sorted({ref for ref, ps in lines if any(abs(x - lon) < 0.0012 and abs(y - lat) < 0.0008 for x, y in ps)})
+                    inw = wien_box[0] < lon < wien_box[2] and wien_box[1] < lat < wien_box[3]
+                    diva = diva_for(name, lon, lat, stops) if (stops and inw) else ""
+                    info = (info or ["", "", "", "", "", ""]) + [" ".join(near), diva]
+                bucket = top if c in TOP else cells.setdefault(f"{math.floor(lon / CELL)}_{math.floor(lat / CELL)}", {"p": [], "d": []})
+                d = -1
+                if info:
+                    d = len(bucket["d"])
+                    bucket["d"].append(info)
+                bucket["p"].append([KEYS.index(c), round(lon, 5), round(lat, 5), name, d])
+                counts[c] += 1
+    # the points in c/, their details (hours, address, lines, station number) apart in d/: the page loads a cell's
+    # details only when a card in it opens, so the map itself gets half the data
+    for k, v in cells.items():
+        json.dump({"p": v["p"]}, open(os.path.join(out, "c", k + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        json.dump(v["d"], open(os.path.join(out, "d", k + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(top, open(os.path.join(out, "top.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    cats = [{"key": k, "label": l, "group": g, "n": counts[k]} for k, l, _, g in CATS]
+    json.dump({"groups": GROUPS, "cats": cats, "cell": CELL, "cells": sorted(cells)}, open(os.path.join(out, "meta.json"), "w"),
+              ensure_ascii=False, separators=(",", ":"))
+    sizes = sorted(os.path.getsize(os.path.join(out, "c", k + ".json")) for k in cells)
+    print("austria", sum(counts.values()), "places in", len(cells), "cells; largest cell", sizes[-1] // 1024, "KB; top", len(top["p"]))
+
+
+if __name__ == "__main__":
+    public = []
+    for city in CITIES:
+        if ONLY and city["slug"] not in ONLY:
+            continue
+        if not os.path.exists(os.path.join(ROOT, "data", city["slug"], "pois.osm.json")):
+            print("no data for", city["slug"])
+            continue
+        print("==", city["slug"])
+        use_city(city)
+        roads()
+        ubahn()
+        pois()
+        bezirke()
+    for slug in ("oesterreich", "welt"):
+        out = os.path.join(ROOT, "site", "data", slug)
+        os.makedirs(out, exist_ok=True)
+        cats = [{"key": k, "label": l, "group": g, "n": -1} for k, l, _, g in CATS]
+        json.dump({"groups": GROUPS, "cats": cats, "pts": []}, open(os.path.join(out, "pois.json"), "w"), ensure_ascii=False)
+        for name, empty in (("details", []), ("roads", {"classes": ROAD_CLASSES, "n": [], "e": [], "g": [], "go": [0]}),
+                            ("districts", {"type": "FeatureCollection", "features": []}), ("lines", {"type": "FeatureCollection", "features": []})):
+            json.dump(empty, open(os.path.join(out, name + ".json"), "w"))
+    cfg_path = os.path.join(ROOT, "site", "data", "cities.json")
+    cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
+    for city in CITIES:
+        if "bounds" in city and "count" in city:
+            cfg[city["slug"]] = {k: city[k] for k in ("slug", "host", "name", "start", "zoom", "areaWord", "bounds", "count", "kinds") if k in city}
+            cfg[city["slug"]]["districtNr"] = city["districts"] == "wien-ogd"
+    for slug, c in cfg.items():
+        c["transit"] = os.path.exists(os.path.join(ROOT, "site", "data", slug, "transit.json"))
+    cfg["oesterreich"] = AUSTRIA
+    cfg["welt"] = WORLD
+    json.dump(cfg, open(cfg_path, "w"), ensure_ascii=False, indent=1)
+    if "at" in ONLY or not ONLY:
+        austria()
+    if LUCIDE:
+        icons()

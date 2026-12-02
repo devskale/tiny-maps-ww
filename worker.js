@@ -1,0 +1,308 @@
+// Serves the map pages and passes a few open services through (route, trips, departures, address search).
+// One address for Austria and its cities (maps.nenaj.at, maps.nenaj.at/wien ...), one for the world.
+const HOSTS = { maps: "oesterreich", world: "welt" };
+const CITY_PATHS = ["wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "stpoelten", "bregenz", "eisenstadt"];
+// the cities' former own addresses (vienna.nenaj.at ...): every page there moves for good to its place on maps.nenaj.at
+const LEGACY = { vienna: "wien", graz: "graz", linz: "linz", salzburg: "salzburg", innsbruck: "innsbruck", klagenfurt: "klagenfurt",
+  stpoelten: "stpoelten", bregenz: "bregenz", eisenstadt: "eisenstadt" };
+function legacyTarget(slug, url) {
+  // a rewrite rule in front may already have turned "/x" into "/p/<host>/x"
+  const p = url.pathname.replace(/^\/p\/[a-z]+\.nenaj\.at/, "") || "/";
+  const q = new URLSearchParams(url.search); q.delete("city");
+  const qs = q.toString() ? "?" + q : "";
+  if (p.startsWith("/orte")) return `/orte/${slug}${p.slice(5) || "/"}`.replace(/\/\/+/g, "/");
+  if (p.startsWith("/en/places")) return `/en/places/${slug}${p.slice(10) || "/"}`.replace(/\/\/+/g, "/");
+  if (["/sitemap.xml", "/robots.txt", "/llms.txt", "/datenschutz", "/impressum", "/privacy", "/legal"].includes(p)) return p;
+  const app = p.match(/^\/s\/([a-z]+)\/?$/);
+  if (app) return app[1] === "oesterreich" ? "/" + qs : app[1] === "welt" ? "https://world.nenaj.at/" + qs : `/${app[1]}${qs}`;
+  return `/${slug}${qs}`;
+}
+
+// Per-address limits for the interfaces, per minute. Kept in this isolate's memory, so they are a guard against
+// runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
+// limiting rule). The open services behind them (Nominatim, FOSSGIS, Wiener Linien) ask for fair use.
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 10 };
+const seen = new Map();
+function tooMany(request, path) {
+  const max = LIMITS[path];
+  if (!max) return false;
+  const ip = request.headers.get("CF-Connecting-IP") || "?";
+  const key = path + "|" + ip, now = Date.now();
+  let e = seen.get(key);
+  if (!e || now - e.t > 60000) e = { t: now, n: 0 };
+  e.n++;
+  seen.set(key, e);
+  if (seen.size > 5000) for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k);
+  return e.n > max;
+}
+const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } });
+
+// Former city sites, now towns on maps.nenaj.at (only the Landeshauptstädte keep a site of their own)
+const MOVED = { wels: { town: "wels", at: "13/48.1570/14.0260/0/0" }, villach: { town: "villach", at: "13/46.6140/13.8470/0/0" } };
+
+export default {
+  async fetch(request, env, ctx) {
+    // Everything here is read-only. A POST to a page used to reach the assets twice with the same body stream
+    // and crash the Worker (error 1101, seen from scanners on 2026-12-02).
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" } });
+    }
+    const url = new URL(request.url);
+    const legacy = LEGACY[url.hostname.split(".")[0]];
+    if (legacy) {
+      const to = legacyTarget(legacy, url);
+      return Response.redirect(to.startsWith("https://") ? to : "https://maps.nenaj.at" + to, 301);
+    }
+    const moved = MOVED[url.hostname.split(".")[0]];
+    if (moved) {
+      const p = url.pathname;
+      const to = p.startsWith("/orte") ? `/orte/${moved.town}${p.slice(5) || "/"}`.replace(/\/\/+/g, "/")
+        : p.startsWith("/en/places") ? `/en/places/${moved.town}${p.slice(10) || "/"}`.replace(/\/\/+/g, "/")
+        : `/${url.search}#map=${moved.at}`;
+      return Response.redirect("https://maps.nenaj.at" + to, 301);
+    }
+    if (url.pathname.startsWith("/api/")) {
+      // only the maps themselves: a browser says where a request comes from, other sites get no free proxy
+      const site = request.headers.get("Sec-Fetch-Site");
+      if (site && site !== "same-origin") return new Response("not here", { status: 403 });
+      if (tooMany(request, url.pathname)) return slowDown();
+    }
+    if (url.pathname === "/api/departures") return departures(url, ctx);
+    if (url.pathname === "/api/trip") return trip(url, ctx);
+    if (url.pathname === "/api/route") return carRoute(url, ctx);
+    if (url.pathname === "/api/geocode") return geocode(url, ctx);
+    // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
+    const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
+    if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
+      const slug = HOSTS[url.hostname.split(".")[0]] || "oesterreich";
+      const path = lists ? url.pathname.replace(/\/?$/, "/").replace(/\/index\.html\/$/, "/") : url.pathname;
+      const hostName = Object.keys(HOSTS).find((h) => HOSTS[h] === slug) + ".nenaj.at";
+      const res = await env.ASSETS.fetch(new Request(new URL(`/p/${hostName}${path}`, url), request));
+      if (res.ok && (res.headers.get("Content-Type") || "").includes("text/html")) {
+        // same policy as the map pages, so Cloudflare's own check script runs instead of logging an error
+        const out = new Response(res.body, res);
+        out.headers.set("Content-Security-Policy", await pageCsp(""));
+        return out;
+      }
+      if (res.ok || res.status === 304) return res;
+      return env.ASSETS.fetch(new Request(new URL("/404.html", url), request));
+    }
+    // /s/<city> was how an installed app switched cities; now every city has its own path on the same address
+    const inApp = url.pathname.match(/^\/s\/([a-z]+)\/?$/);
+    if (inApp) return Response.redirect(new URL(inApp[1] === "oesterreich" ? "/" : inApp[1] === "welt" ? "https://world.nenaj.at/" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
+    const cityPath = url.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
+    if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
+      // ?city= only matters where there is no known host (local testing)
+      const sub = url.hostname.split(".")[0];
+      // a nenaj.at address this Worker does not know: no stand-in page (an installed app would keep it)
+      if (!HOSTS[sub] && url.hostname.endsWith(".nenaj.at")) return new Response("Diese Karte gibt es nicht.", { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+      // maps.nenaj.at/wien: the city; maps.nenaj.at/: all Austria; world.nenaj.at: the world
+      const slug = CITY_PATHS.includes(cityPath) && HOSTS[sub] !== "welt" ? cityPath
+        : HOSTS[sub] || (/^[a-z]+$/.test(url.searchParams.get("city") || "") ? url.searchParams.get("city") : "oesterreich");
+      const page = await env.ASSETS.fetch(new Request(new URL(`/c/${slug}`, url), request));
+      if (page.ok) {
+        let html = await page.text();
+        // a shared place (?at=Georgetown): its name in the title and the link preview
+        // (replacer functions, so "$&" or "$'" in the name stay plain text and cannot repeat the page)
+        const at = (url.searchParams.get("at") || "").replace(/[<>"&$\u0000-\u001f]/g, "").trim().slice(0, 60);
+        if (at) {
+          const title = `${at}, ${slug === "welt" ? "Map" : "Karte"}`;
+          html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+            .replace(/(<meta property="og:title" content=")[^"]*/, (_, a) => a + title)
+            .replace(/(<meta name="twitter:title" content=")[^"]*/, (_, a) => a + title)
+            .replace(/(<meta property="og:description" content=")/, (_, a) => `${a}${at} on the map. `);
+        }
+        const res = new Response(html, page);
+        res.headers.set("Cache-Control", "no-cache");
+        res.headers.set("Content-Security-Policy", await pageCsp(html));
+        return res;
+      }
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+
+// The page carries its stylesheet inline: allow exactly that block by its hash. The nonce lets the bot check
+// script Cloudflare adds to every page of the zone run, instead of filling the console with a blocked-script error.
+async function pageCsp(html) {
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const css = html.match(/<style>([\s\S]*?)<\/style>/);
+  const style = css ? ` 'sha256-${b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(css[1])))}'` : "";
+  // the start script lives in the page too: allowed by its hash
+  const js = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  const script = js ? ` 'sha256-${b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(js[1])))}'` : "";
+  const nonce = b64(crypto.getRandomValues(new Uint8Array(16)));
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${script} 'nonce-${nonce}' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self'${style}; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+}
+
+// Public transport trips from the Wiener Linien / VOR open routing service, trimmed to what the map draws.
+const COORD = /^1[56]\.\d{3,6},4[78]\.\d{3,6}$/; // only points in and around Wien
+async function trip(url, ctx) {
+  const from = url.searchParams.get("from") || "", to = url.searchParams.get("to") || "";
+  if (!COORD.test(from) || !COORD.test(to)) return new Response("bad coordinates", { status: 400 });
+  // the same start and goal within about 20 m within a minute is answered from the cache
+  const round = (v) => v.split(",").map((n) => (+n).toFixed(4)).join(",");
+  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${url.searchParams.get("date") || ""}${url.searchParams.get("time") || ""}${url.searchParams.get("arr") || ""}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const c = (v) => v.replace(",", ":") + ":WGS84[DD.ddddd]";
+  // optional time: date YYYYMMDD, time HHMM, arr=1 for "arrive by"
+  const date = url.searchParams.get("date") || "", time = url.searchParams.get("time") || "", arr = url.searchParams.get("arr") === "1";
+  if ((date && !/^20\d{6}$/.test(date)) || (time && !/^\d{4}$/.test(time))) return new Response("bad time", { status: 400 });
+  const q = new URLSearchParams({ type_origin: "coord", name_origin: c(from), type_destination: "coord", name_destination: c(to),
+    outputFormat: "JSON", coordOutputFormat: "WGS84[DD.ddddd]", calcNumberOfTrips: "4", ptOptionsActive: "1", itdTripDateTimeDepArr: arr ? "arr" : "dep" });
+  if (date) q.set("itdDate", date);
+  if (time) q.set("itdTime", time);
+  const up = await fetch("https://www.wienerlinien.at/ogd_routing/XML_TRIP_REQUEST2?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
+  const raw = await up.json();
+  const pt = (p) => ({ name: (p.nameWO || p.name || "").replace(/^Wien[ ,]+/, ""), time: p.dateTime?.rtTime || p.dateTime?.time || "" });
+  const trips = (raw.trips || []).slice(0, 4).map((t) => ({
+    duration: t.duration, changes: +t.interchange || 0,
+    legs: (t.legs || []).map((l) => {
+      const walk = ["99", "100"].includes(String(l.mode?.type)) || l.mode?.code === "-1";
+      return {
+        walk, line: walk ? "" : (l.mode?.number || l.mode?.symbol || ""), kind: walk ? "Fußweg" : (l.mode?.product || l.mode?.name || ""),
+        towards: walk ? "" : (l.mode?.destination || "").replace(/^Wien[ ,]+/, ""),
+        from: pt(l.points?.[0] || {}), to: pt(l.points?.[l.points.length - 1] || {}),
+        path: (l.path || "").trim().split(/\s+/).filter(Boolean).map((xy) => xy.split(",").map(Number)),
+      };
+    }),
+  }));
+  const res = new Response(JSON.stringify({ trips }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+// Routes for all of Austria from the FOSSGIS OSRM servers (routing.openstreetmap.de): car, bike and foot.
+// Their policy: attribution, a real user agent and referrer, at most one request a second, no heavy use. So: only
+// points in Austria, answers cached for an hour, and each Worker instance waits a second between upstream requests.
+const PROFILES = { car: "routed-car", bike: "routed-bike", foot: "routed-foot" };
+// Each request books its own time slot, a set gap after the last one; nothing waits on another request's promise,
+// and when the queue is longer than five seconds the request is turned away instead of piling up.
+const OSRM_SLOT = { next: 0 }, NOMINATIM_SLOT = { next: 0 };
+class Busy extends Error {}
+function slot(s, gap) {
+  const now = Date.now(), at = Math.max(now, s.next);
+  if (at - now > 5000) throw new Busy();
+  s.next = at + gap;
+  return at > now ? new Promise((r) => setTimeout(r, at - now)) : null;
+}
+async function osrm(profile, path) {
+  await slot(OSRM_SLOT, 1000);
+  const up = await fetch(`https://routing.openstreetmap.de/${PROFILES[profile]}/${path}`,
+    { headers: { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  return up && (up.ok || up.status === 400) ? up.json() : null;
+}
+const leg = (profile, a, b, steps = false) => osrm(profile, `route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson${steps ? "&steps=true" : ""}`);
+const pts = (r) => r.geometry.coordinates.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]);
+async function carRoute(url, ctx) {
+  try { return await carRouteInner(url, ctx); } catch (e) { if (e instanceof Busy) return slowDown(); throw e; }
+}
+async function carRouteInner(url, ctx) {
+  const parse = (v) => (v || "").split(",").map(Number);
+  const a = parse(url.searchParams.get("from")), b = parse(url.searchParams.get("to"));
+  const profile = PROFILES[url.searchParams.get("profile")] ? url.searchParams.get("profile") : "car";
+  // start and goal in or around Austria (a route may run abroad, for example to Bratislava or Munich)
+  const near = ([x, y]) => x > 7.5 && x < 19.2 && y > 45.4 && y < 50.2;
+  const world = url.hostname.startsWith("world.") || url.searchParams.get("scope") === "world";
+  if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
+  const r4 = (n) => n.toFixed(4);
+  const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
+  const key = new Request(`https://cache.local/route/${profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  let d = await leg(profile, a, b, withSteps);
+  let walkTail = null, walkHead = null, walkTailMetres = 0, walkHeadMetres = 0;
+  // a bike may not reach a point inside a park or pedestrian zone: take the walking route and look along it,
+  // from the far end back, for the first point a bike can reach; ride to there and walk the rest on that route
+  if (profile === "bike" && d?.code === "NoRoute") {
+    const f = (await leg("foot", a, b))?.routes?.[0];
+    if (f) {
+      const line = pts(f), cum = [0];
+      const m = (p, q) => Math.hypot((q[0] - p[0]) * 74000, (q[1] - p[1]) * 111000);
+      for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + m(line[i - 1], line[i]));
+      const total = cum[cum.length - 1];
+      const at = (s) => line.findIndex((_, i) => cum[i] >= s);
+      for (const back of [200, 450, 900]) {
+        const i = at(Math.max(0, total - back));
+        if (i <= 0) break;
+        d = await leg("bike", a, line[i]);
+        if (d?.code === "Ok") { walkTail = line.slice(i); walkTailMetres = total - cum[i]; break; }
+      }
+      if (d?.code !== "Ok") for (const ahead of [200, 450, 900]) {
+        const i = at(Math.min(total, ahead));
+        if (i <= 0 || i >= line.length - 1) break;
+        d = await leg("bike", line[i], b);
+        if (d?.code === "Ok") { walkHead = line.slice(0, i + 1); walkHeadMetres = cum[i]; break; }
+      }
+    }
+  }
+  const r = d?.routes?.[0];
+  if (d?.code !== "Ok" || !r) return new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
+  const out = { metres: Math.round(r.distance), seconds: Math.round(r.duration), line: pts(r), walk: [] };
+  if (withSteps) out.steps = (r.legs?.[0]?.steps || []).map((s) => ({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit || 0,
+    name: s.name || s.ref || "", metres: Math.round(s.distance), loc: s.maneuver.location.map((n) => +n.toFixed(5)) }));
+  // the walked bits come from the foot route itself, at walking pace (about 1.3 m/s)
+  for (const [part, metres] of [[walkHead, walkHeadMetres], [walkTail, walkTailMetres]]) {
+    if (!part || part.length < 2) continue;
+    out.walk.push(part); out.metres += Math.round(metres); out.seconds += Math.round(metres / 1.3);
+  }
+  const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+// Address search over Nominatim (nominatim.openstreetmap.org). Their policy: no autocomplete (the page only asks
+// on Enter), at most one request a second, a real user agent, attribution. Results are cached for a day.
+async function geocode(url, ctx) {
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
+  if (q.length < 3) return new Response("[]", { headers: { "Content-Type": "application/json" } });
+  // vb: west,south,east,north of the city or the view; results there rank first (Nominatim viewbox, not a hard limit)
+  const vb = (url.searchParams.get("vb") || "").split(",").map(Number);
+  const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(2)).join(",") : "";
+  const world = url.hostname.startsWith("world.") || url.searchParams.get("scope") === "world";
+  const key = new Request(`https://cache.local/geocode/${world ? "w/" : ""}${box}/${encodeURIComponent(q.toLowerCase())}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
+  const up = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "8", "accept-language": "de", addressdetails: "1", ...(box ? { viewbox: box } : {}), ...(world ? {} : { countrycodes: "at" }) })}`,
+    { headers: { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
+  const list = (await up.json()).map((r) => {
+    const a = r.address || {};
+    const street = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ");
+    const place = a.city || a.town || a.village || a.municipality || "";
+    return { name: r.name && r.name !== a.road ? r.name : (street || r.display_name.split(",")[0]), sub: [street && r.name !== a.road ? street : "", place].filter(Boolean).join(", "), pos: [+(+r.lon).toFixed(5), +(+r.lat).toFixed(5)] };
+  });
+  const res = new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+// Every line at a station (S-Bahn and regional trains too, which the Wiener Linien monitor leaves out), from the
+// open VOR departure board on the Wiener Linien routing server. Cached 20 seconds.
+async function departures(url, ctx) {
+  const diva = url.searchParams.get("diva") || "";
+  if (!/^\d{6,10}$/.test(diva)) return new Response("bad diva", { status: 400 });
+  const key = new Request(`https://cache.local/dep/${diva}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const q = new URLSearchParams({ type_dm: "stopID", name_dm: diva, mode: "direct", outputFormat: "JSON", limit: "60", useRealtime: "1" });
+  const up = await fetch("https://www.wienerlinien.at/ogd_routing/XML_DM_REQUEST?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
+  const raw = await up.json();
+  const lines = new Map();
+  for (const d of raw.departureList || []) {
+    const m = d.servingLine || {};
+    const line = m.symbol || m.number || "";
+    const towards = (m.direction || "").replace(/^Wien[ ,]+/, "");
+    const k = line + "|" + towards;
+    if (!lines.has(k)) lines.set(k, { line, kind: m.name || "", towards, mins: [] });
+    const e = lines.get(k);
+    if (e.mins.length < 3) e.mins.push(+d.countdown);
+  }
+  const res = new Response(JSON.stringify({ lines: [...lines.values()] }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}

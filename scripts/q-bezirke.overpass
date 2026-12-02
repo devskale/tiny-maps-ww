@@ -1,0 +1,4 @@
+[out:json][timeout:120];
+area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
+rel(area.w)["boundary"="administrative"]["admin_level"="9"];
+out tags;

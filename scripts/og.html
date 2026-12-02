@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "Barlow Condensed"; src: url(/site/fonts/barlow-condensed-700.woff2); font-weight: 700; }
+@font-face { font-family: "Barlow Condensed"; src: url(/site/fonts/barlow-condensed-600.woff2); font-weight: 600; }
+@font-face { font-family: "Yellowtail"; src: url(/site/fonts/yellowtail.woff2); }
+html, body { margin: 0; }
+.og { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #B5BEC9 center / cover; font-family: "Barlow Condensed", sans-serif; }
+.og::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(10 18 30 / .0) 40%, rgb(10 18 30 / .0)), linear-gradient(0deg, rgb(10 18 30 / .55), rgb(10 18 30 / 0) 45%); }
+/* the kicker on its own dark plate, a clear gap, then the name with room for tall capitals and umlauts */
+.t { position: absolute; right: 40px; bottom: 26px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 1060px; }
+.k { padding: 8px 14px 9px; background: rgb(9 15 26 / .88); font-weight: 600; font-size: 26px; line-height: 1; letter-spacing: .14em; text-transform: uppercase; color: #F5F8FC; }
+.w { font: 400 150px/1.32 "Yellowtail", cursive; color: #fff; -webkit-text-stroke: 14px #0A121E; paint-order: stroke fill; text-shadow: 6px 8px 0 rgb(10 18 30 / .35); padding: 0 12px 0 24px; white-space: nowrap; }
+.l { position: absolute; left: 34px; top: 30px; z-index: 1; background: rgb(9 15 26 / .86); color: #F5F8FC; padding: 12px 18px; font-weight: 700; font-size: 34px; letter-spacing: .12em; }
+.l span { display: block; font-weight: 600; font-size: 20px; letter-spacing: .08em; color: #AEBBCD; }
+.icon { width: 512px; height: 512px; }
+</style></head><body>
+<div class="og" id="og"><div class="l"><b id="cap">WIEN</b><span id="sub">KARTE</span></div><div class="t"><div class="k" id="kick">Orte, Routen, 3D</div><div class="w" id="word">Wien</div></div></div>
+<img class="icon" id="icon" src="/site/favicon.svg">
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById("og").style.backgroundImage = `url(${q.get("shot")})`;
+document.getElementById("cap").textContent = (q.get("name") || "Wien").toUpperCase();
+document.getElementById("word").textContent = q.get("name") || "Wien";
+document.getElementById("sub").textContent = q.get("sub") || "KARTE";
+document.getElementById("kick").textContent = q.get("kick") || "Orte, Routen, 3D";
+// shrink a long name until it fits next to the label in the corner
+document.fonts.ready.then(() => {
+  const w = document.getElementById("word");
+  let size = 150;
+  while (w.getBoundingClientRect().width > 900 && size > 70) { size -= 4; w.style.fontSize = size + "px"; }
+  document.body.dataset.ready = "1";
+});
+</script>
+</body></html>

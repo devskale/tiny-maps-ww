@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Give every deploy its own file addresses: app.js?v=, app.css?v=, icons.js?v= and the data files."""
+import hashlib, os, re, time
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
+stamp = time.strftime("%Y%m%d%H%M%S")
+# data, pictures, sounds and voices: a version from their content, so a code-only deploy keeps them in every cache
+h = hashlib.sha1()
+for top in ("data", "underlay", "sfx", "tts"):
+    for d, dirs, files in sorted(os.walk(os.path.join(ROOT, top))):
+        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        for f in sorted(files):
+            path = os.path.join(d, f)
+            h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
+data_stamp = h.hexdigest()[:12]
+for name, pats in (("index.html", [r'((?:app|boot)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
+                   ("app.js", [r'((?:icons|i18n)\.js\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
+    path = os.path.join(ROOT, name)
+    s = open(path).read()
+    for p in pats:
+        s, n = re.subn(p, lambda m: m.group(1) + (data_stamp if "DV" in p or "DATA_VERSION" in p else stamp), s)
+        assert n, (name, p)
+    open(path, "w").write(s)
+print("stamp", stamp, "data", data_stamp)

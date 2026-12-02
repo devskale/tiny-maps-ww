@@ -1,0 +1,10 @@
+[out:json][timeout:300];
+area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
+(
+  nwr(area.w)["amenity"~"^(restaurant|drinking_water|toilets|atm|library|place_of_worship|post_office|university|charging_station)$"];
+  nwr(area.w)["amenity"="fast_food"]["cuisine"~"kebab|pizza"];
+  nwr(area.w)["tourism"~"^(hotel|hostel)$"];
+  nwr(area.w)["leisure"~"^(playground|dog_park)$"];
+  nwr(area.w)["shop"="books"];
+);
+out center tags qt;

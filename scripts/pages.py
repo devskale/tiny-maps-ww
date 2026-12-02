@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""One HTML page per map (title, link preview, canonical), made from site/index.html (the Wien page).
+Austria at maps.nenaj.at/, each city at maps.nenaj.at/<slug> (same address, so one cache and one app), the world at
+world.nenaj.at/."""
+import base64, hashlib, json, os, re
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
+src = open(os.path.join(ROOT, "index.html")).read()
+cities = json.load(open(os.path.join(ROOT, "data", "cities.json")))
+# Cloudflare Web Analytics (analytics.json): cookieless, described in site/datenschutz.html; empty token = no script
+_tok = json.load(open(os.path.join(ROOT, "..", "analytics.json"))).get("cfBeaconToken", "")
+BEACON = ('<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'' + json.dumps({"token": _tok, "spa": False}) + '\'></script>\n') if _tok else ""
+os.makedirs(os.path.join(ROOT, "c"), exist_ok=True)
+
+
+def minify_css(css):
+    """Comments out, whitespace folded: safe for this stylesheet (no strings with significant spaces)."""
+    css = re.sub(r"/\*[\s\S]*?\*/", "", css)
+    css = re.sub(r"\s+", " ", css)
+    return re.sub(r"\s*([{};])\s*", r"\1", css).strip()
+
+
+CSS = minify_css(open(os.path.join(ROOT, "app.css")).read())
+BOOT = "\n".join(l for l in open(os.path.join(ROOT, "boot.js")).read().split("\n") if not l.lstrip().startswith("//"))
+for slug, c in cities.items():
+    h = src.replace('<script type="module" src="/boot.js', BEACON + '<script type="module" src="/boot.js', 1)  # (inlined below)
+    name = c["name"]
+    base = "https://world.nenaj.at/" if c.get("mode") == "world" else "https://maps.nenaj.at/"
+    url = base if c.get("mode") else f"{base}{slug}"
+    h = h.replace('data-city="wien"', f'data-city="{slug}"')
+    h = h.replace('<p class="intro-city">Wien</p>', f'<p class="intro-city">{name}</p>')
+    h = h.replace('aria-label="Karte von Wien"', f'aria-label="Karte von {name}"')
+    # the stylesheet and the small start script go into the page, so the first paint and the start wait for no
+    # second file (both allowed by their hash in the page's security policy)
+    h = re.sub(r'<link rel="stylesheet" href="/app\.css\?v=[0-9a-z]+">', lambda m: "<style>" + CSS + "</style>", h)
+    h = re.sub(r'<script type="module" src="/boot\.js\?v=[0-9a-z]+"></script>', lambda m: '<script type="module">' + BOOT + "</script>", h)
+    h = re.sub(r"Wien, Karte", f"{name}, Karte", h)
+    # the preview address changes with every image, so link previews that were cached show the new one
+    og = os.path.join(ROOT, f"og-{slug}.jpg")
+    ver = str(int(os.path.getmtime(og))) if os.path.exists(og) else "0"
+    h = h.replace("https://vienna.nenaj.at/og.jpg", f"{base}og-{slug}.jpg?v={ver}" if os.path.exists(og) else f"{base}og.jpg")
+    h = h.replace("https://vienna.nenaj.at/", url)
+    if slug != "wien":
+        h = re.sub(r"Ganz Wien als", f"Ganz {name} als", h)
+        n = c.get("count")
+        what = (f"{n:,}".replace(",", ".") + " Blips" if n else "Blips") + " von Lokalen über Öffis bis zu Trinkbrunnen"
+        if c.get("mode") == "world":
+            what = "Blips für Lokale, Öffis und Trinkbrunnen auf der ganzen Welt"
+        if c.get("mode") == "tiles":
+            what = "Blips für Lokale, Öffis und Trinkbrunnen in jedem Ort, dazu die großen Städte mit allen Details"
+        h = re.sub(r"22\.000 Blips vom Würstelstand bis zum Heurigen", what, h)
+        h = re.sub(r"20\.000 Blips von Kaffeehäusern über Heurige bis zu Würstelständen", what, h)
+        h = h.replace("und Routen über echte Straßen", "und Routen über echte Straßen" if c.get("mode") != "tiles" else "und Wegpunkte")
+        # (the sources stay complete on every page: each one can fly into Wien and show its lines and districts)
+        h = h.replace("Wien als 3D-Karte", f"{name} als 3D-Karte")
+    # its own app: installed from maps.nenaj.at/linz it is called Linz, opens on Linz and fills the whole screen
+    short = "Österreich" if c.get("mode") == "tiles" else name
+    h = h.replace('<meta name="apple-mobile-web-app-title" content="Wien">', f'<meta name="apple-mobile-web-app-title" content="{short}">')
+    h = h.replace('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', f'<link rel="apple-touch-icon" href="/icons/{slug}-180.png">')
+    h = h.replace('<link rel="manifest" href="/site.webmanifest">', f'<link rel="manifest" href="/m/{slug}.webmanifest">')
+    start = "/" if c.get("mode") else f"/{slug}"
+    man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
+           "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
+           "background_color": "#2E91B0", "theme_color": "#2E91B0", "lang": "de-AT",
+           "icons": [{"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                     {"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+                     {"src": f"/icons/{slug}-192.png", "sizes": "192x192", "type": "image/png"},
+                     {"src": f"/icons/{slug}-180.png", "sizes": "180x180", "type": "image/png"}]}
+    os.makedirs(os.path.join(ROOT, "m"), exist_ok=True)
+    json.dump(man, open(os.path.join(ROOT, "m", f"{slug}.webmanifest"), "w"), ensure_ascii=False)
+    if c.get("mode") == "world":
+        # world.nenaj.at speaks to everyone: an English preview, its own picture
+        desc = ("The whole world as a map with a video game look: a globe in a dusk sky, every country as an island you can pick, "
+                "capitals and cities, places and routes. A map from OpenStreetMap.")
+        h = h.replace(f"{name}, Karte", "World, Map").replace('<p class="intro-sub">Karte</p>', '<p class="intro-sub">Map</p>')
+        h = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', h)
+        h = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', h)
+        h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="The world as a globe in a purple dusk sky">', h)
+        h = h.replace('<meta property="og:locale" content="de_AT">', '<meta property="og:locale" content="en_US">')
+        h = h.replace('<html lang="de-AT"', '<html lang="en"')
+    open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
+    # Austria and the world also where the rewrite rule looks for them: <host>.nenaj.at/ -> /p/<host>.nenaj.at/
+    if c.get("mode"):
+        os.makedirs(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at"), exist_ok=True)
+        open(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at", "index.html"), "w").write(h)
+    css_hash = base64.b64encode(hashlib.sha256(re.search(r"<style>([\s\S]*?)</style>", h).group(1).encode()).digest()).decode()
+    js_hash = base64.b64encode(hashlib.sha256(re.search(r'<script type="module">([\s\S]*?)</script>', h).group(1).encode()).digest()).decode()
+# headers for the pages served straight from /p/ (without the Worker): the inline stylesheet allowed by its hash
+hp = os.path.join(ROOT, "_headers")
+hd = open(hp).read()
+block = ("# >>> static pages (scripts/pages.py)\n/p/*\n  ! Content-Security-Policy\n"
+         "  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-" + js_hash + "' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
+         "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-" + css_hash + "'; font-src 'self'; "
+         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\n  Cache-Control: no-cache\n# <<< static pages\n")
+hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
+open(hp, "w").write(hd)
+print("pages", len(cities))

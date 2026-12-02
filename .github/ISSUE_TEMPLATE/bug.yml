@@ -1,0 +1,28 @@
+name: Bug
+description: Something on a map does not work or looks wrong
+labels: [bug]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The address from the browser, it holds the city, the position and the filters
+      placeholder: https://vienna.nenaj.at/#map=16/48.2085/16.3725
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari, added to the home screen
+  - type: textarea
+    id: shot
+    attributes:
+      label: Screenshot
+      description: Drop an image here if something looks wrong

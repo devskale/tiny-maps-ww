@@ -1,0 +1,4 @@
+[out:json][timeout:180];
+area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
+rel(area.w)["route"="subway"]["network"~"VOR|Wiener Linien"];
+out geom;

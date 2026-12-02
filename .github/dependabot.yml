@@ -1,0 +1,14 @@
+# Weekly checks for the libraries the site ships. The browser files in site/ are copies
+# (maplibre-gl.mjs, polygon-clipping.min.js, tts/ort.*): when Dependabot bumps one here,
+# copy the new build into site/ and run scripts/deploy.sh.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -1,0 +1,4 @@
+.DS_Store
+# inputs of scripts/seo.py, never fetched by the page
+data/*/pois.json
+data/*/details.json

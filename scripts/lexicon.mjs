@@ -1,0 +1,91 @@
+// Phonemes for every word the map may say, worked out once at build time with the same eSpeak NG build and flags
+// tiny-voca-de was trained with, so the browser needs no eSpeak (18 MB) at all. Written as 256 shards that the
+// page loads only for the words of the current announcement: site/tts/lex/<n>.json  { word: "espeak output" }.
+//
+// usage: TINY_VOCA=<tiny-voca-de>/node/tiny-voca-de.mjs ESPEAK_NG_JS=<espeak-ng>/dist/espeak-ng.js node scripts/lexicon.mjs
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const VOCA = process.env.TINY_VOCA, ESPEAK = process.env.ESPEAK_NG_JS;
+if (!VOCA || !ESPEAK) { console.error("set TINY_VOCA and ESPEAK_NG_JS (see usage at the top)"); process.exit(1); }
+const { normalizeDe, normalizeText, chunks, cardinal, ordinal } = await import(VOCA);
+const ESpeakNG = (await import(ESPEAK)).default;
+const FLAGS = ["--phonout", "out", "--sep=_", "-q", "-b", "1", "--ipa", "-v", "de", "-f", "in.txt"];
+
+async function espeak(text) {
+  try {
+    const m = await ESpeakNG({ preRun: [(x) => x.FS.writeFile("in.txt", text + "\n")], arguments: FLAGS, print: () => {}, printErr: () => {} });
+    return m.FS.readFile("out", { encoding: "utf8" }).trim().replaceAll("??", "ʊɐ");
+  } catch { return ""; } // a word eSpeak cannot take; the page's own letter rules will cover it
+}
+
+// 1. everything the map may say: fixed phrases, numbers, and every name in the data
+const texts = [];
+const say = ["Los geht's", "Ziel erreicht", "Du hast dein Ziel erreicht.", "Route gestartet.", "Route wird neu berechnet.", "bis zum Ziel",
+  "Jetzt", "In", "Metern", "Kilometern", "Stunde", "Minuten", "Minute", "links", "rechts", "leicht", "scharf", "geradeaus", "wenden", "Wenden",
+  "abbiegen", "halten", "Im Kreisverkehr", "Ausfahrt", "An der Gabelung", "Am Ende der Straße", "Einfädeln", "Auffahrt nehmen", "Weiter", "in",
+  "Links", "Rechts", "Leicht", "Scharf", "danach", "weiter", "Kreisverkehr", "Gabelung", "nehmen", "Straße", "Gasse", "Platz", "Weg"];
+texts.push(...say);
+for (let n = 0; n <= 999; n++) texts.push(cardinal(n));
+for (let n = 1; n <= 12; n++) texts.push(ordinal(n, "te"), ordinal(n, "ten"));
+for (let n = 1; n <= 30; n += 0.1) texts.push(String(Math.round(n * 10) / 10).replace(".", ","));
+const data = path.join(ROOT, "site", "data");
+for (const slug of fs.readdirSync(data)) {
+  const dir = path.join(data, slug);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  for (const f of ["pois.json", "details.json", "districts.json"]) {
+    const p = path.join(dir, f);
+    if (!fs.existsSync(p)) continue;
+    const j = JSON.parse(fs.readFileSync(p, "utf8"));
+    if (f === "pois.json") for (const pt of j.pts) pt[3] && texts.push(pt[3]);
+    if (f === "details.json") for (const d of j) d[1] && texts.push(d[1].split(",")[0]);
+    if (f === "districts.json") for (const ft of j.features) texts.push(ft.properties.name);
+  }
+}
+const at = path.join(data, "at", "c");
+if (fs.existsSync(at)) for (const f of fs.readdirSync(at)) {
+  const j = JSON.parse(fs.readFileSync(path.join(at, f), "utf8"));
+  for (const p of j.p) p[3] && texts.push(p[3]);
+  for (const d of j.d) d[1] && texts.push(d[1].split(",")[0]);
+}
+// street names of the routable city networks
+for (const slug of fs.readdirSync(path.join(ROOT, "data"))) {
+  const p = path.join(ROOT, "data", slug, "roads.osm.json");
+  if (!fs.existsSync(p)) continue;
+  for (const e of JSON.parse(fs.readFileSync(p, "utf8")).elements) e.tags?.name && texts.push(e.tags.name);
+}
+
+// 2. the words, cut exactly as the page cuts them (normalise, chunks, whitespace)
+const words = new Set();
+for (const t of texts) {
+  for (const [isPunct, piece] of chunks(normalizeText(normalizeDe(t)))) if (!isPunct) for (const w of piece.split(/\s+/)) w && words.add(w);
+}
+console.log(texts.length, "texts,", words.size, "words");
+
+// 3. eSpeak in batches: "word.\n" per entry gives one output line per word
+const list = [...words];
+const lex = new Map();
+const BATCH = 500;
+for (let i = 0; i < list.length; i += BATCH) {
+  const part = list.slice(i, i + BATCH);
+  const lines = (await espeak(part.map((w) => w + ".").join("\n"))).split("\n").map((l) => l.trim());
+  if (lines.length === part.length) part.forEach((w, k) => lines[k] && lex.set(w, lines[k]));
+  else for (const w of part) { const v = await espeak(w); if (v) lex.set(w, v); } // a word that broke the line count
+  if ((i / BATCH) % 10 === 0) process.stdout.write(`\r${Math.min(i + BATCH, list.length)} / ${list.length}`);
+}
+// small words carry no stress inside a sentence: take them from context, as eSpeak would say them there
+for (const w of ["in", "In", "an", "auf", "die", "der", "das", "den", "dem", "nach", "zum", "zur", "bis", "und", "dein"]) {
+  const ctx = (await espeak(`geh ${w} Wien`)).split(/\s+/);
+  if (ctx.length === 3) lex.set(w, ctx[1]);
+}
+
+// 4. shards by a small hash of the word, so the page fetches only what it needs
+const fnv = (s) => { let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+const shards = Array.from({ length: 256 }, () => ({}));
+for (const [w, ipa] of lex) shards[fnv(w) % 256][w] = ipa;
+const outDir = path.join(ROOT, "site", "tts", "lex");
+fs.mkdirSync(outDir, { recursive: true });
+let bytes = 0;
+shards.forEach((s, i) => { const t = JSON.stringify(s); bytes += t.length; fs.writeFileSync(path.join(outDir, `${i}.json`), t); });
+console.log(`\n${lex.size} words in 256 shards, ${Math.round(bytes / 1024)} KB in all`);

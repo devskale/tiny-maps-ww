@@ -1,0 +1,157 @@
+<p align="center">
+  <img src="docs/img/banner.webp" alt="tiny maps: the real world as an open-world game map" width="100%">
+</p>
+
+<p align="center">
+  <b><a href="https://maps.nenaj.at/wien">Open Vienna</a></b> &nbsp;·&nbsp;
+  <a href="https://maps.nenaj.at">Austria</a> &nbsp;·&nbsp;
+  <a href="https://world.nenaj.at">World</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#run-it-locally">Run it locally</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-FF3D8F?style=flat-square" alt="Code: MIT"></a>
+  <a href="https://www.openstreetmap.org/copyright"><img src="https://img.shields.io/badge/data-ODbL-2E91B0?style=flat-square" alt="Data: ODbL"></a>
+  <img src="https://img.shields.io/badge/runs%20on-Cloudflare%20Workers%20free-0A121E?style=flat-square" alt="Runs on the Cloudflare Workers free plan">
+  <a href="https://github.com/sponsors/marselnenaj"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-FFA23D?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+</p>
+
+**tiny maps** turns the real world into an open-world game map. Every café, ATM and tram stop is a blip. Tap one for its
+opening hours or the next departures, and get a route over real streets. No ads, no cookies, no accounts.
+
+## Every place is a blip
+
+<img src="docs/img/map.webp" alt="Vienna's Innere Stadt in 3D with blips for every place, the legend with counts per kind and the minimap in the corner" width="100%">
+
+- **52 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
+  fountains, garages and stations. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
+  so a shared map shows the same.
+- **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
+- **Routes over real streets** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time
+  you pick.
+- **Spoken directions in German and English** that follow your position. The voices are
+  [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) and [tiny-voca](https://github.com/n4ze3m/tiny-voca),
+  small speech models that run inside the browser.
+- **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
+  brush script as you move.
+
+## Made for the phone
+
+<img src="docs/img/phones.webp" alt="Three phones: the Schottentor station card with live departures, a search for losteria listing every branch nearest first, and the globe" width="100%">
+
+- **Live departures** at every station in Vienna, grouped into U-Bahn, tram and bus, and updated every minute for the
+  next three minutes.
+- **Search that finds what you mean.** "losteria" finds L'Osteria, every branch gets its own row with distance and
+  address, and Enter takes the nearest. Addresses work too.
+- **An app on your home screen** for every city, starting full screen like a native app.
+- **Works offline.** After the first visit the page, its code, the places and every map tile you have looked at stay
+  on the device. Once you show your position, it quietly keeps what matters there: the streets around you down to
+  street level, in Austria every place nearby with its hours and address, and your country at overview zooms. The
+  same happens for a place you linger on. On the underground, in the mountains or abroad without roaming the map
+  opens and works; only routes, departures and the address search need a connection.
+
+## From one city to the whole world
+
+<img src="docs/img/scales.webp" alt="Austria as one island, Austria and its neighbours joined into one island, and the globe with every capital" width="100%">
+
+| Map | What you get |
+| --- | --- |
+| [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
+| [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
+| [maps.nenaj.at](https://maps.nenaj.at) | all of Austria as one island, about 141,000 places in 52 kinds; fly into any city without a page change |
+| [world.nenaj.at](https://world.nenaj.at) | a globe that flattens as you zoom in; pick countries and they become one island |
+
+Every map speaks 50 languages, from Arabic to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
+names on the globe come in 25 of them. Spoken directions are in German and English, and every map comes with plain
+list pages per kind, town and district under `/orte/` and `/en/places/`.
+
+## How it works
+
+<img src="docs/img/how-it-works.webp" alt="Four steps along a route: open data, packed ahead into small files, one Cloudflare Worker, your device" width="100%">
+
+- **Open data in, small files out.** Python scripts fetch OpenStreetMap through Overpass and pack the places into cells
+  of about 19 by 28 km. The page loads only the cells on screen, plus streets, districts and lines.
+- **One address, one Worker.** Austria and every city live on maps.nenaj.at (`/`, `/wien`, `/graz` ...), so switching cities loads no page and everything shares one cache and one app. `worker.js` picks the map by path, serves the files and asks the route, trip and
+  address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of Cloudflare Workers.
+- **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
+  version, so browsers can keep files for a year and still get a new deploy at once.
+
+## Run it locally
+
+You need Python 3 with numpy and Pillow, and Node 22 or newer.
+
+```sh
+python3 -I scripts/pages.py               # write the city pages into site/c/
+npx wrangler@4.161.0 dev --port 8790      # then open http://localhost:8790/linz
+```
+
+Every city has its path (`/wien`, `/linz` ...), `/` is all Austria, and the APIs run through the local Worker as well.
+
+<details>
+<summary><b>Data, deploy and your own instance</b></summary>
+
+<br>
+
+```sh
+python3 -I scripts/fetch_city.py bregenz 75073   # one city: slug and OpenStreetMap boundary relation
+sh scripts/deploy.sh                             # build all data, stamp versions, write pages, upload
+sh scripts/deploy.sh none                        # code and pages only
+```
+
+`deploy.sh` needs the pictograms of [`lucide-static`](https://www.npmjs.com/package/lucide-static) unpacked
+(`LUCIDE=<dir>`) and reads `CLOUDFLARE_ACCOUNT_ID` from a `.env` file that stays out of git. Always deploy through it: an
+upload without new version stamps would leave visitors on old code.
+
+The hosts and city paths live in `worker.js` (`HOSTS`, `CITY_PATHS`) and in the routes of `wrangler.jsonc`. The legal pages (`/impressum`,
+`/datenschutz`, `/legal`, `/privacy`) carry the details of whoever runs a site, so they are not part of the repository;
+add your own under `site/`.
+
+Other scripts: `og.mjs` renders the link previews, `icons.mjs` the app icons, `shots.mjs` takes screenshots at several
+widths, `seo.py` writes the list pages, `countries.py` and `borders.py` prepare the world and the borders, `sirens.py`
+renders the sound effects. The browser scripts use Playwright's Chromium, or the one in `CHROMIUM`.
+
+```
+worker.js        the Worker: hosts, APIs, rate limits, link previews
+wrangler.jsonc   Worker settings and custom domains
+site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
+scripts/         data pipeline, page generation, preview images, deploy
+data/            hand-made inputs (raw downloads are not kept)
+docs/img/        the pictures in this file
+```
+
+</details>
+
+## Privacy
+
+No cookies, no ads, no accounts. Settings live in the link, and the voice switch and the preloaded data stay in the
+browser's own storage. Route and search requests go through the Worker to the services named below.
+
+## Support the project
+
+tiny maps is free, has no ads and runs on free plans. If the maps help you find your way, you can support it through
+[GitHub Sponsors](https://github.com/sponsors/marselnenaj). It keeps the maps running when more people use them than
+the free plans allow, and it buys time for new cities.
+
+<a href="https://github.com/sponsors/marselnenaj"><img src="https://img.shields.io/badge/Sponsor%20tiny%20maps-FF3D8F?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor tiny maps on GitHub"></a>
+
+## Contributing
+
+Bug reports and ideas are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Places that are missing or wrong are best
+fixed directly in [OpenStreetMap](https://www.openstreetmap.org/fixthemap); the maps pick them up with the next data
+build. Security issues go through [SECURITY.md](SECURITY.md).
+
+## Credits and licences
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The files in `site/data/`
+  derived from it are under the ODbL as well.
+- Vienna's districts: Stadt Wien, CC BY 4.0. Departures and trips: Wiener Linien open data, CC BY 4.0.
+- Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search: Nominatim.
+- Voices: tiny-voca-de and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
+  dictionary from CMUdict (BSD-2-Clause).
+- MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),
+  Yellowtail (Apache 2.0). Full texts in [`site/licenses/`](site/licenses/).
+- The idea and the colours go back to [tiny.london](https://tiny.london/) by [@ktoya_me](https://x.com/ktoya_me).
+
+The code is under the [MIT licence](LICENSE).

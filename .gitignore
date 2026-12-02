@@ -1,0 +1,14 @@
+# raw downloads from Overpass and open data portals (scripts/fetch_*.py), large and easy to fetch again
+data/**/*.osm.json
+data/**/*.ogd.json
+# build output: scripts/pages.py and scripts/seo.py write these on every deploy
+site/c/
+site/m/
+site/p/
+# deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
+.env
+# tools
+node_modules/
+.wrangler/
+.og/
+__pycache__/

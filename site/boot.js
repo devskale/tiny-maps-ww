@@ -1,0 +1,69 @@
+// The loading screen is drawn at once; the heavy 3D map starts by itself about three seconds after the page has
+// loaded (or the moment someone touches the page), so the first paint stays fast and nobody has to tap.
+// a different tip on each visit, as loading screens do
+const TIPS = ["Ein Rechtsklick oder langes Drücken auf die Karte setzt Start oder Ziel.", "Tipp auf ein Symbol: Öffnungszeiten, Adresse und an Stationen die Abfahrten.",
+  "Mit 3D kippst du die Stadt; zwei Finger drehen sie.", "Die Filter links landen im Link, so teilst du zum Beispiel alle Trafiken.",
+  "Los startet die Navigation mit Ansagen, sobald dein Standort freigegeben ist.", "Bei Öffis wählst du Abfahrt oder Ankunft und lädst spätere Verbindungen."];
+const TIPS_EN = ["Right-click or long-press the map to set a start or destination.", "Tap a blip for opening hours, the address and, at stations, the departures.",
+  "3D tilts the city; two fingers turn it.", "The filters on the left go into the link, so you can share, say, every tobacconist.",
+  "Go starts turn-by-turn navigation once your location is allowed.", "For transit, pick a departure or arrival time and load later connections."];
+const EN = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q) return q === "en"; return !/^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "de"); })();
+const TIP = Math.floor(Math.random() * TIPS.length);
+{ const t = document.getElementById("introTip"); const list = EN ? TIPS_EN : TIPS; if (t) t.textContent = (EN ? "Tip: " : "Tipp: ") + list[TIP];
+  if (EN) { document.documentElement.lang = "en"; const sub = document.querySelector(".intro-sub"); if (sub && sub.textContent === "Karte") sub.textContent = "Map";
+    const c = document.querySelector(".intro-city"); if (c) c.dataset.de = c.textContent; if (c && c.textContent === "Wien") c.textContent = "Vienna"; if (c && c.textContent === "Österreich") c.textContent = "Austria"; } }
+// iOS home-screen apps: the status bar is drawn by the system ("default" style, theme colour sea blue). The
+// see-through style would let the map run under it, but iOS then sizes the app short by the status bar and leaves
+// a band at the bottom (WebKit bugs 313800, 301994), so it is not used.
+// after the keyboard closes iOS can leave the whole page scrolled up: put it back
+const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };
+addEventListener("focusout", () => setTimeout(unshift, 60));
+window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60));
+window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
+// Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
+for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+const V = "20261202180049";
+const DV = "60e45d5da9df";
+// any other language: the same tip and the city name once its small language file is here
+if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
+  import(`/i18n.js?v=${V}`).then((m) => {
+    if (m.LANG === "de" || m.LANG === "en") return;
+    document.documentElement.lang = m.LANG;
+    const t = document.getElementById("introTip"); if (t) t.textContent = m.nav("Tip: ") + m.tipText(TIPS[TIP], TIPS_EN[TIP]);
+    const c = document.querySelector(".intro-city"); if (c) c.textContent = m.placeName(c.dataset.de || c.textContent);
+    const sub = document.querySelector(".intro-sub"); if (sub) sub.textContent = m.t("Karte");
+  }).catch(() => {});
+const EVENTS = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "focusin"];
+let started = false;
+function start(e) {
+  if (started) return;
+  started = true;
+  for (const t of EVENTS) removeEventListener(t, start, true);
+  const button = e?.target instanceof Element ? e.target.closest("button") : null;
+  document.documentElement.dataset.map = "loading";
+  // the picture of Austria that lies under the map comes first, before the map code and its tiles (not on the world map)
+  if (document.documentElement.dataset.city !== "welt") {
+    const ul = document.createElement("link"); ul.rel = "preload"; ul.as = "fetch"; ul.crossOrigin = "anonymous"; ul.fetchPriority = "high";
+    ul.href = `/underlay/${innerWidth <= 640 ? "at-m" : "at"}.webp?v=${DV}`; document.head.append(ul);
+  }
+  // open the line to the map tile server now, while the map code loads
+  const pc = document.createElement("link"); pc.rel = "preconnect"; pc.href = "https://tiles.openfreemap.org"; pc.crossOrigin = ""; document.head.append(pc);
+  import(`/app.js?v=${V}`).then(() => {
+    document.documentElement.dataset.map = "ready";
+    // a press on a HUD button before the map existed: do it now
+    if (button && e.type === "pointerdown") button.addEventListener("pointerup", () => setTimeout(() => button.click(), 0), { once: true });
+    else if (button && e.type !== "focusin") setTimeout(() => button.click(), 0);
+  });
+}
+// a returning visitor has everything on the device (the service worker answers): no reason to wait
+if (/map=/.test(location.hash) || new URLSearchParams(location.search).has("test") || new URLSearchParams(location.search).has("poster") || navigator.serviceWorker?.controller) start();
+else {
+  for (const t of EVENTS) addEventListener(t, start, { capture: true, passive: true });
+  // by itself about three seconds after the page has loaded (touching the page starts it at once)
+  const auto = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(() => start(), { timeout: 600 }) : start()), 3000);
+  if (document.readyState === "complete") auto(); else addEventListener("load", auto, { once: true });
+}
+
+// keep the map on the device (sw.js): returning visits open at once, and without a network
+if ("serviceWorker" in navigator && !new URLSearchParams(location.search).has("test"))
+  addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("/sw.js").catch(() => {}), 4000), { once: true });

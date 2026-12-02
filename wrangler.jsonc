@@ -1,0 +1,26 @@
+{
+  // tiny maps: Austria and its cities on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at. The
+  // cities' former subdomains stay routed here only to send every visitor on to the new address.
+  // Deploy only with scripts/deploy.sh (build, stamp, pages, upload).
+  "name": "tiny-vienna",
+  "compatibility_date": "2026-11-15",
+  "main": "worker.js",
+  "assets": { "directory": "./site", "binding": "ASSETS", "not_found_handling": "404-page",
+              "run_worker_first": ["/", "/index.html", "/s/*", "/wien", "/wien/", "/graz", "/graz/", "/linz", "/linz/", "/salzburg", "/salzburg/", "/innsbruck", "/innsbruck/", "/klagenfurt", "/klagenfurt/", "/stpoelten", "/stpoelten/", "/bregenz", "/bregenz/", "/eisenstadt", "/eisenstadt/", "/p/vienna.nenaj.at/*", "/p/graz.nenaj.at/*", "/p/linz.nenaj.at/*", "/p/salzburg.nenaj.at/*", "/p/innsbruck.nenaj.at/*", "/p/klagenfurt.nenaj.at/*", "/p/stpoelten.nenaj.at/*", "/p/bregenz.nenaj.at/*", "/p/eisenstadt.nenaj.at/*", "/api/*", "/orte", "/orte/*", "/en/places", "/en/places/*", "/sitemap.xml", "/robots.txt", "/llms.txt"] },
+  "routes": [
+    { "pattern": "vienna.nenaj.at", "custom_domain": true },
+    { "pattern": "linz.nenaj.at", "custom_domain": true },
+    { "pattern": "graz.nenaj.at", "custom_domain": true },
+    { "pattern": "maps.nenaj.at", "custom_domain": true },
+    { "pattern": "salzburg.nenaj.at", "custom_domain": true },
+    { "pattern": "innsbruck.nenaj.at", "custom_domain": true },
+    { "pattern": "klagenfurt.nenaj.at", "custom_domain": true },
+    { "pattern": "villach.nenaj.at", "custom_domain": true },
+    { "pattern": "wels.nenaj.at", "custom_domain": true },
+    { "pattern": "stpoelten.nenaj.at", "custom_domain": true },
+    { "pattern": "bregenz.nenaj.at", "custom_domain": true },
+    { "pattern": "eisenstadt.nenaj.at", "custom_domain": true },
+    { "pattern": "world.nenaj.at", "custom_domain": true }
+  ],
+  "workers_dev": false
+}

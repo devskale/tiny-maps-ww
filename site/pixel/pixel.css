@@ -1,0 +1,16 @@
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+html, body { height: 100%; margin: 0; background: #8E9A88; color: #F5F8FC; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; overflow: hidden; }
+#view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
+#view:active { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+#world img { position: absolute; image-rendering: pixelated; user-select: none; -webkit-user-drag: none; }
+.bar { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 12px; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgb(9 15 26 / .86); }
+.bar h1 { margin: 0; font-size: 22px; line-height: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.bar p { margin: 4px 0 0; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #AEBBCD; }
+.back { padding: 7px 10px; background: #A64DF0; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.zoom { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button { width: 40px; height: 40px; border: 0; background: rgb(9 15 26 / .86); color: #F5F8FC; font-family: inherit; font-size: 24px; font-weight: 700; line-height: 1; cursor: pointer; }
+.credit { position: absolute; left: 12px; bottom: 8px; margin: 0; padding: 3px 8px; background: rgb(9 15 26 / .7); font-size: 12px; letter-spacing: .04em; }
+.credit a { color: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid #FF3F9B; outline-offset: 2px; }

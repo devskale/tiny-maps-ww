@@ -1,0 +1,2858 @@
+// tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
+// blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202180049";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202180049";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202180049";
+const V = "20261202180049"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+// data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
+// code leaves them in every cache
+const DV = "60e45d5da9df";
+
+const TILES = "https://tiles.openfreemap.org/planet";
+const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+// Austria and every city live on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at
+const ON_MAPS = !location.hostname.startsWith("world.");
+const cityUrl = (c, hash = "") => c.mode === "world" ? `https://world.nenaj.at/${hash}`
+  : (ON_MAPS ? "" : "https://maps.nenaj.at") + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
+// which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
+const CITIES = await fetch(`/data/cities.json?v=${DV}`).then((r) => r.json());
+const CITY = CITIES[document.documentElement.dataset.city]
+  || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
+// place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
+if (LANG !== "de") {
+  for (const c of Object.values(CITIES)) c.name = placeName(c.name);
+  document.title = `${CITY.name}, ${tr("Karte")}`;
+}
+translatePage();
+document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
+// right-to-left languages: each text runs from the right, the map's panels keep their places
+if (RTL) document.body.dir = "auto";
+{ // the language list: every language under its own name; the choice lives in the address, nothing is stored
+  const a = document.getElementById("langSwitch");
+  const mine = LANGS.find(([c]) => c === LANG);
+  a.textContent = mine[1]; a.lang = LANG; a.removeAttribute("hreflang"); a.href = "#";
+  a.setAttribute("aria-haspopup", "true"); a.setAttribute("aria-expanded", "false");
+  let box = null;
+  const close = () => { box?.remove(); box = null; a.setAttribute("aria-expanded", "false"); };
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (box) return close();
+    box = document.createElement("div"); box.className = "lang-list"; box.setAttribute("role", "menu");
+    for (const [code, name] of LANGS) {
+      const u = new URL(location.href); u.searchParams.set("lang", code);
+      const l = Object.assign(document.createElement("a"), { href: u.toString(), textContent: name, lang: code, hreflang: code });
+      l.setAttribute("role", "menuitem"); if (code === LANG) l.setAttribute("aria-current", "true");
+      box.append(l);
+    }
+    a.after(box); a.setAttribute("aria-expanded", "true");
+    box.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" });
+  });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  addEventListener("pointerdown", (e) => { if (box && !box.contains(e.target) && e.target !== a) close(); });
+  // the legal pages in English for every language but German
+  if (LANG !== "de") {
+    for (const l of document.querySelectorAll('a[href="/datenschutz"]')) l.href = "/privacy";
+    for (const l of document.querySelectorAll('a[href="/impressum"]')) l.href = "/legal";
+  }
+}
+document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
+// spoken directions exist in German and English; other languages show the moves only
+if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
+// a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
+// showing Wien): then throw away what is kept here and load fresh, once
+{
+  const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
+  const expected = sub === "world" ? "welt" : sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
+  if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
+    (async () => {
+      try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
+      try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
+      const u = new URL(location.href); u.searchParams.set("fresh", "1"); location.replace(u.toString());
+    })();
+  }
+}
+// the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
+// one you fly into (no page change, see enterCity)
+let AC = CITY.mode ? null : CITY;
+const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
+const START = CITY.start;
+const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
+// phones land flat, seen from above (3D houses come with the 3D button): a tilted city with every house is the
+// heaviest picture there is, and a phone should get the map fast
+const HOME = { center: START, zoom: innerWidth < 640 ? CITY.zoom - 1 : CITY.zoom, pitch: FLAT || innerWidth < 640 ? 0 : 56, bearing: FLAT || innerWidth < 640 ? 0 : -22 };
+const AT_BOX = [[9.53, 46.37], [17.16, 49.02]];
+const fitPad = () => (innerWidth <= 640 ? { top: 70, bottom: 170, left: 14, right: 14 } : { top: 60, bottom: 150, left: 60, right: 60 });
+// one map for all of Austria: every page may roam the whole country, it only starts in its own city
+// a generous frame of sea around Austria, so a tall phone screen can show the whole island
+const BOUNDS = CITY.mode === "world" ? null : [[5.5, 41.5], [21.2, 53.5]];
+const TILE_MODE = CITY.mode === "tiles"; // maps.nenaj.at: all of Austria
+// the world page asks the route and address services for the whole world, also inside an installed city app (/s/welt)
+const SCOPE = CITY.mode === "world" ? "&scope=world" : "";
+// world.nenaj.at: the whole world, blips straight from the map tiles (no island, no data of our own)
+const WORLD = CITY.mode === "world";
+const ISLAND = new Set(); // world: the countries picked as an island
+const BASE_FILTER = {};
+const LABEL_BOXES = [];   // world: screen boxes the city markers took, the country names keep out of them   // world: the tag layers' filters before an island narrows them
+// OpenMapTiles poi subclass (or class) -> our kind; what has no kind here gets no blip
+const WORLD_KIND = ["match", ["coalesce", ["get", "subclass"], ""],
+  "restaurant", "restaurant", "cafe", "kaffeehaus", "fast_food", "fastfood", "bar", "bar", "pub", "bar", "biergarten", "bar", "nightclub", "club",
+  "ice_cream", "eis", "bakery", "baeckerei", "theatre", "theater", "cinema", "kino", "museum", "museum", "library", "bibliothek",
+  "place_of_worship", "kirche", "marketplace", "markt", "supermarket", "supermarkt", "tobacco", "trafik", "books", "buch", "clothes", "mode",
+  "hairdresser", "friseur", "tattoo", "tattoo", "hotel", "hotel", "hostel", "hotel", "drinking_water", "trinkbrunnen", "toilets", "wc",
+  "atm", "bankomat", "pharmacy", "apotheke", "post_office", "post", "bicycle_rental", "citybike", "charging_station", "laden", "fuel", "tanke",
+  "car_repair", "werkstatt", "car_wash", "waschanlage", "hospital", "spital", "police", "polizei", "university", "uni", "college", "uni",
+  "swimming_pool", "bad", "water_park", "bad", "playground", "spielplatz", "dog_park", "hundezone", "fitness_centre", "fitness", "stadium", "stadion",
+  "attraction", "sehenswert", "viewpoint", "aussicht", "station", "bahnhof", "halt", "bahnhof", "tram_stop", "tram", "subway", "ubahn",
+  ""];
+// The map palette (after tiny.london): green land, darker forest, lavender towns, near-white roads, a petrol sea.
+const C = {
+  land: "#82A38D", block: "#B4BCCB", low: "#A3B6CE", mid: "#8FA9C5", tall: "#7391B6", edge: "#98ABC4",
+  gasse: "#D9DCE0", strasse: "#E6E6E2", gelb: "#E8E2C8", wasser: "#449FB9", ufer: "#5DB2CB",
+  park: "#8AAE94", wald: "#6C9580", wein: "#9DAA7A", acker: "#93A585", friedhof: "#86A893", sport: "#7FA98C",
+  bahn: "#AEB6C3", gleis: "#8D98AA", ink: "#0A121E", route: "#FF3D8F",
+};
+// glyph colour per blip; U-Bahn keeps its blue square, S-Bahn its blue disc
+const GLYPH = {
+  sehenswert: "#FFFFFF", kaffeehaus: "#F6D9A8", heuriger: "#BCE66C", wuerstel: "#FFCC3D", museum: "#FFFFFF",
+  theater: "#FF86B0", kino: "#FFFFFF", bar: "#FFB45E", club: "#DDA6FF", eis: "#FFB8CC", markt: "#FFA95E",
+  bad: "#7EDCFF", aussicht: "#FFFFFF", stadion: "#FFFFFF", trafik: "#FF6B5E", baeckerei: "#F6D9A8",
+  spital: "#FFFFFF", polizei: "#8FB8FF", restaurant: "#FFFFFF", wirtshaus: "#F6D9A8", kebab: "#FFB45E", pizza: "#FFB45E",
+  vegan: "#9BE67A", vegetarisch: "#9BE67A", koscher: "#8FB8FF", halal: "#7FE0B0", bibliothek: "#FFFFFF", kirche: "#FFFFFF",
+  buch: "#FFFFFF", hotel: "#8FB8FF", trinkbrunnen: "#7EDCFF", wc: "#FFFFFF", bankomat: "#9BE67A", post: "#FFCC3D",
+  laden: "#9BE67A", uni: "#FFFFFF", spielplatz: "#FFCC3D", hundezone: "#F6D9A8", fastfood: "#FFB45E",
+  werkstatt: "#FF86B0", waschanlage: "#7EDCFF",
+};
+// diet kinds repeat places that already have a blip, so they only show when picked in the legend
+const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
+
+const $ = (id) => document.getElementById(id);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = (n) => n.toLocaleString(LOCALE);
+const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`);
+
+/* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
+const apiMemo = new Map();
+async function api(path, ttl = 120000) {
+  const hit = apiMemo.get(path);
+  if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
+  const r = await fetch(path);
+  if (r.status === 429 || r.status === 503) busy();
+  if (r.ok) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
+  return r;
+}
+let busyT = 0;
+function busy() {
+  if (Date.now() - busyT < 15000) return;
+  busyT = Date.now();
+  setTimeout(() => flash(tr("Gerade ist sehr viel los. Bitte gleich nochmal probieren.")), 0);
+}
+
+/* ---------- blip pictures ---------- */
+function iconSvg(cat) {
+  const icon = CAT_ICON[cat.key];
+  let body;
+  if (icon === "U") {
+    body = `<rect x="4" y="4" width="24" height="24" rx="5" fill="#1D4E9E" stroke="${C.ink}" stroke-width="2.6"/>` +
+      `<path d="M11.8 9.5v7.8a4.2 4.2 0 0 0 8.4 0V9.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+  } else if (icon === "S") {
+    body = `<circle cx="16" cy="16" r="12.5" fill="#2F6DB5" stroke="${C.ink}" stroke-width="2.6"/>` +
+      `<path d="M20 11.4c-.8-1.2-2.2-1.9-3.9-1.9-2.4 0-4 1.3-4 3.1 0 4.2 8.2 2.4 8.2 6.7 0 1.9-1.7 3.3-4.2 3.3-1.9 0-3.4-.7-4.2-2.1" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/>`;
+  } else {
+    const col = GLYPH[cat.key] || "#FFFFFF";
+    const g = (stroke, width, extra = "") => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${ICONS[icon]}</g>`;
+    body = icon === "star"
+      ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
+      : g(C.ink, 6.4) + g(col, 2.4);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${body}</svg>`;
+}
+const svgUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+
+/* ---------- style ---------- */
+const w = (stops) => ["interpolate", ["exponential", 1.6], ["zoom"], ...stops.flat()];
+const heightRamp = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 12], 6, C.low, 25, C.mid, 70, C.tall];
+function layers({ radar = false } = {}) {
+  const fill = (id, layer, filter, color, extra = {}) => ({ id, type: "fill", source: "omt", "source-layer": layer, ...(filter ? { filter } : {}), paint: { "fill-color": color }, ...extra });
+  const off = { visibility: "none" };
+  const under = radar || UNDERLAY_MODE || WORLD ? [] : [
+    { id: "u-bild", type: "raster", source: "underlay", paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } },
+    // abroad: the plain ground and the big roads, drawn only while a route goes there (see showAbroad)
+    { id: "x-land", type: "background", layout: off, paint: { "background-color": C.land } },
+    { id: "x-block", type: "fill", source: "out", "source-layer": "landuse", layout: off, filter: ["match", ["get", "class"], ["residential", "commercial", "industrial", "retail"], true, false], paint: { "fill-color": C.block } },
+    { id: "x-wald", type: "fill", source: "out", "source-layer": "landcover", layout: off, filter: ["==", ["get", "class"], "wood"], paint: { "fill-color": C.wald } },
+    { id: "x-wasser", type: "fill", source: "out", "source-layer": "water", layout: off, paint: { "fill-color": C.wasser } },
+    { id: "x-strasse", type: "line", source: "out", "source-layer": "transportation", layout: { ...off, "line-cap": "round", "line-join": "round" },
+      filter: ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary"], true, false],
+      paint: { "line-color": C.gelb, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 6, 1, 12, 3, 16, 10] } },
+  ];
+  const L = [
+    { id: "bg", type: "background", paint: { "background-color": radar ? C.block : C.land } },
+    ...under,
+    fill("block", "landuse", ["match", ["get", "class"], ["residential", "commercial", "retail", "industrial", "neighbourhood", "quarter", "suburb", "school", "university", "college", "hospital", "kindergarten", "garages"], true, false], C.block),
+    fill("bahngrund", "landuse", ["==", ["get", "class"], "railway"], C.bahn),
+    fill("acker", "landcover", ["all", ["==", ["get", "class"], "farmland"], ["!=", ["get", "subclass"], "vineyard"]], C.acker),
+    fill("weinberg", "landcover", ["==", ["get", "subclass"], "vineyard"], C.wein),
+    fill("wald", "landcover", ["==", ["get", "class"], "wood"], C.wald),
+    fill("wiese", "landcover", ["match", ["get", "class"], ["grass", "wetland"], true, false], C.park),
+    fill("friedhof", "landuse", ["==", ["get", "class"], "cemetery"], C.friedhof),
+    fill("park", "park", null, C.park),
+    fill("sport", "landuse", ["match", ["get", "class"], ["stadium", "pitch", "playground", "track"], true, false], C.sport),
+    { id: "ufer", type: "line", source: "omt", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"],
+      paint: { "line-color": C.ufer, "line-width": w([[10, 1.5], [14, 5], [18, 12]]) } },
+    fill("wasser", "water", ["!=", ["get", "brunnel"], "tunnel"], WORLD ? ["match", ["get", "class"], "ocean", "#2E91B0", C.wasser] : C.wasser),
+    // the world drawn like a game island: a band of shallow water along every coast and a thin line of sand,
+    // drawn from one coastline (Natural Earth, public domain) so tile edges leave no seams; up close the map's own water takes over
+    ...(WORLD && !radar ? [
+      { id: "flachwasser", type: "line", source: "coast", maxzoom: 8, layout: { "line-join": "round" },
+        paint: { "line-color": "#45A9C6", "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 3, 7, 10],
+                 "line-width": ["interpolate", ["linear"], ["zoom"], 1, 5, 4, 12, 7, 24], "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 6, 7, 12],
+                 "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 1, 8, 0] } },
+      { id: "sandstrich", type: "line", source: "coast", maxzoom: 8, layout: { "line-join": "round" },
+        paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 1, .7, 7, 1.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 1, 8, 0] } },
+    ] : []),
+    { id: "bach", type: "line", source: "omt", "source-layer": "waterway", filter: ["!=", ["get", "brunnel"], "tunnel"],
+      paint: { "line-color": C.wasser, "line-width": w([[11, .8], [15, 3], [18, 7]]) } },
+    fill("piste", "aeroway", ["match", ["get", "class"], ["runway", "taxiway", "apron"], true, false], C.bahn),
+  ];
+  if (!radar) {
+    L.push({ id: "haus", type: "fill", source: "omt", "source-layer": "building", minzoom: 13,
+      paint: { "fill-color": heightRamp, "fill-outline-color": C.edge, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 1] } });
+  }
+  // a layer that starts at a zoom fades in over half a step, instead of switching on at once
+  const fadeIn = (z) => ["interpolate", ["linear"], ["zoom"], z, 0, z + 0.6, 1];
+  const road = (id, classes, color, stops, extra = {}) => ({
+    id, type: "line", source: "omt", "source-layer": "transportation", ...extra,
+    filter: ["all", ["match", ["get", "class"], classes, true, false], ["!=", ["get", "brunnel"], "tunnel"]],
+    layout: { "line-cap": "round", "line-join": "round" },
+    // the radar is a road map: its streets are drawn broader so they read at that small size; far out they fade
+    paint: { "line-color": color, "line-width": w(radar ? stops.map(([z, v]) => [z, v * 1.7]) : stops),
+             "line-opacity": radar ? 1 : extra.minzoom ? fadeIn(extra.minzoom) : ["interpolate", ["linear"], ["zoom"], 7, 0.35, 10, 1] },
+  });
+  if (!radar) L.push(road("weg", ["path", "track"], C.gasse, [[14, .5], [16, 1.6], [18, 3.5]], { minzoom: 14 }));
+  L.push(
+    road("gasse", ["minor", "service"], C.gasse, [[12, .5], [14, 2.4], [16, 7], [18, 18]], { minzoom: 11.5 }),
+    road("strasse", ["tertiary", "secondary"], C.strasse, [[10, .8], [13, 3], [16, 10], [18, 24]]),
+    { id: "gleis", type: "line", source: "omt", "source-layer": "transportation", minzoom: 11,
+      filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"]],
+      paint: { "line-color": C.gleis, "line-width": w([[11, .6], [15, 1.6], [18, 3.2]]) } },
+    road("haupt", ["primary", "trunk", "motorway"], C.gelb, [[8, 1], [12, 3], [15, 9], [18, 28]]),
+  );
+  // far out: motorways and railways tie the cities together; they step back as you zoom into a city
+  if (!radar) {
+    L.splice(L.findIndex((l) => l.id === "gasse"), 0,
+      { id: "bahn-fern", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, maxzoom: 11.5,
+        filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"], ["!", ["has", "service"]]],
+        paint: { "line-color": "#7C8CA3", "line-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0.9, 11.5, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.8, 8, 1.3, 11, 1.8] } });
+    L.push(
+      { id: "autobahn-rand", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, maxzoom: 11,
+        filter: ["all", ["==", ["get", "class"], "motorway"], ["!=", ["get", "ramp"], 1]], layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#C9C2A6", "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 2.6, 8, 4.2, 11, 6.4] } },
+      { id: "autobahn", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, maxzoom: 11,
+        filter: ["all", ["==", ["get", "class"], "motorway"], ["!=", ["get", "ramp"], 1]], layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.gelb, "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 8, 3, 11, 4.6] } });
+  }
+  // borders: the country as a bold line, the Bundesländer finer (those mostly matter on maps.nenaj.at); the world has none, as on a game map
+  if (!WORLD) L.push({ id: "land-grenze", type: "line", source: "omt", "source-layer": "boundary", maxzoom: 14,
+    filter: ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+    layout: { "line-join": "round" },
+    paint: { "line-color": C.ink, "line-opacity": .45, "line-dasharray": [4, 2.5], "line-width": ["interpolate", ["linear"], ["zoom"], 6, .8, 12, 2] } });
+  if (!WORLD) L.push({ id: "staat-grenze-halo", type: "line", source: "omt", "source-layer": "boundary",
+    filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+    layout: { "line-join": "round" },
+    paint: { "line-color": "#FFFFFF", "line-opacity": .7, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 4, 12, 9] } });
+  if (!WORLD) L.push({ id: "staat-grenze", type: "line", source: "omt", "source-layer": "boundary",
+    filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": C.ink, "line-opacity": .85, "line-dasharray": [3, 1.6], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 12, 4] } });
+  if (!radar) {
+    L.push({ id: "bezirk-grenze", type: "line", source: "bezirke",
+      paint: { "line-color": C.ink, "line-opacity": .32, "line-dasharray": [3, 2], "line-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 16, 2] } });
+  }
+  // outside Austria: open water, the coast drawn as a soft bright line
+  if (!WORLD) L.push({ id: "aussen", type: "fill", source: "mask", paint: { "fill-color": "#2E91B0" } },
+    // shallow water along the coast and a darker channel further out, worked out from the distance to the border (scripts/sea.py)
+    // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
+    ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
+    { id: "kueste", type: "line", source: "outline", layout: { "line-join": "round" }, paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 3] } });
+  L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : .85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 17, 5.5] } });
+  L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
+  { id: "route", type: "line", source: "route", filter: ["!=", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["match", ["get", "mode"], "rad", "#1FA37A", C.route], "line-width": radar ? 4 : ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7] } },
+  { id: "route-fuss", type: "line", source: "route", filter: ["==", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": C.route, "line-dasharray": [0.1, 1.8], "line-width": radar ? 5 : ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] } });
+  return L;
+}
+const empty = { type: "FeatureCollection", features: [] };
+function style({ radar = false } = {}) {
+  return {
+    version: 8,
+    // the world as a globe in space; zooming in flattens it into the usual map by itself
+    ...(WORLD && !radar ? { projection: { type: "globe" }, sky: { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0],
+      // a pink haze around the globe
+      "sky-color": "#2A0F3D", "horizon-color": "#FF5FA8", "fog-color": "#FF5FA8", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 } } : {}),
+    sources: {
+      // like a game map the world ends at the border: no tiles are fetched outside Austria at all
+      omt: WORLD ? { type: "vector", url: TILES, attribution: "" } : { type: "vector", url: TILES, attribution: "", bounds: [9.4, 46.3, 17.3, 49.1] },
+      ...(WORLD ? {} : {
+        mask: { type: "geojson", data: `/data/at/mask.json?v=${DV}` },
+        // the same tiles without the border, only switched on while a route leaves Austria
+        ...(radar ? {} : { out: { type: "vector", url: TILES, attribution: "" } }),
+        meer: { type: "image", url: `/underlay/sea.webp?v=${DV}`, coordinates: [[8.3, 49.8], [18.4, 49.8], [18.4, 45.6], [8.3, 45.6]] },
+        outline: { type: "geojson", data: `/data/at/outline.json?v=${DV}` },
+      }),
+      // the same tiles, but never finer than zoom 7: a coarse picture of all Austria that is always there underneath,
+      // so a detail tile that is still on its way never leaves an empty patch
+      // one finished picture of all Austria under everything (scripts/underlay.mjs): always complete at any zoom,
+      // so zooming out never shows an empty patch while tiles are still on their way
+      ...(radar || UNDERLAY_MODE || WORLD ? {} : { underlay: { type: "image", url: `/underlay/${innerWidth <= 640 ? "at-m" : "at"}.webp?v=${DV}`, coordinates: [[9.45, 49.12422], [17.22, 49.12422], [17.22, 46.27279], [9.45, 46.27279]] } }),
+      bezirke: { type: "geojson", data: D("districts") },
+      ...(WORLD && !radar ? { coast: { type: "geojson", data: `/data/welt/coast.json?v=${DV}` } } : {}),
+      ubahn: { type: "geojson", data: D("lines") },
+      route: { type: "geojson", data: empty },
+    },
+    ...(radar ? {} : { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }),
+    layers: layers({ radar }),
+    light: { anchor: "viewport", color: "#FFFFFF", intensity: .32, position: [1.3, 210, 35] },
+    // the far edge of the tilted city melts into a pale haze instead of stopping hard
+    sky: { "sky-color": "#8DBBE8", "horizon-color": "#C6CFDA", "fog-color": "#C6CFDA",
+      "sky-horizon-blend": .6, "horizon-fog-blend": .7, "fog-ground-blend": .55, "atmosphere-blend": 0 },
+  };
+}
+
+/* ---------- main map ---------- */
+const hashParams = () => new URLSearchParams(location.hash.slice(1));
+const hadHash = hashParams().has("map");
+// ?poster renders the picture the page shows before the map starts: the first camera, held still
+const POSTER_MODE = new URLSearchParams(location.search).has("poster");
+const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
+const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD && !POSTER_MODE;
+// unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
+try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
+let map;
+try {
+  map = new maplibregl.Map({
+    container: "map", style: style(),
+    // the start: all Austria as an island, fitted to the screen, then a flight down into the city
+    ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } } : HOME),
+    maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 19, maxPitch: 62,
+    hash: "map", attributionControl: false, fadeDuration: 200,
+    // sharp enough on any phone, without drawing 3x3 pixels per point
+    pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
+    // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
+    cancelPendingTileRequestsWhileZooming: true,
+  });
+} catch (err) {
+  showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
+  throw err;
+}
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; } };
+function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
+
+/* ---------- blips ---------- */
+let CATS = [], GROUPS = [], poiFC = null;
+const IMAGES = new Map();
+// The zoom at which a kind comes into view while many kinds are on: rare ones from far away, everyday shops close up.
+const FROM = {
+  sehenswert: 0,
+  ubahn: 12.4, bahnhof: 12.4, heuriger: 12.4, wuerstel: 12.4, museum: 12.4, theater: 12.4, markt: 12.4, bad: 12.4, stadion: 12.4, kino: 12.4, aussicht: 12.4, spital: 12.4,
+  koscher: 12.4, halal: 12.4, uni: 12.4, apotheke: 15, werkstatt: 15,
+  kaffeehaus: 15, bar: 15, club: 15, eis: 15, trafik: 15, polizei: 15, tanke: 15, wirtshaus: 15, kebab: 15, pizza: 15,
+  vegan: 15, hotel: 15, bibliothek: 15, kirche: 15, buch: 15, post: 15, restaurant: 15, tram: 15, fastfood: 15,
+};
+// landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
+// kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
+const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
+// the world adds one more: the map tiles' own points, for everywhere outside Austria
+const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w"] : []);
+// Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
+const NONE = ["==", ["get", "i"], -2];
+let shown = null; // null: all kinds; else a Set of kind keys
+{
+  const p = hashParams().get("show");
+  if (p) shown = new Set(p.split(",").filter(Boolean));
+}
+const isOn = (k) => !shown || shown.has(k);
+// places come in cells of about 19 x 28 km, loaded for what is on screen; the overview kinds are always there
+const AT = (name) => `/data/at/${name}.json?v=${DV}`;
+const poiData = WORLD
+  // the world: inside Austria the same places as on the city pages (hours, departures, Öffi lines), no overview set
+  ? fetch(AT("meta")).then((r) => r.json()).then((meta) => ({ ...meta, top: { p: [], d: [] }, cats: meta.cats.map((c) => ({ ...c, n: -1 })) }))
+  : Promise.all([fetch(AT("meta")).then((r) => r.json()), fetch(AT("top")).then((r) => r.json())]).then(([meta, top]) => ({ ...meta, top }));
+const DET = new Map();     // feature index -> its detail row, for the info card
+const FEATS = [];          // every loaded blip
+const CELLS = new Map();   // cell key -> "loading" | "ok"
+let META = null, nextI = 0, levelOf = () => 3;
+// a cell's details (hours, address, lines) live in their own file, fetched the first time a card in that cell opens
+const DREF = new Map();    // feature index -> [cell, row in its details file]
+const CELL_DET = new Map(); // cell -> promise of its details
+const cellDetails = (cell) => CELL_DET.get(cell) || CELL_DET.set(cell, fetch(`/data/at/d/${cell}.json?v=${DV}`).then((r) => r.json()).catch(() => { CELL_DET.delete(cell); return null; })).get(cell);
+function addPlaces(pack, cell) {
+  for (const [c, lon, lat, name, d] of pack.p) {
+    const i = nextI++;
+    if (d >= 0) { if (pack.d) DET.set(i, pack.d[d]); else DREF.set(i, [cell, d]); }
+    FEATS.push({ type: "Feature", id: i, geometry: { type: "Point", coordinates: [lon, lat] }, properties: { i, c, d: d >= 0 ? i : -1, k: CATS[c].key, t: levelOf(CATS[c].key), name } });
+  }
+}
+// new places are added to what is drawn, not swapped in: blips already on screen stay as they are, no blink
+let refreshT = 0, pushed = 0;
+function refreshPlaces() {
+  clearTimeout(refreshT);
+  refreshT = setTimeout(() => {
+    const add = FEATS.slice(pushed); pushed = FEATS.length;
+    if (!add.length) return;
+    poiFC = { type: "FeatureCollection", features: FEATS };
+    for (const src of [map.getSource("pois"), radar?.getSource("pois")]) {
+      if (!src) continue;
+      if (src.updateData) src.updateData({ add }); else src.setData(poiFC);
+    }
+  }, 60);
+}
+let introMoving = false;
+// box: [west, south, east, north] to load an area other than the screen (the landing spot of the start flight)
+async function loadCells(box) {
+  if (introMoving && !box) return;
+  if (!META || (!box && map.getZoom() < LEVELS[1] - 0.6)) return;
+  const bb = map.getBounds();
+  const b = box ? { getWest: () => box[0], getSouth: () => box[1], getEast: () => box[2], getNorth: () => box[3] } : bb;
+  // the world takes Austria's overview places (stations, sights) only once someone zooms in there
+  if (WORLD && !CELLS.has("top")) {
+    const c = map.getCenter();
+    if (c.lng > 9.4 && c.lng < 17.3 && c.lat > 46.3 && c.lat < 49.1) {
+      CELLS.set("top", "loading");
+      fetch(AT("top")).then((r) => r.json()).then((top) => { CELLS.set("top", "ok"); addPlaces(top); refreshPlaces(); }).catch(() => CELLS.delete("top"));
+    }
+  }
+  const C = META.cell, have = new Set(META.cells);
+  // half a screen extra on every side, so panning and zooming out find the places already there
+  const mx = (b.getEast() - b.getWest()) / 2, my = (b.getNorth() - b.getSouth()) / 2;
+  const want = [];
+  for (let x = Math.floor((b.getWest() - mx) / C); x <= Math.floor((b.getEast() + mx) / C); x++)
+    for (let y = Math.floor((b.getSouth() - my) / C); y <= Math.floor((b.getNorth() + my) / C); y++) {
+      const k = `${x}_${y}`;
+      if (have.has(k) && !CELLS.has(k)) want.push(k);
+    }
+  for (const k of want.slice(0, 16)) {
+    CELLS.set(k, "loading");
+    fetch(`/data/at/c/${k}.json?v=${DV}`).then((r) => r.json()).then((pack) => { CELLS.set(k, "ok"); addPlaces(pack, k); refreshPlaces(); })
+      .catch(() => CELLS.delete(k));
+  }
+}
+
+// Austria's border for the world page: the tiles' own points only outside it, so nothing shows twice
+let AT_AREA = null;
+if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
+  const ring = fc.features[0].geometry.coordinates[0].filter((_, i) => i % 4 === 0);
+  ring.push(ring[0]);
+  AT_AREA = { type: "Polygon", coordinates: [ring] };
+  applyFilters();
+}).catch(() => {});
+function poiFilter(i) {
+  if (POI_LAYERS[i] === "pois-w") {
+    if (!AT_AREA) return NONE;
+    const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
+    // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
+    const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
+    return ["all", kinds, notPrivatePool, ["!", ["within", AT_AREA]]];
+  }
+  if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]]];
+  const pick = ["in", ["get", "k"], ["literal", [...shown]]];
+  // with only a few kinds chosen there is room to show them from any distance, all in the top layer
+  if (shown.size <= 3) return i === 0 ? pick : NONE;
+  return ["all", ["==", ["get", "t"], i], pick];
+}
+function writeShowToLink() {
+  const p = hashParams();
+  if (shown && shown.size) p.set("show", [...shown].join(",")); else p.delete("show");
+  const h = decodeURIComponent(p.toString());
+  history.replaceState(history.state, "", h ? "#" + h : location.pathname);
+}
+map.on("moveend", () => { if (shown) setTimeout(writeShowToLink, 0); });
+function applyFilters() {
+  if (!map.getLayer("pois-0")) return;
+  // a kind you picked on purpose shows from regional zoom; everything else waits for city zoom
+  map.setLayerZoomRange("pois-0", shown ? 8.5 : LEVELS[0], 24);
+  if (map.getLayer("pois-w")) map.setLayerZoomRange("pois-w", shown ? 8.5 : LEVELS[0], 24);
+  POI_LAYERS.forEach((id, i) => map.setFilter(id, poiFilter(i)));
+  if (radar?.getLayer("pois-0")) POI_LAYERS.forEach((id, i) => { if (radar.getLayer(id)) radar.setFilter(id, poiFilter(i)); });
+  writeShowToLink();
+  let count = 0;
+  for (const c of CATS) if (shown ? shown.has(c.key) : !DIETS.has(c.key)) count += c.n;
+  $("legendTotal").textContent = WORLD ? "" : fmt(count);
+  const allN = document.querySelector(".list-all .n");
+  if (allN) allN.textContent = WORLD ? "" : fmt(CATS.reduce((s, c) => s + (DIETS.has(c.key) ? 0 : c.n), 0));
+  for (const b of document.querySelectorAll(".kind[data-key]")) {
+    const k = b.dataset.key;
+    b.setAttribute("aria-pressed", String(k ? (shown ? shown.has(k) : !DIETS.has(k)) : !shown));
+  }
+}
+
+const AT_COUNTS = {};
+document.querySelector(".legend-title").textContent = CITY.name;
+$("bezirk").textContent = CITY.name;
+map.on("load", async () => {
+  const data = await poiData;
+  META = data;
+  CATS = data.cats;
+  GROUPS = data.groups.map((g) => tr(g));
+  for (const c of CATS) c.label = catLabel(c.key, c.label);
+  for (const c of CATS) AT_COUNTS[c.key] = c.n;
+  // a city page counts the places of its own city, not those of all Austria
+  if (!TILE_MODE && !WORLD && CITY.kinds) for (const c of CATS) c.n = CITY.kinds[c.key] || 0;
+  await Promise.all(CATS.map((cat) => new Promise((done) => {
+    const img = new Image(64, 64);
+    img.onload = () => { try { map.addImage("cat-" + cat.key, img, { pixelRatio: 2 }); IMAGES.set(cat.key, img); } catch (err) { console.warn(err); } done(); };
+    img.onerror = () => { console.warn("icon failed", cat.key); done(); };
+    img.src = svgUrl(iconSvg(cat));
+  })));
+  // FROM is written in desktop zooms; the tier index is what counts, so phones (other LEVELS) work the same way
+  const DESK = [0, 12.4, 15, 16.3];
+  levelOf = (k) => { const i = DESK.indexOf(FROM[k] ?? 16.3); return i < 0 ? 3 : i; };
+  addPlaces(data.top);
+  map.addSource("pois", { type: "geojson", data: poiFC = { type: "FeatureCollection", features: FEATS.slice() } });
+  pushed = FEATS.length;
+  // the places where the start flight lands come right away, so the blips are there when the camera arrives
+  loadCells([HOME.center[0] - 0.07, HOME.center[1] - 0.045, HOME.center[0] + 0.07, HOME.center[1] + 0.045]);
+  map.on("moveend", () => loadCells());
+  let cellT = 0;
+  map.on("move", () => { const now = performance.now(); if (now - cellT > 400) { cellT = now; loadCells(); } });
+  map.addLayer({ id: "names", type: "line", source: "omt", "source-layer": "transportation_name",
+    filter: ["has", "name"], paint: { "line-opacity": 0, "line-width": 14 } });
+  map.addLayer({ id: "haus-3d", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 13,
+    filter: ["!=", ["get", "hide_3d"], true],
+    paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
+             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
+             "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
+  // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
+  if (WORLD) {
+    // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
+    map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
+      layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
+                "symbol-sort-key": ["coalesce", ["get", "rank"], 99], "icon-padding": 2, "icon-allow-overlap": false } });
+  }
+  for (let i = LEVELS.length - 1; i >= 0; i--) {
+    map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
+      layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
+                // stations win when blips collide: U-Bahn, S-Bahn and tram first, then the rest in legend order
+                "symbol-sort-key": ["match", ["get", "k"], "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]],
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, 1, 18, 5], "icon-allow-overlap": false } });
+  }
+  if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
+  // place names from the map tiles, for the readout outside the city districts we know
+  map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
+    filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
+    paint: { "circle-radius": 1, "circle-opacity": 0 } });
+  map.addLayer({ id: "pois-hover", type: "symbol", source: "pois", filter: ["==", ["get", "i"], -1],
+    layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true } });
+  if (shown) for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
+  if (shown && !shown.size) shown = null;
+  buildLegend();
+  setupRadarBlips();
+  applyFilters();
+  setBuildings();
+  updateWhere();
+  loadCells();
+  map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name }));
+  // the still picture steps aside once the live map has drawn its first full frame
+  map.once("idle", () => {
+    if (POSTER_MODE) { window.__tvPosterReady = true; return; }
+    const poster = $("poster");
+    if (poster) { poster.classList.add("gone"); setTimeout(() => poster.remove(), 500); }
+    // a short, calm move over ground that is already loaded: no new tiles, nothing reloads on the way
+    if (intro) setTimeout(() => {
+      introMoving = true;
+      // during the flight only the ground is drawn, at one pixel per point: houses, churches and blips come in when
+      // it lands, and the screen goes sharp again. Each frame of the flight stays light, also on a slow phone.
+      const heavy = ["haus-3d", "kirchen", ...POI_LAYERS].filter((id) => map.getLayer(id));
+      for (const id of heavy) map.setLayoutProperty(id, "visibility", "none");
+      const ratio = map.getPixelRatio();
+      try { map.setPixelRatio(1); } catch {}
+      map.once("moveend", () => {
+        try { map.setPixelRatio(ratio); } catch {}
+        for (const id of heavy) if (id !== "haus-3d" || map.getPitch() > 8) map.setLayoutProperty(id, "visibility", "visible");
+        setBuildings();
+      });
+      map.flyTo({ ...HOME, duration: innerWidth <= 640 ? 2800 : 3600, curve: 1.25, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), essential: true });
+      map.once("moveend", () => { introMoving = false; loadCells(); syncRadar(); });
+    }, 350);
+  });
+  if (TILE_MODE && !hadHash) {
+    const wide = innerWidth > 640;
+    map.fitBounds([[9.53, 46.37], [17.16, 49.02]], { padding: { left: wide ? 260 : 16, right: wide ? 70 : 60, top: 40, bottom: wide ? 40 : 90 }, duration: 0 });
+  }
+});
+
+/* ---------- legend ---------- */
+function buildLegend() {
+  const list = $("legendList");
+  const row = (key, label, n, src) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "kind"; b.dataset.key = key ?? "";
+    if (src) { const i = document.createElement("img"); i.src = src; i.alt = ""; b.append(i); } else { const s = document.createElement("span"); s.className = "dot"; b.append(s); }
+    const t = document.createElement("span"); t.className = "label"; t.textContent = label;
+    const c = document.createElement("span"); c.className = "n"; c.textContent = n >= 0 ? fmt(n) : "";
+    b.append(t, c);
+    // with everything on, a click picks just that kind; later clicks add or drop kinds; "Alle" goes back to everything
+    b.addEventListener("click", () => {
+      if (!key) shown = null;
+      else if (!shown) shown = new Set([key]);
+      else if (shown.has(key)) { shown.delete(key); if (!shown.size) shown = null; }
+      else { shown.add(key); if (shown.size === CATS.length) shown = null; }
+      applyFilters();
+    });
+    li.append(b);
+    return li;
+  };
+  const all = row(null, tr("Alle"), 0, null);
+  all.className = "list-all";
+  list.append(all);
+  const cityLinks = () => {
+    const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
+    const ORDER = ["welt", "oesterreich", "wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "villach", "wels", "stpoelten", "bregenz", "eisenstadt"];
+    const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)).map((c) => {
+      const li = document.createElement("li"), a = document.createElement("a");
+      a.className = "kind city-link"; a.href = cityUrl(c);
+      // (the link stays a real link for search engines; on maps.nenaj.at a click flies there instead of loading a page)
+      if (ON_MAPS && c.mode !== "world") a.addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        if (c.mode === "tiles") map.fitBounds([[9.53, 46.37], [17.16, 49.02]], { padding: 40, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 2400 });
+        else enterCity(c);
+      });
+      const dot = document.createElement("span"); dot.className = "dot";
+      const t = document.createElement("span"); t.className = "label"; t.textContent = c.mode === "tiles" ? tr("Ganz Österreich") : c.mode === "world" ? tr("Ganze Welt") : c.name;
+      a.append(dot, t); li.append(a); return li;
+    });
+    list.append(h, ...items);
+  };
+  if (TILE_MODE) cityLinks();
+  GROUPS.forEach((g, gi) => {
+    const h = document.createElement("li");
+    h.className = "group"; h.textContent = g;
+    const kinds = CATS.filter((c) => c.group === gi && c.n !== 0);
+    if (kinds.length) list.append(h, ...kinds.map((c) => row(c.key, c.label, c.n, svgUrl(iconSvg(c)))));
+  });
+  if (!TILE_MODE) cityLinks();
+}
+const legend = $("legend");
+legend.dataset.open = innerWidth < 900 ? "false" : "true";
+$("legendToggle").setAttribute("aria-expanded", legend.dataset.open);
+$("legendToggle").addEventListener("click", () => {
+  const open = legend.dataset.open !== "true";
+  legend.dataset.open = String(open);
+  $("legendToggle").setAttribute("aria-expanded", String(open));
+});
+
+/* ---------- the blip under the pointer: drawn larger, named ---------- */
+function blipAt(point) {
+  if (!map.getLayer("pois-0")) return null;
+  const f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
+  if (f && f.layer.id === "pois-w") {
+    const key = map.getLayer(f.layer.id) && worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
+    if (c < 0) return null;
+    return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
+  }
+  return f || null;
+}
+const tip = $("tip");
+let hoverI = -1, tipTimer;
+function showTip(f, point) {
+  const cat = CATS[f.properties.c];
+  tip.replaceChildren(document.createTextNode(f.properties.name || cat.label));
+  if (f.properties.name) { const s = document.createElement("small"); s.textContent = cat.label; tip.append(s); }
+  tip.style.left = point.x + "px"; tip.style.top = point.y + "px";
+  tip.hidden = false;
+}
+function setHover(i) {
+  if (i === hoverI) return;
+  hoverI = i;
+  if (map.getLayer("pois-hover")) map.setFilter("pois-hover", ["==", ["get", "i"], i]);
+}
+map.on("mousemove", (e) => {
+  pointer = e.lngLat;
+  queueWhere();
+  if (dragging) return;
+  const f = blipAt(e.point);
+  if (f) { map.getCanvas().style.cursor = "pointer"; setHover(f.properties.i); showTip(f, e.point); }
+  else { map.getCanvas().style.cursor = onPlayer(e.point) ? "grab" : ""; setHover(-1); tip.hidden = true; }
+});
+map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });
+
+/* ---------- street graph and routes ---------- */
+const SPEED = [25, 19, 14, 12, 11, 9, 8, 4, 12]; // m/s by class, in the order of roads.json "classes"
+let G = null;
+// loaded the first time a route is asked for, not with the page (about 400 KB and a long parse)
+let graphLoad = null;
+const graphReady = () => graphLoad ??= fetch(D("roads")).then((r) => r.json()).then((raw) => {
+  const n = raw.n.length / 2, lon = new Float64Array(n), lat = new Float64Array(n);
+  for (let i = 0, x = 0, y = 0; i < n; i++) { x += raw.n[2 * i]; y += raw.n[2 * i + 1]; lon[i] = x / 1e5; lat[i] = y / 1e5; }
+  const gp = raw.g.length / 2, glon = new Float64Array(gp), glat = new Float64Array(gp);
+  for (let i = 0, x = 0, y = 0; i < gp; i++) { x += raw.g[2 * i]; y += raw.g[2 * i + 1]; glon[i] = x / 1e5; glat[i] = y / 1e5; }
+  const m = raw.e.length / 5, adj = Array.from({ length: n }, () => []);
+  for (let e = 0; e < m; e++) {
+    const a = raw.e[5 * e], b = raw.e[5 * e + 1], len = raw.e[5 * e + 2], cls = raw.e[5 * e + 3], flag = raw.e[5 * e + 4];
+    const cost = len / SPEED[cls];
+    if (flag !== 2) adj[a].push(b, cost, e, 0);
+    if (flag !== 1) adj[b].push(a, cost, e, 1);
+  }
+  // a grid over the junctions, for the one nearest a point
+  const cell = 0.004, grid = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = Math.floor(lon[i] / cell) + ":" + Math.floor(lat[i] / cell);
+    (grid.get(k) || grid.set(k, []).get(k)).push(i);
+  }
+  G = { n, lon, lat, glon, glat, go: raw.go, e: raw.e, adj, grid, cell };
+  return G;
+});
+const KX = 111320 * Math.cos((START[1] * Math.PI) / 180), KY = 110540;
+const dist = (ax, ay, bx, by) => Math.hypot((bx - ax) * KX, (by - ay) * KY);
+function nearestNode(p) {
+  const { grid, cell, lon, lat } = G;
+  const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
+  let best = -1, bd = Infinity;
+  for (let r = 1; r <= 3 && best < 0; r++) {
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+      for (const i of grid.get(cx + dx + ":" + (cy + dy)) || []) {
+        const d = dist(p[0], p[1], lon[i], lat[i]);
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+  }
+  return best;
+}
+function route(from, to) {
+  const { n, lon, lat, adj } = G;
+  const s = nearestNode(from), t = nearestNode(to);
+  if (s < 0 || t < 0) return null;
+  const g = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), via = new Int32Array(n).fill(-1), rev = new Uint8Array(n);
+  const heap = [[0, s]];
+  g[s] = 0;
+  const push = (item) => { heap.push(item); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const h = (i) => dist(lon[i], lat[i], lon[t], lat[t]) / 25;
+  while (heap.length) {
+    const [, u] = pop();
+    if (u === t) break;
+    const a = adj[u];
+    for (let k = 0; k < a.length; k += 4) {
+      const v = a[k], ng = g[u] + a[k + 1];
+      if (ng < g[v]) { g[v] = ng; prev[v] = u; via[v] = a[k + 2]; rev[v] = a[k + 3]; push([ng + h(v), v]); }
+    }
+  }
+  if (g[t] === Infinity) return null;
+  const parts = [];
+  let metres = 0;
+  for (let v = t; v !== s; v = prev[v]) {
+    const e = via[v], a = G.e[5 * e], b = G.e[5 * e + 1];
+    metres += G.e[5 * e + 2];
+    const pts = [[lon[a], lat[a]]];
+    for (let q = G.go[e]; q < G.go[e + 1]; q++) pts.push([G.glon[q], G.glat[q]]);
+    pts.push([lon[b], lat[b]]);
+    parts.push(rev[v] ? pts.reverse() : pts);
+  }
+  const line = [from];
+  for (const p of parts.reverse()) line.push(...p);
+  line.push(to);
+  const snapA = dist(from[0], from[1], lon[s], lat[s]), snapB = dist(to[0], to[1], lon[t], lat[t]);
+  return { line, metres: metres + snapA + snapB, seconds: g[t] + (snapA + snapB) / 1.4, snapA, snapB };
+}
+
+/* ---------- you: only your real position (after you allow it), never a made-up one ---------- */
+const player = { pos: null, heading: 0 };
+// a start you chose yourself (search, map, a blip); used when there is no real position or you prefer another start
+let startPick = null; // { pos, name }
+const origin = () => startPick?.pos || player.pos;
+// "you are here": a round puck with a white rim and a soft cone for the way you face
+const PLAYER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">
+  <defs><radialGradient id="c" cx="24" cy="24" r="22" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#FF3F9B" stop-opacity=".55"/><stop offset="1" stop-color="#FF3F9B" stop-opacity="0"/></radialGradient></defs>
+  <path d="M24 24 L12.5 3.5 A22 22 0 0 1 35.5 3.5 Z" fill="url(#c)"/>
+  <circle cx="24" cy="24" r="9.5" fill="#0A121E" opacity=".25"/>
+  <circle cx="24" cy="24" r="8" fill="#FF3F9B" stroke="#fff" stroke-width="3.2"/>
+</svg>`;
+function playerData() {
+  return player.pos ? { type: "Feature", geometry: { type: "Point", coordinates: player.pos }, properties: { h: player.heading } } : empty;
+}
+function showPlayer() { map.getSource("player")?.setData(playerData()); syncRadar(); }
+function addPlayerLayer() {
+  const img = new Image(96, 96);
+  img.onload = () => {
+    if (!map.hasImage("player")) map.addImage("player", img, { pixelRatio: 3 });
+    map.addSource("player", { type: "geojson", data: playerData() });
+    map.addLayer({ id: "player-shadow", type: "circle", source: "player",
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 10, 17, 22], "circle-color": "#FF3F9B", "circle-opacity": 0.16, "circle-pitch-alignment": "map" } });
+    map.addLayer({ id: "player", type: "symbol", source: "player",
+      layout: { "icon-image": "player", "icon-rotate": ["get", "h"], "icon-rotation-alignment": "map", "icon-pitch-alignment": "map",
+                "icon-allow-overlap": true, "icon-ignore-placement": true,
+                // grows with the city when you zoom in, like a thing on the street, not a sticker on the glass
+                "icon-size": ["interpolate", ["exponential", 1.6], ["zoom"], 11, .75, 15, 1.05, 17, 1.7, 19, 3.2] } });
+  };
+  img.src = svgUrl(PLAYER_SVG);
+}
+map.on("load", addPlayerLayer);
+function onPlayer() { return false; }
+let dragging = false;
+function setHeading(deg) { player.heading = deg; showPlayer(); }
+const bearingOf = (a, b) => (Math.atan2((b[0] - a[0]) * KX, (b[1] - a[1]) * KY) * 180) / Math.PI;
+
+/* ---------- waypoint ---------- */
+let waypoint = null; // { pos, name, marker }
+const wpEl = document.createElement("div");
+wpEl.className = "waypoint";
+wpEl.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z"/><circle cx="12" cy="12.5" r="4"/></svg><span class="wp-label"></span>';
+wpEl.title = "Wegpunkt. Klicken zum Entfernen";
+const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "bottom" });
+wpEl.addEventListener("click", (e) => { e.stopPropagation(); clearWaypoint(); });
+function clearWaypoint() {
+  waypoint = null;
+  $("goalInput").value = "";
+  $("tripOptions").hidden = true; $("tripAsk").hidden = true;
+  transitSeq++;
+  clearTransit();
+  $("tripLegs").hidden = true;
+  wpMarker.remove();
+  setRoute(null);
+  $("trip").hidden = true;
+  syncRadar();
+}
+async function setWaypoint(pos, name) {
+  waypoint = { pos, name };
+  setTimeout(syncClear);
+  wpMarker.setLngLat(pos).addTo(map);
+  await graphReady().catch(() => {});
+  updateRoute();
+}
+function setRoute(r) {
+  showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
+  const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
+  const fc = r ? { type: "FeatureCollection", features: [
+    { type: "Feature", geometry: { type: "LineString", coordinates: r.line }, properties: { mode } },
+    ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } })),
+  ] } : empty;
+  map.getSource("route")?.setData(fc);
+  radar?.getSource("route")?.setData(fc);
+}
+// Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
+// far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
+let carSeq = 0;
+async function osrmRoute(from, to, profile = "car") {
+  const r = await api(`/api/route?profile=${profile}&from=${fmtCoord(from)}&to=${fmtCoord(to)}${SCOPE}`, 600000);
+  if (!r.ok) return null;
+  const d = await r.json();
+  return d.line?.length > 1 ? { line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], profile } : null;
+}
+const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+async function updateRoute() {
+  if (!waypoint) return;
+  clearTransit();
+  $("tripLegs").hidden = true;
+  $("trip").hidden = false;
+  setGoalField(waypoint.name || tr("Punkt auf der Karte"));
+  if (!origin()) { askStart(); return; }
+  $("navGo").hidden = true;
+  // the world and all Austria: Öffis where the Wiener Linien planner answers, so when start and goal are both in Wien
+  if (WORLD || TILE_MODE) {
+    const wb = CITIES.wien.bounds, inWien = (p) => p && p[0] > wb[0][0] && p[0] < wb[1][0] && p[1] > wb[0][1] && p[1] < wb[1][1];
+    const ok = inWien(origin()) && inWien(waypoint.pos), ob = modeBox.querySelector('[data-mode="oeffi"]');
+    ob.hidden = !ok;
+    if (!ok && tripMode === "oeffi") modeBox.querySelector('[data-mode="auto"]')?.click();
+    syncWhen();
+  }
+  if (tripMode === "oeffi") { transitRoute(); return; }
+  // leaving Öffis: its connection list and time choice go away
+  $("tripOptions").hidden = true;
+  tripList = [];
+  const seq = ++carSeq, wp = waypoint;
+  const label = wpEl.querySelector(".wp-label");
+  await graphReady().catch(() => {});
+  const profile = tripMode === "rad" ? "bike" : tripMode === "fuss" ? "foot" : "car";
+  // the built-in street graph is for cars; bikes and feet always ask the FOSSGIS servers
+  const from = origin();
+  if (!from) { askStart(); return; }
+  let r = profile === "car" && G?.n ? route(from, wp.pos) : null;
+  if (r && (r.snapA > 60 || r.snapB > 60)) r = null; // more than a few steps off the graph: ask OSRM, it snaps to the real street
+  if (!r) {
+    $("tripDist").textContent = tr("suche...");
+    r = await osrmRoute(from, wp.pos, profile).catch(() => null);
+  }
+  if (seq !== carSeq || waypoint !== wp) return;
+  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = tr("keine Route gefunden"); return; }
+  setRoute(r);
+  $("navGo").hidden = !!startPick || !player.pos;
+  label.textContent = fmtTime(r.seconds);
+  $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
+  if (r.line.length > 2) setHeading(bearingOf(r.line[0], r.line[Math.min(2, r.line.length - 1)]));
+  // a route that leaves the screen: show all of it
+  const cvs = map.getCanvas(), w = cvs.clientWidth, h = cvs.clientHeight;
+  if (r.line.some((c) => { const q = map.project(c); return q.x < 0 || q.y < 0 || q.x > w || q.y > h; })) {
+    const xs = r.line.map((c) => c[0]), ys = r.line.map((c) => c[1]), phone = innerWidth <= 640;
+    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+      { padding: phone ? { top: 70, bottom: 240, left: 30, right: 60 } : { top: 90, bottom: 80, left: 280, right: 80 }, duration: reduceMotion ? 0 : 1000, maxZoom: 16 });
+  }
+  syncRadar();
+}
+// a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
+// the world: a click on a city tag flies down into that city, like a game map zooming in
+const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
+function cityTagAt(point) {
+  if (!WORLD) return null;
+  const layers = CITY_TAGS.filter((id) => map.getLayer(id));
+  if (!layers.length) return null;
+  return map.queryRenderedFeatures([[point.x - 6, point.y - 6], [point.x + 6, point.y + 6]], { layers })[0] || null;
+}
+map.on("mousemove", (e) => { if (WORLD) map.getCanvas().style.cursor = cityTagAt(e.point) ? "pointer" : ""; });
+map.on("click", (e) => {
+  const town = cityTagAt(e.point);
+  if (town) {
+    map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    return;
+  }
+  const f = blipAt(e.point);
+  tip.hidden = true;
+  if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
+  if (f) openCard(f);
+  else if (!$("card").hidden) closeCard();
+  else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
+  // far out a tap is for looking around, not for routing: a destination only from city zoom on (or by right-click / long press)
+  else if (map.getZoom() >= 11) setWaypoint([e.lngLat.lng, e.lngLat.lat], null);
+});
+// the nearest city pin within reach of a click (44 px, 56 on touch screens)
+function nearCity(pt) {
+  const r = matchMedia("(pointer: coarse)").matches ? 56 : 44, box = map.getCanvas().getBoundingClientRect();
+  let best = null, bd = r;
+  for (const el of document.querySelectorAll(".city-mark:not([hidden])")) {
+    const b = el.getBoundingClientRect(); if (!b.width) continue;
+    const d = Math.hypot(b.left + b.width / 2 - box.left - pt.x, b.top + b.height / 2 - box.top - pt.y);
+    if (d < bd) { bd = d; best = el; }
+  }
+  return best;
+}
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("card").hidden) closeCard(); else if (waypoint) clearWaypoint();
+});
+// the x empties the goal so you can type a new one; on an empty field it closes the planner
+function clearGoal() {
+  waypoint = null;
+  $("goalInput").value = "";
+  $("tripOptions").hidden = true; $("tripAsk").hidden = true;
+  transitSeq++;
+  clearTransit();
+  $("tripLegs").hidden = true;
+  wpMarker.remove();
+  setRoute(null);
+  $("tripDist").textContent = "";
+  syncRadar();
+  $("goalInput").focus();
+  syncClear();
+}
+function syncClear() {
+  const empty = !$("goalInput").value && !waypoint;
+  const b = $("tripClear");
+  b.setAttribute("aria-label", tr(empty ? "Routenplaner schließen" : "Ziel löschen"));
+  b.title = b.getAttribute("aria-label");
+}
+$("tripClear").addEventListener("click", () => { if (!$("goalInput").value && !waypoint) clearWaypoint(); else clearGoal(); });
+$("goalInput").addEventListener("input", syncClear);
+
+/* ---------- where am I: Bezirk and street under the crosshair ---------- */
+let bezirke = [];
+const loadDistricts = () => fetch(D("districts")).then((r) => r.json()).then((fc) => {
+  bezirke = fc.features.map((f) => {
+    let minX = 180, minY = 90, maxX = -180, maxY = -90;
+    for (const poly of f.geometry.coordinates) for (const [x, y] of poly[0]) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    return { ...f.properties, polys: f.geometry.coordinates, box: [minX, minY, maxX, maxY] };
+  });
+  updateWhere();
+}).catch(() => {});
+loadDistricts();
+function inRing([x, y], ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function bezirkAt(p) {
+  for (const b of bezirke) {
+    const [a, c, d, e] = b.box;
+    if (p[0] < a || p[0] > d || p[1] < c || p[1] > e) continue;
+    for (const poly of b.polys) if (inRing(p, poly[0]) && !poly.slice(1).some((h) => inRing(p, h))) return b;
+  }
+  return null;
+}
+const RANK = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5, service: 6 };
+let lastBezirk = CITY.name;
+// the readout follows the mouse pointer where there is one, else the middle of the screen
+let pointer = null;
+let LAENDER = [];
+fetch(`/data/at/laender.json?v=${DV}`).then((r) => r.json()).then((fc) => {
+  LAENDER = fc.features.map((f) => ({ name: f.properties.name, polys: f.geometry.coordinates }));
+}).catch(() => {});
+function landAt(p) {
+  for (const l of LAENDER) for (const poly of l.polys) if (inRing(p, poly[0])) return l.name;
+  return null;
+}
+function updateWhere() {
+  const center = pointer || map.getCenter();
+  const b = bezirke.length ? bezirkAt([center.lng, center.lat]) : null;
+  // outside this page's districts: the city whose area you are in, else the Bundesland (never just this page's name)
+  const here = [center.lng, center.lat];
+  const inCity = Object.values(CITIES).find((c) => c.mode !== "tiles" && c.bounds && here[0] >= c.bounds[0][0] && here[0] <= c.bounds[1][0] && here[1] >= c.bounds[0][1] && here[1] <= c.bounds[1][1]);
+  let name = b?.name || inCity?.name || (WORLD ? CITY.name : placeName(landAt(here) || "Österreich"));
+  // far out the readout names the Bundesland, as a game map names its regions
+  const farOut = map.getZoom() < 9;
+  if (farOut && !WORLD) name = placeName(landAt(here) || "Österreich");
+  if (WORLD && map.getZoom() < 3.2) name = CITY.name;
+  if (!b && (!farOut || WORLD) && !(WORLD && map.getZoom() < 3.2) && map.getLayer("places-q")) {
+    const c = map.project(center), cv = map.getCanvas(), r = Math.max(120, Math.min(cv.clientWidth, cv.clientHeight) / 2);
+    const near = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ["places-q"] })
+      .map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
+    const pr = near?.[1].properties;
+    if (near) name = (LANG === "de" ? pr["name:de"] : NAME_KEYS.map((k) => pr[k]).find(Boolean) || pr["name:en"]) || pr["name:latin"] || pr.name || name;
+  }
+  if (name !== lastBezirk) {
+    lastBezirk = name;
+    const el = $("bezirk");
+    if (reduceMotion) el.textContent = name;
+    else { el.classList.add("is-changing"); setTimeout(() => { el.textContent = name; el.classList.remove("is-changing"); }, 220); }
+  }
+  let street = "";
+  if (map.getLayer("names") && map.getZoom() >= 13) {
+    const c = map.project(center), r = pointer ? 8 : 14;
+    const hits = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ["names"] });
+    hits.sort((x, y) => (RANK[x.properties.class] ?? 9) - (RANK[y.properties.class] ?? 9));
+    street = hits[0]?.properties["name:de"] || hits[0]?.properties.name || "";
+  }
+  $("sign").hidden = !street;
+  $("signNr").textContent = b?.nr ? b.nr + ".," : "";
+  $("signStreet").textContent = street;
+}
+let whereQueued = false;
+function queueWhere() {
+  if (whereQueued) return;
+  whereQueued = true;
+  setTimeout(() => { whereQueued = false; updateWhere(); }, map.isMoving() ? 260 : 100);
+}
+map.on("move", queueWhere);
+map.on("idle", updateWhere);
+
+/* ---------- camera: tilting brings the buildings up ---------- */
+const mode = $("mode"), orbit = $("orbit");
+function setBuildings() {
+  const tilted = map.getPitch() > 8;
+  mode.setAttribute("aria-pressed", String(tilted));
+  if (!map.getLayer("haus-3d")) return;
+  map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
+  if (map.getLayer("kirchen")) map.setLayoutProperty("kirchen", "visibility", tilted ? "visible" : "none");
+  map.setLayoutProperty("haus", "visibility", tilted ? "none" : "visible");
+}
+map.on("pitch", setBuildings);
+mode.addEventListener("click", () => {
+  const tilt = map.getPitch() <= 8;
+  map.easeTo({ pitch: tilt ? 56 : 0, zoom: tilt ? Math.max(map.getZoom(), 15) : map.getZoom(), duration: reduceMotion ? 0 : 900 });
+});
+let orbiting = false, raf = 0;
+function spin() { if (!orbiting) return; map.setBearing(map.getBearing() + 0.08); raf = requestAnimationFrame(spin); }
+function setOrbit(on) { orbiting = on; orbit.setAttribute("aria-pressed", String(on)); cancelAnimationFrame(raf); if (on) spin(); }
+orbit.addEventListener("click", () => setOrbit(!orbiting));
+for (const ev of ["mousedown", "touchstart", "wheel"]) map.getCanvasContainer().addEventListener(ev, () => orbiting && setOrbit(false), { passive: true });
+$("zin").addEventListener("click", () => map.zoomIn());
+$("zout").addEventListener("click", () => map.zoomOut());
+$("north").addEventListener("click", () => { setOrbit(false); map.easeTo({ bearing: 0 }); });
+$("share").addEventListener("click", async () => {
+  writeShowToLink();
+  // the place's name goes into the address too (?at=), since link previews never see what follows the #
+  const u = new URL(location.href), here = cardPlace?.name || $("bezirk").textContent.trim();
+  if (here && here !== CITY.name) u.searchParams.set("at", here.slice(0, 60)); else u.searchParams.delete("at");
+  u.searchParams.delete("fresh");
+  const url = u.toString(), btn = $("share");
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: here && here !== CITY.name ? `${here}, ${tr("Karte")}` : document.title, url });
+    else { await navigator.clipboard.writeText(url); btn.dataset.done = "true"; setTimeout(() => delete btn.dataset.done, 1600); }
+  } catch { /* the person closed the share sheet */ }
+});
+$("home").addEventListener("click", () => { setOrbit(false); if (player.pos) map.flyTo({ ...HOME, center: player.pos, duration: reduceMotion ? 0 : 1600 }); else $("locate").click(); });
+const needle = $("needle");
+map.on("rotate", () => { needle.style.transform = `rotate(${-map.getBearing()}deg)`; syncRadar(); });
+
+/* ---------- radar: centred on the player, turning with the camera ---------- */
+// made after the main map has drawn its first full frame, so the two never compete for the start
+let radar = null;
+if (matchMedia("(min-width: 641px)").matches) map.once("idle", () => {
+  try {
+    radar = new maplibregl.Map({ container: "radarMap", style: style({ radar: true }), interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
+      center: map.getCenter(), zoom: 15, bearing: 0, fadeDuration: 0 });
+    radar.on("load", () => { updateRoute(); syncRadar(); });
+    setupRadarBlips();
+  } catch { radar = null; }
+});
+const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), RW = 232, RH = 150;
+function pinToFrame(dx, dy, pad) {
+  const rx = RW / 2 - pad, ry = RH / 2 - pad;
+  const k = Math.min(1, rx / Math.abs(dx || 1e-6), ry / Math.abs(dy || 1e-6));
+  return [dx * k, dy * k, k < 1];
+}
+// The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
+function syncRadar() {
+  if (!radar) return;
+  const bearing = map.getBearing();
+  const here = player.pos || [map.getCenter().lng, map.getCenter().lat];
+  radar.jumpTo({ center: here, zoom: Math.max(12, Math.min(18, map.getZoom() + 0.6)), bearing });
+  const c = radar.project(here);
+  const mark = (el, pos, pad) => {
+    const p = radar.project(pos);
+    const [x, y, edge] = pinToFrame(p.x - c.x, p.y - c.y, pad);
+    el.classList.toggle("is-edge", edge);
+    return `translate(${x}px, ${y}px)`;
+  };
+  radarMe.style.display = player.pos ? "" : "none";
+  if (player.pos) radarMe.style.transform = mark(radarMe, player.pos, 12) + ` rotate(${player.heading - bearing}deg)`;
+  const a = (-bearing * Math.PI) / 180;
+  const [nx, ny] = pinToFrame(Math.sin(a) * 999, -Math.cos(a) * 999, 12);
+  radarN.style.transform = `translate(${nx}px, ${ny}px)`;
+  if (waypoint) { radarWp.hidden = false; radarWp.style.transform = mark(radarWp, waypoint.pos, 10); }
+  else radarWp.hidden = true;
+}
+// the radar is a second map: while you drag it follows about eight times a second, exactly at the end
+let radarT = 0;
+map.on("move", () => { if (introMoving) return; const now = performance.now(); if (now - radarT > 120) { radarT = now; syncRadar(); } });
+map.on("moveend", syncRadar);
+syncRadar();
+
+/* ---------- info card: what a place is, whether it is open now, how to get there ---------- */
+const DAY = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
+const DAY_DE = { Mo: "Mo", Tu: "Di", We: "Mi", Th: "Do", Fr: "Fr", Sa: "Sa", Su: "So", PH: "Feiertag", SH: "Schulferien" };
+function viennaNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const get = (t) => parts.find((p) => p.type === t)?.value;
+  return { day: DAY[get("weekday").slice(0, 2)], min: +get("hour") * 60 + +get("minute") };
+}
+// Reads the common forms of OSM opening_hours ("Mo-Fr 08:00-18:00; Sa 09:00-13:00", "24/7", "off").
+// Returns true or false for open now, or null when the rule is beyond this small reader.
+function openNow(spec) {
+  const s = spec.trim();
+  if (s === "24/7") return true;
+  const { day, min } = viennaNow(), yday = (day + 6) % 7;
+  let today = false, overnight = false;
+  // rules are split by ";" and also by "," when a new day range follows ("Mo-Fr 08:00-18:00, Sa 09:00-12:00")
+  for (const rule of s.replace(/(\d|off),\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, "$1;").split(/\s*;\s*/)) {
+    if (!rule) continue;
+    const m = rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su|PH))*)?\s*(.*)$/s);
+    if (!m) return null;
+    const rest = m[2].trim();
+    let days = [0, 1, 2, 3, 4, 5, 6];
+    if (m[1]) {
+      days = [];
+      for (const chunk of m[1].split(/\s*,\s*/)) {
+        const [a, b] = chunk.split(/\s*-\s*/);
+        if (a === "PH" || b === "PH") continue;
+        if (b) { for (let d = DAY[a]; ; d = (d + 1) % 7) { days.push(d); if (d === DAY[b]) break; } } else days.push(DAY[a]);
+      }
+      if (!days.length) continue; // a holiday rule
+    }
+    const off = /^(off|closed)$/i.test(rest);
+    if (!off && !/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?(\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?)*$/.test(rest)) return null;
+    const spans = off ? [] : rest.split(/\s*,\s*/).map((span) => {
+      const [a, b] = span.replace("+", "").split(/\s*-\s*/).map((t) => { const [h, mm] = t.split(":"); return +h * 60 + +mm; });
+      return [a, b <= a ? b + 1440 : b];
+    });
+    // a later rule for the same day replaces an earlier one, as in OSM
+    if (days.includes(day)) today = spans.some(([a, e]) => min >= a && min < e);
+    if (days.includes(yday)) overnight = spans.some(([, e]) => e > 1440 && min < e - 1440);
+  }
+  return today || overnight;
+}
+const hoursLines = (spec) => spec.split(/\s*;\s*|\n+/).filter(Boolean).map((r) =>
+  r.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)\b/g, (d) => DAY_DE[d]).replace(/\boff\b/g, "geschlossen").replace(/24\/7/, "immer offen"));
+const LINE_COLOUR = {};
+const loadLineColours = () => fetch(D("lines")).then((r) => r.json()).then((fc) => { for (const f of fc.features) LINE_COLOUR[f.properties.ref] = f.properties.colour; }).catch(() => {});
+loadLineColours();
+let cardPlace = null;
+async function openCard(f) {
+  const cat = CATS[f.properties.c], card = $("card");
+  card.dataset.kind = cat.key;
+  // at a police station quick taps are for the wanted level, not for zooming in
+  if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
+  cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
+  $("cardIcon").src = svgUrl(iconSvg(cat));
+  $("cardName").textContent = f.properties.name || cat.label;
+  $("cardKind").textContent = f.properties.name ? cat.label : "";
+  $("cardKind").hidden = !f.properties.name;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  clearInterval(depTimer);
+  card.hidden = false;
+  document.body.classList.add("card-open");
+  if (f.properties.d < 0) return;
+  let det = DET.get(f.properties.d);
+  if (!det && DREF.has(f.properties.d)) {
+    const [cell, row] = DREF.get(f.properties.d), place = cardPlace;
+    det = (await cellDetails(cell))?.[row];
+    if (det) DET.set(f.properties.d, det);
+    if (cardPlace !== place) return; // another card opened meanwhile
+  }
+  if (!det || cardPlace.name !== (f.properties.name || cat.label)) return;
+  const [hours, addr, web, phone, cuisine, , lines, diva] = det;
+  if (diva) showDepartures(diva, cardPlace, f.properties.k);
+  if (hours) {
+    const open = openNow(hours);
+    if (open !== null) { $("cardStatus").hidden = false; $("cardStatus").textContent = tr(open ? "Jetzt offen" : "Jetzt geschlossen"); $("cardStatus").dataset.open = String(open); }
+    $("cardHours").hidden = false;
+    $("cardHours").replaceChildren(...hoursLines(hours).map((l) => { const d = document.createElement("div"); d.textContent = l; return d; }));
+  }
+  if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
+  if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + cuisine; }
+  if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
+  if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
+  if (lines) {
+    $("cardLines").hidden = false;
+    $("cardLines").replaceChildren(...lines.split(" ").map((l) => { const b = document.createElement("span"); b.className = "line"; b.textContent = l; b.style.background = LINE_COLOUR[l] || "#1D4E9E"; return b; }));
+  }
+}
+function closeCard() { $("card").hidden = true; $("card").dataset.kind = ""; map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open"); }
+$("cardClose").addEventListener("click", closeCard);
+$("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(cardPlace.pos, cardPlace.name); closeCard(); });
+
+/* ---------- the radar shows the blips too, as a game radar does ---------- */
+function setupRadarBlips() {
+  if (!radar || !poiFC) return;
+  const go = () => {
+    for (const [k, img] of IMAGES) if (!radar.hasImage("cat-" + k)) radar.addImage("cat-" + k, img, { pixelRatio: 2 });
+    radar.addSource("pois", { type: "geojson", data: poiFC });
+    for (let i = LEVELS.length - 1; i >= 0; i--) {
+      radar.addLayer({ id: "pois-" + i, type: "symbol", source: "pois", minzoom: LEVELS[i], filter: poiFilter(i),
+        layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": .5, "symbol-sort-key": ["match", ["get", "k"], "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]], "icon-padding": 0 } });
+    }
+  };
+  if (radar.isStyleLoaded()) go(); else radar.once("load", go);
+}
+
+/* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
+let depTimer = 0;
+const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
+function lineColour(name) {
+  if (LINE_COLOUR[name]) return LINE_COLOUR[name];
+  if (/^U\d/.test(name)) return "#1D4E9E";
+  if (/^S\d/.test(name) || /^(REX|R|CJX|RJ)/.test(name)) return KIND_COLOUR.sbahn;
+  if (/^\d+[AB]$|^N\d/.test(name)) return KIND_COLOUR.bus;
+  if (/^(\d+|D|O|WLB)$/.test(name)) return KIND_COLOUR.tram;
+  return KIND_COLOUR.other;
+}
+function badge(name, colour) {
+  const b = document.createElement("span");
+  b.className = "line"; b.textContent = name; b.style.background = colour || lineColour(name);
+  return b;
+}
+const kindOf = (k) => (/S-Bahn/.test(k) ? "S-Bahn" : /U-Bahn/.test(k) ? "U-Bahn" : /Straßenbahn|Badner/.test(k) ? "Straßenbahn" : /bus/i.test(k) ? "Bus" : /zug|REX|Railjet|Bahn/i.test(k) ? "Zug" : k || "Andere");
+async function showDepartures(diva, place, tapped) {
+  const box = $("cardDeps");
+  // the kind you tapped comes first: trains at an S-Bahn symbol, the U-Bahn at a U symbol
+  const first = tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : [];
+  const rank = (k) => (first.includes(k) ? -10 + first.indexOf(k) : ({ "S-Bahn": 0, "Zug": 1, "U-Bahn": 2, "Straßenbahn": 3, "Bus": 4 }[k] ?? 5));
+  const load = async () => {
+    try {
+      const r = await api(`/api/departures?diva=${diva}`, 45000);
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.json();
+      if (cardPlace !== place) return;
+      const groups = new Map();
+      for (const l of data.lines || []) { const k = kindOf(l.kind); (groups.get(k) || groups.set(k, []).get(k)).push(l); }
+      const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+      // every line at this station as a badge, grouped the same way
+      const badges = [];
+      for (const k of order) for (const name of [...new Set(groups.get(k).map((l) => l.line))].sort((a, b) => a.localeCompare(b, "de", { numeric: true }))) badges.push(badge(name));
+      if (badges.length) { $("cardLines").replaceChildren(...badges); $("cardLines").hidden = false; }
+      const kids = [];
+      for (const k of order) {
+        kids.push(Object.assign(document.createElement("div"), { className: "deps-head", textContent: tr(k) }));
+        for (const x of groups.get(k).sort((a, b) => a.mins[0] - b.mins[0]).slice(0, 8)) {
+          const row = document.createElement("div"); row.className = "dep";
+          const to = document.createElement("span"); to.className = "dep-to"; to.textContent = x.towards;
+          const t = document.createElement("span"); t.className = "dep-min"; t.textContent = x.mins.map((m) => (m <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : m)).join(", ") + (x.mins.some((m) => m > 0) ? " min" : "");
+          row.append(badge(x.line), to, t);
+          kids.push(row);
+        }
+      }
+      box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
+      box.hidden = false;
+    } catch {
+      box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
+      box.hidden = false;
+    }
+  };
+  await load();
+  if (cardPlace !== place) return; // another card opened meanwhile: no timer for this one
+  clearInterval(depTimer);
+  // refresh every minute while the tab is visible, for three minutes: each refresh is one Worker request
+  const until = Date.now() + 3 * 60000;
+  depTimer = setInterval(() => {
+    if (Date.now() > until) { clearInterval(depTimer); return; }
+    if (!document.hidden) load();
+  }, 60000);
+}
+
+/* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
+let tripMode = "auto";
+const modeBox = $("tripModes");
+// Öffi trips come from the Wiener Linien planner, which answers for Wien
+// Öffis where there is a planner: the Wiener Linien one for Wien, our own wherever the city has a timetable file
+if (!(CITY.slug === "wien" || CITY.transit)) modeBox.querySelector('[data-mode="oeffi"]').hidden = true;
+for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
+  tripMode = b.dataset.mode;
+  for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  updateRoute();
+});
+const fmtCoord = (p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
+let transitSeq = 0;
+// Which planner: Wien asks the Wiener Linien (it knows delays); every other city with a timetable uses our own.
+const OWN_PLANNER = CITY.transit && (CITY.slug !== "wien" || new URLSearchParams(location.search).has("planner"));
+let tripList = [];
+async function transitRoute(later) {
+  const seq = ++transitSeq;
+  if (!later) { tripList = []; $("tripOptions").hidden = true; }
+  $("tripDist").textContent = tr("suche...");
+  $("tripLegs").hidden = true;
+  setRoute(null);
+  let found = [];
+  try {
+    if (OWN_PLANNER) {
+      const T = await ttReady();
+      const { day, sec } = viennaClock();
+      let dep = later ? later.sec : sec;
+      for (let n = 0; T && n < 3; n++) {   // three connections, each leaving after the one before
+        const res = plan(T, origin(), waypoint.pos, dep, day);
+        if (!res) break;
+        const t = ownTrip(T, res, origin(), waypoint.pos, dep);
+        found.push(t);
+        const firstRide = res.legs.find((l) => !l.walk);
+        dep = (firstRide ? firstRide.t0 : dep) + 60 - (firstRide ? res.legs[0].t1 - res.legs[0].t0 : 0);
+      }
+    } else {
+      const r = await api(`/api/trip?from=${fmtCoord(origin())}&to=${fmtCoord(waypoint.pos)}${whenQuery(later)}`, 60000);
+      if (!r.ok) throw new Error(r.status);
+      found = (await r.json()).trips || [];
+    }
+  } catch { found = []; }
+  if (seq !== transitSeq || !waypoint) return;
+  tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
+  if (!tripList.length) { $("tripDist").textContent = tr("keine Öffi-Verbindung"); return; }
+  renderOptions(later ? tripList.length - found.length : 0);
+  if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
+}
+const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
+const firstTime = (t) => t.legs[0]?.from.time || "";
+const lastTime = (t) => t.legs[t.legs.length - 1]?.to.time || "";
+let chosen = 0;
+function renderOptions(select = 0) {
+  const box = $("tripOptions");
+  chosen = select;
+  box.replaceChildren(...tripList.map((t, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "opt"; b.setAttribute("aria-pressed", String(i === chosen));
+    const [h, m] = (t.duration || "0:0").split(":").map(Number);
+    b.append(Object.assign(document.createElement("span"), { className: "opt-times", textContent: tr("{a} bis {b}", { a: firstTime(t), b: lastTime(t) }) }));
+    const lines = document.createElement("span"); lines.className = "opt-lines";
+    for (const l of t.legs) if (!l.walk && l.line) lines.append(badge(l.line, l.colour));
+    b.append(lines, Object.assign(document.createElement("span"), { className: "opt-dur", textContent: `${h ? h + " h " : ""}${m} min` }));
+    b.addEventListener("click", () => {
+      chosen = i;
+      for (const x of box.querySelectorAll(".opt")) x.setAttribute("aria-pressed", String(x === b));
+      clearTransit(); drawTrip(t, true); if (OWN_PLANNER) realWalks(t, transitSeq);
+    });
+    return b;
+  }));
+  const more = document.createElement("button");
+  more.type = "button"; more.className = "opt-more"; more.textContent = tr("Spätere Verbindungen");
+  more.addEventListener("click", () => {
+    const last = tripList[tripList.length - 1], [hh, mm] = firstTime(last).split(":").map(Number);
+    const mins = hh * 60 + mm + 1;
+    const d = new Date(); const day = $("whenInput").value && whenMode !== "now" ? $("whenInput").value.slice(0, 10).replace(/-/g, "") : `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    transitRoute({ date: day, time: String(Math.floor(mins / 60) % 24).padStart(2, "0") + String(mins % 60).padStart(2, "0"), sec: mins * 60 });
+  });
+  box.append(more);
+  box.hidden = false;
+  if (select) box.querySelectorAll(".opt")[select]?.scrollIntoView({ block: "nearest" });
+}
+function drawTrip(t, first = false) {
+  const [h, m] = (t.duration || "0:0").split(":").map(Number);
+  $("tripDist").textContent = `${h ? h + " h " : ""}${m} min` + (t.changes ? (LANG === "de" ? `, ${t.changes}x umsteigen` : ", " + navText(t.changes > 1 ? "{n} changes" : "{n} change", { n: t.changes })) : "");
+  const legs = $("tripLegs");
+  legs.replaceChildren(...t.legs.filter((l) => l.from.name !== l.to.name || (l.walk && l.path.length > 3)).map((l) => {
+    const el = document.createElement("div"); el.className = "leg";
+    const time = document.createElement("span"); time.className = "leg-time"; time.textContent = l.from.time;
+    if (l.walk) { el.append(time, Object.assign(document.createElement("span"), { className: "leg-walk", textContent: tr("zu Fuß") }), Object.assign(document.createElement("span"), { className: "leg-to", textContent: l.to.name })); }
+    else el.append(time, badge(l.line, l.colour), Object.assign(document.createElement("span"), { className: "leg-to", textContent: tr("{a} bis {b}", { a: l.from.name, b: l.to.name }) }));
+    return el;
+  }));
+  legs.hidden = false;
+  const features = t.legs.filter((l) => l.path.length > 1).map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.path },
+    properties: { walk: l.walk, colour: l.walk ? "#FFFFFF" : (l.colour || lineColour(l.line)) } }));
+  map.getSource("transit")?.setData({ type: "FeatureCollection", features });
+  showAbroad(leavesAustria(t.legs.map((l) => l.path)));
+  const rides = t.legs.filter((l) => !l.walk && l.path.length > 1);
+  map.getSource("transit-stops")?.setData({ type: "FeatureCollection", features: rides.flatMap((l) => [l.path[0], l.path[l.path.length - 1]])
+    .map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: {} })) });
+  if (first) setTransitBadges(rides);
+  dimForTrip(true);
+  const all = t.legs.flatMap((l) => l.path);
+  if (first && all.length > 1) {
+    const xs = all.map((c) => c[0]), ys = all.map((c) => c[1]);
+    const phone = innerWidth <= 640;
+    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+      { padding: phone ? { top: 70, bottom: Math.min(innerHeight * 0.55, 420), left: 30, right: 60 } : { top: 200, bottom: 80, left: 280, right: 80 },
+        pitch: 40, duration: reduceMotion ? 0 : 1200, maxZoom: 16.5 });
+  }
+  radar?.getSource("route")?.setData(all.length > 1 ? { type: "Feature", geometry: { type: "LineString", coordinates: all }, properties: {} } : empty);
+  wpEl.querySelector(".wp-label").textContent = `${h ? h + " h " : ""}${m} min`;
+}
+map.on("load", () => {
+  map.addSource("transit", { type: "geojson", data: empty });
+  const round = { "line-cap": "round", "line-join": "round" };
+  const wz = (a, b) => ["interpolate", ["linear"], ["zoom"], 10, a, 16, b];
+  // ink outline, white band, then the line colour: reads above every other line on the map
+  // zoom must be the outer expression; the walk/ride choice goes inside each stop
+  const wzc = (wa, wb, ra, rb) => ["interpolate", ["linear"], ["zoom"], 10, ["case", ["get", "walk"], wa, ra], 16, ["case", ["get", "walk"], wb, rb]];
+  map.addLayer({ id: "transit-ink", type: "line", source: "transit", layout: round, paint: { "line-color": "#0A121E", "line-width": wzc(6, 10, 10, 19) } });
+  map.addLayer({ id: "transit-casing", type: "line", source: "transit", layout: round, paint: { "line-color": "#FFFFFF", "line-width": wzc(3.5, 6.5, 7.5, 14) } });
+  map.addLayer({ id: "transit-ride", type: "line", source: "transit", filter: ["!", ["get", "walk"]], layout: round,
+    paint: { "line-color": ["get", "colour"], "line-width": wz(4.5, 9) } });
+  map.addLayer({ id: "transit-walk", type: "line", source: "transit", filter: ["get", "walk"], layout: round,
+    paint: { "line-color": "#0A121E", "line-width": wz(2, 3.5), "line-dasharray": [0.4, 1.4] } });
+  map.addSource("transit-stops", { type: "geojson", data: empty });
+  map.addLayer({ id: "transit-stops", type: "circle", source: "transit-stops",
+    paint: { "circle-radius": wz(4.5, 8), "circle-color": "#FFFFFF", "circle-stroke-color": "#0A121E", "circle-stroke-width": wz(2.5, 3.5), "circle-pitch-alignment": "map" } });
+});
+
+/* ---------- your real position: asked for only when you press the button, kept in this browser ----------
+   The position is never sent anywhere or stored. It only moves the player arrow; the map then loads the
+   tiles around it from OpenFreeMap, as for any other place you look at. */
+const locBtn = $("locate");
+if (!("geolocation" in navigator)) locBtn.hidden = true;
+function inside(p) { if (!BOUNDS) return true; const [[w, s], [e, n]] = BOUNDS; return p[0] > w && p[0] < e && p[1] > s && p[1] < n; }
+function flash(text, href, linkText) {
+  const n = $("notice"); n.replaceChildren(document.createTextNode(text));
+  if (href) { const a = document.createElement("a"); a.href = href; a.textContent = linkText || tr("Öffnen"); a.className = "notice-link"; n.append(" ", a); }
+  n.hidden = false;
+  clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : 5200);
+}
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function placeMe(p) {
+  if (!inside(p)) {
+    const inAT = p[0] > 9.3 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1;
+    if (inAT && CITY.mode !== "tiles") {
+      flash(tr("Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.", { city: CITY.name }), cityUrl(CITIES.oesterreich, `#map=15/${p[1].toFixed(5)}/${p[0].toFixed(5)}/0/40`), tr("Dorthin"));
+    } else flash(tr("Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.", { city: placeName("Österreich") }));
+    return;
+  }
+  {
+    player.pos = p;
+    showPlayer();
+    map.flyTo({ center: player.pos, zoom: Math.max(map.getZoom(), 16), duration: reduceMotion ? 0 : 1400 });
+    setTimeout(() => offlinePack(p, true), 4000); // what is around you stays on the device
+    if (!startPick) setStartField(tr("Mein Standort"));
+    updateRoute();
+  }
+}
+locBtn.addEventListener("click", () => {
+  locBtn.dataset.busy = "true";
+  const fail = (err) => {
+    delete locBtn.dataset.busy;
+    if (err.code === 1) flash(isIOS
+      ? tr("Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.")
+      : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
+    else flash(tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
+  };
+  // a quick coarse fix first, then the precise one if it arrives
+  let got = false;
+  navigator.geolocation.getCurrentPosition((pos) => {
+    got = true; delete locBtn.dataset.busy;
+    placeMe([pos.coords.longitude, pos.coords.latitude]);
+    navigator.geolocation.getCurrentPosition((fine) => {
+      if (fine.coords.accuracy < pos.coords.accuracy && inside([fine.coords.longitude, fine.coords.latitude])) { player.pos = [fine.coords.longitude, fine.coords.latitude]; showPlayer(); updateRoute(); }
+    }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }, (err) => { if (!got) fail(err); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+});
+
+
+/* ---------- far out: the cities as big markers (every page, since every page shows all of Austria) ---------- */
+{
+  const marks = [];
+  for (const c of WORLD ? [] : Object.values(CITIES)) {
+    if (c.mode === "tiles" || c.mode === "world") continue;
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "city-mark";
+    el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
+    el.querySelector(".city-name").textContent = c.name;
+    el.dataset.slug = c.slug;
+    if (c.slug === CITY.slug) el.dataset.here = "1";
+    // neighbours that sit close together get their names on different sides: St. Pölten left, Wien right, Eisenstadt below
+    const side = { stpoelten: "left", wien: "right", eisenstadt: "below", bregenz: "right", innsbruck: "below" }[c.slug];
+    if (side) el.dataset.side = side;
+    el.title = tr("{city} mit allen Details öffnen", { city: c.name });
+    // on maps.nenaj.at the map flies into the city on the same page; elsewhere the city's own site opens
+    el.addEventListener("click", (e) => { e.stopPropagation(); if (ON_MAPS) enterCity(c); else location.href = cityUrl(c); });
+    marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
+  }
+  const toggle = () => { const show = map.getZoom() < (TILE_MODE ? 11.5 : 10); for (const [el] of marks) el.hidden = !show; };
+  map.on("zoom", toggle); toggle();
+}
+
+/* ---------- one address for Austria and its cities: into a city without a page change ----------
+   Every page already roams all Austria. Flying into a city (a pin, a legend link or just zooming in) loads that
+   city's districts, U-Bahn lines, street graph and timetable, and the title, legend counts and address follow:
+   maps.nenaj.at/graz. Zooming far out again makes it maps.nenaj.at/, all Austria. No page loads. */
+let shownPlace = WORLD ? null : CITY;
+function enterCity(c, fly = true) {
+  if (fly) map.flyTo({ center: c.start, zoom: innerWidth < 640 ? c.zoom - 1 : c.zoom, pitch: 56, bearing: -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
+  showPlace(c);
+  if (AC?.slug === c.slug) return;
+  AC = c;
+  graphLoad = null; G = null; TT = null; // the next route asks for this city's street graph
+  for (const k in LINE_COLOUR) delete LINE_COLOUR[k];
+  map.getSource("bezirke")?.setData(D("districts"));
+  map.getSource("ubahn")?.setData(D("lines"));
+  loadDistricts(); loadLineColours();
+}
+function showPlace(c) {
+  if (WORLD || shownPlace === c) return;
+  shownPlace = c;
+  const all = c.mode === "tiles";
+  document.title = `${c.name}, ${tr("Karte")}`;
+  document.querySelector(".legend-title").textContent = c.name;
+  if (CATS.length) {
+    for (const cat of CATS) cat.n = all ? AT_COUNTS[cat.key] ?? cat.n : c.kinds?.[cat.key] || 0;
+    for (const b of document.querySelectorAll(".kind[data-key]")) {
+      const cat = CATS.find((x) => x.key === b.dataset.key), n = b.querySelector(".n");
+      if (cat && n) n.textContent = cat.n >= 0 ? fmt(cat.n) : "";
+    }
+    applyFilters();
+  }
+  for (const el of document.querySelectorAll(".city-mark")) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
+  if (ON_MAPS) history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+}
+// zooming into a city by hand counts the same; far out it is all Austria again
+if (!WORLD) map.on("moveend", () => {
+  const z = map.getZoom(), p = map.getCenter();
+  if (z < 8.5) return showPlace(CITIES.oesterreich);
+  if (z < 10.5) return;
+  const c = Object.values(CITIES).find((x) => !x.mode && x.bounds && p.lng > x.bounds[0][0] && p.lng < x.bounds[1][0] && p.lat > x.bounds[0][1] && p.lat < x.bounds[1][1]);
+  if (c && c.slug !== shownPlace?.slug) enterCity(c, false);
+});
+
+/* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
+new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
+$("creditToggle").addEventListener("click", () => {
+  const open = !document.body.classList.contains("credits-open");
+  document.body.classList.toggle("credits-open", open);
+  $("creditToggle").setAttribute("aria-expanded", String(open));
+});
+
+/* ---------- while an Öffi trip is shown, the rest of the map steps back ---------- */
+let badges = [];
+function setTransitBadges(rides) {
+  for (const m of badges) m.remove();
+  badges = rides.map((l) => {
+    const el = document.createElement("div");
+    el.className = "ride-badge";
+    const b = badge(l.line, l.colour); const t = document.createElement("span"); t.textContent = l.from.time;
+    el.append(b, t);
+    return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(l.path[0]).addTo(map);
+  });
+}
+function dimForTrip(on) {
+  if (!map.getLayer("ubahn")) return;
+  map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : 0.85);
+  if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
+  for (const id of [...POI_LAYERS, "pois-hover"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
+  for (const id of ["route", "route-fuss"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", on ? 0 : 1);
+}
+function clearTransit() {
+  map.getSource("transit")?.setData(empty);
+  map.getSource("transit-stops")?.setData(empty);
+  for (const m of badges) m.remove();
+  badges = [];
+  dimForTrip(false);
+  $("tripLegs").hidden = true;
+}
+
+/* ---------- own Öffi planner (RAPTOR) over the city's timetable from the Mobilitätsverbünde / Wiener Linien GTFS ---------- */
+let TT = null;
+const ttReady = () => TT || (TT = fetch(D("transit")).then((r) => (r.ok ? r.json() : null)).then((raw) => raw && prepTT(raw)).catch(() => null));
+function prepTT(raw) {
+  const n = raw.stops.length;
+  const at = Array.from({ length: n }, () => []);
+  raw.patterns.forEach((p, pi) => p.s.forEach((s, k) => at[s].push(pi, k)));
+  const foot = Array.from({ length: n }, () => []);
+  for (const [a, b, t] of raw.foot) { foot[a].push(b, t); foot[b].push(a, t); }
+  const grid = new Map(), cell = 0.01;
+  raw.stops.forEach(([, x, y], i) => { const k = Math.floor(x / cell) + ":" + Math.floor(y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+  return { ...raw, at, footAt: foot, grid, cell };
+}
+function stopsNear(T, p, max) {
+  const out = [], cx = Math.floor(p[0] / T.cell), cy = Math.floor(p[1] / T.cell);
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const i of T.grid.get(cx + dx + ":" + (cy + dy)) || []) {
+    const d = dist(p[0], p[1], T.stops[i][1], T.stops[i][2]);
+    if (d <= max) out.push([i, Math.round((d * 1.3) / 1.25)]);
+  }
+  return out;
+}
+function viennaClock() {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
+  const g = (t) => parts.find((x) => x.type === t)?.value;
+  return { day: DAY[g("weekday").slice(0, 2)], sec: +g("hour") * 3600 + +g("minute") * 60 + +g("second") };
+}
+const hhmm = (sec) => { const m = Math.floor(sec / 60) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+function plan(T, from, to, dep, day) {
+  const n = T.stops.length, K = 5, INF = 1e9, bit = 1 << day, CHANGE = 60;
+  const best = new Float64Array(n).fill(INF);
+  const arr = [], parent = [];
+  const access = stopsNear(T, from, 1000), egress = stopsNear(T, to, 1000);
+  if (!access.length || !egress.length) return null;
+  arr[0] = new Float64Array(n).fill(INF); parent[0] = new Array(n);
+  let marked = new Set();
+  for (const [s, w] of access) { if (dep + w < arr[0][s]) { arr[0][s] = best[s] = dep + w; parent[0][s] = { walkFrom: from, secs: w }; marked.add(s); } }
+  const relaxFoot = (k) => {
+    for (const s of [...marked]) {
+      const fa = T.footAt[s];
+      for (let j = 0; j < fa.length; j += 2) {
+        const t = arr[k][s] + fa[j + 1], q = fa[j];
+        if (t < arr[k][q] && t < best[q]) { arr[k][q] = best[q] = t; parent[k][q] = { foot: s, secs: fa[j + 1] }; marked.add(q); }
+      }
+    }
+  };
+  relaxFoot(0);
+  for (let k = 1; k < K && marked.size; k++) {
+    arr[k] = new Float64Array(arr[k - 1]); parent[k] = new Array(n);
+    const queue = new Map();
+    for (const s of marked) { const a = T.at[s]; for (let j = 0; j < a.length; j += 2) { const pi = a[j], pos = a[j + 1]; if (!queue.has(pi) || queue.get(pi) > pos) queue.set(pi, pos); } }
+    marked = new Set();
+    for (const [pi, start] of queue) {
+      const p = T.patterns[pi];
+      let trip = -1, board = -1;
+      for (let i = start; i < p.s.length; i++) {
+        const s = p.s[i];
+        if (trip >= 0) {
+          const t = p.t[trip][0] + p.o[i];
+          if (t < arr[k][s] && t < best[s]) { arr[k][s] = best[s] = t; parent[k][s] = { pi, trip, board, alight: i }; marked.add(s); }
+        }
+        // can an earlier trip of this pattern be caught here?
+        const ready = arr[k - 1][s] + (k > 1 ? CHANGE : 0);
+        if (ready < INF && (trip < 0 || ready <= p.t[trip][0] + p.o[i])) {
+          let lo = 0, hi = p.t.length;
+          while (lo < hi) { const mid = (lo + hi) >> 1; if (p.t[mid][0] + p.o[i] < ready) lo = mid + 1; else hi = mid; }
+          let f = lo; while (f < p.t.length && !(p.t[f][1] & bit)) f++;
+          if (f < p.t.length && (trip < 0 || f < trip)) { trip = f; board = i; }
+        }
+      }
+    }
+    relaxFoot(k);
+  }
+  // best arrival at the goal, preferring fewer changes when it costs under three minutes
+  let pick = null;
+  for (let k = 0; k < arr.length; k++) for (const [s, w] of egress) {
+    const t = arr[k][s] + w;
+    if (t < INF && (!pick || t < pick.t - 180 || (t < pick.t && k <= pick.k))) pick = { t, k, s, w };
+  }
+  if (!pick || pick.k === 0) return null;
+  // walk the parents back into legs
+  const legs = [];
+  let k = pick.k, s = pick.s;
+  legs.unshift({ walk: true, from: s, to: "goal", t0: arr[k][s], t1: pick.t });
+  while (true) {
+    const pa = parent[k]?.[s];
+    if (!pa) { k--; if (k < 0) break; continue; }
+    if (pa.walkFrom) { legs.unshift({ walk: true, from: "start", to: s, t0: dep, t1: arr[0][s] }); break; }
+    if (pa.foot !== undefined) { legs.unshift({ walk: true, from: pa.foot, to: s, t0: arr[k][s] - pa.secs, t1: arr[k][s] }); s = pa.foot; continue; }
+    const p = T.patterns[pa.pi], t0 = p.t[pa.trip][0];
+    legs.unshift({ walk: false, pi: pa.pi, board: pa.board, alight: pa.alight, t0: t0 + p.o[pa.board], t1: t0 + p.o[pa.alight] });
+    s = p.s[pa.board]; k--;
+  }
+  return { arrive: pick.t, changes: legs.filter((l) => !l.walk).length - 1, legs };
+}
+// legs in the shape the trip panel already draws (the Wiener Linien format)
+function ownTrip(T, res, from, to, dep) {
+  const name = (s) => (s === "start" ? tr("Start") : s === "goal" ? (waypoint?.name || tr("Ziel")) : T.stops[s][0]);
+  const pos = (s) => (s === "start" ? from : s === "goal" ? to : [T.stops[s][1], T.stops[s][2]]);
+  const legs = res.legs.filter((l) => !(l.walk && l.from !== "start" && l.to !== "goal" && l.t1 - l.t0 < 45)).map((l) => {
+    if (l.walk) return { walk: true, line: "", from: { name: name(l.from), time: hhmm(l.t0), pos: pos(l.from) }, to: { name: name(l.to), time: hhmm(l.t1), pos: pos(l.to) }, path: [pos(l.from), pos(l.to)], pending: true };
+    const p = T.patterns[l.pi], r = T.routes[p.r];
+    return { walk: false, line: r[0], colour: r[2], towards: T.stops[p.s[p.s.length - 1]][0],
+      from: { name: T.stops[p.s[l.board]][0], time: hhmm(l.t0) }, to: { name: T.stops[p.s[l.alight]][0], time: hhmm(l.t1) },
+      path: p.g.slice(p.gi[l.board], p.gi[l.alight] + 1) };
+  });
+  const mins = Math.round((res.arrive - dep) / 60);
+  return { duration: `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`, changes: Math.max(0, res.changes), legs };
+}
+// the walks: real footpaths from the foot router, filled in after the trip is on screen
+async function realWalks(trip, seq) {
+  for (const l of trip.legs) {
+    if (!l.walk || !l.pending) continue;
+    if (dist(l.from.pos[0], l.from.pos[1], l.to.pos[0], l.to.pos[1]) < 40) { l.pending = false; continue; }
+    const r = await osrmRoute(l.from.pos, l.to.pos, "foot").catch(() => null);
+    if (seq !== transitSeq) return;
+    if (r) { l.path = [l.from.pos, ...r.line, l.to.pos]; l.pending = false; drawTrip(trip); }
+  }
+}
+
+/* ---------- route planner panel: start and goal fields with suggestions, Öffi time and options ---------- */
+let pickingStart = false;
+const startMarkerEl = document.createElement("div");
+startMarkerEl.className = "start-mark";
+// the start can be dragged to a new place
+const startMarker = new maplibregl.Marker({ element: startMarkerEl, draggable: true });
+startMarker.on("dragend", () => { const ll = startMarker.getLngLat(); setStart([ll.lng, ll.lat], "Punkt auf der Karte"); });
+function setStartField(text) { $("startInput").value = text; }
+function setGoalField(text) { if (document.activeElement !== $("goalInput")) $("goalInput").value = text; }
+function setStart(pos, name) {
+  startPick = { pos, name };
+  startMarker.setLngLat(pos).addTo(map);
+  setStartField(name);
+  $("tripAsk").hidden = true;
+  if (waypoint) updateRoute(); else openPlanner("goal");
+}
+function useMyPosition() {
+  startPick = null; startMarker.remove();
+  if (player.pos) { setStartField("Mein Standort"); $("tripAsk").hidden = true; if (waypoint) updateRoute(); }
+  else $("locate").click();
+}
+function askStart() {
+  $("trip").hidden = false;
+  $("tripAsk").hidden = false;
+  $("tripDist").textContent = "";
+  setRoute(null);
+}
+function openPlanner(focus) {
+  graphReady().catch(() => {}); // the street graph comes while you type
+  $("trip").hidden = false;
+  if (!origin()) $("startInput").value = "";
+  syncWhen();
+  (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
+}
+$("plan").addEventListener("click", () => openPlanner(origin() ? "goal" : "start"));
+$("startHere").addEventListener("click", useMyPosition);
+$("askHere").addEventListener("click", useMyPosition);
+$("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
+
+// suggestions while typing come only from what this page already has: places, stops, cities
+const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+let suggestFor = null, suggestItems = [], suggestSel = -1;
+// Names match from the start of a word, and also without spaces and apostrophes ("losteria" finds L'Osteria).
+// Places with the same name stay apart (every L'Osteria is its own row, one row per place even when it is a restaurant and a pizzeria), nearest first: from you, else from the middle of the map.
+function localMatches(q) {
+  const n = norm(q);
+  if (n.length < 2) return [];
+  const nc = n.replace(/ /g, "");
+  const ref = player.pos || [map.getCenter().lng, map.getCenter().lat], out = [], seen = new Set();
+  for (const city of Object.values(CITIES)) if (city.mode !== "tiles" && norm(city.name).startsWith(n)) out.push({ name: city.name, sub: "Stadt", pos: city.start, score: -1e9 });
+  for (const f of FEATS) {
+    const nm = f.properties.name;
+    if (!nm || DIETS.has(f.properties.k)) continue; // the diet kinds repeat places that have a blip of their own
+    const k = f.properties.nn ??= norm(nm), at = k.indexOf(n);
+    let pen;
+    if (at === 0) pen = 0;
+    else if (at > 0 && k[at - 1] === " ") pen = 2000;
+    else {
+      if (nc.length < 3) continue;
+      const kc = k.replace(/ /g, ""), j = kc.indexOf(nc);
+      if (j < 0) continue;
+      pen = j === 0 ? 0 : 4000;
+    }
+    const [x, y] = f.geometry.coordinates;
+    const key = nm + "|" + Math.round(x * 400) + "|" + Math.round(y * 600);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const d = dist(ref[0], ref[1], x, y), addr = f.properties.d >= 0 ? DET.get(f.properties.d)?.[1] : "";
+    out.push({ name: nm, sub: [fmtDist(d), addr ? addr.split(",")[0] : CATS[f.properties.c].label].join(", "), pos: [x, y], cat: CATS[f.properties.c], score: d + pen });
+  }
+  return out.sort((a, b) => a.score - b.score).slice(0, 8);
+}
+function showSuggest(field, items, note) {
+  const ul = $("suggest");
+  suggestFor = field; suggestItems = items; suggestSel = -1;
+  ul.replaceChildren(...items.map((it, i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "option");
+    if (it.cat) { const im = document.createElement("img"); im.src = svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
+    b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => choose(i));
+    li.append(b); return li;
+  }));
+  if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
+  ul.hidden = !items.length && !note;
+}
+function hideSuggest() { $("suggest").hidden = true; suggestItems = []; }
+function choose(i) {
+  const it = suggestItems[i]; if (!it) return;
+  hideSuggest();
+  if (suggestFor === "start") { $("startInput").blur(); setStart(it.pos, it.name); }
+  else { $("goalInput").value = it.name; $("goalInput").blur(); setWaypoint(it.pos, it.name); map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 }); }
+}
+async function remoteSearch(field, q) {
+  showSuggest(field, [], tr("Suche Adresse..."));
+  try {
+    // the search prefers this city (or what is on screen on the Austria and world maps), the nearest result first
+    const b = map.getBounds(), vb = TILE_MODE || WORLD ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [...CITY.bounds[0], ...CITY.bounds[1]];
+    const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(2)).join(",")}${SCOPE}`, 3600000);
+    const ref = player.pos || [map.getCenter().lng, map.getCenter().lat];
+    const list = (r.ok ? await r.json() : []).map((x) => ({ ...x, d: dist(ref[0], ref[1], x.pos[0], x.pos[1]) })).sort((a, b) => a.d - b.d);
+    showSuggest(field, list.map((x) => ({ name: x.name, sub: [fmtDist(x.d), x.sub].filter(Boolean).join(", "), pos: x.pos })), list.length ? "" : tr("Nichts gefunden."));
+  } catch { showSuggest(field, [], tr("Suche gerade nicht erreichbar.")); }
+}
+for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"]]) {
+  const el = $(id);
+  el.addEventListener("input", () => {
+    const items = localMatches(el.value);
+    showSuggest(field, items, el.value.trim().length >= 3 && !items.length ? tr("Enter: Adresse suchen") : "");
+  });
+  el.addEventListener("focus", () => { if (field === "start" && el.value === "Mein Standort") el.select(); });
+  // leaving a field closes its own list only, not the one the other field just opened
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) $("suggest").hidden = true; }, 150));
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = suggestItems.length; if (!n) return;
+      $("suggest").hidden = false;
+      suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+      [...$("suggest").querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+    } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !$("suggest").hidden) {
+      e.preventDefault();
+      choose(suggestSel >= 0 ? suggestSel : 0);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      // Enter takes the highlighted row, or the nearest place that matches; only without one it asks the address search
+      if (suggestSel >= 0) choose(suggestSel);
+      else if (suggestItems.length && suggestFor === field) choose(0);
+      else if (el.value.trim().length >= 3) remoteSearch(field, el.value.trim());
+    } else if (e.key === "Escape") hideSuggest();
+  });
+}
+
+// Öffi time: now, depart at, arrive by
+let whenMode = "now";
+function syncWhen() {
+  const show = tripMode === "oeffi" && !$("tripModes").querySelector('[data-mode="oeffi"]').hidden;
+  $("tripWhen").hidden = !show;
+  $("whenInput").hidden = whenMode === "now";
+}
+for (const b of $("tripWhen").querySelectorAll("[data-when]")) b.addEventListener("click", () => {
+  whenMode = b.dataset.when;
+  for (const x of $("tripWhen").querySelectorAll("[data-when]")) x.setAttribute("aria-pressed", String(x === b));
+  if (whenMode !== "now" && !$("whenInput").value) {
+    const d = new Date(Date.now() + 15 * 60000); d.setSeconds(0, 0);
+    $("whenInput").value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  syncWhen(); if (waypoint) updateRoute();
+});
+$("whenInput").addEventListener("change", () => { if (waypoint) updateRoute(); });
+for (const b of $("tripModes").querySelectorAll("button")) b.addEventListener("click", syncWhen);
+function whenQuery(later) {
+  if (later) return `&date=${later.date}&time=${later.time}`;
+  if (whenMode === "now" || !$("whenInput").value) return "";
+  const [d, t] = $("whenInput").value.split("T");
+  return `&date=${d.replace(/-/g, "")}&time=${t.replace(":", "").slice(0, 4)}` + (whenMode === "arr" ? "&arr=1" : "");
+}
+
+/* ---------- navigation: follow your real position along the route, the next move large on top ---------- */
+const nav = { on: false, watch: 0, route: null, cum: [], steps: [], profile: "car", lastReroute: 0, off: 0 };
+const TURN = {
+  left: "M14 20v-7a3 3 0 0 0-3-3H5m4-4L5 10l4 4", right: "M10 20v-7a3 3 0 0 1 3-3h6m-4-4 4 4-4 4",
+  "slight left": "M15 20v-6l-7-7m0 5V7h5", "slight right": "M9 20v-6l7-7m0 5V7h-5", "sharp left": "M16 4v9l-9 7m0-5v5h5", "sharp right": "M8 4v9l9 7m0-5v5h-5",
+  straight: "M12 20V4m-5 5 5-5 5 5", uturn: "M8 20V9a4 4 0 0 1 8 0v4m-3-3 3 3 3-3", arrive: "M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+};
+const MOD = { left: "links", right: "rechts", "slight left": "leicht links", "slight right": "leicht rechts", "sharp left": "scharf links", "sharp right": "scharf rechts", straight: "geradeaus", uturn: "wenden" };
+function say(st) {
+  const m = MOD[st.mod] || "";
+  switch (st.type) {
+    case "arrive": return "Ziel erreicht";
+    case "depart": return "Los geht's";
+    case "roundabout": case "rotary": case "roundabout turn": return `Im Kreisverkehr ${st.exit ? st.exit + ". Ausfahrt" : "weiter"}`;
+    case "fork": return `An der Gabelung ${m} halten`;
+    case "end of road": return `Am Ende der Straße ${m}`;
+    case "merge": return "Einfädeln";
+    case "on ramp": return "Auffahrt nehmen";
+    case "off ramp": return `Ausfahrt ${m}`.trim();
+    case "continue": case "new name": return st.mod && st.mod !== "straight" ? `${m[0].toUpperCase() + m.slice(1)} halten` : "Weiter";
+    default: return m ? (st.mod === "uturn" ? "Wenden" : `${m[0].toUpperCase() + m.slice(1)} abbiegen`) : "Weiter";
+  }
+}
+// the same instructions in English, for the screen and the English voice
+const MOD_EN = { left: "left", right: "right", "slight left": "slight left", "slight right": "slight right", "sharp left": "sharp left", "sharp right": "sharp right", straight: "straight on", uturn: "make a U-turn" };
+function sayEn(st) {
+  const N = navText, m = st.mod === "uturn" ? "" : N(MOD_EN[st.mod] || "");
+  switch (st.type) {
+    case "arrive": return N("Arrive");
+    case "depart": return N("Start");
+    case "roundabout": case "rotary": case "roundabout turn": return st.exit ? N("At the roundabout, take exit {n}", { n: st.exit }) : N("Go through the roundabout");
+    case "fork": return N("Keep {dir} at the fork", { dir: m });
+    case "end of road": return N("At the end of the road, turn {dir}", { dir: m });
+    case "merge": return N("Merge");
+    case "on ramp": return N("Take the ramp");
+    case "off ramp": return N("Take the exit {dir}", { dir: m }).trim();
+    case "continue": case "new name": return st.mod && st.mod !== "straight" ? N("Keep {dir}", { dir: m }) : N("Continue");
+    default: return st.mod ? (st.mod === "uturn" ? N("Make a U-turn") : st.mod === "straight" ? N("Continue straight on") : N("Turn {dir}", { dir: m })) : N("Continue");
+  }
+}
+const sayShown = (st) => (LANG === "de" ? say(st) : sayEn(st));
+const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "foot" : "car");
+async function navRoute() {
+  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!r?.line?.length) return false;
+  nav.route = r; nav.steps = r.steps || [];
+  nav.cum = [0];
+  for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
+  setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
+  return true;
+}
+function nearestOnRoute(p) {
+  const L = nav.route.line;
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < L.length; i++) { const d = dist(p[0], p[1], L[i][0], L[i][1]); if (d < bd) { bd = d; best = i; } }
+  return { i: best, d: bd };
+}
+function navUpdate() {
+  if (!nav.on || !nav.route || !player.pos) return;
+  const { i, d } = nearestOnRoute(player.pos);
+  const total = nav.cum[nav.cum.length - 1], done = nav.cum[i], left = Math.max(0, total - done);
+  // off the route for two fixes in a row: plan again from here (at most every 20 s)
+  const limit = nav.profile === "foot" ? 35 : 50;
+  nav.off = d > limit ? nav.off + 1 : 0;
+  if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); voice.said.clear(); navRoute().then(navUpdate); return; }
+  if (left < 25 && dist(player.pos[0], player.pos[1], waypoint.pos[0], waypoint.pos[1]) < 40) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true); flash(tr("Ziel erreicht.")); stopNav(); return; }
+  // the next move: the first step whose turn lies ahead of where you are
+  let next = null, after = null;
+  for (let k = 0; k < nav.steps.length; k++) {
+    const st = nav.steps[k];
+    if (st.type === "depart") continue;
+    const at = nearestOnRoute(st.loc).i;
+    if (nav.cum[at] > done + 8) { next = { st, metres: nav.cum[at] - done }; after = nav.steps[k + 1]; break; }
+  }
+  const st = next?.st || { type: "arrive" };
+  announce(next, st);
+  $("navGlyph").innerHTML = `<path d="${TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight}" fill="${st.type === "arrive" ? "#fff" : "none"}" stroke="${st.type === "arrive" ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  $("navIn").textContent = next ? fmtDist(Math.max(0, next.metres)) : fmtDist(left);
+  $("navWhat").textContent = sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : "");
+  $("navStreet").textContent = st.type === "arrive" ? (waypoint.name || tr("Ziel")) : (st.name || "");
+  $("navThen").textContent = after && after.type !== "arrive"
+    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[after.mod] || "Continue") : MOD[after.mod] || "weiter") + (after.name ? ", " + after.name : "") }) : "";
+  const secs = nav.route.seconds * (left / Math.max(1, total));
+  $("navTime").textContent = fmtTime(secs);
+  const eta = new Date(Date.now() + secs * 1000);
+  $("navRest").textContent = `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` });
+}
+function onFix(pos) {
+  const p = [pos.coords.longitude, pos.coords.latitude];
+  const prev = player.pos;
+  player.pos = p;
+  if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 0.8) player.heading = pos.coords.heading;
+  if (nav.profile === "car" && pos.coords.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
+  else if (prev && dist(prev[0], prev[1], p[0], p[1]) > 4) player.heading = bearingOf(prev, p);
+  showPlayer();
+  if (nav.follow) {
+    // faster means further ahead: zoom out a little with speed (km/h from the GPS where it gives one)
+    const kmh = Number.isFinite(pos.coords.speed) ? pos.coords.speed * 3.6 : 0;
+    const zoom = nav.profile === "car" ? Math.max(15, 17 - Math.min(2, kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6;
+    nav.autoMove = true;
+    map.easeTo({ center: p, bearing: player.heading, pitch: 58, zoom, duration: reduceMotion ? 0 : 900, padding: { top: innerWidth <= 640 ? 150 : 130, bottom: innerWidth <= 640 ? 170 : 140 } });
+    map.once("moveend", () => { nav.autoMove = false; });
+  }
+  navUpdate();
+}
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+  voice.ctx.resume?.();
+  // a short silent sound inside the tap opens the audio path on iOS for everything that follows
+  const b = voice.ctx.createBuffer(1, 1, 22050), src = voice.ctx.createBufferSource();
+  src.buffer = b; src.connect(voice.ctx.destination); src.start(0);
+}
+async function startNav() {
+  if (!waypoint) return;
+  if (voice.on) { unlockAudio(); loadVoice(); }
+  if (!player.pos) { flash(tr("Für die Navigation brauche ich deinen echten Standort.")); $("locate").click(); return; }
+  nav.profile = navProfile();
+  if (!(await navRoute())) { flash(tr("Keine Route für die Navigation gefunden.")); return; }
+  nav.on = true;
+  voice.said.clear();
+  // audio must be unlocked by this tap (iOS); the voice itself loads now and speaks as soon as it is there
+  speak(LANG === "en"
+    ? `Route started. ${fmtTime(nav.route.seconds).replace("min", "minutes").replace(" h ", " hours ")} to go.`
+    : `Route gestartet. ${fmtTime(nav.route.seconds).replace("min", "Minuten").replace(" h ", " Stunden ")} bis zum Ziel.`, true);
+  document.body.classList.add("navigating");
+  $("navTop").hidden = false; $("navBottom").hidden = false;
+  clearTransit();
+  nav.gpsBad = 0;
+  nav.watch = navigator.geolocation.watchPosition((p) => { nav.gpsBad = 0; $("navGps").hidden = true; onFix(p); },
+    () => { if (++nav.gpsBad >= 2) $("navGps").hidden = false; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  for (const id of [...POI_LAYERS, "pois-hover", "ubahn", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  try { nav.lock = await navigator.wakeLock?.request("screen"); } catch {}
+  nav.follow = true;
+  if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["linear"], ["zoom"], 14, 1.4, 18, 2.6]);
+  map.easeTo({ center: player.pos, pitch: 60, zoom: nav.profile === "car" ? 16.4 : 17.2, duration: reduceMotion ? 0 : 900 });
+  navUpdate();
+}
+function stopNav() {
+  nav.on = false;
+  for (const id of [...POI_LAYERS, "pois-hover", "ubahn", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  try { nav.lock?.release(); } catch {}
+  nav.lock = null;
+  if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["exponential", 1.6], ["zoom"], 11, .75, 15, 1.05, 17, 1.7, 19, 3.2]);
+  $("navRecenter").hidden = true; $("navGps").hidden = true;
+  navigator.geolocation.clearWatch(nav.watch);
+  document.body.classList.remove("navigating");
+  $("navTop").hidden = true; $("navBottom").hidden = true;
+  map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0 } });
+}
+$("navGo").addEventListener("click", startNav);
+$("navEnd").addEventListener("click", stopNav);
+
+/* ---------- start and goal from the map: a button, and right click or a long press ---------- */
+$("startPick").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
+let ctxAt = null;
+function openCtx(point, lngLat) {
+  ctxAt = [lngLat.lng, lngLat.lat];
+  const m = $("ctx");
+  m.style.left = Math.min(Math.max(point.x, 90), innerWidth - 90) + "px";
+  m.style.top = Math.min(point.y, innerHeight - 120) + "px";
+  m.hidden = false;
+}
+const closeCtx = () => { $("ctx").hidden = true; };
+map.on("contextmenu", (e) => { e.preventDefault(); openCtx(e.point, e.lngLat); });
+// long press on touch screens
+let pressT = 0, pressAt = null;
+map.on("touchstart", (e) => {
+  if (e.points?.length !== 1) return;
+  pressAt = e.point;
+  clearTimeout(pressT);
+  pressT = setTimeout(() => openCtx(e.point, e.lngLat), 550);
+});
+map.on("touchmove", (e) => { if (pressAt && Math.hypot(e.point.x - pressAt.x, e.point.y - pressAt.y) > 10) clearTimeout(pressT); });
+map.on("touchend", () => clearTimeout(pressT));
+map.on("movestart", closeCtx);
+map.on("click", () => { if (!$("ctx").hidden) setTimeout(closeCtx, 0); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeCtx(); });
+$("ctxStart").addEventListener("click", () => { closeCtx(); setStart(ctxAt, "Punkt auf der Karte"); });
+$("ctxGoal").addEventListener("click", () => { closeCtx(); setWaypoint(ctxAt, null); });
+
+/* ---------- spoken directions, with a speech model running in the page ----------
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB). English: tiny-voca by n4ze3m
+   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
+   navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
+const voice = { on: localStorage.getItem("tv-voice") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, pending: null };
+function loadVoice() {
+  if (voice.loading) return voice.loading;
+  $("navVoice").dataset.state = "loading";
+  voice.loading = import(LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/voca.mjs?v=${DV}`).then((m) => m.load()).then((e) => {
+    voice.engine = e; $("navVoice").dataset.state = "ready";
+    if (voice.pending && Date.now() - voice.pending.t < 20000) speak(voice.pending.text, true);
+    voice.pending = null;
+  }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
+  return voice.loading;
+}
+async function speak(text, force) {
+  if (!voice.on || !HAS_VOICE) return;
+  if (!force && voice.said.has(text)) return;
+  voice.said.add(text);
+  if (!voice.engine) { voice.pending = { text, t: Date.now() }; loadVoice(); return; }
+  try {
+    const { audio, rate } = await voice.engine.synthesize(text, 0);
+    voice.ctx ??= new AudioContext();
+    if (voice.ctx.state === "suspended") await voice.ctx.resume();
+    const buf = voice.ctx.createBuffer(1, audio.length, rate);
+    buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+    try { voice.src?.stop(); } catch {}
+    voice.src = voice.ctx.createBufferSource();
+    voice.src.buffer = buf; voice.src.connect(voice.ctx.destination); voice.src.start();
+  } catch (err) { console.warn("voice", err); }
+}
+const sayDist = (m) => (LANG === "en"
+  ? (m >= 950 ? `${Math.round(m / 100) / 10} kilometres` : `${Math.round(m / 10) * 10} metres`)
+  : (m >= 950 ? `${(Math.round(m / 100) / 10).toLocaleString("de-AT")} Kilometern` : `${Math.round(m / 10) * 10} Metern`));
+$("navVoice").setAttribute("aria-pressed", String(voice.on));
+$("navVoice").addEventListener("click", () => {
+  voice.on = !voice.on;
+  localStorage.setItem("tv-voice", voice.on ? "on" : "off");
+  $("navVoice").setAttribute("aria-pressed", String(voice.on));
+  if (!voice.on) { try { voice.src?.stop(); } catch {} }
+});
+// called on every position fix: announce the next move at fixed distances before it
+function announce(next, st) {
+  if (!next) return;
+  const steps = nav.profile === "car" ? [500, 200, 50] : [100, 20];
+  const key = `${st.loc?.join(",")}|`;
+  for (const at of steps) {
+    if (next.metres <= at && !voice.said.has(key + at)) {
+      voice.said.add(key + at);
+      const en = LANG === "en", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+      const what = (en ? sayEn(st) : say(st)) + (st.name && st.type !== "arrive" ? (en ? ` onto ${st.name}` : ` in ${st.name}`) : "");
+      const now = at === steps[steps.length - 1];
+      speak(en ? (now ? `Now ${low(what)}.` : `In ${sayDist(next.metres)}, ${low(what)}.`)
+               : (now ? `Jetzt ${low(what)}` : `In ${sayDist(next.metres)} ${low(what)}`), true);
+      break;
+    }
+  }
+}
+
+/* ---------- a thin bar while map tiles are on their way, so zooming out never looks broken ---------- */
+{
+  const bar = document.createElement("div");
+  bar.className = "tile-bar"; bar.innerHTML = "<span></span>"; bar.hidden = true;
+  $("app").append(bar);
+  let t = 0;
+  const show = () => { clearTimeout(t); t = setTimeout(() => { bar.hidden = map.areTilesLoaded(); }, 180); };
+  map.on("dataloading", show);
+  map.on("idle", () => { clearTimeout(t); bar.hidden = true; });
+}
+
+/* ---------- navigation on a phone: you can look around, one tap brings you back ---------- */
+map.on("dragstart", () => { if (nav.on) { nav.follow = false; $("navRecenter").hidden = false; } });
+$("navRecenter").addEventListener("click", () => { nav.follow = true; $("navRecenter").hidden = true; if (player.pos) onFix({ coords: { longitude: player.pos[0], latitude: player.pos[1], speed: null, heading: null } }); });
+document.addEventListener("visibilitychange", async () => { if (nav.on && !document.hidden && !nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); } catch {} } });
+
+// (zoom-out tiles are part of the background loader below)
+
+// a softer wheel: smaller steps, eased, so zooming glides instead of jumping
+map.scrollZoom.setWheelZoomRate(1 / 520);
+map.scrollZoom.setZoomRate(1 / 140);
+
+/* ---------- quiet background caching of Austria while the page is in use ----------
+   Only when the map rests and the tab is visible, two small requests at a time, low priority, nearest first:
+   1. all Austria at zoom 5-7 (the coarse picture underneath), 2. tiles at zoom 8-11 and the places around
+   where you look, ring by ring outwards. A budget per device keeps phone data in check; whatever is fetched
+   stays in the browser cache, so the map later draws from there instead of the network. */
+// at most 8 MB per visit and 25 MB in all; one request at a time with a breath between, so nothing competes with you
+const bg = { queue: [], pack: [], done: new Set(), bytes: 0, visit: 0, budget: 25 * 1024 * 1024, perVisit: 8 * 1024 * 1024, packBudget: 40 * 1024 * 1024, running: 0, tpl: null, planned: "" };
+const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
+// the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
+// stale and the count starts again (stored as "version bytes")
+const bgKey = "tv-bg-bytes";
+let bgVersion = "";
+const bgSave = () => localStorage.setItem(bgKey, `${bgVersion} ${bg.bytes}`);
+const lonLatToTile = (z, lon, lat) => { const n = 2 ** z; return [Math.floor(((lon + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * n)]; };
+function planBackground() {
+  if (!bg.tpl) return;
+  const c = map.getCenter(), key = `${c.lng.toFixed(1)},${c.lat.toFixed(1)}`;
+  if (key === bg.planned) return;
+  bg.planned = key;
+  const q = [];
+  const tile = (z, x, y) => ({ url: bg.tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), id: `t${z}/${x}/${y}` });
+  if (WORLD) {
+    // the whole globe at zoom 1 and 2 (20 tiles, about 10 MB: these coarse tiles carry the whole world), then zoom 3
+    // to 5 around where you look. Turning the globe or zooming out then draws from the device.
+    for (let z = 1; z <= 5; z++) {
+      const n = 2 ** z, [cx, cy] = lonLatToTile(z, c.lng, Math.max(-80, Math.min(80, c.lat))), r = z <= 2 ? n : z === 3 ? 1 : 2;
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        const x = ((cx + dx) % n + n) % n, y = cy + dy;
+        if (y < 0 || y >= n || (z <= 2 && (Math.abs(dx) > n / 2 || dy < -cy || dy >= n - cy))) continue;
+        q.push({ ...tile(z, x, y), d: z * 100 + Math.max(Math.abs(dx), Math.abs(dy)) });
+      }
+    }
+    const seen = new Set();
+    bg.queue = q.filter((t) => !bg.done.has(t.id) && !seen.has(t.id) && seen.add(t.id)).sort((a, b) => a.d - b.d);
+    pumpBackground();
+    return;
+  }
+  // all Austria from zoom 5 to 10 (about 20 MB), coarse levels first, each level nearest first
+  // (zoom 5 and 6 are already fetched at the start, see below)
+  for (let z = 5; z <= 10; z++) {
+    const [x0, y0] = lonLatToTile(z, 9.5, 49.02), [x1, y1] = lonLatToTile(z, 17.16, 46.37), [cx, cy] = lonLatToTile(z, c.lng, c.lat);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) q.push({ ...tile(z, x, y), d: (z - 5) * 20 + Math.max(Math.abs(x - cx), Math.abs(y - cy)) * (z >= 9 ? 1 : 0) });
+  }
+  // and zoom 11 a few tiles around where you look
+  { const [cx, cy] = lonLatToTile(11, c.lng, c.lat);
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) q.push({ ...tile(11, cx + dx, cy + dy), d: 30 + Math.max(Math.abs(dx), Math.abs(dy)) }); }
+  if (META) {
+    const C = META.cell, have = new Set(META.cells);
+    const cx = Math.floor(c.lng / C), cy = Math.floor(c.lat / C);
+    for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
+      const k = `${cx + dx}_${cy + dy}`;
+      if (have.has(k) && !CELLS.has(k)) q.push({ url: `/data/at/c/${k}.json?v=${DV}`, id: `c${k}`, d: 25 + Math.max(Math.abs(dx), Math.abs(dy)) * 2 });
+    }
+  }
+  bg.queue = q.filter((x) => !bg.done.has(x.id)).sort((a, b) => a.d - b.d);
+  pumpBackground();
+}
+// the offline pack (where you are) goes first and has its own, larger allowance; the general crawl stays small
+function quiet() {
+  const pack = bg.pack.length > 0;
+  return !document.hidden && !map.isMoving() && !nav.on && !saveData() && !map.getCanvasContainer().matches(":active")
+    && (pack ? bg.visit < bg.packBudget : bg.bytes < bg.budget && bg.visit < bg.perVisit);
+}
+function pumpBackground() {
+  while (bg.running < 1 && (bg.pack.length || bg.queue.length) && quiet()) {
+    const job = (bg.pack.length ? bg.pack : bg.queue).shift();
+    if (bg.done.has(job.id)) continue;
+    bg.done.add(job.id);
+    bg.running++;
+    const go = () => fetch(job.url, { mode: "cors", credentials: "same-origin", priority: "low" })
+      .then(async (r) => { const b = await r.arrayBuffer(); bg.bytes += b.byteLength; bg.visit += b.byteLength; })
+      .catch(() => bg.done.delete(job.id))
+      .finally(() => { bg.running--; bgSave(); setTimeout(() => idle(pumpBackground), 250); });
+    idle(go);
+  }
+}
+const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 300));
+fetch(TILES).then((r) => r.json()).then((j) => {
+  bg.tpl = j.tiles?.[0] || null;
+  bgVersion = bg.tpl?.match(/\/planet\/([^/]+)\//)?.[1] || "";
+  const [v, b] = (localStorage.getItem(bgKey) || "").split(" ");
+  bg.bytes = v === bgVersion ? +b || 0 : 0;
+}).catch(() => {});
+// start only once the page has settled after loading, then follow where you look
+map.once("idle", () => setTimeout(() => { map.on("idle", () => idle(planBackground)); idle(planBackground); }, 3000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(pumpBackground); });
+
+/* ---------- churches in 3D: walls, spires, gables, domes and onions from OpenStreetMap (scripts/churches.py) ----------
+   Loaded only when you look at a city up close in 3D; the plain blocks of those buildings are left out then. */
+const churches = { loaded: new Set(), hide: [], feats: [] };
+function cityNear(c) {
+  let best = null, bd = 25000;
+  for (const city of Object.values(CITIES)) if (city.mode !== "tiles") { const d = dist(c.lng, c.lat, city.start[0], city.start[1]); if (d < bd) { bd = d; best = city; } }
+  return best;
+}
+async function loadChurches() {
+  if (map.getZoom() < 14 || map.getPitch() < 8 || !map.getLayer("haus-3d")) return;
+  const city = cityNear(map.getCenter());
+  if (!city || churches.loaded.has(city.slug)) return;
+  churches.loaded.add(city.slug);
+  const d = await fetch(`/data/${city.slug}/churches.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) return;
+  churches.hide.push(...d.hide); churches.feats.push(...d.features);
+  if (!map.getSource("kirchen")) {
+    map.addSource("kirchen", { type: "geojson", data: { type: "FeatureCollection", features: churches.feats } });
+    map.addLayer({ id: "kirchen", type: "fill-extrusion", source: "kirchen", minzoom: 13,
+      paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"],
+               "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
+  } else map.getSource("kirchen").setData({ type: "FeatureCollection", features: churches.feats });
+  // (a match is a lookup per building; "in" over thousands of ids was a scan)
+  map.setFilter("haus-3d", churches.hide.length ? ["all", ["!=", ["get", "hide_3d"], true], ["match", ["id"], churches.hide, false, true]] : ["!=", ["get", "hide_3d"], true]);
+}
+map.on("idle", loadChurches);
+
+/* ---------- right after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
+map.once("idle", () => idle(() => {
+  if (WORLD) return;
+  if (!bg.tpl || saveData()) return;
+  const urls = [];
+  // the tiles the furthest zoom-out of this page will need around the view
+  const zf = Math.floor(map.getMinZoom()), c = map.getCenter(), [cx, cy] = lonLatToTile(zf, c.lng, c.lat);
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) urls.push([`t${zf}/${cx + dx}/${cy + dy}`, zf, cx + dx, cy + dy]);
+  let i = 0;
+  const next = () => {
+    if (i >= urls.length) return;
+    const [id, z, x, y] = urls[i++];
+    if (bg.done.has(id)) return next();
+    bg.done.add(id);
+    fetch(bg.tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), { mode: "cors", credentials: "same-origin", priority: "low" })
+      .then((r) => r.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id)).finally(next);
+  };
+  next(); next();
+}));
+
+if (UNDERLAY_MODE) map.once("idle", () => {
+  for (const l of map.getStyle().layers) {
+    // only areas: lines (roads, rails, borders) are always drawn sharp by the live map on top
+    const keep = /^(bg|block|bahngrund|acker|weinberg|wald|wiese|friedhof|park|sport|ufer|wasser|bach)$/.test(l.id);
+    if (!keep) map.setLayoutProperty(l.id, "visibility", "none");
+  }
+  map.once("idle", () => { window.__tvUnderlayReady = true; });
+  map.triggerRepaint();
+});
+
+/* ---------- easter egg: the wanted level. Tap a police station five times for a star, every further tap one more;
+   driving over 140 km/h in navigation earns one too. Thirty quiet seconds and the stars blink and are gone. ---------- */
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.4 5.5 21l1.6-7.1L1.7 9l7.2-.8z" stroke-linejoin="miter"/></svg>';
+let wanted = 0, wantedT = 0, everWanted = false, wantedAt = null;
+function setWanted(n, msg) {
+  const before = wanted;
+  wanted = Math.max(0, Math.min(6, n));
+  const box = $("wanted");
+  box.hidden = wanted === 0;
+  box.setAttribute("aria-label", tr("Fahndungslevel {n} von 6", { n: wanted }));
+  box.innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="${i < wanted ? "on" : "off"}">${STAR}</span>`).join("");
+  box.classList.remove("rise"); void box.offsetWidth; box.classList.add("rise");
+  document.documentElement.classList.toggle("hunted", wanted > 0);
+  siren(wanted > 0 && n > 0, wanted);
+  if (wanted > before) radio(wanted);
+  if (wanted === 0 && msg === tr("Fahndung abgeschüttelt")) radio("clear");
+  if (msg) { const c = $("cheat"); c.textContent = msg; c.hidden = false; clearTimeout(setWanted.t); setWanted.t = setTimeout(() => { c.hidden = true; }, 2200); }
+  clearTimeout(wantedT); clearTimeout(setWanted.fade);
+  box.classList.remove("fading");
+  evade.out = false; clearTimeout(evade.t);
+  drawZone();
+  if (wanted > 0) {
+    everWanted = true;
+    setWanted.fade = setTimeout(() => box.classList.add("fading"), 110000);
+    wantedT = setTimeout(() => setWanted(0, tr("Fahndung abgeschüttelt")), 120000);
+  }
+}
+let copTaps = [];
+// five quick taps on a police station for the first star; once you are wanted, every tap adds one more
+function copTap(at) {
+  const now = Date.now();
+  if (at) wantedAt = at.slice(); // the search area is centred where the police last saw you
+  // once you have been wanted on this visit, a single tap is enough again
+  if (wanted > 0 || everWanted) { setWanted(wanted + 1, wanted + 1 >= 6 ? tr("Fahndungslevel: Maximum") : wanted === 0 ? tr("Gesucht") : ""); return; }
+  if (copTaps.length && now - copTaps[copTaps.length - 1] > 2500) copTaps = [];
+  copTaps.push(now);
+  if (copTaps.length >= 5) { copTaps = []; setWanted(1, tr("Gesucht")); }
+}
+// quick taps on a police blip must not zoom the map in
+map.on("dblclick", (e) => { const f = blipAt(e.point); if (f && CATS[f.properties.c]?.key === "polizei") e.preventDefault(); });
+
+/* ---------- a route that leaves Austria: the land over there shows through a dark veil, like a game area you may not enter ---------- */
+let AT_RING = null;
+fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => { AT_RING = fc.features[0].geometry.coordinates[0]; }).catch(() => {});
+let abroad = false;
+function showAbroad(on) {
+  if (on === abroad || !map.getLayer("x-land")) return;
+  abroad = on;
+  for (const id of ["x-land", "x-block", "x-wald", "x-wasser", "x-strasse"]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  map.setPaintProperty("aussen", "fill-color", on ? "rgba(10,18,30,0.58)" : "#2E91B0");
+  if (map.getLayer("meer")) map.setLayoutProperty("meer", "visibility", on ? "none" : "visible");
+}
+function leavesAustria(lines) {
+  if (!AT_RING) return false;
+  for (const line of lines) for (let i = 0; i < line.length; i += 4) if (!inRing(line[i], AT_RING)) return true;
+  return false;
+}
+
+/* ---------- offline: what matters where you are stays on the device ----------
+   Where you are (once you show your position) and where you linger: the streets around down to street level, in
+   Austria the places with their hours and addresses too, and the country you are in at overview zooms. It goes
+   quietly at low priority, never while you move the map or navigate, and not on a data-saving connection; the
+   service worker keeps it, so the map still works there when the network drops. */
+const packed = new Set();
+let LAND_BOXES = null;
+async function offlinePack(p, near) {
+  if (!bg.tpl || saveData()) return;
+  const key = `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+  if (packed.has(key)) return;
+  packed.add(key);
+  const q = [], tile = (z, x, y) => ({ url: bg.tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), id: `t${z}/${x}/${y}` });
+  const rings = near ? { 10: 1, 11: 1, 12: 2, 13: 3, 14: 4 } : { 11: 1, 12: 1, 13: 2, 14: 2 };
+  for (const z in rings) {
+    const [cx, cy] = lonLatToTile(+z, p[0], p[1]), r = rings[z];
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) q.push({ ...tile(+z, cx + dx, cy + dy), d: +z + Math.max(Math.abs(dx), Math.abs(dy)) });
+  }
+  // in Austria: the places around, with their details (hours, address, lines) for the cards
+  if (META) {
+    const C = META.cell, have = new Set(META.cells), cx = Math.floor(p[0] / C), cy = Math.floor(p[1] / C), r = near ? 2 : 1;
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+      const k = `${cx + dx}_${cy + dy}`;
+      if (!have.has(k)) continue;
+      q.push({ url: `/data/at/c/${k}.json?v=${DV}`, id: `c${k}`, d: 1 }, { url: `/data/at/d/${k}.json?v=${DV}`, id: `d${k}`, d: 2 });
+    }
+  }
+  // the whole country you are in, at overview zooms (Austria has its own, larger crawl already)
+  if (near) {
+    LAND_BOXES ??= await fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json()).catch(() => []);
+    const inside = LAND_BOXES.filter((c) => { const b = c.mb || c.bbox; return p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; })
+      .sort((a, b) => ((a.mb || a.bbox)[2] - (a.mb || a.bbox)[0]) * ((a.mb || a.bbox)[3] - (a.mb || a.bbox)[1]) - ((b.mb || b.bbox)[2] - (b.mb || b.bbox)[0]) * ((b.mb || b.bbox)[3] - (b.mb || b.bbox)[1]))[0];
+    if (inside && inside.id !== "AUT") {
+      const b = inside.mb || inside.bbox;
+      for (let z = 5; z <= 8; z++) {
+        const [x0, y0] = lonLatToTile(z, b[0], b[3]), [x1, y1] = lonLatToTile(z, b[2], b[1]);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) break; // a huge country: only as far as it stays reasonable
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) q.push({ ...tile(z, x, y), d: 20 + z });
+      }
+    }
+  }
+  const seen = new Set(bg.pack.map((j) => j.id));
+  bg.pack.push(...q.filter((j) => !bg.done.has(j.id) && !seen.has(j.id) && seen.add(j.id)).sort((a, b) => a.d - b.d));
+  pumpBackground();
+}
+// lingering on a place (the map rests for 8 s at street level) packs that place too
+let lingerT = 0;
+map.on("movestart", () => clearTimeout(lingerT));
+map.on("idle", () => { clearTimeout(lingerT); if (map.getZoom() >= 13) lingerT = setTimeout(() => { const c = map.getCenter(); offlinePack([c.lng, c.lat], false); }, 8000); });
+
+/* ---------- zooming out: the coarser tiles are already here ----------
+   Whenever the map rests, the tiles one to four levels coarser for the view and a margin around it are fetched
+   at low priority (about 20 small files, mostly from the device's cache). A fast zoom out then only has to draw them,
+   it never waits for the network, so no square patches show up while they arrive. */
+const warmed = new Set();
+let warmT = 0;
+function warmCoarse() {
+  if (!bg.tpl || nav.on || saveData() || document.hidden) return;
+  const z0 = Math.floor(map.getZoom()), b = map.getBounds(), list = [];
+  const w = b.getEast() - b.getWest(), h = b.getNorth() - b.getSouth();
+  for (let dz = 1; dz <= 4; dz++) {
+    const z = Math.min(14, z0 - dz);
+    if (z < 4) break;
+    const pad = 0.5 * dz;
+    const [x0, y0] = lonLatToTile(z, b.getWest() - w * pad, Math.min(85, b.getNorth() + h * pad));
+    const [x1, y1] = lonLatToTile(z, b.getEast() + w * pad, Math.max(-85, b.getSouth() - h * pad));
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = `${z}/${x}/${y}`; if (!warmed.has(k)) list.push(k); }
+  }
+  for (const k of list.slice(0, 40)) {
+    warmed.add(k);
+    const [z, x, y] = k.split("/");
+    fetch(bg.tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), { mode: "cors", credentials: "same-origin", priority: "low" }).catch(() => warmed.delete(k));
+  }
+}
+map.on("idle", () => { clearTimeout(warmT); warmT = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warmCoarse, { timeout: 1500 }) : warmCoarse()), 400); });
+
+/* ---------- while the loading screen shows: fetch the tiles the flight will land on, so the landing does not pop ---------- */
+// (the square around the landing spot, about 25 tiles and 2 to 3 MB, at low priority so the map's own tiles go first)
+if (intro && !saveData()) fetch(TILES).then((r) => r.json()).then((j) => {
+  const tpl = j.tiles?.[0]; if (!tpl) return;
+  for (let z = Math.max(8, Math.floor(HOME.zoom) - 4); z <= Math.min(14, Math.ceil(HOME.zoom)); z++) {
+    const [cx, cy] = lonLatToTile(z, HOME.center[0], HOME.center[1]);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+      fetch(tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin", priority: "low" }).catch(() => {});
+  }
+}).catch(() => {});
+
+/* ---------- ?perf: frame times and tile waiting on the screen, so they can be read on any phone ---------- */
+if (new URLSearchParams(location.search).has("perf")) {
+  const box = document.createElement("pre");
+  box.style.cssText = "position:absolute;left:8px;top:50%;z-index:20;margin:0;padding:8px 10px;background:rgba(5,8,13,.85);color:#9BE67A;font:12px/1.35 ui-monospace,monospace;pointer-events:none";
+  $("app").append(box);
+  let frames = [], last = performance.now(), moveStart = 0, moveEnd = 0, settled = 0;
+  const loop = (t) => { frames.push(t - last); last = t; if (frames.length > 240) frames.shift(); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  map.on("movestart", () => { moveStart = performance.now(); frames = []; });
+  map.on("moveend", () => { moveEnd = performance.now(); settled = 0; });
+  map.on("idle", () => { if (moveEnd && !settled) settled = performance.now() - moveEnd; });
+  setInterval(() => {
+    const f = frames.slice(-120), avg = f.reduce((a, b) => a + b, 0) / Math.max(1, f.length);
+    box.textContent = `fps      ${(1000 / avg).toFixed(0)}\nlongest  ${Math.round(Math.max(0, ...f))} ms\nover 50  ${f.filter((x) => x > 50).length} / ${f.length}\nsharp in ${settled ? Math.round(settled) + " ms" : "..."}\nzoom     ${map.getZoom().toFixed(1)}\nworkers  ${maplibregl.getWorkerCount?.() ?? "?"}`;
+  }, 500);
+}
+
+/* ---------- sirens: police cars around you and, from four stars, a helicopter (scripts/sirens.py).
+   Each file is a 16 s loop plus its first 0.4 s again; copies are laid end to end and cross over inside that
+   repeated part, so the loop has no seam. ---------- */
+const SFX_LOOP = 16;
+const sirenState = { ctx: null, master: null, layers: {}, buffers: {}, timer: 0 };
+const LAYERS = { a: "siren-a", b: "siren-b", h: "heli" };
+async function sfxBuffer(key) {
+  const ctx = sirenState.ctx;
+  sirenState.buffers[key] ??= fetch(`/sfx/${LAYERS[key]}.mp3?v=${DV}`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+  return sirenState.buffers[key];
+}
+function layerPlay(key, buf) {
+  const ctx = sirenState.ctx, L = sirenState.layers[key];
+  const start = (t) => {
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; src.connect(g).connect(L.gain);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.25);
+    src.start(t);
+    if (L.prev) { L.prev.g.gain.setValueAtTime(1, t); L.prev.g.gain.linearRampToValueAtTime(0, t + 0.25); L.prev.src.stop(t + 0.35); }
+    L.prev = { src, g }; L.next = t + SFX_LOOP;
+  };
+  start(ctx.currentTime + 0.05);
+  L.tick = setInterval(() => { if (L.next - ctx.currentTime < 1.5) start(L.next); }, 500);
+}
+async function siren(on, level) {
+  if (!voice.on) on = false; // the speaker button in navigation mutes this too
+  // play through the iPhone's silent switch, as the navigation voice does
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  const ctx = (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)());
+  if (!sirenState.master) { sirenState.master = ctx.createGain(); sirenState.master.connect(ctx.destination); }
+  ctx.resume?.();
+  // which layers at which level, and how loud
+  const want = on ? { a: level >= 1 ? 0.55 + 0.07 * level : 0, b: level >= 3 ? 0.45 + 0.08 * (level - 3) : 0, h: level >= 4 ? 0.5 + 0.1 * (level - 4) : 0 } : { a: 0, b: 0, h: 0 };
+  for (const key of Object.keys(LAYERS)) {
+    let L = sirenState.layers[key];
+    if (want[key] > 0 && !L) {
+      L = sirenState.layers[key] = { gain: ctx.createGain() };
+      L.gain.gain.value = 0; L.gain.connect(sirenState.master);
+      try { layerPlay(key, await sfxBuffer(key)); } catch (err) { console.warn("siren", err); }
+    }
+    if (!L) continue;
+    L.gain.gain.setTargetAtTime(want[key], ctx.currentTime, want[key] ? 0.25 : 0.6);
+    if (!want[key]) {
+      setTimeout(() => { if (sirenState.layers[key] === L && L.gain.gain.value < 0.02) { clearInterval(L.tick); try { L.prev?.src.stop(); } catch {} L.gain.disconnect(); delete sirenState.layers[key]; } }, 3500);
+    }
+  }
+}
+function duck(on) { const m = sirenState.master; if (m) m.gain.setTargetAtTime(on ? 0.3 : 1, sirenState.ctx.currentTime, 0.15); }
+
+/* ---------- police radio: dispatcher and officer voices made with Qwen3-TTS VoiceDesign (German and English), run through a radio filter.
+   Three lines per level, picked at random without repeats; a line comes a moment after the star, never cuts another
+   one off, and if the level rose meanwhile the newest level speaks. ---------- */
+const radioState = { el: null, playing: false, want: null, timer: 0, last: "" };
+function radio(key) {
+  if (!voice.on) return;
+  radioState.want = key;
+  if (radioState.playing) return; // it plays when the current line ends
+  clearTimeout(radioState.timer);
+  radioState.timer = setTimeout(radioPlay, 1500 + Math.random() * 2500);
+}
+function radioPlay() {
+  const key = radioState.want; radioState.want = null;
+  if (key == null || !voice.on) return;
+  const n = key === "clear" ? 7 : key;
+  const pick = ["a", "b", "c"].map((v) => `r${n}${v}`).filter((f) => f !== radioState.last);
+  const file = pick[Math.floor(Math.random() * pick.length)];
+  radioState.last = file;
+  try {
+    // German on German pages, English everywhere else
+    const el = (radioState.el = new Audio(`/sfx/${LANG === "de" ? "" : "en/"}${file}.mp3?v=${DV}`));
+    radioState.playing = true;
+    const done = () => {
+      radioState.playing = false; duck(false);
+      if (radioState.want != null) radioState.timer = setTimeout(radioPlay, 800 + Math.random() * 1500);
+    };
+    el.addEventListener("playing", () => duck(true));
+    el.addEventListener("ended", done);
+    el.addEventListener("error", done);
+    el.play().catch(done);
+  } catch { radioState.playing = false; }
+}
+
+// the open police card covers the station on a phone: taps on the card count like taps on the station
+$("card").addEventListener("click", (e) => {
+  if ($("card").dataset.kind === "polizei" && !e.target.closest("button, a")) copTap(cardPlace?.pos);
+});
+
+/* ---------- the search area: a circle around where the police last saw you, flashing red and blue on
+   the map and the minimap. Leave it (pan away, zoom out to another city) and stay out for five seconds to escape. ---------- */
+const ZONE_KM = [0, 1.2, 2, 3, 4.5, 6, 8];
+const evade = { out: false, t: 0 };
+function zoneCircle(c, km) {
+  const pts = [];
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * 2 * Math.PI;
+    pts.push([c[0] + (km * 1000 * Math.cos(a)) / KX, c[1] + (km * 1000 * Math.sin(a)) / KY]);
+  }
+  return { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [pts] }, properties: {} },
+    { type: "Feature", geometry: { type: "Point", coordinates: c }, properties: {} }] };
+}
+function zoneLayers(m) {
+  if (!m || !m.isStyleLoaded?.() && !m.getSource("zone")) return;
+  if (m.getSource("zone")) return;
+  m.addSource("zone", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const below = m.getLayer("pois-3") ? "pois-3" : undefined; // under the blips
+  // a soft red disc without an edge, and a solid red spot where you were last seen
+  m.addLayer({ id: "zone-fill", type: "fill", source: "zone", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#E5383B", "fill-opacity": 0.36 } }, below);
+  m.addLayer({ id: "zone-seen", type: "circle", source: "zone", filter: ["==", ["geometry-type"], "Point"],
+    paint: { "circle-color": "#E5383B", "circle-opacity": 0.9, "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4, 14, 14, 18, 30] } }, below);
+}
+function drawZone() {
+  const data = wanted > 0 && wantedAt ? zoneCircle(wantedAt, ZONE_KM[wanted]) : { type: "FeatureCollection", features: [] };
+  for (const m of [map, radar]) { if (!m) continue; try { zoneLayers(m); m.getSource("zone")?.setData(data); } catch {} }
+  checkEvade();
+}
+function checkEvade() {
+  if (!wanted || !wantedAt) return;
+  const c = map.getCenter();
+  const out = map.getZoom() < 9 || dist(c.lng, c.lat, wantedAt[0], wantedAt[1]) > ZONE_KM[wanted] * 1000;
+  if (out === evade.out) return;
+  evade.out = out;
+  clearTimeout(evade.t);
+  $("wanted").classList.toggle("fading", out);
+  if (out) evade.t = setTimeout(() => setWanted(0, tr("Fahndung abgeschüttelt")), 5000);
+}
+let evadeCheckT = 0;
+map.on("move", () => { const now = performance.now(); if (wanted && now - evadeCheckT > 300) { evadeCheckT = now; checkEvade(); } });
+map.on("moveend", () => { if (wanted) checkEvade(); });
+
+/* ---------- screen values under "Quellen", so a phone can report what it measures ---------- */
+{
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none";
+  document.body.append(probe);
+  const line = document.createElement("span");
+  line.className = "vp-info";
+  $("credit").append(" ", line);
+  const show = () => {
+    const cs = getComputedStyle(probe), app = $("app").getBoundingClientRect();
+    line.textContent = `Anzeige ${innerWidth}x${innerHeight}, Bildschirm ${screen.width}x${screen.height}, Karte ${Math.round(app.top)} bis ${Math.round(app.bottom)}, ` +
+      `Rand oben ${parseInt(cs.paddingTop)} unten ${parseInt(cs.paddingBottom)}, ${IN_APP ? "App" : "Browser"}, verschoben ${Math.round(scrollY)}`;
+  };
+  $("creditToggle").addEventListener("click", show);
+  show();
+}
+
+// the kind of a tile point, as the WORLD_KIND expression decides it
+function worldKind(p) {
+  const list = WORLD_KIND.slice(2, -1), v = p.subclass || "";
+  for (let i = 0; i < list.length; i += 2) if (list[i] === v) return list[i + 1];
+  return "";
+}
+
+/* ---------- the world: name tags for countries, capitals and big cities, like the markers of the Landeshauptstädte ---------- */
+if (WORLD) map.once("load", () => {
+  // a dark box that stretches around the text, and the purple pin
+  const box = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g); return g.getImageData(0, 0, w, h); };
+  map.addImage("tag", box(24, 24, (g) => { g.fillStyle = "rgba(10,18,30,0.92)"; g.fillRect(0, 0, 24, 24); }),
+    { pixelRatio: 2, stretchX: [[4, 20]], stretchY: [[4, 20]], content: [4, 4, 20, 20] });
+  const nm = LANG === "de" ? ["coalesce", ["get", "name:de"], ["get", "name:latin"], ["get", "name"]]
+    : ["coalesce", ...NAME_KEYS.map((k) => ["get", k]), ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+  const tag = (size) => ({ "text-field": ["upcase", nm], "text-font": ["Noto Sans Bold"], "text-size": size, "text-letter-spacing": 0.08, "text-max-width": 14,
+    "icon-image": "tag", "icon-text-fit": "both", "icon-text-fit-padding": [3, 6, 3, 6], "text-padding": 4, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] });
+  const white = { "text-color": "#F5F8FC" };
+  const city = ["==", ["get", "class"], "city"], capital = ["==", ["to-number", ["get", "capital"], 0], 2];
+});
+
+
+// the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)
+const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","id","it","ja","ko","nl","pl","pt","pt-BR","ru","sv","tr","uk","ur","vi","zh-CN","zh-TW"].includes(LANG)
+  ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+const fetchWorld = (file, kind) => Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+  if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
+  return list;
+});
+
+/* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
+   A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
+   (#land=AUT,DEU) and the rest of the world turns into sea, with shallow water only along the outer coast. */
+if (WORLD) {
+  const box = document.createElement("div");
+  box.className = "land-pick";
+  box.innerHTML = `<label class="land-label" for="landInput"></label><input id="landInput" type="search" autocomplete="off" spellcheck="false">
+    <ul class="land-drop" hidden></ul><div class="land-chips"></div><div class="land-acts"><button type="button" class="land-nb" hidden></button><button type="button" class="land-all" hidden></button></div>`;
+  $("legend").insertBefore(box, $("legendList"));
+  const input = box.querySelector("input"), drop = box.querySelector(".land-drop"), chips = box.querySelector(".land-chips");
+  const nbBtn = box.querySelector(".land-nb"), allBtn = box.querySelector(".land-all");
+  box.querySelector(".land-label").textContent = tr("Länder als Insel");
+  input.placeholder = tr("Land suchen");
+  nbBtn.textContent = tr("Nachbarn dazu");
+  allBtn.textContent = tr("Ganze Welt");
+  let LAND = [], byId = new Map();
+  const picked = new Set((hashParams().get("land") || "").split(",").filter(Boolean));
+  const shapes = new Map();
+  const label = (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en);
+  const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  fetchWorld("laender.json", "countries").then((list) => {
+    LAND = list; byId = new Map(list.map((c) => [c.id, c]));
+    for (const id of [...picked]) if (!byId.has(id)) picked.delete(id);
+    render(); if (picked.size) map.loaded() ? apply(true) : map.once("load", () => apply(true));
+  });
+  function suggest() {
+    const q = norm(input.value.trim());
+    const hits = q ? LAND.filter((c) => !picked.has(c.id) && (norm(c.de).includes(q) || norm(c.en).includes(q))).sort((a, b) => (norm(label(a)).startsWith(q) ? 0 : 1) - (norm(label(b)).startsWith(q) ? 0 : 1)).slice(0, 7) : [];
+    drop.replaceChildren(...hits.map((c) => { const li = document.createElement("li"); const b = document.createElement("button"); b.type = "button"; b.textContent = label(c); b.addEventListener("click", () => add(c.id)); li.append(b); return li; }));
+    drop.hidden = !hits.length;
+  }
+  function add(id) {
+    picked.add(id); input.value = ""; drop.hidden = true; render(); apply();
+    // on a phone the keyboard goes away and the legend folds up, so the island is in view
+    if (innerWidth <= 640 || innerHeight <= 500) { input.blur(); if (legend.dataset.open === "true") $("legendToggle").click(); }
+  }
+  function render() {
+    chips.replaceChildren(...[...picked].map((id) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "land-chip"; b.textContent = label(byId.get(id)) + "  ×";
+      b.title = tr("Entfernen"); b.addEventListener("click", () => { picked.delete(id); render(); apply(); });
+      return b;
+    }));
+    const nb = new Set([...picked].flatMap((id) => byId.get(id)?.nb || []).filter((id) => !picked.has(id) && byId.has(id)));
+    nbBtn.hidden = !nb.size; nbBtn.onclick = () => { for (const id of nb) picked.add(id); render(); apply(); };
+    allBtn.hidden = !picked.size; allBtn.onclick = () => { picked.clear(); render(); apply(); };
+  }
+  input.addEventListener("input", suggest);
+  // Tab completes the highlighted suggestion, the arrows move through the list, Enter takes it
+  let hi = 0;
+  const mark = () => { const bs = [...drop.querySelectorAll("button")]; bs.forEach((b, i) => b.classList.toggle("hi", i === hi)); return bs; };
+  input.addEventListener("input", () => { hi = 0; mark(); });
+  input.addEventListener("keydown", (e) => {
+    const bs = drop.hidden ? [] : mark();
+    if (e.key === "ArrowDown" && bs.length) { e.preventDefault(); hi = (hi + 1) % bs.length; mark(); }
+    else if (e.key === "ArrowUp" && bs.length) { e.preventDefault(); hi = (hi - 1 + bs.length) % bs.length; mark(); }
+    else if (e.key === "Tab" && bs.length && !e.shiftKey) {
+      e.preventDefault();
+      const name = bs[hi].textContent;
+      if (input.value.toLowerCase() === name.toLowerCase()) bs[hi].click(); // a second Tab takes it
+      else { input.value = name; suggest(); hi = 0; mark(); }
+    }
+    else if (e.key === "Enter" && bs.length) { e.preventDefault(); bs[hi].click(); }
+    else if (e.key === "Escape") drop.hidden = true;
+  });
+  input.addEventListener("blur", () => setTimeout(() => { drop.hidden = true; }, 150));
+
+  const emptyFC = { type: "FeatureCollection", features: [] };
+  let clipLoad = null;
+  const clipper = () => (clipLoad ??= new Promise((ok, no) => {
+    if (window.polygonClipping) return ok(window.polygonClipping);
+    const sc = document.createElement("script"); sc.src = `/polygon-clipping.min.js?v=${V}`; sc.onload = () => ok(window.polygonClipping); sc.onerror = no; document.head.append(sc);
+  }));
+  function ensureLayers() {
+    if (map.getSource("w-mask")) return;
+    map.addSource("w-mask", { type: "geojson", data: emptyFC });
+    map.addSource("w-coast", { type: "geojson", data: emptyFC });
+    map.addSource("w-insel", { type: "geojson", data: emptyFC });
+    // the island's own ground, right above the background (which turns sea blue while an island is picked, poles too)
+    map.addLayer({ id: "w-insel", type: "fill", source: "w-insel", paint: { "fill-color": C.land } }, map.getStyle().layers[1]?.id);
+    map.addLayer({ id: "w-aussen", type: "fill", source: "w-mask", paint: { "fill-color": "#2E91B0" } });
+    map.addLayer({ id: "w-flach", type: "line", source: "w-coast", layout: { "line-join": "round" },
+      paint: { "line-color": "#45A9C6", "line-blur": ["interpolate", ["linear"], ["zoom"], 2, 3, 8, 10, 14, 16],
+               "line-width": ["interpolate", ["linear"], ["zoom"], 2, 6, 6, 18, 10, 30, 14, 44], "line-offset": ["interpolate", ["linear"], ["zoom"], 2, -3, 6, -9, 10, -15, 14, -22] } });
+    map.addLayer({ id: "w-sand", type: "line", source: "w-coast", layout: { "line-join": "round" },
+      paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 2, .8, 8, 1.8, 14, 3] } });
+    // routes and the player stay above the sea
+    for (const id of ["route-casing", "route", "route-fuss", "transit-line", "player-shadow", "player"]) if (map.getLayer(id)) map.moveLayer(id);
+  }
+  // ?test: an outside script (the video) can set the island directly, without the camera moving
+  if (new URLSearchParams(location.search).has("test")) window.__island = async (ids) => {
+    picked.clear(); for (const id of ids) if (byId.has(id)) picked.add(id);
+    render(); await apply(true, true);
+  };
+  async function apply(first, noFit) {
+    ISLAND.clear(); for (const id of picked) ISLAND.add(id);
+    document.dispatchEvent(new Event("island"));
+    const p = hashParams();
+    if (picked.size) p.set("land", [...picked].join(",")); else p.delete("land");
+    history.replaceState(history.state, "", "#" + decodeURIComponent(p.toString()));
+    ensureLayers();
+    // the poles beyond the tiles take the background colour: sea around an island, land when Antarctica is part of it
+    map.setPaintProperty("bg", "background-color", picked.size && !picked.has("ATA") ? "#2E91B0" : C.land);
+    if (!picked.size) {
+      map.getSource("w-mask").setData(emptyFC); map.getSource("w-coast").setData(emptyFC); map.getSource("w-insel").setData(emptyFC);
+      for (const id of Object.keys(BASE_FILTER)) if (map.getLayer(id)) map.setFilter(id, BASE_FILTER[id]);
+      return;
+    }
+    const sets = await Promise.all([...picked].map(async (id) => {
+      if (!shapes.has(id)) shapes.set(id, await fetch(`/data/welt/land/${id}.json?v=${DV}`).then((r) => r.json()).catch(() => ({ rings: [] })));
+      return shapes.get(id).rings;
+    }));
+    const rings = sets.flat();
+    // all picked countries as one shape (polygon-clipping, MIT), so neighbours that do not meet vertex for vertex
+    // still become one clean island; the outer rings are the coast, lakes and slivers inside are ignored
+    const pc = await clipper();
+    let union = [];
+    try { union = pc.union(...sets.map((rs) => rs.map((r) => [r]))); } catch (err) { console.warn("island", err); union = rings.map((r) => [r]); }
+    const merged = union.map((poly) => poly[0]).filter((r) => r.length >= 4);
+    const signed = (r) => { let s2 = 0; for (let i = 1; i < r.length; i++) s2 += (r[i][0] - r[i - 1][0]) * (r[i][1] + r[i - 1][1]); return s2; };
+    // holes wind against the world ring, or the map would take them for more land
+    const holes = merged.map((r) => (signed(r) < 0 ? r.slice().reverse() : r));
+    const world = [[-180, -85], [-180, 85], [180, 85], [180, -85], [-180, -85]];
+    map.getSource("w-mask").setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, ...holes] } });
+    map.getSource("w-insel").setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: union } });
+    const lines = merged;
+    // city tags and pins only on the island
+    const inside = ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
+    for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
+    map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
+    if (!noFit && (!first || !hadHash)) {
+      const bb = [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 }, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
+    }
+  }
+}
+
+/* ---------- the world: names set like a game map, in the HUD's own type ----------
+   countries like counties: bold, condensed, capitals, white with a soft shadow;
+   continents: thin and widely spaced, only from afar. Natural Earth says where and from which zoom. */
+if (WORLD) {
+  const CONT = [["Europa", "Europe", 15, 52], ["Afrika", "Africa", 20, 5], ["Asien", "Asia", 90, 45], ["Nordamerika", "North America", -100, 45],
+    ["Südamerika", "South America", -60, -15], ["Ozeanien", "Oceania", 135, -25], ["Antarktis", "Antarctica", 20, -80]];
+  const names = [];
+  const mark = (cls, text, at, from, to, id = "") => {
+    const el = document.createElement(id ? "button" : "div"); el.className = cls; el.textContent = text;
+    if (id) { el.type = "button"; el.addEventListener("click", (e) => { e.stopPropagation(); const c = byLand.get(id); if (c) map.fitBounds([[c.mb[0], c.mb[1]], [c.mb[2], c.mb[3]]], { padding: 60, duration: reduceMotion ? 0 : 1800, maxZoom: 7.5 }); }); }
+    else el.setAttribute("aria-hidden", "true");
+    // not on the map yet: show() puts each name on only when it can be seen
+    names.push([el, from, to, new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(at), id]);
+  };
+  for (const [de, en, x, y] of CONT) mark("map-continent", continent(de, en), [x, y], 0, 2.4);
+  const byLand = new Map();
+  fetchWorld("laender.json", "countries").then((list) => {
+    for (const c of list) byLand.set(c.id, c);
+    for (const c of list) mark("map-county", LANG === "de" ? c.de : c.n?.[LANG] ?? c.en, c.at, Math.max(2.1, c.z - 0.6), 6.5, c.id);
+    show();
+  });
+  // names on the far side of the globe stay hidden: more than about 80 degrees from the middle of the view
+  const rad = Math.PI / 180;
+  const facing = (ll, c) => Math.sin(ll.lat * rad) * Math.sin(c.lat * rad) + Math.cos(ll.lat * rad) * Math.cos(c.lat * rad) * Math.cos((ll.lng - c.lng) * rad) > 0.17;
+  const show = () => {
+    const z = map.getZoom(), c = map.getCenter(), taken = LABEL_BOXES.slice();
+    // with an island picked, only its own countries keep their names; big countries first, none over a city or another name
+    const order = names.slice().sort((x, y) => x[1] - y[1]);
+    for (const [el, from, to, m, id] of order) {
+      let hide = (ISLAND.size && id && !ISLAND.has(id)) || z < from || z >= to || !facing(m.getLngLat(), c);
+      // a name that cannot show is taken off the map, so MapLibre does not move it on every frame
+      if (hide) { if (el.isConnected) m.remove(); continue; }
+      if (!el.isConnected) m.addTo(map);
+      if (el.style.opacity === "0") hide = true;
+      if (!hide && id) {
+        const q = map.project(m.getLngLat()), w = textWidth(el.textContent.toUpperCase(), countrySize(), 0.05) + 16, h = 28;
+        const box = [q.x - w / 2, q.y - h / 2, q.x + w / 2, q.y + h / 2];
+        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) hide = true;
+        else taken.push(box);
+      }
+      el.hidden = hide;
+    }
+  };
+  // the country names follow every placement of the cities ("labels"), so both move together
+  document.addEventListener("island", show);
+  document.addEventListener("labels", show);
+  show();
+  // the globe sits in the middle of the free space, not under the legend
+  // (only where the legend stands open beside it: on phones, upright or turned, it is folded and the globe takes the middle)
+  const pad = () => map.setPadding(innerWidth >= 900 && innerHeight > 500 ? { left: 250, right: 60, top: 0, bottom: 0 } : { left: 0, right: 0, top: 0, bottom: 0 });
+  pad(); addEventListener("resize", pad);
+}
+
+/* ---------- the world: capitals and big cities as the same markers as Austria's Landeshauptstädte ----------
+   pin and dark name tag, shown by importance and only where they do not cover each other; a click flies in. */
+if (WORLD) {
+  const marks = [];
+  const add = (c) => {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "city-mark" + (c.cap ? "" : " minor");
+    el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
+    el.querySelector(".city-name").textContent = c.name;
+    el.title = c.name;
+    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
+    // not on the map yet: place() puts each pin on only when it can be seen
+    marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
+  };
+  fetchWorld("staedte.json", "cities").then((list) => {
+    const seen = new Set();
+    // every capital from the globe view on; how important it is (c.z) only decides who gets the space when it is tight
+    for (const c of list) { const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en; seen.add(name); add({ ...c, name, rank: c.z, z: c.cap ? 1.5 : c.z }); }
+    // Austria's Landeshauptstädte too
+    for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 1, z: 5.2 });
+    place();
+  });
+  const rad = Math.PI / 180;
+  const facing = (ll, c) => Math.sin(ll[1] * rad) * Math.sin(c.lat * rad) + Math.cos(ll[1] * rad) * Math.cos(c.lat * rad) * Math.cos((ll[0] - c.lng) * rad) > 0.35;
+  function place() {
+    const z = map.getZoom(), c = map.getCenter(), taken = [];
+    const order = marks.slice().sort((a2, b2) => b2.c.cap - a2.c.cap || (a2.c.rank ?? a2.c.z) - (b2.c.rank ?? b2.c.z));
+    const cv = map.getCanvas();
+    for (const k of order) {
+      // the far side of the earth is never shown: the globe would project it through itself
+      let show = z >= k.c.z && z < 11 && (!ISLAND.size || ISLAND.has(k.c.c)) && facing(k.c.at, c);
+      const q0 = show ? map.project(k.c.at) : null;
+      if (show && (q0.x < -60 || q0.y < -60 || q0.x > cv.clientWidth + 60 || q0.y > cv.clientHeight + 60)) show = false;
+      // what cannot show leaves the map, so MapLibre does not move it on every frame; it comes back when it can
+      if (!show) { if (k.el.isConnected) k.m.remove(); continue; }
+      if (!k.el.isConnected) k.m.addTo(map);
+      // covered by the earth (MapLibre sets those markers to opacity 0): no show, no space taken
+      if (k.el.style.opacity === "0") show = false;
+      if (show) {
+        // the name tag above and the pin below it, with a little air around both
+        const q = map.project(k.c.at), w = textWidth(k.c.name.toUpperCase(), k.c.cap ? 16 : 13, 0.08) + 22;
+        const box = [Math.min(q.x - w / 2, q.x - 14), q.y - (k.c.cap ? 40 : 34), Math.max(q.x + w / 2, q.x + 14), q.y + 14];
+        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) show = false;
+        else taken.push(box);
+      }
+      k.el.hidden = !show;
+    }
+    LABEL_BOXES.length = 0; LABEL_BOXES.push(...taken);
+    document.dispatchEvent(new Event("labels"));
+  }
+  // while the camera moves: placed again at most every 120 ms (not only when it stops), and once more at the end
+  let last = 0, pend = 0;
+  map.on("move", () => { const now = performance.now(); if (now - last > 120) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, 130); } });
+  map.on("moveend", place);
+  document.addEventListener("island", place);
+}
+
+// width of a label in the HUD type, measured once per text and size
+const textCanvas = document.createElement("canvas").getContext("2d"), textCache = new Map();
+function textWidth(text, px, spacing) {
+  const k = text + "|" + px;
+  if (!textCache.has(k)) { textCanvas.font = `700 ${px}px "Barlow Condensed", sans-serif`; textCache.set(k, textCanvas.measureText(text).width + text.length * px * spacing); }
+  return textCache.get(k);
+}
+// the country names' size follows the window (clamp(13px, 1.25vw, 19px) in the stylesheet)
+const countrySize = () => Math.max(13, Math.min(19, innerWidth * 0.0125));
