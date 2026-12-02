@@ -66,10 +66,11 @@ html[data-city="welt"] .poster { background: #110B2B; }
 
 html[data-map="loading"] .intro-hint { opacity: 0; }
 @media (max-width: 640px) {
-  .intro-logo { left: 18px; bottom: 96px; }
-  .intro-tip { left: 18px; right: 18px; bottom: 50px; font-size: 14px; }
-  .intro-hint { left: 18px; right: auto; bottom: 20px; font-size: 13px; }
-  .intro-spin { right: 18px; bottom: 16px; width: 24px; height: 24px; }
+  /* above the home bar, and the spinner clear of the screen's round corner */
+  .intro-logo { left: 18px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .intro-tip { left: 18px; right: 18px; bottom: calc(50px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
+  .intro-hint { left: 18px; right: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
+  .intro-spin { right: 30px; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 6px); width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .intro-spin span { animation-duration: 3s; } }
 /* the HUD comes in with the live map, so nothing on screen looks pressable before it works */
@@ -380,7 +381,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .leg { font-size: 16px; padding: 5px 0; }
   .card-open .where, .card-open .credit, .card-open .trip, .card-open .foot,
   .trip-open .where, .trip-open .credit, .trip-open .foot { display: none; }
-  .where { left: var(--edge-l); max-width: none; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 30px); }
+  /* the script leans right past its box: room on the right so no letter touches the screen edge */
+  .where { left: var(--edge-l); max-width: none; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 30px); padding-right: 14px; }
   .sign { font-size: 16px; }
   .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
   .foot { left: var(--edge-l); }
