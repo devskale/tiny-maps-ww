@@ -366,7 +366,6 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
-  /* full width at the bottom of the sheet; above the home bar, not on top of it (the bar's space is the padding) */
   /* a normal-height button inside the sheet; the home bar gets the sheet's own colour below it (the border), so the
      label sits in the middle of the purple and not above a padding for the home bar */
   .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
@@ -450,3 +449,14 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* a finger-sized target around the small pin (the marker itself is positioned by the map, so this hangs off it) */
 .city-mark::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
 @media (pointer: coarse) { .city-mark::before { inset: -18px; } }
+
+/* the place card and the trip planner come and go softly instead of popping: a short fade with a small rise (on
+   phones the sheet slides up from the bottom). translate/scale add to each layout's own transform. */
+.card, .trip { transition: opacity .2s ease, translate .26s cubic-bezier(.2, .8, .2, 1), scale .26s cubic-bezier(.2, .8, .2, 1), display .26s allow-discrete; }
+.card[hidden], .trip[hidden] { opacity: 0; translate: 0 10px; scale: .98; }
+@starting-style { .card, .trip { opacity: 0; translate: 0 10px; scale: .98; } }
+@media (max-width: 640px) {
+  .card[hidden], .trip[hidden] { translate: 0 40%; scale: 1; }
+  @starting-style { .card, .trip { opacity: .4; translate: 0 40%; scale: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { .card, .trip { transition: opacity .15s ease, display .15s allow-discrete; translate: none !important; scale: none !important; } }
