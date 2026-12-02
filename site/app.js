@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202205906";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202205906";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202205906";
-const V = "20261202205906"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202210608";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202210608";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202210608";
+const V = "20261202210608"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "f9bd11262d55";
+const DV = "879b0fa6b101";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1172,6 +1172,10 @@ const hoursLines = (spec) => spec.split(/\s*;\s*|\n+/).filter(Boolean).map((r) =
 const LINE_COLOUR = {};
 const loadLineColours = () => fetch(D("lines")).then((r) => r.json()).then((fc) => { for (const f of fc.features) LINE_COLOUR[f.properties.ref] = f.properties.colour; }).catch(() => {});
 loadLineColours();
+// every line's own colour (U-Bahn, trams, buses, S-Bahn around Wien) from OpenStreetMap, scripts/line_colours.py;
+// on every page, so a departure shows the U6 brown on the Austria and world maps too
+const ALL_LINE_COLOURS = {};
+fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
 async function openCard(f) {
   const cat = CATS[f.properties.c], card = $("card");
@@ -1210,7 +1214,7 @@ async function openCard(f) {
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
   if (lines) {
     $("cardLines").hidden = false;
-    $("cardLines").replaceChildren(...lines.split(" ").map((l) => { const b = document.createElement("span"); b.className = "line"; b.textContent = l; b.style.background = LINE_COLOUR[l] || "#1D4E9E"; return b; }));
+    $("cardLines").replaceChildren(...lines.split(" ").map((l) => { const b = document.createElement("span"); b.className = "line"; b.textContent = l; b.style.background = lineColour(l); return b; }));
   }
 }
 function closeCard() { $("card").hidden = true; $("card").dataset.kind = ""; map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open"); }
@@ -1235,7 +1239,9 @@ function setupRadarBlips() {
 let depTimer = 0;
 const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
 function lineColour(name) {
-  if (LINE_COLOUR[name]) return LINE_COLOUR[name];
+  if (/^U\d$/.test(name) && ALL_LINE_COLOURS[name]) return ALL_LINE_COLOURS[name];   // the Wiener Linien's own U-Bahn colours
+  if (LINE_COLOUR[name]) return LINE_COLOUR[name];       // this city's lines (Graz, Linz ... have their own tram 1)
+  if (ALL_LINE_COLOURS[name]) return ALL_LINE_COLOURS[name];
   if (/^U\d/.test(name)) return "#1D4E9E";
   if (/^S\d/.test(name) || /^(REX|R|CJX|RJ)/.test(name)) return KIND_COLOUR.sbahn;
   if (/^\d+[AB]$|^N\d/.test(name)) return KIND_COLOUR.bus;
