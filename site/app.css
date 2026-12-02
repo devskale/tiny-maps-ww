@@ -209,6 +209,11 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-status[data-open="true"] { color: #7CE6A2; }
 .card-status[data-open="false"] { color: #FF8A8A; }
 .card-hours { margin-top: 6px; font: 500 16px/1.35 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+/* the week as a small table: days left, times right, today brighter */
+.card-hours:has(.h-days) { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; }
+.card-hours .h-days, .card-hours .h-times { color: rgb(255 255 255 / .72); }
+.card-hours .h-times, .card-hours .h-raw { white-space: pre-line; }
+.card-hours .is-today { color: #fff; font-weight: 700; }
 .card-row { display: block; margin: 8px 0 0; font: 500 16px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--fg); overflow-wrap: anywhere; }
 .card-link { color: #9FD4FF; text-decoration: none; }
 .card-link:hover { text-decoration: underline; }

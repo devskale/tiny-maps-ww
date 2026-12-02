@@ -18,7 +18,7 @@
 </p>
 
 **tiny maps** turns the real world into an open-world game map. Every café, ATM and tram stop is a blip. Tap one for its
-opening hours or the next departures, and get a route over real streets. No ads, no cookies, no accounts.
+opening hours or the next departures, and get a route there. No ads, no cookies, no accounts.
 
 ## Every place is a blip
 
@@ -28,8 +28,7 @@ opening hours or the next departures, and get a route over real streets. No ads,
   fountains, garages and stations. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
-- **Routes over real streets** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time
-  you pick.
+- **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
 - **Spoken directions in German and English** that follow your position. The voices are
   [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) and [tiny-voca](https://github.com/n4ze3m/tiny-voca),
   small speech models that run inside the browser.
@@ -40,10 +39,9 @@ opening hours or the next departures, and get a route over real streets. No ads,
 
 <img src="docs/img/phones.webp" alt="Three phones: the Schottentor station card with live departures, a search for losteria listing every branch nearest first, and the globe" width="100%">
 
-- **Live departures** at every station in Vienna, grouped into U-Bahn, tram and bus, and updated every minute for the
-  next three minutes.
-- **Search that finds what you mean.** "losteria" finds L'Osteria, every branch gets its own row with distance and
-  address, and Enter takes the nearest. Addresses work too.
+- **Live departures** at every station in Vienna, grouped into U-Bahn, tram and bus.
+- **Search by name or address.** Capitals, accents and apostrophes don't matter, chains list every branch with
+  distance and address, and Enter takes the nearest.
 - **An app on your home screen** for every city, starting full screen like a native app.
 - **Works offline.** After the first visit the page, its code, the places and every map tile you have looked at stay
   on the device. Once you show your position, it quietly keeps what matters there: the streets around you down to
@@ -59,7 +57,7 @@ opening hours or the next departures, and get a route over real streets. No ads,
 | --- | --- |
 | [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
 | [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
-| [maps.nenaj.at](https://maps.nenaj.at) | all of Austria as one island, about 141,000 places in 52 kinds; fly into any city without a page change |
+| [maps.nenaj.at](https://maps.nenaj.at) | all of Austria as one island, about 141,000 places in 52 kinds |
 | [world.nenaj.at](https://world.nenaj.at) | a globe that flattens as you zoom in; pick countries and they become one island |
 
 Every map speaks 50 languages, from Arabic to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
@@ -72,8 +70,9 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
 
 - **Open data in, small files out.** Python scripts fetch OpenStreetMap through Overpass and pack the places into cells
   of about 19 by 28 km. The page loads only the cells on screen, plus streets, districts and lines.
-- **One address, one Worker.** Austria and every city live on maps.nenaj.at (`/`, `/wien`, `/graz` ...), so switching cities loads no page and everything shares one cache and one app. `worker.js` picks the map by path, serves the files and asks the route, trip and
-  address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of Cloudflare Workers.
+- **One Worker.** Austria and every city live under maps.nenaj.at (`/`, `/wien`, `/graz` ...). `worker.js` picks the
+  map by path, serves the files and asks the route, trip and address services, each behind a per-IP rate limit and a
+  short cache. It all fits the free plan of Cloudflare Workers.
 - **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
   version, so browsers can keep files for a year and still get a new deploy at once.
 
@@ -86,7 +85,7 @@ python3 -I scripts/pages.py               # write the city pages into site/c/
 npx wrangler@4.161.0 dev --port 8790      # then open http://localhost:8790/linz
 ```
 
-Every city has its path (`/wien`, `/linz` ...), `/` is all Austria, and the APIs run through the local Worker as well.
+`/` is all of Austria, every city has its own path, and the APIs run through the local Worker too.
 
 <details>
 <summary><b>Data, deploy and your own instance</b></summary>
@@ -100,12 +99,11 @@ sh scripts/deploy.sh none                        # code and pages only
 ```
 
 `deploy.sh` needs the pictograms of [`lucide-static`](https://www.npmjs.com/package/lucide-static) unpacked
-(`LUCIDE=<dir>`) and reads `CLOUDFLARE_ACCOUNT_ID` from a `.env` file that stays out of git. Always deploy through it: an
-upload without new version stamps would leave visitors on old code.
+(`LUCIDE=<dir>`) and reads `CLOUDFLARE_ACCOUNT_ID` from a `.env` file. Deploy through it rather than with `wrangler
+deploy` alone: it stamps new file versions, without which browsers keep the old code.
 
-The hosts and city paths live in `worker.js` (`HOSTS`, `CITY_PATHS`) and in the routes of `wrangler.jsonc`. The legal pages (`/impressum`,
-`/datenschutz`, `/legal`, `/privacy`) carry the details of whoever runs a site, so they are not part of the repository;
-add your own under `site/`.
+The hosts and city paths live in `worker.js` (`HOSTS`, `CITY_PATHS`) and in the routes of `wrangler.jsonc`. For your
+own instance, add your legal pages (`impressum.html`, `datenschutz.html`, `legal.html`, `privacy.html`) under `site/`.
 
 Other scripts: `og.mjs` renders the link previews, `icons.mjs` the app icons, `shots.mjs` takes screenshots at several
 widths, `seo.py` writes the list pages, `countries.py` and `borders.py` prepare the world and the borders, `sirens.py`
@@ -116,7 +114,7 @@ worker.js        the Worker: hosts, APIs, rate limits, link previews
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
-data/            hand-made inputs (raw downloads are not kept)
+data/            hand-made inputs
 docs/img/        the pictures in this file
 ```
 

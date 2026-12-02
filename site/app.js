@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202210700";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202210700";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202210700";
-const V = "20261202210700"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202223710";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202223710";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202223710";
+const V = "20261202223710"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "879b0fa6b101";
@@ -1126,19 +1126,18 @@ syncRadar();
 
 /* ---------- info card: what a place is, whether it is open now, how to get there ---------- */
 const DAY = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
-const DAY_DE = { Mo: "Mo", Tu: "Di", We: "Mi", Th: "Do", Fr: "Fr", Sa: "Sa", Su: "So", PH: "Feiertag", SH: "Schulferien" };
 function viennaNow() {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
   const get = (t) => parts.find((p) => p.type === t)?.value;
   return { day: DAY[get("weekday").slice(0, 2)], min: +get("hour") * 60 + +get("minute") };
 }
-// Reads the common forms of OSM opening_hours ("Mo-Fr 08:00-18:00; Sa 09:00-13:00", "24/7", "off").
-// Returns true or false for open now, or null when the rule is beyond this small reader.
-function openNow(spec) {
+// Reads the common forms of OSM opening_hours ("Mo-Fr 08:00-18:00; Sa 09:00-13:00", "24/7", "off") into the week:
+// for every day Monday to Sunday its spans in minutes [[from, to]], "to" past 1440 when it runs over midnight.
+// null when the rule is beyond this small reader (then the card shows the text as it is).
+function parseWeek(spec) {
   const s = spec.trim();
-  if (s === "24/7") return true;
-  const { day, min } = viennaNow(), yday = (day + 6) % 7;
-  let today = false, overnight = false;
+  if (s === "24/7") return Array.from({ length: 7 }, () => [[0, 1440]]);
+  const week = Array.from({ length: 7 }, () => []);
   // rules are split by ";" and also by "," when a new day range follows ("Mo-Fr 08:00-18:00, Sa 09:00-12:00")
   for (const rule of s.replace(/(\d|off),\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, "$1;").split(/\s*;\s*/)) {
     if (!rule) continue;
@@ -1161,14 +1160,36 @@ function openNow(spec) {
       const [a, b] = span.replace("+", "").split(/\s*-\s*/).map((t) => { const [h, mm] = t.split(":"); return +h * 60 + +mm; });
       return [a, b <= a ? b + 1440 : b];
     });
-    // a later rule for the same day replaces an earlier one, as in OSM
-    if (days.includes(day)) today = spans.some(([a, e]) => min >= a && min < e);
-    if (days.includes(yday)) overnight = spans.some(([, e]) => e > 1440 && min < e - 1440);
+    for (const d of days) week[d] = spans; // a later rule for the same day replaces an earlier one, as in OSM
   }
-  return today || overnight;
+  return week;
 }
-const hoursLines = (spec) => spec.split(/\s*;\s*|\n+/).filter(Boolean).map((r) =>
-  r.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)\b/g, (d) => DAY_DE[d]).replace(/\boff\b/g, "geschlossen").replace(/24\/7/, "immer offen"));
+// true or false for open now, null when the hours cannot be read
+function openNow(spec) {
+  const week = parseWeek(spec);
+  if (!week) return null;
+  const { day, min } = viennaNow(), yday = (day + 6) % 7;
+  return week[day].some(([a, e]) => min >= a && min < e) || week[yday].some(([, e]) => e > 1440 && min < e - 1440);
+}
+// the week as rows for the card: days with the same hours together ("Mon–Thu", "14:00–01:00"), day names in the
+// page's language, today marked; closed days get a dash
+const fmtMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`.replace(/^00:00$/, m >= 1440 ? "24:00" : "00:00");
+const dayName = (d) => new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + d))).replace(/\.$/, "");
+function hoursRows(spec) {
+  const week = parseWeek(spec);
+  if (!week) return null;
+  const key = (sp) => sp.map(([a, b]) => a + "-" + b).join(","), today = viennaNow().day, rows = [];
+  for (let d = 0; d < 7; d++) {
+    const last = rows[rows.length - 1];
+    if (last && last.key === key(week[d])) { last.to = d; last.today ||= d === today; continue; }
+    rows.push({ from: d, to: d, key: key(week[d]), spans: week[d], today: d === today });
+  }
+  return rows.map((r) => ({
+    days: r.from === r.to ? dayName(r.from) : r.from === 0 && r.to === 6 ? `${dayName(0)}–${dayName(6)}` : `${dayName(r.from)}–${dayName(r.to)}`,
+    times: r.spans.length ? r.spans.map(([a, b]) => `${fmtMin(a)}–${fmtMin(b)}`) : ["–"],
+    today: r.today,
+  }));
+}
 const LINE_COLOUR = {};
 const loadLineColours = () => fetch(D("lines")).then((r) => r.json()).then((fc) => { for (const f of fc.features) LINE_COLOUR[f.properties.ref] = f.properties.colour; }).catch(() => {});
 loadLineColours();
@@ -1206,7 +1227,11 @@ async function openCard(f) {
     const open = openNow(hours);
     if (open !== null) { $("cardStatus").hidden = false; $("cardStatus").textContent = tr(open ? "Jetzt offen" : "Jetzt geschlossen"); $("cardStatus").dataset.open = String(open); }
     $("cardHours").hidden = false;
-    $("cardHours").replaceChildren(...hoursLines(hours).map((l) => { const d = document.createElement("div"); d.textContent = l; return d; }));
+    const rows = hoursRows(hours);
+    if (rows) $("cardHours").replaceChildren(...rows.flatMap((r) => [
+      Object.assign(document.createElement("span"), { className: "h-days" + (r.today ? " is-today" : ""), textContent: r.days }),
+      Object.assign(document.createElement("span"), { className: "h-times" + (r.today ? " is-today" : ""), textContent: r.times.join("\n") })]));
+    else $("cardHours").replaceChildren(Object.assign(document.createElement("span"), { className: "h-raw", textContent: hours.replace(/\s*;\s*/g, "\n") }));
   }
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + cuisine; }
