@@ -42,7 +42,7 @@ body { overflow: hidden; color: var(--fg); font-family: var(--font-ui); -webkit-
 html[data-city="welt"] #map { background:
   radial-gradient(circle farthest-side at 50% 50%, rgba(214, 150, 255, .5) 0%, rgba(214, 150, 255, .32) 32%, rgba(160, 90, 210, .16) 56%, rgba(0, 0, 0, 0) 78%),
   linear-gradient(180deg, #110B2B 0%, #241449 30%, #4E2470 55%, #8E3486 75%, #D2558E 90%, #F2916E 100%) !important; }
-html[data-city="welt"] { background: #0B0A1C; }
+html[data-city="welt"], html[data-city="welt"] body { background: #110B2B; }
 #map { position: absolute; inset: 0; background: linear-gradient(#8DBBE8, #C6CFDA 42%, var(--land) 42%); }
 /* loading screen until the live map has drawn, the way games do it: the picture full and bright,
    the logo large in the lower left, a tip along the bottom, a small spinner in the lower right */

@@ -60,7 +60,7 @@ for slug, c in cities.items():
     start = "/" if c.get("mode") else f"/{slug}"
     man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
            "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
-           "background_color": "#2E91B0", "theme_color": "#2E91B0", "lang": "de-AT",
+           "background_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "theme_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "lang": "de-AT",
            "icons": [{"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                      {"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
                      {"src": f"/icons/{slug}-192.png", "sizes": "192x192", "type": "image/png"},
@@ -77,6 +77,8 @@ for slug, c in cities.items():
         h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="The world as a globe in a purple dusk sky">', h)
         h = h.replace('<meta property="og:locale" content="de_AT">', '<meta property="og:locale" content="en_US">')
         h = h.replace('<html lang="de-AT"', '<html lang="en"')
+        # the status bar takes the colour of the night sky at the top of the globe, so it reads as one with the page
+        h = h.replace('content="#2E91B0"', 'content="#110B2B"')
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     # Austria and the world also where the rewrite rule looks for them: <host>.nenaj.at/ -> /p/<host>.nenaj.at/
     if c.get("mode"):
