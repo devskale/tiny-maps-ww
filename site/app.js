@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202204520";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202204520";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202204520";
-const V = "20261202204520"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202204656";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202204656";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202204656";
+const V = "20261202204656"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "60e45d5da9df";
@@ -1988,7 +1988,8 @@ async function startNav() {
   nav.gpsBad = 0;
   nav.watch = navigator.geolocation.watchPosition((p) => { nav.gpsBad = 0; $("navGps").hidden = true; onFix(p); },
     () => { if (++nav.gpsBad >= 2) $("navGps").hidden = false; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
-  for (const id of [...POI_LAYERS, "pois-hover", "ubahn", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
+  for (const id of ["pois-hover", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   try { nav.lock = await navigator.wakeLock?.request("screen"); } catch {}
   nav.follow = true;
   if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["linear"], ["zoom"], 14, 1.4, 18, 2.6]);
@@ -1997,7 +1998,7 @@ async function startNav() {
 }
 function stopNav() {
   nav.on = false;
-  for (const id of [...POI_LAYERS, "pois-hover", "ubahn", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  for (const id of ["pois-hover", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["exponential", 1.6], ["zoom"], 11, .75, 15, 1.05, 17, 1.7, 19, 3.2]);
