@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202205608";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202205608";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202205608";
-const V = "20261202205608"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202205906";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202205906";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202205906";
+const V = "20261202205906"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "60e45d5da9df";
+const DV = "f9bd11262d55";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2040,7 +2040,7 @@ $("ctxStart").addEventListener("click", () => { closeCtx(); setStart(ctxAt, "Pun
 $("ctxGoal").addEventListener("click", () => { closeCtx(); setWaypoint(ctxAt, null); });
 
 /* ---------- spoken directions, with a speech model running in the page ----------
-   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB). English: tiny-voca by n4ze3m
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
    (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, pending: null };

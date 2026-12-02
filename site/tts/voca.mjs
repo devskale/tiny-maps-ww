@@ -3,6 +3,7 @@
 // time with eSpeak NG (not shipped to the browser) plus German letter rules; ONNX Runtime Web (MIT) runs the model.
 
 const BASE = new URL('./', import.meta.url).href;
+const Q = new URL(import.meta.url).search;   // this file's ?v= (content version), passed on so new files are fetched after an update
 const ESPEAK_JS = BASE + 'espeak-ng.js';
 const FLAGS = ['--phonout', 'out', '--sep=_', '-q', '-b', '1', '--ipa', '-v', 'de', '-f', 'in.txt'];
 const SPECIALS = ['<pad>', '<bos>', '<eos>', '<sp>', '<unk>'];
@@ -255,7 +256,15 @@ export class GermanTinyVoca {
     const one = (v) => new o.Tensor('float32', Float32Array.from([v]), [1]);
     const out = await this.session.run({ tokens: ints(p.ids), stress: ints(p.stress), voice: new o.Tensor('int64', BigInt64Array.from([BigInt(speaker)]), [1]),
       speed: one(speed), pitch_shift: one(pitchShift), pitch_range: one(pitchRange) });
-    const audio = out.audio.data;
+    let audio = out.audio.data;
+    // the Vocos post-filter (vocos.mjs): a more natural sound on phone speakers; the raw voice if it is missing or slow
+    if (this.vocos) {
+      try {
+        const t = performance.now(), v = await this.vocos.process(audio);
+        if (performance.now() - t > 400 + (audio.length / this.rate) * 1000) this.vocos = null;   // slower than speech: off
+        audio = v;
+      } catch (err) { console.warn("vocos", err); this.vocos = null; }
+    }
     let peak = 0; for (const s of audio) peak = Math.max(peak, Math.abs(s));
     const scale = peak > 0.99 ? 0.99 / peak : 1;
     return { audio: scale === 1 ? audio : audio.map((s) => s * scale), rate: this.rate };
@@ -267,5 +276,8 @@ export async function load() {
   const ort = await import(BASE + 'ort.wasm.min.mjs');
   ort.env.wasm.wasmPaths = BASE;
   ort.env.wasm.numThreads = 1;
-  return GermanTinyVoca.load(BASE + 'tiny-voca-de.onnx', BASE + 'de_symbols.json', ort);
+  const [voice, vocos] = await Promise.all([GermanTinyVoca.load(BASE + 'tiny-voca-de.onnx', BASE + 'de_symbols.json', ort),
+    import(BASE + 'vocos.mjs' + Q).then((m) => m.Vocos.load(BASE, ort, Q)).catch((err) => { console.warn('vocos', err); return null; })]);
+  voice.vocos = vocos;
+  return voice;
 }
