@@ -145,7 +145,7 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   derived from it are under the ODbL as well.
 - Vienna's districts: Stadt Wien, CC BY 4.0. Departures and trips: Wiener Linien open data, CC BY 4.0.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
-- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search: Nominatim.
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search: Photon (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
 - MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),

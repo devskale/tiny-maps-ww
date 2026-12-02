@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202223710";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202223710";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202223710";
-const V = "20261202223710"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261202230030";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202230030";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261202230030";
+const V = "20261202230030"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "879b0fa6b101";
@@ -1823,23 +1823,41 @@ function choose(i) {
   if (suggestFor === "start") { $("startInput").blur(); setStart(it.pos, it.name); }
   else { $("goalInput").value = it.name; $("goalInput").blur(); setWaypoint(it.pos, it.name); map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 }); }
 }
+// the address search on the server (Photon, Nominatim as reserve); its order is kept, the distance is shown
+async function geocodeList(q, typing) {
+  const b = map.getBounds(), vb = TILE_MODE || WORLD ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [...CITY.bounds[0], ...CITY.bounds[1]];
+  const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000);
+  const ref = player.pos || [map.getCenter().lng, map.getCenter().lat];
+  return (r.ok ? await r.json() : []).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
+}
 async function remoteSearch(field, q) {
   showSuggest(field, [], tr("Suche Adresse..."));
   try {
-    // the search prefers this city (or what is on screen on the Austria and world maps), the nearest result first
-    const b = map.getBounds(), vb = TILE_MODE || WORLD ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [...CITY.bounds[0], ...CITY.bounds[1]];
-    const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(2)).join(",")}${SCOPE}`, 3600000);
-    const ref = player.pos || [map.getCenter().lng, map.getCenter().lat];
-    const list = (r.ok ? await r.json() : []).map((x) => ({ ...x, d: dist(ref[0], ref[1], x.pos[0], x.pos[1]) })).sort((a, b) => a.d - b.d);
-    showSuggest(field, list.map((x) => ({ name: x.name, sub: [fmtDist(x.d), x.sub].filter(Boolean).join(", "), pos: x.pos })), list.length ? "" : tr("Nichts gefunden."));
+    const list = await geocodeList(q, false);
+    showSuggest(field, list, list.length ? "" : tr("Nichts gefunden."));
   } catch { showSuggest(field, [], tr("Suche gerade nicht erreichbar.")); }
+}
+// while typing: the places this page has at once, addresses from the search after a short pause below them
+let typeTimer = 0, typeSeq = 0;
+function suggestWhileTyping(el, field) {
+  const q = el.value.trim(), local = localMatches(el.value);
+  clearTimeout(typeTimer);
+  const seq = ++typeSeq;
+  if (q.length < 3) { showSuggest(field, local, ""); return; }
+  showSuggest(field, local, local.length ? "" : tr("Suche Adresse..."));
+  typeTimer = setTimeout(async () => {
+    let remote = [];
+    try { remote = await geocodeList(q, true); } catch {}
+    if (seq !== typeSeq || document.activeElement !== el) return;
+    const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
+    const top = local.slice(0, remote.length ? 4 : 8);
+    const items = [...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8);
+    showSuggest(field, items, items.length ? "" : tr("Nichts gefunden."));
+  }, 350);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"]]) {
   const el = $(id);
-  el.addEventListener("input", () => {
-    const items = localMatches(el.value);
-    showSuggest(field, items, el.value.trim().length >= 3 && !items.length ? tr("Enter: Adresse suchen") : "");
-  });
+  el.addEventListener("input", () => suggestWhileTyping(el, field));
   el.addEventListener("focus", () => { if (field === "start" && el.value === "Mein Standort") el.select(); });
   // leaving a field closes its own list only, not the one the other field just opened
   el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) $("suggest").hidden = true; }, 150));

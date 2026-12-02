@@ -20,8 +20,9 @@ function legacyTarget(slug, url) {
 
 // Per-address limits for the interfaces, per minute. Kept in this isolate's memory, so they are a guard against
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
-// limiting rule). The open services behind them (Nominatim, FOSSGIS, Wiener Linien) ask for fair use.
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 10 };
+// limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
+// address search allows more, as it answers while someone types (cached answers count too).
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path];
@@ -180,7 +181,7 @@ async function trip(url, ctx) {
 const PROFILES = { car: "routed-car", bike: "routed-bike", foot: "routed-foot" };
 // Each request books its own time slot, a set gap after the last one; nothing waits on another request's promise,
 // and when the queue is longer than five seconds the request is turned away instead of piling up.
-const OSRM_SLOT = { next: 0 }, NOMINATIM_SLOT = { next: 0 };
+const OSRM_SLOT = { next: 0 }, NOMINATIM_SLOT = { next: 0 }, PHOTON_SLOT = { next: 0 };
 class Busy extends Error {}
 function slot(s, gap) {
   const now = Date.now(), at = Math.max(now, s.next);
@@ -253,31 +254,74 @@ async function carRouteInner(url, ctx) {
   return res;
 }
 
-// Address search over Nominatim (nominatim.openstreetmap.org). Their policy: no autocomplete (the page only asks
-// on Enter), at most one request a second, a real user agent, attribution. Results are cached for a day.
+// Address search. First Photon (photon.komoot.io, komoot's search over OpenStreetMap): about three times faster
+// than Nominatim and made for search while typing; fair use, so each Worker instance spaces its requests by a
+// quarter second and every answer is cached for a day. When Photon does not answer, Nominatim
+// (nominatim.openstreetmap.org: no autocomplete, so only for a search on Enter; one request a second, a real user
+// agent, attribution). Either way the server asks, never the visitor's browser.
+const UA = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
+const AUSTRIA_BOX = "9.5,46.3,17.2,49.1";
 async function geocode(url, ctx) {
   const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
   if (q.length < 3) return new Response("[]", { headers: { "Content-Type": "application/json" } });
-  // vb: west,south,east,north of the city or the view; results there rank first (Nominatim viewbox, not a hard limit)
+  // vb: west,south,east,north of the city or the view; results near its middle rank first
   const vb = (url.searchParams.get("vb") || "").split(",").map(Number);
-  const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(2)).join(",") : "";
+  const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(1)).join(",") : "";
   const world = url.hostname.startsWith("world.") || url.searchParams.get("scope") === "world";
-  const key = new Request(`https://cache.local/geocode/${world ? "w/" : ""}${box}/${encodeURIComponent(q.toLowerCase())}`);
+  const typing = url.searchParams.get("ac") === "1";
+  const lang = url.searchParams.get("lang") === "en" ? "en" : "de";
+  const key = new Request(`https://cache.local/geocode3/${world ? "w/" : ""}${lang}/${box}/${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
-  try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
-  const up = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "8", "accept-language": "de", addressdetails: "1", ...(box ? { viewbox: box } : {}), ...(world ? {} : { countrycodes: "at" }) })}`,
-    { headers: { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
-  if (!up?.ok) return new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
-  const list = (await up.json()).map((r) => {
+  let list = null;
+  try { list = await photon(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; }
+  if (!list && !typing) {
+    try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
+    list = await nominatim(q, box, world, lang);
+  }
+  if (!list) return new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
+  const res = new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+async function photon(q, box, world, lang) {
+  await slot(PHOTON_SLOT, 250);
+  const [w, s, e, n] = box ? box.split(",").map(Number) : [];
+  const params = new URLSearchParams({ q, limit: "10", lang });
+  if (box) { params.set("lat", ((s + n) / 2).toFixed(3)); params.set("lon", ((w + e) / 2).toFixed(3)); }
+  if (!world) params.set("bbox", AUSTRIA_BOX);
+  const up = await fetch("https://photon.komoot.io/api/?" + params, { headers: UA, signal: AbortSignal.timeout(4000) }).catch(() => null);
+  if (!up?.ok) return null;
+  const want = q.match(/\d+[a-z]?/i)?.[0]?.toLowerCase();
+  const low = (t) => (t || "").toLowerCase();
+  const seen = new Set(), list = [];
+  for (const f of (await up.json()).features || []) {
+    const p = f.properties || {}, street = [p.street, p.housenumber].filter(Boolean).join(" ");
+    const place = [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
+    const name = p.name || street || place;
+    if (!name) continue;
+    const k = [name, street, place].join("|");
+    if (seen.has(k)) continue;
+    seen.add(k);
+    // a typed house number: the address itself first, then what is at it, then the rest
+    // a word of the search that is not in the name or street names the town ("Hauptplatz 1 Linz"): that town first
+    const words = low(q).split(/[\s,]+/).filter((w) => w.length > 2 && !/\d/.test(w) && !low(name + " " + street).includes(w));
+    const town = words.length && !words.every((w) => low(place).includes(w)) ? 10 : 0;
+    const rank = town + (want ? (p.housenumber?.toLowerCase() === want ? (p.name ? 1 : 0) : 2) : 0);
+    list.push({ rank, name, sub: [p.name && street ? street : "", place, world ? p.country : ""].filter(Boolean).join(", "), pos: f.geometry.coordinates.map((v) => +(+v).toFixed(5)) });
+  }
+  return list.sort((a, b) => a.rank - b.rank).slice(0, 8).map(({ rank, ...r }) => r);
+}
+async function nominatim(q, box, world, lang) {
+  const up = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "8", "accept-language": lang, addressdetails: "1", ...(box ? { viewbox: box } : {}), ...(world ? {} : { countrycodes: "at" }) })}`,
+    { headers: UA, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return null;
+  return (await up.json()).map((r) => {
     const a = r.address || {};
     const street = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ");
     const place = a.city || a.town || a.village || a.municipality || "";
     return { name: r.name && r.name !== a.road ? r.name : (street || r.display_name.split(",")[0]), sub: [street && r.name !== a.road ? street : "", place].filter(Boolean).join(", "), pos: [+(+r.lon).toFixed(5), +(+r.lat).toFixed(5)] };
   });
-  const res = new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
-  ctx.waitUntil(caches.default.put(key, res.clone()));
-  return res;
 }
 
 // Every line at a station (S-Bahn and regional trains too, which the Wiener Linien monitor leaves out), from the
