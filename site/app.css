@@ -361,7 +361,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
-  .card-route { position: sticky; bottom: 0; margin: 14px -14px 0; width: calc(100% + 28px); padding: 15px 12px calc(15px + env(safe-area-inset-bottom, 0px)); }
+  /* full width at the bottom of the sheet; above the home bar, not on top of it (the bar's space is the padding) */
+  .card-route { position: sticky; bottom: 0; margin: 12px -14px 0; width: calc(100% + 28px); padding: 12px 12px max(12px, env(safe-area-inset-bottom, 0px)); font-size: 16px; }
   .trip { z-index: 4; max-height: 60%; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .trip { width: auto; }
   .trip-row { flex-wrap: wrap; gap: 8px 10px; padding: 2px 12px 10px; }
