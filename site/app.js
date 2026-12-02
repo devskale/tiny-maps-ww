@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261202230030";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261202230030";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261202230030";
-const V = "20261202230030"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203005336";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203005336";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203005336";
+const V = "20261203005336"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "879b0fa6b101";
@@ -1581,6 +1581,8 @@ $("creditToggle").addEventListener("click", () => {
   document.body.classList.toggle("credits-open", open);
   $("creditToggle").setAttribute("aria-expanded", String(open));
 });
+// the footer wraps to a second row in long languages: the place name and the source list sit above it
+new ResizeObserver(() => { const h = Math.ceil($("foot").getBoundingClientRect().height); if (h) document.documentElement.style.setProperty("--foot-h", h + "px"); }).observe($("foot"));
 
 /* ---------- while an Öffi trip is shown, the rest of the map steps back ---------- */
 let badges = [];
