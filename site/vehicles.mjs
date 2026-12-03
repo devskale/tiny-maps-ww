@@ -14,7 +14,7 @@ const LIVERY = { red: [0.80, 0.09, 0.13], silver: [0.86, 0.88, 0.91], blue: [0.1
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, solidBefore = "haus-3d", paused }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused }) {
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const P = T.patterns.map((p) => {
@@ -148,8 +148,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
   /* ---------- drawing: one WebGL layer for the dots and the models ---------- */
   let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, frameAt = -1;
-  // the vehicles on the street are drawn before the buildings, which then hide what stands behind them; the dots, the
-  // outlines in tunnels and the badges come on top of everything, as if seen through the city
+  // the vehicles on the street are drawn after the buildings, tested against their depth, so a house hides a tram
+  // behind it; the outlines in tunnels and the badges come on top of everything, as if seen through the city
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
     onAdd(_, g) {
@@ -199,7 +199,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
     return new Float32Array(out);
   };
-  map.addLayer(solidLayer, map.getLayer(solidBefore) ? solidBefore : beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+  map.addLayer(solidLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
@@ -258,8 +258,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       pass(ghost, true);
     } else {
-      // on the street: solid, sorted among themselves; the buildings drawn after them test against this depth
-      gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+      // on the street: solid, tested against the depth the buildings left, so a house in front hides them
+      gl.depthMask(true);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
       pass(solid, false);
     }

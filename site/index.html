@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261203170236">
+<link rel="stylesheet" href="/app.css?v=20261203194958">
 </head>
 <body>
 <div id="app">
@@ -64,6 +64,9 @@
     <button id="orbit" type="button" aria-pressed="false" aria-label="Kreisen" title="Kreisen">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-2.1-4.65" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.4 5.6h3.4V2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
     </button>
+    <button id="findBtn" type="button" aria-label="Suchen" title="Suchen" aria-controls="find" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
     <button id="plan" type="button" aria-label="Route planen" title="Route planen">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="5" r="2.4" fill="currentColor"/><path d="M7 14h4.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -88,6 +91,15 @@
     <button id="north" class="gap" type="button" aria-label="Nach Norden drehen" title="Nach Norden drehen">
       <svg id="needle" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 13.5 10h-7z" fill="#C8102E"/><path d="M10 18 6.5 10h7z" fill="currentColor"/></svg>
     </button>
+  </div>
+
+  <div class="find" id="find" hidden>
+    <div class="find-bar">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <input id="findInput" type="search" placeholder="Ort, Adresse oder Straße suchen" autocomplete="off" enterkeyhint="search" aria-label="Suchen" aria-controls="findList">
+      <button id="findClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    </div>
+    <ul class="suggest" id="findList" role="listbox" hidden></ul>
   </div>
 
   <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
@@ -208,6 +220,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261203170236"></script>
+<script type="module" src="/boot.js?v=20261203194958"></script>
 </body>
 </html>

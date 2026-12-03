@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203190634";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203190634";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203190634";
-const V = "20261203190634"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203194958";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203194958";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203194958";
+const V = "20261203194958"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "3273b7562761";
@@ -2123,7 +2123,7 @@ function localMatches(q) {
   if (n.length < 2) return [];
   const nc = n.replace(/ /g, "");
   const ref = player.pos || [map.getCenter().lng, map.getCenter().lat], out = [], seen = new Set();
-  for (const city of Object.values(CITIES)) if (city.mode !== "tiles" && norm(city.name).startsWith(n)) out.push({ name: city.name, sub: "Stadt", pos: city.start, score: -1e9 });
+  for (const city of Object.values(CITIES)) if (city.mode !== "tiles" && norm(city.name).startsWith(n)) out.push({ name: city.name, sub: "Stadt", pos: city.start, city, score: -1e9 });
   for (const f of FEATS) {
     const nm = f.properties.name;
     if (!nm || DIETS.has(f.properties.k)) continue; // the diet kinds repeat places that have a blip of their own
@@ -2142,12 +2142,14 @@ function localMatches(q) {
     if (seen.has(key)) continue;
     seen.add(key);
     const d = dist(ref[0], ref[1], x, y), addr = f.properties.d >= 0 ? DET.get(f.properties.d)?.[1] : "";
-    out.push({ name: nm, sub: [fmtDist(d), addr ? addr.split(",")[0] : CATS[f.properties.c].label].join(", "), pos: [x, y], cat: CATS[f.properties.c], score: d + pen });
+    out.push({ name: nm, sub: [fmtDist(d), addr ? addr.split(",")[0] : CATS[f.properties.c].label].join(", "), pos: [x, y], cat: CATS[f.properties.c], f, score: d + pen });
   }
   return out.sort((a, b) => a.score - b.score).slice(0, 8);
 }
+const listOf = (field) => $(field === "find" ? "findList" : "suggest");
 function showSuggest(field, items, note) {
-  const ul = $("suggest");
+  if (suggestFor && suggestFor !== field) listOf(suggestFor).hidden = true;
+  const ul = listOf(field);
   suggestFor = field; suggestItems = items; suggestSel = -1;
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
@@ -2161,10 +2163,11 @@ function showSuggest(field, items, note) {
   if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
   ul.hidden = !items.length && !note;
 }
-function hideSuggest() { $("suggest").hidden = true; suggestItems = []; }
+function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; }
 function choose(i) {
   const it = suggestItems[i]; if (!it) return;
   hideSuggest();
+  if (suggestFor === "find") { found(it); return; }
   if (suggestFor === "start") { $("startInput").blur(); setStart(it.pos, it.name); }
   else { $("goalInput").value = it.name; $("goalInput").blur(); setWaypoint(it.pos, it.name); map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 }); }
 }
@@ -2200,20 +2203,20 @@ function suggestWhileTyping(el, field) {
     showSuggest(field, items, items.length ? "" : tr("Nichts gefunden."));
   }, 350);
 }
-for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"]]) {
+for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);
   el.addEventListener("input", () => suggestWhileTyping(el, field));
   el.addEventListener("focus", () => { if (field === "start" && el.value === "Mein Standort") el.select(); });
   // leaving a field closes its own list only, not the one the other field just opened
-  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) $("suggest").hidden = true; }, 150));
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
   el.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = suggestItems.length; if (!n) return;
-      $("suggest").hidden = false;
+      listOf(field).hidden = false;
       suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      [...$("suggest").querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
-    } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !$("suggest").hidden) {
+      [...listOf(field).querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+    } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !listOf(field).hidden) {
       e.preventDefault();
       choose(suggestSel >= 0 ? suggestSel : 0);
     } else if (e.key === "Enter") {
@@ -2222,8 +2225,46 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"]]) {
       if (suggestSel >= 0) choose(suggestSel);
       else if (suggestItems.length && suggestFor === field) choose(0);
       else if (el.value.trim().length >= 3) remoteSearch(field, el.value.trim());
-    } else if (e.key === "Escape" && !$("suggest").hidden) { hideSuggest(); e.stopPropagation(); } // a second Escape closes the planner
+    } else if (e.key === "Escape" && !listOf(field).hidden) { hideSuggest(); e.stopPropagation(); } // a second Escape closes the planner
+    else if (e.key === "Escape" && field === "find") { closeFind(); e.stopPropagation(); }
   });
+}
+
+/* ---------- search: a place, an address or a street, without planning a route. The map flies there and shows its card;
+   a route starts only from the card's own button ---------- */
+function openFind() {
+  closeCard(); $("trip").hidden || clearWaypoint();
+  $("find").hidden = false; $("findBtn").setAttribute("aria-expanded", "true");
+  $("findInput").value = ""; $("findInput").focus({ preventScroll: true });
+}
+function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
+$("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
+$("findClose").addEventListener("click", closeFind);
+// "/" opens it on a keyboard, as on many sites
+addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); openFind();
+});
+function found(it) {
+  closeFind();
+  if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else enterCity(it.city); return; }
+  const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
+  map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
+  if (it.f) openCard(it.f);
+  else showAddress(it);
+}
+// an address: its name, where it is, and a route there
+function showAddress(it) {
+  const card = $("card");
+  card.dataset.kind = "adresse";
+  cardPlace = { pos: it.pos, name: it.name };
+  $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
+  $("cardName").textContent = it.name;
+  $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  $("cardRoute").hidden = false;
+  card.hidden = false;
+  document.body.classList.add("card-open");
 }
 
 // Öffi time: now, depart at, arrive by
