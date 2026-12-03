@@ -88,6 +88,10 @@ T = {
            "llm": "Map of {p} with a video game look and {n} places from OpenStreetMap: restaurants (also vegan, vegetarian, kosher, halal), coffee houses, ATMs, tobacconists, pharmacies, toilets, drinking fountains, transit stations and more, with addresses, opening hours and routes (car, bike, walking, public transport).",
            "lists": "Lists", "n_places": "{n} places", "switch": "Deutsch"},
 }
+# no legal pages of its own (a fork): no links to them, see pages.py
+if not all(os.path.exists(os.path.join(ROOT, f)) for f in ("impressum.html", "datenschutz.html", "legal.html", "privacy.html")):
+    for _t in T.values():
+        _t["foot"] = re.sub(r'\s*<a href="/(?:impressum|datenschutz|legal|privacy)">[^<]*</a>,?', "", _t["foot"])
 DAY_DE = {"Mo": "Mo", "Tu": "Di", "We": "Mi", "Th": "Do", "Fr": "Fr", "Sa": "Sa", "Su": "So", "PH": "Feiertag"}
 
 

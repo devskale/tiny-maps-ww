@@ -114,7 +114,9 @@ sh scripts/deploy.sh none                        # code and pages only
 deploy` alone: it stamps new file versions, without which browsers keep the old code.
 
 The hosts and city paths live in `worker.js` (`HOSTS`, `CITY_PATHS`) and in the routes of `wrangler.jsonc`. For your
-own instance, add your legal pages (`impressum.html`, `datenschutz.html`, `legal.html`, `privacy.html`) under `site/`.
+own instance, add your own legal pages (`impressum.html`, `datenschutz.html`, `legal.html`, `privacy.html`) under
+`site/`: mine are not in this repository, and without all four the pages show no legal links (the portable app runs
+without them). Please keep the author credit in the footer.
 
 Other scripts: `og.mjs` renders the link previews, `icons.mjs` the app icons, `shots.mjs` takes screenshots at several
 widths, `seo.py` writes the list pages, `countries.py` and `borders.py` prepare the world and the borders, `sirens.py`

@@ -5,6 +5,11 @@ world.nenaj.at/."""
 import base64, hashlib, json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 src = open(os.path.join(ROOT, "index.html")).read()
+# the legal notice and privacy policy belong to whoever runs the site: an instance without its own pages (a fork, the
+# portable app) shows no such links rather than someone else's. The author credit in the footer stays.
+LEGAL = all(os.path.exists(os.path.join(ROOT, f)) for f in ("impressum.html", "datenschutz.html", "legal.html", "privacy.html"))
+if not LEGAL:
+    src = re.sub(r'\s*<a href="/(?:impressum|datenschutz)">[^<]*</a>,?', "", src)
 cities = json.load(open(os.path.join(ROOT, "data", "cities.json")))
 # Cloudflare Web Analytics (analytics.json): cookieless, described in site/datenschutz.html; empty token = no script
 _tok = json.load(open(os.path.join(ROOT, "..", "analytics.json"))).get("cfBeaconToken", "")
