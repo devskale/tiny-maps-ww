@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203124034";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203124034";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203124034";
-const V = "20261203124034"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203124138";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203124138";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203124138";
+const V = "20261203124138"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "5ac51bcb5c48";
@@ -2167,32 +2167,48 @@ $("ctxGoal").addEventListener("click", () => { closeCtx(); setWaypoint(ctxAt, nu
    German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
    (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
-const voice = { on: localStorage.getItem("tv-voice") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, pending: null };
+const voice = { on: localStorage.getItem("tv-voice") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
 function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
   voice.loading = import(LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/voca.mjs?v=${DV}`).then((m) => m.load()).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
-    if (voice.pending && Date.now() - voice.pending.t < 20000) speak(voice.pending.text, true);
-    voice.pending = null;
+    playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
   return voice.loading;
 }
-async function speak(text, force) {
+// announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
+// is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
+function speak(text, force) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
-  if (!voice.engine) { voice.pending = { text, t: Date.now() }; loadVoice(); return; }
+  // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
+  try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
+  voice.queue.push({ text, t: Date.now() });
+  if (!voice.engine) { loadVoice(); return; }
+  playQueue();
+}
+function stopVoice() { voice.queue = []; try { voice.src?.stop(); } catch {} }
+async function playQueue() {
+  if (voice.busy || !voice.engine) return;
+  voice.busy = true;
   try {
-    const { audio, rate } = await voice.engine.synthesize(text, 0);
-    voice.ctx ??= new AudioContext();
-    if (voice.ctx.state === "suspended") await voice.ctx.resume();
-    const buf = voice.ctx.createBuffer(1, audio.length, rate);
-    buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
-    try { voice.src?.stop(); } catch {}
-    voice.src = voice.ctx.createBufferSource();
-    voice.src.buffer = buf; voice.src.connect(voice.ctx.destination); voice.src.start();
-  } catch (err) { console.warn("voice", err); }
+    while (voice.queue.length) {
+      const item = voice.queue.shift();
+      if (Date.now() - item.t > 20000 && voice.queue.length) continue;
+      try {
+        const { audio, rate } = await voice.engine.synthesize(item.text, 0);
+        if (!voice.on) break;
+        if (voice.ctx.state === "suspended") await voice.ctx.resume();
+        const buf = voice.ctx.createBuffer(1, audio.length, rate);
+        buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+        const src = voice.src = voice.ctx.createBufferSource();
+        src.buffer = buf; src.connect(voice.ctx.destination);
+        await new Promise((done) => { src.onended = done; src.start(); setTimeout(done, buf.duration * 1000 + 500); });
+      } catch (err) { console.warn("voice", err); }
+    }
+  } finally { voice.busy = false; }
 }
 const sayDist = (m) => { const km = Math.round(m / 100) / 10; return LANG === "en"
   ? (m >= 950 ? `${km} kilometre${km === 1 ? "" : "s"}` : `${Math.round(m / 10) * 10} metres`)
@@ -2208,7 +2224,7 @@ $("navVoice").addEventListener("click", () => {
   voice.on = !voice.on;
   localStorage.setItem("tv-voice", voice.on ? "on" : "off");
   $("navVoice").setAttribute("aria-pressed", String(voice.on));
-  if (!voice.on) { try { voice.src?.stop(); } catch {} }
+  if (!voice.on) stopVoice();
 });
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, st) {
