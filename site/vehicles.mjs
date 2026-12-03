@@ -153,7 +153,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
     },
   };
-  const matrixOf = (o) => new Float32Array(o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o);
+  // positions relative to the middle of the view: the GPU works in single precision, which over whole-world
+  // coordinates rounds to a few metres and makes everything shiver while the map moves. The offset of the middle is
+  // folded into the matrix here, in double precision, and the vertices stay small numbers
+  let origin = [0, 0];
+  const matrixOf = (o) => {
+    const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
+    const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0);
+    origin = [c.x, c.y];
+    const out = new Float64Array(M);
+    for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
+    return new Float32Array(out);
+  };
   map.addLayer(solidLayer, map.getLayer(solidBefore) ? solidBefore : beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
 
@@ -165,7 +176,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const v = new Float32Array(list.length * 4 * 7), ix = new Uint32Array(list.length * 6);
     list.forEach((q, n) => {
       const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), col = q.under ? P[q.pi].c.map((c) => c * 0.45 + 0.42) : P[q.pi].c;
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => v.set([m.x, m.y, a, b, ...col], (n * 4 + i) * 7));
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => v.set([m.x - origin[0], m.y - origin[1], a, b, ...col], (n * 4 + i) * 7));
       ix.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
     });
     gl.useProgram(progDot.p);
@@ -198,7 +209,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const dx = (fx - bx) * kx, dy = (fy - by) * ky, l = Math.hypot(dx, dy) || 1;
         // across the part, half its width, in metres east and north
         const sx = (-dy / l) * B.w / 2, sy = (dx / l) * B.w / 2;
-        const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x, c.y, c.z]; };
+        const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x - origin[0], c.y - origin[1], c.z]; };
         const h = under ? 0.05 : B.h;
         const fl = m(fx, fy, sx, sy, 0), fr = m(fx, fy, -sx, -sy, 0), bl = m(bx, by, sx, sy, 0), br = m(bx, by, -sx, -sy, 0);
         const FL = m(fx, fy, sx, sy, h), FR = m(fx, fy, -sx, -sy, h), BL = m(bx, by, sx, sy, h), BR = m(bx, by, -sx, -sy, h);

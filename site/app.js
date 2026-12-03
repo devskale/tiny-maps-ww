@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203170236";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203170236";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203170236";
-const V = "20261203170236"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203173336";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203173336";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203173336";
+const V = "20261203173336"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "ea6705cc9353";
+const DV = "1f69542b45b3";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -816,10 +816,14 @@ const bearingOf = (a, b) => (Math.atan2((b[0] - a[0]) * KX, (b[1] - a[1]) * KY) 
 let waypoint = null; // { pos, name, marker }
 const wpEl = document.createElement("div");
 wpEl.className = "waypoint";
-wpEl.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z"/><circle cx="12" cy="12.5" r="4"/></svg><span class="wp-label"></span>';
+// the destination: a round marker with a flag, a ring of four arcs turning slowly around it, the distance below and
+// the place's name beside it
+wpEl.innerHTML = '<svg class="wp-ring" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3a17 17 0 0 1 14.7 8.5M37 20a17 17 0 0 1-8.5 14.7M20 37a17 17 0 0 1-14.7-8.5M3 20a17 17 0 0 1 8.5-14.7"/></svg>' +
+  '<svg class="wp-core" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M9 17.5V6.5m0 0.4c2.6-1.4 4.4 1.2 7 0v5.6c-2.6 1.2-4.4-1.4-7 0"/></svg>' +
+  '<span class="wp-label"></span><span class="wp-name"></span>';
 wpEl.title = "Wegpunkt. Klicken zum Entfernen";
 // subpixel placement: a marker rounded to whole pixels shivers while a tilted map turns and glides under it
-const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "bottom", subpixelPositioning: true });
+const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "center", subpixelPositioning: true });
 wpEl.addEventListener("click", (e) => { e.stopPropagation(); clearWaypoint(); });
 // the goal and how you go live in the link, so a reload (or a shared link) brings the route back
 function linkParam(key, value) {
@@ -843,6 +847,8 @@ function clearWaypoint() {
 async function setWaypoint(pos, name) {
   waypoint = { pos, name };
   linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
+  wpEl.querySelector(".wp-name").textContent = name || "";
+  wpEl.querySelector(".wp-label").textContent = "";
   wpMarker.setLngLat(pos).addTo(map);
   await graphReady().catch(() => {});
   updateRoute();
@@ -906,7 +912,7 @@ async function updateRoute() {
   if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = tr("keine Route gefunden"); return; }
   setRoute(r);
   $("navGo").hidden = !!startPick || !player.pos;
-  label.textContent = fmtTime(r.seconds);
+  label.textContent = fmtDist(r.metres);
   $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
   if (r.line.length > 2) setHeading(bearingOf(r.line[0], r.line[Math.min(2, r.line.length - 1)]));
   // a route that leaves the screen: show all of it
@@ -2303,6 +2309,7 @@ function navUpdate() {
   const secs = nav.route.seconds * (left / Math.max(1, total));
   $("navTime").textContent = fmtTime(secs);
   const eta = new Date(Date.now() + secs * 1000);
+  wpEl.querySelector(".wp-label").textContent = fmtDist(left);
   $("navRest").textContent = `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` });
 }
 function onFix(pos) {

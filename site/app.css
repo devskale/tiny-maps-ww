@@ -93,12 +93,18 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .player { width: 38px; height: 38px; cursor: grab; filter: drop-shadow(0 1px 1px rgb(10 18 30 / .5)); }
 .player svg { display: block; width: 100%; height: 100%; }
 .player path { fill: #fff; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
-.waypoint { width: 28px; height: 37px; cursor: pointer; filter: drop-shadow(0 2px 2px rgb(10 18 30 / .45)); }
-.waypoint svg { display: block; width: 100%; height: 100%; }
-.waypoint path { fill: var(--route); stroke: #fff; stroke-width: 1.8; }
-.waypoint circle { fill: #fff; }
-.wp-label { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 7px 3px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1.1 var(--font-ui); letter-spacing: .05em; white-space: nowrap; }
-.wp-label:empty { display: none; }
+.waypoint { width: 40px; height: 40px; cursor: pointer; }
+.waypoint svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.wp-ring path { fill: none; stroke: var(--route); stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 0 3px rgb(255 63 155 / .6)); }
+.wp-ring { animation: wp-turn 9s linear infinite; }
+@keyframes wp-turn { to { rotate: 360deg; } }
+.wp-core { inset: 8px !important; width: 24px !important; height: 24px !important; filter: drop-shadow(0 2px 2px rgb(10 18 30 / .45)); }
+.wp-core circle { fill: var(--route); stroke: #fff; stroke-width: 1.6; }
+.wp-core path { fill: #fff; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.wp-label { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .03em; white-space: nowrap; text-shadow: 0 0 3px #0A121E, 0 1px 2px #0A121E, 0 0 6px rgb(10 18 30 / .7); }
+.wp-label:empty, .wp-name:empty { display: none; }
+.wp-name { position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; padding: 5px 9px; background: rgb(9 15 26 / .86); color: var(--fg); font: 600 14px/1 var(--font-ui); letter-spacing: .03em; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .wp-ring { animation: none; } }
 
 /* legend, top left */
 .legend { position: absolute; left: var(--edge-l); top: var(--top); width: 232px; max-height: calc(100% - 210px); display: flex; flex-direction: column; background: var(--hud); }
