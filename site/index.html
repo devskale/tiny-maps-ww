@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261203150329">
+<link rel="stylesheet" href="/app.css?v=20261203153352">
 </head>
 <body>
 <div id="app">
@@ -73,6 +73,9 @@
     <button id="locate" type="button" aria-label="Meinen Standort verwenden" title="Meinen Standort verwenden">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg>
     </button>
+    <button id="settingsBtn" type="button" aria-label="Einstellungen" title="Einstellungen" aria-expanded="false" aria-controls="settings">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.6 2.2h2.8l.5 2.3 1.6.9 2.2-.8 1.4 2.4-1.7 1.6v1.8l1.7 1.6-1.4 2.4-2.2-.8-1.6.9-.5 2.3H8.6l-.5-2.3-1.6-.9-2.2.8-1.4-2.4 1.7-1.6V9.2L2.9 7.6l1.4-2.4 2.2.8 1.6-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+    </button>
     <button id="home" type="button" aria-label="Zu mir" title="Zu mir">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 15.5 17 10 13.8 4.5 17z" fill="currentColor"/></svg>
     </button>
@@ -86,6 +89,16 @@
       <svg id="needle" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 13.5 10h-7z" fill="#C8102E"/><path d="M10 18 6.5 10h7z" fill="currentColor"/></svg>
     </button>
   </div>
+
+  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
+    <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
+      <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    </header>
+    <label class="set-row"><span>Sprache</span><select id="langSelect"></select></label>
+    <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch"></label>
+    <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
+    <label class="set-row"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
+  </section>
 
   <div class="radar" aria-hidden="true">
     <div id="radarMap"></div>
@@ -173,7 +186,6 @@
     <a href="/impressum">Impressum</a>
     <a href="/datenschutz">Datenschutz</a>
     <button class="credit-toggle" id="creditToggle" type="button" aria-expanded="false" aria-controls="credit">Quellen</button>
-    <a id="langSwitch" href="?lang=en" hreflang="en" lang="en">English</a>
     <a class="by" href="https://nenaj.at" target="_blank" rel="noopener">Von Marsel Nenaj</a>
   </div>
   <p class="credit" id="credit">
@@ -194,6 +206,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261203150329"></script>
+<script type="module" src="/boot.js?v=20261203153352"></script>
 </body>
 </html>

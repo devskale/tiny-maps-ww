@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203150329";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203150329";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203150329";
-const V = "20261203150329"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203153352";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203153352";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203153352";
+const V = "20261203153352"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -31,30 +31,10 @@ document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
 { const app = document.getElementById("app"); app.addEventListener("scroll", () => { app.scrollTop = 0; app.scrollLeft = 0; }); }
 // right-to-left languages: each text runs from the right, the map's panels keep their places
 if (RTL) document.body.dir = "auto";
-{ // the language list: every language under its own name; the choice lives in the address, nothing is stored
-  const a = document.getElementById("langSwitch");
-  const mine = LANGS.find(([c]) => c === LANG);
-  a.textContent = mine[1]; a.lang = LANG; a.removeAttribute("hreflang"); a.href = "#";
-  a.setAttribute("aria-haspopup", "true"); a.setAttribute("aria-expanded", "false");
-  let box = null;
-  const close = () => { box?.remove(); box = null; a.setAttribute("aria-expanded", "false"); };
-  a.addEventListener("click", (e) => {
-    e.preventDefault();
-    if (box) return close();
-    box = document.createElement("div"); box.className = "lang-list"; box.setAttribute("role", "menu");
-    for (const [code, name] of LANGS) {
-      const u = new URL(location.href); u.searchParams.set("lang", code);
-      const l = Object.assign(document.createElement("a"), { href: u.toString(), textContent: name, lang: code, hreflang: code });
-      l.setAttribute("role", "menuitem"); if (code === LANG) l.setAttribute("aria-current", "true");
-      box.append(l);
-    }
-    a.after(box); a.setAttribute("aria-expanded", "true");
-    // only the list scrolls to the current language (scrollIntoView would also shift the whole page, which never scrolls)
-    const cur = box.querySelector('[aria-current="true"]');
-    if (cur) box.scrollTop = cur.offsetTop - box.clientHeight / 2 + cur.offsetHeight / 2;
-  });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  addEventListener("pointerdown", (e) => { if (box && !box.contains(e.target) && e.target !== a) close(); });
+{ // the language, chosen in the settings: every language under its own name; the choice lives in the address
+  const sel = document.getElementById("langSelect");
+  for (const [code, name] of LANGS) sel.append(Object.assign(document.createElement("option"), { value: code, textContent: name, lang: code, selected: code === LANG }));
+  sel.addEventListener("change", () => { const u = new URL(location.href); u.searchParams.set("lang", sel.value); location.href = u.toString(); });
   // the legal pages in English for every language but German
   if (LANG !== "de") {
     for (const l of document.querySelectorAll('a[href="/datenschutz"]')) l.href = "/privacy";
@@ -819,7 +799,8 @@ const wpEl = document.createElement("div");
 wpEl.className = "waypoint";
 wpEl.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z"/><circle cx="12" cy="12.5" r="4"/></svg><span class="wp-label"></span>';
 wpEl.title = "Wegpunkt. Klicken zum Entfernen";
-const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "bottom" });
+// subpixel placement: a marker rounded to whole pixels shivers while a tilted map turns and glides under it
+const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "bottom", subpixelPositioning: true });
 wpEl.addEventListener("click", (e) => { e.stopPropagation(); clearWaypoint(); });
 // the goal and how you go live in the link, so a reload (or a shared link) brings the route back
 function linkParam(key, value) {
@@ -1456,7 +1437,7 @@ async function showRoadworks(line) {
     el.type = "button"; el.className = "works-mark"; el.title = w.where;
     el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 17h-15z" fill="#F2A31B" stroke="#0A121E" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.5v4.5" stroke="#0A121E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.1" fill="#0A121E"/></svg>';
     el.addEventListener("click", (e) => { e.stopPropagation(); flash([w.what, w.where, w.text].filter(Boolean).join(": ")); });
-    worksMarks.push(new maplibregl.Marker({ element: el }).setLngLat(w.at[Math.floor(w.at.length / 2)]).addTo(map));
+    worksMarks.push(new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(w.at[Math.floor(w.at.length / 2)]).addTo(map));
   }
   if (hits.length) {
     const p = Object.assign(document.createElement("span"), { id: "tripWorks", className: "trip-works", textContent: tr("Baustellen auf dem Weg: {n}", { n: hits.length }) });
@@ -1740,7 +1721,7 @@ if (!WORLD) map.on("moveend", () => {
 
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
 // a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
-for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()]]) {
+for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()], [$("settings"), () => $("settingsClose").click()]]) {
   let y0 = null, x0 = 0, dy = 0, t0 = 0, dragging = false;
   el.addEventListener("touchstart", (e) => {
     const inner = e.target.closest?.(".trip-legs, .card-body");
@@ -1927,7 +1908,7 @@ let pickingStart = false;
 const startMarkerEl = document.createElement("div");
 startMarkerEl.className = "start-mark";
 // the start can be dragged to a new place
-const startMarker = new maplibregl.Marker({ element: startMarkerEl, draggable: true });
+const startMarker = new maplibregl.Marker({ element: startMarkerEl, draggable: true, subpixelPositioning: true });
 startMarker.on("dragend", () => { const ll = startMarker.getLngLat(); setStart([ll.lng, ll.lat], "Punkt auf der Karte"); });
 function setStartField(text) { $("startInput").value = text; }
 function setGoalField(text) { if (document.activeElement !== $("goalInput")) $("goalInput").value = text; }
@@ -2144,7 +2125,7 @@ const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "f
 async function navRoute() {
   const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length) return false;
-  nav.route = r; nav.steps = r.steps || [];
+  nav.route = r; nav.steps = r.steps || []; nav.moves = null;
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
@@ -2160,30 +2141,40 @@ function nearestOnRoute(p) {
     const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
     const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
     const d = Math.hypot(ax + dx * t, ay + dy * t);
-    if (d < best.d) best = { i, d, at: nav.cum[i] + (nav.cum[i + 1] - nav.cum[i]) * t };
+    if (d < best.d) best = { i, d, at: nav.cum[i] + (nav.cum[i + 1] - nav.cum[i]) * t, pt: [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t] };
   }
   if (L.length === 1) best = { i: 0, d: dist(p[0], p[1], L[0][0], L[0][1]), at: 0 };
   return best;
 }
 function navUpdate() {
   if (!nav.on || !nav.route || !player.pos) return;
-  const { d, at: done } = nearestOnRoute(player.pos);
+  const { d, at: done, i: seg, pt } = nearestOnRoute(player.pos);
   const total = nav.cum[nav.cum.length - 1], left = Math.max(0, total - done);
+  // the way already driven goes from the map: the line starts where you are
+  if (pt && d < 60) {
+    const mode = nav.profile === "foot" ? "fuss" : nav.profile === "bike" ? "rad" : "auto";
+    const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [pt, ...nav.route.line.slice(seg + 1)] }, properties: { mode } },
+      ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
+    map.getSource("route")?.setData(fc);
+    radar?.getSource("route")?.setData(fc);
+  }
   // off the route for two fixes in a row: plan again from here (at most every 20 s)
   const limit = nav.profile === "foot" ? 35 : 50;
   nav.off = d > limit ? nav.off + 1 : 0;
   if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); voice.said.clear(); navRoute().then(navUpdate); return; }
-  if (left < 25 && dist(player.pos[0], player.pos[1], waypoint.pos[0], waypoint.pos[1]) < 40) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true); flash(tr("Ziel erreicht.")); stopNav(); return; }
-  // the next move: the first step whose turn lies ahead of where you are
+  // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
+  if (left < 25 && d < 60) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
+  // the next move: the first one ahead of where you are. A street that only changes its name, or "carry on
+  // straight", is no move: it is neither shown nor read out
+  nav.moves ??= nav.steps.filter((m) => m.type !== "depart" && m.type !== "new name" && !(m.type === "continue" && (!m.mod || m.mod === "straight")))
+    .map((m, k) => ({ st: m, at: nearestOnRoute(m.loc).at, k }));
   let next = null, after = null;
-  for (let k = 0; k < nav.steps.length; k++) {
-    const st = nav.steps[k];
-    if (st.type === "depart") continue;
-    const at = nearestOnRoute(st.loc).at;
-    if (at > done + 8) { next = { st, metres: at - done }; after = nav.steps[k + 1]; break; }
+  for (let k = 0; k < nav.moves.length; k++) {
+    const m = nav.moves[k];
+    if (m.at > done + 8) { next = { ...m, metres: m.at - done }; const a = nav.moves[k + 1]; if (a) after = { ...a, metres: a.at - done }; break; }
   }
   const st = next?.st || { type: "arrive" };
-  announce(next, st);
+  announce(next, after);
   // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
   if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
@@ -2191,8 +2182,9 @@ function navUpdate() {
   $("navIn").textContent = next ? fmtDist(Math.max(0, next.metres)) : fmtDist(left);
   $("navWhat").textContent = sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : "");
   $("navStreet").textContent = st.type === "arrive" ? (waypoint.name || tr("Ziel")) : (st.name || "");
-  $("navThen").textContent = after && after.type !== "arrive"
-    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[after.mod] || "Continue") : MOD[after.mod] || "weiter") + (after.name ? ", " + after.name : "") }) : "";
+  const af = after?.st;
+  $("navThen").textContent = af && af.type !== "arrive"
+    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "";
   const secs = nav.route.seconds * (left / Math.max(1, total));
   $("navTime").textContent = fmtTime(secs);
   const eta = new Date(Date.now() + secs * 1000);
@@ -2297,7 +2289,7 @@ $("ctxGoal").addEventListener("click", () => { closeCtx(); setWaypoint(ctxAt, nu
    German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
    (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
-const voice = { on: localStorage.getItem("tv-voice") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
+const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
 function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
@@ -2309,15 +2301,31 @@ function loadVoice() {
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
-function speak(text, force) {
+function speak(text, force, cue = false) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
-  voice.queue.push({ text, t: Date.now() });
+  voice.queue.push({ text, t: Date.now(), chime: cue });
   if (!voice.engine) { loadVoice(); return; }
   playQueue();
+}
+// the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
+// fading fast; made once per audio context as a plain buffer
+let chimeBuf = null;
+function chime(ctx) {
+  if (chimeBuf?.sampleRate === ctx.sampleRate) return chimeBuf;
+  const rate = ctx.sampleRate, len = Math.round(rate * 0.62), d = new Float32Array(len);
+  for (const [f, t0] of [[1318.5, 0], [1760, 0.13]]) {
+    const i0 = Math.round(t0 * rate);
+    for (let i = i0; i < len; i++) {
+      const t = (i - i0) / rate, env = Math.min(1, t / 0.004) * Math.exp(-t / 0.11);
+      d[i] += 0.3 * env * (Math.sin(2 * Math.PI * f * t) + 0.22 * Math.sin(4 * Math.PI * f * t) + 0.08 * Math.sin(6 * Math.PI * f * t));
+    }
+  }
+  chimeBuf = ctx.createBuffer(1, len, rate); chimeBuf.copyToChannel(d, 0);
+  return chimeBuf;
 }
 function stopVoice() { voice.queue = []; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
@@ -2333,9 +2341,16 @@ async function playQueue() {
         if (voice.ctx.state === "suspended") await voice.ctx.resume();
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+        // a navigation cue rings first: two short bell notes, the voice comes in as the second one fades
+        let at = voice.ctx.currentTime;
+        if (item.chime && voice.chime) {
+          const ding = voice.ctx.createBufferSource();
+          ding.buffer = chime(voice.ctx); ding.connect(voice.ctx.destination); ding.start(at);
+          at += 0.42;
+        }
         const src = voice.src = voice.ctx.createBufferSource();
         src.buffer = buf; src.connect(voice.ctx.destination);
-        await new Promise((done) => { src.onended = done; src.start(); setTimeout(done, buf.duration * 1000 + 500); });
+        await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); });
       } catch (err) { console.warn("voice", err); }
     }
   } finally { voice.busy = false; }
@@ -2350,33 +2365,66 @@ const sayTime = (sec) => {
   return [h && part(h, en ? "1 hour" : "eine Stunde", en ? "hours" : "Stunden"), (m || !h) && part(m, en ? "1 minute" : "eine Minute", en ? "minutes" : "Minuten")].filter(Boolean).join(" ");
 };
 $("navVoice").setAttribute("aria-pressed", String(voice.on));
-$("navVoice").addEventListener("click", () => {
-  voice.on = !voice.on;
-  localStorage.setItem("tv-voice", voice.on ? "on" : "off");
-  $("navVoice").setAttribute("aria-pressed", String(voice.on));
-  if (!voice.on) stopVoice();
-});
+function setVoice(on) {
+  voice.on = on;
+  localStorage.setItem("tv-voice", on ? "on" : "off");
+  $("navVoice").setAttribute("aria-pressed", String(on));
+  $("setVoice").checked = on;
+  if (!on) stopVoice();
+}
+$("navVoice").addEventListener("click", () => setVoice(!voice.on));
+
+/* ---------- settings: language, voice, the cue before a turn, step-free routes. The two sound choices stay in this
+   browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
+{
+  const panel = $("settings"), btn = $("settingsBtn");
+  const open = (on) => { panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on); };
+  btn.addEventListener("click", () => open(panel.hidden));
+  $("settingsClose").addEventListener("click", () => open(false));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
+  addEventListener("pointerdown", (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
+  $("rowVoice").hidden = $("rowChime").hidden = !HAS_VOICE;
+  $("setVoice").checked = voice.on;
+  $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
+  $("setChime").checked = voice.chime;
+  $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
+  $("setAccess").checked = access;
+  $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
+  $("access").addEventListener("click", () => { $("setAccess").checked = access; });
+}
 // called on every position fix: announce the next move at fixed distances before it
-function announce(next, st) {
+function announce(next, after) {
   if (!next) return;
+  const st = next.st;
   // how far ahead each move is announced, for the speed of each way to travel: a car hears it half a kilometre ahead,
   // a bike about 40 s and 12 s before, someone walking about a minute and a few steps before
-  const steps = nav.profile === "car" ? [500, 200, 50] : nav.profile === "bike" ? [200, 60, 15] : [80, 15];
-  const key = `${st.loc?.join(",")}|`;
-  for (const at of steps) {
-    if (next.metres <= at && !voice.said.has(key + at)) {
-      voice.said.add(key + at);
-      const en = LANG === "en", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
-      const what = (en ? sayEn(st) : say(st)) + (st.name && st.type !== "arrive" ? (en ? ` onto ${st.name}` : ` in ${st.name}`) : "");
-      const now = at === steps[steps.length - 1];
-      // the destination is not a move: "In 200 Metern ist dein Ziel", not "In 200 Metern Ziel erreicht"
-      if (st.type === "arrive") speak(en ? (now ? "Your destination is just ahead." : `Your destination is in ${sayDist(next.metres)}.`)
-                                         : (now ? "Gleich bist du am Ziel." : `In ${sayDist(next.metres)} ist dein Ziel.`), true);
-      else speak(en ? (now ? `Now ${low(what)}.` : `In ${sayDist(next.metres)}, ${low(what)}.`)
-                    : (now ? `Jetzt ${low(what)}.` : `In ${sayDist(next.metres)} ${low(what)}.`), true);
-      break;
-    }
+  const bands = nav.profile === "car" ? [500, 200, 50] : nav.profile === "bike" ? [200, 60, 15] : [80, 15];
+  // one announcement per band: the band you are in now. A move that first comes up already close (just after the one
+  // before) is announced once there, not again for every band it has skipped
+  const band = [...bands].reverse().find((b) => next.metres <= b);
+  if (band === undefined) return;
+  const key = (m, b) => `${m.k}|${b}`;
+  if (voice.said.has(key(next, band))) return;
+  for (const b of bands) if (b >= band) voice.said.add(key(next, b));
+  // the destination gets one heads-up (car 200 m, bike 60 m) and then "Du hast dein Ziel erreicht" as you arrive
+  if (st.type === "arrive" && (bands.length < 3 || band !== bands[1])) return;
+  const en = LANG === "en", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const now = band === bands[bands.length - 1];
+  const what = (en ? sayEn(st) : say(st)) + (st.name && st.type !== "arrive" ? (en ? ` onto ${st.name}` : ` in ${st.name}`) : "");
+  // two moves close together are one announcement: "Jetzt rechts abbiegen, dann leicht rechts halten"
+  const gap = after ? after.metres - next.metres : Infinity;
+  const join = gap < (nav.profile === "car" ? 150 : nav.profile === "bike" ? 60 : 30);
+  let then = "";
+  if (join) {
+    const a = after.st;
+    then = a.type === "arrive" ? (en ? ", then you have arrived" : ", dann bist du am Ziel") : (en ? `, then ${low(sayEn(a))}` : `, dann ${low(say(a))}`);
+    // the moves after it would come up right away: they are part of this one now
+    for (const b of bands) if (b >= gap || now) voice.said.add(key(after, b));
   }
+  // the destination is not a move: "In 200 Metern ist dein Ziel", not "In 200 Metern Ziel erreicht"
+  if (st.type === "arrive") speak(en ? `Your destination is in ${sayDist(next.metres)}.` : `In ${sayDist(next.metres)} ist dein Ziel.`, true, true);
+  else speak(en ? (now ? `Now ${low(what)}${then}.` : `In ${sayDist(next.metres)}, ${low(what)}${then}.`)
+                : (now ? `Jetzt ${low(what)}${then}.` : `In ${sayDist(next.metres)} ${low(what)}${then}.`), true, true);
 }
 
 /* ---------- a thin bar while map tiles are on their way, so zooming out never looks broken ---------- */
