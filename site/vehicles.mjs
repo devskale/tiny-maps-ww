@@ -90,8 +90,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // real time: per trip the delay the stop ahead reports (seconds; from the Wiener Linien monitor, see refreshLive)
   const delays = new Map(), MAX_LATE = 900;
   const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
-  // a new delay is never a jump: a vehicle found to be later slows down (never backwards), one found earlier speeds
-  // up, until it stands where it really is. Only the first reading for a trip sets its place at once
+  // a delay is never a jump, not even the first one: a vehicle found to be later slows down (never backwards), one
+  // found earlier speeds up, until it stands where it really is; one no stop has confirmed for ten minutes glides back
+  // to the timetable the same way
   function appliedLag(e) {
     if (!e) return 0;
     const now = performance.now(), dt = Math.min(1, (now - e.t) / 1000);
@@ -116,14 +117,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (!(p.t[j][1] & bit)) continue;
           const key = tripKey(pi, j, d), lag = appliedLag(delays.get(key));
           // where it is: the timetable's place for now minus the delay
-          const el = t - lag - p.starts[j];
+          // a trip that has set off by the timetable never vanishes for a delay: at most it waits at its first stop
+          let el = t - lag - p.starts[j];
+          if (el < 0 && lag > 0 && t >= p.starts[j]) el = 0;
           if (el < 0 || el > p.span) continue;
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
           const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
           const [x, y] = shapeAt(p, along), under = underAt(p, along - (BODY[p.kind] || BODY.bus).parts * (BODY[p.kind] || BODY.bus).len / 2);
           if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) continue;
-          out.push({ pi, j, k, along, x, y, under, day: d, key, live: delays.has(key), lag: delays.get(key)?.s ?? 0, t0: p.starts[j] - (t - sec) });
+          out.push({ pi, j, k, along, x, y, under, day: d, key, live: !!delays.get(key)?.s || delays.get(key)?.at > Date.now() - 600000, lag: delays.get(key)?.s ?? 0, t0: p.starts[j] - (t - sec) });
         }
       }
     }
@@ -151,10 +154,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (best === null) continue;
         const target = Math.max(-300, Math.min(MAX_LATE, best)), e = delays.get(w.q.key);
         if (e) { e.s = target; e.at = Date.now(); }
-        else delays.set(w.q.key, { s: target, cur: target, t: performance.now(), at: Date.now() });
+        else delays.set(w.q.key, { s: target, cur: 0, t: performance.now(), at: Date.now() });
       }
       // what nobody confirmed for ten minutes goes back to the timetable
-      for (const [k, v] of delays) if (Date.now() - v.at > 600000) delays.delete(k);
+      for (const [k, v] of delays) if (Date.now() - v.at > 600000) { v.s = 0; if (Math.abs(v.cur) < 1) delays.delete(k); }
     } catch {} finally { liveBusy = false; }
   }
 
@@ -361,27 +364,48 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
   let shown = [];
+  // each badge fades in and out over a quarter second instead of popping: when a crowd hides it, when it comes free,
+  // and at the end of its trip (it stays a moment where it stopped). A badge on screen keeps its place against a
+  // newcomer, so two vehicles passing each other do not make badges flicker
+  const fade = new Map();
+  let fadeAt = performance.now();
   function drawBadges(matrix, z) {
     if (!atlasTex) buildAtlas();
+    const now = performance.now(), dt = Math.min(0.25, (now - fadeAt) / 1000); fadeAt = now;
     const scale = z < 14 ? 0.42 : z < 15.5 ? 0.48 : 0.52, lift = z >= MODELS_FROM ? 20 : 0;
     const rank = { metro: 0, rail: 1, tram: 2, bus: 3 };
-    const list = live.slice().sort((a, b) => rank[P[a.pi].kind] - rank[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
-    // far out: one badge per free spot on screen
-    const taken = new Set(), cellW = 30, cellH = 18;
-    shown = [];
+    const vis = (q) => (fade.get(q.key)?.a || 0) > 0.5 ? 0 : 1;
+    const list = live.slice().sort((a, b) => vis(a) - vis(b) || rank[P[a.pi].kind] - rank[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
+    // far out: a badge only where it does not cover another one (screen boxes, in a 40 px grid)
+    const placed = new Map(), W = 30, H = 17, keep = new Set();
     for (const q of list) {
       if (z < 15.5) {
-        const s = map.project([q.x, q.y]), key = Math.round(s.x / cellW) + ":" + Math.round(s.y / cellH);
-        if (taken.has(key)) continue;
-        taken.add(key);
+        const s = map.project([q.x, q.y]), gx = Math.floor(s.x / 40), gy = Math.floor(s.y / 40);
+        let hit = false;
+        for (let ox = -1; ox <= 1 && !hit; ox++) for (let oy = -1; oy <= 1 && !hit; oy++)
+          for (const o of placed.get(gx + ox + ":" + (gy + oy)) || []) if (Math.abs(o[0] - s.x) < W && Math.abs(o[1] - s.y) < H) { hit = true; break; }
+        if (hit) continue;
+        const k = gx + ":" + gy; (placed.get(k) || placed.set(k, []).get(k)).push([s.x, s.y]);
       }
-      shown.push(q);
+      keep.add(q.key);
     }
+    const byKey = new Map(live.map((q) => [q.key, q]));
+    for (const q of live) if (!fade.has(q.key)) fade.set(q.key, { a: 0, q });
+    shown = [];
+    for (const [key, f] of fade) {
+      const q = byKey.get(key);
+      if (q) f.q = q;
+      const target = q && keep.has(key) ? 1 : 0;
+      f.a += Math.max(-dt * 4, Math.min(dt * 4, target - f.a));
+      if (f.a <= 0.01 && !q) { fade.delete(key); continue; }
+      if (f.a > 0.01) shown.push(f);
+    }
+    if (shown.some((f) => f.a < 0.99 && f.a > 0.01)) map.triggerRepaint();
     const v = new Float32Array(shown.length * 4 * 7), ix = new Uint32Array(shown.length * 6);
-    shown.forEach((q, n) => {
-      const p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
+    shown.forEach((f, n) => {
+      const q = f.q, p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
       const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0);
-      const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = q.under ? 0.6 : 1;
+      const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = (q.under ? 0.6 : 1) * f.a;
       const u0 = at.x / atlasW, u1 = (at.x + at.w) / atlasW, v0 = at.y / atlasH, v1 = (at.y + ATLAS_H) / atlasH;
       [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]
         .forEach(([ox, oy, u, w], i) => v.set([m.x - origin[0], m.y - origin[1], ox, oy, u, w, alpha], (n * 4 + i) * 7));
@@ -411,7 +435,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!on || z < 13) return false;
     const reach = matchMedia("(pointer: coarse)").matches ? 26 : 16, lift = z >= MODELS_FROM ? 20 : 0;
     let best = null, bd = reach;
-    for (const q of z < 15.5 ? shown : live) {
+    for (const q of z < 15.5 ? shown.filter((f) => f.a > 0.5 && live.includes(f.q)).map((f) => f.q) : live) {
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, f = map.project([q.x, q.y]);
       // the badge
       let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
@@ -433,7 +457,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag, key: q.key, last: q.k >= P[q.pi].s.length - 2 }));
   map.triggerRepaint();
   return {
     hit,
