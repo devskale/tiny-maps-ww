@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203163841";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163841";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163841";
-const V = "20261203163841"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203163921";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163921";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163921";
+const V = "20261203163921"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "adfc3c6e8ebf";
@@ -1482,14 +1482,14 @@ if ("serviceWorker" in navigator) {
     }
     had = true;
   });
-  // the open page asks for a new version every ten minutes while it is in front, and each time it comes back
+  // the open page asks for a new version at most every ten minutes: while it is in front, or when it comes back
   let asked = Date.now();
   const ask = async () => { asked = Date.now(); try { await (await navigator.serviceWorker.getRegistration())?.update(); } catch {} };
   setInterval(() => { if (!document.hidden) ask(); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { awaySince = Date.now(); return; }
     if (fresh && Date.now() - awaySince >= 5 * 60000 && !nav.on && $("trip").hidden && $("card").hidden) { location.reload(); return; }
-    if (Date.now() - asked > 60000) ask();
+    if (Date.now() - asked > 10 * 60000) ask();
   });
 }
 
