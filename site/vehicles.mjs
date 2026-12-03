@@ -91,14 +91,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const delays = new Map(), MAX_LATE = 900;
   const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
   // a delay is never a jump, not even the first one: a vehicle found to be later slows down (never backwards), one
-  // found earlier speeds up, until it stands where it really is; one no stop has confirmed for ten minutes glides back
+  // found earlier goes at most half as fast again, until it stands where it really is; one no stop has confirmed for ten minutes glides back
   // to the timetable the same way
   function appliedLag(e) {
     if (!e) return 0;
     const now = performance.now(), dt = Math.min(1, (now - e.t) / 1000);
     e.t = now;
     const diff = e.s - e.cur;
-    e.cur += Math.max(-2 * dt, Math.min(0.85 * dt, diff));
+    e.cur += Math.max(-0.5 * dt, Math.min(0.85 * dt, diff));
     return e.cur;
   }
   function vehicles(view) {
@@ -152,8 +152,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let best = null, bd = 100;
         for (const [l, planned, real] of byStop.get(w.stop) || []) if (l === line && Math.abs(planned - sched) < bd) { bd = Math.abs(planned - sched); best = real - planned; }
         if (best === null) continue;
-        const target = Math.max(-300, Math.min(MAX_LATE, best)), e = delays.get(w.q.key);
-        if (e) { e.s = target; e.at = Date.now(); }
+        // more than two minutes early is nearly always a departure matched to the wrong trip: no more than that, and a
+        // reading far off the last one counts only once the next reading says the same
+        const target = Math.max(-120, Math.min(MAX_LATE, best)), e = delays.get(w.q.key);
+        if (e && Math.abs(target - e.s) > 240 && !(e.odd !== undefined && Math.abs(target - e.odd) < 60)) { e.odd = target; continue; }
+        if (e) { e.s = target; e.at = Date.now(); e.odd = undefined; }
         else delays.set(w.q.key, { s: target, cur: 0, t: performance.now(), at: Date.now() });
       }
       // what nobody confirmed for ten minutes goes back to the timetable
@@ -457,7 +460,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag, key: q.key, last: q.k >= P[q.pi].s.length - 2 }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, under: q.under }));
   map.triggerRepaint();
   return {
     hit,
