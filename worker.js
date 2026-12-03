@@ -146,7 +146,8 @@ async function trip(url, ctx) {
   if (!COORD.test(from) || !COORD.test(to)) return new Response("bad coordinates", { status: 400 });
   // the same start and goal within about 20 m within a minute is answered from the cache
   const round = (v) => v.split(",").map((n) => (+n).toFixed(4)).join(",");
-  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${url.searchParams.get("date") || ""}${url.searchParams.get("time") || ""}${url.searchParams.get("arr") || ""}`);
+  const wheelchair = url.searchParams.get("rollstuhl") === "1";
+  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${url.searchParams.get("date") || ""}${url.searchParams.get("time") || ""}${url.searchParams.get("arr") || ""}${wheelchair ? "/rs" : ""}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const c = (v) => v.replace(",", ":") + ":WGS84[DD.ddddd]";
@@ -155,6 +156,8 @@ async function trip(url, ctx) {
   if ((date && !/^20\d{6}$/.test(date)) || (time && !/^\d{4}$/.test(time))) return new Response("bad time", { status: 400 });
   const q = new URLSearchParams({ type_origin: "coord", name_origin: c(from), type_destination: "coord", name_destination: c(to),
     outputFormat: "JSON", coordOutputFormat: "WGS84[DD.ddddd]", calcNumberOfTrips: "4", ptOptionsActive: "1", itdTripDateTimeDepArr: arr ? "arr" : "dep" });
+  // barrier-free: no stairs or escalators, low-floor vehicles, step-free changes (the planner's mobility options)
+  if (wheelchair) for (const [k, v] of Object.entries({ imparedOptionsActive: "1", wheelchair: "on", noSolidStairs: "on", noEscalators: "on", lowPlatformVhcl: "on" })) q.set(k, v);
   if (date) q.set("itdDate", date);
   if (time) q.set("itdTime", time);
   const up = await fetch("https://www.wienerlinien.at/ogd_routing/XML_TRIP_REQUEST2?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
@@ -198,6 +201,55 @@ async function osrm(profile, path) {
     { headers: { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
   return up && (up.ok || up.status === 400) ? up.json() : null;
 }
+// Walking and wheelchair routes from Valhalla, also run by the FOSSGIS (valhalla1.openstreetmap.de, same policy as
+// above): its costs are set per request, so a walk keeps to streets and pavements rather than driveways and back
+// yards, and a wheelchair route leaves out steps and steep ramps (as far as OpenStreetMap records them).
+const VALHALLA_SLOT = { next: 0 };
+const WALK = { walkway_factor: 1, sidewalk_factor: 0.9, alley_factor: 3, driveway_factor: 6, service_factor: 1.6, use_living_streets: 0.6 };
+async function valhalla(a, b, wheelchair) {
+  await slot(VALHALLA_SLOT, 1000);
+  const body = { locations: [{ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] }], costing: "pedestrian", directions_type: "maneuvers",
+    costing_options: { pedestrian: wheelchair ? { ...WALK, type: "wheelchair", max_grade: 8 } : { ...WALK, type: "foot" } } };
+  const up = await fetch("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)),
+    { headers: UA_ROUTE, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return null;
+  const legv = (await up.json()).trip?.legs?.[0];
+  if (!legv?.shape) return null;
+  const line = decode6(legv.shape);
+  // the same turn list as the car routes give: a move wherever the way really bends (judged 15 m before and after,
+  // so a pavement's little jog across a side street is not read out as two turns)
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot((line[i][0] - line[i - 1][0]) * 74000, (line[i][1] - line[i - 1][1]) * 111000));
+  const along = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]); return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t]; };
+  const brg = (p, q) => Math.atan2((q[0] - p[0]) * 74000, (q[1] - p[1]) * 111000) * 180 / Math.PI;
+  const steps = [];
+  for (const m of legv.maneuvers || []) {
+    const i = m.begin_shape_index, loc = line[i].map((n) => +n.toFixed(5)), name = (m.street_names || [])[0] || "";
+    if (m.type === 1 || m.type === 2 || m.type === 3) { steps.push({ type: "depart", mod: "", exit: 0, name, metres: 0, loc }); continue; }
+    if (m.type >= 4 && m.type <= 6) { steps.push({ type: "arrive", mod: "", exit: 0, name: "", metres: 0, loc }); continue; }
+    const s = cum[i], turn = ((brg(along(s), along(s + 15)) - brg(along(s - 15), along(s)) + 540) % 360) - 180;
+    const a = Math.abs(turn);
+    if (a < 35) continue;
+    const side = turn < 0 ? "left" : "right";
+    steps.push({ type: "turn", mod: a > 150 ? "uturn" : a > 120 ? "sharp " + side : a < 60 ? "slight " + side : side, exit: 0, name, metres: 0, loc });
+  }
+  return { metres: Math.round(cum[cum.length - 1]), seconds: Math.round(legv.summary?.time || cum[cum.length - 1] / 1.3), line: line.map((p) => p.map((n) => +n.toFixed(5))), steps };
+}
+const UA_ROUTE = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
+// Valhalla's shapes: Google's polyline encoding at six decimals
+function decode6(str) {
+  const out = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let shift = 0, result = 0, b;
+      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = result & 1 ? ~(result >> 1) : result >> 1;
+      if (k === 0) lat += d; else lon += d;
+    }
+    out.push([lon / 1e6, lat / 1e6]);
+  }
+  return out;
+}
 const leg = (profile, a, b, steps = false) => osrm(profile, `route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson${steps ? "&steps=true" : ""}`);
 const pts = (r) => r.geometry.coordinates.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]);
 async function carRoute(url, ctx) {
@@ -213,9 +265,21 @@ async function carRouteInner(url, ctx) {
   if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
-  const key = new Request(`https://cache.local/route/${profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
+  const wheelchair = profile === "foot" && url.searchParams.get("rollstuhl") === "1";
+  const key = new Request(`https://cache.local/route2/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
+  const send = (out) => {
+    const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+    ctx.waitUntil(caches.default.put(key, res.clone()));
+    return res;
+  };
+  // on foot and by wheelchair: Valhalla first; a plain walk falls back to OSRM, a wheelchair route never does
+  if (profile === "foot") {
+    const v = await valhalla(a, b, wheelchair).catch(() => null);
+    if (v) { if (!withSteps) delete v.steps; v.walk = []; return send(v); }
+    if (wheelchair) return new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
+  }
   let d = await leg(profile, a, b, withSteps);
   let walkTail = null, walkHead = null, walkTailMetres = 0, walkHeadMetres = 0;
   // a bike may not reach a point inside a park or pedestrian zone: take the walking route and look along it,
@@ -252,9 +316,7 @@ async function carRouteInner(url, ctx) {
     if (!part || part.length < 2) continue;
     out.walk.push(part); out.metres += Math.round(metres); out.seconds += Math.round(metres / 1.3);
   }
-  const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
-  ctx.waitUntil(caches.default.put(key, res.clone()));
-  return res;
+  return send(out);
 }
 
 // Address search. First Photon (photon.komoot.io, komoot's search over OpenStreetMap): about three times faster

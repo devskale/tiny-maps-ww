@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203144927";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203144927";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203144927";
-const V = "20261203144927"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203150329";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203150329";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203150329";
+const V = "20261203150329"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -862,7 +862,7 @@ function setRoute(r) {
 // far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
 let carSeq = 0;
 async function osrmRoute(from, to, profile = "car") {
-  const r = await api(`/api/route?profile=${profile}&from=${fmtCoord(from)}&to=${fmtCoord(to)}${SCOPE}`, 600000);
+  const r = await api(`/api/route?profile=${profile}&from=${fmtCoord(from)}&to=${fmtCoord(to)}${SCOPE}${accessQuery(profile)}`, 600000);
   if (!r.ok) return null;
   const d = await r.json();
   return d.line?.length > 1 ? { line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], profile } : null;
@@ -1417,6 +1417,8 @@ async function noteTripDisruptions(t, legs) {
     const l = rides[i];
     if (!l || l.walk) return;
     for (const x of d.lines.filter((x) => x.lines.includes(l.line))) el.after(liveNote("line", x.lines, x.text || x.title));
+    // barrier-free: a lift out of order where this ride starts or ends
+    if (access) for (const name of [l.from.name, l.to.name]) for (const x of d.lifts.filter((x) => plainName(x.station) && plainName(name).includes(plainName(x.station)))) el.after(liveNote("lift", x.lines, `${x.station}: ${x.where}`));
   });
 }
 // a bike share station: how many bikes and free docks it has right now
@@ -1468,10 +1470,19 @@ const modeBox = $("tripModes");
 // Öffi trips come from the Wiener Linien planner, which answers for Wien
 // Öffis where there is a planner: the Wiener Linien one for Wien, our own wherever the city has a timetable file
 if (!(CITY.slug === "wien" || CITY.transit)) modeBox.querySelector('[data-mode="oeffi"]').hidden = true;
+// barrier-free: wheelchair routes on foot (no steps, gentle ramps) and Öffi trips with lifts and low-floor vehicles only
+let access = hashParams().get("bf") === "1";
+function syncAccess() {
+  $("access").hidden = !(tripMode === "fuss" || (tripMode === "oeffi" && !OWN_PLANNER));
+  $("access").setAttribute("aria-pressed", String(access));
+}
+$("access").addEventListener("click", () => { access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
+const accessQuery = (profile) => (access && profile === "foot" ? "&rollstuhl=1" : "");
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
   tripMode = b.dataset.mode;
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  syncAccess();
   updateRoute();
 });
 const fmtCoord = (p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
@@ -1500,7 +1511,7 @@ async function transitRoute(later) {
         dep = (firstRide ? firstRide.t0 : dep) + 60 - (firstRide ? res.legs[0].t1 - res.legs[0].t0 : 0);
       }
     } else {
-      const r = await api(`/api/trip?from=${fmtCoord(origin())}&to=${fmtCoord(waypoint.pos)}${whenQuery(later)}`, 60000);
+      const r = await api(`/api/trip?from=${fmtCoord(origin())}&to=${fmtCoord(waypoint.pos)}${whenQuery(later)}${access ? "&rollstuhl=1" : ""}`, 60000);
       if (!r.ok) throw new Error(r.status);
       found = (await r.json()).trips || [];
     }
@@ -2131,7 +2142,7 @@ function sayEn(st) {
 const sayShown = (st) => (LANG === "de" ? say(st) : sayEn(st));
 const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "foot" : "car");
 async function navRoute() {
-  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length) return false;
   nav.route = r; nav.steps = r.steps || [];
   nav.cum = [0];
