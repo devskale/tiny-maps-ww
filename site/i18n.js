@@ -80,7 +80,7 @@ const EN = {
   "Gesucht": "Wanted", "Fahndung abgeschüttelt": "Lost them", "Die Erde ist flach": "The earth is flat", "Fahndungslevel: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
   "Fahndungslevel {n} von 6": "Wanted level {n} of 6", "Fahndungslevel {n}": "Wanted level {n}",
   "Sprachansagen gibt es derzeit nur auf Deutsch.": "Voice guidance is only available in German for now.",
-  "Länder als Insel": "Countries as an island", "Land suchen": "Find a country", "Nachbarn dazu": "Add neighbours", "Ganze Welt": "Whole world", "Entfernen": "Remove",
+  "Länder als Insel": "Countries as an island", "Land suchen": "Find a country", "Nachbarn dazu": "Add neighbours", "Größen vergleichen": "Compare sizes", "Echte Lage": "Real places", "Ganze Welt": "Whole world", "Entfernen": "Remove",
   "Gerade ist sehr viel los. Bitte gleich nochmal probieren.": "It is very busy right now. Please try again in a moment.",
 };
 // category names by key, and the Bundesländer

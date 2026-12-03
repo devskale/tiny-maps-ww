@@ -450,6 +450,11 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 3px rgb(10 18 30 / .35); }
 .map-county[hidden], .map-continent[hidden] { display: none; }
 .map-county:hover { color: #FF9CC8; }
+/* size comparison: name and area over each moved country */
+.cmp-tag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cmp-tag small { font-size: .7em; letter-spacing: .06em; opacity: .9; text-transform: none; }
+.land-acts { flex-wrap: wrap; }
+.land-acts .land-cmp[aria-pressed="true"] { background: var(--route); color: #fff; }
 .city-mark.minor .city-pin { width: 11px; height: 11px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--ink); }
 .city-mark.minor { width: 11px; height: 11px; }
 .city-mark.minor .city-name { font-size: 13px; }

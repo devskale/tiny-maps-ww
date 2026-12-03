@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203015037";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203015037";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203015037";
-const V = "20261203015037"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203020646";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203020646";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203020646";
+const V = "20261203020646"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -91,6 +91,7 @@ const SCOPE = CITY.mode === "world" ? "&scope=world" : "";
 // world.nenaj.at: the whole world, blips straight from the map tiles (no island, no data of our own)
 const WORLD = CITY.mode === "world";
 const ISLAND = new Set(); // world: the countries picked as an island
+const COMPARE = { on: false }; // world: the picked countries moved side by side to compare their sizes
 const BASE_FILTER = {};
 const LABEL_BOXES = [];   // world: screen boxes the city markers took, the country names keep out of them   // world: the tag layers' filters before an island narrows them
 // OpenMapTiles poi subclass (or class) -> our kind; what has no kind here gets no blip
@@ -2698,16 +2699,17 @@ if (WORLD) {
   const box = document.createElement("div");
   box.className = "land-pick";
   box.innerHTML = `<label class="land-label" for="landInput"></label><input id="landInput" type="search" autocomplete="off" spellcheck="false">
-    <ul class="land-drop" hidden></ul><div class="land-chips"></div><div class="land-acts"><button type="button" class="land-nb" hidden></button><button type="button" class="land-all" hidden></button></div>`;
+    <ul class="land-drop" hidden></ul><div class="land-chips"></div><div class="land-acts"><button type="button" class="land-cmp" hidden></button><button type="button" class="land-nb" hidden></button><button type="button" class="land-all" hidden></button></div>`;
   $("legend").insertBefore(box, $("legendList"));
   const input = box.querySelector("input"), drop = box.querySelector(".land-drop"), chips = box.querySelector(".land-chips");
-  const nbBtn = box.querySelector(".land-nb"), allBtn = box.querySelector(".land-all");
+  const nbBtn = box.querySelector(".land-nb"), allBtn = box.querySelector(".land-all"), cmpBtn = box.querySelector(".land-cmp");
   box.querySelector(".land-label").textContent = tr("Länder als Insel");
   input.placeholder = tr("Land suchen");
   nbBtn.textContent = tr("Nachbarn dazu");
   allBtn.textContent = tr("Ganze Welt");
   let LAND = [], byId = new Map();
   const picked = new Set((hashParams().get("land") || "").split(",").filter(Boolean));
+  COMPARE.on = hashParams().get("vgl") === "1";
   const shapes = new Map();
   const label = (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en);
   const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -2736,6 +2738,12 @@ if (WORLD) {
     const nb = new Set([...picked].flatMap((id) => byId.get(id)?.nb || []).filter((id) => !picked.has(id) && byId.has(id)));
     nbBtn.hidden = !nb.size; nbBtn.onclick = () => { for (const id of nb) picked.add(id); render(); apply(); };
     allBtn.hidden = !picked.size; allBtn.onclick = () => { picked.clear(); render(); apply(); };
+    // two countries or more: move them side by side at their true size (or back to where they are)
+    if (picked.size < 2) COMPARE.on = false;
+    cmpBtn.hidden = picked.size < 2;
+    cmpBtn.textContent = tr(COMPARE.on ? "Echte Lage" : "Größen vergleichen");
+    cmpBtn.setAttribute("aria-pressed", String(COMPARE.on));
+    cmpBtn.onclick = () => { COMPARE.on = !COMPARE.on; render(); apply(); };
   }
   input.addEventListener("input", suggest);
   // Tab completes the highlighted suggestion, the arrows move through the list, Enter takes it
@@ -2784,11 +2792,54 @@ if (WORLD) {
     picked.clear(); for (const id of ids) if (byId.has(id)) picked.add(id);
     render(); await apply(true, true);
   };
+  let cmpTags = [];
+  // Size comparison: the first country stays, the others sit beside it, right and left in turn. Each is moved by turns
+  // of the sphere, which keep shape and area, so on the globe they compare at their true size.
+  const R2D = 180 / Math.PI;
+  const vec = ([lon, lat]) => { const a = lon / R2D, b = lat / R2D; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
+  const ll = ([x, y, z]) => [Math.atan2(y, x) * R2D, Math.asin(Math.max(-1, Math.min(1, z))) * R2D];
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // from one place to another in two turns, so north stays up: round the earth's axis (longitude), then along the meridian
+  function move(from, to) {
+    const dl = to[0] - from[0], lt = to[0] / R2D, u = [-Math.sin(lt), Math.cos(lt), 0], th = -(to[1] - from[1]) / R2D, cs = Math.cos(th), sn = Math.sin(th);
+    return (p) => { const v = vec([p[0] + dl, p[1]]), ux = cross3(u, v), ud = dot3(u, v); return ll([0, 1, 2].map((i) => v[i] * cs + ux[i] * sn + u[i] * ud * (1 - cs))); };
+  }
+  // area of a ring on the sphere in km² (the formula turf uses)
+  const ringKm2 = (r) => { let a = 0; for (let i = 0; i < r.length - 1; i++) a += (r[i + 1][0] - r[i][0]) / R2D * (2 + Math.sin(r[i][1] / R2D) + Math.sin(r[i + 1][1] / R2D)); return Math.abs(a * 6378.137 * 6378.137 / 2); };
+  // a ring after the turn: longitudes made continuous, the ring moved by 360 degrees if it ended up outside the map
+  const unwrap = (r) => { const out = [r[0]]; for (let i = 1; i < r.length; i++) { let x = r[i][0]; const px = out[i - 1][0]; while (x - px > 180) x -= 360; while (x - px < -180) x += 360; out.push([x, r[i][1]]); }
+    const mid = out.reduce((t, p) => t + p[0], 0) / out.length, shift = mid > 180 ? -360 : mid < -180 ? 360 : 0; return shift ? out.map(([x, y]) => [x + shift, y]) : out; };
+  function sideBySide(list, sets) {
+    const anchors = list.map((c) => vec(c.at));
+    // how far each country reaches from its middle, from its main bounding box (far islands like Hawaii do not count)
+    const reach = list.map((c, k) => { const [x0, y0, x1, y1] = c.mb || c.bbox, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      return Math.max(0.01, ...[[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x0, ym], [x1, ym], [xm, y0], [xm, y1]].map((p) => Math.acos(Math.max(-1, Math.min(1, dot3(anchors[k], vec(p))))))); });
+    const a0 = anchors[0], east = (() => { const lon = list[0].at[0] / R2D; return [-Math.sin(lon), Math.cos(lon), 0]; })();
+    const out = [], tags = [];
+    // the others take turns to the right and to the left of the first, so the group stays together
+    const side = [reach[0], reach[0]];
+    list.forEach((c, k) => {
+      let d = 0;
+      if (k) { const s2 = k % 2 ? 0 : 1; d = side[s2] + 0.02 + reach[k] * 0.85; side[s2] = d + reach[k] * 0.85; if (s2) d = -d; }
+      const target = a0.map((x, i) => x * Math.cos(d) + east[i] * Math.sin(d));
+      const f = move(c.at, ll(target));
+      const rings = sets[k].map((r) => unwrap(r.map(f)));
+      out.push(rings);
+      tags.push({ c, at: ll(target), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
+    });
+    const all = out.flat(2);
+    const bbox = [Math.min(...all.map((p) => p[0])), Math.max(-84, Math.min(...all.map((p) => p[1]))), Math.max(...all.map((p) => p[0])), Math.min(84, Math.max(...all.map((p) => p[1])))];
+    return { sets: out, tags, bbox };
+  }
   async function apply(first, noFit) {
     ISLAND.clear(); for (const id of picked) ISLAND.add(id);
     document.dispatchEvent(new Event("island"));
     const p = hashParams();
     if (picked.size) p.set("land", [...picked].join(",")); else p.delete("land");
+    if (COMPARE.on) p.set("vgl", "1"); else p.delete("vgl");
+    for (const m of cmpTags) m.remove();
+    cmpTags = [];
     history.replaceState(history.state, "", "#" + decodeURIComponent(p.toString()));
     ensureLayers();
     // the poles beyond the tiles take the background colour: sea around an island, land when Antarctica is part of it
@@ -2798,10 +2849,12 @@ if (WORLD) {
       for (const id of Object.keys(BASE_FILTER)) if (map.getLayer(id)) map.setFilter(id, BASE_FILTER[id]);
       return;
     }
-    const sets = await Promise.all([...picked].map(async (id) => {
+    let sets = await Promise.all([...picked].map(async (id) => {
       if (!shapes.has(id)) shapes.set(id, await fetch(`/data/welt/land/${id}.json?v=${DV}`).then((r) => r.json()).catch(() => ({ rings: [] })));
       return shapes.get(id).rings;
     }));
+    let placed = null;
+    if (COMPARE.on) { placed = sideBySide([...picked].map((id) => byId.get(id)), sets); sets = placed.sets; }
     const rings = sets.flat();
     // all picked countries as one shape (polygon-clipping, MIT), so neighbours that do not meet vertex for vertex
     // still become one clean island; the outer rings are the coast, lakes and slivers inside are ignored
@@ -2817,11 +2870,20 @@ if (WORLD) {
     map.getSource("w-insel").setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: union } });
     const lines = merged;
     // city tags and pins only on the island
-    const inside = ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
+    // (moved countries carry no cities: the ones under them belong to somewhere else)
+    const inside = COMPARE.on ? ["==", 1, 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
+    // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
+    if (COMPARE.on) map.moveLayer("w-insel", "w-flach"); else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
+    if (placed) cmpTags = placed.tags.map(({ c, at, km2 }) => {
+      const el = document.createElement("div"); el.className = "map-county cmp-tag";
+      el.append(Object.assign(document.createElement("span"), { textContent: label(c) }),
+        Object.assign(document.createElement("small"), { textContent: `${km2.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} km²` }));
+      return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(map);
+    });
     map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
     if (!noFit && (!first || !hadHash)) {
-      const bb = [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+      const bb = placed ? placed.bbox : [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 }, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
     }
   }
@@ -2856,7 +2918,7 @@ if (WORLD) {
     // with an island picked, only its own countries keep their names; big countries first, none over a city or another name
     const order = names.slice().sort((x, y) => x[1] - y[1]);
     for (const [el, from, to, m, id] of order) {
-      let hide = (ISLAND.size && id && !ISLAND.has(id)) || z < from || z >= to || !facing(m.getLngLat(), c);
+      let hide = (ISLAND.size && (COMPARE.on || (id && !ISLAND.has(id)))) || z < from || z >= to || !facing(m.getLngLat(), c);
       // a name that cannot show is taken off the map, so MapLibre does not move it on every frame
       if (hide) { if (el.isConnected) m.remove(); continue; }
       if (!el.isConnected) m.addTo(map);
@@ -2910,7 +2972,7 @@ if (WORLD) {
     const cv = map.getCanvas();
     for (const k of order) {
       // the far side of the earth is never shown: the globe would project it through itself
-      let show = z >= k.c.z && z < 11 && (!ISLAND.size || ISLAND.has(k.c.c)) && facing(k.c.at, c);
+      let show = z >= k.c.z && z < 11 && (!ISLAND.size || (!COMPARE.on && ISLAND.has(k.c.c))) && facing(k.c.at, c);
       const q0 = show ? map.project(k.c.at) : null;
       if (show && (q0.x < -60 || q0.y < -60 || q0.x > cv.clientWidth + 60 || q0.y > cv.clientHeight + 60)) show = false;
       // what cannot show leaves the map, so MapLibre does not move it on every frame; it comes back when it can
