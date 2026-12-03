@@ -512,3 +512,24 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .update-pill b { color: #FF9CC8; text-transform: uppercase; letter-spacing: .08em; }
 .navigating .update-pill { display: none; }
 @media (max-width: 640px) { .update-pill { top: calc(var(--top) + 52px); } }
+
+/* the moving Öffis: the line's badge riding along; fainter while the vehicle is in a tunnel */
+.veh-tag { padding: 2px 5px; border: 1.5px solid #0A121E; border-radius: 4px; color: #fff; font: 700 12px/1 var(--font-ui); letter-spacing: .03em; cursor: pointer; box-shadow: 0 1px 3px rgb(10 18 30 / .4); }
+.veh-tag[data-close="true"] { translate: 0 -14px; }
+.veh-tag[data-under="true"] { opacity: .55; border-style: dashed; }
+.navigating .veh-tag { display: none; }
+.stop-row .dep-min { width: 48px; flex: none; color: var(--dim); font-weight: 600; }
+.stop-row.is-next .dep-min, .stop-row.is-next .dep-to { color: #7CE6A2; font-weight: 700; }
+#cardName .line { vertical-align: 2px; margin-right: 2px; }
+
+/* the disruptions at a station, folded to one line */
+.live-notes { margin: 0 0 10px; }
+.live-notes > summary { cursor: pointer; padding: 7px 10px; background: rgb(242 163 27 / .14); color: #F2B544; font: 700 13px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; list-style: none; }
+.live-notes > summary::-webkit-details-marker { display: none; }
+.live-notes > summary::after { content: "+"; float: right; font-size: 15px; letter-spacing: 0; }
+.live-notes[open] > summary::after { content: "\2212"; }
+.live-notes[open] > summary { margin-bottom: 6px; }
+
+/* larger text, chosen in the settings: the panels grow as a whole, so nothing inside them breaks */
+body[data-text="l"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .nav-top, .nav-bottom) { zoom: 1.15; }
+body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .nav-top, .nav-bottom) { zoom: 1.3; }

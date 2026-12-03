@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203163921";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163921";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163921";
-const V = "20261203163921"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203170236";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203170236";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203170236";
+const V = "20261203170236"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "adfc3c6e8ebf";
+const DV = "ea6705cc9353";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -938,10 +938,12 @@ map.on("click", (e) => {
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   if (f) openCard(f);
+  else if (vehicles?.hit(e.point)) return;          // a tram, bus or U-Bahn: its trip
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
-  // far out a tap is for looking around, not for routing: a destination only from city zoom on (or by right-click / long press)
-  else if (map.getZoom() >= 11) setWaypoint([e.lngLat.lng, e.lngLat.lat], null);
+  // a plain click is for looking around: a destination only while the route planner waits for one (otherwise by
+  // right-click or long press, "Route hierher" on a place, or the search)
+  else if (!$("trip").hidden && !waypoint && map.getZoom() >= 11) setWaypoint([e.lngLat.lng, e.lngLat.lat], null);
 });
 // the nearest city pin within reach of a click (44 px, 56 on touch screens)
 function nearCity(pt) {
@@ -1174,9 +1176,9 @@ function syncRadar() {
   if (waypoint) { radarWp.hidden = false; radarWp.style.transform = mark(radarWp, waypoint.pos, 10); }
   else radarWp.hidden = true;
 }
-// the radar is a second map: while you drag it follows about eight times a second, exactly at the end
-let radarT = 0;
-map.on("move", () => { if (introMoving) return; const now = performance.now(); if (now - radarT > 120) { radarT = now; syncRadar(); } });
+// the radar is a second map: it follows every frame the map draws while it moves (at most once a frame), and exactly at the end
+let radarRaf = 0;
+map.on("move", () => { if (introMoving || radarRaf) return; radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar(); }); });
 map.on("moveend", syncRadar);
 syncRadar();
 
@@ -1299,7 +1301,11 @@ async function openCard(f) {
     $("cardLines").replaceChildren(...lines.split(" ").map((l) => { const b = document.createElement("span"); b.className = "line"; b.textContent = l; b.style.background = lineColour(l); return b; }));
   }
 }
-function closeCard() { $("card").hidden = true; $("card").dataset.kind = ""; map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open"); }
+function closeCard() {
+  $("card").hidden = true; $("card").dataset.kind = ""; map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("cardRoute").hidden = false;
+  map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
+}
 $("cardClose").addEventListener("click", closeCard);
 $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(cardPlace.pos, cardPlace.name); closeCard(); });
 
@@ -1405,8 +1411,14 @@ async function noteDisruptions(box, lines, place) {
     ...d.lifts.filter((l) => name && plainName(l.station) === name).map((l) => liveNote("lift", l.lines, l.where)),
     ...d.lines.filter((x) => x.lines.some((l) => here.has(l))).map((x) => liveNote("line", x.lines, x.text || x.title)),
   ];
-  box.querySelectorAll(".live-note").forEach((n) => n.remove());
-  box.prepend(...notes);
+  box.querySelectorAll(".live-note, .live-notes").forEach((n) => n.remove());
+  if (!notes.length) return;
+  // folded away by default: one line with the count, a tap shows them
+  const fold = document.createElement("details"); fold.className = "live-notes";
+  const head = document.createElement("summary");
+  head.textContent = `${tr(d.lifts.some((l) => name && plainName(l.station) === name) && notes.length === 1 ? "Aufzug außer Betrieb" : "Störung")} (${notes.length})`;
+  fold.append(head, ...notes);
+  box.prepend(fold);
 }
 // on an Öffi trip: a note under every ride whose line has a disruption
 async function noteTripDisruptions(t, legs) {
@@ -1506,14 +1518,47 @@ async function maybeVehicles() {
   vehLoading = false;
   if (!T || !mod || vehicles) return;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
-  vehicles = mod.startVehicles(map, T, {
+  T.tunnels = await fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
     now: viennaClock,
-    onTap: (v) => flash(tr("{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.", { line: v.line, to: v.towards || "", next: v.next || "" })),
+    // below the blips: the first of the map's own symbol layers for places
+    beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
+    onTap: showVehicle,
   });
 }
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
+// a tapped vehicle: its line and direction, the stops still ahead with their times by the timetable, its course on the map
+function showVehicle(v) {
+  closeCard();
+  const card = $("card");
+  card.dataset.kind = "fahrzeug";
+  cardPlace = { pos: v.pos, name: v.line };
+  $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
+  $("cardName").replaceChildren(badge(v.line, v.colour), document.createTextNode(" " + tr("Richtung {to}", { to: v.towards })));
+  $("cardKind").hidden = false; $("cardKind").textContent = tr("Nach Fahrplan");
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
+  $("cardRoute").hidden = true;
+  const ahead = v.stops.filter((x) => !x.past);
+  $("cardDeps").replaceChildren(...ahead.slice(0, 14).map((x, i) => {
+    const row = document.createElement("div"); row.className = "dep stop-row" + (i === 0 ? " is-next" : "");
+    row.append(Object.assign(document.createElement("span"), { className: "dep-min", textContent: hhmm(x.sec) }),
+      Object.assign(document.createElement("span"), { className: "dep-to", textContent: x.name }));
+    return row;
+  }), ...(ahead.length > 14 ? [Object.assign(document.createElement("div"), { className: "dep-none", textContent: `… ${ahead[ahead.length - 1].name} ${hhmm(ahead[ahead.length - 1].sec)}` })] : []));
+  $("cardDeps").hidden = false;
+  card.hidden = false;
+  document.body.classList.add("card-open");
+  const src = map.getSource("veh-route");
+  const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
+  if (src) src.setData(data);
+  else {
+    map.addSource("veh-route", { type: "geojson", data });
+    map.addLayer({ id: "veh-route", type: "line", source: "veh-route", layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } }, "vehicles");
+  }
+}
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
@@ -1880,7 +1925,7 @@ function viennaClock() {
   const g = (t) => parts.find((x) => x.type === t)?.value;
   return { day: DAY[g("weekday").slice(0, 2)], sec: +g("hour") * 3600 + +g("minute") * 60 + +g("second") };
 }
-const hhmm = (sec) => { const m = Math.floor(sec / 60) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const hhmm = (sec) => { const m = ((Math.floor(sec / 60) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
 function plan(T, from, to, dep, day) {
   const n = T.stops.length, K = 5, INF = 1e9, bit = 1 << day, CHANGE = 60;
   const best = new Float64Array(n).fill(INF);
@@ -2458,6 +2503,10 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
   $("setChime").checked = voice.chime;
   $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
+  // larger text for the panels (legend, cards, planner, settings, footer); the map's own labels keep their size
+  const text = (v) => { document.body.dataset.text = v; $("setText").value = v; };
+  text(localStorage.getItem("tv-text") || "m");
+  $("setText").addEventListener("change", (e) => { localStorage.setItem("tv-text", e.target.value); text(e.target.value); });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setAccess").checked = access;

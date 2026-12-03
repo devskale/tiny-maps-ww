@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261203154551">
+<link rel="stylesheet" href="/app.css?v=20261203170236">
 </head>
 <body>
 <div id="app">
@@ -95,6 +95,7 @@
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
     <label class="set-row"><span>Sprache</span><select id="langSelect"></select></label>
+    <label class="set-row"><span>Schriftgröße</span><select id="setText"><option value="m">Normal</option><option value="l">Groß</option><option value="xl">Sehr groß</option></select></label>
     <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch"></label>
     <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
     <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
@@ -207,6 +208,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261203154551"></script>
+<script type="module" src="/boot.js?v=20261203170236"></script>
 </body>
 </html>
