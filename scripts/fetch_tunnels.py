@@ -2,7 +2,8 @@
 """Where Wien's U-Bahn, trams and trains run underground (OpenStreetMap, ODbL), for the moving Öffis on the map:
 a vehicle in a tunnel is drawn as a faint outline instead of a model on the street.
 
-Writes site/data/wien/tunnels.json: [[[lon, lat], ...], ...], one line per tunnel way, five decimals."""
+Writes site/data/wien/tunnels.json: {"subway": [[[lon, lat], ...], ...], "tram": [...], "rail": [...]}, one line per
+tunnel way, five decimals: a tram is only underground in a tram tunnel, not above a U-Bahn one."""
 import json, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,7 +20,11 @@ for attempt in range(4):
         print("overpass:", e, file=sys.stderr); time.sleep(20 * (attempt + 1))
 else:
     raise SystemExit("overpass kept failing")
-lines = [[[round(p["lon"], 5), round(p["lat"], 5)] for p in el["geometry"]] for el in els if len(el.get("geometry", [])) > 1]
+kinds = {"subway": "subway", "tram": "tram", "light_rail": "tram", "rail": "rail"}
+out_d = {"subway": [], "tram": [], "rail": []}
+for el in els:
+    if len(el.get("geometry", [])) > 1:
+        out_d[kinds[el["tags"]["railway"]]].append([[round(p["lon"], 5), round(p["lat"], 5)] for p in el["geometry"]])
 out = os.path.join(ROOT, "site", "data", "wien", "tunnels.json")
-json.dump(lines, open(out, "w"), separators=(",", ":"))
-print(out, len(lines), "ways", os.path.getsize(out) // 1024, "KB")
+json.dump(out_d, open(out, "w"), separators=(",", ":"))
+print(out, {k: len(v) for k, v in out_d.items()}, os.path.getsize(out) // 1024, "KB")

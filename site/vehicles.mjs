@@ -31,16 +31,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
              stripe: kind === "metro" ? c : [0.95, 0.95, 0.95], starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
-  const cell = 0.002, grid = new Map();
-  for (const w of T.tunnels || []) for (let i = 1; i < w.length; i++) {
+  const cell = 0.002, grids = {};
+  // a vehicle only counts tunnels of its own kind (a tram above a U-Bahn tunnel stays on the street)
+  const TUNNEL_KIND = { metro: "subway", tram: "tram", rail: "rail" };
+  for (const [kind, ways] of Object.entries(Array.isArray(T.tunnels) ? { subway: T.tunnels } : T.tunnels || {})) {
+  const grid = grids[kind] = new Map();
+  for (const w of ways) for (let i = 1; i < w.length; i++) {
     const [a, b] = [w[i - 1], w[i]];
     for (let gx = Math.floor(Math.min(a[0], b[0]) / cell); gx <= Math.floor(Math.max(a[0], b[0]) / cell); gx++)
       for (let gy = Math.floor(Math.min(a[1], b[1]) / cell); gy <= Math.floor(Math.max(a[1], b[1]) / cell); gy++) {
         const k = gx + ":" + gy; (grid.get(k) || grid.set(k, []).get(k)).push(a, b);
       }
   }
-  const inTunnel = ([x, y]) => {
-    const segs = grid.get(Math.floor(x / cell) + ":" + Math.floor(y / cell));
+  }
+  const inTunnel = ([x, y], kind) => {
+    const segs = grids[TUNNEL_KIND[kind]]?.get(Math.floor(x / cell) + ":" + Math.floor(y / cell));
     if (!segs) return false;
     for (let i = 0; i < segs.length; i += 2) {
       const ax = (segs[i][0] - x) * kx, ay = (segs[i][1] - y) * ky, bx = (segs[i + 1][0] - x) * kx, by = (segs[i + 1][1] - y) * ky;
@@ -53,10 +58,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // exactly on the tunnels from OpenStreetMap, so gaps under 150 m are closed and stretches under 80 m dropped: a
   // train is either underground or not, and does not flicker between the two
   for (const p of P) {
-    if (p.kind === "bus" || !T.tunnels?.length) continue;
+    if (!TUNNEL_KIND[p.kind]) continue;
     const runs = [];
     p.g.forEach((pt, i) => {
-      if (!inTunnel(pt)) return;
+      if (!inTunnel(pt, p.kind)) return;
       const last = runs[runs.length - 1], d = p.cum[i];
       if (last && d - last[1] < 150) last[1] = d; else runs.push([d, d]);
     });
