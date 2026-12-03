@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203022037";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203022037";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203022037";
-const V = "20261203022037"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203022334";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203022334";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203022334";
+const V = "20261203022334"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -805,8 +805,15 @@ wpEl.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10
 wpEl.title = "Wegpunkt. Klicken zum Entfernen";
 const wpMarker = new maplibregl.Marker({ element: wpEl, anchor: "bottom" });
 wpEl.addEventListener("click", (e) => { e.stopPropagation(); clearWaypoint(); });
+// the goal and how you go live in the link, so a reload (or a shared link) brings the route back
+function linkParam(key, value) {
+  const p = hashParams();
+  if (value == null || value === "") p.delete(key); else p.set(key, value);
+  history.replaceState(history.state, "", "#" + p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/(^|&)polar=(?=&|$)/, "$1polar"));
+}
 function clearWaypoint() {
   waypoint = null;
+  linkParam("ziel"); linkParam("zn");
   $("goalInput").value = "";
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
@@ -819,6 +826,7 @@ function clearWaypoint() {
 }
 async function setWaypoint(pos, name) {
   waypoint = { pos, name };
+  linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
   setTimeout(syncClear);
   wpMarker.setLngLat(pos).addTo(map);
   await graphReady().catch(() => {});
@@ -1093,6 +1101,15 @@ function openPolarView(tapped) {
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
+// a goal in the link (after a reload or from a shared link): the same route again
+{
+  const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
+  if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
+    if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
+    if (name) $("goalInput").value = name;
+    setWaypoint([x, y], name || null);
+  });
+}
 $("share").addEventListener("click", async () => {
   writeShowToLink();
   // the place's name goes into the address too (?at=), since link previews never see what follows the #
@@ -1363,6 +1380,7 @@ const modeBox = $("tripModes");
 if (!(CITY.slug === "wien" || CITY.transit)) modeBox.querySelector('[data-mode="oeffi"]').hidden = true;
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
   tripMode = b.dataset.mode;
+  linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
   updateRoute();
 });
