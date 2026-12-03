@@ -11,4 +11,4 @@ python3 -I scripts/pages.py
 node scripts/sprite.mjs
 python3 -I scripts/seo.py
 node --check site/app.js
-WRANGLER_SEND_METRICS=false npx --yes wrangler@4.161.0 deploy
+WRANGLER_SEND_METRICS=false npx --yes wrangler@4.169.1 deploy
