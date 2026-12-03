@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203014237";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203014237";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203014237";
-const V = "20261203014237"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203014432";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203014432";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203014432";
+const V = "20261203014432"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -1394,6 +1394,10 @@ async function transitRoute(later) {
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
+// an open list for "now" drops what can no longer be reached: once a trip has begun, ask again
+setInterval(() => {
+  if (whenMode === "now" && tripMode === "oeffi" && waypoint && !$("tripOptions").hidden && tripList.some(begun)) transitRoute();
+}, 30000);
 // a trip whose first step lies before this minute (Vienna time; times are HH:MM, a day wraps at midnight)
 function begun(t) {
   const [h, m] = firstTime(t).split(":").map(Number);

@@ -55,7 +55,7 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
   const map = new maplibregl.Map({
     container: box, attributionControl: false, fadeDuration: 0, renderWorldCopies: false, maxPitch: 70, minZoom: fitZoom - 1, maxZoom: fitZoom + 5,
     maxBounds: [[-R_DEG * 2.2, -R_DEG * 2.2], [R_DEG * 2.2, R_DEG * 2.2]],
-    center: [0, -R_DEG * 0.12], zoom: fitZoom, pitch: reduceMotion ? 56 : 40, bearing: 0,
+    center: reduceMotion ? [0, -R_DEG * 0.12] : [0, 0.56 * R_DEG * Math.tan((40 * Math.PI) / 180)], zoom: fitZoom, pitch: reduceMotion ? 56 : 40, bearing: 0,
     style: { version: 8, transition: { duration: 900, delay: 0 }, sources: {
       disc: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(R_DEG)] } } },
       grat: { type: "geojson", data: grat },
@@ -76,7 +76,7 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
   // the opening: the globe unrolls into this map, then the ground and the ice come up and the camera tilts
   const t0 = performance.now();
   const anim = { morph: reduceMotion ? 1 : 0, grow: reduceMotion ? 1 : 0, cover: reduceMotion ? 0 : 1, spin: 0, time: 0 };
-  let idleSince = t0, raf = 0, tilted = reduceMotion, shown = reduceMotion, ready = reduceMotion;
+  let idleSince = t0, raf = 0, tilted = reduceMotion, shown = reduceMotion, ready = reduceMotion, touched = false;
   map.on("load", () => {
     const texture = paintTexture(json, innerWidth < 700 ? 1024 : 2048);
     map.addLayer(hazeLayer(maplibregl, anim), "sea");
@@ -85,7 +85,7 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
     map.addLayer(iceLayer(maplibregl, anim));
     map.addLayer(globeLayer(maplibregl, anim, texture));
   });
-  for (const ev of ["mousedown", "touchstart", "wheel"]) box.addEventListener(ev, () => { idleSince = performance.now() + 4000; }, { passive: true });
+  for (const ev of ["mousedown", "touchstart", "wheel"]) box.addEventListener(ev, () => { idleSince = performance.now() + 4000; touched = true; }, { passive: true });
 
   const marks = [];
   for (const c of landList) {
@@ -130,7 +130,14 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
     if (!reduceMotion) {
       anim.morph = ease((e - 700) / 2200);
       anim.spin = (1 - anim.morph) * 1.6;
-      if (!tilted && e > 2500 && map.loaded()) { tilted = true; map.easeTo({ pitch: 56, duration: 2200, easing: ease }); }
+      // the camera follows the opening: the globe stands above the middle, so the view looks that much further north,
+      // and it tilts down as the ground comes up; once touched, the hand takes over
+      if (!tilted && map.loaded()) {
+        const pitch = 40 + 16 * ease((e - 2500) / 2200);
+        const lift = 0.56 * R_DEG * (1 - anim.morph) * Math.tan((pitch * Math.PI) / 180);
+        map.jumpTo({ center: [0, lift - 0.12 * R_DEG * anim.morph], pitch });
+        if (e > 4700 || touched) tilted = true;
+      }
       anim.grow = ease((e - 2600) / 2000);
       if (!shown && e > 2900 && map.loaded()) { shown = true; for (const [id, prop, v] of FADE) map.setPaintProperty(id, prop, v); }
       anim.cover = 1 - ease((e - 3100) / 900);
