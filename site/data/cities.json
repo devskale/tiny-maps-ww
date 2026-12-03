@@ -76,7 +76,7 @@
    "stadion": 10
   },
   "districtNr": true,
-  "transit": false
+  "transit": true
  },
  "linz": {
   "slug": "linz",
