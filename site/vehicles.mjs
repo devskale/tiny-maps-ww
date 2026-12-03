@@ -8,9 +8,9 @@
 
 const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
 // parts and their length in metres, width and height: a U-Bahn train of six cars, a five-part low-floor tram,
-// an articulated bus
+// a 12-metre city bus
 const BODY = { metro: { parts: 6, len: 18.4, w: 2.8, h: 3.5 }, tram: { parts: 5, len: 6.8, w: 2.4, h: 3.4 },
-  rail: { parts: 3, len: 25, w: 2.9, h: 3.9 }, bus: { parts: 2, len: 9, w: 2.55, h: 3.1 } };
+  rail: { parts: 3, len: 25, w: 2.9, h: 3.9 }, bus: { parts: 1, len: 12, w: 2.55, h: 3.1 } };
 const LIVERY = { red: [0.80, 0.09, 0.13], silver: [0.86, 0.88, 0.91], blue: [0.10, 0.26, 0.55] };
 const R = Math.PI / 180;
 const DOTS_TO = 15.4, MODELS_FROM = 16.6;
@@ -45,11 +45,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (let i = 0; i < segs.length; i += 2) {
       const ax = (segs[i][0] - x) * kx, ay = (segs[i][1] - y) * ky, bx = (segs[i + 1][0] - x) * kx, by = (segs[i + 1][1] - y) * ky;
       const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-      if (Math.hypot(ax + dx * t, ay + dy * t) < 15) return true;
+      if (Math.hypot(ax + dx * t, ay + dy * t) < 30) return true;
     }
     return false;
   };
-  for (const p of P) if (p.kind !== "bus") p.under = p.g.map(inTunnel);
+  // per pattern: the stretches underground as [from, to] in metres along it. The timetable's course does not lie
+  // exactly on the tunnels from OpenStreetMap, so gaps under 150 m are closed and stretches under 80 m dropped: a
+  // train is either underground or not, and does not flicker between the two
+  for (const p of P) {
+    if (p.kind === "bus" || !T.tunnels?.length) continue;
+    const runs = [];
+    p.g.forEach((pt, i) => {
+      if (!inTunnel(pt)) return;
+      const last = runs[runs.length - 1], d = p.cum[i];
+      if (last && d - last[1] < 150) last[1] = d; else runs.push([d, d]);
+    });
+    p.under = runs.filter(([a, b]) => b - a >= 80).map(([a, b]) => [a - 20, b + 20]);
+  }
+  const underAt = (p, d) => !!p.under?.some(([a, b]) => d >= a && d <= b);
   // a point on a pattern's shape at a distance along it, with the direction of travel there
   function shapeAt(p, d) {
     d = Math.max(0, Math.min(p.cum[p.cum.length - 1], d));
@@ -57,7 +70,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     while (lo < hi) { const mid = (lo + hi) >> 1; if (p.cum[mid] < d) lo = mid + 1; else hi = mid; }
     const a = p.g[lo - 1], b = p.g[lo], u = (d - p.cum[lo - 1]) / Math.max(1e-6, p.cum[lo] - p.cum[lo - 1]);
     const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = Math.hypot(dx, dy) || 1;
-    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, dx / l, dy / l, !!(p.under && p.under[u < 0.5 ? lo - 1 : lo])];
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, dx / l, dy / l];
   }
 
   // the clock: the city's time once a second, in between counted on, so the movement is smooth
@@ -87,7 +100,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
           const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
-          const [x, y, , , under] = shapeAt(p, along);
+          const [x, y] = shapeAt(p, along), under = underAt(p, along - (BODY[p.kind] || BODY.bus).parts * (BODY[p.kind] || BODY.bus).len / 2);
           if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) continue;
           out.push({ pi, j, k, along, x, y, under, day: d, t0: p.starts[j] - (t - sec) });
         }
@@ -139,25 +152,25 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   map.addLayer(solidLayer, map.getLayer(solidBefore) ? solidBefore : beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
 
-  // the dots: a flat disc per vehicle, a few pixels across whatever the zoom
+  // the dots: a round disc per vehicle facing the screen, the same size in pixels at any tilt; drawn in a fixed
+  // order (by line and trip), so two that overlap never swap places from one frame to the next
   function drawDots(matrix, z) {
-    const merc = (x, y) => maplibregl.MercatorCoordinate.fromLngLat([x, y], 0);
-    const c0 = merc(map.getCenter().lng, map.getCenter().lat);
-    const perPx = c0.meterInMercatorCoordinateUnits() * (40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z));
-    const r = (z < 14 ? 4.5 : 5.5) * perPx;
-    const v = new Float32Array(live.length * 4 * 7), ix = new Uint32Array(live.length * 6);
-    live.forEach((q, n) => {
-      const m = merc(q.x, q.y), col = q.under ? P[q.pi].c.map((v) => v * 0.45 + 0.42) : P[q.pi].c;
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, bb], i) => v.set([m.x + a * r, m.y + bb * r, a, bb, ...col], (n * 4 + i) * 7));
+    const list = live.slice().sort((a, b) => a.pi - b.pi || a.j - b.j);
+    const radius = z < 14 ? 6 : 7.5;
+    const v = new Float32Array(list.length * 4 * 7), ix = new Uint32Array(list.length * 6);
+    list.forEach((q, n) => {
+      const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), col = q.under ? P[q.pi].c.map((c) => c * 0.45 + 0.42) : P[q.pi].c;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => v.set([m.x, m.y, a, b, ...col], (n * 4 + i) * 7));
       ix.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
     });
     gl.useProgram(progDot.p);
     gl.uniformMatrix4fv(progDot.u.u_matrix, false, matrix);
+    gl.uniform2f(progDot.u.u_px, 2 * radius * devicePixelRatio / gl.drawingBufferWidth, 2 * radius * devicePixelRatio / gl.drawingBufferHeight);
     upload(v, ix);
     attrib(progDot, "a_pos", 2, 7, 0); attrib(progDot, "a_uv", 2, 7, 2); attrib(progDot, "a_col", 3, 7, 4);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawElements(gl.TRIANGLES, live.length * 6, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, list.length * 6, gl.UNSIGNED_INT, 0);
   }
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
@@ -168,13 +181,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       for (let k = 0; k < B.parts; k++) {
         const front = q.along - k * (B.len + gap), back = front - B.len;
-        let [fx, fy, , , uf] = shapeAt(p, front), [bx, by, , , ub] = shapeAt(p, back);
-        // each on its own side: the two directions share one line in the data, on the street they keep right
-        { const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = p.kind === "bus" ? 1.8 : 1.55;
+        let [fx, fy] = shapeAt(p, front), [bx, by] = shapeAt(p, back);
+        // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
+        const under = q.under, { verts, ids } = under ? ghost : solid;
+        // on the street each keeps right: the two directions share one line in the data
+        if (!under) {
+          const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = p.kind === "bus" ? 1.4 : 1.5;
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
-          fx += rx; fy += ry; bx += rx; by += ry; }
-        // in a tunnel: only the outline of the part, flat on the ground and seen through the city
-        const under = uf || ub, { verts, ids } = under ? ghost : solid;
+          fx += rx; fy += ry; bx += rx; by += ry;
+        }
         const dx = (fx - bx) * kx, dy = (fy - by) * ky, l = Math.hypot(dx, dy) || 1;
         // across the part, half its width, in metres east and north
         const sx = (-dy / l) * B.w / 2, sy = (dx / l) * B.w / 2;
@@ -185,7 +200,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // face: 0 roof, 1 side, 2 front, 3 back; uv in metres (along, up) for the painting; the light per face
         const face = (a, b, c, d, f, ua, ub, shade) => {
           const s = verts.length / 14;
-          for (const [pt, u, w] of [[a, 0, 0], [b, ua, 0], [c, ua, ub], [d, 0, ub]]) verts.push(...pt, u, w, f, p.kind === "metro" ? 1 : 0, ...p.body, ...p.stripe, shade);
+          const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
+          for (const [pt, u, w] of [[a, 0, 0], [b, ua, 0], [c, ua, ub], [d, 0, ub]]) verts.push(...pt, u, w, f, p.kind === "metro" ? 1 : 0, ...body, ...extra, shade);
           ids.push(s, s + 1, s + 2, s, s + 2, s + 3);
         };
         const sun = (nx, ny) => 0.72 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83);
@@ -281,13 +297,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
 /* ---------- shaders ---------- */
 const DOT_VS = `#version 300 es
-uniform mat4 u_matrix; in vec2 a_pos; in vec2 a_uv; in vec3 a_col; out vec2 v_uv; out vec3 v_col;
-void main() { v_uv = a_uv; v_col = a_col; gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0); }`;
+uniform mat4 u_matrix; uniform vec2 u_px; in vec2 a_pos; in vec2 a_uv; in vec3 a_col; out vec2 v_uv; out vec3 v_col;
+void main() {
+  v_uv = a_uv; v_col = a_col;
+  vec4 c = u_matrix * vec4(a_pos, 0.0, 1.0);
+  c.xy += a_uv * u_px * 0.5 * c.w * 2.0;   // the corner, a fixed number of pixels from the centre on screen
+  gl_Position = c;
+}`;
 const DOT_FS = `#version 300 es
 precision mediump float; in vec2 v_uv; in vec3 v_col; out vec4 o;
 void main() {
   float d = length(v_uv), aa = fwidth(d);
-  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, d), core = 1.0 - smoothstep(0.7 - aa, 0.7, d);
+  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, d), core = 1.0 - smoothstep(0.74 - aa, 0.74, d);
   vec3 c = mix(vec3(0.04, 0.07, 0.12), v_col, core);
   o = vec4(c, 1.0) * disc * 0.92;
 }`;
@@ -321,7 +342,15 @@ void main() {
   } else {                           // the joint between two parts: a dark bellows
     c = mix(body, ink, 0.75);
   }
-  if (u_ghost > 0.5) { o = vec4(mix(body, vec3(1.0), 0.35), 1.0) * 0.38; return; }   // in a tunnel: faint, seen through the ground
+  if (u_ghost > 0.5) {
+    // in a tunnel: the part's outline in its line's colour over a faint fill, as if seen through the ground
+    float len = v_stripe.x, wid = v_stripe.y;
+    float d = min(min(u, len - u), min(h, wid - h)), w = fwidth(d) + 0.04;
+    float edge = 1.0 - smoothstep(0.32, 0.32 + w, d);
+    vec3 col = mix(body, vec3(1.0), 0.25);
+    o = vec4(col, 1.0) * mix(0.2, 0.95, edge);
+    return;
+  }
   o = vec4(c * v_shade, 1.0);
 }`;
 
