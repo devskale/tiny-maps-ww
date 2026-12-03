@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203231247";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203231247";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203231247";
-const V = "20261203231247"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204000401";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204000401";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204000401";
+const V = "20261204000401"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a5b2ff4d4e3";
@@ -1702,17 +1702,17 @@ async function maybeVehicles() {
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     // none while navigating: the road ahead matters then, and the phone's battery
     paused: () => nav.on,
-    // real times at the stops ahead (platform numbers per timetable stop from rbl.json), for the vehicles in view
+    // real times at the stops in view (platform numbers per timetable stop from rbl.json)
     liveFor: async (stops) => {
       const table = await (rblList ??= fetch(`/data/wien/rbl.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []));
       const ids = [], back = new Map();
       for (const st of stops) for (const r of table[st] || []) {
-        if (!back.has(r)) { if (ids.length >= 30) continue; ids.push(r); back.set(r, []); }
+        if (!back.has(r)) { if (ids.length >= 120) continue; ids.push(r); back.set(r, []); }
         back.get(r).push(st);
       }
       if (!ids.length) return [];
       const list = await liveJson(`live?rbl=${ids.join(",")}`, 20000);
-      return (list || []).flatMap(([rbl, line, planned, real]) => (back.get(rbl) || []).map((st) => [st, line, planned, real]));
+      return (list || []).flatMap(([rbl, line, planned, real, dir, towards]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards]));
     },
     onTap: showVehicle,
   });
@@ -1730,11 +1730,12 @@ async function vehicleLive(v, next) {
   if (!ids?.length) return;
   const list = await liveJson(`fahrzeug?rbl=${ids.join(",")}`, 20000);
   if (!list || cardPlace?.name !== v.line) return;
-  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + (next.sec - (v.lag || 0)) * 1000;
+  // a live vehicle's time at its next stop is the real one, a timetable vehicle's the planned one
+  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + next.sec * 1000;
   let best = null, bd = 5 * 60000;
   for (const d of list) {
     if (d.line !== v.line || !d.planned) continue;
-    const diff = Math.abs(Date.parse(d.planned) - at);
+    const diff = Math.abs(Date.parse(v.live ? d.real || d.planned : d.planned) - at);
     if (diff < bd) { bd = diff; best = d; }
   }
   if (!best) return;

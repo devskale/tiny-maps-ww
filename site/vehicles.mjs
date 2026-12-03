@@ -91,82 +91,178 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return { day: base.day, sec: base.sec + (t - baseAt) / 1000 };
   }
 
-  // every trip on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
+  // every vehicle on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
   let live = [];
-  // real time: per trip the delay the stop ahead reports (seconds; from the Wiener Linien monitor, see refreshLive)
-  const delays = new Map(), MAX_LATE = 900;
   const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
-  // a delay is never a jump, not even the first one: a vehicle found to be later slows down (never backwards), one
-  // found earlier goes at most half as fast again, until it stands where it really is; one no stop has confirmed for ten minutes glides back
-  // to the timetable the same way
-  function appliedLag(e) {
-    if (!e) return 0;
-    const now = performance.now(), dt = Math.min(1, (now - e.t) / 1000);
-    e.t = now;
-    const diff = e.s - e.cur;
-    e.cur += Math.max(-0.5 * dt, Math.min(0.85 * dt, diff));
-    return e.cur;
+  // real time: per pattern the stretch in view that the countdowns cover, and the vehicles rebuilt from them (see
+  // refreshLive). On that stretch they replace the timetable's; outside it, and where a line has no real time, the
+  // timetable stays
+  let liveSeg = new Map(), liveKey = 0;
+  const liveAlong = (p, it, nowS) => {
+    const T = Math.max(20, p.o[it.i] - p.o[it.i - 1]), f = Math.max(0, Math.min(1, 1 - (it.e - nowS) / T));
+    return p.at[it.i - 1] + (p.at[it.i] - p.at[it.i - 1]) * f;
+  };
+  // where on a pattern's course a point lies, searched within half a kilometre of a guess
+  function alongNear(p, x, y, near) {
+    let best = near, bd = Infinity;
+    for (let i = 1; i < p.g.length; i++) {
+      if (p.cum[i] < near - 500 || p.cum[i - 1] > near + 500) continue;
+      const ax = p.g[i - 1][0] * kx, ay = p.g[i - 1][1] * ky, dx = p.g[i][0] * kx - ax, dy = p.g[i][1] * ky - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x * kx - ax) * dx + (y * ky - ay) * dy) / l2)) : 0;
+      const d = Math.hypot(ax + dx * t - x * kx, ay + dy * t - y * ky);
+      if (d < bd) { bd = d; best = p.cum[i - 1] + (p.cum[i] - p.cum[i - 1]) * t; }
+    }
+    return best;
   }
   function vehicles(view) {
     const { day, sec } = clock();
+    const nowS = Date.now() / 1000, midnight = nowS - sec, tnow = performance.now();
     const out = [];
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
       if (p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
+      const seg = liveSeg.get(pi), covered = seg && seg.until > Date.now();
+      const add = (q) => {
+        const B = BODY[p.kind] || BODY.bus, [x, y] = shapeAt(p, q.along);
+        if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
+        out.push({ ...q, pi, x, y, under: underAt(p, q.along - B.parts * B.len / 2) });
+      };
       // trips of today, and of yesterday still running after midnight
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
         const bit = 1 << d;
         let lo = 0, hi = p.starts.length;
-        // a late trip runs past its timetable's end: look a quarter of an hour further back
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span - MAX_LATE) lo = mid + 1; else hi = mid; }
-        for (let j = lo; j < p.starts.length && p.starts[j] <= t + 120; j++) {
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span) lo = mid + 1; else hi = mid; }
+        for (let j = lo; j < p.starts.length && p.starts[j] <= t; j++) {
           if (!(p.t[j][1] & bit)) continue;
-          const key = tripKey(pi, j, d), lag = appliedLag(delays.get(key));
-          // where it is: the timetable's place for now minus the delay
-          // a trip that has set off by the timetable never vanishes for a delay: at most it waits at its first stop
-          let el = t - lag - p.starts[j];
-          if (el < 0 && lag > 0 && t >= p.starts[j]) el = 0;
-          if (el < 0 || el > p.span) continue;
+          const el = t - p.starts[j];
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
           const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
-          const [x, y] = shapeAt(p, along), under = underAt(p, along - (BODY[p.kind] || BODY.bus).parts * (BODY[p.kind] || BODY.bus).len / 2);
-          if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) continue;
-          out.push({ pi, j, k, along, x, y, under, day: d, key, live: !!delays.get(key)?.s || delays.get(key)?.at > Date.now() - 600000, lag: delays.get(key)?.s ?? 0, t0: p.starts[j] - (t - sec) });
+          if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) continue;
+          add({ j, k, along, day: d, key: tripKey(pi, j, d), live: false, t0: p.starts[j] - (t - sec) });
         }
+      }
+      // the vehicles the countdowns show: each glides to where its next arrival puts it (backwards at a crawl, forwards
+      // at most at a fast tram's pace), so a new reading moves nothing with a jump; one more than 150 m off where it
+      // was shown is a different vehicle: the old badge fades out, the new one in
+      if (covered) for (const it of seg.items) {
+        const target = liveAlong(p, it, nowS), dt = Math.min(1, (tnow - it.t) / 1000);
+        it.t = tnow;
+        it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(-3 * dt, Math.min(14 * dt, target - it.cur));
+        add({ j: -1, k: it.i - 1, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
       }
     }
     return queue(out);
   }
-  // every 30 s, while you look at the street and have touched the map in the last three minutes: the real times at the
-  // stops ahead of the vehicles in view (one request for up to 30 platforms), matched to each trip by line and planned
-  // time; the difference moves the vehicle to where it really is
+  // every 30 s, while you look at the street and have touched the map in the last three minutes: the real departures
+  // at the stops in view, for every line through them, in one request (up to 120 platforms). Along a line the
+  // countdowns show where its vehicles are: one due at a stop in 2 minutes that the stop behind no longer lists has
+  // passed that stop and is between the two, as far along as the time left says
   let liveAt = 0, liveBusy = false;
+  const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
+  function direction(p, s, by) {
+    // which of the line's two directions this pattern is: the one whose destinations name its last stop, or else the
+    // one whose countdowns run on in the pattern's order (a vehicle due later at the next stop, not earlier)
+    const goal = words(T.stops[p.s[p.s.length - 1]][0]), score = new Map();
+    for (let i = s.i0; i <= s.i1; i++) for (const [e, dir, towards] of by.get(p.s[i] + "|" + p.line) || []) {
+      let v = score.get(dir) || 0;
+      if (words(towards).some((w) => goal.includes(w))) v += 5;
+      if (i < s.i1) {
+        const T2 = Math.max(20, p.o[i + 1] - p.o[i]), next = (by.get(p.s[i + 1] + "|" + p.line) || []).filter((r) => r[1] === dir);
+        if (next.some((r) => Math.abs(r[0] - (e + T2)) < 75)) v += 1;
+        if (next.some((r) => Math.abs(r[0] - (e - T2)) < 75)) v -= 1;
+      }
+      score.set(dir, v);
+    }
+    let best = null, bv = 0;
+    for (const [dir, v] of score) if (v > bv) { bv = v; best = dir; }
+    return best;
+  }
   async function refreshLive() {
     if (!liveFor || liveBusy || performance.now() - liveAt < 30000 || document.hidden || performance.now() - lastInput > 180000 || map.getZoom() < 15) return;
     liveBusy = true; liveAt = performance.now();
     try {
-      const c = map.getCenter(), near = live.slice().sort((a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat)).slice(0, 40);
-      const want = near.map((q) => { const p = P[q.pi], n = Math.min(p.s.length - 1, q.k + 1); return { q, stop: p.s[n], at: q.t0 + p.o[n] }; });
-      const rows = await liveFor([...new Set(want.map((w) => w.stop))]);
-      if (!rows?.length) return;
-      const midnight = Date.now() / 1000 - clock().sec;
-      const byStop = new Map();
-      for (const [stop, line, planned, real] of rows) (byStop.get(stop) || byStop.set(stop, []).get(stop)).push([line, planned, real]);
-      for (const w of want) {
-        const line = P[w.q.pi].line, sched = midnight + w.at;
-        let best = null, bd = 100;
-        for (const [l, planned, real] of byStop.get(w.stop) || []) if (l === line && Math.abs(planned - sched) < bd) { bd = Math.abs(planned - sched); best = real - planned; }
-        if (best === null) continue;
-        // more than two minutes early is nearly always a departure matched to the wrong trip: no more than that, and a
-        // reading far off the last one counts only once the next reading says the same
-        const target = Math.max(-120, Math.min(MAX_LATE, best)), e = delays.get(w.q.key);
-        if (e && Math.abs(target - e.s) > 240 && !(e.odd !== undefined && Math.abs(target - e.odd) < 60)) { e.odd = target; continue; }
-        if (e) { e.s = target; e.at = Date.now(); e.odd = undefined; }
-        else delays.set(w.q.key, { s: target, cur: 0, t: performance.now(), at: Date.now() });
+      const bb = map.getBounds(), pad = 0.002, v = [bb.getWest() - pad, bb.getSouth() - pad, bb.getEast() + pad, bb.getNorth() + pad];
+      const c = map.getCenter();
+      // each line through the view with its stops inside it, and two more before (where its next vehicle comes from)
+      const segs = [];
+      for (let pi = 0; pi < P.length; pi++) {
+        const p = P[pi];
+        if (p.box[2] < v[0] || p.box[0] > v[2] || p.box[3] < v[1] || p.box[1] > v[3]) continue;
+        let first = -1, last = -1, d = Infinity;
+        p.s.forEach((st, i) => {
+          const [, x, y] = T.stops[st];
+          if (x < v[0] || x > v[2] || y < v[1] || y > v[3]) return;
+          if (first < 0) first = i;
+          last = i; d = Math.min(d, Math.hypot(x - c.lng, y - c.lat));
+        });
+        if (first < 0) continue;
+        const i0 = Math.max(0, first - 2), i1 = Math.min(p.s.length - 1, last + 1);
+        if (i1 > i0) segs.push({ pi, i0, i1, d });
       }
-      // what nobody confirmed for ten minutes goes back to the timetable
-      for (const [k, v] of delays) if (Date.now() - v.at > 600000) { v.s = 0; if (Math.abs(v.cur) < 1) delays.delete(k); }
+      // the nearest lines first, at most 50 stops
+      segs.sort((a, b) => a.d - b.d);
+      const stops = new Set(), use = [];
+      for (const sg of segs) {
+        const more = P[sg.pi].s.slice(sg.i0, sg.i1 + 1).filter((x) => !stops.has(x));
+        if (stops.size + more.length > 50) continue;
+        more.forEach((x) => stops.add(x)); use.push(sg);
+      }
+      const rows = use.length ? await liveFor([...stops]) : [];
+      if (!rows) return;
+      const by = new Map();
+      for (const [stop, line, , real, dir, towards] of rows) { const k = stop + "|" + line; (by.get(k) || by.set(k, []).get(k)).push([real, dir || "", towards || ""]); }
+      const nowS = Date.now() / 1000, seen = new Set(), fresh = new Map();
+      for (const sg of use) {
+        const p = P[sg.pi], dir = direction(p, sg, by);
+        if (dir === null) continue;
+        const group = p.line + "|" + dir;
+        const E = [];
+        let have = 0;
+        for (let i = sg.i0; i <= sg.i1; i++) {
+          const list = [...new Set((by.get(p.s[i] + "|" + p.line) || []).filter((r) => r[1] === dir).map((r) => r[0]))].sort((x, y) => x - y);
+          E.push(list); if (list.length) have++;
+        }
+        // too little real time on this stretch (a line without it, or a stop that lists nothing): the timetable stays
+        if (have < Math.max(2, (sg.i1 - sg.i0 + 1) * 0.6)) continue;
+        const items = [];
+        for (let i = sg.i0 + 1; i <= sg.i1; i++) {
+          const T2 = Math.max(20, p.o[i] - p.o[i - 1]), prev = E[i - 1 - sg.i0];
+          for (const e of E[i - sg.i0]) {
+            if (e - nowS > T2 + 90) break;                                           // still before the stop behind
+            if (prev.some((e2) => e2 <= e - 5 && e2 >= e - T2 - 150)) continue;      // it reaches the stop behind first
+            const k = p.line + "|" + p.s[i] + "|" + e;
+            if (seen.has(k)) continue;                                                // the same vehicle on a sister pattern
+            seen.add(k); items.push({ i, e });
+          }
+        }
+        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + 90000, items, group });
+      }
+      // the same vehicle from one reading to the next keeps its key and its place on screen, found by where it is on
+      // the map (a line's variants in one direction are one group: a vehicle may be counted on another variant next
+      // time). On the first reading of a group the timetable's vehicles are taken over the same way, and glide to
+      // their real places instead of popping
+      const pool = new Map();
+      const toPool = (g, x, y, key) => (pool.get(g) || pool.set(g, []).get(g)).push({ x, y, key });
+      for (const [pi, sg] of liveSeg) for (const it of sg.items) { const [x, y] = shapeAt(P[pi], it.cur); toPool(sg.group, x, y, it.key); }
+      const known = new Set(pool.keys());
+      for (const q of live) {
+        if (q.live) continue;
+        for (const sg of fresh.values()) if (!known.has(sg.group) && sg.group.startsWith(P[q.pi].line + "|")) { toPool(sg.group, q.x, q.y, q.key); break; }
+      }
+      for (const [pi, sg] of fresh) {
+        const cands = pool.get(sg.group) || [];
+        for (const it of sg.items) {
+          const at = liveAlong(P[pi], it, nowS), [x, y] = shapeAt(P[pi], at);
+          let best = null, bd = 150;
+          for (const c of cands) { if (c.taken) continue; const d = Math.hypot((c.x - x) * kx, (c.y - y) * ky); if (d < bd) { bd = d; best = c; } }
+          if (best) { best.taken = true; it.key = best.key; it.cur = alongNear(P[pi], best.x, best.y, at); } else { it.key = "L" + ++liveKey; it.cur = at; }
+          it.t = performance.now();
+        }
+      }
+      // stretches out of view now keep their vehicles until they run out
+      for (const [pi, sg] of liveSeg) if (!fresh.has(pi) && sg.until > Date.now()) fresh.set(pi, sg);
+      liveSeg = fresh;
     } catch {} finally { liveBusy = false; }
   }
 
@@ -462,8 +558,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
   function tap(q) {
     const p = P[q.pi];
-    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i] + (q.lag || 0), past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
-    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live, lag: q.lag });
+    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
+    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live });
   }
   // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
   // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
@@ -495,7 +591,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, under: q.under }));
+  if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, under: q.under }));
   map.triggerRepaint();
   return {
     hit,
