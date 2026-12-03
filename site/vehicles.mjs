@@ -354,14 +354,29 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
   function tap(q) {
     const p = P[q.pi];
-    const stops = p.s.map((s, i) => ({ name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
+    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y] });
   }
   // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
+  // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
+  // its body from front to back, with a finger's width around it
   function hit(point) {
-    if (!on || map.getZoom() < 13) return false;
-    let best = null, bd = 22;
-    for (const q of map.getZoom() < 15.5 ? shown : live) { const s = map.project([q.x, q.y]); const d = Math.hypot(s.x - point.x, s.y - point.y); if (d < bd) { bd = d; best = q; } }
+    const z = map.getZoom();
+    if (!on || z < 13) return false;
+    const reach = matchMedia("(pointer: coarse)").matches ? 26 : 16, lift = z >= MODELS_FROM ? 20 : 0;
+    let best = null, bd = reach;
+    for (const q of z < 15.5 ? shown : live) {
+      const p = P[q.pi], B = BODY[p.kind] || BODY.bus, f = map.project([q.x, q.y]);
+      // the badge
+      let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
+      // the body: the line from its front back along the track
+      if (z >= 15) {
+        const [bx, by] = shapeAt(p, q.along - B.parts * B.len), b = map.project([bx, by]);
+        const dx = b.x - f.x, dy = b.y - f.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((point.x - f.x) * dx + (point.y - f.y) * dy) / l2)) : 0;
+        d = Math.min(d, Math.hypot(f.x + dx * t - point.x, f.y + dy * t - point.y));
+      }
+      if (d < bd) { bd = d; best = q; }
+    }
     if (best) tap(best);
     return !!best;
   }
@@ -371,6 +386,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); map.triggerRepaint(); });
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
+  // for the browser tests (?test): where the vehicles in view are
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under }));
   map.triggerRepaint();
   return {
     hit,

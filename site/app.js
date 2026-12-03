@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203200841";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203200841";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203200841";
-const V = "20261203200841"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203203321";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203203321";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203203321";
+const V = "20261203203321"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "3273b7562761";
+const DV = "52ae0c8fa9e6";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -958,8 +958,9 @@ map.on("click", (e) => {
   const f = blipAt(e.point);
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
+  // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
+  if (vehicles?.hit(e.point)) return;
   if (f) openCard(f);
-  else if (vehicles?.hit(e.point)) return;          // a tram, bus or U-Bahn: its trip
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
   // a plain click is for looking around: a destination only while the route planner waits for one (otherwise by
@@ -1590,6 +1591,37 @@ async function maybeVehicles() {
 }
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
+// what the Wiener Linien say about the tapped vehicle: asked at the stop ahead, the departure of its line nearest to its
+// time there by the timetable. Shown as a line under the title: air-conditioned, low-floor, ramp, and how late it runs
+let rblList = null;
+async function vehicleLive(v, next) {
+  $("cardStatus").hidden = true;
+  if (!next || !inWien(next.pos)) return;
+  rblList ??= fetch(`/data/wien/rbl.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const ids = (await rblList)[next.id];
+  if (!ids?.length) return;
+  const list = await liveJson(`fahrzeug?rbl=${ids.join(",")}`, 20000);
+  if (!list || cardPlace?.name !== v.line) return;
+  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + next.sec * 1000;
+  let best = null, bd = 5 * 60000;
+  for (const d of list) {
+    if (d.line !== v.line || !d.planned) continue;
+    const diff = Math.abs(Date.parse(d.planned) - at);
+    if (diff < bd) { bd = diff; best = d; }
+  }
+  if (!best) return;
+  const late = best.real ? Math.round((Date.parse(best.real) - Date.parse(best.planned)) / 60000) : null;
+  const bits = [];
+  if (late !== null) bits.push(late >= 2 ? tr("{n} min später", { n: late }) : late <= -2 ? tr("{n} min früher", { n: -late }) : tr("pünktlich"));
+  if (best.cooling) bits.push(tr("klimatisiert"));
+  if (best.lowFloor) bits.push(tr("Niederflur"));
+  if (best.ramp) bits.push(tr("Rampe"));
+  if (best.jam) bits.push(tr("im Stau"));
+  if (!bits.length) return;
+  const st = $("cardStatus");
+  st.hidden = false; st.dataset.open = String(late === null || late < 2);
+  st.textContent = bits.join(" · ");
+}
 // a tapped vehicle: its line and direction, the stops still ahead with their times by the timetable, its course on the map
 function showVehicle(v) {
   closeCard();
@@ -1612,6 +1644,7 @@ function showVehicle(v) {
   $("cardDeps").hidden = false;
   card.hidden = false;
   document.body.classList.add("card-open");
+  vehicleLive(v, ahead[0]);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
   if (src) src.setData(data);

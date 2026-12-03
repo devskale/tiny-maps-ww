@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path];
@@ -75,6 +75,7 @@ export default {
     if (url.pathname === "/api/stoerungen") return disruptions(ctx);
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
+    if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
@@ -481,6 +482,25 @@ function roadworks(ctx) {
       const coords = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : g.type === "MultiLineString" ? g.coordinates.flat() : [];
       if (!coords.length) continue;
       out.push({ at: coords.map(r5), what: p.BEHINDERUNGSART || "", where: p.BEZEICHNUNG || "", text: (p.PRESSETEXT || "").replace(/^([A-ZÄÖÜ][a-zäöüß]{1,5})(?=[A-ZÄÖÜ][a-zäöüß])/, "$1 "), until: (p.OBJEKT_ENDE || "").slice(0, 10) });
+    }
+    return out;
+  }, ctx);
+}
+
+// The vehicles coming to one stop (Wiener Linien real-time monitor, CC BY 4.0): per departure the line, its direction,
+// planned and real time, and what the operator says about the vehicle: air-conditioned, low-floor, a ramp. The map asks
+// this for the stop ahead of the vehicle you tap. Twenty seconds in the cache.
+async function vehicleAt(url, ctx) {
+  const ids = (url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).slice(0, 8);
+  if (!ids.length) return new Response("bad stop", { status: 400 });
+  return cachedJson("fahrzeug/" + ids.join(","), 20, async () => {
+    const q = ids.map((id) => "stopId=" + id).join("&");
+    const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + q);
+    const out = [];
+    for (const m of d.data?.monitors || []) for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
+      const v = dep.vehicle || {}, t = dep.departureTime || {};
+      out.push({ line: v.name || l.name, towards: v.towards || l.towards || "", planned: t.timePlanned || "", real: t.timeReal || "",
+                 cooling: !!v.cooling, lowFloor: !!(v.barrierFree ?? l.barrierFree), ramp: !!v.foldingRamp, jam: !!(v.trafficjam ?? l.trafficjam) });
     }
     return out;
   }, ctx);
