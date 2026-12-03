@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203030851";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203030851";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203030851";
-const V = "20261203030851"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203031449";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203031449";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203031449";
+const V = "20261203031449"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "842fa310b468";
@@ -25,6 +25,8 @@ if (LANG !== "de") {
 }
 translatePage();
 document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
+// the page itself never scrolls: if focus or a script moves it anyway, it goes straight back
+{ const app = document.getElementById("app"); app.addEventListener("scroll", () => { app.scrollTop = 0; app.scrollLeft = 0; }); }
 // right-to-left languages: each text runs from the right, the map's panels keep their places
 if (RTL) document.body.dir = "auto";
 { // the language list: every language under its own name; the choice lives in the address, nothing is stored
@@ -45,7 +47,9 @@ if (RTL) document.body.dir = "auto";
       box.append(l);
     }
     a.after(box); a.setAttribute("aria-expanded", "true");
-    box.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" });
+    // only the list scrolls to the current language (scrollIntoView would also shift the whole page, which never scrolls)
+    const cur = box.querySelector('[aria-current="true"]');
+    if (cur) box.scrollTop = cur.offsetTop - box.clientHeight / 2 + cur.offsetHeight / 2;
   });
   addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   addEventListener("pointerdown", (e) => { if (box && !box.contains(e.target) && e.target !== a) close(); });
@@ -121,7 +125,7 @@ const GLYPH = {
   vegan: "#9BE67A", vegetarisch: "#9BE67A", koscher: "#8FB8FF", halal: "#7FE0B0", bibliothek: "#FFFFFF", kirche: "#FFFFFF",
   buch: "#FFFFFF", hotel: "#8FB8FF", trinkbrunnen: "#7EDCFF", wc: "#FFFFFF", bankomat: "#9BE67A", post: "#FFCC3D",
   laden: "#9BE67A", uni: "#FFFFFF", spielplatz: "#FFCC3D", hundezone: "#F6D9A8", fastfood: "#FFB45E",
-  werkstatt: "#FF86B0", waschanlage: "#7EDCFF", flughafen: "#BFE3FF",
+  werkstatt: "#FF86B0", waschanlage: "#7EDCFF",
 };
 // diet kinds repeat places that already have a blip, so they only show when picked in the legend
 const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
@@ -152,7 +156,7 @@ function busy() {
 function iconSvg(cat) {
   const icon = CAT_ICON[cat.key];
   let body;
-  // stations wear a badge (U-Bahn, S-Bahn, long-distance train), the rest an outlined pictogram
+  // stations and airports wear a badge, the rest an outlined pictogram
   if (BADGES[icon]) body = BADGES[icon];
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
@@ -3073,7 +3077,8 @@ if (WORLD) {
     const cv = map.getCanvas();
     for (const k of order) {
       // the far side of the earth is never shown: the globe would project it through itself
-      let show = z >= k.c.z && z < 11 && (!ISLAND.size || (!COMPARE.on && ISLAND.has(k.c.c))) && facing(k.c.at, c);
+      // in Austria the name gives way when our blips come in (as on maps.nenaj.at), elsewhere when the tiles' do
+      let show = z >= k.c.z && z < (k.c.c === "AUT" ? LEVELS[0] : 11) && (!ISLAND.size || (!COMPARE.on && ISLAND.has(k.c.c))) && facing(k.c.at, c);
       const q0 = show ? map.project(k.c.at) : null;
       if (show && (q0.x < -60 || q0.y < -60 || q0.x > cv.clientWidth + 60 || q0.y > cv.clientHeight + 60)) show = false;
       // what cannot show leaves the map, so MapLibre does not move it on every frame; it comes back when it can

@@ -65,7 +65,7 @@ CATS = [
     ("fernbahnhof", "Fernbahnhöfe", "F", 0),
     ("bahnhof", "S-Bahn, Bahnhöfe", "S", 0),
     ("tram", "Straßenbahn", "tram-front", 0),
-    ("flughafen", "Flughäfen", "plane", 0),
+    ("flughafen", "Flughäfen", "A", 0),
     ("restaurant", "Restaurants", "utensils", 1),
     ("wirtshaus", "Wirtshäuser", "soup", 1),
     ("kaffeehaus", "Kaffeehäuser", "coffee", 1),
@@ -452,8 +452,8 @@ WURST = ('<path d="M5.5 17.5c-1.6-1.6-1.4-4 .4-5.8l5.8-5.8c1.8-1.8 4.2-2 5.8-.4s
 
 
 INK = "#0A121E"
-# Station badges, drawn whole on the 32 grid (no outlined pictogram): U-Bahn blue square, S-Bahn blue disc,
-# Fernbahnhof red square with a train. One place for the map (app.js) and the list pages' sprite (sprite.mjs).
+# Badges, drawn whole on the 32 grid (no outlined pictogram): U-Bahn blue square, S-Bahn blue disc,
+# Fernbahnhof red square with a train, airport violet square with a plane. One place for the map (app.js) and the list pages' sprite (sprite.mjs).
 BADGES = {
     "U": f'<rect x="4" y="4" width="24" height="24" rx="5" fill="#1D4E9E" stroke="{INK}" stroke-width="2.6"/>'
          '<path d="M11.8 9.5v7.8a4.2 4.2 0 0 0 8.4 0V9.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
@@ -471,6 +471,8 @@ def icons():
     badges = dict(BADGES)
     badges["F"] = (f'<rect x="4" y="4" width="24" height="24" rx="5" fill="#D6202F" stroke="{INK}" stroke-width="2.6"/>'
                    f'<g transform="translate(7.6 7.6) scale(.7)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{lucide("train-front")}</g>')
+    badges["A"] = (f'<rect x="4" y="4" width="24" height="24" rx="5" fill="#4B3FB8" stroke="{INK}" stroke-width="2.6"/>'
+                   f'<g transform="translate(7.6 7.6) scale(.7)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{lucide("plane")}</g>')
     out = {}
     for _, _, icon, _ in CATS:
         if icon in badges:
