@@ -38,13 +38,13 @@ SCHEMA = {"restaurant": "Restaurant", "wirtshaus": "Restaurant", "kaffeehaus": "
           "post": "PostOffice", "citybike": "Place", "laden": "Place", "tanke": "GasStation", "spital": "Hospital", "polizei": "PoliceStation",
           "uni": "CollegeOrUniversity", "bad": "PublicSwimmingPool", "spielplatz": "Playground", "hundezone": "Park", "fitness": "HealthClub",
           "stadion": "StadiumOrArena", "werkstatt": "AutoRepair", "waschanlage": "AutoWash", "sehenswert": "TouristAttraction", "aussicht": "TouristAttraction", "ubahn": "SubwayStation",
-          "bahnhof": "TrainStation", "tram": "BusOrTramStop"}
+          "bahnhof": "TrainStation", "fernbahnhof": "TrainStation", "tram": "BusOrTramStop", "flughafen": "Airport"}
 # how a page names a kind: "Vegane Lokale in Linz", "Vegan restaurants in Linz"
 TITLE = {
     "de": {"vegan": "Vegane Lokale", "vegetarisch": "Vegetarische Lokale", "koscher": "Koschere Lokale", "halal": "Halal-Lokale",
-           "sehenswert": "Sehenswürdigkeiten", "ubahn": "U-Bahn-Stationen", "bahnhof": "S-Bahn-Stationen und Bahnhöfe", "tram": "Straßenbahn-Haltestellen",
+           "sehenswert": "Sehenswürdigkeiten", "ubahn": "U-Bahn-Stationen", "bahnhof": "S-Bahn-Stationen und Bahnhöfe", "fernbahnhof": "Fernbahnhöfe", "tram": "Straßenbahn-Haltestellen", "flughafen": "Flughäfen",
            "wc": "Öffentliche WCs", "laden": "E-Ladestationen", "citybike": "Leihräder", "fastfood": "Fast Food", "bad": "Bäder und Badeplätze"},
-    "en": {"sehenswert": "Sights", "aussicht": "Viewpoints", "ubahn": "U-Bahn stations", "bahnhof": "S-Bahn and train stations", "tram": "Tram stops",
+    "en": {"sehenswert": "Sights", "aussicht": "Viewpoints", "ubahn": "U-Bahn stations", "bahnhof": "S-Bahn and train stations", "fernbahnhof": "Long-distance train stations", "tram": "Tram stops", "flughafen": "Airports",
            "restaurant": "Restaurants", "wirtshaus": "Taverns (Wirtshaus)", "kaffeehaus": "Coffee houses", "heuriger": "Wine taverns (Heuriger)",
            "wuerstel": "Sausage stands", "kebab": "Kebab", "pizza": "Pizza", "fastfood": "Fast food", "eis": "Ice cream", "baeckerei": "Bakeries",
            "vegan": "Vegan restaurants", "vegetarisch": "Vegetarian restaurants", "koscher": "Kosher restaurants", "halal": "Halal restaurants",

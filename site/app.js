@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203025532";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203025532";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203025532";
-const V = "20261203025532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203030532";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203030532";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203030532";
+const V = "20261203030532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "79a910344293";
+const DV = "842fa310b468";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -121,7 +121,7 @@ const GLYPH = {
   vegan: "#9BE67A", vegetarisch: "#9BE67A", koscher: "#8FB8FF", halal: "#7FE0B0", bibliothek: "#FFFFFF", kirche: "#FFFFFF",
   buch: "#FFFFFF", hotel: "#8FB8FF", trinkbrunnen: "#7EDCFF", wc: "#FFFFFF", bankomat: "#9BE67A", post: "#FFCC3D",
   laden: "#9BE67A", uni: "#FFFFFF", spielplatz: "#FFCC3D", hundezone: "#F6D9A8", fastfood: "#FFB45E",
-  werkstatt: "#FF86B0", waschanlage: "#7EDCFF",
+  werkstatt: "#FF86B0", waschanlage: "#7EDCFF", flughafen: "#BFE3FF",
 };
 // diet kinds repeat places that already have a blip, so they only show when picked in the legend
 const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
@@ -152,13 +152,9 @@ function busy() {
 function iconSvg(cat) {
   const icon = CAT_ICON[cat.key];
   let body;
-  if (icon === "U") {
-    body = `<rect x="4" y="4" width="24" height="24" rx="5" fill="#1D4E9E" stroke="${C.ink}" stroke-width="2.6"/>` +
-      `<path d="M11.8 9.5v7.8a4.2 4.2 0 0 0 8.4 0V9.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
-  } else if (icon === "S") {
-    body = `<circle cx="16" cy="16" r="12.5" fill="#2F6DB5" stroke="${C.ink}" stroke-width="2.6"/>` +
-      `<path d="M20 11.4c-.8-1.2-2.2-1.9-3.9-1.9-2.4 0-4 1.3-4 3.1 0 4.2 8.2 2.4 8.2 6.7 0 1.9-1.7 3.3-4.2 3.3-1.9 0-3.4-.7-4.2-2.1" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/>`;
-  } else {
+  // stations wear a badge (U-Bahn, S-Bahn, long-distance train), the rest an outlined pictogram
+  if (BADGES[icon]) body = BADGES[icon];
+  else {
     const col = GLYPH[cat.key] || "#FFFFFF";
     const g = (stroke, width, extra = "") => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${ICONS[icon]}</g>`;
     body = icon === "star"
@@ -353,12 +349,14 @@ if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() 
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
 
 /* ---------- blips ---------- */
+// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, then legend order
+const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]];
 let CATS = [], GROUPS = [], poiFC = null;
 const IMAGES = new Map();
 // The zoom at which a kind comes into view while many kinds are on: rare ones from far away, everyday shops close up.
 const FROM = {
   sehenswert: 0,
-  ubahn: 12.4, bahnhof: 12.4, heuriger: 12.4, wuerstel: 12.4, museum: 12.4, theater: 12.4, markt: 12.4, bad: 12.4, stadion: 12.4, kino: 12.4, aussicht: 12.4, spital: 12.4,
+  fernbahnhof: 0, flughafen: 0, ubahn: 12.4, bahnhof: 12.4, heuriger: 12.4, wuerstel: 12.4, museum: 12.4, theater: 12.4, markt: 12.4, bad: 12.4, stadion: 12.4, kino: 12.4, aussicht: 12.4, spital: 12.4,
   koscher: 12.4, halal: 12.4, uni: 12.4, apotheke: 15, werkstatt: 15,
   kaffeehaus: 15, bar: 15, club: 15, eis: 15, trafik: 15, polizei: 15, tanke: 15, wirtshaus: 15, kebab: 15, pizza: 15,
   vegan: 15, hotel: 15, bibliothek: 15, kirche: 15, buch: 15, post: 15, restaurant: 15, tram: 15, fastfood: 15,
@@ -367,7 +365,7 @@ const FROM = {
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
 // the world adds one more: the map tiles' own points, for everywhere outside Austria
-const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w"] : []);
+const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
 const NONE = ["==", ["get", "i"], -2];
 let shown = null; // null: all kinds; else a Set of kind keys
@@ -451,6 +449,11 @@ if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc
   applyFilters();
 }).catch(() => {});
 function poiFilter(i) {
+  // airports of the world from the tiles (those in Austria come with our own data): the ones with an IATA code
+  if (POI_LAYERS[i] === "flughafen-w") {
+    if (!AT_AREA || (shown && !shown.has("flughafen"))) return NONE;
+    return ["all", ["has", "iata"], ["match", ["get", "class"], ["international", "public", "regional"], true, false], ["!", ["within", AT_AREA]]];
+  }
   if (POI_LAYERS[i] === "pois-w") {
     if (!AT_AREA) return NONE;
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
@@ -529,6 +532,10 @@ map.on("load", async () => {
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
   if (WORLD) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
+    map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: 5, filter: NONE,
+      layout: { "icon-image": "cat-flughafen", "icon-size": ["interpolate", ["linear"], ["zoom"], 5, .5, 12, .72], "icon-allow-overlap": false,
+                "text-field": ["get", "iata"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.25], "text-anchor": "top", "text-optional": true },
+      paint: { "text-color": "#F5F8FC", "text-halo-color": C.ink, "text-halo-width": 1.4 } });
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
                 "symbol-sort-key": ["coalesce", ["get", "rank"], 99], "icon-padding": 2, "icon-allow-overlap": false } });
@@ -537,7 +544,7 @@ map.on("load", async () => {
     map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
       layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
                 // stations win when blips collide: U-Bahn, S-Bahn and tram first, then the rest in legend order
-                "symbol-sort-key": ["match", ["get", "k"], "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]],
+                "symbol-sort-key": SORT_KEY,
                 "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, 1, 18, 5], "icon-allow-overlap": false } });
   }
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
@@ -650,8 +657,8 @@ $("legendToggle").addEventListener("click", () => {
 function blipAt(point) {
   if (!map.getLayer("pois-0")) return null;
   const f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
-  if (f && f.layer.id === "pois-w") {
-    const key = map.getLayer(f.layer.id) && worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
+  if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
+    const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
     return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
   }
@@ -1300,7 +1307,7 @@ function setupRadarBlips() {
     radar.addSource("pois", { type: "geojson", data: poiFC });
     for (let i = LEVELS.length - 1; i >= 0; i--) {
       radar.addLayer({ id: "pois-" + i, type: "symbol", source: "pois", minzoom: LEVELS[i], filter: poiFilter(i),
-        layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": .5, "symbol-sort-key": ["match", ["get", "k"], "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]], "icon-padding": 0 } });
+        layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": .5, "symbol-sort-key": SORT_KEY, "icon-padding": 0 } });
     }
   };
   if (radar.isStyleLoaded()) go(); else radar.once("load", go);
@@ -1328,7 +1335,7 @@ const kindOf = (k) => (/S-Bahn/.test(k) ? "S-Bahn" : /U-Bahn/.test(k) ? "U-Bahn"
 async function showDepartures(diva, place, tapped) {
   const box = $("cardDeps");
   // the kind you tapped comes first: trains at an S-Bahn symbol, the U-Bahn at a U symbol
-  const first = tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : [];
+  const first = tapped === "fernbahnhof" ? ["Zug", "S-Bahn"] : tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : [];
   const rank = (k) => (first.includes(k) ? -10 + first.indexOf(k) : ({ "S-Bahn": 0, "Zug": 1, "U-Bahn": 2, "Straßenbahn": 3, "Bus": 4 }[k] ?? 5));
   const load = async () => {
     try {

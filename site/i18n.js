@@ -84,7 +84,7 @@ const EN = {
   "Gerade ist sehr viel los. Bitte gleich nochmal probieren.": "It is very busy right now. Please try again in a moment.",
 };
 // category names by key, and the Bundesländer
-const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", bahnhof: "S-Bahn, stations", tram: "Trams", restaurant: "Restaurants",
+const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", fernbahnhof: "Long-distance stations", bahnhof: "S-Bahn, stations", tram: "Trams", flughafen: "Airports", restaurant: "Restaurants",
   wirtshaus: "Taverns", kaffeehaus: "Coffee houses", heuriger: "Wine taverns", wuerstel: "Sausage stands", kebab: "Kebab", pizza: "Pizza",
   fastfood: "Fast food", eis: "Ice cream", baeckerei: "Bakeries", vegan: "Vegan", vegetarisch: "Vegetarian", koscher: "Kosher", halal: "Halal",
   bar: "Bars and pubs", club: "Clubs", theater: "Theatre and opera", kino: "Cinemas", museum: "Museums", bibliothek: "Libraries", kirche: "Places of worship",

@@ -20,13 +20,12 @@
    ]
   ],
   "count": 20674,
-  "districtNr": true,
-  "transit": false,
   "kinds": {
    "sehenswert": 73,
    "aussicht": 100,
    "ubahn": 99,
-   "bahnhof": 55,
+   "fernbahnhof": 4,
+   "bahnhof": 51,
    "tram": 426,
    "restaurant": 2047,
    "wirtshaus": 527,
@@ -75,7 +74,9 @@
    "hundezone": 202,
    "fitness": 270,
    "stadion": 10
-  }
+  },
+  "districtNr": true,
+  "transit": false
  },
  "linz": {
   "slug": "linz",
@@ -98,12 +99,11 @@
    ]
   ],
   "count": 3043,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 23,
    "aussicht": 26,
-   "bahnhof": 6,
+   "fernbahnhof": 1,
+   "bahnhof": 5,
    "tram": 63,
    "restaurant": 215,
    "wirtshaus": 87,
@@ -150,7 +150,9 @@
    "hundezone": 5,
    "fitness": 17,
    "stadion": 3
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "graz": {
   "slug": "graz",
@@ -173,12 +175,11 @@
    ]
   ],
   "count": 3899,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 41,
    "aussicht": 50,
-   "bahnhof": 13,
+   "fernbahnhof": 1,
+   "bahnhof": 12,
    "tram": 109,
    "restaurant": 282,
    "wirtshaus": 112,
@@ -227,7 +228,9 @@
    "hundezone": 25,
    "fitness": 42,
    "stadion": 4
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "oesterreich": {
   "slug": "oesterreich",
@@ -272,12 +275,11 @@
    ]
   ],
   "count": 2413,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 77,
    "aussicht": 76,
-   "bahnhof": 21,
+   "fernbahnhof": 1,
+   "bahnhof": 20,
    "restaurant": 239,
    "wirtshaus": 68,
    "kaffeehaus": 141,
@@ -324,7 +326,9 @@
    "hundezone": 11,
    "fitness": 26,
    "stadion": 3
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "innsbruck": {
   "slug": "innsbruck",
@@ -347,12 +351,11 @@
    ]
   ],
   "count": 2291,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 36,
    "aussicht": 52,
-   "bahnhof": 13,
+   "fernbahnhof": 1,
+   "bahnhof": 12,
    "tram": 59,
    "restaurant": 178,
    "wirtshaus": 50,
@@ -400,7 +403,9 @@
    "hundezone": 7,
    "fitness": 23,
    "stadion": 2
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "klagenfurt": {
   "slug": "klagenfurt",
@@ -423,12 +428,11 @@
    ]
   ],
   "count": 1687,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 138,
    "aussicht": 14,
-   "bahnhof": 7,
+   "fernbahnhof": 1,
+   "bahnhof": 6,
    "tram": 4,
    "restaurant": 143,
    "wirtshaus": 37,
@@ -474,7 +478,9 @@
    "hundezone": 7,
    "fitness": 18,
    "stadion": 2
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "stpoelten": {
   "slug": "stpoelten",
@@ -497,12 +503,11 @@
    ]
   ],
   "count": 830,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 2,
    "aussicht": 9,
-   "bahnhof": 11,
+   "fernbahnhof": 1,
+   "bahnhof": 10,
    "restaurant": 61,
    "wirtshaus": 20,
    "kaffeehaus": 21,
@@ -546,7 +551,9 @@
    "hundezone": 4,
    "fitness": 14,
    "stadion": 1
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "bregenz": {
   "slug": "bregenz",
@@ -569,12 +576,11 @@
    ]
   ],
   "count": 446,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 6,
    "aussicht": 13,
-   "bahnhof": 3,
+   "fernbahnhof": 1,
+   "bahnhof": 2,
    "restaurant": 35,
    "wirtshaus": 14,
    "kaffeehaus": 23,
@@ -617,7 +623,9 @@
    "spielplatz": 29,
    "fitness": 4,
    "stadion": 1
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "eisenstadt": {
   "slug": "eisenstadt",
@@ -640,8 +648,6 @@
    ]
   ],
   "count": 299,
-  "districtNr": false,
-  "transit": false,
   "kinds": {
    "sehenswert": 8,
    "aussicht": 1,
@@ -686,7 +692,9 @@
    "spielplatz": 25,
    "hundezone": 1,
    "fitness": 3
-  }
+  },
+  "districtNr": false,
+  "transit": false
  },
  "welt": {
   "slug": "welt",

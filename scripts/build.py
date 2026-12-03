@@ -62,8 +62,10 @@ CATS = [
     ("sehenswert", "Sehenswürdigkeiten", "star", 0),
     ("aussicht", "Aussichtspunkte", "binoculars", 0),
     ("ubahn", "U-Bahn", "U", 0),
+    ("fernbahnhof", "Fernbahnhöfe", "F", 0),
     ("bahnhof", "S-Bahn, Bahnhöfe", "S", 0),
     ("tram", "Straßenbahn", "tram-front", 0),
+    ("flughafen", "Flughäfen", "plane", 0),
     ("restaurant", "Restaurants", "utensils", 1),
     ("wirtshaus", "Wirtshäuser", "soup", 1),
     ("kaffeehaus", "Kaffeehäuser", "coffee", 1),
@@ -117,9 +119,15 @@ DIETS = {"vegan": "vegan", "vegetarian": "vegetarisch", "kosher": "koscher", "ha
 WIRTS = re.compile(r"beisl|wirtshaus|gasthaus|gastwirtschaft|heuriger", re.I)
 
 
+# kinds that are stops: one blip per station (not per platform), with the lines that call there
+STATIONS = ("ubahn", "fernbahnhof", "bahnhof", "tram")
+
+
 def category(t):
     cuisine = t.get("cuisine", "")
     amen = t.get("amenity", "")
+    if t.get("aeroway") == "aerodrome":
+        return "flughafen" if t.get("iata") else None
     if t.get("station") == "miniature":
         return None
     if t.get("railway") == "tram_stop":
@@ -227,6 +235,31 @@ def diva_for(name, lon, lat, stops):
     return best or ""
 
 
+# Stops of long-distance, high-speed and night trains (scripts/fetch_rail_air.py): a station there is a Fernbahnhof
+def _long_stops():
+    path = os.path.join(ROOT, "data", "fernverkehr.osm.json")
+    if not os.path.exists(path):
+        return []
+    return [(e["lon"], e["lat"], norm(e.get("tags", {}).get("name", ""))) for e in json.load(open(path))["elements"] if "lon" in e]
+
+
+LONG_STOPS = _long_stops()
+LOCAL_PART = re.compile(r"\(S-Bahn\)|Autoreisezug|\w+bahn$|Quartier", re.I)
+
+
+def rail_kind(c, name, lon, lat):
+    """A station where long-distance trains stop (within about 250 m, or the same name within 5 km) is a Fernbahnhof."""
+    # (not the narrow-gauge lines, S-Bahn halls or car-train ramps that share a long-distance station's square)
+    if c != "bahnhof" or not LONG_STOPS or LOCAL_PART.search(name):
+        return c
+    n = norm(name)
+    for x, y, sn in LONG_STOPS:
+        dx, dy = abs(x - lon), abs(y - lat)
+        if (dx < 0.0034 and dy < 0.0023) or (n and sn == n and dx < 0.07 and dy < 0.045):
+            return "fernbahnhof"
+    return c
+
+
 def pois():
     elements = json.load(open(os.path.join(DATA, "pois.osm.json")))["elements"]
     extra = os.path.join(DATA, "extra.osm.json")  # kinds added later (scripts/fetch_extra.py)
@@ -242,11 +275,11 @@ def pois():
         if lon is None:
             continue
         name = (t.get("name") or t.get("brand") or "").strip()
-        cats = [category(t)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]
+        cats = [rail_kind(category(t), name, lon, lat)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]
         for c in cats:
             if not c:
                 continue
-            if c in ("ubahn", "bahnhof", "tram"):
+            if c in STATIONS:
                 if not name:
                     continue
                 name = re.sub(r"^(U-Bahn-Station|U-Bahnstation)\s+", "", name)
@@ -258,13 +291,13 @@ def pois():
             seen.add(key)
             d = -1
             info = details(t)
-            if c in ("ubahn", "tram", "bahnhof"):
+            if c in STATIONS:
                 near = sorted({ref for ref, ps in lines
                                if any(abs(x - lon) < 0.0012 and abs(y - lat) < 0.0008 for x, y in ps)})
                 diva = diva_for(name, lon, lat, stops) if stops else ""
                 info = (info or ["", "", "", "", "", ""]) + [" ".join(near), diva]
             if info:
-                oid = (e["type"], e["id"], c in ("ubahn", "tram", "bahnhof"))
+                oid = (e["type"], e["id"], c in STATIONS)
                 if oid not in det_idx:
                     det_idx[oid] = len(det)
                     det.append(info)
@@ -418,22 +451,37 @@ WURST = ('<path d="M5.5 17.5c-1.6-1.6-1.4-4 .4-5.8l5.8-5.8c1.8-1.8 4.2-2 5.8-.4s
          'c-1.8 1.8-4.2 2-5.8.4z"/><path d="M8.5 14.5c1-.2 1.2-1.2 2.2-1.4s1.2-1.2 2.2-1.4 1.2-1.2 2.2-1.4"/>')
 
 
+INK = "#0A121E"
+# Station badges, drawn whole on the 32 grid (no outlined pictogram): U-Bahn blue square, S-Bahn blue disc,
+# Fernbahnhof red square with a train. One place for the map (app.js) and the list pages' sprite (sprite.mjs).
+BADGES = {
+    "U": f'<rect x="4" y="4" width="24" height="24" rx="5" fill="#1D4E9E" stroke="{INK}" stroke-width="2.6"/>'
+         '<path d="M11.8 9.5v7.8a4.2 4.2 0 0 0 8.4 0V9.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+    "S": f'<circle cx="16" cy="16" r="12.5" fill="#2F6DB5" stroke="{INK}" stroke-width="2.6"/>'
+         '<path d="M20 11.4c-.8-1.2-2.2-1.9-3.9-1.9-2.4 0-4 1.3-4 3.1 0 4.2 8.2 2.4 8.2 6.7 0 1.9-1.7 3.3-4.2 3.3-1.9 0-3.4-.7-4.2-2.1" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/>',
+}
+
+
+def lucide(icon):
+    svg = open(os.path.join(LUCIDE, "icons", icon + ".svg")).read()
+    return re.sub(r"\s+", " ", svg[svg.index(">", svg.index("<svg")) + 1: svg.rindex("</svg>")]).strip()
+
+
 def icons():
+    badges = dict(BADGES)
+    badges["F"] = (f'<rect x="4" y="4" width="24" height="24" rx="5" fill="#D6202F" stroke="{INK}" stroke-width="2.6"/>'
+                   f'<g transform="translate(7.6 7.6) scale(.7)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{lucide("train-front")}</g>')
     out = {}
     for _, _, icon, _ in CATS:
-        if icon in ("U", "S"):
+        if icon in badges:
             continue
-        if icon == "wurst":
-            out[icon] = WURST
-            continue
-        svg = open(os.path.join(LUCIDE, "icons", icon + ".svg")).read()
-        body = svg[svg.index(">", svg.index("<svg")) + 1: svg.rindex("</svg>")]
-        out[icon] = re.sub(r"\s+", " ", body).strip()
-    js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except wurst which is drawn for this map.\n"
+        out[icon] = WURST if icon == "wurst" else lucide(icon)
+    js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except wurst which is drawn for this map. Written by scripts/build.py.\n"
           "export const ICONS = " + json.dumps(out, indent=1) + ";\n"
+          "export const BADGES = " + json.dumps(badges, indent=1) + ";\n"
           "export const CAT_ICON = " + json.dumps({k: i for k, _, i, _ in CATS}) + ";\n")
     open(os.path.join(ROOT, "site", "icons.js"), "w").write(js)
-    print("icons", len(out))
+    print("icons", len(out), "badges", len(badges))
 
 
 ROAD_CLASSES = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
@@ -508,7 +556,7 @@ def roads():
 
 # ---------- all of Austria: places cut into cells the map loads as you look around ----------
 CELL = 0.1  # degrees; about 7.5 x 11 km
-TOP = {"sehenswert", "ubahn", "bahnhof"}  # always loaded: the overview
+TOP = {"sehenswert", "ubahn", "fernbahnhof", "bahnhof", "flughafen"}  # always loaded: the overview
 
 
 def austria():
@@ -545,10 +593,10 @@ def austria():
             if lon is None:
                 continue
             name = (t.get("name") or t.get("brand") or "").strip()
-            for c in [category(t)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]:
+            for c in [rail_kind(category(t), name, lon, lat)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]:
                 if not c:
                     continue
-                if c in ("ubahn", "bahnhof", "tram"):
+                if c in STATIONS:
                     if not name:
                         continue
                     name = re.sub(r"^(U-Bahn-Station|U-Bahnstation)\s+", "", name)
@@ -559,7 +607,7 @@ def austria():
                     continue
                 seen.add(key)
                 info = details(t)
-                if c in ("ubahn", "tram", "bahnhof"):
+                if c in STATIONS:
                     near = sorted({ref for ref, ps in lines if any(abs(x - lon) < 0.0012 and abs(y - lat) < 0.0008 for x, y in ps)})
                     inw = wien_box[0] < lon < wien_box[2] and wien_box[1] < lat < wien_box[3]
                     diva = diva_for(name, lon, lat, stops) if (stops and inw) else ""
