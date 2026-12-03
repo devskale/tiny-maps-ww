@@ -260,6 +260,39 @@ function decode6(str) {
   }
   return out;
 }
+// The speed limits along a car route, for the sign while navigating: Valhalla matches the route's line to its
+// streets and gives each street piece its maxspeed from OpenStreetMap. Kept as [metres from the start, km/h] where the
+// limit changes, 0 where none is recorded; null when Valhalla does not answer (then no sign is shown)
+function encode6(line) {
+  let out = "", plat = 0, plon = 0;
+  const put = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 0x20) { out += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  for (const [lon, lat] of line) { const a = Math.round(lat * 1e6), o = Math.round(lon * 1e6); put(a - plat); put(o - plon); plat = a; plon = o; }
+  return out;
+}
+async function speedLimits(line, metres) {
+  if (line.length < 2 || line.length > 8000) return null;
+  await slot(VALHALLA_SLOT, 1000);
+  const body = { encoded_polyline: encode6(line), costing: "auto", shape_match: "map_snap",
+    filters: { attributes: ["edge.speed_limit", "edge.length"], action: "include" } };
+  const up = await fetch("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: JSON.stringify(body),
+    headers: { ...UA_ROUTE, "Content-Type": "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return null;
+  const edges = (await up.json()).edges || [];
+  const total = edges.reduce((n, e) => n + (e.length || 0) * 1000, 0);
+  if (!total) return null;
+  // the matched length differs a little from the route's: scale to it, so the places line up
+  const k = metres / total, out = [];
+  let at = 0;
+  for (const e of edges) {
+    const v = Number.isFinite(e.speed_limit) && e.speed_limit > 0 && e.speed_limit <= 150 ? e.speed_limit : 0;
+    if (!out.length || out[out.length - 1][1] !== v) out.push([Math.round(at * k), v]);
+    at += (e.length || 0) * 1000;
+  }
+  // a short piece with no limit recorded (a bridge, a slip road) keeps the one before, so the sign does not blink
+  const end = Math.round(metres);
+  return out.filter((p, i) => !(p[1] === 0 && i > 0 && (out[i + 1]?.[0] ?? end) - p[0] < 300))
+    .filter((p, i, a) => i === 0 || p[1] !== a[i - 1][1]);
+}
 const leg = (profile, a, b, steps = false) => osrm(profile, `route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson${steps ? "&steps=true" : ""}`);
 const pts = (r) => r.geometry.coordinates.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]);
 async function carRoute(url, ctx) {
@@ -276,7 +309,7 @@ async function carRouteInner(url, ctx) {
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
   const wheelchair = profile === "foot" && url.searchParams.get("rollstuhl") === "1";
-  const key = new Request(`https://cache.local/route2/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
+  const key = new Request(`https://cache.local/route3/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const send = (out) => {
@@ -321,6 +354,7 @@ async function carRouteInner(url, ctx) {
   const out = { metres: Math.round(r.distance), seconds: Math.round(r.duration), line: pts(r), walk: [] };
   if (withSteps) out.steps = (r.legs?.[0]?.steps || []).map((s) => ({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit || 0,
     name: s.name || s.ref || "", metres: Math.round(s.distance), loc: s.maneuver.location.map((n) => +n.toFixed(5)) }));
+  if (withSteps && profile === "car") out.limits = await speedLimits(out.line, out.metres).catch(() => null);
   // the walked bits come from the foot route itself, at walking pace (about 1.3 m/s)
   for (const [part, metres] of [[walkHead, walkHeadMetres], [walkTail, walkTailMetres]]) {
     if (!part || part.length < 2) continue;

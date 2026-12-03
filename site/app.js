@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203225857";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203225857";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203225857";
-const V = "20261203225857"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203231247";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203231247";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203231247";
+const V = "20261203231247"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "009f38f271bf";
+const DV = "2a5b2ff4d4e3";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1576,8 +1576,8 @@ map.once("idle", maybeSignals);
    list and detects nothing ---------- */
 let blitzer = null;
 const blitzerWarn = () => localStorage.getItem("tv-blitzer") === "on";
-let blitzerStand = "";
-const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; return d.pts || []; }).catch(() => []));
+let blitzerStand = "", blitzerSections = [];
+const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
 function maybeBlitzer() {
   if (blitzerShown || map.getZoom() < 12.5) return;
@@ -1597,39 +1597,88 @@ function maybeBlitzer() {
     g.beginPath(); g.moveTo(W - 9, 7); g.lineTo(W - 4, 7); g.lineTo(W - 7, 13); g.lineTo(W - 4, 13); g.lineTo(W - 11, 22); g.lineTo(W - 9, 15); g.lineTo(W - 12, 15); g.closePath();
     g.fillStyle = "#FFC233"; g.fill();
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
-    mod.startSignals(map, maplibregl, pts, cv, { beforeId: before, from: 12.5, id: "blitzer", size: (z) => Math.min(1.25, 0.75 + (z - 12.5) * 0.12) });
+    const all = [...pts, ...blitzerSections.flatMap(([fx, fy, tx, ty]) => [[fx, fy], [tx, ty]])];
+    mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: (z) => Math.min(1.25, 0.75 + (z - 12.5) * 0.12) });
   }).catch(() => { blitzerShown = false; });
 }
 map.on("moveend", maybeBlitzer);
 map.once("idle", maybeBlitzer);
-// the cameras along the planned route: those within 25 m of its line, by their distance from the start
+// the cameras along the planned route: those within 25 m of its line, by their distance from the start; a section
+// control where both its ends lie on the route, start before end
 async function routeCams() {
   const pts = await loadBlitzer(), line = nav.route?.line;
   if (!line?.length) return [];
   let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
   for (const [x, y] of line) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const near = (x, y) => !(x < x0 - 0.001 || x > x1 + 0.001 || y < y0 - 0.001 || y > y1 + 0.001);
   const out = [];
-  for (const [x, y, limit] of pts) {
-    if (x < x0 - 0.001 || x > x1 + 0.001 || y < y0 - 0.001 || y > y1 + 0.001) continue;
+  for (const [x, y, limit, kind] of pts) {
+    if (!near(x, y)) continue;
     const n = nearestOnRoute([x, y]);
-    if (n.d < 25) out.push({ at: n.at, limit, said: false });
+    if (n.d < 25) out.push({ at: n.at, limit, red: kind === 1, said: false });
+  }
+  for (const [fx, fy, tx, ty, limit] of blitzerSections) {
+    if (!near(fx, fy) || !near(tx, ty)) continue;
+    const a = nearestOnRoute([fx, fy]), b = nearestOnRoute([tx, ty]);
+    if (a.d < 30 && b.d < 30 && b.at > a.at + 200) out.push({ at: a.at, end: b.at, limit, section: true, said: false, ended: false });
   }
   return out.sort((a, b) => a.at - b.at);
 }
-// once per camera, 400 m ahead by car (with the cue), and on the screen
+// once per camera, 400 m ahead by car (with the cue), and on the screen; a section control at its start and its end
 function warnCams(done) {
   // only by car, only if switched on, and only while you are in Austria (never across the border)
+  nav.section = null;
   if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || !inRing(player.pos, AT_RING)) return;
   if (nav.camsFor !== nav.route) { nav.camsFor = nav.route; nav.cams = []; routeCams().then((c) => { if (nav.camsFor === nav.route) nav.cams = c; }); return; }
+  const en = LANG === "en";
   for (const c of nav.cams || []) {
+    if (c.section && done >= c.at && done < c.end) nav.section = c;
+    if (c.section && !c.ended && c.said && done >= c.end) {
+      c.ended = true;
+      speak(en ? "End of the average speed check." : "Ende der Abschnittskontrolle.", true, true);
+      flash(tr("Ende der Abschnittskontrolle"));
+    }
     const ahead = c.at - done;
     if (c.said || ahead < 0 || ahead > 400) continue;
     // two boxes close together (one each way, or a section start) are one warning
-    for (const o of nav.cams) if (o.at >= c.at && o.at - c.at < 150) o.said = true;
-    const m = Math.max(50, Math.round(ahead / 50) * 50);
-    speak(LANG === "en" ? `Speed camera in ${sayDist(m)}${c.limit ? `, limit ${c.limit}` : ""}.` : `Radarbox in ${sayDist(m)}${c.limit ? `, erlaubt sind ${c.limit}` : ""}.`, true, true);
-    flash(tr("Radarbox in {d}", { d: fmtDist(m) }) + (c.limit ? ` (${c.limit} km/h)` : ""));
+    for (const o of nav.cams) if (!o.section && !c.section && o.at >= c.at && o.at - c.at < 150) o.said = true;
+    c.said = true;
+    const m = Math.max(50, Math.round(ahead / 50) * 50), lim = c.limit ? (en ? `, limit ${c.limit}` : `, erlaubt sind ${c.limit}`) : "";
+    const what = c.section ? (en ? "Average speed check" : "Abschnittskontrolle") : c.red ? (en ? "Red light camera" : "Rotlichtkamera") : (en ? "Speed camera" : "Radarbox");
+    const km = c.section ? Math.round((c.end - c.at) / 100) / 10 : 0;
+    speak(`${what} ${en ? "in" : "in"} ${sayDist(m)}${lim}${c.section ? (en ? `, over ${km} kilometres` : `, auf ${km.toLocaleString("de-AT")} Kilometern`) : ""}.`, true, true);
+    flash(tr(c.section ? "Abschnittskontrolle in {d}" : c.red ? "Rotlichtkamera in {d}" : "Radarbox in {d}", { d: fmtDist(m) }) + (c.limit ? ` (${c.limit} km/h)` : ""));
   }
+}
+// the speed you go and the limit where you are, at the bottom left while navigating: by car both (the limit from the
+// route's streets, or a section control's), by bike only the speed. The speed from the GPS where it gives one,
+// otherwise from the last two fixes; smoothed, so the number does not flicker
+const speedo = { kmh: 0, at: 0, prev: null };
+function trackSpeed(pos) {
+  const now = pos.timestamp || Date.now(), p = [pos.coords.longitude, pos.coords.latitude];
+  let v = Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : null;
+  if (v === null && speedo.prev && now > speedo.at) v = dist(speedo.prev[0], speedo.prev[1], p[0], p[1]) / ((now - speedo.at) / 1000) * 3.6;
+  speedo.prev = p; speedo.at = now;
+  if (v !== null && v < 250) speedo.kmh = speedo.kmh * 0.4 + v * 0.6;
+}
+function limitAt(done) {
+  const L = nav.route?.limits;
+  if (!L?.length) return 0;
+  let lo = 0, hi = L.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (L[mid][0] <= done) lo = mid; else hi = mid - 1; }
+  return L[lo][1];
+}
+function showSpeed(done) {
+  const box = $("navSpeed"), show = nav.on && (nav.profile === "car" || nav.profile === "bike");
+  box.hidden = !show;
+  if (!show) return;
+  const kmh = Math.round(speedo.kmh < 2 ? 0 : speedo.kmh);
+  const limit = nav.profile === "car" ? (nav.section?.limit || limitAt(done)) : 0;
+  $("navKmh").textContent = String(kmh);
+  $("navLimit").hidden = !limit;
+  $("navLimit").textContent = limit ? String(limit) : "";
+  $("navLimit").classList.toggle("section", !!nav.section);
+  box.classList.toggle("over", !!limit && kmh > limit + 3);
 }
 
 /* ---------- the Öffis moving over the map, where the timetable has them now (site/vehicles.mjs): loaded once you are
@@ -2526,6 +2575,7 @@ function navUpdate() {
   const st = next?.st || { type: "arrive" };
   announce(next, after);
   warnCams(done);
+  showSpeed(done);
   // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
   if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
@@ -2546,6 +2596,7 @@ function onFix(pos) {
   const p = [pos.coords.longitude, pos.coords.latitude];
   const prev = player.pos;
   player.pos = p;
+  trackSpeed(pos);
   if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 0.8) player.heading = pos.coords.heading;
   if (nav.profile === "car" && pos.coords.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
   else if (prev && dist(prev[0], prev[1], p[0], p[1]) > 4) player.heading = bearingOf(prev, p);
@@ -2603,7 +2654,7 @@ function stopNav() {
   $("navRecenter").hidden = true; $("navGps").hidden = true;
   navigator.geolocation.clearWatch(nav.watch);
   document.body.classList.remove("navigating");
-  $("navTop").hidden = true; $("navBottom").hidden = true;
+  $("navTop").hidden = true; $("navBottom").hidden = true; $("navSpeed").hidden = true;
   map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0 } });
 }
 $("navGo").addEventListener("click", startNav);

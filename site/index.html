@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261203224309">
+<link rel="stylesheet" href="/app.css?v=20261203231247">
 </head>
 <body>
 <div id="app">
@@ -186,6 +186,7 @@
   </section>
   <button class="nav-recenter" id="navRecenter" type="button" hidden>Zurück zu mir</button>
   <p class="nav-gps" id="navGps" hidden>GPS schwach</p>
+  <div class="nav-speed" id="navSpeed" hidden aria-hidden="true"><span class="nav-limit" id="navLimit" hidden></span><span class="nav-kmh"><b id="navKmh">0</b><small>km/h</small></span></div>
   <section class="nav-bottom" id="navBottom" hidden>
     <div class="nav-left"><span class="nav-time" id="navTime"></span><span class="nav-rest" id="navRest"></span></div>
     <button class="nav-voice" id="navVoice" data-loading="Stimme lädt" type="button" aria-pressed="true" aria-label="Ansagen ein oder aus" title="Ansagen ein oder aus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor"/><path class="wave" d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -223,6 +224,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261203224309"></script>
+<script type="module" src="/boot.js?v=20261203231247"></script>
 </body>
 </html>
