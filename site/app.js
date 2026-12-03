@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203173336";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203173336";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203173336";
-const V = "20261203173336"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203174155";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203174155";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203174155";
+const V = "20261203174155"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "1f69542b45b3";
@@ -1308,7 +1308,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
-  $("card").hidden = true; $("card").dataset.kind = ""; map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
 }
@@ -1547,12 +1547,13 @@ function showVehicle(v) {
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const ahead = v.stops.filter((x) => !x.past);
-  $("cardDeps").replaceChildren(...ahead.slice(0, 14).map((x, i) => {
+  // every stop still ahead (the sheet scrolls; pulled up it shows nearly all at once)
+  $("cardDeps").replaceChildren(...ahead.map((x, i) => {
     const row = document.createElement("div"); row.className = "dep stop-row" + (i === 0 ? " is-next" : "");
     row.append(Object.assign(document.createElement("span"), { className: "dep-min", textContent: hhmm(x.sec) }),
       Object.assign(document.createElement("span"), { className: "dep-to", textContent: x.name }));
     return row;
-  }), ...(ahead.length > 14 ? [Object.assign(document.createElement("div"), { className: "dep-none", textContent: `… ${ahead[ahead.length - 1].name} ${hhmm(ahead[ahead.length - 1].sec)}` })] : []));
+  }));
   $("cardDeps").hidden = false;
   card.hidden = false;
   document.body.classList.add("card-open");
@@ -1852,6 +1853,10 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
   el.addEventListener("touchmove", (e) => {
     if (y0 === null) return;
     const d = e.touches[0].clientY - y0;
+    // pulled up: the sheet grows to nearly the whole screen (once), and its content scrolls from there
+    if (!dragging && d < -24 && !el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4) {
+      el.classList.add("expanded"); y0 = null; return;
+    }
     if (!dragging && (d < 8 || Math.abs(e.touches[0].clientX - x0) > d)) { if (d < -8) y0 = null; return; }
     dragging = true; dy = Math.max(0, d);
     e.preventDefault();
@@ -1862,8 +1867,10 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
     y0 = null;
     const fast = dy / Math.max(1, performance.now() - t0) > 0.5;
     el.style.transition = "";
+    // pulled down from full height: back to its normal height; from there further down, or far, closes it
+    if (dragging && el.classList.contains("expanded") && dy > 40 && dy < 220) { el.classList.remove("expanded"); el.style.translate = ""; return; }
     // closing fades the sheet out where the finger left it; otherwise it springs back
-    if (dragging && (dy > 90 || (fast && dy > 30))) { close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
+    if (dragging && (dy > 90 || (fast && dy > 30))) { el.classList.remove("expanded"); close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
 }

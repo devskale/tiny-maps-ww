@@ -380,7 +380,12 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   /* one bottom sheet look for the place card and the trip */
   .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
-  .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
+  .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; transition: max-height .25s cubic-bezier(.2, .8, .2, 1); }
+  /* pulled up: nearly the whole screen, below the top bar */
+  .card.expanded, .trip.expanded { max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
+  /* without the route button at the bottom (a vehicle's stops): room for the home bar and the rounded corners */
+  .card:has(#cardRoute[hidden]) { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .card:has(#cardRoute[hidden]) .card-deps { padding-left: 4px; padding-right: 4px; }
   /* a normal-height button inside the sheet; the home bar gets the sheet's own colour below it (the border), so the
      label sits in the middle of the purple and not above a padding for the home bar */
   .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
