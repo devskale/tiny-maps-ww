@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203174155";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203174155";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203174155";
-const V = "20261203174155"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203174658";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203174658";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203174658";
+const V = "20261203174658"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "1f69542b45b3";
@@ -1057,7 +1057,11 @@ function queueWhere() {
   setTimeout(() => { whereQueued = false; updateWhere(); }, map.isMoving() ? 260 : 100);
 }
 map.on("move", queueWhere);
-map.on("idle", updateWhere);
+// "idle" fires after every frame the map draws, also those the moving Öffis ask for several times a second: work
+// that belongs to a new view runs only when the view changed since its last run
+const viewKey = () => { const c = map.getCenter(); return `${c.lng.toFixed(6)},${c.lat.toFixed(6)},${map.getZoom().toFixed(3)},${map.getBearing().toFixed(1)},${map.getPitch().toFixed(1)}`; };
+function onViewIdle(fn) { let last = ""; map.on("idle", () => { const k = viewKey(); if (k === last) return; last = k; fn(); }); }
+onViewIdle(updateWhere);
 
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
@@ -1131,7 +1135,7 @@ $("share").addEventListener("click", async () => {
 });
 $("home").addEventListener("click", () => { setOrbit(false); if (player.pos) map.flyTo({ ...HOME, center: player.pos, duration: reduceMotion ? 0 : 1600 }); else $("locate").click(); });
 const needle = $("needle");
-map.on("rotate", () => { needle.style.transform = `rotate(${-map.getBearing()}deg)`; syncRadar(); });
+map.on("rotate", () => { needle.style.transform = `rotate(${-map.getBearing()}deg)`; });
 
 // the walking route's dot, drawn once for whichever map asks for it
 function routeDot(m) {
@@ -1146,7 +1150,7 @@ routeDot(map);
 /* ---------- radar: centred on the player, turning with the camera ---------- */
 // made after the main map has drawn its first full frame, so the two never compete for the start
 let radar = null;
-if (matchMedia("(min-width: 641px)").matches) map.once("idle", () => {
+if (matchMedia("(min-width: 641px) and (pointer: fine)").matches) map.once("idle", () => {
   try {
     radar = new maplibregl.Map({ container: "radarMap", style: style({ radar: true }), interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
       center: map.getCenter(), zoom: 15, bearing: 0, fadeDuration: 0 });
@@ -1519,7 +1523,7 @@ const vehOn = () => localStorage.getItem("tv-veh") !== "off";
 async function maybeVehicles() {
   if (vehicles || vehLoading || !vehOn() || map.getZoom() < 12.5 || !inWien(map.getCenter().toArray())) return;
   vehLoading = true;
-  const [T, mod] = await Promise.all([fetch(`/data/wien/transit.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  const [T, mod] = await Promise.all([wienTransit(),
     import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   vehLoading = false;
   if (!T || !mod || vehicles) return;
@@ -1530,6 +1534,8 @@ async function maybeVehicles() {
     now: viennaClock,
     // below the blips: the first of the map's own symbol layers for places
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
+    // none while navigating: the road ahead matters then, and the phone's battery
+    paused: () => nav.on,
     onTap: showVehicle,
   });
 }
@@ -1914,7 +1920,10 @@ function clearTransit() {
 
 /* ---------- own Öffi planner (RAPTOR) over the city's timetable from the Mobilitätsverbünde / Wiener Linien GTFS ---------- */
 let TT = null;
-const ttReady = () => TT || (TT = fetch(D("transit")).then((r) => (r.ok ? r.json() : null)).then((raw) => raw && prepTT(raw)).catch(() => null));
+// Wien's timetable is fetched once, for the planner and the moving Öffis alike
+let wienTT = null;
+const wienTransit = () => wienTT ??= fetch(`/data/wien/transit.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const ttReady = () => TT || (TT = ((AC || CITY).slug === "wien" ? wienTransit() : fetch(D("transit")).then((r) => (r.ok ? r.json() : null))).then((raw) => raw && prepTT({ ...raw })).catch(() => null));
 function prepTT(raw) {
   const n = raw.stops.length;
   const at = Array.from({ length: n }, () => []);
@@ -2365,7 +2374,7 @@ async function startNav() {
     () => { if (++nav.gpsBad >= 2) $("navGps").hidden = false; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
   for (const id of ["pois-hover", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
-  try { nav.lock = await navigator.wakeLock?.request("screen"); } catch {}
+  try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
   nav.follow = true;
   if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["linear"], ["zoom"], 14, 1.4, 18, 2.6]);
   map.easeTo({ center: player.pos, pitch: 60, zoom: nav.profile === "car" ? 16.4 : 17.2, duration: reduceMotion ? 0 : 900 });
@@ -2576,7 +2585,7 @@ function announce(next, after) {
 /* ---------- navigation on a phone: you can look around, one tap brings you back ---------- */
 map.on("dragstart", () => { if (nav.on) { nav.follow = false; $("navRecenter").hidden = false; } });
 $("navRecenter").addEventListener("click", () => { nav.follow = true; $("navRecenter").hidden = true; if (player.pos) onFix({ coords: { longitude: player.pos[0], latitude: player.pos[1], speed: null, heading: null } }); });
-document.addEventListener("visibilitychange", async () => { if (nav.on && !document.hidden && !nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); } catch {} } });
+document.addEventListener("visibilitychange", async () => { if (nav.on && !document.hidden && !nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} } });
 
 // (zoom-out tiles are part of the background loader below)
 
@@ -2592,6 +2601,8 @@ map.scrollZoom.setZoomRate(1 / 140);
 // at most 8 MB per visit and 25 MB in all; one request at a time with a breath between, so nothing competes with you
 const bg = { queue: [], pack: [], done: new Set(), bytes: 0, visit: 0, budget: 25 * 1024 * 1024, perVisit: 8 * 1024 * 1024, packBudget: 40 * 1024 * 1024, running: 0, tpl: null, planned: "" };
 const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
+// a phone that does not say what network it is on (iOS) may be on mobile data: no unasked tiles for offline use there
+const metered = () => saveData() || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
 const bgKey = "tv-bg-bytes";
@@ -2668,7 +2679,7 @@ fetch(TILES).then((r) => r.json()).then((j) => {
   bg.bytes = v === bgVersion ? +b || 0 : 0;
 }).catch(() => {});
 // start only once the page has settled after loading, then follow where you look
-map.once("idle", () => setTimeout(() => { map.on("idle", () => idle(planBackground)); idle(planBackground); }, 3000));
+map.once("idle", () => setTimeout(() => { onViewIdle(() => idle(planBackground)); idle(planBackground); }, 3000));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(pumpBackground); });
 
 /* ---------- churches in 3D: walls, spires, gables, domes and onions from OpenStreetMap (scripts/churches.py) ----------
@@ -2696,7 +2707,7 @@ async function loadChurches() {
   // (a match is a lookup per building; "in" over thousands of ids was a scan)
   map.setFilter("haus-3d", churches.hide.length ? ["all", ["!=", ["get", "hide_3d"], true], ["match", ["id"], churches.hide, false, true]] : ["!=", ["get", "hide_3d"], true]);
 }
-map.on("idle", loadChurches);
+onViewIdle(loadChurches);
 
 /* ---------- right after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
 map.once("idle", () => idle(() => {
@@ -2834,7 +2845,7 @@ async function offlinePack(p, near) {
 // lingering on a place (the map rests for 8 s at street level) packs that place too
 let lingerT = 0;
 map.on("movestart", () => clearTimeout(lingerT));
-map.on("idle", () => { clearTimeout(lingerT); if (map.getZoom() >= 13) lingerT = setTimeout(() => { const c = map.getCenter(); offlinePack([c.lng, c.lat], false); }, 8000); });
+onViewIdle(() => { clearTimeout(lingerT); if (map.getZoom() >= 13 && !metered()) lingerT = setTimeout(() => { const c = map.getCenter(); offlinePack([c.lng, c.lat], false); }, 8000); });
 
 /* ---------- zooming out: the coarser tiles are already here ----------
    Whenever the map rests, the tiles one to four levels coarser for the view and a margin around it are fetched
@@ -2860,7 +2871,7 @@ function warmCoarse() {
     fetch(bg.tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y), { mode: "cors", credentials: "same-origin", priority: "low" }).catch(() => warmed.delete(k));
   }
 }
-map.on("idle", () => { clearTimeout(warmT); warmT = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warmCoarse, { timeout: 1500 }) : warmCoarse()), 400); });
+onViewIdle(() => { clearTimeout(warmT); if (metered()) return; warmT = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warmCoarse, { timeout: 1500 }) : warmCoarse()), 400); });
 
 /* ---------- while the loading screen shows: fetch the tiles the flight will land on, so the landing does not pop ---------- */
 // (the square around the landing spot, about 25 tiles and 2 to 3 MB, at low priority so the map's own tiles go first)

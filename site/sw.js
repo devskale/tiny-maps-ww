@@ -4,8 +4,8 @@
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261203154551";
-const DATA_VERSION = "adfc3c6e8ebf";
+const VERSION = "20261203174658";
+const DATA_VERSION = "1f69542b45b3";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
 const MAX_TILES = 2000;
@@ -41,11 +41,12 @@ async function kept(req, name, limit, e) {
   const res = await fetch(req);
   if (res.ok || res.type === "opaque") {
     const copy = res.clone();
-    e.waitUntil(cache.put(req, copy).then(() => (limit ? trim(cache, limit) : null)).catch(() => {}));
+    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each
+    e.waitUntil(cache.put(req, copy).then(() => (limit && ++puts % 50 === 0 ? trim(cache, limit) : null)).catch(() => {}));
   }
   return res;
 }
-let trimming = false;
+let trimming = false, puts = 0;
 async function trim(cache, limit) {
   if (trimming) return;
   trimming = true;

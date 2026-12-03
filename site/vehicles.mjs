@@ -2,9 +2,8 @@
 // stop to stop along its line's real course (data/<city>/transit.json, cut from the operator's GTFS by
 // scripts/transit.py); between two stops it moves at an even pace. Drawn straight onto the map's own WebGL canvas, so
 // they glide at the screen's pace without the map placing its symbols again:
-// - far out: a small dot in the line's colour
-// - in the middle distance: the line's badge riding along (a light HTML tag)
-// - close up: a model of the vehicle at its real size, every part following the track, so a tram bends in a curve
+// - at every distance: the line's badge riding along (71, D, U3), thinned out far away
+// - close up also: a model of the vehicle at its real size, every part following the track, so a tram bends in a curve
 
 const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
 // parts and their length in metres, width and height: a U-Bahn train of six cars, a five-part low-floor tram,
@@ -13,9 +12,9 @@ const BODY = { metro: { parts: 6, len: 18.4, w: 2.8, h: 3.5 }, tram: { parts: 5,
   rail: { parts: 3, len: 25, w: 2.9, h: 3.9 }, bus: { parts: 1, len: 12, w: 2.55, h: 3.1 } };
 const LIVERY = { red: [0.80, 0.09, 0.13], silver: [0.86, 0.88, 0.91], blue: [0.10, 0.26, 0.55] };
 const R = Math.PI / 180;
-const DOTS_TO = 15.4, MODELS_FROM = 16.6;
+const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, solidBefore = "haus-3d" }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, solidBefore = "haus-3d", paused }) {
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const P = T.patterns.map((p) => {
@@ -111,24 +110,57 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
-    return out;
+    return queue(out);
+  }
+
+  // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
+  // puts them on the same spot, the street has them one behind the other. The one further back waits behind the
+  // one in front, moved back along its own course
+  function queue(list) {
+    const lenOf = (q) => { const B = BODY[P[q.pi].kind] || BODY.bus; return B.parts * B.len; };
+    const info = list.map((q) => {
+      const p = P[q.pi], L = lenOf(q), [mx, my, dx, dy] = shapeAt(p, q.along - L / 2);
+      return { q, L, x: mx * kx, y: my * ky, dx, dy };
+    });
+    const cell = 60, grid = new Map();
+    info.forEach((a, i) => { const k = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+    for (const [key, idx] of grid) {
+      const [gx, gy] = key.split(":").map(Number);
+      const near = [];
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) near.push(...(grid.get(gx + ox + ":" + (gy + oy)) || []));
+      for (const i of idx) for (const j of near) {
+        if (j <= i) continue;
+        const a = info[i], b = info[j];
+        if (a.q.under !== b.q.under || a.dx * b.dx + a.dy * b.dy < 0.7) continue;   // only the same direction meets
+        const rx = b.x - a.x, ry = b.y - a.y, along = rx * a.dx + ry * a.dy, side = Math.abs(rx * a.dy - ry * a.dx);
+        const need = (a.L + b.L) / 2 + 3;
+        if (side > 3.5 || Math.abs(along) >= need) continue;
+        const back = along >= 0 ? a : b, by = need - Math.abs(along);
+        back.q.along -= by;
+        const [nx, ny] = shapeAt(P[back.q.pi], back.q.along);
+        back.q.x = nx; back.q.y = ny;
+        const [mx, my] = shapeAt(P[back.q.pi], back.q.along - back.L / 2);
+        back.x = mx * kx; back.y = my * ky;
+      }
+    }
+    return list;
   }
 
   /* ---------- drawing: one WebGL layer for the dots and the models ---------- */
-  let on = true, gl = null, progDot = null, progBox = null, buf = null, idx = null, nextFrame = 0, frameAt = -1;
+  let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, frameAt = -1;
   // the vehicles on the street are drawn before the buildings, which then hide what stands behind them; the dots, the
   // outlines in tunnels and the badges come on top of everything, as if seen through the city
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
     onAdd(_, g) {
       gl = g;
-      progDot = program(gl, DOT_VS, DOT_FS);
+      progTag = program(gl, TAG_VS, TAG_FS);
       progBox = program(gl, BOX_VS, BOX_FS);
       buf = gl.createBuffer(); idx = gl.createBuffer();
     },
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 13) { live = []; return; }
+      if (!on || z < 13 || paused?.()) { live = []; return; }
       const b = map.getBounds(), pad = 0.004;
       live = vehicles([b.getWest() - pad, b.getSouth() - pad, b.getEast() + pad, b.getNorth() + pad]);
       frameAt = performance.now();
@@ -139,16 +171,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     id: "vehicles-top", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 13) { badges([]); return; }
+      if (!on || z < 13 || paused?.()) return;
       const matrix = matrixOf(o);
-      if (z < DOTS_TO) drawDots(matrix, z);
-      else if (z >= MODELS_FROM) drawModels(matrix, "ghost");
-      badges(z >= DOTS_TO ? live : []);
+      if (z >= MODELS_FROM) drawModels(matrix, "ghost");
+      drawBadges(matrix, z);
       // the next frame only as often as the vehicles move a pixel on screen (they run about 10 m/s): a few a second far
       // out, up to 30 close up; nothing while none is in view. Each frame redraws the whole map, so this is the cost
       if (live.length && !nextFrame) {
         const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
-        const every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
+        let every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
+        // nobody touching the map for half a minute: two frames a second; with reduced motion asked for, one
+        if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
+        if (calm.matches) every = Math.max(every, 1000);
         nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, every);
       }
     },
@@ -167,27 +201,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   };
   map.addLayer(solidLayer, map.getLayer(solidBefore) ? solidBefore : beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
-
-  // the dots: a round disc per vehicle facing the screen, the same size in pixels at any tilt; drawn in a fixed
-  // order (by line and trip), so two that overlap never swap places from one frame to the next
-  function drawDots(matrix, z) {
-    const list = live.slice().sort((a, b) => a.pi - b.pi || a.j - b.j);
-    const radius = z < 14 ? 6 : 7.5;
-    const v = new Float32Array(list.length * 4 * 7), ix = new Uint32Array(list.length * 6);
-    list.forEach((q, n) => {
-      const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), col = q.under ? P[q.pi].c.map((c) => c * 0.45 + 0.42) : P[q.pi].c;
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => v.set([m.x - origin[0], m.y - origin[1], a, b, ...col], (n * 4 + i) * 7));
-      ix.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
-    });
-    gl.useProgram(progDot.p);
-    gl.uniformMatrix4fv(progDot.u.u_matrix, false, matrix);
-    gl.uniform2f(progDot.u.u_px, 2 * radius * devicePixelRatio / gl.drawingBufferWidth, 2 * radius * devicePixelRatio / gl.drawingBufferHeight);
-    upload(v, ix);
-    attrib(progDot, "a_pos", 2, 7, 0); attrib(progDot, "a_uv", 2, 7, 2); attrib(progDot, "a_col", 3, 7, 4);
-    gl.disable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawElements(gl.TRIANGLES, list.length * 6, gl.UNSIGNED_INT, 0);
-  }
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
   // told apart so the shader can paint windows, doors, the windscreen and the roof
@@ -215,9 +228,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const FL = m(fx, fy, sx, sy, h), FR = m(fx, fy, -sx, -sy, h), BL = m(bx, by, sx, sy, h), BR = m(bx, by, -sx, -sy, h);
         // face: 0 roof, 1 side, 2 front, 3 back; uv in metres (along, up) for the painting; the light per face
         const face = (a, b, c, d, f, ua, ub, shade) => {
-          const s = verts.length / 14;
+          const s = verts.length / 16;
           const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
-          for (const [pt, u, w] of [[a, 0, 0], [b, ua, 0], [c, ua, ub], [d, 0, ub]]) verts.push(...pt, u, w, f, p.kind === "metro" ? 1 : 0, ...body, ...extra, shade);
+          const flags = (p.kind === "metro" ? 1 : 0) + (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0);
+          for (const [pt, u, w] of [[a, 0, 0], [b, ua, 0], [c, ua, ub], [d, 0, ub]]) verts.push(...pt, u, w, f, flags, B.len, B.w, ...body, ...extra, shade);
           ids.push(s, s + 1, s + 2, s, s + 2, s + 3);
         };
         const sun = (nx, ny) => 0.72 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83);
@@ -234,8 +248,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const pass = ({ verts, ids }, ghostly) => {
       if (!ids.length) return;
       upload(new Float32Array(verts), new Uint32Array(ids));
-      attrib(progBox, "a_pos", 3, 14, 0); attrib(progBox, "a_uv", 2, 14, 3); attrib(progBox, "a_face", 2, 14, 5);
-      attrib(progBox, "a_body", 3, 14, 7); attrib(progBox, "a_stripe", 3, 14, 10); attrib(progBox, "a_shade", 1, 14, 13);
+      attrib(progBox, "a_pos", 3, 16, 0); attrib(progBox, "a_uv", 2, 16, 3); attrib(progBox, "a_face", 4, 16, 5);
+      attrib(progBox, "a_body", 3, 16, 9); attrib(progBox, "a_stripe", 3, 16, 12); attrib(progBox, "a_shade", 1, 16, 15);
       gl.uniform1f(progBox.u.u_ghost, ghostly ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, ids.length, gl.UNSIGNED_INT, 0);
     };
@@ -263,28 +277,78 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4);
   }
 
-  /* ---------- the badges: the line riding along, from the middle distance on ---------- */
-  const tags = new Map();
-  function badges(list) {
-    const seen = new Set();
-    const z = map.getZoom();
-    for (const q of list.slice(0, 80)) {
-      const p = P[q.pi], key = q.pi + ":" + q.j + ":" + q.day;
-      seen.add(key);
-      let t = tags.get(key);
-      if (!t) {
-        const el = document.createElement("button");
-        el.type = "button"; el.className = "veh-tag"; el.textContent = p.line; el.style.background = p.hex;
-        el.addEventListener("click", (e) => { e.stopPropagation(); tap(t.q); });
-        t = { el, m: new maplibregl.Marker({ element: el, anchor: z >= MODELS_FROM ? "bottom" : "center", subpixelPositioning: true }).setLngLat([q.x, q.y]).addTo(map) };
-        tags.set(key, t);
-      }
-      t.q = q;
-      t.m.setLngLat([q.x, q.y]);
-      t.el.dataset.close = String(z >= MODELS_FROM);
-      t.el.dataset.under = String(q.under);
+  /* ---------- the badges: every vehicle as its line's badge (71, D, U3, 13A), drawn on the GPU from one picture of all
+     badges, so hundreds cost no more than a few. Far out, where they would pile up, a badge only takes a free spot,
+     the U-Bahn first, then trams, then buses ---------- */
+  const ATLAS_H = 40, atlas = new Map();
+  let atlasTex = null, atlasW = 1, atlasH = 1;
+  function buildAtlas() {
+    const lines = [...new Set(P.map((p) => p.line + "|" + p.hex))];
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    const font = '700 26px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    g.font = font;
+    const W = 2048;
+    let x = 0, y = 0;
+    const place = lines.map((key) => {
+      const [line] = key.split("|"), w = Math.max(ATLAS_H, Math.ceil(g.measureText(line).width) + 18);
+      if (x + w > W) { x = 0; y += ATLAS_H + 2; }
+      const at = { x, y, w }; x += w + 2; return [key, at];
+    });
+    c.width = W; c.height = y + ATLAS_H + 2;
+    g.font = font; g.textAlign = "center"; g.textBaseline = "middle";
+    for (const [key, at] of place) {
+      const [line, hex] = key.split("|");
+      g.fillStyle = "#0A121E"; rr(g, at.x, at.y, at.w, ATLAS_H, 8); g.fill();
+      g.fillStyle = hex; rr(g, at.x + 3, at.y + 3, at.w - 6, ATLAS_H - 6, 6); g.fill();
+      g.fillStyle = "#FFFFFF"; g.fillText(line, at.x + at.w / 2, at.y + ATLAS_H / 2 + 1);
+      atlas.set(key, at);
     }
-    for (const [key, t] of tags) if (!seen.has(key)) { t.m.remove(); tags.delete(key); }
+    atlasW = c.width; atlasH = c.height;
+    atlasTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  let shown = [];
+  function drawBadges(matrix, z) {
+    if (!atlasTex) buildAtlas();
+    const scale = z < 14 ? 0.42 : z < 15.5 ? 0.48 : 0.52, lift = z >= MODELS_FROM ? 20 : 0;
+    const rank = { metro: 0, rail: 1, tram: 2, bus: 3 };
+    const list = live.slice().sort((a, b) => rank[P[a.pi].kind] - rank[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
+    // far out: one badge per free spot on screen
+    const taken = new Set(), cellW = 30, cellH = 18;
+    shown = [];
+    for (const q of list) {
+      if (z < 15.5) {
+        const s = map.project([q.x, q.y]), key = Math.round(s.x / cellW) + ":" + Math.round(s.y / cellH);
+        if (taken.has(key)) continue;
+        taken.add(key);
+      }
+      shown.push(q);
+    }
+    const v = new Float32Array(shown.length * 4 * 7), ix = new Uint32Array(shown.length * 6);
+    shown.forEach((q, n) => {
+      const p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
+      const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0);
+      const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = q.under ? 0.6 : 1;
+      const u0 = at.x / atlasW, u1 = (at.x + at.w) / atlasW, v0 = at.y / atlasH, v1 = (at.y + ATLAS_H) / atlasH;
+      [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]
+        .forEach(([ox, oy, u, w], i) => v.set([m.x - origin[0], m.y - origin[1], ox, oy, u, w, alpha], (n * 4 + i) * 7));
+      ix.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
+    });
+    gl.useProgram(progTag.p);
+    gl.uniformMatrix4fv(progTag.u.u_matrix, false, matrix);
+    gl.uniform2f(progTag.u.u_px, 2 * devicePixelRatio / gl.drawingBufferWidth, 2 * devicePixelRatio / gl.drawingBufferHeight);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(progTag.u.u_tex, 0);
+    upload(v, ix);
+    attrib(progTag, "a_pos", 2, 7, 0); attrib(progTag, "a_off", 2, 7, 2); attrib(progTag, "a_uv", 2, 7, 4); attrib(progTag, "a_alpha", 1, 7, 6);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawElements(gl.TRIANGLES, shown.length * 6, gl.UNSIGNED_INT, 0);
   }
 
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
@@ -297,60 +361,72 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function hit(point) {
     if (!on || map.getZoom() < 13) return false;
     let best = null, bd = 22;
-    for (const q of live) { const s = map.project([q.x, q.y]); const d = Math.hypot(s.x - point.x, s.y - point.y); if (d < bd) { bd = d; best = q; } }
+    for (const q of map.getZoom() < 15.5 ? shown : live) { const s = map.project([q.x, q.y]); const d = Math.hypot(s.x - point.x, s.y - point.y); if (d < bd) { bd = d; best = q; } }
     if (best) tap(best);
     return !!best;
   }
 
+  let lastInput = performance.now();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); map.triggerRepaint(); });
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   map.triggerRepaint();
   return {
     hit,
-    show(v) { on = v; if (!v) badges([]); map.triggerRepaint(); },
+    show(v) { on = v; map.triggerRepaint(); },
   };
 }
 
 /* ---------- shaders ---------- */
-const DOT_VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec2 u_px; in vec2 a_pos; in vec2 a_uv; in vec3 a_col; out vec2 v_uv; out vec3 v_col;
+const TAG_VS = `#version 300 es
+uniform mat4 u_matrix; uniform vec2 u_px; in vec2 a_pos; in vec2 a_off; in vec2 a_uv; in float a_alpha; out vec2 v_uv; out float v_alpha;
 void main() {
-  v_uv = a_uv; v_col = a_col;
+  v_uv = a_uv; v_alpha = a_alpha;
   vec4 c = u_matrix * vec4(a_pos, 0.0, 1.0);
-  c.xy += a_uv * u_px * 0.5 * c.w * 2.0;   // the corner, a fixed number of pixels from the centre on screen
+  c.xy += vec2(a_off.x, -a_off.y) * u_px * c.w;   // a fixed number of pixels around the point on screen
   gl_Position = c;
 }`;
-const DOT_FS = `#version 300 es
-precision mediump float; in vec2 v_uv; in vec3 v_col; out vec4 o;
-void main() {
-  float d = length(v_uv), aa = fwidth(d);
-  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, d), core = 1.0 - smoothstep(0.74 - aa, 0.74, d);
-  vec3 c = mix(vec3(0.04, 0.07, 0.12), v_col, core);
-  o = vec4(c, 1.0) * disc * 0.92;
-}`;
+const TAG_FS = `#version 300 es
+precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;
+void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 const BOX_VS = `#version 300 es
-uniform mat4 u_matrix; in vec3 a_pos; in vec2 a_uv; in vec2 a_face; in vec3 a_body; in vec3 a_stripe; in float a_shade;
-out vec2 v_uv; flat out vec2 v_face; out vec3 v_body; out vec3 v_stripe; out float v_shade;
+uniform mat4 u_matrix; in vec3 a_pos; in vec2 a_uv; in vec4 a_face; in vec3 a_body; in vec3 a_stripe; in float a_shade;
+out vec2 v_uv; flat out vec4 v_face; out vec3 v_body; out vec3 v_stripe; out float v_shade;
 void main() { v_uv = a_uv; v_face = a_face; v_body = a_body; v_stripe = a_stripe; v_shade = a_shade; gl_Position = u_matrix * vec4(a_pos, 1.0); }`;
 // the painting, in metres on each face: windows with pillars between them on the sides, a dark skirt, a band in the
 // line's colour on the U-Bahn, the windscreen on the front, the roof light with its kit; all edges smoothed, so no
 // zoom shows pixels
 const BOX_FS = `#version 300 es
 precision highp float; uniform float u_ghost;
-in vec2 v_uv; flat in vec2 v_face; in vec3 v_body; in vec3 v_stripe; in float v_shade; out vec4 o;
+in vec2 v_uv; flat in vec4 v_face; in vec3 v_body; in vec3 v_stripe; in float v_shade; out vec4 o;
 float band(float x, float a, float b) { float w = fwidth(x) * 1.2; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 void main() {
   vec3 body = v_body, glass = vec3(0.10, 0.14, 0.20), ink = vec3(0.05, 0.07, 0.11);
   vec3 c = body;
   float f = v_face.x, u = v_uv.x, h = v_uv.y;
-  if (f < 0.5) {                     // roof: lighter, a darker unit in the middle, an edge
-    c = mix(body, vec3(0.93), 0.45);
-    float mid = band(u, 1.2, 4.0) * band(h, 0.5, 1.9);
-    c = mix(c, vec3(0.55, 0.58, 0.62), mid * 0.8);
+  float flags = v_face.y, len = v_face.z, wid = v_face.w;
+  bool front = mod(floor(flags / 2.0), 2.0) > 0.5, back = mod(floor(flags / 4.0), 2.0) > 0.5, panto = flags >= 8.0;
+  if (f < 0.5) {
+    // the roof, as seen from above: the body's colour a little deeper, a dark rim, grey kit on it (an air unit on
+    // every part, a pantograph on every other part of a tram), the windscreen sloping away at the front
+    c = body * 0.9;
+    float rim = 1.0 - band(u, 0.22, len - 0.22) * band(h, 0.2, wid - 0.2);
+    c = mix(c, ink, rim * 0.85);
+    float unit = band(u, len * 0.5 - 1.1, len * 0.5 + 1.1) * band(h, wid * 0.22, wid * 0.78);
+    c = mix(c, vec3(0.70, 0.72, 0.75), unit);
+    c = mix(c, vec3(0.45, 0.47, 0.50), unit * band(fract(u * 2.5), 0.0, 0.12));
+    if (panto) {
+      float arm = band(u, len * 0.22 - 0.06, len * 0.22 + 0.06) + band(u, len * 0.22 + 1.1, len * 0.22 + 1.22);
+      float bar = band(h, wid * 0.15, wid * 0.85) * band(u, len * 0.22, len * 0.22 + 1.2);
+      c = mix(c, vec3(0.16, 0.18, 0.21), clamp(arm * band(h, wid * 0.15, wid * 0.85) + bar * band(fract(h * 3.0), 0.0, 0.25), 0.0, 1.0));
+    }
+    if (front) c = mix(c, glass + vec3(0.08), band(u, len - 0.9, len - 0.22) * band(h, 0.2, wid - 0.2));
+    if (back) c = mix(c, glass + vec3(0.04), band(u, 0.22, 0.6) * band(h, 0.35, wid - 0.35));
   } else if (f < 1.5) {              // a side: skirt, windows between pillars, a band in the line's colour
     float win = band(h, 1.25, 2.55) * (1.0 - band(fract(u / 1.55), 0.0, 0.11));
     c = mix(c, ink, band(h, 0.0, 0.42));
-    c = mix(c, v_stripe, v_face.y * band(h, 0.92, 1.2));
+    c = mix(c, v_stripe, mod(flags, 2.0) * band(h, 0.92, 1.2));
     c = mix(c, glass + 0.12 * h / 3.0, win);
   } else if (f < 2.5) {              // the front: a wide windscreen above, the bumper below
     c = mix(c, ink, band(h, 0.0, 0.42));
@@ -381,3 +457,7 @@ function program(gl, vs, fs) {
   return { p, a, u };
 }
 function hexRgb(h) { return /^#[0-9a-f]{6}$/i.test(h || "") ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) : [0.42, 0.48, 0.56]; }
+function rr(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
