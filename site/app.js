@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203030532";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203030532";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203030532";
-const V = "20261203030532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203030851";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203030851";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203030851";
+const V = "20261203030851"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "842fa310b468";
@@ -373,7 +373,6 @@ let shown = null; // null: all kinds; else a Set of kind keys
   const p = hashParams().get("show");
   if (p) shown = new Set(p.split(",").filter(Boolean));
 }
-const isOn = (k) => !shown || shown.has(k);
 // places come in cells of about 19 x 28 km, loaded for what is on screen; the overview kinds are always there
 const AT = (name) => `/data/at/${name}.json?v=${DV}`;
 const poiData = WORLD
