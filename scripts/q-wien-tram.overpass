@@ -1,4 +1,0 @@
-[out:json][timeout:200];
-rel(109166);map_to_area->.w;
-(node(area.w)["railway"="tram_stop"]; node(area.w)["public_transport"="stop_position"]["tram"="yes"];);
-out qt;

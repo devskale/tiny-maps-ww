@@ -1,9 +1,0 @@
-[out:json][timeout:180];
-area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
-(
-  nwr(area.w)["amenity"~"^(restaurant|cafe|fast_food|ice_cream|bar|pub|food_court)$"]["diet:vegan"~"^(yes|only)$"];
-  nwr(area.w)["amenity"~"^(restaurant|cafe|fast_food|ice_cream|bar|pub|food_court)$"]["diet:vegetarian"~"^(yes|only)$"];
-  nwr(area.w)["diet:kosher"~"^(yes|only)$"];
-  nwr(area.w)["diet:halal"~"^(yes|only)$"];
-);
-out center tags;

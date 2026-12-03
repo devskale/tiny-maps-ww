@@ -1,4 +1,0 @@
-[out:json][timeout:120];
-area["ISO3166-1"="AT"]["admin_level"="2"]->.at;
-rel(area.at)["boundary"="administrative"]["admin_level"~"^(4|6|8)$"]["name"~"^(Wien|Linz|Graz|Salzburg|Innsbruck|Klagenfurt am Wörthersee|Villach|Wels|Sankt Pölten|St. Pölten)$"];
-out tags center;

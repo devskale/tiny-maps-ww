@@ -1,4 +1,0 @@
-[out:json][timeout:300];
-area["name"="Wien"]["admin_level"="4"]["boundary"="administrative"]->.w;
-way(area.w)["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["access"!~"^(no|private)$"]["area"!="yes"];
-out geom;

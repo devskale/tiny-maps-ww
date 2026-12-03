@@ -1,4 +1,4 @@
-// Chromium for the render scripts (previews, icons, posters, screenshots), always with its sandbox on.
+// Chromium for the render scripts (previews, icons, screenshots), always with its sandbox on.
 //   CHROMIUM       path of the browser to use (default: the one Playwright installed)
 //   CHROMIUM_ARGS  extra flags, separated by spaces; "{port}" is repeated for every local port the script serves
 export function launch(chromium, ports = []) {

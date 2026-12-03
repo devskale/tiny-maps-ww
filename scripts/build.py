@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Turn the raw Overpass / Stadt Wien downloads in data/ into the small files the page loads.
+"""Turn the raw downloads in data/ into the small files the page loads.
 
-data/pois.osm.json     -> site/data/pois.json      (category index, lon, lat, name)
-data/bezirke.ogd.json  -> site/data/bezirke.json   (23 districts, simplified)
-data/ubahn.osm.json    -> site/data/ubahn.json     (U1-U6 as lines in their colours)
-Lucide icons + own     -> site/icons.js
+data/<slug>/*.osm.json (scripts/fetch_city.py, fetch_extra.py, fetch_churches.py) -> site/data/<slug>/
+data/at/*.osm.json (scripts/fetch_austria.py) -> site/data/at/ (all Austria in cells)
+data/wien/districts.ogd.json, wl-haltestellen.csv (Stadt Wien, Wiener Linien) -> Wien's Bezirke and stop numbers
+Lucide icons + own -> site/icons.js
 """
 import json
 import math
