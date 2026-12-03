@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203031449";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203031449";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203031449";
-const V = "20261203031449"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203113727";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203113727";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203113727";
+const V = "20261203113727"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "842fa310b468";
@@ -535,8 +535,9 @@ map.on("load", async () => {
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
   if (WORLD) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
-    map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: 5, filter: NONE,
-      layout: { "icon-image": "cat-flughafen", "icon-size": ["interpolate", ["linear"], ["zoom"], 5, .5, 12, .72], "icon-allow-overlap": false,
+    // airports come in with the other far-view blips (as in Austria), not across a whole continent
+    map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: LEVELS[0], filter: NONE,
+      layout: { "icon-image": "cat-flughafen", "icon-size": ["interpolate", ["linear"], ["zoom"], LEVELS[0], .6, 13, .72], "icon-allow-overlap": false,
                 "text-field": ["get", "iata"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.25], "text-anchor": "top", "text-optional": true },
       paint: { "text-color": "#F5F8FC", "text-halo-color": C.ink, "text-halo-width": 1.4 } });
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
