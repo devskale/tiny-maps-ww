@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203024813";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203024813";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203024813";
-const V = "20261203024813"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203025532";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203025532";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203025532";
+const V = "20261203025532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -1589,7 +1589,8 @@ locBtn.addEventListener("click", () => {
     el.addEventListener("click", (e) => { e.stopPropagation(); if (ON_MAPS) enterCity(c); else location.href = cityUrl(c); });
     marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
   }
-  const toggle = () => { const show = map.getZoom() < (TILE_MODE ? 11.5 : 10); for (const [el] of marks) el.hidden = !show; };
+  // gone as soon as the first blips (stations, sights) come in, so names and blips never share the screen
+  const toggle = () => { const show = map.getZoom() < LEVELS[0]; for (const [el] of marks) el.hidden = !show; };
   map.on("zoom", toggle); toggle();
 }
 
