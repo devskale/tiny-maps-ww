@@ -33,6 +33,6 @@
 # >>> static pages (scripts/pages.py)
 /p/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Ktj0rGa38/JKUpP0U2hXm6Y9w5YpCRRU3ZIc+nlE9t4=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-Zj8nbEPEqhi/lGm47kgy19SXsX4ibbuqg8nJJTj0TQY='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-v00G6YaaYq5rPk3UbJSbQ5kFfPJ/t9keEUKst5/7ijA=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-Zj8nbEPEqhi/lGm47kgy19SXsX4ibbuqg8nJJTj0TQY='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Cache-Control: no-cache
 # <<< static pages

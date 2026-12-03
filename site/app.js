@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203014610";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203014610";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203014610";
-const V = "20261203014610"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203015037";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203015037";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203015037";
+const V = "20261203015037"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -200,6 +200,9 @@ function layers({ radar = false } = {}) {
     { id: "ufer", type: "line", source: "omt", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"],
       paint: { "line-color": C.ufer, "line-width": w([[10, 1.5], [14, 5], [18, 12]]) } },
     fill("wasser", "water", ["!=", ["get", "brunnel"], "tunnel"], WORLD ? ["match", ["get", "class"], "ocean", "#2E91B0", C.wasser] : C.wasser),
+    // Antarctica from Natural Earth over the tiles' water: tiles end at 85 degrees south and the globe stretches their edge
+    // to the pole, so a sliver of water there became a wedge reaching the pole
+    ...(WORLD && !radar ? [{ id: "antarktis", type: "fill", source: "ata", maxzoom: 8, paint: { "fill-color": C.land, "fill-antialias": false } }] : []),
     // the world drawn like a game island: a band of shallow water along every coast and a thin line of sand,
     // drawn from one coastline (Natural Earth, public domain) so tile edges leave no seams; up close the map's own water takes over
     ...(WORLD && !radar ? [
@@ -308,7 +311,7 @@ function style({ radar = false } = {}) {
       // so zooming out never shows an empty patch while tiles are still on their way
       ...(radar || UNDERLAY_MODE || WORLD ? {} : { underlay: { type: "image", url: `/underlay/${innerWidth <= 640 ? "at-m" : "at"}.webp?v=${DV}`, coordinates: [[9.45, 49.12422], [17.22, 49.12422], [17.22, 46.27279], [9.45, 46.27279]] } }),
       bezirke: { type: "geojson", data: D("districts") },
-      ...(WORLD && !radar ? { coast: { type: "geojson", data: `/data/welt/coast.json?v=${DV}` } } : {}),
+      ...(WORLD && !radar ? { coast: { type: "geojson", data: `/data/welt/coast.json?v=${DV}` }, ata: { type: "geojson", data: { type: "FeatureCollection", features: [] } } } : {}),
       ubahn: { type: "geojson", data: D("lines") },
       route: { type: "geojson", data: empty },
     },
@@ -2662,6 +2665,10 @@ function worldKind(p) {
 }
 
 /* ---------- the world: name tags for countries, capitals and big cities, like the markers of the Landeshauptstädte ---------- */
+if (WORLD) fetch(`/data/welt/land/ATA.json?v=${DV}`).then((r) => r.json()).then(({ rings }) => {
+  const set = () => map.getSource("ata")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: rings.map((r) => [r]) } });
+  map.loaded() ? set() : map.once("load", set);
+}).catch(() => {});
 if (WORLD) map.once("load", () => {
   // a dark box that stretches around the text, and the purple pin
   const box = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g); return g.getImageData(0, 0, w, h); };
