@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203194958";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203194958";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203194958";
-const V = "20261203194958"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203200841";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203200841";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203200841";
+const V = "20261203200841"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "3273b7562761";
@@ -220,7 +220,22 @@ function layers({ radar = false } = {}) {
     road("strasse", ["tertiary", "secondary"], C.strasse, [[10, .8], [13, 3], [16, 10], [18, 24]]),
     { id: "gleis", type: "line", source: "omt", "source-layer": "transportation", minzoom: 11,
       filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"]],
-      paint: { "line-color": C.gleis, "line-width": w([[11, .6], [15, 1.6], [18, 3.2]]) } },
+      paint: { "line-color": C.gleis, "line-width": w([[11, .6], [15, 1.6], [18, 3.2]]), "line-opacity": radar ? 1 : ["interpolate", ["linear"], ["zoom"], 16, 1, 16.8, 0] } },
+    // close up, tracks look like tracks: under a train line the sleepers (a wide dashed band), then two rails (a line
+    // drawn on both sides of a gap); tram tracks lie in the street, so they get the rails only
+    ...(radar ? [] : [
+      { id: "gleis-schwellen", type: "line", source: "omt", "source-layer": "transportation", minzoom: 16,
+        filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"]],
+        paint: { "line-color": "#6E6A66", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, 0.75],
+                 "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16, 2.4, 19, 14], "line-dasharray": [0.3, 0.45] } },
+      { id: "schienen", type: "line", source: "omt", "source-layer": "transportation", minzoom: 15,
+        filter: ["all", ["in", ["get", "class"], ["literal", ["rail", "transit"]]], ["in", ["coalesce", ["get", "subclass"], "rail"], ["literal", ["rail", "tram", "light_rail", "narrow_gauge"]]],
+                 ["!=", ["get", "brunnel"], "tunnel"]],
+        layout: { "line-cap": "butt", "line-join": "round" },
+        paint: { "line-color": "#8F9AA8", "line-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.8, 0.95],
+                 "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.6, 19, 2.2],
+                 "line-gap-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.9, 19, 7.5] } },
+    ]),
     road("haupt", ["primary", "trunk", "motorway"], C.gelb, [[8, 1], [12, 3], [15, 9], [18, 28]]),
   );
   // far out: motorways and railways tie the cities together; they step back as you zoom into a city
