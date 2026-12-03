@@ -58,9 +58,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 | [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
 | [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
 | [maps.nenaj.at](https://maps.nenaj.at) | all of Austria as one island, about 141,000 places in 52 kinds |
-| [world.nenaj.at](https://world.nenaj.at) | a globe that flattens as you zoom in; pick countries and they become one island |
+| [world.nenaj.at](https://world.nenaj.at) | a globe that flattens as you zoom in; pick countries and they become one island, or line them up to compare their true sizes |
 
-Every map speaks 50 languages, from Arabic to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
+Every map speaks 51 languages, from Albanian to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
 names on the globe come in 25 of them. Spoken directions are in German and English, and every map comes with plain
 list pages per kind, town and district under `/orte/` and `/en/places/`.
 

@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203024519";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203024519";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203024519";
-const V = "20261203024519"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203024813";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203024813";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203024813";
+const V = "20261203024813"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -2967,8 +2967,11 @@ if (WORLD) {
     // the comparison always fits the screen, also after a reload or on another screen: its layout is fixed anyway
     if (placed && !noFit) {
       // centred on the screen, with the same margin left and right (wide enough to stay clear of the legend)
-      const side = innerWidth < 900 || innerHeight <= 500 ? 30 : Math.round(($("legend").getBoundingClientRect().right || 250) + 40);
-      const bb = placed.bbox, padding = { top: side > 30 ? 90 : 60, bottom: side > 30 ? 90 : 60, left: side, right: side };
+      // centred in the free space between the legend on the left and the buttons on the right
+      const small = innerWidth < 900 || innerHeight <= 500;
+      const left = small ? 30 : Math.round(($("legend").getBoundingClientRect().right || 250) + 40);
+      const right = small ? 30 : Math.round(innerWidth - (document.querySelector(".controls")?.getBoundingClientRect().left || innerWidth - 60) + 40);
+      const bb = placed.bbox, padding = { top: small ? 60 : 90, bottom: small ? 60 : 90, left, right };
       // out no further than a little beyond the whole row
       const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding });
       if (cam?.zoom != null) map.setMinZoom(Math.max(baseMinZoom ?? 0, cam.zoom - 0.9));

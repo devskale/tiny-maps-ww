@@ -1,7 +1,7 @@
-// German is written in the code and English comes from this file; the other 48 languages (the ones Omarchy speaks)
+// German is written in the code and English comes from this file; the other 49 languages (the ones Omarchy speaks, and Albanian)
 // come from /i18n/<code>.json, fetched once at start. The language follows ?lang= in the address, else the
 // browser. Nothing is stored.
-export const LANGS = [["de", "Deutsch"], ["en", "English"], ["ar", "العربية"], ["bn", "বাংলা"], ["bg", "Български"], ["ca", "Català"],
+export const LANGS = [["de", "Deutsch"], ["en", "English"], ["sq", "Shqip"], ["ar", "العربية"], ["bn", "বাংলা"], ["bg", "Български"], ["ca", "Català"],
   ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["hr", "Hrvatski"], ["cs", "Čeština"], ["da", "Dansk"], ["nl", "Nederlands"], ["et", "Eesti"],
   ["fil", "Filipino"], ["fi", "Suomi"], ["fr", "Français"], ["el", "Ελληνικά"], ["he", "עברית"], ["hi", "हिन्दी"], ["hu", "Magyar"],
   ["is", "Íslenska"], ["id", "Bahasa Indonesia"], ["ga", "Gaeilge"], ["it", "Italiano"], ["ja", "日本語"], ["ko", "한국어"], ["lv", "Latviešu"],
