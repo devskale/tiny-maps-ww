@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203143059";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203143059";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203143059";
-const V = "20261203143059"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203144209";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203144209";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203144209";
+const V = "20261203144209"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -2149,6 +2149,9 @@ function navUpdate() {
   }
   const st = next?.st || { type: "arrive" };
   announce(next, st);
+  // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
+  const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
+  if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
   $("navGlyph").innerHTML = `<path d="${TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight}" fill="${st.type === "arrive" ? "#fff" : "none"}" stroke="${st.type === "arrive" ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   $("navIn").textContent = next ? fmtDist(Math.max(0, next.metres)) : fmtDist(left);
   $("navWhat").textContent = sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : "");
@@ -2196,8 +2199,8 @@ async function startNav() {
   voice.said.clear();
   // audio must be unlocked by this tap (iOS); the voice itself loads now and speaks as soon as it is there
   speak(LANG === "en"
-    ? `Route started. ${sayTime(nav.route.seconds)} to go.`
-    : `Route gestartet. ${sayTime(nav.route.seconds)} bis zum Ziel.`, true);
+    ? `Route started. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "on foot " : nav.profile === "bike" ? "by bike " : ""}to go.`
+    : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false;
   clearTransit();
@@ -2321,7 +2324,9 @@ $("navVoice").addEventListener("click", () => {
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, st) {
   if (!next) return;
-  const steps = nav.profile === "car" ? [500, 200, 50] : [100, 20];
+  // how far ahead each move is announced, for the speed of each way to travel: a car hears it half a kilometre ahead,
+  // a bike about 40 s and 12 s before, someone walking about a minute and a few steps before
+  const steps = nav.profile === "car" ? [500, 200, 50] : nav.profile === "bike" ? [200, 60, 15] : [80, 15];
   const key = `${st.loc?.join(",")}|`;
   for (const at of steps) {
     if (next.metres <= at && !voice.said.has(key + at)) {
