@@ -1,0 +1,23 @@
+/* site/polar.mjs. Its own file: the page's CSP allows no inline styles. */
+.polar { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #2A0F3D 0%, #1A0D33 45%, #110B2B 100%);
+  opacity: 0; transition: opacity .5s; }
+.polar.is-open { opacity: 1; }
+/* the map underneath stops being drawn while the disc is up (phones have one GPU for both) */
+html.polar-on body > :not(.polar) { visibility: hidden; }
+.polar-stars, .polar-map, .polar-lights { position: absolute; inset: 0; width: 100%; height: 100%; }
+.polar-map .maplibregl-canvas { outline: none; }
+/* eerie lights at the edges, green and violet, breathing in turn (the wanted level has red and blue) */
+.polar-lights { pointer-events: none; animation: eerie 3.2s ease-in-out infinite; }
+@keyframes eerie {
+  0%, 100% { box-shadow: inset 0 0 120px -40px rgb(57 255 136 / .55), inset 0 0 0 0 rgb(170 90 255 / 0); }
+  50% { box-shadow: inset 0 0 120px -40px rgb(57 255 136 / .05), inset 0 0 160px -50px rgb(170 90 255 / .6); }
+}
+@media (prefers-reduced-motion: reduce) { .polar-lights { animation: none; } .polar-lights { box-shadow: inset 0 0 120px -40px rgb(57 255 136 / .35); } }
+.polar-close { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); z-index: 2;
+  width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: #0A121E; color: #fff; cursor: pointer; }
+.polar-close:hover, .polar-close:focus-visible { background: #FF3D8F; }
+.polar-close svg { width: 22px; height: 22px; }
+.polar-toast { position: absolute; left: 50%; top: max(70px, calc(env(safe-area-inset-top, 0px) + 58px)); transform: translateX(-50%); z-index: 2; margin: 0;
+  padding: 8px 16px; background: #0A121E; color: #fff; font: 700 18px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .14em;
+  text-transform: uppercase; white-space: nowrap; pointer-events: none; transition: opacity .6s; }
+.polar-toast.is-gone { opacity: 0; }

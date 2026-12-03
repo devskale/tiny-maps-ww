@@ -23,8 +23,8 @@ window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60))
 window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
 // Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-const V = "20261202230030";
-const DV = "879b0fa6b101";
+const V = "20261203013614";
+const DV = "79a910344293";
 // any other language: the same tip and the city name once its small language file is here
 if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
   import(`/i18n.js?v=${V}`).then((m) => {
@@ -57,7 +57,7 @@ function start(e) {
   });
 }
 // a returning visitor has everything on the device (the service worker answers): no reason to wait
-if (/map=/.test(location.hash) || new URLSearchParams(location.search).has("test") || new URLSearchParams(location.search).has("poster") || navigator.serviceWorker?.controller) start();
+if (/map=/.test(location.hash) || new URLSearchParams(location.search).has("test") || navigator.serviceWorker?.controller) start();
 else {
   for (const t of EVENTS) addEventListener(t, start, { capture: true, passive: true });
   // by itself about three seconds after the page has loaded (touching the page starts it at once)

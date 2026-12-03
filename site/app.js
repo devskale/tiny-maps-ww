@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203005336";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203005336";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203005336";
-const V = "20261203005336"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203013614";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203013614";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203013614";
+const V = "20261203013614"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "879b0fa6b101";
+const DV = "79a910344293";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -324,10 +324,8 @@ function style({ radar = false } = {}) {
 /* ---------- main map ---------- */
 const hashParams = () => new URLSearchParams(location.hash.slice(1));
 const hadHash = hashParams().has("map");
-// ?poster renders the picture the page shows before the map starts: the first camera, held still
-const POSTER_MODE = new URLSearchParams(location.search).has("poster");
 const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
-const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD && !POSTER_MODE;
+const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD;
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 let map;
@@ -554,9 +552,8 @@ map.on("load", async () => {
   updateWhere();
   loadCells();
   map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name }));
-  // the still picture steps aside once the live map has drawn its first full frame
+  // the loading screen steps aside once the live map has drawn its first full frame
   map.once("idle", () => {
-    if (POSTER_MODE) { window.__tvPosterReady = true; return; }
     const poster = $("poster");
     if (poster) { poster.classList.add("gone"); setTimeout(() => poster.remove(), 500); }
     // a short, calm move over ground that is already loaded: no new tiles, nothing reloads on the way
@@ -1063,7 +1060,27 @@ orbit.addEventListener("click", () => setOrbit(!orbiting));
 for (const ev of ["mousedown", "touchstart", "wheel"]) map.getCanvasContainer().addEventListener(ev, () => orbiting && setOrbit(false), { passive: true });
 $("zin").addEventListener("click", () => map.zoomIn());
 $("zout").addEventListener("click", () => map.zoomOut());
-$("north").addEventListener("click", () => { setOrbit(false); map.easeTo({ bearing: 0 }); });
+let northTaps = [];
+$("north").addEventListener("click", () => {
+  setOrbit(false); map.easeTo({ bearing: 0 });
+  const now = performance.now();
+  northTaps = northTaps.filter((t) => now - t < 3000).concat(now);
+  if (northTaps.length < 5 || document.body.classList.contains("navigating")) return;
+  northTaps = [];
+  // sound has to start inside the tap itself (Safari)
+  const audio = voice.on ? (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)()) : null;
+  audio?.resume?.();
+  import(`./polar.mjs?v=${V}`).then((m) => m.openPolar({ maplibregl, data: `/data/welt/polar.json?v=${DV}`, css: `/polar.css?v=${V}`,
+    countries: fetchWorld("laender.json", "countries"), cities: fetchWorld("staedte.json", "cities"),
+    label: (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en), title: tr("Die Erde ist flach"), close: tr("Schließen"),
+    reduceMotion, back: $("north"), audio,
+    // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
+    onCity: (c) => {
+      const [x, y] = c.at;
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `https://world.nenaj.at/${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    } })).catch((err) => console.warn("polar", err));
+});
 $("share").addEventListener("click", async () => {
   writeShowToLink();
   // the place's name goes into the address too (?at=), since link previews never see what follows the #
