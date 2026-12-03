@@ -26,6 +26,8 @@
   "Näher": "Bliżej",
   "Ort": "Miejsce",
   "Quellen": "Źródła",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Pętla: {stop}",
   "{n} min später": "{n} min opóźnienia",
   "{n} min früher": "{n} min wcześniej",
   "pünktlich": "punktualnie",

@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203203321";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203203321";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203203321";
-const V = "20261203203321"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203203625";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203203625";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203203625";
+const V = "20261203203625"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "52ae0c8fa9e6";
@@ -1620,7 +1620,7 @@ async function vehicleLive(v, next) {
   if (!bits.length) return;
   const st = $("cardStatus");
   st.hidden = false; st.dataset.open = String(late === null || late < 2);
-  st.textContent = bits.join(" · ");
+  st.replaceChildren(...bits.map((b, i) => Object.assign(document.createElement("span"), { className: "chip" + (i === 0 && late !== null ? (late >= 2 ? " is-late" : " is-ok") : ""), textContent: b })));
 }
 // a tapped vehicle: its line and direction, the stops still ahead with their times by the timetable, its course on the map
 function showVehicle(v) {
@@ -1630,17 +1630,25 @@ function showVehicle(v) {
   cardPlace = { pos: v.pos, name: v.line };
   $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
   $("cardName").replaceChildren(badge(v.line, v.colour), document.createTextNode(" " + tr("Richtung {to}", { to: v.towards })));
-  $("cardKind").hidden = false; $("cardKind").textContent = tr("Nach Fahrplan");
+  const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
+  $("cardKind").hidden = false; $("cardKind").textContent = [tr(kindName), tr("Nach Fahrplan")].filter(Boolean).join(" · ");
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
-  const ahead = v.stops.filter((x) => !x.past);
-  // every stop still ahead (the sheet scrolls; pulled up it shows nearly all at once)
-  $("cardDeps").replaceChildren(...ahead.map((x, i) => {
-    const row = document.createElement("div"); row.className = "dep stop-row" + (i === 0 ? " is-next" : "");
-    row.append(Object.assign(document.createElement("span"), { className: "dep-min", textContent: hhmm(x.sec) }),
-      Object.assign(document.createElement("span"), { className: "dep-to", textContent: x.name }));
-    return row;
-  }));
+  // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
+  // stop still ahead, the time on the right; at the end of the line it says so
+  const ahead = v.stops.filter((x) => !x.past), behind = v.stops.filter((x) => x.past).slice(-2);
+  const row = (x, cls) => {
+    const r = document.createElement("div"); r.className = "stop " + cls;
+    r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
+      Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
+      Object.assign(document.createElement("span"), { className: "stop-time", textContent: hhmm(x.sec) }));
+    return r;
+  };
+  const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
+  list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
+  const notes = [];
+  if (ahead.length <= 1) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
+  $("cardDeps").replaceChildren(...notes, list);
   $("cardDeps").hidden = false;
   card.hidden = false;
   document.body.classList.add("card-open");

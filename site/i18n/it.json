@@ -26,6 +26,8 @@
   "Näher": "Avvicina",
   "Ort": "Luogo",
   "Quellen": "Fonti",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Capolinea: {stop}",
   "{n} min später": "{n} min di ritardo",
   "{n} min früher": "{n} min in anticipo",
   "pünktlich": "in orario",

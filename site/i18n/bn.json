@@ -26,6 +26,8 @@
   "Näher": "কাছে",
   "Ort": "স্থান",
   "Quellen": "উৎস",
+  "U-Bahn": "মেট্রো",
+  "Endstation {stop}": "শেষ স্টপ: {stop}",
   "{n} min später": "{n} মিনিট দেরি",
   "{n} min früher": "{n} মিনিট আগে",
   "pünktlich": "সময়মতো",

@@ -26,6 +26,8 @@
   "Näher": "Arčiau",
   "Ort": "Vieta",
   "Quellen": "Šaltiniai",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Galutinė stotelė: {stop}",
   "{n} min später": "vėluoja {n} min",
   "{n} min früher": "{n} min anksčiau",
   "pünktlich": "laiku",

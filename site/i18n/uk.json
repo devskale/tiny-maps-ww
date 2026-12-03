@@ -26,6 +26,8 @@
   "Näher": "Ближче",
   "Ort": "Місце",
   "Quellen": "Джерела",
+  "U-Bahn": "Метро",
+  "Endstation {stop}": "Кінцева: {stop}",
   "{n} min später": "запізнюється на {n} хв",
   "{n} min früher": "раніше на {n} хв",
   "pünktlich": "вчасно",

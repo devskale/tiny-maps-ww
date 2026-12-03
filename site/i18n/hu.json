@@ -26,6 +26,8 @@
   "Näher": "Közelebb",
   "Ort": "Hely",
   "Quellen": "Források",
+  "U-Bahn": "Metró",
+  "Endstation {stop}": "Végállomás: {stop}",
   "{n} min später": "{n} perc késés",
   "{n} min früher": "{n} perccel korábban",
   "pünktlich": "pontos",

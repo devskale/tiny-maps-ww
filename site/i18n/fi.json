@@ -26,6 +26,8 @@
   "Näher": "Lähemmäs",
   "Ort": "Paikka",
   "Quellen": "Lähteet",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Päätepysäkki: {stop}",
   "{n} min später": "{n} min myöhässä",
   "{n} min früher": "{n} min etuajassa",
   "pünktlich": "ajallaan",

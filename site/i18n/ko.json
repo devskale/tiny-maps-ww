@@ -26,6 +26,8 @@
   "Näher": "가까이",
   "Ort": "장소",
   "Quellen": "출처",
+  "U-Bahn": "지하철",
+  "Endstation {stop}": "종점: {stop}",
   "{n} min später": "{n}분 지연",
   "{n} min früher": "{n}분 일찍",
   "pünktlich": "정시",

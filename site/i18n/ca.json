@@ -26,6 +26,8 @@
   "Näher": "Apropa",
   "Ort": "Lloc",
   "Quellen": "Fonts",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Final de línia: {stop}",
   "{n} min später": "{n} min tard",
   "{n} min früher": "{n} min abans",
   "pünktlich": "puntual",

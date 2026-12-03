@@ -26,6 +26,8 @@
   "Näher": "Dichterbij",
   "Ort": "Plaats",
   "Quellen": "Bronnen",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Eindhalte: {stop}",
   "{n} min später": "{n} min te laat",
   "{n} min früher": "{n} min te vroeg",
   "pünktlich": "op tijd",

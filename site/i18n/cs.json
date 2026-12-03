@@ -26,6 +26,8 @@
   "Näher": "Blíž",
   "Ort": "Místo",
   "Quellen": "Zdroje",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Konečná: {stop}",
   "{n} min später": "{n} min zpoždění",
   "{n} min früher": "o {n} min dříve",
   "pünktlich": "včas",

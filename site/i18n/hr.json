@@ -26,6 +26,8 @@
   "Näher": "Bliže",
   "Ort": "Mjesto",
   "Quellen": "Izvori",
+  "U-Bahn": "Podzemna",
+  "Endstation {stop}": "Zadnja stanica: {stop}",
   "{n} min später": "{n} min kasni",
   "{n} min früher": "{n} min ranije",
   "pünktlich": "na vrijeme",

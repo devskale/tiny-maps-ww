@@ -26,6 +26,8 @@
   "Näher": "Rapprocher",
   "Ort": "Lieu",
   "Quellen": "Sources",
+  "U-Bahn": "Métro",
+  "Endstation {stop}": "Terminus : {stop}",
   "{n} min später": "{n} min de retard",
   "{n} min früher": "{n} min d'avance",
   "pünktlich": "à l'heure",

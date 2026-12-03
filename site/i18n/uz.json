@@ -26,6 +26,8 @@
   "Näher": "Yaqinroq",
   "Ort": "Joy",
   "Quellen": "Manbalar",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Oxirgi bekat: {stop}",
   "{n} min später": "{n} daq kechikmoqda",
   "{n} min früher": "{n} daq erta",
   "pünktlich": "o‘z vaqtida",

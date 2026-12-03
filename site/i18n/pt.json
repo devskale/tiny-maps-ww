@@ -26,6 +26,8 @@
   "Näher": "Aproximar",
   "Ort": "Local",
   "Quellen": "Fontes",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Terminal: {stop}",
   "{n} min später": "{n} min atrasado",
   "{n} min früher": "{n} min adiantado",
   "pünktlich": "a horas",

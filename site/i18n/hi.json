@@ -26,6 +26,8 @@
   "Näher": "पास",
   "Ort": "स्थान",
   "Quellen": "स्रोत",
+  "U-Bahn": "मेट्रो",
+  "Endstation {stop}": "अंतिम स्टॉप: {stop}",
   "{n} min später": "{n} मिनट देर",
   "{n} min früher": "{n} मिनट पहले",
   "pünktlich": "समय पर",

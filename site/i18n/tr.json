@@ -26,6 +26,8 @@
   "Näher": "Daha yakın",
   "Ort": "Yer",
   "Quellen": "Kaynaklar",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Son durak: {stop}",
   "{n} min später": "{n} dk gecikmeli",
   "{n} min früher": "{n} dk erken",
   "pünktlich": "zamanında",

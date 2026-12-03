@@ -26,6 +26,8 @@
   "Näher": "Lähemale",
   "Ort": "Koht",
   "Quellen": "Allikad",
+  "U-Bahn": "Metroo",
+  "Endstation {stop}": "Lõpppeatus: {stop}",
   "{n} min später": "{n} min hiljem",
   "{n} min früher": "{n} min varem",
   "pünktlich": "õigel ajal",

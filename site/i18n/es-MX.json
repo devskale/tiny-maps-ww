@@ -26,6 +26,8 @@
   "Näher": "Acercar",
   "Ort": "Lugar",
   "Quellen": "Fuentes",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Terminal: {stop}",
   "{n} min später": "{n} min tarde",
   "{n} min früher": "{n} min antes",
   "pünktlich": "a tiempo",

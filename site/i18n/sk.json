@@ -26,6 +26,8 @@
   "Näher": "Bližšie",
   "Ort": "Miesto",
   "Quellen": "Zdroje",
+  "U-Bahn": "Metro",
+  "Endstation {stop}": "Konečná: {stop}",
   "{n} min später": "{n} min meškanie",
   "{n} min früher": "o {n} min skôr",
   "pünktlich": "načas",

@@ -26,6 +26,8 @@
   "Näher": "Closer",
   "Ort": "Place",
   "Quellen": "Sources",
+  "U-Bahn": "U-Bahn",
+  "Endstation {stop}": "Last stop: {stop}",
   "{n} min später": "{n} min late",
   "{n} min früher": "{n} min early",
   "pünktlich": "on time",
