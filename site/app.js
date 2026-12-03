@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203013614";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203013614";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203013614";
-const V = "20261203013614"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203014237";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203014237";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203014237";
+const V = "20261203014237"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -1386,12 +1386,22 @@ async function transitRoute(later) {
     }
   } catch { found = []; }
   if (seq !== transitSeq || !waypoint) return;
+  // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
+  if (whenMode === "now") found = found.filter((t) => !begun(t));
   tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
   if (!tripList.length) { $("tripDist").textContent = tr("keine Öffi-Verbindung"); return; }
   renderOptions(later ? tripList.length - found.length : 0);
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
+// a trip whose first step lies before this minute (Vienna time; times are HH:MM, a day wraps at midnight)
+function begun(t) {
+  const [h, m] = firstTime(t).split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
+  let d = h * 60 + m - Math.floor(viennaClock().sec / 60);
+  if (d < -720) d += 1440; else if (d > 720) d -= 1440;
+  return d < 0;
+}
 const firstTime = (t) => t.legs[0]?.from.time || "";
 const lastTime = (t) => t.legs[t.legs.length - 1]?.to.time || "";
 let chosen = 0;
