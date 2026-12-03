@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203023653";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203023653";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203023653";
-const V = "20261203023653"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203024519";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203024519";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203024519";
+const V = "20261203024519"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -2818,9 +2818,10 @@ if (WORLD) {
                "line-width": ["interpolate", ["linear"], ["zoom"], 2, 6, 6, 18, 10, 30, 14, 44], "line-offset": SHALLOW_OFFSET(-1) } });
     // comparing sizes: a soft glow of its own colour round every part of a country, so Alaska reads as the USA
     map.addSource("w-glow", { type: "geojson", data: emptyFC });
-    map.addLayer({ id: "w-glow", type: "line", source: "w-glow", layout: { "line-join": "round" },
-      paint: { "line-color": ["get", "col"], "line-opacity": 1, "line-width": ["interpolate", ["linear"], ["zoom"], 1, 12, 4, 26, 8, 44],
-               "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 8, 4, 18, 8, 30] } });
+    // three solid bands, lighter outwards (a blurred line streaks at sharp corners)
+    for (const [id, col, w] of [["w-glow3", "c3", 1], ["w-glow2", "c2", 0.66], ["w-glow", "c1", 0.36]])
+      map.addLayer({ id, type: "line", source: "w-glow", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ["get", col], "line-width": ["interpolate", ["linear"], ["zoom"], 1, 14 * w, 4, 28 * w, 8, 46 * w] } });
     map.addLayer({ id: "w-sand", type: "line", source: "w-coast", layout: { "line-join": "round" },
       paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 2, .8, 8, 1.8, 14, 3] } });
     // routes and the player stay above the sea
@@ -2831,7 +2832,18 @@ if (WORLD) {
     picked.clear(); for (const id of ids) if (byId.has(id)) picked.add(id);
     render(); await apply(true, true);
   };
-  let cmpTags = [], baseMinZoom = null;
+  let cmpTags = [], baseMinZoom = null, cityList = null;
+  // a capital whose tag would run into a country's name stays hidden until zooming in makes room
+  const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  function declutter() {
+    const els = cmpTags.map((m) => m.getElement()), names = els.filter((e) => e.classList.contains("cmp-tag")).map((e) => e.getBoundingClientRect());
+    for (const e of els) if (e.classList.contains("cmp-city")) {
+      const r = [e.getBoundingClientRect(), e.querySelector(".city-name").getBoundingClientRect()];
+      e.style.visibility = names.some((n) => r.some((x) => meet(n, x))) ? "hidden" : "";
+    }
+  }
+  let declutterRaf = 0;
+  map.on("move", () => { if (COMPARE.on && !declutterRaf) declutterRaf = requestAnimationFrame(() => { declutterRaf = 0; declutter(); }); });
   // Size comparison, flat on the open sea: each country drawn equal-area around its own middle (Lambert azimuthal),
   // laid side by side, and put on the map so that the flat Mercator view shows them without distortion
   // (x becomes longitude, y the Mercator latitude of the same distance). Areas stay exact, shapes as on a globe.
@@ -2852,7 +2864,7 @@ if (WORLD) {
     const box = flat.map((rs) => { const pts = rs.flat(); return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]; });
     // left to right in the order picked, a strait of 6 % of the tallest between them; the middle of every country's
     // biggest part on one line, so the row reads level (the USA by its lower 48, not pulled down by Alaska)
-    const gap = 0.06 * Math.max(...box.map((b) => b[3] - b[1]));
+    const gap = 0.14 * Math.max(...box.map((b) => b[3] - b[1]));
     const width = box.reduce((t, b) => t + b[2] - b[0], 0) + gap * (box.length - 1);
     let x = -width / 2, lo = Infinity, hi = -Infinity;
     const out = [], tags = [];
@@ -2862,7 +2874,8 @@ if (WORLD) {
       out.push(rs.map((r) => r.map(([px, py]) => { lo = Math.min(lo, py + dy); hi = Math.max(hi, py + dy); return toMap([px + dx, py + dy]); })));
       // the name above the biggest part
       const mx = main.reduce((t, p) => t + p[0], 0) / (main.length || 1);
-      tags.push({ c: list[k], at: toMap([mx + dx, Math.max(...mys) + dy]), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
+      const f = laea(list[k].at), put = (p) => { const [px, py] = f(p); return toMap([px + dx, py + dy]); };
+      tags.push({ c: list[k], at: toMap([mx + dx, Math.max(...mys) + dy]), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0), put });
       x += x1 - x0 + gap;
     });
     return { sets: out, tags, bbox: [...toMap([-width / 2, lo]), ...toMap([width / 2, hi])] };
@@ -2899,7 +2912,8 @@ if (WORLD) {
     map.setPadding(COMPARE.on || !(innerWidth >= 900 && innerHeight > 500) ? { left: 0, right: 0, top: 0, bottom: 0 } : { left: 250, right: 60, top: 0, bottom: 0 });
     baseMinZoom ??= map.getMinZoom();
     if (!COMPARE.on) map.setMinZoom(baseMinZoom);
-    map.setPaintProperty("w-flach", "line-offset", SHALLOW_OFFSET(COMPARE.on ? 1 : -1));
+    // (comparing, the band lies on the coast under the land: an offset line shoots out in spikes at sharp corners)
+    map.setPaintProperty("w-flach", "line-offset", COMPARE.on ? 0 : SHALLOW_OFFSET(-1));
     const rings = sets.flat();
     // all picked countries as one shape (polygon-clipping, MIT), so neighbours that do not meet vertex for vertex
     // still become one clean island; the outer rings are the coast, lakes and slivers inside are ignored
@@ -2920,21 +2934,41 @@ if (WORLD) {
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
-    if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); map.moveLayer("w-glow", "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
+    if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
     // pink, amber, violet, mint, sky, coral, already mixed into the shallow water: drawn solid, so jagged coasts do not stack up
-    const GLOW = ["#9988B8", "#99AE97", "#799CE0", "#58C3BE", "#5FBCE0", "#999BA4"];
-    map.getSource("w-glow").setData(placed ? { type: "FeatureCollection", features: placed.sets.map((rs, k) => ({ type: "Feature", properties: { col: GLOW[k % GLOW.length] }, geometry: { type: "MultiLineString", coordinates: rs } })) } : emptyFC);
-    if (placed) cmpTags = placed.tags.map(({ c, at, km2 }) => {
+    const GLOW_HUES = ["#FF5FA8", "#FFB45E", "#B98CFF", "#6FE3B5", "#7FD4FF", "#FF8A7A"];
+    const mixHex = (c, t) => { const a = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), b = [0x45, 0xA9, 0xC6];
+      return "#" + a.map((v, i) => Math.round(b[i] + (v - b[i]) * t).toString(16).padStart(2, "0")).join(""); };
+    // the outlines have tiny spurs (a point out and straight back) that a wide glowing line would draw as spikes
+    const despike = (r) => { let pts = r.slice(0, -1);
+      for (let pass = 0; pass < 3; pass++) { const n = pts.length; if (n < 4) break;
+        const keep = pts.filter((p, i) => { const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+          const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+          return !l || (ux * vx + uy * vy) / l > -0.7; });
+        if (keep.length === n) break; pts = keep; }
+      return [...pts, pts[0]]; };
+    map.getSource("w-glow").setData(placed ? { type: "FeatureCollection", features: placed.sets.map((rs, k) => ({ type: "Feature", properties: { c1: mixHex(GLOW_HUES[k % 6], 0.5), c2: mixHex(GLOW_HUES[k % 6], 0.3), c3: mixHex(GLOW_HUES[k % 6], 0.14) }, geometry: { type: "MultiLineString", coordinates: rs.map(despike) } })) } : emptyFC);
+    // every compared country with its capital, put through the same mapping as its coast
+    const capitals = placed ? await (cityList ??= fetchWorld("staedte.json", "cities")).catch(() => []) : [];
+    if (placed) for (const t of placed.tags) for (const c of capitals.filter((x) => x.cap && x.c === t.c.id)) {
+      const el = document.createElement("div"); el.className = "city-mark cmp-city";
+      el.innerHTML = '<span class="city-pin"></span><span class="city-name"></span>';
+      el.querySelector(".city-name").textContent = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en;
+      cmpTags.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(t.put(c.at)).addTo(map));
+    }
+    if (placed) requestAnimationFrame(declutter);
+    if (placed) cmpTags.push(...placed.tags.map(({ c, at, km2 }) => {
       const el = document.createElement("div"); el.className = "map-county cmp-tag";
       el.append(Object.assign(document.createElement("span"), { textContent: label(c) }),
         Object.assign(document.createElement("small"), { textContent: `${km2.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} km²` }));
       return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(at).addTo(map);
-    });
+    }));
     map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
     // the comparison always fits the screen, also after a reload or on another screen: its layout is fixed anyway
     if (placed && !noFit) {
       // centred on the screen, with the same margin left and right (wide enough to stay clear of the legend)
-      const bb = placed.bbox, padding = innerWidth < 900 || innerHeight <= 500 ? { top: 60, bottom: 60, left: 30, right: 30 } : { top: 80, bottom: 80, left: 280, right: 280 };
+      const side = innerWidth < 900 || innerHeight <= 500 ? 30 : Math.round(($("legend").getBoundingClientRect().right || 250) + 40);
+      const bb = placed.bbox, padding = { top: side > 30 ? 90 : 60, bottom: side > 30 ? 90 : 60, left: side, right: side };
       // out no further than a little beyond the whole row
       const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding });
       if (cam?.zoom != null) map.setMinZoom(Math.max(baseMinZoom ?? 0, cam.zoom - 0.9));
