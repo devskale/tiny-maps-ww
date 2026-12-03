@@ -4,7 +4,7 @@
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261203022701";
+const VERSION = "20261203023653";
 const DATA_VERSION = "79a910344293";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
