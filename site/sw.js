@@ -4,7 +4,7 @@
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261203174658";
+const VERSION = "20261203183024";
 const DATA_VERSION = "1f69542b45b3";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
@@ -28,8 +28,10 @@ async function page(req, e) {
   });
   const hit = shared ? null : await cache.match(key.href);
   if (!hit) return net;
+  // an error from the server (a moment during a deploy, a hiccup) shows the kept page, not the error
+  const good = net.then((res) => (res.ok ? res : hit), () => hit);
   const late = new Promise((r) => setTimeout(() => r(hit), 2000));
-  return Promise.race([net.catch(() => hit), late]);
+  return Promise.race([good, late]);
 }
 
 // versioned files and tiles: from the device when there; else from the network, handed over at once and kept in

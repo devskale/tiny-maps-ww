@@ -91,6 +91,14 @@ export default {
       if (res.ok || res.status === 304) return res;
       return env.ASSETS.fetch(new Request(new URL("/404.html", url), request));
     }
+    // a city typed with a capital (phones capitalise the first letter: /Wien) or with index.html: its own address
+    let path = url.pathname;
+    try { path = decodeURIComponent(path); } catch {}
+    const typed = path.match(/^\/([A-Za-zÄÖÜäöü. -]+)(?:\/(?:index\.html)?)?$/);
+    if (typed) {
+      const lower = typed[1].toLowerCase().replace(/[. -]/g, "").replace("ö", "oe").replace("ä", "ae").replace("ü", "ue");
+      if (CITY_PATHS.includes(lower) && url.pathname !== `/${lower}` && url.pathname !== `/${lower}/`) return Response.redirect(new URL(`/${lower}${url.search}`, url).href, 301);
+    }
     // /s/<city> was how an installed app switched cities; now every city has its own path on the same address
     const inApp = url.pathname.match(/^\/s\/([a-z]+)\/?$/);
     if (inApp) return Response.redirect(new URL(inApp[1] === "oesterreich" ? "/" : inApp[1] === "welt" ? "https://world.nenaj.at/" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
