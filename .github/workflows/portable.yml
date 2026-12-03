@@ -1,0 +1,92 @@
+name: portable app
+
+# One file per system that serves the maps on your own computer: local/serve.mjs with site/ inside, compiled with
+# Deno. Every published release gets the files attached; a run started by hand keeps them as workflow artifacts.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.8
+      - name: City pages
+        run: python3 -I scripts/stamp.py && python3 -I scripts/pages.py
+      - name: Compile for every system
+        env:
+          DENO_NO_PACKAGE_JSON: "1"
+        run: |
+          # inputs of the list pages, never fetched by the map
+          find site/data \( -name pois.json -o -name details.json \) -delete
+          rm -rf site/p site/.claude
+          mkdir dist
+          for t in x86_64-pc-windows-msvc:windows-x64 aarch64-apple-darwin:macos-arm64 x86_64-apple-darwin:macos-x64 \
+                   x86_64-unknown-linux-gnu:linux-x64 aarch64-unknown-linux-gnu:linux-arm64; do
+            target=${t%%:*}; name=tiny-maps-${t##*:}
+            exe=tiny-maps; case $target in *windows*) exe=tiny-maps.exe;; esac
+            mkdir -p "build/$name"
+            deno compile -A --no-check --no-config --target "$target" --include site --output "build/$name/$exe" local/serve.mjs
+            cp local/README.txt LICENSE "build/$name/"
+            (cd build && zip -qr "../dist/$name.zip" "$name")
+          done
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable
+          path: dist/*.zip
+
+  # each file starts on its own system and serves Austria, Vienna and the world
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x64, exe: tiny-maps }
+          - { os: ubuntu-24.04-arm, name: linux-arm64, exe: tiny-maps }
+          - { os: macos-latest, name: macos-arm64, exe: tiny-maps }
+          - { os: windows-latest, name: windows-x64, exe: tiny-maps.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable
+      - name: Start and ask
+        run: |
+          unzip -q tiny-maps-${{ matrix.name }}.zip
+          cd tiny-maps-${{ matrix.name }}
+          NO_BROWSER=1 ./${{ matrix.exe }} > log.txt 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:8787/ && break; sleep 1; done
+          cat log.txt
+          curl -sf http://localhost:8787/ | grep -q 'data-city="oesterreich"'
+          curl -sf http://localhost:8787/wien | grep -q 'data-city="wien"'
+          curl -sf http://localhost:8788/ | grep -q 'data-city="welt"'
+          curl -sf -o /dev/null http://localhost:8787/app.css
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/nothing-here)" = 404
+
+  attach:
+    needs: test
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable
+      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-*.zip --clobber -R "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

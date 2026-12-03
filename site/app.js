@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203124138";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203124138";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203124138";
-const V = "20261203124138"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203124708";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203124708";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203124708";
+const V = "20261203124708"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "5ac51bcb5c48";
@@ -11,9 +11,11 @@ const DV = "5ac51bcb5c48";
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 // Austria and every city live on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at
-const ON_MAPS = !location.hostname.startsWith("world.");
-const cityUrl = (c, hash = "") => c.mode === "world" ? `https://world.nenaj.at/${hash}`
-  : (ON_MAPS ? "" : "https://maps.nenaj.at") + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
+// (run on your own computer, local/serve.mjs names its two addresses on the page instead)
+const HOME_OF = { maps: document.documentElement.dataset.maps || "https://maps.nenaj.at", world: document.documentElement.dataset.world || "https://world.nenaj.at" };
+const ON_MAPS = document.documentElement.dataset.maps ? location.origin === HOME_OF.maps : !location.hostname.startsWith("world.");
+const cityUrl = (c, hash = "") => c.mode === "world" ? `${HOME_OF.world}/${hash}`
+  : (ON_MAPS ? "" : HOME_OF.maps) + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
 // which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
 const CITIES = await fetch(`/data/cities.json?v=${DV}`).then((r) => r.json());
 const CITY = CITIES[document.documentElement.dataset.city]
@@ -1107,7 +1109,7 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `https://world.nenaj.at/${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `${HOME_OF.world}/${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }

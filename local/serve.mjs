@@ -1,0 +1,138 @@
+// tiny maps on your own computer: the same Worker as maps.nenaj.at and world.nenaj.at, serving the files in site/.
+// Austria opens on http://localhost:8787, the world one port up. Map tiles, departures, routes and the address search
+// still come from the internet, through the same open services as online.
+//   deno run -A local/serve.mjs            (needs the built pages: python3 scripts/pages.py)
+//   the portable app is this file compiled with Deno, see .github/workflows/portable.yml
+import worker from "../worker.js";
+
+const SITE = new URL("../site/", import.meta.url);
+const PORT = Number(Deno.env.get("PORT")) || 8787;
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp",
+  ico: "image/x-icon", woff2: "font/woff2", pbf: "application/x-protobuf", mp3: "audio/mpeg", wasm: "application/wasm",
+  onnx: "application/octet-stream", f32: "application/octet-stream", gguf: "application/octet-stream", txt: "text/plain; charset=utf-8",
+  xml: "application/xml", webmanifest: "application/manifest+json" };
+
+async function file(path) {
+  try { return await Deno.readFile(new URL(path, SITE)); } catch { return null; }
+}
+
+// site/_headers, as Cloudflare reads it: a path pattern (* matches anything), then indented "Name: value" lines;
+// "! Name" removes what an earlier rule set
+const RULES = [];
+for (const line of new TextDecoder().decode((await file("_headers")) || new Uint8Array()).split("\n")) {
+  if (!line.trim() || line.trim().startsWith("#")) continue;
+  if (!/^\s/.test(line)) {
+    RULES.push({ re: new RegExp("^" + line.trim().split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$"), ops: [] });
+  } else if (RULES.length) {
+    const t = line.trim();
+    if (t.startsWith("!")) RULES.at(-1).ops.push([t.slice(1).trim(), null]);
+    else { const i = t.indexOf(":"); RULES.at(-1).ops.push([t.slice(0, i).trim(), t.slice(i + 1).trim()]); }
+  }
+}
+function withHeaders(path, headers) {
+  for (const r of RULES) if (r.re.test(path)) for (const [k, v] of r.ops) v === null ? headers.delete(k) : headers.set(k, v);
+  return headers;
+}
+
+// env.ASSETS: the files in site/, with Cloudflare's rules for HTML (/impressum is impressum.html, /x/ is x/index.html)
+const ASSETS = {
+  async fetch(request) {
+    const url = new URL(request.url);
+    let path = decodeURIComponent(url.pathname);
+    if (path.split("/").some((p) => p === ".." || p.startsWith("."))) return notFound(request);
+    if (path.endsWith("/index.html")) path = path.slice(0, -10);
+    const tries = path.endsWith("/") ? [path + "index.html"] : [path, path + ".html", path + "/index.html"];
+    for (const t of tries) {
+      const body = await file(t.slice(1));
+      if (!body) continue;
+      const ext = t.split(".").pop();
+      const headers = withHeaders(url.pathname, new Headers({ "Content-Type": TYPES[ext] || "application/octet-stream" }));
+      return new Response(request.method === "HEAD" ? null : body, { headers });
+    }
+    return notFound(request);
+  },
+};
+async function notFound(request) {
+  const body = await file("404.html");
+  return new Response(request.method === "HEAD" ? null : body, { status: 404, headers: { "Content-Type": TYPES.html } });
+}
+
+// caches.default: answers from the services kept in memory for as long as they say (Cache-Control max-age)
+const kept = new Map();
+const cacheKey = (r) => (typeof r === "string" ? r : r.url);
+const cacheDefault = {
+  async match(r) {
+    const e = kept.get(cacheKey(r));
+    if (!e) return undefined;
+    if (e.until < Date.now()) { kept.delete(cacheKey(r)); return undefined; }
+    return new Response(e.body, { status: e.status, headers: e.headers });
+  },
+  async put(r, res) {
+    const age = Number(/(?:s-)?max-age=(\d+)/.exec(res.headers.get("Cache-Control") || "")?.[1] || 0);
+    if (!age) return;
+    kept.set(cacheKey(r), { body: await res.arrayBuffer(), status: res.status, headers: [...res.headers], until: Date.now() + age * 1000 });
+    if (kept.size > 2000) kept.delete(kept.keys().next().value);
+  },
+};
+Object.defineProperty(globalThis.caches, "default", { value: cacheDefault });
+const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughOnException() {} };
+
+// two addresses, as online: the Worker tells Austria and the world apart by the first part of the host name
+function serve(port, sub) {
+  const origin = `http://localhost:${port}`;
+  const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
+  return Deno.serve({ port, hostname: "127.0.0.1", onListen() {} }, async (request) => {
+    const url = new URL(request.url);
+    url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
+    let res;
+    try { res = await worker.fetch(new Request(url, { method: request.method, headers: request.headers }), { ASSETS }, ctx); } catch (err) {
+      console.error(err);
+      return new Response("Fehler / error", { status: 500 });
+    }
+    // links that point back at this host go to this computer
+    const to = res.headers.get("Location");
+    if (to && new URL(to, url).hostname === url.hostname) {
+      const out = new Response(res.body, res);
+      const u = new URL(to, url);
+      out.headers.set("Location", origin + u.pathname + u.search + u.hash);
+      return out;
+    }
+    // the map pages learn both local addresses, so the links between Austria and the world stay on this computer
+    if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
+      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"`);
+      const out = new Response(html, res);
+      // no https here, so no HSTS
+      out.headers.delete("Strict-Transport-Security");
+      return out;
+    }
+    return res;
+  });
+}
+
+try {
+  serve(PORT, "maps");
+  serve(PORT + 1, "world");
+} catch (err) {
+  console.error(`Port ${PORT} oder ${PORT + 1} ist schon belegt. Ein anderer: PORT=9000 ./tiny-maps\n` +
+    `Port ${PORT} or ${PORT + 1} is taken. Pick another: PORT=9000 ./tiny-maps\n`, err.message);
+  Deno.exit(1);
+}
+
+const maps = `http://localhost:${PORT}`, world = `http://localhost:${PORT + 1}`;
+console.log(`
+  tiny maps läuft / is running
+
+  Österreich / Austria   ${maps}
+  Wien / Vienna          ${maps}/wien
+  Welt / World           ${world}
+
+  Fenster schließen oder Strg+C zum Beenden.
+  Close this window or press Ctrl+C to stop.
+`);
+
+// open the map in the default browser, unless told not to (NO_BROWSER=1)
+if (!Deno.env.get("NO_BROWSER")) {
+  const cmd = Deno.build.os === "windows" ? ["cmd", "/c", "start", "", maps] : Deno.build.os === "darwin" ? ["open", maps] : ["xdg-open", maps];
+  try { new Deno.Command(cmd[0], { args: cmd.slice(1), stdout: "null", stderr: "null" }).spawn(); } catch {}
+}

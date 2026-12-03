@@ -14,4 +14,5 @@ The first release: the real world as an open-world game map.
 - Navigation with a German voice that runs in the browser
 - 3D buildings and churches, a minimap, district and state names
 - A home-screen app per city that keeps code, data and seen tiles on the device
-- 50 languages, spoken directions in German and English; list pages per kind, town and district
+- 51 languages, spoken directions in German and English; list pages per kind, town and district
+- A portable app for Windows, macOS and Linux: one file that runs the maps on your own computer

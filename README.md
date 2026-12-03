@@ -76,16 +76,27 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
 - **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
   version, so browsers can keep files for a year and still get a new deploy at once.
 
-## Run it locally
+## Run it on your own computer
 
-You need Python 3 with numpy and Pillow, and Node 22 or newer.
+Download the file for your system from the [latest release](https://github.com/marselnenaj/tiny-maps/releases/latest)
+(`tiny-maps-windows-x64.zip`, `-macos-arm64`, `-macos-x64`, `-linux-x64`, `-linux-arm64`), unzip it and double-click
+`tiny-maps`. Your browser opens Austria on `http://localhost:8787` (Vienna: `/wien`) and the world on
+`http://localhost:8788`; closing the window stops it. The file is not signed with a paid certificate, so Windows and
+macOS ask once before the first start (Windows: More info, Run anyway; macOS: System Settings, Privacy & Security,
+Open Anyway). Map tiles, departures, routes and the address search still come from the same open services as online.
+
+## Run it from the source
+
+You need Python 3 with numpy and Pillow, and Node 22 or newer, or [Deno](https://deno.com).
 
 ```sh
 python3 -I scripts/pages.py               # write the city pages into site/c/
-npx wrangler@4.161.0 dev --port 8790      # then open http://localhost:8790/linz
+npx wrangler@4.169.1 dev --port 8790      # then open http://localhost:8790/linz
+deno run -A local/serve.mjs               # or this: the same Worker on http://localhost:8787 and :8788
 ```
 
 `/` is all of Austria, every city has its own path, and the APIs run through the local Worker too.
+`local/serve.mjs` is what the portable app runs; `.github/workflows/portable.yml` compiles it for every system.
 
 <details>
 <summary><b>Data, deploy and your own instance</b></summary>
