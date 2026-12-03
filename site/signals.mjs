@@ -1,9 +1,9 @@
-// Traffic lights, drawn by the map's own GPU pass instead of as map symbols: a symbol is always painted over the houses,
+// Traffic lights (and the fixed speed cameras, with their own picture), drawn by the map's own GPU pass instead of as map symbols: a symbol is always painted over the houses,
 // so on a tilted map a light behind a block showed through it. Here each light is its picture standing upright at its
 // place on the street, at that place's depth: a house in front hides it, or the part of it the house covers.
 // Lights too close together on screen show one, the same one every frame (fixed order, no flicker while panning).
 
-export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3 }) {
+export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null }) {
   const R = Math.PI / 180;
   // places once in map units; a grid of 0.01 degrees to take only those near the view
   const cell = 0.01, grid = new Map();
@@ -14,7 +14,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
   let gl = null, prog = null, buf = null, idx = null, tex = null;
   const W = image.width / 2, H = image.height / 2;   // the picture is drawn at twice its size in CSS pixels
   const layer = {
-    id: "ampeln", type: "custom", renderingMode: "3d",
+    id, type: "custom", renderingMode: "3d",
     onAdd(_, g) {
       gl = g;
       prog = program(gl, VS, FS);
@@ -44,7 +44,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0), m = new Float64Array(M);
       for (let i = 0; i < 4; i++) m[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
       const cw = map.getCanvas().clientWidth, ch = map.getCanvas().clientHeight;
-      const size = z < 17 ? 0.8 + (z - 15.3) / 1.7 * 0.35 : Math.min(1.5, 1.15 + (z - 17) / 2 * 0.35);
+      const size = sizeOf ? sizeOf(z) : z < 17 ? 0.8 + (z - 15.3) / 1.7 * 0.35 : Math.min(1.5, 1.15 + (z - 17) / 2 * 0.35);
       const w = W * size, h = H * size, taken = [], verts = [], ids = [];
       for (const [, mx, my] of near) {
         const x = mx - c.x, y = my - c.y;

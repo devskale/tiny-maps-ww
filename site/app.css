@@ -506,6 +506,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-top: 1px solid var(--hud-line); font: 600 16px/1.2 var(--font-ui); letter-spacing: .02em; }
 .set-row select { max-width: 60%; padding: 6px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 15px/1.2 var(--font-ui); }
 .set-row select option { color: #0A121E; }
+.set-note { margin: -4px 0 6px; font: 500 13px/1.4 var(--font-ui); letter-spacing: .01em; color: var(--fg-dim, rgb(255 255 255 / .7)); }
 .switch { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: rgb(255 255 255 / .18); position: relative; cursor: pointer; transition: background .15s; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: translate .15s; }
 .switch:checked { background: var(--route); }

@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203211517";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203211517";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203211517";
-const V = "20261203211517"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203224309";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203224309";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203224309";
+const V = "20261203224309"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "52ae0c8fa9e6";
+const DV = "009f38f271bf";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -349,7 +349,8 @@ try {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
   throw err;
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; } };
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+  get nav() { return nav; }, get voice() { return voice; }, warnCams, routeCams, setPos: (p) => { player.pos = p; } };
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
 
 /* ---------- blips ---------- */
@@ -1569,6 +1570,68 @@ function maybeSignals() {
 map.on("moveend", maybeSignals);
 map.once("idle", maybeSignals);
 
+/* ---------- fixed speed cameras (OpenStreetMap highway=speed_camera, scripts/fetch_speedcams.py, about 1,500 in
+   Austria, 32 KB): a small box on a pole on the map from zoom 12.5, and, only if switched on in the settings, a warning
+   while navigating by car. Places that stand still only, no mobile checks: the app compares your position with this
+   list and detects nothing ---------- */
+let blitzer = null;
+const blitzerWarn = () => localStorage.getItem("tv-blitzer") === "on";
+let blitzerStand = "";
+const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; return d.pts || []; }).catch(() => []));
+let blitzerShown = false;
+function maybeBlitzer() {
+  if (blitzerShown || map.getZoom() < 12.5) return;
+  const c = map.getCenter();
+  if (c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1]) return;
+  blitzerShown = true;
+  Promise.all([loadBlitzer(), import(`./signals.mjs?v=${V}`)]).then(([pts, mod]) => {
+    if (!pts.length || map.getLayer("blitzer")) return;
+    // the picture: a grey box with its round lens and a yellow flash, on a pole, drawn once at twice its size
+    const W = 30, H = 60, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#0A121E"; g.fillRect(W / 2 - 2, 34, 4, 24);
+    g.beginPath(); g.roundRect(2, 4, W - 4, 32, 5); g.fillStyle = "#3A4656"; g.fill();
+    g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1.5; g.stroke();
+    g.beginPath(); g.arc(W / 2, 20, 8, 0, Math.PI * 2); g.fillStyle = "#0A121E"; g.fill();
+    g.beginPath(); g.arc(W / 2, 20, 4.5, 0, Math.PI * 2); g.fillStyle = "#8FB8E8"; g.fill();
+    g.beginPath(); g.moveTo(W - 9, 7); g.lineTo(W - 4, 7); g.lineTo(W - 7, 13); g.lineTo(W - 4, 13); g.lineTo(W - 11, 22); g.lineTo(W - 9, 15); g.lineTo(W - 12, 15); g.closePath();
+    g.fillStyle = "#FFC233"; g.fill();
+    const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
+    mod.startSignals(map, maplibregl, pts, cv, { beforeId: before, from: 12.5, id: "blitzer", size: (z) => Math.min(1.25, 0.75 + (z - 12.5) * 0.12) });
+  }).catch(() => { blitzerShown = false; });
+}
+map.on("moveend", maybeBlitzer);
+map.once("idle", maybeBlitzer);
+// the cameras along the planned route: those within 25 m of its line, by their distance from the start
+async function routeCams() {
+  const pts = await loadBlitzer(), line = nav.route?.line;
+  if (!line?.length) return [];
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+  for (const [x, y] of line) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const out = [];
+  for (const [x, y, limit] of pts) {
+    if (x < x0 - 0.001 || x > x1 + 0.001 || y < y0 - 0.001 || y > y1 + 0.001) continue;
+    const n = nearestOnRoute([x, y]);
+    if (n.d < 25) out.push({ at: n.at, limit, said: false });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+// once per camera, 400 m ahead by car (with the cue), and on the screen
+function warnCams(done) {
+  // only by car, only if switched on, and only while you are in Austria (never across the border)
+  if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || !inRing(player.pos, AT_RING)) return;
+  if (nav.camsFor !== nav.route) { nav.camsFor = nav.route; nav.cams = []; routeCams().then((c) => { if (nav.camsFor === nav.route) nav.cams = c; }); return; }
+  for (const c of nav.cams || []) {
+    const ahead = c.at - done;
+    if (c.said || ahead < 0 || ahead > 400) continue;
+    // two boxes close together (one each way, or a section start) are one warning
+    for (const o of nav.cams) if (o.at >= c.at && o.at - c.at < 150) o.said = true;
+    const m = Math.max(50, Math.round(ahead / 50) * 50);
+    speak(LANG === "en" ? `Speed camera in ${sayDist(m)}${c.limit ? `, limit ${c.limit}` : ""}.` : `Radarbox in ${sayDist(m)}${c.limit ? `, erlaubt sind ${c.limit}` : ""}.`, true, true);
+    flash(tr("Radarbox in {d}", { d: fmtDist(m) }) + (c.limit ? ` (${c.limit} km/h)` : ""));
+  }
+}
+
 /* ---------- the Öffis moving over the map, where the timetable has them now (site/vehicles.mjs): loaded once you are
    close enough to a city that has a timetable file, switched off in the settings ---------- */
 let vehicles = null, vehLoading = false;
@@ -2459,6 +2522,7 @@ function navUpdate() {
   }
   const st = next?.st || { type: "arrive" };
   announce(next, after);
+  warnCams(done);
   // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
   if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
@@ -2679,6 +2743,10 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setText").addEventListener("change", (e) => { localStorage.setItem("tv-text", e.target.value); text(e.target.value); });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
+  $("setBlitzer").checked = blitzerWarn();
+  // the date of the list under the switch, once the settings are opened
+  btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
+  $("setBlitzer").addEventListener("change", (e) => { localStorage.setItem("tv-blitzer", e.target.checked ? "on" : "off"); if (e.target.checked) loadBlitzer(); });
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });
