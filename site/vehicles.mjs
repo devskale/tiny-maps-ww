@@ -10,7 +10,12 @@ const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
 // a 12-metre city bus
 const BODY = { metro: { parts: 6, len: 18.4, w: 2.8, h: 3.5 }, tram: { parts: 5, len: 6.8, w: 2.4, h: 3.4 },
   rail: { parts: 3, len: 25, w: 2.9, h: 3.9 }, bus: { parts: 1, len: 12, w: 2.55, h: 3.1 } };
-const LIVERY = { red: [0.80, 0.09, 0.13], silver: [0.86, 0.88, 0.91], blue: [0.10, 0.26, 0.55] };
+// the liveries, body and second colour: Wiener Linien trams (ULF, Flexity) red with a grey-black window band and a
+// white roof, buses (Citaro) red with a light grey roof, the U-Bahn bare aluminium with black ends and a red line,
+// the Badner Bahn blue and white, trains white with red
+const LIVERY = { red: [0.78, 0.07, 0.11], silver: [0.78, 0.80, 0.83], blue: [0.08, 0.22, 0.50], white: [0.92, 0.92, 0.93] };
+const SECOND = { tram: [0.93, 0.93, 0.91], bus: [0.84, 0.85, 0.86], metro: [0.78, 0.07, 0.11], rail: [0.78, 0.07, 0.11] };
+const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
@@ -25,9 +30,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const route = T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
     const c = hexRgb(colour(line, route[2]));
     // the Wiener Linien colours: trams and buses red, the U-Bahn silver with a band in its line's colour, the Badner Bahn blue
-    const body = /^(WLB|BB)$/.test(line) ? LIVERY.blue : kind === "metro" ? LIVERY.silver : LIVERY.red;
+    const blue = /^(WLB|BB)$/.test(line);
+    const body = blue ? LIVERY.blue : kind === "metro" ? LIVERY.silver : kind === "rail" ? LIVERY.white : LIVERY.red;
     return { ...p, cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c, body,
-             stripe: kind === "metro" ? c : [0.95, 0.95, 0.95], starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
+             stripe: blue ? LIVERY.white : SECOND[kind] || SECOND.tram, starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
   const cell = 0.002, grids = {};
@@ -272,27 +278,56 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           fx += rx; fy += ry; bx += rx; by += ry;
         }
         const dx = (fx - bx) * kx, dy = (fy - by) * ky, l = Math.hypot(dx, dy) || 1;
-        // across the part, half its width, in metres east and north
-        const sx = (-dy / l) * B.w / 2, sy = (dx / l) * B.w / 2;
+        const ux = dx / l, uy = dy / l;
         const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x - origin[0], c.y - origin[1], c.z]; };
-        const h = under ? 0.05 : B.h;
-        const fl = m(fx, fy, sx, sy, 0), fr = m(fx, fy, -sx, -sy, 0), bl = m(bx, by, sx, sy, 0), br = m(bx, by, -sx, -sy, 0);
-        const FL = m(fx, fy, sx, sy, h), FR = m(fx, fy, -sx, -sy, h), BL = m(bx, by, sx, sy, h), BR = m(bx, by, -sx, -sy, h);
-        // face: 0 roof, 1 side, 2 front, 3 back; uv in metres (along, up) for the painting; the light per face
-        const face = (a, b, c, d, f, ua, ub, shade) => {
-          const s = verts.length / 16;
-          const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
-          const flags = (p.kind === "metro" ? 1 : 0) + (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0);
-          for (const [pt, u, w] of [[a, 0, 0], [b, ua, 0], [c, ua, ub], [d, 0, ub]]) verts.push(...pt, u, w, f, flags, B.len, B.w, ...body, ...extra, shade);
-          ids.push(s, s + 1, s + 2, s, s + 2, s + 3);
+        // a point of this part: a metres from its back along it, s metres to its left, z up
+        const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
+        const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;
+        const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
+        const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
+          const s0 = verts.length / 16;
+          pts.forEach((pt3, i) => verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...body, ...extra, shade));
+          ids.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3);
         };
-        const sun = (nx, ny) => 0.72 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83);
-        face(BL, FL, FR, BR, 0, B.len, B.w, 1.08);                                    // roof
-        if (under) continue;
-        face(bl, fl, FL, BL, 1, B.len, h, sun(sx / (B.w / 2), sy / (B.w / 2)));       // left side
-        face(fr, br, BR, FR, 1, B.len, h, sun(-sx / (B.w / 2), -sy / (B.w / 2)));     // right side
-        face(fl, fr, FR, FL, k === 0 ? 2 : 3, B.w, h, sun(dx / l, dy / l));           // front of the part
-        face(br, bl, BL, BR, k === B.parts - 1 ? 2 : 3, B.w, h, sun(-dx / l, -dy / l)); // back of the part
+        const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
+        const hw = B.w / 2;
+        if (under) {
+          // in a tunnel: the flat outline only
+          quad([pt(0, hw, 0.05), pt(l, hw, 0.05), pt(l, -hw, 0.05), pt(0, -hw, 0.05)], [[0, 0], [B.len, 0], [B.len, B.w], [0, B.w]], 0, 1.08, B.len, B.w);
+          continue;
+        }
+        // the body: straight sides up to the shoulder, a rounded shoulder (one sloped strip) to a narrower roof, the
+        // cab ends raked back (the windscreen leans), a dark bellows to the next part
+        const H = B.h, r = 0.32, ins = 0.26, top = H - r;
+        const cabF = k === 0, cabB = k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail");
+        const rake = { metro: 0.45, rail: 0.55, tram: 0.35, bus: 0.12 }[p.kind] || 0.2;
+        const fF = cabF ? rake : 0, fB = cabB ? rake : 0;             // set back at the top, front and back
+        const sF = fF * top / H, sB = fB * top / H;                     // at the shoulder
+        const nL = [-uy, ux];                                             // the left side's direction, east and north
+        // sides (u from the back along, v up)
+        for (const side of [1, -1]) {
+          const S = side * hw, n = [nL[0] * side, nL[1] * side];
+          quad([pt(0, S, 0), pt(l, S, 0), pt(l - sF, S, top), pt(sB, S, top)], [[0, 0], [l, 0], [l - sF, top], [sB, top]], side > 0 ? 1 : 7, sun(n[0], n[1]));
+          // the shoulder
+          quad([pt(sB, S, top), pt(l - sF, S, top), pt(l - fF, side * (hw - ins), H), pt(fB, side * (hw - ins), H)], [[sB, 0], [l - sF, 0], [l - fF, 1], [fB, 1]], 4, sun(n[0] * 0.6, n[1] * 0.6, 0.7));
+        }
+        // the roof
+        quad([pt(fB, hw - ins, H), pt(l - fF, hw - ins, H), pt(l - fF, -(hw - ins), H), pt(fB, -(hw - ins), H)], [[fB, 0], [l - fF, 0], [l - fF, B.w - 2 * ins], [fB, B.w - 2 * ins]], 0, 1.06);
+        // the two ends (u across from the left, v up) with their shoulders
+        const endFace = (front) => {
+          const a0 = front ? l : 0, sa = front ? l - sF : sB, ta = front ? l - fF : fB, dir = front ? 1 : -1;
+          const cab = front ? cabF : cabB, f = cab ? 2 : (front || k < B.parts - 1) ? 3 : 8;
+          const L = front ? hw : -hw;
+          quad([pt(a0, L, 0), pt(a0, -L, 0), pt(sa, -L, top), pt(sa, L, top)], [[0, 0], [B.w, 0], [B.w, top], [0, top]], f, sun(ux * dir, uy * dir), l, B.w);
+          quad([pt(sa, L, top), pt(sa, -L, top), pt(ta, -(front ? hw - ins : -(hw - ins)), H), pt(ta, front ? hw - ins : -(hw - ins), H)], [[0, 0], [B.w, 0], [B.w, 1], [0, 1]], 4, sun(ux * dir * 0.6, uy * dir * 0.6, 0.7));
+        };
+        endFace(true); endFace(false);
+        // the bellows to the next part, in the gap behind this one
+        if (k < B.parts - 1) {
+          const g = gap + 0.1, bw = hw - 0.18, bz = H - 0.45;
+          for (const side of [1, -1]) quad([pt(-g, side * bw, 0.25), pt(0.05, side * bw, 0.25), pt(0.05, side * bw, bz), pt(-g, side * bw, bz)], [[0, 0], [g, 0], [g, bz], [0, bz]], 5, sun(nL[0] * side, nL[1] * side) * 0.9);
+          quad([pt(-g, bw, bz), pt(0.05, bw, bz), pt(0.05, -bw, bz), pt(-g, -bw, bz)], [[0, 0], [g, 0], [g, 1], [0, 1]], 5, 1);
+        }
       }
     }
     gl.useProgram(progBox.p);
@@ -484,54 +519,119 @@ const BOX_VS = `#version 300 es
 uniform mat4 u_matrix; in vec3 a_pos; in vec2 a_uv; in vec4 a_face; in vec3 a_body; in vec3 a_stripe; in float a_shade;
 out vec2 v_uv; flat out vec4 v_face; out vec3 v_body; out vec3 v_stripe; out float v_shade;
 void main() { v_uv = a_uv; v_face = a_face; v_body = a_body; v_stripe = a_stripe; v_shade = a_shade; gl_Position = u_matrix * vec4(a_pos, 1.0); }`;
-// the painting, in metres on each face: windows with pillars between them on the sides, a dark skirt, a band in the
-// line's colour on the U-Bahn, the windscreen on the front, the roof light with its kit; all edges smoothed, so no
-// zoom shows pixels
+// the painting, in metres on each face, after the real vehicles: windows in a dark band with thin pillars, doors
+// with their glass and a seam, a black skirt, on the bus its wheels; the cab with its leaning windscreen, the amber
+// destination display, headlights, on the tail red lights; the roof in the second colour with its air unit (and on a
+// tram the pantograph); all edges smoothed, so no zoom shows pixels
+//   faces: 0 roof, 1 left side, 7 right side, 2 cab, 3 inner end, 8 tail, 4 shoulder, 5 bellows
+//   flags: 2 first part, 4 last part, 8 pantograph, 16 x kind (0 tram, 1 U-Bahn, 2 train, 3 bus), 64 x part
 const BOX_FS = `#version 300 es
 precision highp float; uniform float u_ghost;
 in vec2 v_uv; flat in vec4 v_face; in vec3 v_body; in vec3 v_stripe; in float v_shade; out vec4 o;
-float band(float x, float a, float b) { float w = fwidth(x) * 1.2; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+float band(float x, float a, float b) { float w = fwidth(x) * 1.2 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+float disc(vec2 p, float r) { float d = length(p), w = fwidth(d) + 1e-4; return 1.0 - smoothstep(r - w, r + w, d); }
+vec3 glassAt(float h, float top) { return mix(vec3(0.06, 0.09, 0.13), vec3(0.30, 0.38, 0.48), smoothstep(top - 0.9, top, h) * 0.55); }
 void main() {
-  vec3 body = v_body, glass = vec3(0.10, 0.14, 0.20), ink = vec3(0.05, 0.07, 0.11);
-  vec3 c = body;
-  float f = v_face.x, u = v_uv.x, h = v_uv.y;
-  float flags = v_face.y, len = v_face.z, wid = v_face.w;
-  bool front = mod(floor(flags / 2.0), 2.0) > 0.5, back = mod(floor(flags / 4.0), 2.0) > 0.5, panto = flags >= 8.0;
-  if (f < 0.5) {
-    // the roof, as seen from above: the body's colour a little deeper, a dark rim, grey kit on it (an air unit on
-    // every part, a pantograph on every other part of a tram), the windscreen sloping away at the front
-    c = body * 0.9;
-    float rim = 1.0 - band(u, 0.22, len - 0.22) * band(h, 0.2, wid - 0.2);
-    c = mix(c, ink, rim * 0.85);
-    float unit = band(u, len * 0.5 - 1.1, len * 0.5 + 1.1) * band(h, wid * 0.22, wid * 0.78);
-    c = mix(c, vec3(0.70, 0.72, 0.75), unit);
-    c = mix(c, vec3(0.45, 0.47, 0.50), unit * band(fract(u * 2.5), 0.0, 0.12));
-    if (panto) {
-      float arm = band(u, len * 0.22 - 0.06, len * 0.22 + 0.06) + band(u, len * 0.22 + 1.1, len * 0.22 + 1.22);
-      float bar = band(h, wid * 0.15, wid * 0.85) * band(u, len * 0.22, len * 0.22 + 1.2);
-      c = mix(c, vec3(0.16, 0.18, 0.21), clamp(arm * band(h, wid * 0.15, wid * 0.85) + bar * band(fract(h * 3.0), 0.0, 0.25), 0.0, 1.0));
-    }
-    if (front) c = mix(c, glass + vec3(0.08), band(u, len - 0.9, len - 0.22) * band(h, 0.2, wid - 0.2));
-    if (back) c = mix(c, glass + vec3(0.04), band(u, 0.22, 0.6) * band(h, 0.35, wid - 0.35));
-  } else if (f < 1.5) {              // a side: skirt, windows between pillars, a band in the line's colour
-    float win = band(h, 1.25, 2.55) * (1.0 - band(fract(u / 1.55), 0.0, 0.11));
-    c = mix(c, ink, band(h, 0.0, 0.42));
-    c = mix(c, v_stripe, mod(flags, 2.0) * band(h, 0.92, 1.2));
-    c = mix(c, glass + 0.12 * h / 3.0, win);
-  } else if (f < 2.5) {              // the front: a wide windscreen above, the bumper below
-    c = mix(c, ink, band(h, 0.0, 0.42));
-    c = mix(c, glass + vec3(0.10), band(h, 1.15, 2.85) * band(u, 0.18, 2.6));
-  } else {                           // the joint between two parts: a dark bellows
-    c = mix(body, ink, 0.75);
-  }
+  float f = v_face.x, u = v_uv.x, h = v_uv.y, flags = v_face.y, len = v_face.z, wid = v_face.w;
+  vec3 body = v_body;
   if (u_ghost > 0.5) {
     // in a tunnel: the part's outline in its line's colour over a faint fill, as if seen through the ground
-    float len = v_stripe.x, wid = v_stripe.y;
-    float d = min(min(u, len - u), min(h, wid - h)), w = fwidth(d) + 0.04;
+    float L = v_stripe.x, W = v_stripe.y;
+    float d = min(min(u, L - u), min(h, W - h)), w = fwidth(d) + 0.04;
     float edge = 1.0 - smoothstep(0.32, 0.32 + w, d);
-    vec3 col = mix(body, vec3(1.0), 0.25);
-    o = vec4(col, 1.0) * mix(0.2, 0.95, edge);
+    o = vec4(mix(body, vec3(1.0), 0.25), 1.0) * mix(0.2, 0.95, edge);
     return;
+  }
+  float kind = mod(floor(flags / 16.0), 4.0), part = floor(flags / 64.0);
+  bool panto = mod(floor(flags / 8.0), 2.0) > 0.5;
+  bool tram = kind < 0.5, metro = abs(kind - 1.0) < 0.5, rail = abs(kind - 2.0) < 0.5, bus = kind > 2.5;
+  vec3 acc = v_stripe, ink = vec3(0.04, 0.045, 0.055), frame = vec3(0.10, 0.11, 0.12), amber = vec3(1.0, 0.62, 0.12);
+  vec3 roofc = metro ? body * 0.94 : acc;
+  // window band per vehicle (bottom, top) and the side's height
+  vec2 wb = tram ? vec2(1.0, 2.55) : bus ? vec2(1.1, 2.45) : metro ? vec2(1.2, 2.45) : vec2(1.35, 2.7);
+  vec3 c = body;
+  if (f > 0.5 && f < 1.5 || f > 6.5) {
+    bool right = f > 6.5;
+    // a gentle light from above, darker towards the street
+    c = body * mix(0.86, 1.04, smoothstep(0.0, 3.0, h));
+    if (metro) c = mix(c, c * 1.08, band(fract(u * 0.7), 0.0, 0.5) * 0.25);           // the aluminium's ribs
+    // the window band: grey-black on trams and buses, glass between thin pillars
+    float bandOn = band(h, wb.x - (tram ? 0.14 : 0.08), wb.y + (tram ? 0.16 : 0.08));
+    c = mix(c, frame, bandOn);
+    float pill = tram ? 1.7 : bus ? 1.45 : metro ? 1.55 : 1.8;
+    float win = band(h, wb.x, wb.y) * (1.0 - band(fract(u / pill), 0.0, 0.06));
+    c = mix(c, glassAt(h, wb.y), win);
+    if (tram) c = mix(c, acc, band(h, wb.x - 0.36, wb.x - 0.24));                       // a white line under the windows
+    if (metro || rail) c = mix(c, acc, band(h, wb.x - 0.42, wb.x - 0.26));              // the red line
+    // doors: trams and buses on the right side only, the U-Bahn and trains on both
+    float door = 0.0, dw = 1.3, dc = -10.0;
+    if (tram && right && mod(part, 2.0) < 0.5) dc = len * 0.5;
+    if (bus && right) { float a = abs(u - (len - 1.9)), b2 = abs(u - len * 0.47), c3 = abs(u - 2.5), m = min(a, min(b2, c3)); dc = a <= m ? len - 1.9 : b2 <= m ? len * 0.47 : 2.5; dw = 1.2; }
+    if (metro) { float a = len * 0.2, b2 = len * 0.5, c3 = len * 0.8; dc = abs(u - a) < abs(u - b2) ? a : (abs(u - b2) < abs(u - c3) ? b2 : c3); }
+    if (rail) dc = abs(u - len * 0.25) < abs(u - len * 0.75) ? len * 0.25 : len * 0.75;
+    float dd = abs(u - dc), dtop = wb.y + 0.12;
+    if (dd < dw * 0.5 + 0.06 && h < dtop + 0.02) {
+      float outer = band(dd, -1.0, dw * 0.5) * band(h, 0.18, dtop);
+      c = mix(c, metro ? body * 0.82 : frame, outer);
+      float pane = band(dd, 0.06, dw * 0.5 - 0.08) * band(h, metro ? wb.x : 0.55, dtop - 0.1);
+      c = mix(c, glassAt(h, dtop), pane);
+      c = mix(c, ink, band(dd, -1.0, 0.025) * band(h, 0.18, dtop));                   // the seam between the leaves
+    }
+    // the skirt, and on the bus its wheels in their arches
+    c = mix(c, ink * 1.6, band(h, -1.0, tram ? 0.22 : bus ? 0.3 : 0.55));
+    if (bus) {
+      for (int i = 0; i < 2; i++) {
+        vec2 w = vec2(u - (i == 0 ? len - 2.75 : 3.3), h - 0.5);
+        c = mix(c, c * 0.35, disc(w, 0.66));
+        c = mix(c, vec3(0.06), disc(w, 0.5));
+        c = mix(c, vec3(0.55, 0.57, 0.6), disc(w, 0.24));
+      }
+    }
+    if (metro || rail || tram) {
+      // the bogies under the floor
+      for (int i = 0; i < 2; i++) { float x = i == 0 ? len * 0.18 : len * 0.82; c = mix(c, vec3(0.08), band(u, x - 1.1, x + 1.1) * band(h, -1.0, tram ? 0.3 : 0.75)); }
+    }
+  } else if (f > 3.5 && f < 4.5) {   // the rounded shoulder
+    c = (bus ? mix(body, roofc, smoothstep(0.3, 0.7, h)) : roofc) * mix(0.92, 1.02, h);
+  } else if (f < 0.5) {              // the roof seen from above
+    c = roofc * 0.96;
+    float unit = band(u, len * 0.5 - (bus ? 2.2 : 1.1), len * 0.5 + (bus ? 2.2 : 1.1)) * band(h, wid * 0.12, wid * 0.62);
+    c = mix(c, mix(roofc, vec3(0.62, 0.64, 0.67), 0.6), unit);
+    c = mix(c, vec3(0.40, 0.42, 0.45), unit * band(fract(u * 2.5), 0.0, 0.12));
+    if (bus) c = mix(c, vec3(0.25, 0.27, 0.30), band(u, 1.0, 1.8) * band(h, wid * 0.3, wid * 0.5));   // the hatch
+    if (panto) {
+      float x0 = len * 0.45;
+      float arm = band(u, x0 - 0.05, x0 + 0.05) + band(u, x0 + 1.1, x0 + 1.2);
+      float bar = band(h, wid * 0.12, wid * 0.62) * band(u, x0, x0 + 1.2);
+      c = mix(c, vec3(0.14, 0.15, 0.17), clamp(arm * band(h, wid * 0.12, wid * 0.62) + bar * band(fract(h * 3.0), 0.0, 0.25), 0.0, 1.0));
+    }
+  } else if (f > 1.5 && f < 2.5) {   // the cab: windscreen, display, lights
+    vec3 mask = metro || rail ? ink : body;
+    c = mask * mix(0.85, 1.05, smoothstep(0.0, 2.5, h));
+    if (tram) c = mix(c, frame, band(h, 0.95, 9.0) * band(u, 0.08, wid - 0.08));     // the black frame round the glass
+    float ws0 = bus ? 0.95 : tram ? 1.05 : 1.15;
+    float screen = band(h, ws0, 2.62 + (bus ? 0.0 : 0.25)) * band(u, 0.16, wid - 0.16);
+    c = mix(c, glassAt(h, 2.9) + vec3(0.04), screen);
+    // the destination display along the top of the glass, amber dots
+    float disp = band(h, 2.35 + (bus ? 0.0 : 0.25), 2.58 + (bus ? 0.0 : 0.25)) * band(u, 0.45, wid - 0.45);
+    float dots = step(0.35, fract(u * 18.0)) * step(0.35, fract(h * 18.0));
+    c = mix(c, mix(amber * 0.35, amber, dots), disp);
+    // headlights low at both corners, a bumper below
+    float hl = band(h, bus ? 0.45 : 0.62, bus ? 0.68 : 0.86) * (band(u, 0.18, 0.62) + band(u, wid - 0.62, wid - 0.18));
+    c = mix(c, vec3(1.0, 0.97, 0.88), hl);
+    c = mix(c, ink * 1.5, band(h, -1.0, bus ? 0.3 : 0.22));
+    if (metro || rail) c = mix(c, acc, band(h, 0.95, 1.05) * band(u, 0.1, wid - 0.1));
+  } else if (f > 7.5) {              // the tail: a window, red lights, on the bus the engine grille
+    c = body * mix(0.85, 1.02, smoothstep(0.0, 2.5, h));
+    c = mix(c, glassAt(h, 2.6), band(h, bus ? 1.75 : 1.2, 2.55) * band(u, 0.3, wid - 0.3));
+    float tl = band(h, 0.55, bus ? 1.35 : 0.95) * (band(u, 0.1, 0.32) + band(u, wid - 0.32, wid - 0.1));
+    c = mix(c, vec3(0.85, 0.06, 0.06), tl);
+    if (bus) c = mix(c, ink * 1.4, band(h, 0.35, 1.05) * band(u, 0.6, wid - 0.6) * (0.6 + 0.4 * step(0.5, fract(h * 9.0))));
+    c = mix(c, ink * 1.5, band(h, -1.0, 0.3));
+  } else if (f > 4.5 && f < 5.5) {   // the bellows: dark folds
+    c = mix(ink * 1.4, ink * 2.6, step(0.5, fract(u * 14.0)));
+  } else {                           // an inner end, mostly hidden by the bellows
+    c = body * 0.55;
   }
   o = vec4(c * v_shade, 1.0);
 }`;
