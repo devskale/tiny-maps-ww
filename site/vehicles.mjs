@@ -42,7 +42,8 @@ export function startVehicles(map, T, { colour, now, onTap }) {
   });
 
   const empty = { type: "FeatureCollection", features: [] };
-  map.addSource("vehicles", { type: "geojson", data: empty });
+  // a shallow tile index: points need no detail levels, and each update re-cuts it
+  map.addSource("vehicles", { type: "geojson", data: empty, maxzoom: 14, buffer: 32 });
   const z = ["zoom"];
   map.addLayer({ id: "vehicles", type: "symbol", source: "vehicles", minzoom: 13,
     layout: { "icon-image": ["concat", "veh|", ["get", "k"], "|", ["get", "c"]], "icon-rotate": ["get", "b"], "icon-rotation-alignment": "map",
@@ -89,10 +90,11 @@ export function startVehicles(map, T, { colour, now, onTap }) {
     }
     return { type: "FeatureCollection", features: feats };
   }
-  // ten updates a second while the map shows them, none while it is hidden or zoomed far out
+  // four updates a second while the map stands still and shows them; none while it is dragged or zoomed (each update
+  // makes the map place its symbols again, which would make the drag stutter), hidden or zoomed far out
   function tick(ts) {
     raf = requestAnimationFrame(tick);
-    if (!on || document.hidden || map.getZoom() < 13 || ts - lastAt < 100) return;
+    if (!on || document.hidden || map.getZoom() < 13 || map.isMoving() || ts - lastAt < 250) return;
     lastAt = ts;
     map.getSource("vehicles")?.setData(positions());
   }

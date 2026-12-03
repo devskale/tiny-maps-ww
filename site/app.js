@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203154551";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203154551";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203154551";
-const V = "20261203154551"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203162643";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203162643";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203162643";
+const V = "20261203162643"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "adfc3c6e8ebf";
@@ -667,13 +667,32 @@ function setHover(i) {
   hoverI = i;
   if (map.getLayer("pois-hover")) map.setFilter("pois-hover", ["==", ["get", "i"], i]);
 }
+// while the map is dragged, zoomed or turned no blip is looked up: the name comes once the pointer rests on a blip
+// for a moment (looked up at most once a frame), so sweeping across the map shows no flicker of names
+let hoverAt = null, hoverRaf = 0;
+const clearHover = () => { clearTimeout(tipTimer); setHover(-1); tip.hidden = true; };
+map.on("dragstart", () => { dragging = true; clearHover(); });
+map.on("dragend", () => { dragging = false; });
+map.on("zoomstart", clearHover);
+map.on("rotatestart", clearHover);
 map.on("mousemove", (e) => {
   pointer = e.lngLat;
   queueWhere();
-  if (dragging) return;
-  const f = blipAt(e.point);
-  if (f) { map.getCanvas().style.cursor = "pointer"; setHover(f.properties.i); showTip(f, e.point); }
-  else { map.getCanvas().style.cursor = onPlayer(e.point) ? "grab" : ""; setHover(-1); tip.hidden = true; }
+  if (dragging || map.isMoving() || e.originalEvent.buttons) return;
+  hoverAt = e.point;
+  if (hoverRaf) return;
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0;
+    const point = hoverAt, f = blipAt(point);
+    clearTimeout(tipTimer);
+    if (f) {
+      map.getCanvas().style.cursor = "pointer";
+      // the same blip again: the name follows the pointer; a new one shows after a short rest
+      if (f.properties.i === hoverI && !tip.hidden) { showTip(f, point); return; }
+      tip.hidden = true;
+      tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f.properties.i); showTip(f, point); } }, 140);
+    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : ""; setHover(-1); tip.hidden = true; }
+  });
 });
 map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });
 
