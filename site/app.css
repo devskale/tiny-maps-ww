@@ -387,6 +387,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
   .foot { left: var(--edge-l); max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
   .foot a, .foot button { padding: 4px 5px; letter-spacing: .02em; }
+  /* one row on a phone: the author credit moves into the sources (it opens first there) */
+  .foot > .by { display: none; }
   .credit { left: var(--edge-l); right: var(--edge-r); max-width: none; }
 }
 @media (max-height: 500px) {
