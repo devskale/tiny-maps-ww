@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203162643";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203162643";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203162643";
-const V = "20261203162643"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203163020";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163020";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163020";
+const V = "20261203163020"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "adfc3c6e8ebf";
@@ -1464,21 +1464,18 @@ async function showRoadworks(line) {
   }
 }
 
-/* ---------- a new version while the map is open (a home-screen app may stay open for days): back in front after a
-   while, it asks for an update; once the new version has taken over, the page reloads where it is (the view lives in
-   the address), unless a navigation or a planned route is running ---------- */
+/* ---------- a new version while the map is open (a home-screen app may stay open for days): it is never reloaded
+   in front of you. Once a new version has taken over, the page reloads the next time it comes back to the front after
+   being away for a few minutes (the view lives in the address), and not during a navigation or a planned route ---------- */
 if ("serviceWorker" in navigator) {
-  let checked = Date.now();
+  let had = !!navigator.serviceWorker.controller, fresh = false, awaySince = 0;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) fresh = true; had = true; });
   document.addEventListener("visibilitychange", async () => {
-    if (document.hidden || Date.now() - checked < 10 * 60000) return;
-    checked = Date.now();
+    if (document.hidden) { awaySince = Date.now(); return; }
+    if (Date.now() - awaySince < 5 * 60000) return;
+    if (fresh && !nav.on && $("trip").hidden && $("card").hidden) { location.reload(); return; }
+    // back after a while: ask for a new version, to be taken the time after
     try { await (await navigator.serviceWorker.getRegistration())?.update(); } catch {}
-  });
-  let had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!had) { had = true; return; }        // the very first install takes over without a new version
-    const reload = () => { if (!nav.on && $("trip").hidden && $("card").hidden) location.reload(); };
-    if (document.hidden) document.addEventListener("visibilitychange", reload, { once: true }); else reload();
   });
 }
 
