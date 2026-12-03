@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203125257";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203125257";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203125257";
-const V = "20261203125257"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203135228";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203135228";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203135228";
+const V = "20261203135228"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "5ac51bcb5c48";
+const DV = "2a4f7ef2447b";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2239,8 +2239,11 @@ function announce(next, st) {
       const en = LANG === "en", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
       const what = (en ? sayEn(st) : say(st)) + (st.name && st.type !== "arrive" ? (en ? ` onto ${st.name}` : ` in ${st.name}`) : "");
       const now = at === steps[steps.length - 1];
-      speak(en ? (now ? `Now ${low(what)}.` : `In ${sayDist(next.metres)}, ${low(what)}.`)
-               : (now ? `Jetzt ${low(what)}.` : `In ${sayDist(next.metres)} ${low(what)}.`), true);
+      // the destination is not a move: "In 200 Metern ist dein Ziel", not "In 200 Metern Ziel erreicht"
+      if (st.type === "arrive") speak(en ? (now ? "Your destination is just ahead." : `Your destination is in ${sayDist(next.metres)}.`)
+                                         : (now ? "Gleich bist du am Ziel." : `In ${sayDist(next.metres)} ist dein Ziel.`), true);
+      else speak(en ? (now ? `Now ${low(what)}.` : `In ${sayDist(next.metres)}, ${low(what)}.`)
+                    : (now ? `Jetzt ${low(what)}.` : `In ${sayDist(next.metres)} ${low(what)}.`), true);
       break;
     }
   }
