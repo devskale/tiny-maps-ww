@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203022334";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203022334";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203022334";
-const V = "20261203022334"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203022701";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203022701";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203022701";
+const V = "20261203022701"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -2853,7 +2853,10 @@ if (WORLD) {
     flat.forEach((rs, k) => {
       const [x0, y0, x1, y1] = box[k], dx = x - x0, dy = -(y0 + y1) / 2;
       out.push(rs.map((r) => r.map(([px, py]) => toMap([px + dx, py + dy]))));
-      tags.push({ c: list[k], at: toMap([x + (x1 - x0) / 2, (y1 - y0) / 2]), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
+      // the name above the biggest part (the USA's over the lower 48, not over Alaska)
+      const main = rs.reduce((a, r) => (r.length > a.length ? r : a), rs[0] || []);
+      const mx = main.reduce((t, p) => t + p[0], 0) / (main.length || 1), my = Math.max(...main.map((p) => p[1]));
+      tags.push({ c: list[k], at: toMap([mx + dx, my + dy]), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
       x += x1 - x0 + gap;
     });
     const tall = Math.max(...box.map((b) => b[3] - b[1])) / 2;
@@ -2913,7 +2916,8 @@ if (WORLD) {
       return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(at).addTo(map);
     });
     map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
-    if (placed && !noFit && (!first || !hadHash)) {
+    // the comparison always fits the screen, also after a reload or on another screen: its layout is fixed anyway
+    if (placed && !noFit) {
       const bb = placed.bbox;
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 30 : { top: 70, bottom: 70, left: 290, right: 80 }, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
     } else if (!noFit && (!first || !hadHash)) {
