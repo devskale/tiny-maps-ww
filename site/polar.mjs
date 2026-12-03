@@ -7,6 +7,16 @@ let open = null;
 const fake = (x, y) => [(x * R_DEG) / 1000, (-y * R_DEG) / 1000];
 const polar = ([lon, lat]) => { const r = ((90 - lat) / 180) * 1000, a = (lon * Math.PI) / 180; return fake(r * Math.sin(a), r * Math.cos(a)); };
 const ring = (r, n = 192) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * 2 * Math.PI; return [r * Math.sin(a), -r * Math.cos(a)]; });
+// the Arctic sea ice, an irregular cap around the pole (in units of the radius: 0.1 is 72 degrees north)
+const ICE = (() => {
+  let seed = 41; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const w = Array.from({ length: 7 }, () => [2 + Math.floor(rnd() * 9), rnd() * 6.283, 0.3 + rnd() * 0.7]);
+  return Array.from({ length: 241 }, (_, i) => {
+    const a = (i % 240) / 240 * 2 * Math.PI, n = w.reduce((t, [f, ph, amp]) => t + amp * Math.sin(f * a + ph), 0) / 2.6;
+    const r = 0.095 + 0.03 * n;
+    return [r * Math.sin(a), r * Math.cos(a)];
+  });
+})();
 const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2; };
 
 export async function openPolar({ maplibregl, data, css, countries, cities, label, title, close, reduceMotion = false, back, onCity, audio }) {
@@ -51,7 +61,7 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
   ] };
   // the map's own layers stay invisible until the opening has played
   const on = reduceMotion ? 1 : 0;
-  const FADE = [["sea", "fill-opacity", 0.999], ["grat", "line-opacity", 1], ["shallow", "line-opacity", 1], ["sand", "line-opacity", 1], ["land", "fill-opacity", 0.999], ["borders", "line-opacity", 0.2]];
+  const FADE = [["sea", "fill-opacity", 0.999], ["ice", "fill-opacity", 0.999], ["ice-edge", "line-opacity", 1], ["grat", "line-opacity", 1], ["shallow", "line-opacity", 1], ["sand", "line-opacity", 1], ["land", "fill-opacity", 0.999], ["borders", "line-opacity", 0.2]];
   const map = new maplibregl.Map({
     container: box, attributionControl: false, fadeDuration: 0, renderWorldCopies: false, maxPitch: 70, minZoom: fitZoom - 1, maxZoom: fitZoom + 5,
     maxBounds: [[-R_DEG * 2.2, -R_DEG * 2.2], [R_DEG * 2.2, R_DEG * 2.2]],
@@ -60,15 +70,18 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
       disc: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(R_DEG)] } } },
       grat: { type: "geojson", data: grat },
       land: { type: "geojson", data: land, tolerance: 0.2 },
+      ice: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ICE.map(([x, y]) => fake(x * 1000, y * 1000))] } } },
     }, layers: [
       // opacity just under 1: MapLibre draws fully opaque fills before everything else, this keeps the order as listed
       { id: "sea", type: "fill", source: "disc", paint: { "fill-color": "#2E91B0", "fill-opacity": 0.999 * on } },
       { id: "grat", type: "line", source: "grat", paint: { "line-color": ["case", ["get", "eq"], "rgba(255,255,255,0.34)", "rgba(255,255,255,0.15)"], "line-width": ["case", ["get", "eq"], 1.6, 1], "line-opacity": on } },
+      { id: "ice", type: "fill", source: "ice", paint: { "fill-color": "#E4EFF3", "fill-opacity": 0.999 * on } },
+      { id: "ice-edge", type: "line", source: "ice", paint: { "line-color": "#FFFFFF", "line-width": 1.5, "line-blur": 1, "line-opacity": on } },
       { id: "shallow", type: "line", source: "land", layout: { "line-join": "round" },
         paint: { "line-color": "#45A9C6", "line-blur": 3, "line-width": ["interpolate", ["linear"], ["zoom"], fitZoom, 8, fitZoom + 4, 22], "line-opacity": on } },
       { id: "sand", type: "line", source: "land", layout: { "line-join": "round" },
         paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], fitZoom, 2, fitZoom + 4, 4], "line-opacity": on } },
-      { id: "land", type: "fill", source: "land", paint: { "fill-color": ["match", ["get", "id"], "ATA", "#E4EFF3", "#82A38D"], "fill-opacity": 0.999 * on } },
+      { id: "land", type: "fill", source: "land", paint: { "fill-color": ["match", ["get", "id"], ["ATA", "GRL"], "#E4EFF3", "#82A38D"], "fill-opacity": 0.999 * on } },
       { id: "borders", type: "line", source: "land", paint: { "line-color": "#0A121E", "line-opacity": 0.2 * on, "line-width": ["interpolate", ["linear"], ["zoom"], fitZoom, 0.6, fitZoom + 4, 1.4] } },
     ] },
   });
@@ -175,13 +188,14 @@ function paintTexture(json, T) {
   cv.width = cv.height = T;
   const ctx = cv.getContext("2d"), c = T / 2, k = c / 1000, px = T / 1024;
   ctx.fillStyle = "#2E91B0"; ctx.fillRect(0, 0, T, T);
+  ctx.fillStyle = "#E4EFF3"; ctx.beginPath(); ICE.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](c + x * c, c + y * c)); ctx.fill();
   const path = (r) => { ctx.beginPath(); ctx.moveTo(c + r[0] * k, c + r[1] * k); for (let i = 2; i < r.length; i += 2) ctx.lineTo(c + r[i] * k, c + r[i + 1] * k); ctx.closePath(); };
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#45A9C6"; ctx.lineWidth = 8 * px; ctx.globalAlpha = 0.6;
   for (const r of json.land) { path(r); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.strokeStyle = "#D4C69A"; ctx.lineWidth = 2.4 * px;
   for (const r of json.land) { path(r); ctx.stroke(); }
-  json.land.forEach((r, i) => { ctx.fillStyle = json.ids[i] === "ATA" ? "#E4EFF3" : "#82A38D"; path(r); ctx.fill(); });
+  json.land.forEach((r, i) => { ctx.fillStyle = json.ids[i] === "ATA" || json.ids[i] === "GRL" ? "#E4EFF3" : "#82A38D"; path(r); ctx.fill(); });
   return cv;
 }
 
