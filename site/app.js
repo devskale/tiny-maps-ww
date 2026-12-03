@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203135228";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203135228";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203135228";
-const V = "20261203135228"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203141256";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203141256";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203141256";
+const V = "20261203141256"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -840,7 +840,6 @@ function clearWaypoint() {
 async function setWaypoint(pos, name) {
   waypoint = { pos, name };
   linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
-  setTimeout(syncClear);
   wpMarker.setLngLat(pos).addTo(map);
   await graphReady().catch(() => {});
   updateRoute();
@@ -952,31 +951,12 @@ function nearCity(pt) {
 }
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("card").hidden) closeCard(); else if (waypoint) clearWaypoint();
+  if (!$("card").hidden) closeCard(); else if (waypoint || !$("trip").hidden) clearWaypoint();
 });
-// the x empties the goal so you can type a new one; on an empty field it closes the planner
-function clearGoal() {
-  waypoint = null;
-  $("goalInput").value = "";
-  $("tripOptions").hidden = true; $("tripAsk").hidden = true;
-  transitSeq++;
-  clearTransit();
-  $("tripLegs").hidden = true;
-  wpMarker.remove();
-  setRoute(null);
-  $("tripDist").textContent = "";
-  syncRadar();
-  $("goalInput").focus();
-  syncClear();
-}
-function syncClear() {
-  const empty = !$("goalInput").value && !waypoint;
-  const b = $("tripClear");
-  b.setAttribute("aria-label", tr(empty ? "Routenplaner schließen" : "Ziel löschen"));
-  b.title = b.getAttribute("aria-label");
-}
-$("tripClear").addEventListener("click", () => { if (!$("goalInput").value && !waypoint) clearWaypoint(); else clearGoal(); });
-$("goalInput").addEventListener("input", syncClear);
+// the x closes the planner in one tap, route and all (a field empties with its own clear button or the keyboard)
+$("tripClear").addEventListener("click", clearWaypoint);
+// tapping a filled field marks its text, so typing replaces it at once
+for (const id of ["startInput", "goalInput"]) $(id).addEventListener("focus", (e) => { const el = e.target; if (el.value) setTimeout(() => el.setSelectionRange(0, el.value.length)); });
 
 /* ---------- where am I: Bezirk and street under the crosshair ---------- */
 let bezirke = [];
@@ -1954,7 +1934,7 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"]]) {
       if (suggestSel >= 0) choose(suggestSel);
       else if (suggestItems.length && suggestFor === field) choose(0);
       else if (el.value.trim().length >= 3) remoteSearch(field, el.value.trim());
-    } else if (e.key === "Escape") hideSuggest();
+    } else if (e.key === "Escape" && !$("suggest").hidden) { hideSuggest(); e.stopPropagation(); } // a second Escape closes the planner
   });
 }
 
