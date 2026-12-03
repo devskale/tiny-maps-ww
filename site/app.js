@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203113727";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203113727";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203113727";
-const V = "20261203113727"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203124034";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203124034";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203124034";
+const V = "20261203124034"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "842fa310b468";
+const DV = "5ac51bcb5c48";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2104,8 +2104,8 @@ async function startNav() {
   voice.said.clear();
   // audio must be unlocked by this tap (iOS); the voice itself loads now and speaks as soon as it is there
   speak(LANG === "en"
-    ? `Route started. ${fmtTime(nav.route.seconds).replace("min", "minutes").replace(" h ", " hours ")} to go.`
-    : `Route gestartet. ${fmtTime(nav.route.seconds).replace("min", "Minuten").replace(" h ", " Stunden ")} bis zum Ziel.`, true);
+    ? `Route started. ${sayTime(nav.route.seconds)} to go.`
+    : `Route gestartet. ${sayTime(nav.route.seconds)} bis zum Ziel.`, true);
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false;
   clearTransit();
@@ -2194,9 +2194,15 @@ async function speak(text, force) {
     voice.src.buffer = buf; voice.src.connect(voice.ctx.destination); voice.src.start();
   } catch (err) { console.warn("voice", err); }
 }
-const sayDist = (m) => (LANG === "en"
-  ? (m >= 950 ? `${Math.round(m / 100) / 10} kilometres` : `${Math.round(m / 10) * 10} metres`)
-  : (m >= 950 ? `${(Math.round(m / 100) / 10).toLocaleString("de-AT")} Kilometern` : `${Math.round(m / 10) * 10} Metern`));
+const sayDist = (m) => { const km = Math.round(m / 100) / 10; return LANG === "en"
+  ? (m >= 950 ? `${km} kilometre${km === 1 ? "" : "s"}` : `${Math.round(m / 10) * 10} metres`)
+  : (m >= 950 ? (km === 1 ? "einem Kilometer" : `${km.toLocaleString("de-AT")} Kilometern`) : `${Math.round(m / 10) * 10} Metern`); };
+// a duration as it is said ("eine Stunde zehn Minuten", "1 hour 10 minutes"), not as it is shown ("1 h 10 min")
+const sayTime = (sec) => {
+  const all = Math.max(1, Math.round(sec / 60)), h = Math.floor(all / 60), m = all % 60, en = LANG === "en";
+  const part = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+  return [h && part(h, en ? "1 hour" : "eine Stunde", en ? "hours" : "Stunden"), (m || !h) && part(m, en ? "1 minute" : "eine Minute", en ? "minutes" : "Minuten")].filter(Boolean).join(" ");
+};
 $("navVoice").setAttribute("aria-pressed", String(voice.on));
 $("navVoice").addEventListener("click", () => {
   voice.on = !voice.on;

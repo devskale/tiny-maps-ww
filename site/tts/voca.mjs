@@ -20,7 +20,9 @@ export function cardinal(n) {
   if (n < 100) { const o = n % 10, t = Math.floor(n / 10); return (o ? (o === 1 ? 'ein' : ONES[o]) + 'und' : '') + TENS[t]; }
   if (n < 1000) { const h = Math.floor(n / 100), r = n % 100; return (h === 1 ? 'ein' : ONES[h]) + 'hundert' + (r ? cardinal(r) : ''); }
   if (n < 1e6) { const k = Math.floor(n / 1000), r = n % 1000; return (k === 1 ? 'ein' : cardinal(k)) + 'tausend' + (r ? cardinal(r) : ''); }
-  return String(n);
+  if (n < 1e9) { const k = Math.floor(n / 1e6), r = n % 1e6; return (k === 1 ? 'eine Million' : cardinal(k) + ' Millionen') + (r ? ' ' + cardinal(r) : ''); }
+  // longer runs of digits (a phone number, a code) are read digit by digit
+  return [...String(n)].map((d) => ONES[+d]).join(' ');
 }
 export function ordinal(n, ending = 'ten') {
   const w = cardinal(n);
@@ -56,6 +58,9 @@ const NUMERIC_DATE = new RegExp(`${B}(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?${E}`,
 const TIME = new RegExp(`${B}(\\d{1,2}):(\\d{2})(\\s?Uhr)?${E}`, 'g');
 const UNIT = new RegExp(`(\\d)\\s?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).map(esc).join('|')})${E}`, 'g');
 const DIGIT_GROUP = new RegExp(`${B}(\\d{1,3}(?:\\.\\d{3})+)${E}`, 'g');
+// "3. Ausfahrt": a number with a full stop before a capitalised word is an ordinal
+const ORDINAL = new RegExp(`${B}(\\d{1,3})\\.\\s(?=\\p{Lu})`, 'gu');
+const DECIMAL = new RegExp(`${B}(\\d+),(\\d+)${E}`, 'g');
 const month = (name) => MONTH_NAMES.find((m) => m.startsWith(name)) ?? name;
 
 export function normalizeDe(text) {
@@ -66,6 +71,10 @@ export function normalizeDe(text) {
   text = text.replace(DIGIT_GROUP, (_, g) => g.replaceAll('.', ''));
   text = text.replace(UNIT, (_, d, u) => `${d} ${UNITS[u]}`);
   for (const [s, w] of SYMBOL_WORDS) text = text.replaceAll(s, w);
+  // every other number is spelled out: the lexicon and the letter rules only know letters, so digits would be dropped
+  text = text.replace(ORDINAL, (_, n) => ordinal(+n, 'te') + ' ');
+  text = text.replace(DECIMAL, (_, i, f) => `${cardinal(+i)} Komma ${[...f].map((d) => ONES[+d]).join(' ')}`);
+  text = text.replace(/\d+/g, (n) => ` ${n.length > 1 && n[0] === '0' ? [...n].map((d) => ONES[+d]).join(' ') : cardinal(+n)} `);
   return text.replace(/\s+/g, ' ').trim();
 }
 
