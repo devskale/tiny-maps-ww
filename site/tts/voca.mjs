@@ -63,6 +63,8 @@ const ORDINAL = new RegExp(`${B}(\\d{1,3})\\.\\s(?=\\p{Lu})`, 'gu');
 const DECIMAL = new RegExp(`${B}(\\d+),(\\d+)${E}`, 'g');
 const month = (name) => MONTH_NAMES.find((m) => m.startsWith(name)) ?? name;
 
+// infer.py finished(): text without a final mark gets a full stop, or the last word loses its ending
+export const finished = (text) => (!text || /[.?!…]["')]*$/.test(text) ? text : text + '.');
 export function normalizeDe(text) {
   for (const [s, l] of ABBREVIATIONS) text = text.replace(new RegExp(B + esc(s) + E, 'g'), l);
   text = text.replace(ORDINAL_DATE, (_, d, m) => `${ordinal(+d)} ${month(m)}`);
@@ -75,7 +77,7 @@ export function normalizeDe(text) {
   text = text.replace(ORDINAL, (_, n) => ordinal(+n, 'te') + ' ');
   text = text.replace(DECIMAL, (_, i, f) => `${cardinal(+i)} Komma ${[...f].map((d) => ONES[+d]).join(' ')}`);
   text = text.replace(/\d+/g, (n) => ` ${n.length > 1 && n[0] === '0' ? [...n].map((d) => ONES[+d]).join(' ') : cardinal(+n)} `);
-  return text.replace(/\s+/g, ' ').trim();
+  return finished(text.replace(/\s+/g, ' ').trim());
 }
 
 // ------------------------------------------------------------------ text.py
