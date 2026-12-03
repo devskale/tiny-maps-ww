@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203224309";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203224309";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203224309";
-const V = "20261203224309"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203225857";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203225857";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203225857";
+const V = "20261203225857"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "009f38f271bf";
@@ -2472,7 +2472,7 @@ const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "f
 async function navRoute() {
   const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length) return false;
-  nav.route = r; nav.steps = r.steps || []; nav.moves = null;
+  nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false;
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
@@ -2507,7 +2507,10 @@ function navUpdate() {
   }
   // off the route for two fixes in a row: plan again from here (at most every 20 s)
   const limit = nav.profile === "foot" ? 35 : 50;
-  nav.off = d > limit ? nav.off + 1 : 0;
+  // counted only once you have been on it: a start inside a building or a courtyard, away from the street the route
+  // begins on, is no detour (it planned again at once and said so, for the same route)
+  if (d <= limit) nav.joined = true;
+  nav.off = nav.joined && d > limit ? nav.off + 1 : 0;
   if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); voice.said.clear(); navRoute().then(navUpdate); return; }
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
   if (left < 25 && d < 60) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
