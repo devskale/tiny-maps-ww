@@ -402,7 +402,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .where { left: var(--edge-l); max-width: none; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + var(--foot-h, 22px) + 8px); padding-right: 14px; }
   .sign { font-size: 16px; }
   .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
-  .foot { left: var(--edge-l); max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
+  /* centred under the map on a phone */
+  .foot { left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r)); justify-content: center; }
   .foot a, .foot button { padding: 4px 5px; letter-spacing: .02em; }
   /* one row on a phone: the author credit moves into the sources (it opens first there) */
   .foot > .by { display: none; }

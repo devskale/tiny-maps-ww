@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203144209";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203144209";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203144209";
-const V = "20261203144209"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203144927";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203144927";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203144927";
+const V = "20261203144927"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -286,8 +286,11 @@ function layers({ radar = false } = {}) {
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
   { id: "route", type: "line", source: "route", filter: ["!=", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["match", ["get", "mode"], "rad", "#1FA37A", C.route], "line-width": radar ? 4 : ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7] } },
-  { id: "route-fuss", type: "line", source: "route", filter: ["==", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": C.route, "line-dasharray": [0.1, 1.8], "line-width": radar ? 5 : ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] } });
+  // on foot: round dots at an even step along the way (a dashed line bunches its dots up in every bend)
+  { id: "route-fuss", type: "symbol", source: "route", filter: ["==", ["get", "mode"], "fuss"],
+    layout: { "symbol-placement": "line", "symbol-spacing": radar ? 9 : ["interpolate", ["linear"], ["zoom"], 10, 9, 16, 17], "icon-image": "route-dot",
+              "icon-size": radar ? .32 : ["interpolate", ["linear"], ["zoom"], 10, .34, 16, .66], "icon-allow-overlap": true, "icon-ignore-placement": true,
+              "icon-rotation-alignment": "map", "icon-pitch-alignment": "map", "icon-padding": 0 } });
   return L;
 }
 const empty = { type: "FeatureCollection", features: [] };
@@ -1122,6 +1125,16 @@ $("home").addEventListener("click", () => { setOrbit(false); if (player.pos) map
 const needle = $("needle");
 map.on("rotate", () => { needle.style.transform = `rotate(${-map.getBearing()}deg)`; syncRadar(); });
 
+// the walking route's dot, drawn once for whichever map asks for it
+function routeDot(m) {
+  m.on("styleimagemissing", (e) => {
+    if (e.id !== "route-dot" || m.hasImage("route-dot")) return;
+    const c = document.createElement("canvas"); c.width = c.height = 32;
+    const g = c.getContext("2d"); g.fillStyle = C.route; g.beginPath(); g.arc(16, 16, 12, 0, Math.PI * 2); g.fill();
+    m.addImage("route-dot", g.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+  });
+}
+routeDot(map);
 /* ---------- radar: centred on the player, turning with the camera ---------- */
 // made after the main map has drawn its first full frame, so the two never compete for the start
 let radar = null;
@@ -1129,6 +1142,7 @@ if (matchMedia("(min-width: 641px)").matches) map.once("idle", () => {
   try {
     radar = new maplibregl.Map({ container: "radarMap", style: style({ radar: true }), interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
       center: map.getCenter(), zoom: 15, bearing: 0, fadeDuration: 0 });
+    routeDot(radar);
     radar.on("load", () => { updateRoute(); syncRadar(); });
     setupRadarBlips();
   } catch { radar = null; }
@@ -1766,7 +1780,8 @@ function dimForTrip(on) {
   map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : 0.85);
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
   for (const id of [...POI_LAYERS, "pois-hover"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
-  for (const id of ["route", "route-fuss"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", on ? 0 : 1);
+  if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
+  if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
 function clearTransit() {
   map.getSource("transit")?.setData(empty);
@@ -2124,16 +2139,25 @@ async function navRoute() {
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
   return true;
 }
+// the closest point on the route's line, not just its nearest corner: on a long straight street the corners lie far
+// apart, and measuring to them alone took a car in the middle of the street for one that had left the route
 function nearestOnRoute(p) {
   const L = nav.route.line;
-  let best = 0, bd = Infinity;
-  for (let i = 0; i < L.length; i++) { const d = dist(p[0], p[1], L[i][0], L[i][1]); if (d < bd) { bd = d; best = i; } }
-  return { i: best, d: bd };
+  let best = { i: 0, d: Infinity, at: 0 };
+  for (let i = 0; i < L.length - 1; i++) {
+    const ax = (L[i][0] - p[0]) * KX, ay = (L[i][1] - p[1]) * KY, bx = (L[i + 1][0] - p[0]) * KX, by = (L[i + 1][1] - p[1]) * KY;
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    const d = Math.hypot(ax + dx * t, ay + dy * t);
+    if (d < best.d) best = { i, d, at: nav.cum[i] + (nav.cum[i + 1] - nav.cum[i]) * t };
+  }
+  if (L.length === 1) best = { i: 0, d: dist(p[0], p[1], L[0][0], L[0][1]), at: 0 };
+  return best;
 }
 function navUpdate() {
   if (!nav.on || !nav.route || !player.pos) return;
-  const { i, d } = nearestOnRoute(player.pos);
-  const total = nav.cum[nav.cum.length - 1], done = nav.cum[i], left = Math.max(0, total - done);
+  const { d, at: done } = nearestOnRoute(player.pos);
+  const total = nav.cum[nav.cum.length - 1], left = Math.max(0, total - done);
   // off the route for two fixes in a row: plan again from here (at most every 20 s)
   const limit = nav.profile === "foot" ? 35 : 50;
   nav.off = d > limit ? nav.off + 1 : 0;
@@ -2144,8 +2168,8 @@ function navUpdate() {
   for (let k = 0; k < nav.steps.length; k++) {
     const st = nav.steps[k];
     if (st.type === "depart") continue;
-    const at = nearestOnRoute(st.loc).i;
-    if (nav.cum[at] > done + 8) { next = { st, metres: nav.cum[at] - done }; after = nav.steps[k + 1]; break; }
+    const at = nearestOnRoute(st.loc).at;
+    if (at > done + 8) { next = { st, metres: at - done }; after = nav.steps[k + 1]; break; }
   }
   const st = next?.st || { type: "arrive" };
   announce(next, st);
