@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203020646";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203020646";
-import { ICONS, CAT_ICON } from "./icons.js?v=20261203020646";
-const V = "20261203020646"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203022037";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203022037";
+import { ICONS, CAT_ICON } from "./icons.js?v=20261203022037";
+const V = "20261203022037"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "79a910344293";
@@ -1009,7 +1009,9 @@ function updateWhere() {
   const farOut = map.getZoom() < 9;
   if (farOut && !WORLD) name = placeName(landAt(here) || "Österreich");
   if (WORLD && map.getZoom() < 3.2) name = CITY.name;
-  if (!b && (!farOut || WORLD) && !(WORLD && map.getZoom() < 3.2) && map.getLayer("places-q")) {
+  // comparing sizes the map lies on made-up ground: no place names from under it
+  if (COMPARE.on) name = tr("Größen vergleichen");
+  if (!b && !COMPARE.on && (!farOut || WORLD) && !(WORLD && map.getZoom() < 3.2) && map.getLayer("places-q")) {
     const c = map.project(center), cv = map.getCanvas(), r = Math.max(120, Math.min(cv.clientWidth, cv.clientHeight) / 2);
     const near = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ["places-q"] })
       .map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
@@ -1071,20 +1073,26 @@ $("north").addEventListener("click", () => {
   northTaps = northTaps.filter((t) => now - t < 3000).concat(now);
   if (northTaps.length < 5 || document.body.classList.contains("navigating")) return;
   northTaps = [];
-  // sound has to start inside the tap itself (Safari)
-  const audio = voice.on ? (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)()) : null;
-  audio?.resume?.();
+  openPolarView(true);
+});
+// the sound context: made inside a tap (Safari wants that), and only when the sound is on
+const polarSound = () => { if (!voice.on) return null; const c = (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)()); c.resume?.(); return c; };
+// #polar in the link opens it as well; while it is open the link carries it, so it can be shared
+function openPolarView(tapped) {
+  const setHash = (on) => { const p = hashParams(); if (on) p.set("polar", ""); else p.delete("polar"); history.replaceState(history.state, "", "#" + decodeURIComponent(p.toString()).replace(/polar=(&|$)/, "polar$1")); };
   import(`./polar.mjs?v=${V}`).then((m) => m.openPolar({ maplibregl, data: `/data/welt/polar.json?v=${DV}`, css: `/polar.css?v=${V}`,
     countries: fetchWorld("laender.json", "countries"), cities: fetchWorld("staedte.json", "cities"),
     label: (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en), title: tr("Die Erde ist flach"), close: tr("Schließen"),
-    reduceMotion, back: $("north"), audio,
+    reduceMotion, back: $("north"), audio: tapped ? polarSound() : null, sound: polarSound,
+    onOpen: () => setHash(true), onClose: () => setHash(false),
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
       if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `https://world.nenaj.at/${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
-});
+}
+if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 $("share").addEventListener("click", async () => {
   writeShowToLink();
   // the place's name goes into the address too (?at=), since link previews never see what follows the #
@@ -2713,6 +2721,12 @@ if (WORLD) {
   const shapes = new Map();
   const label = (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en);
   const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  // what people type besides the full name: the three-letter code (USA, AUT) and the usual short forms
+  const ALIAS = { USA: "us amerika america united states", GBR: "uk england britain grossbritannien schottland wales", ARE: "uae vae emirate dubai",
+    COD: "drc kongo congo", COG: "kongo congo", NLD: "holland", CZE: "tschechien czechia", RUS: "russland", KOR: "sudkorea south korea",
+    PRK: "nordkorea north korea", CIV: "elfenbeinkuste ivory coast", MMR: "burma birma", TUR: "turkei turkiye", SWZ: "swasiland swaziland",
+    MKD: "mazedonien macedonia", BIH: "bosnien bosnia", VAT: "vatikan vatican", TWN: "taiwan", PSE: "palastina palestine", VNM: "vietnam" };
+  const names = (c) => (c._names ??= [c.de, c.en, label(c), c.id, ALIAS[c.id] || ""].map(norm));
   fetchWorld("laender.json", "countries").then((list) => {
     LAND = list; byId = new Map(list.map((c) => [c.id, c]));
     for (const id of [...picked]) if (!byId.has(id)) picked.delete(id);
@@ -2720,7 +2734,7 @@ if (WORLD) {
   });
   function suggest() {
     const q = norm(input.value.trim());
-    const hits = q ? LAND.filter((c) => !picked.has(c.id) && (norm(c.de).includes(q) || norm(c.en).includes(q))).sort((a, b) => (norm(label(a)).startsWith(q) ? 0 : 1) - (norm(label(b)).startsWith(q) ? 0 : 1)).slice(0, 7) : [];
+    const hits = q ? LAND.filter((c) => !picked.has(c.id) && names(c).some((n) => n.includes(q))).sort((a, b) => (norm(label(a)).startsWith(q) ? 0 : 1) - (norm(label(b)).startsWith(q) ? 0 : 1)).slice(0, 7) : [];
     drop.replaceChildren(...hits.map((c) => { const li = document.createElement("li"); const b = document.createElement("button"); b.type = "button"; b.textContent = label(c); b.addEventListener("click", () => add(c.id)); li.append(b); return li; }));
     drop.hidden = !hits.length;
   }
@@ -2771,6 +2785,8 @@ if (WORLD) {
     if (window.polygonClipping) return ok(window.polygonClipping);
     const sc = document.createElement("script"); sc.src = `/polygon-clipping.min.js?v=${V}`; sc.onload = () => ok(window.polygonClipping); sc.onerror = no; document.head.append(sc);
   }));
+  // the shallow band lies outside the coast; the flat comparison view turns the rings the other way round
+  const SHALLOW_OFFSET = (s) => ["interpolate", ["linear"], ["zoom"], 2, 3 * s, 6, 9 * s, 10, 15 * s, 14, 22 * s];
   function ensureLayers() {
     if (map.getSource("w-mask")) return;
     map.addSource("w-mask", { type: "geojson", data: emptyFC });
@@ -2781,7 +2797,7 @@ if (WORLD) {
     map.addLayer({ id: "w-aussen", type: "fill", source: "w-mask", paint: { "fill-color": "#2E91B0" } });
     map.addLayer({ id: "w-flach", type: "line", source: "w-coast", layout: { "line-join": "round" },
       paint: { "line-color": "#45A9C6", "line-blur": ["interpolate", ["linear"], ["zoom"], 2, 3, 8, 10, 14, 16],
-               "line-width": ["interpolate", ["linear"], ["zoom"], 2, 6, 6, 18, 10, 30, 14, 44], "line-offset": ["interpolate", ["linear"], ["zoom"], 2, -3, 6, -9, 10, -15, 14, -22] } });
+               "line-width": ["interpolate", ["linear"], ["zoom"], 2, 6, 6, 18, 10, 30, 14, 44], "line-offset": SHALLOW_OFFSET(-1) } });
     map.addLayer({ id: "w-sand", type: "line", source: "w-coast", layout: { "line-join": "round" },
       paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 2, .8, 8, 1.8, 14, 3] } });
     // routes and the player stay above the sea
@@ -2793,44 +2809,37 @@ if (WORLD) {
     render(); await apply(true, true);
   };
   let cmpTags = [];
-  // Size comparison: the first country stays, the others sit beside it, right and left in turn. Each is moved by turns
-  // of the sphere, which keep shape and area, so on the globe they compare at their true size.
-  const R2D = 180 / Math.PI;
-  const vec = ([lon, lat]) => { const a = lon / R2D, b = lat / R2D; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
-  const ll = ([x, y, z]) => [Math.atan2(y, x) * R2D, Math.asin(Math.max(-1, Math.min(1, z))) * R2D];
-  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  // from one place to another in two turns, so north stays up: round the earth's axis (longitude), then along the meridian
-  function move(from, to) {
-    const dl = to[0] - from[0], lt = to[0] / R2D, u = [-Math.sin(lt), Math.cos(lt), 0], th = -(to[1] - from[1]) / R2D, cs = Math.cos(th), sn = Math.sin(th);
-    return (p) => { const v = vec([p[0] + dl, p[1]]), ux = cross3(u, v), ud = dot3(u, v); return ll([0, 1, 2].map((i) => v[i] * cs + ux[i] * sn + u[i] * ud * (1 - cs))); };
-  }
-  // area of a ring on the sphere in km² (the formula turf uses)
+  // Size comparison, flat on the open sea: each country drawn equal-area around its own middle (Lambert azimuthal),
+  // laid side by side, and put on the map so that the flat Mercator view shows them without distortion
+  // (x becomes longitude, y the Mercator latitude of the same distance). Areas stay exact, shapes as on a globe.
+  const R2D = 180 / Math.PI, RE = 6371.0088;
   const ringKm2 = (r) => { let a = 0; for (let i = 0; i < r.length - 1; i++) a += (r[i + 1][0] - r[i][0]) / R2D * (2 + Math.sin(r[i][1] / R2D) + Math.sin(r[i + 1][1] / R2D)); return Math.abs(a * 6378.137 * 6378.137 / 2); };
-  // a ring after the turn: longitudes made continuous, the ring moved by 360 degrees if it ended up outside the map
-  const unwrap = (r) => { const out = [r[0]]; for (let i = 1; i < r.length; i++) { let x = r[i][0]; const px = out[i - 1][0]; while (x - px > 180) x -= 360; while (x - px < -180) x += 360; out.push([x, r[i][1]]); }
-    const mid = out.reduce((t, p) => t + p[0], 0) / out.length, shift = mid > 180 ? -360 : mid < -180 ? 360 : 0; return shift ? out.map(([x, y]) => [x + shift, y]) : out; };
-  function sideBySide(list, sets) {
-    const anchors = list.map((c) => vec(c.at));
-    // how far each country reaches from its middle, from its main bounding box (far islands like Hawaii do not count)
-    const reach = list.map((c, k) => { const [x0, y0, x1, y1] = c.mb || c.bbox, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
-      return Math.max(0.01, ...[[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x0, ym], [x1, ym], [xm, y0], [xm, y1]].map((p) => Math.acos(Math.max(-1, Math.min(1, dot3(anchors[k], vec(p))))))); });
-    const a0 = anchors[0], east = (() => { const lon = list[0].at[0] / R2D; return [-Math.sin(lon), Math.cos(lon), 0]; })();
+  function laea([l0, p0]) {
+    const sp0 = Math.sin(p0 / R2D), cp0 = Math.cos(p0 / R2D);
+    return ([l, p]) => { const dl = (l - l0) / R2D, sp = Math.sin(p / R2D), cp = Math.cos(p / R2D);
+      const k = Math.sqrt(2 / Math.max(1e-9, 1 + sp0 * sp + cp0 * cp * Math.cos(dl)));
+      return [RE * k * cp * Math.sin(dl), RE * k * (cp0 * sp - sp0 * cp * Math.cos(dl))]; };
+  }
+  const toMap = ([x, y]) => [(x / RE) * R2D, Math.atan(Math.sinh(y / RE)) * R2D];
+  function flatRow(list, given) {
+    // a country's parts: the main land and every bigger part (Alaska), without far specks (Hawaii) that would stretch the row
+    const sets = given.map((rs, k) => { const areas = rs.map(ringKm2), big = Math.max(...areas), [x0, y0, x1, y1] = list[k].mb || list[k].bbox;
+      return rs.filter((r, i) => areas[i] >= big * 0.05 || r.every(([x, y]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1)); });
+    const flat = sets.map((rs, k) => { const f = laea(list[k].at); return rs.map((r) => r.map(f)); });
+    const box = flat.map((rs) => { const pts = rs.flat(); return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]; });
+    // left to right in the order picked, a strait of 6 % of the tallest between them, all centred on the middle line
+    const gap = 0.06 * Math.max(...box.map((b) => b[3] - b[1]));
+    const width = box.reduce((t, b) => t + b[2] - b[0], 0) + gap * (box.length - 1);
+    let x = -width / 2;
     const out = [], tags = [];
-    // the others take turns to the right and to the left of the first, so the group stays together
-    const side = [reach[0], reach[0]];
-    list.forEach((c, k) => {
-      let d = 0;
-      if (k) { const s2 = k % 2 ? 0 : 1; d = side[s2] + 0.02 + reach[k] * 0.85; side[s2] = d + reach[k] * 0.85; if (s2) d = -d; }
-      const target = a0.map((x, i) => x * Math.cos(d) + east[i] * Math.sin(d));
-      const f = move(c.at, ll(target));
-      const rings = sets[k].map((r) => unwrap(r.map(f)));
-      out.push(rings);
-      tags.push({ c, at: ll(target), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
+    flat.forEach((rs, k) => {
+      const [x0, y0, x1, y1] = box[k], dx = x - x0, dy = -(y0 + y1) / 2;
+      out.push(rs.map((r) => r.map(([px, py]) => toMap([px + dx, py + dy]))));
+      tags.push({ c: list[k], at: toMap([x + (x1 - x0) / 2, (y1 - y0) / 2]), km2: sets[k].reduce((t, r) => t + ringKm2(r), 0) });
+      x += x1 - x0 + gap;
     });
-    const all = out.flat(2);
-    const bbox = [Math.min(...all.map((p) => p[0])), Math.max(-84, Math.min(...all.map((p) => p[1]))), Math.max(...all.map((p) => p[0])), Math.min(84, Math.max(...all.map((p) => p[1])))];
-    return { sets: out, tags, bbox };
+    const tall = Math.max(...box.map((b) => b[3] - b[1])) / 2;
+    return { sets: out, tags, bbox: [...toMap([-width / 2, -tall]), ...toMap([width / 2, tall])] };
   }
   async function apply(first, noFit) {
     ISLAND.clear(); for (const id of picked) ISLAND.add(id);
@@ -2845,6 +2854,7 @@ if (WORLD) {
     // the poles beyond the tiles take the background colour: sea around an island, land when Antarctica is part of it
     map.setPaintProperty("bg", "background-color", picked.size && !picked.has("ATA") ? "#2E91B0" : C.land);
     if (!picked.size) {
+      map.setProjection({ type: "globe" });
       map.getSource("w-mask").setData(emptyFC); map.getSource("w-coast").setData(emptyFC); map.getSource("w-insel").setData(emptyFC);
       for (const id of Object.keys(BASE_FILTER)) if (map.getLayer(id)) map.setFilter(id, BASE_FILTER[id]);
       return;
@@ -2854,7 +2864,10 @@ if (WORLD) {
       return shapes.get(id).rings;
     }));
     let placed = null;
-    if (COMPARE.on) { placed = sideBySide([...picked].map((id) => byId.get(id)), sets); sets = placed.sets; }
+    if (COMPARE.on) { placed = flatRow([...picked].map((id) => byId.get(id)), sets); sets = placed.sets; }
+    // the comparison lies flat, the rest is the globe
+    map.setProjection({ type: COMPARE.on ? "mercator" : "globe" });
+    map.setPaintProperty("w-flach", "line-offset", SHALLOW_OFFSET(COMPARE.on ? 1 : -1));
     const rings = sets.flat();
     // all picked countries as one shape (polygon-clipping, MIT), so neighbours that do not meet vertex for vertex
     // still become one clean island; the outer rings are the coast, lakes and slivers inside are ignored
@@ -2866,7 +2879,7 @@ if (WORLD) {
     // holes wind against the world ring, or the map would take them for more land
     const holes = merged.map((r) => (signed(r) < 0 ? r.slice().reverse() : r));
     const world = [[-180, -85], [-180, 85], [180, 85], [180, -85], [-180, -85]];
-    map.getSource("w-mask").setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, ...holes] } });
+    map.getSource("w-mask").setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: COMPARE.on ? [world] : [world, ...holes] } });
     map.getSource("w-insel").setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: union } });
     const lines = merged;
     // city tags and pins only on the island
@@ -2879,10 +2892,13 @@ if (WORLD) {
       const el = document.createElement("div"); el.className = "map-county cmp-tag";
       el.append(Object.assign(document.createElement("span"), { textContent: label(c) }),
         Object.assign(document.createElement("small"), { textContent: `${km2.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} km²` }));
-      return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(map);
+      return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(at).addTo(map);
     });
     map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
-    if (!noFit && (!first || !hadHash)) {
+    if (placed && !noFit && (!first || !hadHash)) {
+      const bb = placed.bbox;
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 30 : { top: 70, bottom: 70, left: 290, right: 80 }, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
+    } else if (!noFit && (!first || !hadHash)) {
       const bb = placed ? placed.bbox : [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 }, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
     }

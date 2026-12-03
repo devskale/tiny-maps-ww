@@ -19,7 +19,7 @@ const ICE = (() => {
 })();
 const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2; };
 
-export async function openPolar({ maplibregl, data, css, countries, cities, label, title, close, reduceMotion = false, back, onCity, audio }) {
+export async function openPolar({ maplibregl, data, css, countries, cities, label, title, close, reduceMotion = false, back, onCity, audio, sound, onOpen, onClose }) {
   if (open) return;
   if (!document.getElementById("polarCss")) {
     const link = Object.assign(document.createElement("link"), { id: "polarCss", rel: "stylesheet", href: css });
@@ -47,7 +47,10 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
   root.append(stars, box, lights, shut, toast);
   document.body.append(root);
   paintStars(stars);
-  const music = audio ? tune(audio) : null;
+  // opened from a link there was no tap yet: the tune starts with the first one
+  let music = audio ? tune(audio) : null;
+  if (!music && sound) root.addEventListener("pointerdown", () => { const c = open && sound(); if (c) music = tune(c); }, { once: true });
+  onOpen?.();
 
   const fitZoom = Math.log2((Math.min(innerWidth * 0.86, innerHeight * 0.62) * 360) / (2 * R_DEG * 512));
   const land = { type: "FeatureCollection", features: json.land.map((r, i) => {
@@ -172,6 +175,7 @@ export async function openPolar({ maplibregl, data, css, countries, cities, labe
     removeEventListener("keydown", onKey);
     cancelAnimationFrame(raf);
     music?.stop();
+    onClose?.();
     root.classList.remove("is-open");
     document.documentElement.classList.remove("polar-on");
     setTimeout(() => { map.remove(); root.remove(); }, reduceMotion ? 0 : 450);
