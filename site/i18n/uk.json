@@ -26,6 +26,8 @@
   "Näher": "Ближче",
   "Ort": "Місце",
   "Quellen": "Джерела",
+  "Öffis auf der Karte": "Транспорт на мапі",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} у напрямку {to}. Наступна зупинка: {next}. Позиція за розкладом.",
   "Einstellungen": "Налаштування",
   "Sprache": "Мова",
   "Sprachansagen": "Голосові підказки",

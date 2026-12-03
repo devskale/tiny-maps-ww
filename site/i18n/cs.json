@@ -26,6 +26,8 @@
   "Näher": "Blíž",
   "Ort": "Místo",
   "Quellen": "Zdroje",
+  "Öffis auf der Karte": "MHD na mapě",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} směr {to}. Další zastávka: {next}. Poloha podle jízdního řádu.",
   "Einstellungen": "Nastavení",
   "Sprache": "Jazyk",
   "Sprachansagen": "Hlasové pokyny",

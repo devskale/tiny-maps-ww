@@ -26,6 +26,8 @@
   "Näher": "Aproximar",
   "Ort": "Local",
   "Quellen": "Fontes",
+  "Öffis auf der Karte": "Transportes no mapa",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} sentido {to}. Próxima paragem: {next}. Posição segundo o horário.",
   "Einstellungen": "Definições",
   "Sprache": "Idioma",
   "Sprachansagen": "Orientação por voz",

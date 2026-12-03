@@ -26,6 +26,8 @@
   "Näher": "Acercar",
   "Ort": "Lugar",
   "Quellen": "Fuentes",
+  "Öffis auf der Karte": "Transporte en el mapa",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} dirección {to}. Próxima parada: {next}. Posición según horario.",
   "Einstellungen": "Configuración",
   "Sprache": "Idioma",
   "Sprachansagen": "Indicaciones de voz",

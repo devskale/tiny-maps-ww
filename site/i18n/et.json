@@ -26,6 +26,8 @@
   "Näher": "Lähemale",
   "Ort": "Koht",
   "Quellen": "Allikad",
+  "Öffis auf der Karte": "Ühistransport kaardil",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} suunal {to}. Järgmine peatus: {next}. Asukoht sõiduplaani järgi.",
   "Einstellungen": "Seaded",
   "Sprache": "Keel",
   "Sprachansagen": "Häälejuhised",

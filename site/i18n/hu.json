@@ -26,6 +26,8 @@
   "Näher": "Közelebb",
   "Ort": "Hely",
   "Quellen": "Források",
+  "Öffis auf der Karte": "Tömegközlekedés a térképen",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} {to} felé. Következő megálló: {next}. Hely a menetrend szerint.",
   "Einstellungen": "Beállítások",
   "Sprache": "Nyelv",
   "Sprachansagen": "Hangos navigáció",

@@ -26,6 +26,8 @@
   "Näher": "அருகில்",
   "Ort": "இடம்",
   "Quellen": "ஆதாரங்கள்",
+  "Öffis auf der Karte": "வரைபடத்தில் பொதுப் போக்குவரத்து",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} {to} நோக்கி. அடுத்த நிறுத்தம்: {next}. கால அட்டவணைப்படி இடம்.",
   "Einstellungen": "அமைப்புகள்",
   "Sprache": "மொழி",
   "Sprachansagen": "குரல் வழிகாட்டல்",

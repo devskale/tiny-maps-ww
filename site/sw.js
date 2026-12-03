@@ -1,14 +1,14 @@
 // Keeps the map on the device: the page, its code and data, and the map tiles you have looked at.
-// - the map pages (/, /wien, /graz ...): from the device at once; asked from the server again at most every hour,
-//   so a returning visitor within the hour costs no Worker request and the map opens without a network
+// - the map pages (/, /wien, /graz ...): from the server first (a home-screen app opens on the newest version),
+//   from the device when the server is slow or out of reach
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261203031449";
-const DATA_VERSION = "842fa310b468";
+const VERSION = "20261203154551";
+const DATA_VERSION = "adfc3c6e8ebf";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
-const PAGE_AGE = 3600 * 1000, MAX_TILES = 2000;
+const MAX_TILES = 2000;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -16,25 +16,20 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-// the page: from the device when kept; asked from the server only when missing or older than an hour (then in the
-// background, the kept one shows at once). A shared place (?at=) is the page with another title: never kept.
+// the page: asked from the server first, so a home-screen app opens on the newest version; when the server takes
+// longer than two seconds or there is no network, the kept copy shows. A shared place (?at=) is never kept.
 async function page(req, e) {
   const cache = await caches.open(SHELL);
   const key = new URL(req.url); key.search = ""; key.hash = "";
   const shared = new URL(req.url).searchParams.has("at");
-  const hit = shared ? null : await cache.match(key.href);
-  const age = hit ? Date.now() - Number(hit.headers.get("x-kept") || 0) : Infinity;
-  if (hit && age < PAGE_AGE) return hit;
-  const refresh = fetch(req).then(async (res) => {
-    if (res.ok && res.type === "basic" && !shared) {
-      const body = await res.clone().blob(), headers = new Headers(res.headers);
-      headers.set("x-kept", String(Date.now()));
-      await cache.put(key.href, new Response(body, { status: res.status, headers }));
-    }
+  const net = fetch(req).then(async (res) => {
+    if (res.ok && res.type === "basic" && !shared) e.waitUntil(cache.put(key.href, res.clone()).catch(() => {}));
     return res;
   });
-  if (hit) { e.waitUntil(refresh.catch(() => {})); return hit; }
-  return refresh;
+  const hit = shared ? null : await cache.match(key.href);
+  if (!hit) return net;
+  const late = new Promise((r) => setTimeout(() => r(hit), 2000));
+  return Promise.race([net.catch(() => hit), late]);
 }
 
 // versioned files and tiles: from the device when there; else from the network, handed over at once and kept in

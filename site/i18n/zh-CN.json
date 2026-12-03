@@ -26,6 +26,8 @@
   "Näher": "拉近",
   "Ort": "地点",
   "Quellen": "来源",
+  "Öffis auf der Karte": "地图上的公共交通",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} 开往 {to}。下一站：{next}。按时刻表推算的位置。",
   "Einstellungen": "设置",
   "Sprache": "语言",
   "Sprachansagen": "语音导航",

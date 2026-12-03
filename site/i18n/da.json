@@ -26,6 +26,8 @@
   "Näher": "Tættere på",
   "Ort": "Sted",
   "Quellen": "Kilder",
+  "Öffis auf der Karte": "Kollektiv trafik på kortet",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} mod {to}. Næste stop: {next}. Position efter køreplan.",
   "Einstellungen": "Indstillinger",
   "Sprache": "Sprog",
   "Sprachansagen": "Stemmevejledning",

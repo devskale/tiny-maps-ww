@@ -26,6 +26,8 @@
   "Näher": "קרוב יותר",
   "Ort": "מקום",
   "Quellen": "מקורות",
+  "Öffis auf der Karte": "תחבורה ציבורית במפה",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} לכיוון {to}. התחנה הבאה: {next}. מיקום לפי לוח הזמנים.",
   "Einstellungen": "הגדרות",
   "Sprache": "שפה",
   "Sprachansagen": "הנחיות קוליות",

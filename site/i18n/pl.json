@@ -26,6 +26,8 @@
   "Näher": "Bliżej",
   "Ort": "Miejsce",
   "Quellen": "Źródła",
+  "Öffis auf der Karte": "Komunikacja na mapie",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} kierunek {to}. Następny przystanek: {next}. Pozycja według rozkładu.",
   "Einstellungen": "Ustawienia",
   "Sprache": "Język",
   "Sprachansagen": "Komunikaty głosowe",

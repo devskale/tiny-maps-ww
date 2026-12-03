@@ -26,6 +26,8 @@
   "Näher": "Nærmere",
   "Ort": "Sted",
   "Quellen": "Kilder",
+  "Öffis auf der Karte": "Kollektivtrafikk på kartet",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} mot {to}. Neste stopp: {next}. Posisjon etter rutetabell.",
   "Einstellungen": "Innstillinger",
   "Sprache": "Språk",
   "Sprachansagen": "Taleveiledning",

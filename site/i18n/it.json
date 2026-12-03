@@ -26,6 +26,8 @@
   "Näher": "Avvicina",
   "Ort": "Luogo",
   "Quellen": "Fonti",
+  "Öffis auf der Karte": "Mezzi pubblici sulla mappa",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} direzione {to}. Prossima fermata: {next}. Posizione secondo l'orario.",
   "Einstellungen": "Impostazioni",
   "Sprache": "Lingua",
   "Sprachansagen": "Guida vocale",

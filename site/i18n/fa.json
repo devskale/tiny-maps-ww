@@ -26,6 +26,8 @@
   "Näher": "نزدیک‌تر",
   "Ort": "مکان",
   "Quellen": "منابع",
+  "Öffis auf der Karte": "حمل‌ونقل عمومی روی نقشه",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} به سمت {to}. ایستگاه بعدی: {next}. موقعیت طبق جدول زمانی.",
   "Einstellungen": "تنظیمات",
   "Sprache": "زبان",
   "Sprachansagen": "راهنمای صوتی",

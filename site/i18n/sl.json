@@ -26,6 +26,8 @@
   "Näher": "Bliže",
   "Ort": "Kraj",
   "Quellen": "Viri",
+  "Öffis auf der Karte": "Javni promet na zemljevidu",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} proti {to}. Naslednja postaja: {next}. Položaj po voznem redu.",
   "Einstellungen": "Nastavitve",
   "Sprache": "Jezik",
   "Sprachansagen": "Glasovna navodila",

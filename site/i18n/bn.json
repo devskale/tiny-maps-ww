@@ -26,6 +26,8 @@
   "Näher": "কাছে",
   "Ort": "স্থান",
   "Quellen": "উৎস",
+  "Öffis auf der Karte": "মানচিত্রে গণপরিবহন",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} {to} অভিমুখে। পরের স্টপ: {next}। সময়সূচি অনুযায়ী অবস্থান।",
   "Einstellungen": "সেটিংস",
   "Sprache": "ভাষা",
   "Sprachansagen": "ভয়েস নির্দেশনা",

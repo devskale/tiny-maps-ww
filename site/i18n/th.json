@@ -26,6 +26,8 @@
   "Näher": "ใกล้ขึ้น",
   "Ort": "สถานที่",
   "Quellen": "แหล่งที่มา",
+  "Öffis auf der Karte": "ขนส่งสาธารณะบนแผนที่",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} ไปทาง {to} ป้ายถัดไป: {next} ตำแหน่งตามตารางเวลา",
   "Einstellungen": "การตั้งค่า",
   "Sprache": "ภาษา",
   "Sprachansagen": "เสียงนำทาง",

@@ -26,6 +26,8 @@
   "Näher": "Apropa",
   "Ort": "Lloc",
   "Quellen": "Fonts",
+  "Öffis auf der Karte": "Transport públic al mapa",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} direcció {to}. Propera parada: {next}. Posició segons l'horari.",
   "Einstellungen": "Configuració",
   "Sprache": "Idioma",
   "Sprachansagen": "Indicacions de veu",

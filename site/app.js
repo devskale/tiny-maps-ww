@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203153352";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203153352";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203153352";
-const V = "20261203153352"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203154551";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203154551";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203154551";
+const V = "20261203154551"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "2a4f7ef2447b";
+const DV = "adfc3c6e8ebf";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1445,6 +1445,44 @@ async function showRoadworks(line) {
   }
 }
 
+/* ---------- a new version while the map is open (a home-screen app may stay open for days): back in front after a
+   while, it asks for an update; once the new version has taken over, the page reloads where it is (the view lives in
+   the address), unless a navigation or a planned route is running ---------- */
+if ("serviceWorker" in navigator) {
+  let checked = Date.now();
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || Date.now() - checked < 10 * 60000) return;
+    checked = Date.now();
+    try { await (await navigator.serviceWorker.getRegistration())?.update(); } catch {}
+  });
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!had) { had = true; return; }        // the very first install takes over without a new version
+    const reload = () => { if (!nav.on && $("trip").hidden && $("card").hidden) location.reload(); };
+    if (document.hidden) document.addEventListener("visibilitychange", reload, { once: true }); else reload();
+  });
+}
+
+/* ---------- the Öffis moving over the map, where the timetable has them now (site/vehicles.mjs): loaded once you are
+   close enough to a city that has a timetable file, switched off in the settings ---------- */
+let vehicles = null, vehLoading = false;
+const vehOn = () => localStorage.getItem("tv-veh") !== "off";
+async function maybeVehicles() {
+  if (vehicles || vehLoading || !vehOn() || WORLD || map.getZoom() < 12.5 || AC?.slug !== "wien") return;
+  vehLoading = true;
+  const [T, mod] = await Promise.all([ttReady(), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
+  vehLoading = false;
+  if (!T || !mod || vehicles) return;
+  const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
+  vehicles = mod.startVehicles(map, T, {
+    colour: (line, own) => hex(lineColour(line) || own),
+    now: viennaClock,
+    onTap: (v) => flash(tr("{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.", { line: v.line, to: v.towards || "", next: v.next || "" })),
+  });
+}
+map.on("moveend", maybeVehicles);
+map.once("idle", maybeVehicles);
+
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
 const modeBox = $("tripModes");
@@ -2388,6 +2426,9 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
   $("setChime").checked = voice.chime;
   $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
+  $("setVehicles").checked = vehOn();
+  $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
+  $("rowVehicles").hidden = WORLD;
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });

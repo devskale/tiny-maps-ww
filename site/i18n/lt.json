@@ -26,6 +26,8 @@
   "Näher": "Arčiau",
   "Ort": "Vieta",
   "Quellen": "Šaltiniai",
+  "Öffis auf der Karte": "Viešasis transportas žemėlapyje",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} kryptimi {to}. Kita stotelė: {next}. Vieta pagal tvarkaraštį.",
   "Einstellungen": "Nustatymai",
   "Sprache": "Kalba",
   "Sprachansagen": "Balso nurodymai",

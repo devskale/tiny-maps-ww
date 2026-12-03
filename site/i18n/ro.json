@@ -26,6 +26,8 @@
   "Näher": "Mai aproape",
   "Ort": "Loc",
   "Quellen": "Surse",
+  "Öffis auf der Karte": "Transport public pe hartă",
+  "{line} Richtung {to}. Nächster Halt: {next}. Position nach Fahrplan.": "{line} spre {to}. Stația următoare: {next}. Poziție după orar.",
   "Einstellungen": "Setări",
   "Sprache": "Limbă",
   "Sprachansagen": "Ghidare vocală",
