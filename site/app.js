@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203141256";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203141256";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203141256";
-const V = "20261203141256"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203143059";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203143059";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203143059";
+const V = "20261203143059"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a4f7ef2447b";
@@ -853,6 +853,7 @@ function setRoute(r) {
   ] } : empty;
   map.getSource("route")?.setData(fc);
   radar?.getSource("route")?.setData(fc);
+  showRoadworks(r && mode === "auto" ? r.line : null);
 }
 // Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
 // far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
@@ -871,6 +872,7 @@ async function updateRoute() {
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   if (!origin()) { askStart(); return; }
+  $("tripAsk").hidden = true;
   $("navGo").hidden = true;
   // the world and all Austria: Öffis where the Wiener Linien planner answers, so when start and goal are both in Wien
   if (WORLD || TILE_MODE) {
@@ -955,6 +957,7 @@ addEventListener("keydown", (e) => {
 });
 // the x closes the planner in one tap, route and all (a field empties with its own clear button or the keyboard)
 $("tripClear").addEventListener("click", clearWaypoint);
+$("tripClose").addEventListener("click", clearWaypoint);
 // tapping a filled field marks its text, so typing replaces it at once
 for (const id of ["startInput", "goalInput"]) $(id).addEventListener("focus", (e) => { const el = e.target; if (el.value) setTimeout(() => el.setSelectionRange(0, el.value.length)); });
 
@@ -1251,6 +1254,7 @@ async function openCard(f) {
   clearInterval(depTimer);
   card.hidden = false;
   document.body.classList.add("card-open");
+  if (cat.key === "citybike") showBikes(cardPlace);
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -1349,6 +1353,7 @@ async function showDepartures(diva, place, tapped) {
       }
       box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
       box.hidden = false;
+      noteDisruptions(box, data.lines || [], place);
     } catch {
       box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
       box.hidden = false;
@@ -1363,6 +1368,84 @@ async function showDepartures(diva, place, tapped) {
     if (Date.now() > until) { clearInterval(depTimer); return; }
     if (!document.hidden) load();
   }, 60000);
+}
+
+/* ---------- live from Vienna: disruptions and lifts out of order (Wiener Linien), free bikes (WienMobil Rad), roadworks
+   (Stadt Wien). Each comes through the Worker, a minute old at most (roadworks half an hour), and only for places in Wien. */
+const inWien = (p) => { const b = CITIES.wien?.bounds; return !!(b && p && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1]); };
+const liveJson = (name, ttl) => api(`/api/${name}`, ttl).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const plainName = (n) => (n || "").toLowerCase().replace(/\b(s\+u|u|s|bahnhof|bhf|station)\b/g, "").replace(/[^a-zäöüß]/g, "");
+function liveNote(kind, lines, text) {
+  const el = document.createElement("div"); el.className = "live-note"; el.dataset.kind = kind;
+  const head = document.createElement("span"); head.className = "live-head"; head.textContent = tr(kind === "lift" ? "Aufzug außer Betrieb" : kind === "works" ? "Baustelle" : "Störung");
+  el.append(head, ...lines.slice(0, 4).map((l) => badge(l)), Object.assign(document.createElement("p"), { textContent: text }));
+  return el;
+}
+// at a station: what is wrong today on its lines, and its lifts that are out of order
+async function noteDisruptions(box, lines, place) {
+  if (!inWien(place.pos)) return;
+  const d = await liveJson("stoerungen", 60000);
+  if (!d || cardPlace !== place) return;
+  const here = new Set(lines.map((l) => l.line)), name = plainName(place.name);
+  const notes = [
+    ...d.lifts.filter((l) => name && plainName(l.station) === name).map((l) => liveNote("lift", l.lines, l.where)),
+    ...d.lines.filter((x) => x.lines.some((l) => here.has(l))).map((x) => liveNote("line", x.lines, x.text || x.title)),
+  ];
+  box.querySelectorAll(".live-note").forEach((n) => n.remove());
+  box.prepend(...notes);
+}
+// on an Öffi trip: a note under every ride whose line has a disruption
+async function noteTripDisruptions(t, legs) {
+  const d = await liveJson("stoerungen", 60000);
+  if (!d || $("tripLegs") !== legs || legs.hidden) return;
+  const rides = t.legs.filter((l) => l.from.name !== l.to.name || (l.walk && l.path.length > 3));
+  [...legs.children].forEach((el, i) => {
+    const l = rides[i];
+    if (!l || l.walk) return;
+    for (const x of d.lines.filter((x) => x.lines.includes(l.line))) el.after(liveNote("line", x.lines, x.text || x.title));
+  });
+}
+// a bike share station: how many bikes and free docks it has right now
+async function showBikes(place) {
+  if (!inWien(place.pos)) return;
+  const list = await liveJson("raeder", 60000);
+  if (!list || cardPlace !== place) return;
+  let best = null, bd = 80;
+  for (const s of list) { const d = dist(place.pos[0], place.pos[1], s[0], s[1]); if (d < bd) { bd = d; best = s; } }
+  if (!best || best[3] == null) return;
+  const st = $("cardStatus");
+  st.hidden = false; st.dataset.open = String(best[3] > 0);
+  st.textContent = tr("Freie Räder: {n}", { n: best[3] }) + (best[4] != null ? " · " + tr("Freie Plätze: {n}", { n: best[4] }) : "");
+}
+// a car route through Wien: the roadworks along it, as cones on the map and a count in the planner
+let worksMarks = [], worksSeq = 0;
+async function showRoadworks(line) {
+  const seq = ++worksSeq;
+  for (const m of worksMarks) m.remove();
+  worksMarks = [];
+  $("tripWorks")?.remove();
+  if (!line || !line.some(inWien)) return;
+  const list = await liveJson("baustellen", 1800000);
+  if (!list || seq !== worksSeq) return;
+  // the route every 25 m, then every roadwork with a point within 25 m of it
+  const pts = [];
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(dist(a[0], a[1], b[0], b[1]) / 25));
+    for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  const near = (c) => pts.some((p) => Math.abs(p[1] - c[1]) < 0.0004 && dist(p[0], p[1], c[0], c[1]) < 25);
+  const hits = list.filter((w) => w.at.some(near));
+  for (const w of hits) {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "works-mark"; el.title = w.where;
+    el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 17h-15z" fill="#F2A31B" stroke="#0A121E" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.5v4.5" stroke="#0A121E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.1" fill="#0A121E"/></svg>';
+    el.addEventListener("click", (e) => { e.stopPropagation(); flash([w.what, w.where, w.text].filter(Boolean).join(": ")); });
+    worksMarks.push(new maplibregl.Marker({ element: el }).setLngLat(w.at[Math.floor(w.at.length / 2)]).addTo(map));
+  }
+  if (hits.length) {
+    const p = Object.assign(document.createElement("span"), { id: "tripWorks", className: "trip-works", textContent: tr("Baustellen auf dem Weg: {n}", { n: hits.length }) });
+    $("tripDist").after(p);
+  }
 }
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
@@ -1474,6 +1557,7 @@ function drawTrip(t, first = false) {
     return el;
   }));
   legs.hidden = false;
+  noteTripDisruptions(t, legs);
   const features = t.legs.filter((l) => l.path.length > 1).map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.path },
     properties: { walk: l.walk, colour: l.walk ? "#FFFFFF" : (l.colour || lineColour(l.line)) } }));
   map.getSource("transit")?.setData({ type: "FeatureCollection", features });
@@ -1630,6 +1714,32 @@ if (!WORLD) map.on("moveend", () => {
 });
 
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
+// a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
+for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()]]) {
+  let y0 = null, x0 = 0, dy = 0, t0 = 0, dragging = false;
+  el.addEventListener("touchstart", (e) => {
+    const inner = e.target.closest?.(".trip-legs, .card-body");
+    if (innerWidth > 640 || e.touches.length > 1 || e.target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = performance.now(); dragging = false;
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    const d = e.touches[0].clientY - y0;
+    if (!dragging && (d < 8 || Math.abs(e.touches[0].clientX - x0) > d)) { if (d < -8) y0 = null; return; }
+    dragging = true; dy = Math.max(0, d);
+    e.preventDefault();
+    el.style.transition = "none"; el.style.translate = `0 ${dy}px`;
+  }, { passive: false });
+  const end = () => {
+    if (y0 === null) return;
+    y0 = null;
+    const fast = dy / Math.max(1, performance.now() - t0) > 0.5;
+    el.style.transition = "";
+    // closing fades the sheet out where the finger left it; otherwise it springs back
+    if (dragging && (dy > 90 || (fast && dy > 30))) { close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
+  };
+  el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+}
 new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
 $("creditToggle").addEventListener("click", () => {
   const open = !document.body.classList.contains("credits-open");

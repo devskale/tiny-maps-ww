@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path];
@@ -72,6 +72,9 @@ export default {
     if (url.pathname === "/api/trip") return trip(url, ctx);
     if (url.pathname === "/api/route") return carRoute(url, ctx);
     if (url.pathname === "/api/geocode") return geocode(url, ctx);
+    if (url.pathname === "/api/stoerungen") return disruptions(ctx);
+    if (url.pathname === "/api/raeder") return bikes(ctx);
+    if (url.pathname === "/api/baustellen") return roadworks(ctx);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
@@ -349,4 +352,66 @@ async function departures(url, ctx) {
   const res = new Response(JSON.stringify({ lines: [...lines.values()] }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
+}
+
+// One small answer from a cached upstream: what the three live layers below share
+async function cachedJson(name, maxAge, make, ctx) {
+  const key = new Request(`https://cache.local/${name}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  let body;
+  try { body = await make(); } catch { return new Response("upstream", { status: 502 }); }
+  const res = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+const getJson = async (u) => {
+  const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+};
+
+// Disruptions on the Wiener Linien and lifts out of order (open data, CC BY 4.0), a minute old at most
+function disruptions(ctx) {
+  return cachedJson("stoerungen", 60, async () => {
+    const list = (await getJson("https://www.wienerlinien.at/ogd_realtime/trafficInfoList?name=stoerunglang&name=aufzugsinfo")).data?.trafficInfos || [];
+    const lines = [], lifts = [];
+    for (const t of list) {
+      const a = t.attributes || {};
+      if (t.refTrafficInfoCategoryId === 1) lifts.push({ station: a.station || t.title || "", where: a.location || t.description || "", lines: a.relatedLines || t.relatedLines || [] });
+      else if (t.refTrafficInfoCategoryId === 2) lines.push({ lines: t.relatedLines || [], title: t.title || "", text: t.description || "" });
+    }
+    return { lines, lifts };
+  }, ctx);
+}
+
+// WienMobil Rad, the city's bike share: free bikes and docks per station (nextbike GBFS, CC0)
+function bikes(ctx) {
+  return cachedJson("raeder", 60, async () => {
+    const base = "https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_wr/de/";
+    const [info, status] = await Promise.all([getJson(base + "station_information.json"), getJson(base + "station_status.json")]);
+    const now = new Map((status.data?.stations || []).map((s) => [s.station_id, s]));
+    return (info.data?.stations || []).map((s) => {
+      const st = now.get(s.station_id) || {};
+      return [+s.lon.toFixed(5), +s.lat.toFixed(5), s.name, st.num_bikes_available ?? null, st.num_docks_available ?? null];
+    });
+  }, ctx);
+}
+
+// Roadworks in Vienna (Stadt Wien open data, CC BY 4.0): points and stretches with what they block, half an hour old at most
+function roadworks(ctx) {
+  return cachedJson("baustellen", 1800, async () => {
+    const wfs = (type) => getJson("https://data.wien.gv.at/daten/geo?" + new URLSearchParams({ service: "WFS", request: "GetFeature", version: "1.1.0",
+      typeName: `ogdwien:${type}`, srsName: "EPSG:4326", outputFormat: "json" }));
+    const [pts, lns] = await Promise.all([wfs("BAUSTELLENPKTOGD"), wfs("BAUSTELLENLINOGD")]);
+    const r5 = (c) => [+c[0].toFixed(5), +c[1].toFixed(5)];
+    const out = [];
+    for (const f of [...(pts.features || []), ...(lns.features || [])]) {
+      const p = f.properties || {}, g = f.geometry || {};
+      const coords = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : g.type === "MultiLineString" ? g.coordinates.flat() : [];
+      if (!coords.length) continue;
+      out.push({ at: coords.map(r5), what: p.BEHINDERUNGSART || "", where: p.BEZEICHNUNG || "", text: (p.PRESSETEXT || "").replace(/^([A-ZÄÖÜ][a-zäöüß]{1,5})(?=[A-ZÄÖÜ][a-zäöüß])/, "$1 "), until: (p.OBJEKT_ENDE || "").slice(0, 10) });
+    }
+    return out;
+  }, ctx);
 }
