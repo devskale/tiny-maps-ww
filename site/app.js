@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203163020";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163020";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163020";
-const V = "20261203163020"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203163126";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163126";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163126";
+const V = "20261203163126"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "adfc3c6e8ebf";
@@ -1469,7 +1469,19 @@ async function showRoadworks(line) {
    being away for a few minutes (the view lives in the address), and not during a navigation or a planned route ---------- */
 if ("serviceWorker" in navigator) {
   let had = !!navigator.serviceWorker.controller, fresh = false, awaySince = 0;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) fresh = true; had = true; });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (had && !fresh) {
+      fresh = true;
+      // a small note at the top: the new version is there, one tap takes it (the view stays, it lives in the address)
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "update-pill";
+      b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-2.1-4.65" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.4 5.6h3.4V2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+      b.append(Object.assign(document.createElement("span"), { textContent: tr("Neue Version da") }), Object.assign(document.createElement("b"), { textContent: tr("Neu laden") }));
+      b.addEventListener("click", () => location.reload());
+      $("app").append(b);
+    }
+    had = true;
+  });
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden) { awaySince = Date.now(); return; }
     if (Date.now() - awaySince < 5 * 60000) return;

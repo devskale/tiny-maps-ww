@@ -505,3 +505,10 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .settings::before { content: ""; display: block; width: 40px; height: 4px; margin: 6px auto 6px; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .settings-open .foot, .settings-open .where, .settings-open .credit { display: none; }
 }
+
+/* a new version is there: a small pill at the top middle, one tap reloads */
+.update-pill { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; background: var(--hud-solid); color: var(--fg); font: 600 15px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 4px 14px rgb(10 18 30 / .35); cursor: pointer; }
+.update-pill svg { width: 16px; height: 16px; }
+.update-pill b { color: #FF9CC8; text-transform: uppercase; letter-spacing: .08em; }
+.navigating .update-pill { display: none; }
+@media (max-width: 640px) { .update-pill { top: calc(var(--top) + 52px); } }
