@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203174658";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203174658";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203174658";
-const V = "20261203174658"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203190634";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203190634";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203190634";
+const V = "20261203190634"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "1f69542b45b3";
+const DV = "3273b7562761";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1514,6 +1514,40 @@ if ("serviceWorker" in navigator) {
     if (Date.now() - asked > 10 * 60000) ask();
   });
 }
+
+/* ---------- traffic lights: every one in Austria from OpenStreetMap, a small signal from street level on. Drawn by
+   the map itself as a symbol layer (no page elements), so they sit still on the street; loaded the first time you
+   come that close, about 200 KB. Their real phases are not published, so they show no colour of their own ---------- */
+let signalsLoading = false;
+function maybeSignals() {
+  if (signalsLoading || map.getZoom() < 15.3) return;
+  const c = map.getCenter();
+  if (c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1]) return;
+  signalsLoading = true;
+  fetch(`/data/at/signals.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).then((pts) => {
+    if (!pts || map.getSource("ampeln")) return;
+    // the picture: a dark housing with three lamps, a short pole below, drawn once
+    const W = 26, H = 60, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#0A121E"; g.fillRect(W / 2 - 2, 38, 4, 20);
+    g.beginPath(); g.roundRect(2, 2, W - 4, 40, 6); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5; g.stroke();
+    for (const [y, col] of [[10, "#FF4A4A"], [22, "#FFC233"], [34, "#3BE08A"]]) {
+      g.fillStyle = col; g.globalAlpha = 0.9; g.beginPath(); g.arc(W / 2, y, 4.6, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    map.addImage("ampel", g.getImageData(0, 0, W, H), { pixelRatio: 2 });
+    map.addSource("ampeln", { type: "geojson", data: { type: "FeatureCollection", features: pts.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} })) } });
+    // below the blips, so places stay in front; a junction with several lights shows one where they would crowd
+    const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
+    map.addLayer({ id: "ampeln", type: "symbol", source: "ampeln", minzoom: 15.3,
+      layout: { "icon-image": "ampel", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 15.3, 0.8, 17, 1.15, 19, 1.5],
+                "icon-allow-overlap": false, "icon-padding": 1, "icon-pitch-alignment": "viewport", "icon-rotation-alignment": "viewport" },
+      paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 15.3, 0, 15.8, 1] } }, before);
+  }).catch(() => { signalsLoading = false; });
+}
+map.on("moveend", maybeSignals);
+map.once("idle", maybeSignals);
 
 /* ---------- the Öffis moving over the map, where the timetable has them now (site/vehicles.mjs): loaded once you are
    close enough to a city that has a timetable file, switched off in the settings ---------- */
