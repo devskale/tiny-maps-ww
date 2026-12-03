@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 12 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path];
@@ -76,6 +76,7 @@ export default {
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
+    if (url.pathname === "/api/live") return liveTimes(url, ctx);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
@@ -501,6 +502,26 @@ async function vehicleAt(url, ctx) {
       const v = dep.vehicle || {}, t = dep.departureTime || {};
       out.push({ line: v.name || l.name, towards: v.towards || l.towards || "", planned: t.timePlanned || "", real: t.timeReal || "",
                  cooling: !!v.cooling, lowFloor: !!(v.barrierFree ?? l.barrierFree), ramp: !!v.foldingRamp, jam: !!(v.trafficjam ?? l.trafficjam) });
+    }
+    return out;
+  }, ctx);
+}
+
+// Real times at up to 30 stop platforms (Wiener Linien real-time monitor): for each departure its platform, line,
+// planned and expected time as seconds since 1970. The map shifts each vehicle in view by its delay, so it stands where
+// it really is, and leaves out a trip the stop does not list. Kept small: one array per departure, twenty seconds cached.
+async function liveTimes(url, ctx) {
+  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 30);
+  if (!ids.length) return new Response("bad stop", { status: 400 });
+  return cachedJson("live/" + ids.join(","), 20, async () => {
+    const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&"));
+    const out = [];
+    for (const m of d.data?.monitors || []) {
+      const rbl = m.locationStop?.properties?.attributes?.rbl;
+      for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
+        const t = dep.departureTime || {}, planned = Date.parse(t.timePlanned || ""), real = Date.parse(t.timeReal || t.timePlanned || "");
+        if (Number.isFinite(planned)) out.push([rbl, dep.vehicle?.name || l.name, Math.round(planned / 1000), Math.round(real / 1000)]);
+      }
     }
     return out;
   }, ctx);

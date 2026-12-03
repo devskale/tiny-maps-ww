@@ -14,7 +14,7 @@ const LIVERY = { red: [0.80, 0.09, 0.13], silver: [0.86, 0.88, 0.91], blue: [0.1
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor }) {
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const P = T.patterns.map((p) => {
@@ -87,6 +87,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
   // every trip on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
   let live = [];
+  // real time: per trip the delay the stop ahead reports (seconds; from the Wiener Linien monitor, see refreshLive)
+  const delays = new Map(), MAX_LATE = 900;
+  const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
+  // a new delay is never a jump: a vehicle found to be later slows down (never backwards), one found earlier speeds
+  // up, until it stands where it really is. Only the first reading for a trip sets its place at once
+  function appliedLag(e) {
+    if (!e) return 0;
+    const now = performance.now(), dt = Math.min(1, (now - e.t) / 1000);
+    e.t = now;
+    const diff = e.s - e.cur;
+    e.cur += Math.max(-2 * dt, Math.min(0.85 * dt, diff));
+    return e.cur;
+  }
   function vehicles(view) {
     const { day, sec } = clock();
     const out = [];
@@ -97,20 +110,52 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
         const bit = 1 << d;
         let lo = 0, hi = p.starts.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span) lo = mid + 1; else hi = mid; }
-        for (let j = lo; j < p.starts.length && p.starts[j] <= t; j++) {
+        // a late trip runs past its timetable's end: look a quarter of an hour further back
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span - MAX_LATE) lo = mid + 1; else hi = mid; }
+        for (let j = lo; j < p.starts.length && p.starts[j] <= t + 120; j++) {
           if (!(p.t[j][1] & bit)) continue;
-          const el = t - p.starts[j];
+          const key = tripKey(pi, j, d), lag = appliedLag(delays.get(key));
+          // where it is: the timetable's place for now minus the delay
+          const el = t - lag - p.starts[j];
+          if (el < 0 || el > p.span) continue;
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
           const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
           const [x, y] = shapeAt(p, along), under = underAt(p, along - (BODY[p.kind] || BODY.bus).parts * (BODY[p.kind] || BODY.bus).len / 2);
           if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) continue;
-          out.push({ pi, j, k, along, x, y, under, day: d, t0: p.starts[j] - (t - sec) });
+          out.push({ pi, j, k, along, x, y, under, day: d, key, live: delays.has(key), lag: delays.get(key)?.s ?? 0, t0: p.starts[j] - (t - sec) });
         }
       }
     }
     return queue(out);
+  }
+  // every 30 s, while you look at the street and have touched the map in the last three minutes: the real times at the
+  // stops ahead of the vehicles in view (one request for up to 30 platforms), matched to each trip by line and planned
+  // time; the difference moves the vehicle to where it really is
+  let liveAt = 0, liveBusy = false;
+  async function refreshLive() {
+    if (!liveFor || liveBusy || performance.now() - liveAt < 30000 || document.hidden || performance.now() - lastInput > 180000 || map.getZoom() < 15) return;
+    liveBusy = true; liveAt = performance.now();
+    try {
+      const c = map.getCenter(), near = live.slice().sort((a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat)).slice(0, 40);
+      const want = near.map((q) => { const p = P[q.pi], n = Math.min(p.s.length - 1, q.k + 1); return { q, stop: p.s[n], at: q.t0 + p.o[n] }; });
+      const rows = await liveFor([...new Set(want.map((w) => w.stop))]);
+      if (!rows?.length) return;
+      const midnight = Date.now() / 1000 - clock().sec;
+      const byStop = new Map();
+      for (const [stop, line, planned, real] of rows) (byStop.get(stop) || byStop.set(stop, []).get(stop)).push([line, planned, real]);
+      for (const w of want) {
+        const line = P[w.q.pi].line, sched = midnight + w.at;
+        let best = null, bd = 100;
+        for (const [l, planned, real] of byStop.get(w.stop) || []) if (l === line && Math.abs(planned - sched) < bd) { bd = Math.abs(planned - sched); best = real - planned; }
+        if (best === null) continue;
+        const target = Math.max(-300, Math.min(MAX_LATE, best)), e = delays.get(w.q.key);
+        if (e) { e.s = target; e.at = Date.now(); }
+        else delays.set(w.q.key, { s: target, cur: target, t: performance.now(), at: Date.now() });
+      }
+      // what nobody confirmed for ten minutes goes back to the timetable
+      for (const [k, v] of delays) if (Date.now() - v.at > 600000) delays.delete(k);
+    } catch {} finally { liveBusy = false; }
   }
 
   // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
@@ -175,6 +220,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const matrix = matrixOf(o);
       if (z >= MODELS_FROM) drawModels(matrix, "ghost");
       drawBadges(matrix, z);
+      refreshLive();
       // the next frame only as often as the vehicles move a pixel on screen (they run about 10 m/s): a few a second far
       // out, up to 30 close up; nothing while none is in view. Each frame redraws the whole map, so this is the cost
       if (live.length && !nextFrame) {
@@ -354,8 +400,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
   function tap(q) {
     const p = P[q.pi];
-    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
-    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y] });
+    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i] + (q.lag || 0), past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
+    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live, lag: q.lag });
   }
   // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
   // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
@@ -387,7 +433,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, lag: q.lag }));
   map.triggerRepaint();
   return {
     hit,

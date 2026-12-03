@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203203625";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203203625";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203203625";
-const V = "20261203203625"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203211054";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203211054";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203211054";
+const V = "20261203211054"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "52ae0c8fa9e6";
@@ -1586,6 +1586,18 @@ async function maybeVehicles() {
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     // none while navigating: the road ahead matters then, and the phone's battery
     paused: () => nav.on,
+    // real times at the stops ahead (platform numbers per timetable stop from rbl.json), for the vehicles in view
+    liveFor: async (stops) => {
+      const table = await (rblList ??= fetch(`/data/wien/rbl.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []));
+      const ids = [], back = new Map();
+      for (const st of stops) for (const r of table[st] || []) {
+        if (!back.has(r)) { if (ids.length >= 30) continue; ids.push(r); back.set(r, []); }
+        back.get(r).push(st);
+      }
+      if (!ids.length) return [];
+      const list = await liveJson(`live?rbl=${ids.join(",")}`, 20000);
+      return (list || []).flatMap(([rbl, line, planned, real]) => (back.get(rbl) || []).map((st) => [st, line, planned, real]));
+    },
     onTap: showVehicle,
   });
 }
@@ -1602,7 +1614,7 @@ async function vehicleLive(v, next) {
   if (!ids?.length) return;
   const list = await liveJson(`fahrzeug?rbl=${ids.join(",")}`, 20000);
   if (!list || cardPlace?.name !== v.line) return;
-  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + next.sec * 1000;
+  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + (next.sec - (v.lag || 0)) * 1000;
   let best = null, bd = 5 * 60000;
   for (const d of list) {
     if (d.line !== v.line || !d.planned) continue;
@@ -1631,7 +1643,7 @@ function showVehicle(v) {
   $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
   $("cardName").replaceChildren(badge(v.line, v.colour), document.createTextNode(" " + tr("Richtung {to}", { to: v.towards })));
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
-  $("cardKind").hidden = false; $("cardKind").textContent = [tr(kindName), tr("Nach Fahrplan")].filter(Boolean).join(" · ");
+  $("cardKind").hidden = false; $("cardKind").textContent = [tr(kindName), tr(v.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
