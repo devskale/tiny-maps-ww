@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261203163126";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163126";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163126";
-const V = "20261203163126"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261203163841";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261203163841";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261203163841";
+const V = "20261203163841"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "adfc3c6e8ebf";
@@ -1482,12 +1482,14 @@ if ("serviceWorker" in navigator) {
     }
     had = true;
   });
-  document.addEventListener("visibilitychange", async () => {
+  // the open page asks for a new version every ten minutes while it is in front, and each time it comes back
+  let asked = Date.now();
+  const ask = async () => { asked = Date.now(); try { await (await navigator.serviceWorker.getRegistration())?.update(); } catch {} };
+  setInterval(() => { if (!document.hidden) ask(); }, 10 * 60000);
+  document.addEventListener("visibilitychange", () => {
     if (document.hidden) { awaySince = Date.now(); return; }
-    if (Date.now() - awaySince < 5 * 60000) return;
-    if (fresh && !nav.on && $("trip").hidden && $("card").hidden) { location.reload(); return; }
-    // back after a while: ask for a new version, to be taken the time after
-    try { await (await navigator.serviceWorker.getRegistration())?.update(); } catch {}
+    if (fresh && Date.now() - awaySince >= 5 * 60000 && !nav.on && $("trip").hidden && $("card").hidden) { location.reload(); return; }
+    if (Date.now() - asked > 60000) ask();
   });
 }
 
@@ -1495,10 +1497,12 @@ if ("serviceWorker" in navigator) {
    close enough to a city that has a timetable file, switched off in the settings ---------- */
 let vehicles = null, vehLoading = false;
 const vehOn = () => localStorage.getItem("tv-veh") !== "off";
+// (on every map: Austria, a city page or the world, as soon as you are close above Wien)
 async function maybeVehicles() {
-  if (vehicles || vehLoading || !vehOn() || WORLD || map.getZoom() < 12.5 || AC?.slug !== "wien") return;
+  if (vehicles || vehLoading || !vehOn() || map.getZoom() < 12.5 || !inWien(map.getCenter().toArray())) return;
   vehLoading = true;
-  const [T, mod] = await Promise.all([ttReady(), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
+  const [T, mod] = await Promise.all([fetch(`/data/wien/transit.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   vehLoading = false;
   if (!T || !mod || vehicles) return;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
@@ -2456,7 +2460,6 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
-  $("rowVehicles").hidden = WORLD;
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });

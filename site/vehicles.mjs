@@ -26,8 +26,8 @@ export function startVehicles(map, T, { colour, now, onTap }) {
     const m = /^veh\|(\w+)\|(#[0-9a-fA-F]{6})$/.exec(ev.id);
     if (!m || map.hasImage(ev.id)) return;
     const [len, parts] = BODY[m[1]] || BODY.bus, scale = 2;
-    // drawn a little wider than life (about 3.5 times), so it reads as a vehicle and not as a line
-    const L = Math.round(len * PX_PER_M * scale) + 4, W = Math.max(14, Math.round(2.6 * 3.5 * PX_PER_M * scale)) + 4;
+    // drawn wider than life (about 3 times), so it reads as a vehicle and not as a line
+    const L = Math.round(len * PX_PER_M * scale) + 4, W = Math.max(12, Math.round(2.6 * 3 * PX_PER_M * scale)) + 4;
     const c = document.createElement("canvas"); c.width = W; c.height = L;
     const g = c.getContext("2d"), seg = (L - 4) / parts;
     // one body with an ink outline, the line's colour, a light roof band and dark joints between its parts
@@ -48,8 +48,8 @@ export function startVehicles(map, T, { colour, now, onTap }) {
   map.addLayer({ id: "vehicles", type: "symbol", source: "vehicles", minzoom: 13,
     layout: { "icon-image": ["concat", "veh|", ["get", "k"], "|", ["get", "c"]], "icon-rotate": ["get", "b"], "icon-rotation-alignment": "map",
               "icon-pitch-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
-              // real length from close up; a little larger further out, so a bus does not shrink to a dot
-              "icon-size": ["interpolate", ["exponential", 2], z, 13, 0.55, 15, 0.9, 16, 1.26, 19, 10],
+              // real length from close up (zoom 19); larger further out, so a bus does not shrink to a dot
+              "icon-size": ["interpolate", ["exponential", 2], z, 13, 0.95, 15, 1.45, 16, 1.85, 17, 2.7, 19, 10],
               "symbol-sort-key": ["match", ["get", "k"], "metro", 3, "tram", 2, 1],
               "text-field": ["step", z, "", 15.2, ["get", "l"]], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [0, -1.3],
               "text-optional": true, "text-allow-overlap": false },
