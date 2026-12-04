@@ -902,10 +902,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         carPass(matrix, true);
       }
-      // on the street: solid, tested against the depth the buildings left, so a house in front hides them (blended,
-      // premultiplied: the bodies are opaque, their shadows on the ground are not)
+      // on the street: solid, tested against the depth the buildings left, so a house in front hides them (close up
+      // blended, premultiplied: the bodies are opaque, their shadows on the ground are not)
       gl.depthMask(true);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (map.getZoom() >= DETAIL_FROM) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);   // (the shadows close up only)
       carPass(matrix, false);
     }
     if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
@@ -1464,8 +1465,8 @@ function body(G, o) {
   const prof = [...L, ...L.slice(0, -1).reverse().map(([s, z]) => [-s, z])];
   const PM = [...LM, ...LM.slice().reverse()];
   const fN = o.front, bN = o.back;
-  // its shadow on the ground (or the deck): a soft dark patch a little larger than the part
-  if (o.shadow !== false) {
+  // its shadow on the ground (or the deck): a soft dark patch a little larger than the part (close up only)
+  if (o.shadow !== false && !LOD) {
     const sw = hw + 0.3, n = [0, 0, 1];
     quad(G, [[-0.3, sw, 0.03], [o.len + 0.3, sw, 0.03], [o.len + 0.3, -sw, 0.03], [-0.3, -sw, 0.03]], MT.SHADOW, [[-1, 1], [1, 1], [1, -1], [-1, -1]], null, [n, n, n, n]);
   }
@@ -1892,9 +1893,24 @@ function geometry() {
     index.set(lod ? name + ".l" : name, meshes.length);
     meshes.push({ name, first: i0, count: G.ix.length - i0, verts: G.v.length / VS - v0, metro: !!S.metro, detail: !!S.detail });
   }
+  // a part with a joint behind it: its shape and the joint's as one (one call fewer per joint); a part turned round
+  // keeps its joint apart (it would come out ahead of it)
+  const withJoint = (name, joint, lod) => {
+    const key = name + "+" + joint + (lod ? ".l" : "");
+    if (!index.has(key)) {
+      const v0 = G.v.length / VS, i0 = G.ix.length, S = SHAPES.get(name);
+      LOD = lod;
+      S.build(G); SHAPES.get(joint).build(G);
+      LOD = false;
+      index.set(key, meshes.length);
+      meshes.push({ name: key, first: i0, count: G.ix.length - i0, verts: G.v.length / VS - v0, metro: !!S.metro, detail: false });
+    }
+    return index.get(key);
+  };
   for (const T of Object.values(TYPES)) for (const p of T.parts) {
-    p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.di = p.detail ? index.get(p.detail) : null;
-    p.ji = p.joint ? index.get(p.joint + ".l") : null;
+    p.di = p.detail ? index.get(p.detail) : null;
+    if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
+    else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
   }
   return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes };
 }
