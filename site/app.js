@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204072247";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072247";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072247";
-const V = "20261204072247"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204072403";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072403";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072403";
+const V = "20261204072403"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "4ee2c77e5e93";
@@ -62,7 +62,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 let AC = CITY.mode ? null : CITY;
 const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
-const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, 0];
+const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .5]];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
 const START = CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
@@ -294,12 +294,12 @@ function layers({ radar = false } = {}) {
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
   if (!radar) L.push(
     { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": ["case", OG, "#A9A69F", "#7D7A74"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .9], "line-width": M(3.4) } },
-    // one track all along the line; in a tunnel its bed darker
+      paint: { "line-color": ["case", OG, "#A9A69F", "#7D7A74"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", OG, .9, .16]], "line-width": M(3.4) } },
+    // one track all along the line; in a tunnel only faint, as seen through the ground (the line's colour shows there)
     { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, .9], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
+      paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, .9, .12]], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
     ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-join": "round" },
-      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, 1], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
+      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .25]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
