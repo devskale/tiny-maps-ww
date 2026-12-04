@@ -179,9 +179,93 @@ def main():
                         road_grid.setdefault((gx, gy), []).append(seg)
     skx, sky = 111320 * math.cos(math.radians(48.2)), 110540
 
+    # the street network itself, for stretches the feed draws as one straight line across the blocks: such a stretch
+    # is driven again on the streets (shortest way, one-way streets kept, a bus lane against one counts)
+    import heapq
+    gnode, gadj, ngrid, NC = {}, {}, {}, 0.0005
+    if os.path.exists(roads_path):
+        for w in json.load(open(roads_path)).get("elements", []):
+            ids, g, t = w.get("nodes") or [], w.get("geometry") or [], w.get("tags", {})
+            if len(ids) != len(g):
+                continue
+            ow = t.get("oneway") if t.get("oneway:bus") != "no" and t.get("oneway:psv") != "no" else "no"
+            for i, nid in enumerate(ids):
+                if nid not in gnode:
+                    gnode[nid] = (g[i]["lon"], g[i]["lat"])
+                    ngrid.setdefault((int(g[i]["lon"] / NC), int(g[i]["lat"] / NC)), []).append(nid)
+            for a, b in zip(ids, ids[1:]):
+                (ax, ay), (bx, by) = gnode[a], gnode[b]
+                d = math.hypot((bx - ax) * skx, (by - ay) * sky)
+                if ow != "-1":
+                    gadj.setdefault(a, []).append((b, d))
+                if ow not in ("yes", "true", "1"):
+                    gadj.setdefault(b, []).append((a, d))
+
+    def near_node(x, y, within=35.0):
+        best, bd = None, within
+        cx, cy = int(x / NC), int(y / NC)
+        for gx in (cx - 1, cx, cx + 1):
+            for gy in (cy - 1, cy, cy + 1):
+                for nid in ngrid.get((gx, gy), ()):
+                    nx, ny = gnode[nid]
+                    d = math.hypot((nx - x) * skx, (ny - y) * sky)
+                    if d < bd:
+                        bd, best = d, nid
+        return best
+
+    def street_way(a, b):
+        straight = math.hypot((b[0] - a[0]) * skx, (b[1] - a[1]) * sky)
+        s0, s1 = near_node(*a), near_node(*b)
+        if s0 is None or s1 is None or s0 == s1:
+            return None
+        limit = straight * 2.5 + 300
+        dist, prev, heap = {s0: 0.0}, {}, [(0.0, s0)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if u == s1:
+                break
+            if d > dist.get(u, 1e18) or d > limit:
+                continue
+            for v, w in gadj.get(u, ()):
+                nd = d + w
+                if nd < dist.get(v, 1e18):
+                    dist[v], prev[v] = nd, u
+                    heapq.heappush(heap, (nd, v))
+        if s1 not in prev:
+            return None
+        path, u = [s1], s1
+        while u != s0:
+            u = prev[u]
+            path.append(u)
+        return [gnode[n] for n in reversed(path)]
+
+    def off_street(x, y, limit=15.0):
+        cx, cy = int(x / RC), int(y / RC)
+        for gx in (cx - 1, cx, cx + 1):
+            for gy in (cy - 1, cy, cy + 1):
+                for ax, ay, bx, by in road_grid.get((gx, gy), ()):
+                    dx, dy = (bx - ax) * skx, (by - ay) * sky
+                    px, py = (x - ax) * skx, (y - ay) * sky
+                    l2 = dx * dx + dy * dy
+                    t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
+                    if math.hypot(px - dx * t, py - dy * t) < limit:
+                        return False
+        return True
+
     def on_street(line):
         if not road_grid or len(line) < 2:
             return line
+        # straight stretches over 40 m that leave the streets: driven on the streets instead
+        routed = [line[0]]
+        for a, b in zip(line, line[1:]):
+            L = math.hypot((b[0] - a[0]) * skx, (b[1] - a[1]) * sky)
+            if L > 40 and gadj and any(off_street(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) for f in (0.25, 0.5, 0.75)):
+                way = street_way(a, b)
+                if way:
+                    routed += way
+                    routes_fixed[0] += 1
+            routed.append(b)
+        line = routed
         dense = [line[0]]
         for (ax, ay), (bx, by) in zip(line, line[1:]):
             n = max(1, int(math.hypot((bx - ax) * skx, (by - ay) * sky) / 6))
@@ -203,6 +287,7 @@ def main():
             out.append(best)
         return out
 
+    routes_fixed = [0]
     out_patterns = []
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
@@ -293,6 +378,7 @@ def main():
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
                              "g": [[round(x, 5), round(y, 5)] for x, y in keep], "gi": gi2,
                              "t": sorted(set(p["trips"]))})
+    print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
     # foot transfers between stops up to 300 m apart, at 1.25 m/s on a path 1.3 times the straight distance
     foot = []
     grid = {}
