@@ -1,0 +1,257 @@
+name: desktop app
+
+# The launcher (desktop/, Tauri 2): a small window that runs the maps on your own computer, opens them in the browser
+# and sets how often the Öffis update, as installers for Windows (setup .exe), macOS (.dmg) and Linux (.AppImage,
+# .deb). The map server inside is local/serve.mjs compiled with Deno, with the same flags as the portable zips
+# (portable.yml). Every installer is installed and started on its own system: TINY_MAPS_SMOKE=1 opens the window,
+# asks for Austria, Vienna and the world, changes the pace and quits; then the launcher is killed while it runs, and
+# its server must be gone with it. Every published release gets the installers attached (release.yml calls this for
+# every push to main that changes the maps; a release published by hand starts it here); a run started by hand keeps
+# them as workflow artifacts.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the installers, like 1.0.7 (empty: the one in desktop/src-tauri/tauri.conf.json)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  # the map server for every system, compiled once
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.8
+      - name: Version
+        id: v
+        env:
+          WANTED: ${{ inputs.version }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v="${TAG:-$WANTED}"; v="${v#v}"
+          echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || v=$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')
+          echo "version=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: City pages
+        run: python3 -I scripts/stamp.py && python3 -I scripts/pages.py
+      - name: Compile for every system
+        env:
+          DENO_NO_PACKAGE_JSON: "1"
+        run: |
+          # as in portable.yml: the inputs of the list pages stay out, the map never fetches them
+          find site/data \( -name pois.json -o -name details.json \) -delete
+          rm -rf site/p site/.claude
+          mkdir servers
+          for t in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            exe=; case $t in *windows*) exe=.exe;; esac
+            deno compile -A --no-check --no-config --target "$t" --include site --output "servers/tiny-maps-server-$t$exe" local/serve.mjs
+          done
+          ls -la servers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servers
+          path: servers/
+          retention-days: 1
+
+  installer:
+    needs: server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64, bundles: nsis }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-arm64, bundles: dmg }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, name: macos-x64, bundles: dmg }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, name: linux-x64, bundles: "deb,appimage" }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, name: linux-arm64, bundles: "deb,appimage" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: servers
+          path: servers
+      - name: The map server as the app's sidecar
+        run: |
+          exe=; case "${{ matrix.target }}" in *windows*) exe=.exe;; esac
+          cp "servers/tiny-maps-server-${{ matrix.target }}$exe" desktop/src-tauri/binaries/
+          chmod +x desktop/src-tauri/binaries/tiny-maps-server-*
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          key: ${{ matrix.target }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build
+        working-directory: desktop/src-tauri
+        env:
+          # the AppImage keeps the server as it is (it carries the maps inside)
+          NO_STRIP: "true"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config '{"version":"${{ needs.server.outputs.version }}"}'
+      - name: Fixed names
+        run: |
+          mkdir out
+          b=desktop/src-tauri/target/release/bundle
+          case "${{ matrix.name }}" in
+            windows-*) cp "$b"/nsis/*-setup.exe out/tiny-maps-${{ matrix.name }}-setup.exe ;;
+            macos-*) cp "$b"/dmg/*.dmg out/tiny-maps-${{ matrix.name }}.dmg ;;
+            linux-*) cp "$b"/deb/*.deb out/tiny-maps-${{ matrix.name }}.deb; cp "$b"/appimage/*.AppImage out/tiny-maps-${{ matrix.name }}.AppImage ;;
+          esac
+          ls -la out
+
+      # Windows: install for this user without admin, start from where it was installed, kill it, uninstall
+      - name: Install, start, quit, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process -Wait -FilePath out\tiny-maps-windows-x64-setup.exe -ArgumentList '/S'
+          $exe = Get-Item "$env:LOCALAPPDATA\tiny maps\tiny-maps.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { $exe = Get-ChildItem $env:LOCALAPPDATA -Filter tiny-maps.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          if (-not $exe) { throw 'tiny-maps.exe is not installed under LOCALAPPDATA' }
+          $dir = $exe.DirectoryName
+          Get-ChildItem $dir | Format-Table Name, Length
+          $lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*tiny maps*.lnk' -ErrorAction SilentlyContinue
+          if (-not $lnk) { throw 'no Start menu entry' }
+          "Start menu: $($lnk.FullName)"
+
+          $env:TINY_MAPS_SMOKE = '1'
+          $p = Start-Process -FilePath $exe.FullName -PassThru -Wait -RedirectStandardOutput smoke.txt -RedirectStandardError smoke-err.txt
+          Get-Content smoke.txt
+          if ($p.ExitCode -ne 0) { Get-Content smoke-err.txt; throw "smoke test exit $($p.ExitCode)" }
+
+          # killed while it runs (as Task Manager's End task does): its server must end with it
+          $env:TINY_MAPS_SMOKE = 'hold'
+          $p = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput hold.txt -RedirectStandardError hold-err.txt
+          for ($i = 0; $i -lt 120 -and -not (Select-String -Path hold.txt -Pattern 'holding' -Quiet); $i++) { Start-Sleep -Milliseconds 500 }
+          Get-Content hold.txt
+          $port = [int]([regex]::Match((Get-Content hold.txt -Raw), 'server on (\d+)').Groups[1].Value)
+          if (-not (Get-Process tiny-maps-server -ErrorAction SilentlyContinue)) { throw 'no server process while holding' }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 3
+          if (Get-Process tiny-maps-server -ErrorAction SilentlyContinue) { throw 'the server outlived the killed launcher' }
+          foreach ($q in $port, ($port + 1)) {
+            $c = New-Object Net.Sockets.TcpClient
+            try { $c.Connect('127.0.0.1', $q); throw "port $q still answers" } catch [Net.Sockets.SocketException] { "port $q closed" } finally { $c.Dispose() }
+          }
+
+          Start-Process -Wait -FilePath "$dir\uninstall.exe" -ArgumentList '/S'
+          for ($i = 0; $i -lt 60 -and (Test-Path $exe.FullName); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $exe.FullName) { throw 'still installed after the uninstaller ran' }
+          'uninstalled'
+
+      # macOS: open the disk image, copy the app out as a person would, start it from there
+      - name: Install, start, quit (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" out/tiny-maps-${{ matrix.name }}.dmg
+          ls -la "$RUNNER_TEMP/dmg"
+          mkdir -p "$RUNNER_TEMP/Applications"
+          cp -R "$RUNNER_TEMP/dmg/tiny maps.app" "$RUNNER_TEMP/Applications/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/Applications/tiny maps.app"
+          ls -la "$app/Contents/MacOS"
+          file "$app/Contents/MacOS/"*
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E 'Signature|Identifier'
+
+          TINY_MAPS_SMOKE=1 "$app/Contents/MacOS/tiny-maps"
+
+          # killed while it runs (as Force Quit does): its server must end with it
+          TINY_MAPS_SMOKE=hold "$app/Contents/MacOS/tiny-maps" > hold.txt 2>&1 &
+          for i in $(seq 1 120); do grep -q holding hold.txt && break; sleep 0.5; done
+          cat hold.txt
+          pid=$(sed -n 's/^launcher pid //p' hold.txt); port=$(sed -n 's/^server on \([0-9]*\).*/\1/p' hold.txt)
+          pgrep -f "Contents/MacOS/tiny-maps-server" > /dev/null
+          kill -9 "$pid"
+          sleep 3
+          if pgrep -f "Contents/MacOS/tiny-maps-server"; then echo "the server outlived the killed launcher"; exit 1; fi
+          if curl -s -o /dev/null "http://localhost:$port/" || curl -s -o /dev/null "http://localhost:$((port + 1))/"; then echo "still answers"; exit 1; fi
+          echo "server gone with the launcher"
+
+      # Linux: install the .deb with apt, start it on a virtual screen; then the AppImage
+      - name: Install, start, quit (Linux)
+        if: runner.os == 'Linux'
+        env:
+          # (no desktop session here: without this GTK waits 30 s for the accessibility bus)
+          NO_AT_BRIDGE: "1"
+        run: |
+          sudo apt-get install -y -q ./out/tiny-maps-${{ matrix.name }}.deb
+          dpkg -L tiny-maps
+          TINY_MAPS_SMOKE=1 xvfb-run -a tiny-maps
+
+          # killed while it runs: its server must end with it
+          TINY_MAPS_SMOKE=hold xvfb-run -a tiny-maps > hold.txt 2>&1 &
+          for i in $(seq 1 120); do grep -q holding hold.txt && break; sleep 0.5; done
+          cat hold.txt
+          pid=$(sed -n 's/^launcher pid //p' hold.txt); port=$(sed -n 's/^server on \([0-9]*\).*/\1/p' hold.txt)
+          pgrep -f /usr/bin/tiny-maps-server > /dev/null
+          kill -9 "$pid"
+          sleep 3
+          if pgrep -f /usr/bin/tiny-maps-server; then echo "the server outlived the killed launcher"; exit 1; fi
+          if curl -s -o /dev/null "http://localhost:$port/" || curl -s -o /dev/null "http://localhost:$((port + 1))/"; then echo "still answers"; exit 1; fi
+          echo "server gone with the launcher"
+          wait || true
+
+          # with 8787 taken by something else, the maps move to the next pair
+          python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",8787)); s.listen(); time.sleep(120)' &
+          taken=$!
+          sleep 1
+          TINY_MAPS_SMOKE=1 xvfb-run -a tiny-maps | tee other.txt
+          grep -q 'server on 8789 and 8790' other.txt
+          kill $taken
+
+          sudo apt-get remove -y -q tiny-maps
+          test ! -e /usr/bin/tiny-maps
+
+          chmod +x out/tiny-maps-${{ matrix.name }}.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 TINY_MAPS_SMOKE=1 xvfb-run -a out/tiny-maps-${{ matrix.name }}.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.name }}
+          path: out/*
+          compression-level: 0
+
+  attach:
+    needs: installer
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-* --clobber -R "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
