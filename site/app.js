@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204043059";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043059";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043059";
-const V = "20261204043059"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204043201";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043201";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043201";
+const V = "20261204043201"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -2029,7 +2029,8 @@ function showVehicle(v) {
     $("cardKind").textContent = [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
     // a stop twice in a row (the last one's two platforms at a loop) is shown once
     // the times as the vehicle really runs; when it runs late, the timetable's time beside them, struck through
-    const lateSec = st.late || (st.live && liveLate) || 0;
+    // late as the Wiener Linien count it (the same as the line under the title), known from the reading at once
+    const lateSec = st.wl ?? ((st.live && liveLate) || 0);
     const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 60 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
     const ahead = stops.filter((x) => !x.past), behind = stops.filter((x) => x.past).slice(-2);
     const sig = [st.live, lateSec, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
@@ -2052,7 +2053,7 @@ function showVehicle(v) {
     // the Wiener Linien's word on it (late, air-conditioned, low-floor), asked again at each next stop
     if (ahead[0] && st.k !== asked) { asked = st.k; vehicleLive({ ...v, live: st.live }, st.late ? { ...ahead[0], sec: ahead[0].sec - st.late } : ahead[0]).then((sec) => { if (sec != null) { liveLate = sec; shown = ""; } }); }
   };
-  draw({ k: v.k, t0: v.t0, live: v.live });
+  draw(vehicles?.state(v.key) || { k: v.k, t0: v.t0, live: v.live });
   $("cardDeps").hidden = false;
   card.hidden = false;
   placeCard();
@@ -2068,7 +2069,9 @@ function showVehicle(v) {
   else {
     map.addSource("veh-route", { type: "geojson", data });
     map.addLayer({ id: "veh-route", type: "line", source: "veh-route", layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } }, "vehicles");
+      paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } },
+      // on the street under the houses, so a house in front hides it in 3D
+      map.getLayer("haus-3d") ? "haus-3d" : "vehicles");
     map.addSource("veh-stops", { type: "geojson", data: stops });
     map.addLayer({ id: "veh-stops", type: "circle", source: "veh-stops",
       paint: { "circle-color": "#FFFFFF", "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 14, 4.5, 17, 7], "circle-stroke-color": ["get", "c"],

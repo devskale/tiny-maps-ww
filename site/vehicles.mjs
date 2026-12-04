@@ -189,7 +189,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
               : known.cur + Math.max(0, Math.min(Math.min(17, pace + 4) * dt, along - known.cur));
             known.t = tnow; known.last = along; along = known.cur;
           }
-          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late });
+          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl });
         }
       }
       // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
@@ -279,7 +279,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (!best) continue;                 // this stop no longer lists it (it is past it): the one after says
           // a real time says how late, measured against this timetable (so it reaches the stop at the real time);
           // a time by the timetable alone keeps what was known
-          if (best[6] !== 0) lateness.set(q.key, { ...was, sec: best[3] - planned, at: Date.now(), plan: false });
+          // (wl: the lateness as the Wiener Linien count it, against their own timetable: what the card shows)
+          if (best[6] !== 0) lateness.set(q.key, { ...was, sec: best[3] - planned, wl: best[3] - best[2], at: Date.now(), plan: false });
           else if (PLAN_TOO || was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
           break;
         }
@@ -643,7 +644,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     state(key) {
       for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
-      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0 };
+      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
   };
 }
