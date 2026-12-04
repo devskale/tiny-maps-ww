@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the sea of the map and of its loading screen (site/app.css), the colour of the page before it is drawn -->
+    <color name="sea">#2E91B0</color>
+</resources>

@@ -169,3 +169,79 @@ node local/phone/test.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9
 - The list pages (`/orte`, `/en/places`), the sitemap and the link previews stay on the website.
 - No web analytics.
 - The Worker's per-address limits count per app: a guard for the services' fair use.
+
+## The Android app
+
+`apps/android`: Kotlin, one Activity with a WebView, built with the Gradle wrapper (Gradle 9.6.1 and the Android
+Gradle plugin 9.5.3, which compiles the Kotlin itself). Application id `at.nenaj.tinymaps`, Android 8.0 (API 26) and
+newer, built for Android 17 (API 37). No analytics and no Google services: WebView's Safe Browsing and its usage
+statistics are switched off, and the app keeps no cookies.
+
+- The bundle lies in the APK's assets as `www/`. Build it into `apps/android/app/bundle/www` before Gradle runs; it is
+  not in git, and the build stops when it is missing.
+- `AppServer.kt` is the native side of this contract: androidx.webkit's `WebViewAssetLoader` on
+  `appassets.androidplatform.net` with one handler for `/` (the route table, every file with its type from
+  `phone/app.json`, `404.html`), and `/__up/` with `HttpURLConnection`. An answer of a service is read up to 4 MB
+  before it goes to the page, so a body that breaks off can be asked again; a larger one streams on as it comes.
+- `MainActivity.kt`: the WebView's settings, Android's location permission (asked the first time the page wants the
+  location, for the app's own origin only), links to other sites in the browser, the back button through the page's
+  history. Turning the phone, a keyboard or dark mode do not load the page again.
+- Edge to edge: Android 15 and newer draw every app under the status and navigation bars, and the app leaves it so.
+  Older versions keep the page between the bars. On the newer ones the page's top and bottom controls rely on the
+  WebView handing the size of the bars to the page as its safe-area insets. Chromium's source does that for a WebView
+  that fills the screen (`AwDisplayCutoutController` counts the system bars and the display cutout). Since which
+  WebView version is not known, and nothing has run on a phone yet. The screenshots of the emulator test (Android 17)
+  are the first place to see it: if the search field sits under the status bar there, the app has to pad the WebView
+  by the bars instead.
+- The launcher icon is the site's Austria icon; `apps/android/icon.py` makes the layer Android needs from it.
+
+Debug builds also write the page's console to the log (`adb logcat -s TinyMaps`), one line for every answer of
+`/__up/`, and `map ready: <city>` once a map is up. Their pages can be inspected with `chrome://inspect`, and they open
+another page when asked (`adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n
+at.nenaj.tinymaps/.MainActivity --es page /wien`).
+
+### Building it
+
+On GitHub: the workflow "android app" (`.github/workflows/android.yml`, started by hand under Actions or by a
+published release) builds the bundle, `tiny-maps-android-unsigned.apk` (release) and `tiny-maps-android-debug.apk`,
+checks that every file of the bundle is in both, and starts the debug APK on an Android 17 emulator, where the maps of
+Austria, Wien and the world have to come up. The artifact `android` holds both APKs, `android-emulator` a screenshot
+and the log of every page. A published release gets the unsigned APK attached.
+
+On a computer with the Android SDK and JDK 17 or newer:
+
+```sh
+python3 -I scripts/app_bundle.py apps/android/app/bundle/www
+cd apps/android && ./gradlew assembleRelease        # app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+### Signing a release
+
+Android installs no unsigned APK. The release APK is signed on my computer, with a key that never goes to GitHub or
+into this repository. It takes `keytool` (part of every JDK) and `apksigner` (Android SDK build-tools, for example
+`sdkmanager "build-tools;37.0.0"`, which asks to accept Google's licence).
+
+Once, the key, in a keystore outside the repository:
+
+```sh
+mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
+keytool -genkeypair -keystore ~/.android-keys/tiny-maps.jks -alias tiny-maps \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=tiny maps"
+```
+
+Keep a copy of the keystore and its password somewhere safe. Every update has to be signed with the same key: with
+another one, Android refuses the update, and the app has to be uninstalled first, its settings with it.
+
+For every release:
+
+```sh
+gh release download <tag> -R marselnenaj/tiny-maps -p tiny-maps-android-unsigned.apk
+apksigner sign --ks ~/.android-keys/tiny-maps.jks --ks-key-alias tiny-maps \
+  --out tiny-maps-android.apk tiny-maps-android-unsigned.apk
+apksigner verify --print-certs tiny-maps-android.apk
+gh release upload <tag> tiny-maps-android.apk -R marselnenaj/tiny-maps
+```
+
+To install it: `adb install tiny-maps-android.apk`, or open the file on the phone and allow that app to install apps.
+The debug APK of a workflow run is signed with a key of that run: installing it over an app with another signature
+fails, so uninstall the app first.
