@@ -1067,6 +1067,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
+  // a vehicle as it is drawn, or, when it is not drawn (out of view, or the map zoomed out below the vehicles),
+  // worked out from the timetable and its known lateness: a ride and its announcements go on wherever the person looks
+  function pose(key) {
+    const q = live.find((x) => x.key === key);
+    if (q) return q;
+    const pi = Math.floor(key / 1e6), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
+    if (!p || j >= p.starts.length) return null;
+    const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key), late = L ? L.eff ?? L.sec ?? 0 : 0;
+    const run = t - p.starts[j] - late;
+    if (run < 0 || run > p.span) return null;
+    const along = alongAt(p, run);
+    let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= run) k++;
+    return { pi, along, k, under: underAt(p, along), t0: p.starts[j] - (t - sec) + late, late, live: !!L && !L.plan, rt: !!L && !L.plan, wl: L?.wl };
+  }
   return {
     hit,
     // a pattern's course cut where it goes into a tunnel and comes out: [[points, above ground], ...]
@@ -1127,7 +1141,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // the driver's view of a vehicle: just ahead of its front, at the height of a driver's eyes (on a viaduct up on
     // it), looking along the line 30 m ahead
     ride(key) {
-      const q = live.find((x) => x.key === key);
+      const q = pose(key);
       if (!q) return null;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       const front = q.along + (B.parts * B.len + (B.parts - 1) * gap) / 2;
@@ -1136,7 +1150,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
     state(key) {
-      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
+      const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
   };
 }

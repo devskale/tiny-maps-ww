@@ -2944,7 +2944,7 @@ for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
   if (ev !== "dragstart" && performance.now() - (riding.pinchAt || 0) < 400) return;
   riding.free = true; $("rideRecenter").hidden = false;
 });
-map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(15, Math.min(20.5, map.getZoom())); } });
+map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(13.5, Math.min(20.5, map.getZoom())); } });
 $("rideRecenter").addEventListener("click", () => { if (!riding) return; riding.free = false; riding.bear = null; $("rideRecenter").hidden = true; });
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
 
