@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204161342";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204161342";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204161342";
-const V = "20261204161342"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204181431";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204181431";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204181431";
+const V = "20261204181431"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "8a7297af3cb1";
+const DV = "db884c9b760f";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1293,6 +1293,9 @@ function cityTagAt(point) {
   return map.queryRenderedFeatures([[point.x - 6, point.y - 6], [point.x + 6, point.y + 6]], { layers })[0] || null;
 }
 map.on("mousemove", (e) => { if (WORLD) map.getCanvas().style.cursor = cityTagAt(e.point) ? "pointer" : ""; });
+// what the last press on the map was made with (mouse, touch, pen): a click event alone does not tell it in Safari
+let lastPointer = "";
+map.getCanvasContainer().addEventListener("pointerdown", (e) => { lastPointer = e.pointerType; }, true);
 map.on("click", (e) => {
   if (pressRelease()) return;   // (the finger lifting after a long press, see the menu below)
   // (a click while the menu is open only closes it, see below: it must not also set a destination)
@@ -1310,9 +1313,10 @@ map.on("click", (e) => {
   if (f) openCard(f);
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
-  // a tap on a free spot sets the destination there (a new tap moves it): on a phone there is no right-click, and a
-  // long press is not what anyone tries first. Far out a tap is for looking around, so only from city zoom on
-  else if (map.getZoom() >= 11) {
+  // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
+  // right-click, and a long press is not what anyone tries first. A mouse click is for looking around, as before: a
+  // destination only while the route planner waits for one (otherwise right-click). Far out never, only from city zoom
+  else if (map.getZoom() >= 11 && (lastPointer !== "mouse" || (!$("trip").hidden && !waypoint))) {
     // named by its address as soon as that is found (in Austria from the register's files, no request)
     const at = [e.lngLat.lng, e.lngLat.lat];
     setWaypoint(at, null);
