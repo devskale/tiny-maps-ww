@@ -469,14 +469,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!on || z < 13 || paused?.()) return;
       drawBadges(matrixOf(o), z);
       refreshLive();
-      // the next frame only as often as the vehicles move a pixel on screen (they run about 10 m/s): a few a second far
-      // out, up to 30 close up; nothing while none is in view. Each frame redraws the whole map, so this is the cost
+      // the next frame: about 30 a second while vehicles are in view, at every zoom and also while nobody touches
+      // the map (they move the same far out as close up); with reduced motion asked for, one a second; nothing while
+      // none is in view. Each frame redraws the whole map, so this is the cost
       if ((live.length || pending.length) && !nextFrame) {
-        const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
-        let every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
-        // nobody touching the map for half a minute: two frames a second; with reduced motion asked for, one
-        if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
-        if (calm.matches) every = Math.max(every, 1000);
+        let every = 33;
+        if (calm.matches) every = 1000;
         nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, every);
       } else if (!nextFrame) nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, 5000);
     },
