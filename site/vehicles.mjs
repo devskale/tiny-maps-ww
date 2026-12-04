@@ -720,8 +720,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return seen.length === 6 && EDGES.some(([i, side]) => seen.every((n) => n[i] * side > 1.6));
   };
   // this frame's parts, per shape: IS numbers each (see CAR_VS for what they are)
-  const IS = 26, inst = [], instN = [], runs = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  let instAll = new Float32Array(IS * 256), geo = null, vao = null, instBuf = null, geoTex = null, progCar = null, anyMetro = false;
+  const IS = 24, inst = [], instN = [], instOff = [];
+  let instAll = new Float32Array(IS * 256), geo = null, vao = null, instBuf = null, progCar = null, anyMetro = false;
   function put(mi, ox, oy, ux, uy, sx, sy, sz, lb, slope, flags, sign, V, p) {
     if (mi == null) return;
     let a = inst[mi];
@@ -735,7 +735,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     a[o + 15] = V.c2[0]; a[o + 16] = V.c2[1]; a[o + 17] = V.c2[2];
     a[o + 18] = V.c3[0]; a[o + 19] = V.c3[1]; a[o + 20] = V.c3[2];
     a[o + 21] = p.c[0]; a[o + 22] = p.c[1]; a[o + 23] = p.c[2];
-    a[o + 24] = geo.meshes[mi].first; a[o + 25] = geo.meshes[mi].count;
     instN[mi] = n + 1;
   }
   function buildModels(matrix) {
@@ -795,24 +794,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
-    // all parts in one buffer, in four runs: the large shapes of the U-Bahn's bodies, the other large ones, the small
-    // ones of the U-Bahn, the other small ones (the x-ray draws the first and the third; per run [first part, parts,
-    // the most corners of a shape in it])
+    // all parts in one buffer, the shapes' runs one after the other
     let total = 0;
     for (let mi = 0; mi < instN.length; mi++) total += instN[mi] || 0;
     if (instAll.length < total * IS) instAll = new Float32Array(Math.max(total * IS, instAll.length * 2));
     let at = 0;
-    for (let r = 0; r < 4; r++) {
-      const run = runs[r];
-      run[0] = at; run[2] = 0;
-      for (let mi = 0; mi < instN.length; mi++) {
-        const g = geo.meshes[mi];
-        if (!instN[mi] || (g.big ? r > 1 : r < 2) || (g.metro && !g.detail) !== (r % 2 === 0)) continue;
-        instAll.set(inst[mi].subarray(0, instN[mi] * IS), at * IS); at += instN[mi];
-        run[2] = Math.max(run[2], g.count);
-        if (TEST) stats.verts += g.verts * instN[mi];
-      }
-      run[1] = at - run[0];
+    for (let mi = 0; mi < instN.length; mi++) {
+      instOff[mi] = at;
+      if (instN[mi]) { instAll.set(inst[mi].subarray(0, instN[mi] * IS), at * IS); at += instN[mi]; }
     }
     instAll.n = total;
   }
@@ -830,18 +819,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (Math.abs(w) < 1e-30) return;
     eye[0] = inv[8] / w; eye[1] = inv[9] / w; eye[2] = inv[10] / w;
   }
-  const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21], ["i_m", 2, 24]];
+  const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
   function setupCars() {
     progCar = program(gl, CAR_VS, CAR_FS);
-    // the shapes' corners in a float texture (unit 2), read by the vertex shader
-    geoTex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, geoTex);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, GEO_W, geo.rows, 0, gl.RGBA, gl.FLOAT, geo.tri);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    gl.activeTexture(gl.TEXTURE0);
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
+    for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 3, 6]]) {
+      const loc = progCar.a[name];
+      if (loc == null || loc < 0) continue;
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, VS * 4, off * 4); gl.vertexAttribDivisor(loc, 0);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.ix, gl.STATIC_DRAW);
     instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     for (const [name] of INST) {
@@ -857,21 +847,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     gl.uniform3fv(progCar.u.u_eye, eye);
     gl.uniform1f(progCar.u.u_mode, xray ? 1 : 0);
     if (progCar.u.u_sign) gl.uniform1i(progCar.u.u_sign, 1);
-    gl.uniform1i(progCar.u.u_geo, 2);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, geoTex); gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-    // the large shapes in one call, the small in another (the x-ray: only the U-Bahn's), each corner of the call's
-    // largest shape for every part: a smaller shape's surplus corners make no triangle
-    for (const [r0, r1] of xray ? [[0, 0], [2, 2]] : [[0, 1], [2, 3]]) {
-      const first = runs[r0][0], n = runs[r1][0] + runs[r1][1] - first, most = Math.max(runs[r0][2], runs[r1][2]);
-      if (!n || !most) continue;
+    for (let mi = 0; mi < geo.meshes.length; mi++) {
+      const n = instN[mi], g = geo.meshes[mi];
+      if (!n || (xray && (!g.metro || g.detail))) continue;
+      const base = instOff[mi] * IS * 4;
       for (const [name, size, off] of INST) {
         const loc = progCar.a[name];
-        if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, IS * 4, first * IS * 4 + off * 4);
+        if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, IS * 4, base + off * 4);
       }
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, most, n);
-      if (TEST) stats.calls++;
+      gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, n);
+      if (TEST) { stats.verts += g.verts * n; stats.calls++; }
     }
     gl.bindVertexArray(null);
   }
@@ -1228,19 +1215,14 @@ void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 // the vehicles' shapes: each corner from its part's frame (i_o: the part's back in the frame's coordinates and its
 // direction east and north; i_s: metres to those coordinates, east, north and up, and its height at the back;
 // i_t: its rise per metre, flags (1: turned round, the lamps red), its display's slot; i_c1-3: its colours, i_c4: its
-// line's colour;
-// i_m: where its shape's corners begin in u_geo and how many; a corner past them belongs to no triangle)
+// line's colour)
 const CAR_VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec3 u_eye; uniform highp sampler2D u_geo;
-in vec4 i_o; in vec4 i_s; in vec4 i_t; in vec3 i_c1; in vec3 i_c2; in vec3 i_c3; in vec3 i_c4; in vec2 i_m;
+uniform mat4 u_matrix; uniform vec3 u_eye;
+in vec3 a_p; in vec3 a_n; in vec3 a_m;
+in vec4 i_o; in vec4 i_s; in vec4 i_t; in vec3 i_c1; in vec3 i_c2; in vec3 i_c3; in vec3 i_c4;
 out vec3 v_p; out vec3 v_wn; out vec3 v_view; out vec2 v_uv;
 flat out float v_m; flat out vec2 v_t; flat out vec3 v_c1; flat out vec3 v_c2; flat out vec3 v_c3; flat out vec3 v_c4;
-vec4 tx(int t) { return texelFetch(u_geo, ivec2(t % 2048, t / 2048), 0); }   // (2048: GEO_W)
 void main() {
-  if (float(gl_VertexID) >= i_m.y) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  int t = (int(i_m.x) + gl_VertexID) * 3;
-  vec4 A = tx(t), B = tx(t + 1), C = tx(t + 2);
-  vec3 a_p = A.xyz, a_n = vec3(A.w, B.xy), a_m = vec3(B.zw, C.x);
   float a = a_p.x, s = a_p.y;
   vec2 xy = i_o.xy + vec2((i_o.z * a - i_o.w * s) * i_s.x, (i_o.w * a + i_o.z * s) * i_s.y);
   float z = (a_p.z + i_s.w + i_t.x * a) * i_s.z;
@@ -1474,7 +1456,7 @@ function body(G, o) {
   const hw = o.w / 2, H = o.H, r = o.r, zs = H - r;
   const L = [[hw, o.zb]], LM = [];
   for (const [z, m] of o.strips) { L.push([hw, z]); LM.push(m); }
-  const arc = LOD ? 2 : o.arc ?? 3;
+  const arc = LOD ? 1 : o.arc ?? 3;
   for (let i = 1; i <= arc; i++) { const t = (i / arc) * Math.PI / 2; L.push([hw - r + r * Math.cos(t), zs + r * Math.sin(t)]); LM.push(o.shoulder ?? o.roof); }
   if (o.roofEdge) { L.push([hw - r - o.roofEdge, H + (o.camber || 0) * 0.6]); LM.push(o.roof); }
   L.push([0, H + (o.camber || 0)]); LM.push(o.roof);
@@ -1541,6 +1523,7 @@ function body(G, o) {
   // the ends: a nose's front face, or a flat end
   for (const [i, nose, end] of [[0, bN, -1], [S - 1, fN, 1]]) {
     const R = grid[i], inside = [end > 0 ? R[mid][0] - 1 : R[mid][0] + 1, 0, zc];
+    if (!nose && LOD) continue;   // (a flat end, between two parts: further out not drawn, the joint covers it)
     for (let j = 0; j < mid; j++) {
       let m = nose ? (nose.cap?.[PM[j]] ?? nose.mats?.[PM[j]] ?? PM[j]) : (o.endMat ?? MT.DARK);
       if (m === MT.WIN || m === MT.WINS) m = MT.GLASS;
@@ -1676,7 +1659,7 @@ function ubCar(name, len, nose, o = {}) {
     // the air units on the roof, one at each end
     for (const a of [1.7, len - 1.7 - (nose ? nl + 0.6 : 0)]) box(G, a - 1.05, a + 1.05, -0.9, 0.9, UB.H + 0.02, UB.H + 0.24, MT.METAL);
     // the skirt between the bogies, the equipment boxes under the floor
-    box(G, bog[0] + 1.6, bog[1] - 1.6, -1.25, 1.25, 0.42, UB.zb + 0.01, MT.DARK, "b");
+    if (!LOD) box(G, bog[0] + 1.6, bog[1] - 1.6, -1.25, 1.25, 0.42, UB.zb + 0.01, MT.DARK, "b");
   }, (G) => {
     for (const a of bog) bogie(G, a, 2.0, 0.41, UB.zb, 2.3);
   }, { metro: true });
@@ -1792,7 +1775,7 @@ function busBody(G, len, o) {
     box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), H - 0.95, H - 0.5, MT.DARK, "");
   }
   // the wheels in their arches
-  for (const a of o.wheels) for (const side of [1, -1]) {
+  for (const a of LOD ? [] : o.wheels) for (const side of [1, -1]) {
     const s = side * (hw + 0.02), n = [0, side, 0];
     quad(G, [[a - 0.72, s, 0.3], [a + 0.72, s, 0.3], [a + 0.72, s, 1.04], [a - 0.72, s, 1.04]], MT.ARCH, [[-1, -0.55], [1, -0.55], [1, 1], [-1, 1]], null, [n, n, n, n]);
     wheel(G, a, 0.5, side * (hw - 0.3), side * (hw - 0.03), 0.5, 12);
@@ -1822,7 +1805,7 @@ const BUS_JOINT = shape("busJoint", (G) => joint(G, 0.62, 2.35, 0.45, 2.9));
 const MIDI = shape("midi8", (G) => {
   busBody(G, 7.95, { w: 2.2, H: 3.0, front: true, back: true, doors: fromFront(7.95, [1.05, 4.3]), wheels: fromFront(7.95, [1.95, 6.0]) });
   // the three hydrogen tanks
-  for (const s of [-0.62, 0, 0.62]) tank(G, 2.6, 6.4, s, 3.0 + 0.24, 0.24, MT.METAL);
+  for (const s of [-0.62, 0, 0.62]) if (LOD) box(G, 2.6, 6.4, s - 0.22, s + 0.22, 3.0, 3.46, MT.METAL); else tank(G, 2.6, 6.4, s, 3.0 + 0.24, 0.24, MT.METAL);
   box(G, 2.4, 6.6, -0.95, 0.95, 3.0, 3.06, MT.ROOF);
 });
 
@@ -1913,16 +1896,8 @@ function geometry() {
     p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.di = p.detail ? index.get(p.detail) : null;
     p.ji = p.joint ? index.get(p.joint + ".l") : null;
   }
-  // every shape's triangles one after the other, their corners written out (12 numbers each, three texels of a float
-  // texture GEO_W wide): the vertex shader reads them itself (vertex pulling), so all parts are drawn in two calls
-  // whatever their shapes (see drawModels)
-  const tri = new Float32Array(Math.ceil((G.ix.length * 3) / GEO_W) * GEO_W * 4);
-  for (let i = 0; i < G.ix.length; i++) for (let k = 0; k < VS; k++) tri[i * 12 + k] = G.v[G.ix[i] * VS + k];
-  for (const g of meshes) g.big = g.count > SMALL;
-  return { tri, rows: tri.length / 4 / GEO_W, meshes };
+  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes };
 }
-// (a shape of at most SMALL corners goes into the draw of the small ones: a joint is not padded to a cab's size)
-const GEO_W = 2048, SMALL = 360;
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
