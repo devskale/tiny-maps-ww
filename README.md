@@ -37,7 +37,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 ## Vienna's public transport, live
 
-<img src="docs/img/live.webp" alt="Trams on the Ring in 3D, one of them tapped: its line, where it is going, two minutes late, air-conditioned and low-floor, and the stops ahead with their times" width="100%">
+<img src="docs/img/live.webp" alt="A U6 train on the arches along the Gürtel in 3D, tapped: its line, where it is going, on time, low-floor, and the stops ahead with their times" width="100%">
 
 - **Every tram, bus and U-Bahn train in view, where it really is.** Each one runs as a 3D model on its line's real
   course, timed by the Wiener Linien's real-time data, with its line and destination on the display above the
