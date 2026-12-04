@@ -132,6 +132,10 @@ for (let i = 0; i < fix.length; i += BATCH) {
 }
 console.log(`\n${fixed} of ${fix.length} compounds said with sch`);
 
+// 3c. loanwords eSpeak says wrong (App as "ap", Browser with an English r the voice does not have): set by hand
+const fixFile = path.join(ROOT, "scripts", "lexicon-fix.json");
+if (fs.existsSync(fixFile)) for (const [w, ipa] of Object.entries(JSON.parse(fs.readFileSync(fixFile, "utf8")))) if (w !== "_") lex.set(w, ipa);
+
 // 4. shards by a small hash of the word, so the page fetches only what it needs
 const fnv = (s) => { let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 const shards = Array.from({ length: 256 }, () => ({}));
