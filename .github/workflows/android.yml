@@ -1,0 +1,106 @@
+name: android app
+
+# The Android app (apps/android, docs/apps.md): the bundle it carries (scripts/app_bundle.py), then an unsigned release
+# APK and a debug APK from the Gradle wrapper. The debug APK starts on an emulator and has to show the maps of Austria,
+# Wien and the world. Every published release gets the unsigned APK attached; it is signed on the owner's computer,
+# never here. A run started by hand keeps both APKs as workflow artifacts.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # the wrapper jar in git is one that Gradle published
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: App bundle
+        run: python3 -I scripts/app_bundle.py apps/android/app/bundle/www
+      - name: APKs
+        working-directory: apps/android
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # a release's tag names the version (v1.2.0 is 1.2.0); Android's version code is the run number
+          name=${TAG#v}
+          ./gradlew --no-daemon --stacktrace assembleRelease assembleDebug \
+            -Ptinymaps.versionCode="$GITHUB_RUN_NUMBER" -Ptinymaps.versionName="${name:-dev.$GITHUB_RUN_NUMBER}"
+      # Android's packager leaves out some names (a folder that begins with "_", for one): every file has to be there
+      - name: Every file of the bundle is in the APKs
+        working-directory: apps/android/app
+        run: |
+          find bundle -type f | sed 's|^bundle/||' | sort > "$RUNNER_TEMP/bundle.txt"
+          for apk in build/outputs/apk/release/app-release-unsigned.apk build/outputs/apk/debug/app-debug.apk; do
+            python3 -I -c 'import sys, zipfile; print("\n".join(n[len("assets/"):] for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith("assets/www/") and not n.endswith("/")))' "$apk" \
+              | sort | diff -u "$RUNNER_TEMP/bundle.txt" -
+          done
+          echo "$(wc -l < "$RUNNER_TEMP/bundle.txt") files in each APK"
+      - name: Name the files
+        run: |
+          mkdir dist
+          cp apps/android/app/build/outputs/apk/release/app-release-unsigned.apk dist/tiny-maps-android-unsigned.apk
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist/tiny-maps-android-debug.apk
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+
+  # The debug APK on an emulator of the newest Android (17, API 37): the maps of Austria, Wien and the world have to
+  # come up. Ubuntu 24.04, the image the emulator action is known to run on
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: apps/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: dist
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: "37.0"
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          script: sh apps/android/emulator-test.sh dist/tiny-maps-android-debug.apk emulator
+      # screenshots and logs of every page, also when the test failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator
+          path: emulator/
+
+  attach:
+    needs: [build, emulator]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-android-unsigned.apk --clobber -R "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
