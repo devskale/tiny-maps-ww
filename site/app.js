@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204061526";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204061526";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204061526";
-const V = "20261204061526"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204064626";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204064626";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204064626";
+const V = "20261204064626"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8c2edff73cb2";
@@ -484,8 +484,10 @@ function inChurch(f) {
   }
   return false;
 }
+let bkmActive = false;
 function bkmUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = bkmOn && z >= 14.5 && inWien([c.lng, c.lat]);
+  bkmActive = on;
   // the tiles' houses step aside where the city's model stands; the church models stay (with roofs and spires, finer
   // than the model's blocks), and the model's parts inside a church are left out
   if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["==", 1, 0] : houseFilter());
@@ -2043,6 +2045,46 @@ map.once("idle", maybeVehicles);
   }
 }
 let ubahnTracks = null;
+// the U-Bahn above ground as points every 3 m on a grid of about 22 by 33 m (for the houses it runs through)
+const ubTrackPts = new Map(), UTC = 0.0003;
+// houses the U-Bahn runs through above ground (a station hall across the track, a building over it): see-through,
+// so the track and its trains are not walled in; found among the tiles' houses on screen
+const trackHouses = [];
+function scanTrackHouses() {
+  if (!ubTrackPts.size || map.getZoom() < 14.5 || !map.getLayer("haus-3d")) return;
+  const found = new Set(trackHouses);
+  const inside = (x, y, ring) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  for (const f of map.querySourceFeatures("omt", { sourceLayer: "building" })) {
+    if (typeof f.id !== "number" || found.has(f.id)) continue;
+    const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const poly of polys) {
+      const ring = poly[0];
+      let w = 180, e = -180, s2 = 90, n = -90;
+      for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s2 = Math.min(s2, y); n = Math.max(n, y); }
+      let hit = false;
+      for (let cx = Math.floor(w / UTC); cx <= Math.floor(e / UTC) && !hit; cx++)
+        for (let cy = Math.floor(s2 / UTC); cy <= Math.floor(n / UTC) && !hit; cy++)
+          for (const [x, y] of ubTrackPts.get(cx + ":" + cy) || []) if (x >= w && x <= e && y >= s2 && y <= n && inside(x, y, ring)) { hit = true; break; }
+      if (hit) { found.add(f.id); break; }
+    }
+  }
+  if (found.size === trackHouses.length) return;
+  trackHouses.splice(0, trackHouses.length, ...found);
+  if (!bkmActive) map.setFilter("haus-3d", houseFilter());
+  const see = ["match", ["id"], trackHouses, true, false];
+  if (map.getLayer("haus-durch")) map.setFilter("haus-durch", see);
+  else map.addLayer({ id: "haus-durch", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 14.5, filter: see,
+    paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
+             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.3 } }, "haus-3d");
+}
+onViewIdle(scanTrackHouses);
 // the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
 const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;
 const along3 = (g, fn) => {
@@ -2102,6 +2144,11 @@ async function ubahnFromTracks(T) {
     });
   }
   ubahnTracks = { type: "FeatureCollection", features };
+  ubTrackPts.clear();
+  for (const f of features) if (f.properties.og) along3(f.geometry.coordinates, (x, y) => {
+    const k = Math.floor(x / UTC) + ":" + Math.floor(y / UTC); (ubTrackPts.get(k) || ubTrackPts.set(k, []).get(k)).push([x, y]);
+  });
+  scanTrackHouses();
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
 }
 // what the Wiener Linien say about the tapped vehicle: asked at the stop ahead, the departure of its line nearest to its
@@ -2212,7 +2259,7 @@ function showVehicle(v) {
   $("cardDeps").hidden = false;
   $("cardRide").hidden = !vehicles?.ride;
   $("cardRide").textContent = tr("Mitfahren");
-  $("cardRide").onclick = () => (riding ? stopRide() : startRide(v.key));
+  $("cardRide").onclick = () => (riding ? stopRide() : startRide(v));
   card.hidden = false;
   placeCard();
   renderSave();
@@ -2244,40 +2291,114 @@ function showVehicle(v) {
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
 let riding = null;
-function startRide(key) {
+// the U-Bahn lines at each stop's name (for "change for the U2" in the announcements)
+let metroAt = null;
+const metroLinesAt = async () => metroAt ??= wienTransit().then((T) => {
+  const m = new Map();
+  for (const p of T?.patterns || []) if (String(T.routes[p.r][1]) === "1") for (const i of p.s) {
+    const name = T.stops[i][0]; (m.get(name) || m.set(name, new Set()).get(name)).add(T.routes[p.r][0]);
+  }
+  return m;
+}).catch(() => new Map());
+// riding along: the next stop announced as on board, on a sign at the top and (with spoken announcements on) aloud,
+// with the U-Bahn lines to change to there; at the end of the line, everybody off
+function announceStop(v, k) {
+  const stops = v.stops, next = stops[k + 1];
+  const sign = riding?.sign; if (!sign) return;
+  const nameOf = (x) => x?.name || "";
+  metroLinesAt().then((m) => {
+    if (!riding) return;
+    const say = LANG === "en" ? (t) => t.en : (t) => t.de;
+    if (!next) {
+      sign.querySelector("small").textContent = tr("Endstation {stop}", { stop: nameOf(stops[stops.length - 1]) });
+      sign.querySelector("b").textContent = tr("Bitte alle aussteigen.");
+      sign.querySelector(".ride-text span").textContent = "";
+      speak(say({ de: "Endstation. Bitte alle aussteigen.", en: "Terminus. Please all get off." }), true, true);
+      return;
+    }
+    const last = k + 1 === stops.length - 1;
+    const change = [...(m.get(next.name) || [])].filter((l) => l !== v.line).sort();
+    const list = (arr, and) => (arr.length < 2 ? arr[0] : arr.slice(0, -1).join(", ") + ` ${and} ` + arr[arr.length - 1]);
+    sign.querySelector("small").textContent = last ? tr("Endstation {stop}", { stop: next.name }) : tr("Nächste Haltestelle");
+    sign.querySelector("b").textContent = next.name;
+    sign.querySelector(".ride-text span").textContent = change.length ? tr("Umsteigen zu {lines}", { lines: change.join(", ") }) : "";
+    speak(say({
+      de: `Nächste Haltestelle: ${next.name}.${last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`,
+      en: `Next stop: ${next.name}.${last ? " This is the last stop." : ""}${change.length ? ` Change for the ${list(change, "and")}.` : ""}`,
+    }), true, true);
+  });
+}
+function startRide(v) {
   if (riding || !vehicles?.ride) return;
-  riding = { key, sky: map.getSky?.(), lost: 0, raf: 0 };
-  map.setMaxZoom(24); map.setMaxPitch(85);
-  map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
+  const key = v.key;
+  const sign = document.createElement("div");
+  sign.className = "ride-sign"; sign.setAttribute("role", "status");
+  const b = badge(v.line, v.colour); b.classList.add("ride-line");
+  sign.append(b, Object.assign(document.createElement("div"), { className: "ride-text" }));
+  sign.lastChild.append(document.createElement("small"), document.createElement("b"), document.createElement("span"));
+  $("app").append(sign);
+  // (the camera follows from above and behind, turning gently with the line; the wheel or two fingers change how
+  // close, a drag gets off)
+  riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now() };
   document.body.classList.add("riding");
   $("cardRide").textContent = tr("Aussteigen");
+  $("cardEgo").hidden = false; $("cardEgo").textContent = tr("Fahrersicht");
+  $("cardEgo").onclick = () => setEgo(!riding?.ego);
   const step = () => {
     if (!riding) return;
     const at = vehicles.ride(riding.key);
+    // the stop it left last, looked at twice a second: a new one, the next stop is announced
+    if (performance.now() - riding.kAt > 500) {
+      riding.kAt = performance.now();
+      const st = vehicles.state(riding.key);
+      if (st && st.k !== riding.k) {
+        // (a stop listed twice in a row, the two platforms of a loop: announced once)
+        const same = riding.k != null && riding.v.stops[st.k + 1]?.name === riding.v.stops[riding.k + 1]?.name;
+        riding.k = st.k;
+        if (!same) announceStop(riding.v, st.k);
+      }
+    }
     if (at) {
       riding.lost = 0;
-      // in a tunnel there is nothing to see from the cab (the houses above it): from above and behind instead
-      if (at.under) map.jumpTo({ center: [at.lng, at.lat], zoom: 18.4, pitch: 58, bearing: at.bearing });
-      else try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, at.bearing, 84)); } catch {}
+      const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
+      if (riding.bear == null) riding.bear = at.bearing;
+      else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
+      // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
+      // tunnel from above all the same: there is nothing to see from the cab)
+      if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
+      else map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear });
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
 }
+function setEgo(on) {
+  if (!riding || !!riding.ego === on) return;
+  riding.ego = on;
+  $("cardEgo").textContent = tr(on ? "Von oben" : "Fahrersicht");
+  if (on) {
+    riding.sky = map.getSky?.();
+    map.setMaxZoom(24); map.setMaxPitch(85);
+    map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
+  } else {
+    map.jumpTo({ pitch: 55, zoom: riding.zoom });
+    map.setMaxPitch(62); map.setMaxZoom(21);
+    if (riding.sky !== undefined) try { map.setSky(riding.sky); } catch {}
+  }
+}
 function stopRide() {
   if (!riding) return;
+  setEgo(false);
+  $("cardEgo").hidden = true;
   cancelAnimationFrame(riding.raf);
-  const sky = riding.sky;
+  riding.sign?.remove();
   riding = null;
   document.body.classList.remove("riding");
   $("cardRide").textContent = tr("Mitfahren");
-  // back above the vehicle, as before
-  map.jumpTo({ pitch: Math.min(map.getPitch(), 60), zoom: Math.min(map.getZoom(), 19) });
-  map.setMaxPitch(62); map.setMaxZoom(21);
-  if (sky !== undefined) try { map.setSky(sky); } catch {}
 }
-// a touch, a drag, a turn or the wheel takes the camera back (the camera's own moves have no original event)
-for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
+// a drag or a turn gets off (the camera's own moves have no original event); the wheel or a pinch only changes how close
+for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
+map.on("zoom", (e) => { if (riding && e.originalEvent) riding.zoom = Math.max(15, Math.min(20.5, map.getZoom())); });
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
@@ -3636,7 +3757,10 @@ async function loadChurches() {
   bkmShown = ""; bkmUpdate();   // the city's model leaves out the new churches' place
 }
 // the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
-const houseFilter = () => (churches.hide.length ? ["all", ["!=", ["get", "hide_3d"], true], ["match", ["id"], churches.hide, false, true]] : ["!=", ["get", "hide_3d"], true]);
+// (and those the U-Bahn runs through above ground: drawn see-through on their own, see scanTrackHouses)
+const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
+  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : []),
+  ...(trackHouses.length ? [["match", ["id"], trackHouses, false, true]] : [])];
 onViewIdle(loadChurches);
 
 /* ---------- right after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
