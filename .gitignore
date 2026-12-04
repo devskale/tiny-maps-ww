@@ -6,6 +6,8 @@ data/**/gtfs.zip
 site/c/
 site/m/
 site/p/
+# the phone apps' bundle (scripts/app_bundle.py, about 110 MB)
+/build/
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools
