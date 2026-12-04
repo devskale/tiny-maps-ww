@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204083057";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204083057";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204083057";
-const V = "20261204083057"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204090136";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204090136";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204090136";
+const V = "20261204090136"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "fe0f9f7f0ff5";
+const DV = "922ef09b83e5";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -566,15 +566,14 @@ const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
 let viaIndex = null, viaRamps = null, viaGroundWas = null;
 // the U-Bahn's track on the ground leaves out the stretches up on a viaduct or ramp while those are shown
-function viaGround() {
-  const up = viaOn();
+function viaGround(up) {
   if (up === viaGroundWas || !map.getLayer("ubahn-bett")) return;
   viaGroundWas = up;
   for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setFilter(id, up ? ["!=", ["get", "via"], 1] : null);
 }
 async function viaUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && viaOn() && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
-  viaGround();
+  viaGround(on);   // (only while the viaducts are drawn: flat from above the track stays on the ground)
   if (!map.getSource("viadukt")) {
     if (!on) return;
     map.addSource("viadukt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -1568,12 +1567,14 @@ loadLineColours();
 const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
+let goSeq = 0;   // (a vehicle asked for from a station's departures is still waited for: see goToVehicle)
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
   $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
+  goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   $("cardRide").hidden = true; $("cardEgo").hidden = true;
 }
 async function openCard(f) {
@@ -2372,8 +2373,11 @@ function goToVehicle(line, towards, pos) {
   // drawn from now on (by the timetable until its real time comes), the map with it from the first moment
   vehicles.want(hit.key);
   map.easeTo({ center: [hit.x, hit.y], zoom: Math.max(map.getZoom(), 16.4), duration: reduceMotion ? 0 : 900 });
-  const until = Date.now() + 15000 + Math.max(0, Math.min(300, hit.leaves || 0)) * 1000;   // (one still to leave: until it does)
-  const tryOpen = () => { if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 300); };
+  // (one still to leave is drawn from two minutes before it does: waited for until then, unless another card is
+  // opened or the map is dragged meanwhile)
+  const seq = ++goSeq;
+  const until = Date.now() + 15000 + Math.max(0, Math.min(900, (hit.leaves || 0) - 120)) * 1000;
+  const tryOpen = () => { if (seq !== goSeq) return; if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 300); };
   setTimeout(tryOpen, reduceMotion ? 50 : 950);
 }
 // following a vehicle: it stays in the middle of the map (zoom and direction as you set them) until the map is
@@ -2386,8 +2390,9 @@ function followVehicle(key) {
     if (!following) return;
     // (turned at its terminus and gone on as its line's next trip: on with that one, its card too)
     const next = vehicles?.turnedInto?.(following.key);
-    if (next != null && vehicles.where(next)) { const f = following; following = null; vehicles.open(next); following = f; f.key = next; }
-    const at = vehicles?.where(following.key);
+    // (only once its card has opened: the trip is drawn then. Until then the map stays with where it is)
+    if (next != null) { const f = following; following = null; const ok = vehicles.open(next); following = f; if (ok) f.key = next; }
+    const at = vehicles?.where(following.key) || (next != null ? vehicles.where(next) : null);
     if (at) {
       following.lost = 0;
       const card = $("card"), pad = !card.hidden && innerWidth <= 640 ? Math.round(Math.min(innerHeight * 0.6, innerHeight - card.getBoundingClientRect().top)) : 0;
@@ -2410,7 +2415,7 @@ function restorePadding(pad) {
   const box = map.getContainer();
   try { map.jumpTo({ center: map.unproject([box.clientWidth / 2, box.clientHeight / 2]), padding: pad || { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
 }
-map.on("dragstart", (e) => { if (following && e.originalEvent) stopFollow(); });
+map.on("dragstart", (e) => { if (e.originalEvent) goSeq++; if (following && e.originalEvent) stopFollow(); });
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
 let riding = null;

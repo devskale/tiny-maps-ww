@@ -96,11 +96,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (vroof: the deck there lies under a roof, as the U1 in the Reichsbrücke: a stretch of it is mapped as a tunnel, and
   // the train is up on the deck all the same)
   let vroof = false;
-  const viaductAt = (x, y) => {
+  // (dx, dy: the train's direction there; a viaduct across it, as the U6's embankment over the U4 at Längenfeldgasse,
+  // is not its own)
+  const viaductAt = (x, y, ux = 0, uy = 0) => {
     let best = 0, bd = 7;
     vroof = false;
     for (const [ax, ay, bx, by, h0, h1, roof] of vgrid.get(Math.floor(x / vcell) + ":" + Math.floor(y / vcell)) || []) {
       const dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
+      if ((ux || uy) && l2 > 0.01 && Math.abs(dx * ux + dy * uy) / Math.sqrt(l2) < 0.75) continue;
       const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
       const d = Math.hypot((ax - x) * kx + dx * t, (ay - y) * ky + dy * t);
       if (d < bd) { bd = d; best = h0 + (h1 - h0) * t; vroof = roof; }
@@ -112,7 +115,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const total = p.cum[p.cum.length - 1], n = Math.ceil(total / 10) + 1, lift = new Float32Array(n);
     let any = false;
     // (on its track bed, 0.3 m above the deck; thinner where a ramp meets the ground)
-    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10), h = viaductAt(x, y); if (vroof && h > 0.05) (p.open ||= []).push([i * 10 - 10, i * 10 + 10]); if (!underAt(p, i * 10)) lift[i] = h > 0.05 ? h + 0.32 * Math.min(1, h) : 0; any ||= lift[i] > 0; }
+    for (let i = 0; i < n; i++) { const [x, y, ddx, ddy] = shapeAt(p, i * 10), dl = Math.hypot(ddx * kx, ddy * ky) || 1, h = viaductAt(x, y, (ddx * kx) / dl, (ddy * ky) / dl); if (vroof && h > 0.05) (p.open ||= []).push([i * 10 - 10, i * 10 + 10]); if (!underAt(p, i * 10)) lift[i] = h > 0.05 ? h + 0.32 * Math.min(1, h) : 0; any ||= lift[i] > 0; }
     if (!any) continue;
     for (let i = 1; i < n; i++) lift[i] = Math.max(lift[i], lift[i - 1] - 0.5);
     for (let i = n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - 0.5);
@@ -292,10 +295,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             // becomes that trip when it leaves; elsewhere it stands a minute, then leaves the map
             const nx = p.next.length ? successor(p, p.starts[j] + p.span + late, bit, d, key) : null;
             if (nx) {
-              const nk = nx.key, dep = nx.start + (lateness.get(nk)?.sec || 0);
+              // (it leaves when the next trip is drawn leaving: as late as that one is drawn, see eff)
+              const nk = nx.key, Ln = lateness.get(nk), dep = nx.start + (Ln ? Ln.eff ?? Ln.sec ?? 0 : 0);
               // gone, as the next trip (for good: a later reading that makes the next trip later does not bring the
               // arrived one back to the terminus)
-              if (nx.gone || t >= dep) { nx.gone = true; continue; }
+              if (nx.gone || t >= dep) {
+                // a watched vehicle (its card open, or asked for from a station): the trip it becomes is drawn at
+                // once, by the timetable until its real time is known, so the card, following and riding go on with it
+                if (!nx.gone && (followed === key || wanted.has(key)) && !wanted.has(nk)) { wanted.add(nk); setTimeout(() => wanted.delete(nk), 600000); }
+                nx.gone = true; continue;
+              }
+              // (the next trip was asked for from a station and stands at its first stop already: that is this
+              // vehicle, not a second one beside it)
+              if (wanted.has(nk) && followed !== key && t >= dep - LAYOVER) continue;
               claimed.add(nk);
               add({ j, k: p.o.length - 2, along: p.cum[p.cum.length - 1], day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
               continue;
@@ -473,7 +485,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
 
   /* ---------- drawing: one WebGL layer for the dots and the models ---------- */
-  let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, lastDrawAt = 0;
+  let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, lastDrawAt = 0, framePer = 0, idleWait = false;   // (framePer: the screen's frame time, as last measured)
   // the vehicles on the street are drawn after the buildings, tested against their depth, so a house hides a tram
   // behind it; the outlines in tunnels come on top of the city, as if seen through it, and the badges on top of all
   // The timetable, the readings and the queues at the stops are worked through four times a second (vehicles(), the
@@ -551,16 +563,23 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // same far out as close up): about 30 a second, or every frame the screen shows (60 fps, chosen in the
       // settings); to save power (chosen, or reduced motion asked for in the system) only as often as they move a
       // pixel. Nothing while none is in view. Each frame redraws the whole map, so this is the cost
-      lastDrawAt = performance.now();
-      if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches)) {
-        // by the screen's frames, not by a timer (a timer fires just after the frame it aimed for, and the repaint
-        // then waits for the next: 20 frames a second instead of 30): the next screen frame at least a 30th (or a
-        // 60th) of a second on, with half a frame to spare
-        const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      // (vehicles came into a view that had none: not up to five seconds later, when the wait for an empty view ends)
+      if (idleWait && (live.length || pending.length)) { clearTimeout(nextFrame); nextFrame = 0; idleWait = false; }
+      // (the time of the screen frame this is drawn in, not of this line in it)
+      lastDrawAt = document.timeline?.currentTime ?? performance.now();
+      const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      // (a repaint asked for now is drawn in the next screen frame: where that is late enough, asked for at once)
+      if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches) && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
+      else if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches)) {
+        // by the screen's frames, not by a timer. A repaint asked for in a frame is drawn in the one after it (the
+        // map asks for its own frame), so it is asked for one frame ahead: in the frame from which the next is a 30th
+        // (60th) of a second after the last drawing, with half a frame to spare
         nextFrame = 1;
+        let prev = lastDrawAt;
         const tick = (ts) => {
           if (document.hidden) { nextFrame = 0; return; }
-          if (ts - lastDrawAt >= target - 6) { nextFrame = 0; map.triggerRepaint(); } else requestAnimationFrame(tick);
+          const per = Math.min(34, Math.max(4, ts - prev)); prev = ts; framePer = per;
+          if (ts + per - lastDrawAt >= target - per / 2) { nextFrame = 0; map.triggerRepaint(); } else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       } else if ((live.length || pending.length) && !nextFrame) {
@@ -572,7 +591,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (calm.matches) every = Math.max(every, 1000);
         }
         nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, every);
-      } else if (!nextFrame) nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, 5000);
+      } else if (!nextFrame) { idleWait = true; nextFrame = setTimeout(() => { nextFrame = 0; idleWait = false; if (!document.hidden) map.triggerRepaint(); }, 5000); }
     },
   };
   // positions relative to the middle of the view: the GPU works in single precision, which over whole-world
