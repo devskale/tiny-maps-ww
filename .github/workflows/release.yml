@@ -3,7 +3,11 @@ name: release
 # The downloads always match what runs on maps.nenaj.at: every push to main that changes the maps or the launcher
 # (the site is deployed from main by hand, then pushed) gets its own release, v1.0.1, v1.0.2 ..., with the installers
 # built and tested by desktop.yml and the portable app by portable.yml. Pushes close together give one release: a
-# newer push cancels the run of the one before.
+# newer push cancels the run of the one before. Nothing new since the last release: nothing is built.
+#
+# The zips always go out; every installer that built and passed its test is attached, and one that did not is named
+# in the notes and the run's summary, without holding back the others. Started on another branch (to test this
+# file), it does everything except publishing: it shows the tag, the notes and the files it would have published.
 on:
   push:
     branches: [main]
@@ -11,7 +15,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -35,27 +39,35 @@ jobs:
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
           echo "last=$last" >> "$GITHUB_OUTPUT"
-          # (nothing new for the maps or the launcher since the last release: no release)
-          if [ -z "$(git log --format=%H "$last"..HEAD -- site worker.js local wrangler.jsonc desktop)" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # (nothing new for the maps or the launcher since the last release: no release, and nothing is built)
+          if [ -z "$(git log --format=%H "$last"..HEAD -- site worker.js local wrangler.jsonc desktop)" ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "Nothing new since $last: no release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           IFS=. read -r major minor patch <<< "${last#v}"
           echo "tag=v$major.$minor.$((patch + 1))" | tee -a "$GITHUB_OUTPUT"
 
   portable:
+    needs: version
+    if: needs.version.outputs.skip != '1'
     uses: ./.github/workflows/portable.yml
     permissions:
       contents: write
 
   desktop:
     needs: version
+    if: needs.version.outputs.skip != '1'
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.version.outputs.tag }}
     permissions:
       contents: write
 
+  # waits for both, but needs only the zips: an installer that failed is left out and named, the rest go out
   release:
     needs: [version, portable, desktop]
-    if: needs.version.outputs.skip != '1'
+    if: ${{ !cancelled() && needs.version.outputs.skip != '1' && needs.portable.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -66,7 +78,9 @@ jobs:
         with:
           name: portable
           path: dist
+      # (each installer is uploaded only after its test passed; none at all is fine too)
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: installer-*
           merge-multiple: true
@@ -75,12 +89,40 @@ jobs:
         env:
           LAST: ${{ needs.version.outputs.last }}
           TAG: ${{ needs.version.outputs.tag }}
+          DESKTOP: ${{ needs.desktop.result }}
         run: |
+          missing=()
+          for f in tiny-maps-windows-x64-setup.exe tiny-maps-macos-arm64.dmg tiny-maps-macos-x64.dmg \
+                   tiny-maps-linux-x64.AppImage tiny-maps-linux-x64.deb tiny-maps-linux-arm64.AppImage tiny-maps-linux-arm64.deb; do
+            [ -f "dist/$f" ] || missing+=("$f")
+          done
           # the notes are for people who download the app: no commit messages (they speak of the servers behind the
           # site), only where to see the changes and how to run it
-          { echo "The current version of tiny maps. What changed since $LAST: https://github.com/$GITHUB_REPOSITORY/compare/$LAST...$TAG"; echo; cat .github/release-download.md; } > notes.md
+          {
+            echo "The current version of tiny maps. What changed since $LAST: https://github.com/$GITHUB_REPOSITORY/compare/$LAST...$TAG"
+            echo
+            if [ ${#missing[@]} -gt 0 ]; then
+              echo "This time without $(IFS=,; echo "${missing[*]}" | sed 's/,/, /g'): it did not pass its test, so it comes with the next release. The zip for the same system works meanwhile."
+              echo
+            fi
+            cat .github/release-download.md
+          } > notes.md
+          {
+            echo "### $TAG"
+            echo "Installers: desktop.yml ended with **$DESKTOP**."
+            if [ ${#missing[@]} -gt 0 ]; then echo "Left out: ${missing[*]}"; else echo "All installers attached."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in "${missing[@]}"; do echo "::warning::$f is not in this release: its build or test failed"; done
           ls -la dist
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ needs.version.outputs.tag }}" dist/tiny-maps-* --target "$GITHUB_SHA" --title "tiny maps ${{ needs.version.outputs.tag }}" --notes-file notes.md
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Not main ($GITHUB_REF): no release. It would have been $TAG with:"
+            ls dist/tiny-maps-*
+            cat notes.md
+            exit 0
+          fi
+          gh release create "$TAG" dist/tiny-maps-* --target "$GITHUB_SHA" --title "tiny maps $TAG" --notes-file notes.md

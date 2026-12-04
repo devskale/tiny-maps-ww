@@ -3,11 +3,13 @@ name: desktop app
 # The launcher (desktop/, Tauri 2): a small window that runs the maps on your own computer, opens them in the browser
 # and sets how often the Öffis update, as installers for Windows (setup .exe), macOS (.dmg) and Linux (.AppImage,
 # .deb). The map server inside is local/serve.mjs compiled with Deno, with the same flags as the portable zips
-# (portable.yml). Every installer is installed and started on its own system: TINY_MAPS_SMOKE=1 opens the window,
-# asks for Austria, Vienna and the world, changes the pace and quits; then the launcher is killed while it runs, and
-# its server must be gone with it. Every published release gets the installers attached (release.yml calls this for
-# every push to main that changes the maps; a release published by hand starts it here); a run started by hand keeps
-# them as workflow artifacts.
+# (portable.yml). Every installer is installed and started on its own system: TINY_MAPS_SMOKE=1 opens the window (in
+# another language on each system), asks for Austria, Vienna and the world, changes the pace without a restart, stops
+# the server from outside twice (it must come back once, then show the error), starts it again and quits; then the
+# launcher is killed while it runs, and its server must end by itself. The window job draws the window in all 51
+# languages in WebKit and checks that everything fits. Every published release gets the installers attached
+# (release.yml calls this for every push to main that changes the maps; a release published by hand starts it here);
+# a run started by hand keeps them as workflow artifacts.
 on:
   release:
     types: [published]
@@ -28,6 +30,31 @@ permissions:
   contents: read
 
 jobs:
+  # the window in every language, drawn in WebKit (the engine of the macOS and Linux app): nothing may leave the
+  # 400 x 580 window, no text be wider than its box, no word be broken; the pictures stay as an artifact
+  window:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Fonts for every script, WebKit
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-noto-core fonts-noto-cjk
+          npm install --no-save --no-package-lock playwright-core@1.65.1
+          npx playwright-core install --with-deps webkit
+      - name: Every language, running, starting and the error
+        run: node desktop/check-ui.mjs --engine webkit --out window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-all-languages
+          path: window/
+          retention-days: 14
+
   # the map server for every system, compiled once
   server:
     runs-on: ubuntu-latest
@@ -100,7 +127,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file xvfb
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file xvfb \
+            libfuse2 imagemagick fonts-noto-core
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -114,6 +142,7 @@ jobs:
         env:
           # the AppImage keeps the server as it is (it carries the maps inside)
           NO_STRIP: "true"
+          # (the AppImage tool itself, not the app: it runs without mounting)
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config '{"version":"${{ needs.server.outputs.version }}"}'
       - name: Fixed names
@@ -144,6 +173,7 @@ jobs:
           "Start menu: $($lnk.FullName)"
 
           $env:TINY_MAPS_SMOKE = '1'
+          $env:TINY_MAPS_LANG = 'de'
           $p = Start-Process -FilePath $exe.FullName -PassThru -Wait -RedirectStandardOutput smoke.txt -RedirectStandardError smoke-err.txt
           Get-Content smoke.txt
           if ($p.ExitCode -ne 0) { Get-Content smoke-err.txt; throw "smoke test exit $($p.ExitCode)" }
@@ -158,6 +188,7 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Start-Sleep -Seconds 3
           if (Get-Process tiny-maps-server -ErrorAction SilentlyContinue) { throw 'the server outlived the killed launcher' }
+          'server gone with the launcher'
           foreach ($q in $port, ($port + 1)) {
             $c = New-Object Net.Sockets.TcpClient
             try { $c.Connect('127.0.0.1', $q); throw "port $q still answers" } catch [Net.Sockets.SocketException] { "port $q closed" } finally { $c.Dispose() }
@@ -183,21 +214,22 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -E 'Signature|Identifier'
 
-          TINY_MAPS_SMOKE=1 "$app/Contents/MacOS/tiny-maps"
+          TINY_MAPS_SMOKE=1 TINY_MAPS_LANG=ar "$app/Contents/MacOS/tiny-maps"
 
-          # killed while it runs (as Force Quit does): its server must end with it
+          # killed while it runs (as Force Quit does, by its name): its server must end by itself
           TINY_MAPS_SMOKE=hold "$app/Contents/MacOS/tiny-maps" > hold.txt 2>&1 &
           for i in $(seq 1 120); do grep -q holding hold.txt && break; sleep 0.5; done
           cat hold.txt
-          pid=$(sed -n 's/^launcher pid //p' hold.txt); port=$(sed -n 's/^server on \([0-9]*\).*/\1/p' hold.txt)
+          port=$(sed -n 's/^server on \([0-9]*\).*/\1/p' hold.txt)
           pgrep -f "Contents/MacOS/tiny-maps-server" > /dev/null
-          kill -9 "$pid"
+          killall -9 tiny-maps
           sleep 3
           if pgrep -f "Contents/MacOS/tiny-maps-server"; then echo "the server outlived the killed launcher"; exit 1; fi
           if curl -s -o /dev/null "http://localhost:$port/" || curl -s -o /dev/null "http://localhost:$((port + 1))/"; then echo "still answers"; exit 1; fi
           echo "server gone with the launcher"
 
-      # Linux: install the .deb with apt, start it on a virtual screen; then the AppImage
+      # Linux: install the .deb with apt, start it on a virtual screen; then the AppImage as a person starts it (mounted
+      # with FUSE), and pictures of the real window in four languages
       - name: Install, start, quit (Linux)
         if: runner.os == 'Linux'
         env:
@@ -208,7 +240,7 @@ jobs:
           dpkg -L tiny-maps
           TINY_MAPS_SMOKE=1 xvfb-run -a tiny-maps
 
-          # killed while it runs: its server must end with it
+          # killed while it runs: its server must end by itself
           TINY_MAPS_SMOKE=hold xvfb-run -a tiny-maps > hold.txt 2>&1 &
           for i in $(seq 1 120); do grep -q holding hold.txt && break; sleep 0.5; done
           cat hold.txt
@@ -221,7 +253,7 @@ jobs:
           echo "server gone with the launcher"
           wait || true
 
-          # with 8787 taken by something else, the maps move to the next pair
+          # with 8787 taken by something else, the maps move to the next pair and say why
           python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",8787)); s.listen(); time.sleep(120)' &
           taken=$!
           sleep 1
@@ -229,11 +261,47 @@ jobs:
           grep -q 'server on 8789 and 8790' other.txt
           kill $taken
 
+          # the real window, in German, English, Arabic and Finnish, running and after two stops
+          mkdir -p screens
+          for l in de en ar fi; do
+            for m in hold hold-failed; do
+              xvfb-run -a -s '-screen 0 600x700x24' bash -c "TINY_MAPS_SMOKE=$m TINY_MAPS_LANG=$l tiny-maps > shot.txt 2>&1 & p=\$!
+                for i in \$(seq 1 240); do grep -q holding shot.txt && break; sleep 0.5; done; sleep 1
+                import -window root screens/$l-$m.png; kill \$p; wait"
+              grep -q '^ok window: shows' shot.txt || { cat shot.txt; exit 1; }
+            done
+          done
+          ls -la screens
+
           sudo apt-get remove -y -q tiny-maps
           test ! -e /usr/bin/tiny-maps
 
+          # the AppImage as it is started by a double-click: mounted with FUSE (where the runner has it), then killed
           chmod +x out/tiny-maps-${{ matrix.name }}.AppImage
+          if [ -e /dev/fuse ]; then
+            TINY_MAPS_SMOKE=1 TINY_MAPS_LANG=fi xvfb-run -a out/tiny-maps-${{ matrix.name }}.AppImage
+            TINY_MAPS_SMOKE=hold xvfb-run -a out/tiny-maps-${{ matrix.name }}.AppImage > hold.txt 2>&1 &
+            for i in $(seq 1 120); do grep -q holding hold.txt && break; sleep 0.5; done
+            cat hold.txt
+            pid=$(sed -n 's/^launcher pid //p' hold.txt)
+            grep -q /tmp/.mount_ /proc/"$pid"/maps || { echo "the AppImage did not run from its FUSE mount"; exit 1; }
+            echo "runs from the FUSE mount"
+            kill -9 "$pid"
+            sleep 3
+            if pgrep -f tiny-maps-server; then echo "the server outlived the killed AppImage"; exit 1; fi
+            echo "AppImage: server gone with the launcher"
+            wait || true
+          else
+            echo "::notice::no /dev/fuse on this runner: the AppImage runs extracted (APPIMAGE_EXTRACT_AND_RUN=1)"
+          fi
           APPIMAGE_EXTRACT_AND_RUN=1 TINY_MAPS_SMOKE=1 xvfb-run -a out/tiny-maps-${{ matrix.name }}.AppImage
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: screens-${{ matrix.name }}
+          path: screens/
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
