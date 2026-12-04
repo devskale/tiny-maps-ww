@@ -22,7 +22,7 @@ tinyMapsStrings("hr", {
   "paceHead": "Ažuriranje javnog prijevoza",
   "live": "Uživo",
   "normal": "Normalno",
-  "saver": "Rjeđe",
+  "saver": "Štedljivo",
   "noteLive": "Vremena uživo u Beču svakih 30 s, nova vozila nakon 10 s",
   "noteNormal": "Vremena uživo u Beču svake minute, nova vozila nakon 20 s",
   "noteSaver": "Vremena uživo u Beču svake 2 minute, nova vozila nakon 25 s",

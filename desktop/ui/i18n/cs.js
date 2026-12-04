@@ -22,7 +22,7 @@ tinyMapsStrings("cs", {
   "paceHead": "Aktualizace MHD",
   "live": "Živě",
   "normal": "Normální",
-  "saver": "Šetrný",
+  "saver": "Úsporný",
   "noteLive": "Aktuální odjezdy ve Vídni každých 30 s, nová vozidla po 10 s",
   "noteNormal": "Aktuální odjezdy ve Vídni každou minutu, nová vozidla po 20 s",
   "noteSaver": "Aktuální odjezdy ve Vídni každé 2 minuty, nová vozidla po 25 s",

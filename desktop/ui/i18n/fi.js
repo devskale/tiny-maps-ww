@@ -19,7 +19,7 @@ tinyMapsStrings("fi", {
   "vienna": "Wien",
   "world": "Maailma",
   "open": "{name}: avaa selaimessa",
-  "paceHead": "Julkisten päivitys",
+  "paceHead": "Joukkoliikenteen päivitykset",
   "live": "Reaaliaika",
   "normal": "Normaali",
   "saver": "Säästö",

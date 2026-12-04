@@ -253,13 +253,18 @@ jobs:
           echo "server gone with the launcher"
           wait || true
 
-          # with 8787 taken by something else, the maps move to the next pair and say why
-          python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",8787)); s.listen(); time.sleep(120)' &
-          taken=$!
-          sleep 1
-          TINY_MAPS_SMOKE=1 xvfb-run -a tiny-maps | tee other.txt
-          grep -q 'server on 8789 and 8790' other.txt
-          kill $taken
+          # with 8787, or only 8788, taken by another program, the maps move to the next pair and the window says
+          # which port it was
+          for p in 8787 8788; do
+            python3 -c "import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1',$p)); s.listen(); time.sleep(150)" &
+            taken=$!
+            sleep 1
+            TINY_MAPS_SMOKE=1 xvfb-run -a tiny-maps | tee other.txt
+            grep -q 'server on 8789 and 8790' other.txt
+            grep -q "moved: port $p taken" other.txt
+            kill $taken
+          done
+          grep -q 'moved: no' hold.txt
 
           # the real window, in German, English, Arabic and Finnish, running and after two stops
           mkdir -p screens

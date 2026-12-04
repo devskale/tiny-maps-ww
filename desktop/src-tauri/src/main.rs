@@ -564,6 +564,11 @@ fn smoke(app: AppHandle, mode: Smoke) {
         std::process::exit(1);
     }
     say(&format!("server on {} and {}", v.port, v.port + 1));
+    // why it is not on 8787/8788, as the window says it
+    match v.moved {
+        Some(m) => say(&format!("moved: port {} {}", m.port, m.why)),
+        None => say("moved: no"),
+    }
     for (name, port, path, mark) in [
         ("Austria", v.port, "/", "data-city=\"oesterreich\""),
         ("Vienna", v.port, "/wien", "data-city=\"wien\""),

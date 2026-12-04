@@ -22,7 +22,7 @@ tinyMapsStrings("da", {
   "paceHead": "Opdatering af kollektiv trafik",
   "live": "Live",
   "normal": "Normal",
-  "saver": "Økonomisk",
+  "saver": "Sparsom",
   "noteLive": "Live-tider i Wien hvert 30. sekund, nye køretøjer efter 10 sekunder",
   "noteNormal": "Live-tider i Wien hvert minut, nye køretøjer efter 20 sekunder",
   "noteSaver": "Live-tider i Wien hvert 2. minut, nye køretøjer efter 25 sekunder",

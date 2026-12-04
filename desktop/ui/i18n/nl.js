@@ -22,7 +22,7 @@ tinyMapsStrings("nl", {
   "paceHead": "OV-updates",
   "live": "Live",
   "normal": "Normaal",
-  "saver": "Spaarzaam",
+  "saver": "Zuinig",
   "noteLive": "Live-tijden in Wenen elke 30 s, nieuwe voertuigen na 10 s",
   "noteNormal": "Live-tijden in Wenen elke minuut, nieuwe voertuigen na 20 s",
   "noteSaver": "Live-tijden in Wenen elke 2 minuten, nieuwe voertuigen na 25 s",
