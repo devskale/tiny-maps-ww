@@ -307,6 +307,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-voice { position: relative; }
 .nav-voice[data-state="loading"]::after { content: attr(data-loading); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .nav-end { margin-left: 0; padding: 12px 16px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.ride-recenter[hidden], .nav-recenter[hidden] { display: none; }
 .nav-recenter { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; padding: 12px 18px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgb(10 18 30 / .4); }
 .nav-gps { position: absolute; right: var(--edge-r); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 6; margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .navigating .controls { display: none !important; }
@@ -718,6 +719,10 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   .card-ride-row { z-index: 3; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); margin-left: -2px; margin-right: -2px;
     box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
   .card-ride-row .card-ride, .card-ego { border-bottom: 0; }
+  /* the row carries the space for the home indicator itself: the card adds none below it (it was counted twice) */
+  .card:has(#cardRide:not([hidden])):has(#cardRoute[hidden]) { padding-bottom: 0; }
+  /* back to the vehicle: above the card, under the stop sign */
+  .ride-recenter { top: calc(env(safe-area-inset-top, 0px) + 136px); bottom: auto; }
 }
 /* a departure leads to its vehicle */
 .dep.is-link { cursor: pointer; border-radius: 3px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }

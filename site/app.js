@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204194859";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204194859";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204194859";
-const V = "20261204194859"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204195311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204195311";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204195311";
+const V = "20261204195311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "c2def5430768";
@@ -2882,7 +2882,9 @@ function startRide(v) {
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
-      if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
+      // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
+      if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
+      else if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
       else {
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
         const pad = cardPad();
@@ -2913,15 +2915,24 @@ function stopRide() {
   $("cardEgo").hidden = true;
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
+  $("rideRecenter").hidden = true;
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
 }
-// a drag or a turn gets off (the camera's own moves have no original event); the wheel or a pinch only changes how close
-for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
-map.on("zoom", (e) => { if (riding && e.originalEvent) riding.zoom = Math.max(15, Math.min(20.5, map.getZoom())); });
+// a drag, a turn or a tilt by hand lets the camera go: the person looks around, the ride and its announcements go on,
+// and "Zurück zum Fahrzeug" brings the camera back (the camera's own moves have no original event). Getting off is
+// the button or closing the card. A pinch or the wheel only changes how close: a pinch turns a little too, which
+// must not count as a turn while the fingers are zooming
+for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
+  if (!riding || !e.originalEvent || riding.free) return;
+  if (ev !== "dragstart" && performance.now() - (riding.pinchAt || 0) < 400) return;
+  riding.free = true; $("rideRecenter").hidden = false;
+});
+map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(15, Math.min(20.5, map.getZoom())); } });
+$("rideRecenter").addEventListener("click", () => { if (!riding) return; riding.free = false; riding.bear = null; $("rideRecenter").hidden = true; });
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */

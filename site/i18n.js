@@ -46,7 +46,7 @@ const EN = {
   "Route schließen": "Close route", "Schließen": "Close", "Start": "Start", "Start auf der Karte wählen": "Pick the start on the map", "Start hier": "Start here",
   "Start: Ort, Adresse oder Mein Standort": "Start: place, address or my location", "Suche": "Search", "Verkehrsmittel": "Mode",
   "Weiter weg": "Farther", "Woher?": "From where?", "Zeit": "Time", "Ziel": "Destination", "Ziel hier": "Destination here",
-  "Ziel: Ort oder Adresse": "Destination: place or address", "Zu Fuß": "Walk", "Zu mir": "To me", "Zurück zu mir": "Back to me", "Öffis": "Transit",
+  "Ziel: Ort oder Adresse": "Destination: place or address", "Zu Fuß": "Walk", "Zu mir": "To me", "Zurück zu mir": "Back to me", "Zurück zum Fahrzeug": "Back to the vehicle", "Öffis": "Transit",
   // credits
   "Alle Orte als Liste": "All places as a list", "Kartendaten": "Map data", "OpenStreetMap-Mitwirkende": "OpenStreetMap contributors",
   "Innere Stadt in Pixeln (Probe)": "Innere Stadt in pixels (test)", "Auto-, Rad- und Fußrouten": "Car, bike and walking routes",
