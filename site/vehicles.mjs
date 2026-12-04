@@ -110,6 +110,32 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (let i = n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - 0.5);
     p.lift = lift;
   }
+  // a terminus where a line turns: the patterns of the same line that leave from where this one ends (within 30 m);
+  // a vehicle that arrives there waits and leaves again as the next of their trips (see vehicles())
+  {
+    const byLine = new Map();
+    P.forEach((p, i) => (byLine.get(p.line) || byLine.set(p.line, []).get(p.line)).push(i));
+    for (const p of P) {
+      const [ex, ey] = p.g[p.g.length - 1];
+      p.next = byLine.get(p.line).filter((i) => Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30);
+    }
+  }
+  // the next trip leaving from a pattern's last stop after a vehicle arrived there (seconds of the day), at most a
+  // quarter of an hour later and at least 20 s (to turn round)
+  const successor = (p, arrive, bit) => {
+    let best = null;
+    for (const qi of p.next) {
+      const q = P[qi];
+      let lo = 0, hi = q.starts.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (q.starts[mid] < arrive + 20) lo = mid + 1; else hi = mid; }
+      for (let j = lo; j < q.starts.length && q.starts[j] <= arrive + 900; j++) {
+        if (!(q.t[j][1] & bit)) continue;
+        if (!best || q.starts[j] < best.start) best = { qi, j, start: q.starts[j] };
+        break;
+      }
+    }
+    return best;
+  };
   const liftAt = (p, d) => {
     if (!p.lift) return 0;
     const f = Math.max(0, Math.min(p.lift.length - 1, d / 10)), i = Math.floor(f), j = Math.min(i + 1, p.lift.length - 1);
@@ -154,19 +180,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
-  const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 }, LAYOVER = 120, END_WAIT = 60;
-  // a vehicle ahead of its place (it turned out later than thought) rolls on at this pace (m/s) to the next stop and
-  // waits there: its place may stand still for a while (at a stop), and so would a vehicle rolling at a share of it
-  const CRAWL = { bus: 3, tram: 3, metro: 5, rail: 5 };
+  // (LAYOVER: how long before its departure a trip's real time is already asked for, so it is known when it leaves)
+  const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 }, LAYOVER = 120;
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
     const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
     const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
-  // the stop a vehicle stands at or drives to next, from where it is drawn: one that rolls on ahead of its place (it
-  // turned out later than thought) rolls on to that stop and stops there; it never passes it, nor stops before it
-  const stopAhead = (p, k, along) => { let m = k; while (m < p.at.length - 1 && p.at[m] < along - 0.5) m++; return p.at[m]; };
   // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
   // there; past stop i (the reading is half a minute old, or the next one did not come) it runs on at the timetable's
   // pace, as late as it was
@@ -187,6 +208,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const { day, sec } = clock();
     const nowS = Date.now() / 1000, midnight = nowS - sec, midnightS = midnight, tnow = performance.now();
     const out = [], active = new Set();
+    // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
+    // terminus stand one behind the other, see queue())
+    const claimed = new Set();
     pending = [];
     for (const sg of liveSeg.values()) if (sg.until > Date.now()) active.add(sg.group);
     for (let pi = 0; pi < P.length; pi++) {
@@ -228,22 +252,36 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           // reading can take a vehicle away; it leaves the map at the end of its own (late) trip and nowhere else
           const late = known?.sec || 0;
           const run = t - p.starts[j];
-          // at its last stop it stands a minute before it leaves the map (it does not drive on and vanish)
-          if (run - late > p.span + END_WAIT) continue;
-          const el = Math.max(0, run - late);          // not off yet: it waits at its first stop
+          if (run - late > p.span) {
+            // arrived at its last stop. Where its line turns (the next trip leaves from the same place) it waits and
+            // becomes that trip when it leaves; elsewhere it stands a minute, then leaves the map
+            const nx = p.next.length ? successor(p, p.starts[j] + p.span + late, bit) : null;
+            if (nx) {
+              const nk = tripKey(nx.qi, nx.j, d), dep = nx.start + (lateness.get(nk)?.sec || 0);
+              if (t >= dep) continue;   // gone, as the next trip
+              claimed.add(nk);
+              add({ j, k: p.o.length - 2, along: p.cum[p.cum.length - 1], day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
+              continue;
+            }
+            continue;
+          }
+          // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above)
+          if (run - late < 0) continue;
+          const el = run - late;
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
           let along = known?.held ? p.at[k] : alongAt(p, el);
           if (known) {
-            // a new lateness moves nothing with a jump: it glides there (never backwards; over 400 m off it is set)
+            // a new lateness moves nothing with a jump: it glides to its real place (over 400 m off it is set there).
+            // Behind it: a little faster than its pace; ahead of it (it turned out later than thought): back to it,
+            // quickly, rather than waiting or creeping on at a made-up pace
             const dt = (tnow - (known.t ?? tnow)) / 1000, pace = known.last != null && dt > 0 ? Math.max(0, (along - known.last) / dt) : 8;
-            // behind where it should be: a little faster than its pace; ahead of it (it turned out later than
-            // thought): on at a third of its pace instead of standing in the street, until its place catches up
             known.cur = known.cur == null || dt > 2 || Math.abs(along - known.cur) > 400 ? along
               : along >= known.cur ? known.cur + Math.min(Math.min(17, pace + 4) * dt, along - known.cur)
-              : Math.max(known.cur, Math.min(stopAhead(p, k, known.cur), known.cur + Math.max(pace * 0.33, CRAWL[p.kind] || 3) * dt));
+              : known.cur - Math.min(20 * dt, known.cur - along);
             known.t = tnow; known.last = along; along = known.cur;
           }
+          if (claimed.has(key)) continue;   // (a turning vehicle is drawn as the trip it arrived on until it leaves)
           add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
         }
       }
