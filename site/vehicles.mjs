@@ -119,8 +119,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
-  // the stop a vehicle at this place stands at or drives to next: one that rolls on ahead of its place (it turned out
-  // later than thought) rolls up to it and stops there, never past a stop it has not left yet
+  // the stop a vehicle stands at or drives to next, from where it is drawn: one that rolls on ahead of its place (it
+  // turned out later than thought) rolls on to that stop and stops there; it never passes it, nor stops before it
   const stopAhead = (p, k, along) => { let m = k; while (m < p.at.length - 1 && p.at[m] < along - 0.5) m++; return p.at[m]; };
   // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
   // there; past stop i (the reading is half a minute old, or the next one did not come) it runs on at the timetable's
@@ -196,7 +196,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             // thought): on at a third of its pace instead of standing in the street, until its place catches up
             known.cur = known.cur == null || dt > 2 || Math.abs(along - known.cur) > 400 ? along
               : along >= known.cur ? known.cur + Math.min(Math.min(17, pace + 4) * dt, along - known.cur)
-              : Math.max(known.cur, Math.min(stopAhead(p, k, along), known.cur + pace * 0.33 * dt));
+              : Math.max(known.cur, Math.min(stopAhead(p, k, known.cur), known.cur + pace * 0.33 * dt));
             known.t = tnow; known.last = along; along = known.cur;
           }
           add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
