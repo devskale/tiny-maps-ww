@@ -427,8 +427,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
           fx += rx; fy += ry; bx += rx; by += ry;
         }
-        const dx = (fx - bx) * kx, dy = (fy - by) * ky, l = Math.hypot(dx, dy) || 1;
-        const ux = dx / l, uy = dy / l;
+        const dx = (fx - bx) * kx, dy = (fy - by) * ky, chord = Math.hypot(dx, dy) || 1;
+        const ux = dx / chord, uy = dy / chord;
+        // always its full length: in a bend the straight line between its ends is shorter than the track, and a box
+        // drawn between them would shrink; it keeps its length from the front back, the tail cutting the corner a
+        // little as a real one does
+        const l = B.len;
+        bx = fx - (ux * l) / kx; by = fy - (uy * l) / ky;
         const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x - origin[0], c.y - origin[1], c.z]; };
         // a point of this part: a metres from its back along it, s metres to its left, z up
         const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
