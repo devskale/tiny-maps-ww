@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204065731";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204065731";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204065731";
-const V = "20261204065731"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204070201";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204070201";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204070201";
+const V = "20261204070201"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6f4ec7e43e8a";
@@ -1866,22 +1866,35 @@ function maybeSignals() {
   signalsLoading = true;
   fetch(`/data/at/signals.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).then((pts) => {
     if (!pts || map.getLayer("ampeln")) return;
-    // the picture: a dark housing with three lamps, a short pole below, drawn once
-    const W = 26, H = 60, c = document.createElement("canvas"); c.width = W; c.height = H;
+    // the picture, drawn once at four times its size (so it stays sharp close up, where it grows to its real size):
+    // a grey pole, the signal head in a black backboard with a white rim, three lamps under their visors
+    const S4 = 4, W = 15 * S4, H = 36 * S4, c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    g.fillStyle = "#0A121E"; g.fillRect(W / 2 - 2, 38, 4, 20);
-    g.beginPath(); g.roundRect(2, 2, W - 4, 40, 6); g.fill();
-    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5; g.stroke();
-    for (const [y, col] of [[10, "#FF4A4A"], [22, "#FFC233"], [34, "#3BE08A"]]) {
-      g.fillStyle = col; g.globalAlpha = 0.9; g.beginPath(); g.arc(W / 2, y, 4.6, 0, Math.PI * 2); g.fill();
+    g.scale(S4, S4);
+    const pole = g.createLinearGradient(6.2, 0, 8.8, 0); pole.addColorStop(0, "#8A929C"); pole.addColorStop(0.55, "#5C646E"); pole.addColorStop(1, "#3C434C");
+    g.fillStyle = pole; g.fillRect(6.3, 20, 2.4, 15.2);
+    g.fillStyle = "#30363E"; g.fillRect(5.7, 34.6, 3.6, 1.4);                                    // its foot
+    g.fillStyle = "#F2F2EE"; g.beginPath(); g.roundRect(0.6, 0.6, 13.8, 21.4, 2.2); g.fill();     // the backboard's rim
+    g.fillStyle = "#14171B"; g.beginPath(); g.roundRect(1.5, 1.5, 12, 19.6, 1.6); g.fill();       // the backboard
+    g.fillStyle = "#23282E"; g.beginPath(); g.roundRect(3.6, 2.2, 7.8, 18.2, 1.4); g.fill();      // the head
+    for (const [y, col, glow] of [[5.4, "#FF4A3D", "rgba(255,74,61,.35)"], [11.3, "#FFB52E", "rgba(255,181,46,.3)"], [17.2, "#2EE08A", "rgba(46,224,138,.35)"]]) {
+      g.fillStyle = glow; g.beginPath(); g.arc(7.5, y, 3.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = col; g.beginPath(); g.arc(7.5, y, 2.25, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.arc(6.9, y - 0.7, 0.7, 0, Math.PI * 2); g.fill();   // a glint
+      g.fillStyle = "#0B0D10"; g.beginPath(); g.ellipse(7.5, y - 2.35, 3.0, 0.9, 0, Math.PI, 0); g.fill();         // the visor
     }
-    g.globalAlpha = 1;
+    // its size: about 4 m from the foot to the top of the board, from close up at that real size; further out never
+    // smaller than a few pixels, so it is still seen
+    const lightSize = (z) => {
+      const mpp = (40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180)) / (512 * 2 ** z);
+      return Math.max(z < 17 ? 0.72 + ((z - 15.3) / 1.7) * 0.3 : 1.02, 4.0 / mpp / 36);
+    };
     // below the blips, so places stay in front
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
     // drawn with the houses' depth, so a building in front hides it (site/signals.mjs); the plain symbol if that fails
-    return import(`./signals.mjs?v=${V}`).then((mod) => mod.startSignals(map, maplibregl, pts, c, { beforeId: before })).catch(() => {
+    return import(`./signals.mjs?v=${V}`).then((mod) => mod.startSignals(map, maplibregl, pts, c, { beforeId: before, ratio: S4, size: lightSize })).catch(() => {
       if (map.getLayer("ampeln")) return;
-      map.addImage("ampel", g.getImageData(0, 0, W, H), { pixelRatio: 2 });
+      map.addImage("ampel", g.getImageData(0, 0, W, H), { pixelRatio: S4 });
       map.addSource("ampeln", { type: "geojson", data: { type: "FeatureCollection", features: pts.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} })) } });
       map.addLayer({ id: "ampeln", type: "symbol", source: "ampeln", minzoom: 15.3,
         layout: { "icon-image": "ampel", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 15.3, 0.8, 17, 1.15, 19, 1.5],

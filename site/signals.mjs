@@ -3,7 +3,7 @@
 // place on the street, at that place's depth: a house in front hides it, or the part of it the house covers.
 // Lights too close together on screen show one, the same one every frame (fixed order, no flicker while panning).
 
-export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null }) {
+export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null, ratio = 2 }) {
   const R = Math.PI / 180;
   // places once in map units; a grid of 0.01 degrees to take only those near the view
   const cell = 0.01, grid = new Map();
@@ -12,7 +12,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
     (grid.get(k) || grid.set(k, []).get(k)).push([i, m.x, m.y]);
   });
   let gl = null, prog = null, buf = null, idx = null, tex = null;
-  const W = image.width / 2, H = image.height / 2;   // the picture is drawn at twice its size in CSS pixels
+  const W = image.width / ratio, H = image.height / ratio;   // the picture is drawn at (ratio) times its size in CSS pixels
   const layer = {
     id, type: "custom", renderingMode: "3d",
     onAdd(_, g) {
@@ -24,7 +24,10 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      // (smaller than drawn far out: from its own smaller copies, so it does not shimmer)
+      let mip = false;
+      try { gl.generateMipmap(gl.TEXTURE_2D); mip = true; } catch {}
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
