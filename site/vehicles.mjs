@@ -937,6 +937,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
+    // where a vehicle is drawn now (its middle), while it is in view
+    where(key) { const q = live.find((x) => x.key === key); return q ? [q.x, q.y] : null; },
     // a vehicle's card opened as if it was tapped (when it is drawn)
     open(key) { const q = live.find((x) => x.key === key); if (q) tap(q); return !!q; },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },

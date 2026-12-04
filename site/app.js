@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204073830";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204073830";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204073830";
-const V = "20261204073830"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204074316";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204074316";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204074316";
+const V = "20261204074316"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "e47cf90782a8";
@@ -1549,6 +1549,7 @@ function plainCardHead() {
   $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
   if (typeof riding !== "undefined" && riding) stopRide();
+  if (typeof following !== "undefined" && following) stopFollow();
   $("cardRide").hidden = true; $("cardEgo").hidden = true;
 }
 async function openCard(f) {
@@ -2374,16 +2375,40 @@ function showVehicle(v) {
   }
 }
 
-// from a station's departures to the vehicle: the map flies to where it is now, and its card opens once it is drawn
-// there (its real time may still be asked for: tried for ten seconds)
+// from a station's departures to the vehicle: the map flies to where it is now, its card opens once it is drawn
+// there (its real time may still be asked for: tried for ten seconds), and the map follows it from then on
 function goToVehicle(line, towards, pos) {
   const hit = vehicles?.nextAt(line, towards, pos);
   if (!hit) { flash(tr("Gerade keine Abfahrten.")); return; }
   map.easeTo({ center: [hit.x, hit.y], zoom: Math.max(map.getZoom(), 16.4), duration: reduceMotion ? 0 : 900 });
   const until = Date.now() + 10000;
-  const tryOpen = () => { if (vehicles.open(hit.key)) return; if (Date.now() < until) setTimeout(tryOpen, 400); };
+  const tryOpen = () => { if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 400); };
   setTimeout(tryOpen, reduceMotion ? 50 : 950);
 }
+// following a vehicle: it stays in the middle of the map (zoom and direction as you set them) until the map is
+// dragged, its card closed or another opened; on the phone in the middle of the map above the card
+let following = null;
+function followVehicle(key) {
+  stopFollow();
+  following = { key, raf: 0, lost: 0 };
+  const step = () => {
+    if (!following) return;
+    const at = vehicles?.where(following.key);
+    if (at) {
+      following.lost = 0;
+      const card = $("card"), pad = !card.hidden && innerWidth <= 640 ? Math.round(Math.min(innerHeight * 0.6, innerHeight - card.getBoundingClientRect().top)) : 0;
+      map.jumpTo({ center: at, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
+    } else if (++following.lost > 300) { stopFollow(); return; }
+    following.raf = requestAnimationFrame(step);
+  };
+  following.raf = requestAnimationFrame(step);
+}
+function stopFollow() {
+  if (!following) return;
+  cancelAnimationFrame(following.raf); following = null;
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+}
+map.on("dragstart", (e) => { if (following && e.originalEvent) stopFollow(); });
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
 let riding = null;
@@ -2426,6 +2451,7 @@ function announceStop(v, k) {
 }
 function startRide(v) {
   if (riding || !vehicles?.ride) return;
+  stopFollow();
   const key = v.key;
   const sign = document.createElement("div");
   sign.className = "ride-sign"; sign.setAttribute("role", "status");
