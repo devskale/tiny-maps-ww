@@ -16,6 +16,6 @@ __pycache__/
 
 # the detailed Vienna building model (scripts/fetch_bkm.py, about 50 MB): built locally, uploaded by the deploy
 site/data/wien/bkm/
-# every address in Austria (scripts/addresses.py, about 45 MB, a new extract twice a year): the same
+# every address in Austria (scripts/addresses.py, about 57 MB, a new extract twice a year): the same
 site/data/at/a/
 data/**/busmatch.json

@@ -14,8 +14,9 @@ The register's coordinates are Gauss-Krüger on the Austrian MGI datum, in three
 results to the centimetre (checked at Stephansplatz).
 
 Each address is its access point (since 2016 the register puts it at the way into the plot) and, where the address's
-main building stands more than 15 m from that point, the building's point too, so a click on the middle of a large
-building still finds it. Written to site/data/at/a/:
+main building stands more than 5 m from that point, the building's point too: a click on a house then finds that
+house's address, not the door next to it (of 5,000 houses whose building point is left out, 1.1 % name a neighbour;
+leaving out those within 15 m instead saved 12 MB but named a neighbour for 2.6 %). Written to site/data/at/a/:
   index.json      {"date": "01.10.2026", "split": [cells divided into quarters], "cells": [cells with a file]}
   <cell>.json     {"s": [street names], "p": ["1010 Wien", ...], "a": [[street, place, [numbers], [x, y, dx, dy, ...]], ...]}
 A cell is 0.1 degrees ("163_482": 16.3 to 16.4 east, 48.2 to 48.3 north) and is divided into quarters ("163_482_3",
@@ -35,7 +36,7 @@ CELL = 100000          # micro-degrees: 0.1 degrees
 SPLIT_OVER = 20000     # points in a cell before it is divided into quarters
 MAX_DEPTH = 2          # quarters of quarters at most: 0.025 degrees, about 1.9 x 2.8 km
 HALO_X, HALO_Y = 600, 410   # micro-degrees, a little more than 45 m across Austria (46.3 to 49 degrees north)
-BUILDING_APART = 15    # metres between an address's access point and its main building before the building counts too
+BUILDING_APART = 5     # metres between an address's access point and its main building before the building counts too
 LIMITS = {"files": 2500, "bytes": 2 * 1024 * 1024}
 
 # Gauss-Krüger on MGI: transverse Mercator on the Bessel ellipsoid, scale 1, no false easting, 5,000 km taken off the

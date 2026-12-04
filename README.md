@@ -130,7 +130,7 @@ sh scripts/deploy.sh none                        # code and pages only
 ```
 
 `addresses.py` fetches the register (about 120 MB, a new extract every April and October) into a scratch directory
-and writes `site/data/at/a/`, about 45 MB in some 1,150 files. Like Vienna's building model it is not in this
+and writes `site/data/at/a/`, about 57 MB in some 1,200 files. Like Vienna's building model it is not in this
 repository: run it once where you deploy from. A right-click or long press reads these files, so an address in Austria
 costs no Worker request; outside Austria the Worker asks Photon.
 
