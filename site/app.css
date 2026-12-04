@@ -725,7 +725,10 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   .ride-sign .ride-line { min-width: 38px; padding: 6px 6px; font-size: 19px; }
   .ride-sign b { font-size: 22px; }
   /* the row of buttons covers the stop list below it completely */
-  .card-ride-row { z-index: 3; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); margin-left: -2px; margin-right: -2px;
+  /* (on a screen with a home indicator the display's corners are round: the buttons keep clear of them, a little
+     above the indicator and in from the sides; without one nothing changes) */
+  .card-ride-row { z-index: 3; padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 10px)); margin-left: -2px; margin-right: -2px;
+    padding-left: calc(env(safe-area-inset-bottom, 0px) * .3); padding-right: calc(env(safe-area-inset-bottom, 0px) * .3);
     box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
   .card-ride-row .card-ride, .card-ego { border-bottom: 0; }
   /* the row carries the space for the home indicator itself: the card adds none below it (it was counted twice) */
