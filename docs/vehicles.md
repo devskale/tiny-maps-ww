@@ -51,6 +51,14 @@ tables, not counts: public sources list which types run on a line, not how often
 - All other bus lines (12 m Citaro, also the MAN Lion's City hybrids of 20A, 33A, 56A, 58A [21][22] and the night
   buses): the 12 m Citaro. 39A lost its hydrogen buses after a roof fire in June 2026 [27].
 
+## In the models
+
+Simplified on purpose (site/vehicles.mjs, TYPES): the T is drawn as the T1 and the U2 Silberpfeil as the U11 (both
+look alike since their repaints); the CapaCity as the Citaro G, the MAN Lion's City and Citaro K as the 12 m Citaro,
+the minibuses of the B lines as 12 m Citaros. Drawn after photos and model sheets rather than a written source: the
+bus livery and door counts, the TW 500's and TW 400's doors and colours, the E2's livery, the V and Silberpfeil
+fronts. The colours below are eyeballed.
+
 ## Colours
 
 No published Wiener Linien vehicle paint code was found. Anchors: City of Vienna red #FF0000, RAL 3028 [28] (city
