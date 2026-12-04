@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204080700";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204080700";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204080700";
-const V = "20261204080700"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204081449";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204081449";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204081449";
+const V = "20261204081449"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "7b1b458a1396";
@@ -500,14 +500,16 @@ function loadCell(cache, k, url, decode) {
 // the middle (a tilted view reaches to the horizon, where no detail shows anyway)
 function nearCells(pad = 0) {
   const b = map.getBounds(), c = map.getCenter(), z = map.getZoom();
-  const r = Math.max(500, Math.min(3000, 1800 * 2 ** (15.5 - z)));
+  const r = Math.max(500, Math.min(2000, 1800 * 2 ** (15.5 - z)));
   const kx = 111320 * Math.cos(c.lat * Math.PI / 180), ky = 110540;
   const w = Math.max(b.getWest(), c.lng - r / kx), e = Math.min(b.getEast(), c.lng + r / kx);
   const s = Math.max(b.getSouth(), c.lat - r / ky), n = Math.min(b.getNorth(), c.lat + r / ky);
   const out = [];
   for (let cx = Math.floor(w / BKM_CELL) - pad; cx <= Math.floor(e / BKM_CELL) + pad; cx++)
     for (let cy = Math.floor(s / BKM_CELL) - pad; cy <= Math.floor(n / BKM_CELL) + pad; cy++) out.push(cx + "_" + cy);
-  return out;
+  // (at most the 64 nearest the middle)
+  const mx = c.lng / BKM_CELL, my = c.lat / BKM_CELL, d = (k) => { const [x, y] = k.split("_").map(Number); return (x + 0.5 - mx) ** 2 + (y + 0.5 - my) ** 2; };
+  return out.length > 64 ? out.sort((a, b) => d(a) - d(b)).slice(0, 64) : out;
 }
 let bkmActive = false;
 function bkmUpdate() {
@@ -1745,7 +1747,7 @@ async function showDepartures(diva, place, tapped) {
           if (x.late >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: x.late }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: x.late }); }
           row.append(badge(x.line), to, t);
           // in Wien a row leads to its next vehicle: the map goes there and its card opens
-          if (vehicles?.nextAt && inWien(place.pos)) {
+          if (vehicles?.nextAt && inWien(place.pos) && vehicles.hasLine?.(x.line)) {
             row.classList.add("is-link"); row.tabIndex = 0; row.setAttribute("role", "button");
             const go = () => goToVehicle(x.line, x.towards, place.pos);
             row.addEventListener("click", go);
@@ -2396,7 +2398,7 @@ function goToVehicle(line, towards, pos) {
   // drawn from now on (by the timetable until its real time comes), the map with it from the first moment
   vehicles.want(hit.key);
   map.easeTo({ center: [hit.x, hit.y], zoom: Math.max(map.getZoom(), 16.4), duration: reduceMotion ? 0 : 900 });
-  const until = Date.now() + 15000;
+  const until = Date.now() + 15000 + Math.max(0, Math.min(300, hit.leaves || 0)) * 1000;   // (one still to leave: until it does)
   const tryOpen = () => { if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 300); };
   setTimeout(tryOpen, reduceMotion ? 50 : 950);
 }
@@ -2405,7 +2407,7 @@ function goToVehicle(line, towards, pos) {
 let following = null;
 function followVehicle(key) {
   stopFollow();
-  following = { key, raf: 0, lost: 0 };
+  following = { key, raf: 0, lost: 0, pad: map.getPadding() };
   const step = () => {
     if (!following) return;
     const at = vehicles?.where(following.key);
@@ -2420,8 +2422,16 @@ function followVehicle(key) {
 }
 function stopFollow() {
   if (!following) return;
-  cancelAnimationFrame(following.raf); following = null;
-  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  cancelAnimationFrame(following.raf);
+  const pad = following.pad;
+  following = null;
+  restorePadding(pad);
+}
+// back to the padding from before following or riding, the picture where it is (the point in the middle of the
+// screen stays there)
+function restorePadding(pad) {
+  const box = map.getContainer();
+  try { map.jumpTo({ center: map.unproject([box.clientWidth / 2, box.clientHeight / 2]), padding: pad || { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
 }
 map.on("dragstart", (e) => { if (following && e.originalEvent) stopFollow(); });
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
@@ -2476,7 +2486,7 @@ function startRide(v) {
   $("app").append(sign);
   // (the camera follows from above and behind, turning gently with the line; the wheel or two fingers change how
   // close, a drag gets off)
-  riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now() };
+  riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardEgo").textContent = tr("Fahrersicht");
@@ -2533,10 +2543,11 @@ function stopRide() {
   $("cardEgo").hidden = true;
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
+  const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
   $("cardRide").textContent = tr("Mitfahren");
-  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  restorePadding(pad);
 }
 // a drag or a turn gets off (the camera's own moves have no original event); the wheel or a pinch only changes how close
 for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
