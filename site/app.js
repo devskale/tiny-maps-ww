@@ -1235,6 +1235,7 @@ function cityTagAt(point) {
 }
 map.on("mousemove", (e) => { if (WORLD) map.getCanvas().style.cursor = cityTagAt(e.point) ? "pointer" : ""; });
 map.on("click", (e) => {
+  if (pressRelease()) return;   // (the finger lifting after a long press, see the menu below)
   const town = cityTagAt(e.point);
   if (town) {
     map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
@@ -3627,19 +3628,23 @@ $("ctxAddr").addEventListener("click", async () => {
   setTimeout(() => { if (ctxFound === a) delete b.dataset.done; }, 1600);
 });
 const closeCtx = () => { $("ctx").hidden = true; };
-map.on("contextmenu", (e) => { e.preventDefault(); openCtx(e.point, e.lngLat); });
-// long press on touch screens
-let pressT = 0, pressAt = null;
+// long press on touch screens: the map itself reports one as a contextmenu after half a second, the timer is for
+// browsers where it does not; either opens the menu once
+let pressT = 0, pressAt = null, pressing = false, pressOpened = false, pressEnd = 0;
+map.on("contextmenu", (e) => { e.preventDefault(); clearTimeout(pressT); pressOpened = pressing; openCtx(e.point, e.lngLat); });
 map.on("touchstart", (e) => {
   if (e.points?.length !== 1) return;
-  pressAt = e.point;
+  pressAt = e.point; pressing = true; pressOpened = false;
   clearTimeout(pressT);
-  pressT = setTimeout(() => openCtx(e.point, e.lngLat), 550);
+  pressT = setTimeout(() => { pressOpened = true; openCtx(e.point, e.lngLat); }, 550);
 });
 map.on("touchmove", (e) => { if (pressAt && Math.hypot(e.point.x - pressAt.x, e.point.y - pressAt.y) > 10) clearTimeout(pressT); });
-map.on("touchend", () => clearTimeout(pressT));
+map.on("touchend", () => { clearTimeout(pressT); pressing = false; if (pressOpened) pressEnd = performance.now(); pressOpened = false; });
+// the click some browsers send when the finger lifts after a long press: it neither closes the menu the press opened
+// nor counts as a tap on the map
+function pressRelease() { return performance.now() - pressEnd < 400; }
 map.on("movestart", closeCtx);
-map.on("click", () => { if (!$("ctx").hidden) setTimeout(closeCtx, 0); });
+map.on("click", () => { if (!$("ctx").hidden && !pressRelease()) setTimeout(closeCtx, 0); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeCtx(); });
 // a start or goal from the menu is named by its address; one still on its way renames the point when it comes, if
 // that point is still the start or the goal
