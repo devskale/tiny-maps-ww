@@ -181,6 +181,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Tani nuk je në {city}. Në maps.nenaj.at e sheh veten kudo në Austri.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Tani nuk je në {city}. Shigjeta mbetet ku është.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Vendndodhja është e bllokuar. Në iPhone: Cilësimet, pastaj Chrome ose Safari, pastaj Vendndodhja te „Gjatë përdorimit“ dhe rifresko faqen.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Vendndodhja është e bllokuar. Lejoje për tiny maps te cilësimet e telefonit tënd.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Vendndodhja nuk lejohet. Lejoje te cilësimet e faqes në shfletuesin tënd.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Vendndodhja nuk është e disponueshme tani. Provo sërish jashtë.",
   "{city} mit allen Details öffnen": "Hap {city} me të gjitha detajet",

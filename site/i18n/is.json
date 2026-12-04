@@ -181,6 +181,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Þú ert ekki í {city} núna. Á maps.nenaj.at sérðu þig hvar sem er í Austurríki.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Þú ert ekki í {city} núna. Örin verður kyrr þar sem hún er.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Staðsetning er læst. Á iPhone: Stillingar, síðan Chrome eða Safari, síðan Staðsetning á „Meðan forrit er í notkun“, og hladdu síðunni aftur inn.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Staðsetning er læst. Leyfðu hana fyrir tiny maps í stillingum símans.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Staðsetning er ekki leyfð. Leyfðu hana í vefsvæðisstillingum vafrans.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Staðsetning er ekki tiltæk núna. Reyndu aftur utandyra.",
   "{city} mit allen Details öffnen": "Opna {city} með öllum smáatriðum",

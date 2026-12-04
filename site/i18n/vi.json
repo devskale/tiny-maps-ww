@@ -181,6 +181,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Bạn hiện không ở {city}. Trên maps.nenaj.at, bạn có thể thấy vị trí của mình ở mọi nơi tại Áo.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Bạn hiện không ở {city}. Mũi tên sẽ giữ nguyên vị trí.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Vị trí bị chặn. Trên iPhone: Cài đặt, rồi Chrome hoặc Safari, rồi đặt Vị trí thành “Khi dùng ứng dụng” và tải lại trang.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Vị trí bị chặn. Hãy cho phép tiny maps truy cập vị trí trong phần cài đặt của điện thoại.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Chưa cho phép truy cập vị trí. Hãy cho phép trong phần cài đặt trang web của trình duyệt.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Hiện không xác định được vị trí. Hãy thử lại ở ngoài trời.",
   "{city} mit allen Details öffnen": "Mở {city} đầy đủ chi tiết",

@@ -135,17 +135,18 @@ begins with "tiny" with an empty error 500 (seen on 2026-12-04, `tiny-maps-app/1
   (Android: `settings.textZoom = 100`); the page has its own text size setting.
 - Android: the back button goes back in the WebView's history while it can.
 
-Nothing on iOS has been tried yet (the desktop stand-in below is Chromium, as Android's WebView is). Check each of
-these on a phone:
+Nothing has run in WebKit yet (the desktop stand-ins below are Chromium, as Android's WebView is). The iOS app
+answers byte ranges and brings its own location, sharing and wake lock (see "The iOS app"). Check each of these on a
+phone:
 
 - The origin `tinymaps://app`: that WebKit treats it as one origin for the pages, their module scripts, `fetch` to
   `/__up/` and `localStorage`, and that `location.origin` is `tinymaps://app`.
 - MapLibre finds its worker by itself only on http and https. On the app's own scheme the page names it
   (`tinymaps://app/maplibre-gl-worker.mjs?v=...`), so WebKit must load that module worker through the scheme handler:
   check that the map draws.
-- Sound effects: WebKit's audio element may ask byte ranges (`Range: bytes=...`). If they do not play, answer such
-  requests on files with 206, `Content-Range` and `Accept-Ranges: bytes`.
-- Location and sharing on the app's own scheme (secure context, `navigator.share`).
+- Sound effects and the radio's announcements: WebKit's audio element may ask byte ranges (`Range: bytes=...`); the
+  app answers them with 206, `Content-Range` and `Accept-Ranges: bytes`. Check that they play.
+- Location, sharing and the screen kept on during navigation, through bridge.js on the app's own scheme.
 
 ## Trying it on a desktop computer
 
@@ -245,3 +246,97 @@ gh release upload <tag> tiny-maps-android.apk -R marselnenaj/tiny-maps
 To install it: `adb install tiny-maps-android.apk`, or open the file on the phone and allow that app to install apps.
 The debug APK of a workflow run is signed with a key of that run: installing it over an app with another signature
 fails, so uninstall the app first.
+
+## The iOS app
+
+`apps/ios` is a SwiftUI app with one `WKWebView`, built on Linux with [xtool](https://github.com/xtool-org/xtool) from a
+Swift package (`Package.swift`, `xtool.yml`, `Info.plist`). Bundle id `at.nenaj.tinymaps`, name "tiny maps", iOS 17 and
+newer, iPhone and iPad, every orientation (no upside down on an iPhone). The icon is `site/icons/oesterreich-512.png`
+as it is.
+
+```sh
+python3 -I scripts/app_bundle.py apps/ios/Web     # the bundle, as the folder Web in the app (not in git)
+cd apps/ios
+xtool dev build                                   # xtool/TinyMaps.app, unsigned
+xtool dev build --configuration release --ipa     # xtool/TinyMaps.ipa, unsigned
+xtool dev run                                     # signed, onto a connected iPhone (needs the Apple account xtool
+                                                  # is logged in with: it sets up the app's id and a profile there)
+swift test                                        # AppCore on Linux; TINYMAPS_BUNDLE=$PWD/Web also checks every file
+```
+
+`Sources/AppCore` is everything without WebKit, so `swift test` runs it on Linux: `Router` (which file or service
+answers an address, by the rules of "Answering a request"), `ByteRange` and `UpstreamClient` (`/__up/`).
+`Sources/TinyMaps` is the app around it:
+
+- `SchemeHandler.swift`: `tinymaps://app`. Files are read away from the main thread and go out with their type from
+  `types`, `Content-Length` and `Accept-Ranges: bytes`; a request with one byte range gets 206 and `Content-Range`
+  (WebKit's audio element plays the radio's announcements from such requests), one that starts past the end 416.
+  A task WebKit stops is never answered again, and its request to a service is called off.
+- `/__up/` (`Upstream.swift` in AppCore): an ephemeral `URLSession` without a cookie store, credentials or cache, the
+  app's user agent and no header of the page. The session follows no redirect: each one is checked against the list
+  (https, no port, at most `maxRedirects`), anything else is 502. One time limit (`timeoutSeconds`) for the whole
+  exchange, 504 after it; no answer, or one that broke off, is asked once more, an error status never.
+- `MapView.swift`: the web view. Edge to edge (`contentInsetAdjustmentBehavior = .never`, so the page gets the safe
+  area insets), no bounce, no back and forward swipes, no link previews, `allowsInlineMediaPlayback` and no tap needed
+  for sound (navigation speaks by itself), the sea's colour behind the page while it loads, the status bar dark over
+  Austria and the cities and light over the world. Pages of the app stay in the one web view, also those meant for a
+  new window; http, https, mail and phone links open in Safari and their apps. When iOS ends the page's process, the
+  page loads again where it was. Debug builds can be inspected with Safari on a Mac.
+- `bridge.js` and `Bridge.swift`: what the page cannot have on the app's own scheme (below).
+
+### No secure context
+
+A scheme handled by a `WKURLSchemeHandler` is not one WebKit counts as secure, and the host `app` is not
+`localhost`, so a page on `tinymaps://app` is no secure context (expected from WebKit's rules, not yet seen on a
+phone). The app does not depend on either answer. What the page and `worker.js` would need a secure context for, and
+what the app does:
+
+| What | Who uses it | In the iOS app |
+| --- | --- | --- |
+| `navigator.geolocation` | the location button, navigation | refused by WebKit: bridge.js answers it from Core Location |
+| `navigator.share`, `navigator.clipboard` | the share button | not there: bridge.js opens the share sheet, or copies to the pasteboard |
+| `navigator.wakeLock` | navigation keeps the screen on | not there: bridge.js turns the idle timer off while a lock is held |
+| `crypto.subtle` | `worker.js`, only for the security policy of its HTML pages | not needed: the layer runs only `/api/` requests through `worker.js` |
+| service worker, Cache Storage | the website keeps its files on the device | not needed: the pages register none in the apps, the layer brings its own `caches.default` |
+
+The app puts `bridge.js` into each of its pages before their own scripts (a `WKUserScript` at document start, main
+frame only). It stands in for `navigator.geolocation`, `navigator.share`, `navigator.canShare`, `navigator.clipboard`
+and `navigator.wakeLock`, even where WebKit would have them, so the page meets the same behaviour on every iOS version
+and the position needs one permission prompt only, the app's. It asks the app through the message handler `tinymaps`
+(only from the app's own pages, main frame), and the app answers through `window.__tinymaps.answer()`:
+
+- The position: permission is asked at the first request, not at launch (`NSLocationWhenInUseUsageDescription`, in
+  English in `Info.plist` and in German in `Localized/de.lproj`). Core Location runs while a request is open: to 100 m
+  for the quick first fix, as precisely as it can when `enableHighAccuracy` asks for it, and stops when none is left.
+  A request takes only a position no older than its `maximumAge` (Core Location may first hand over one it kept); the
+  time limit counts from the permission on, as in browsers; a direction or speed Core Location does not know is
+  `null`. A refused permission is error 1 (in both apps the page then asks to allow it for tiny maps in the phone's
+  settings, since the phone asks only once), a time limit passed is 3.
+- Sharing: the share sheet with the address the page shares (on an iPad as a popover from the middle of the map);
+  closing it rejects with `AbortError`, as in browsers.
+- The wake lock: held while navigation runs, released when the page is hidden (app.js asks again when it comes back).
+  A new page ends whatever the old one held.
+
+`apps/ios/Tests/bridge.mjs` runs the bundle in Chromium with all of the table taken away and a stand-in for the app's
+side, and checks the page with bridge.js (live vehicles and an address search through `worker.js`, the location
+button, a refused permission, time limits, `watchPosition`, sharing, the wake lock):
+
+```sh
+python3 -I scripts/app_bundle.py "$TMPDIR/phone"
+PORT=9430 deno run -A local/phone/serve.mjs "$TMPDIR/phone" > "$TMPDIR/serve.log" &
+node apps/ios/Tests/bridge.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9430
+```
+
+### Languages
+
+The page picks its language from `navigator.languages`. A web view may report only the languages an app declares,
+so `Info.plist` lists the page's 51 languages in `CFBundleLocalizations` (with `CFBundleAllowMixedLocalizations`).
+Check on a phone set to another language that the page follows it.
+
+### Still open
+
+- Signing: `xtool dev build` without `--sign` makes an unsigned app, which no iPhone installs. Signing (`--sign`,
+  `xtool dev run`) uses the Apple account xtool is logged in with and sets up the app's id and a development profile
+  in it.
+- The App Store wants the icon from an asset catalog, at 1024 px. This build makes none: it carries the 512 px icon as
+  a file (`CFBundleIconFiles`), which a phone shows.

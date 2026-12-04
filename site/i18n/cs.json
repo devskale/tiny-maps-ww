@@ -181,6 +181,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: teď nejste v této oblasti. Na maps.nenaj.at uvidíte svou polohu kdekoli v Rakousku.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: teď nejste v této oblasti. Šipka zůstane, kde je.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Poloha je blokována. Na iPhonu: Nastavení, pak Chrome nebo Safari, pak Poloha na „Při používání aplikace“ a znovu načtěte stránku.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Poloha je blokována. Povolte ji pro tiny maps v nastavení telefonu.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Poloha není povolena. Povolte ji v nastavení webu ve svém prohlížeči.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Poloha teď není k dispozici. Zkuste to znovu venku.",
   "{city} mit allen Details öffnen": "Otevřít se všemi detaily: {city}",

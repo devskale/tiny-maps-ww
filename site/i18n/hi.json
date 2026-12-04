@@ -181,6 +181,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "आप अभी {city} में नहीं हैं। maps.nenaj.at पर आप खुद को ऑस्ट्रिया में कहीं भी देख सकते हैं।",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "आप अभी {city} में नहीं हैं। तीर अपनी जगह पर रहता है।",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "लोकेशन ब्लॉक है। iPhone पर: सेटिंग्स, फिर Chrome या Safari, फिर लोकेशन को ऐप इस्तेमाल करते समय वाले विकल्प पर करें और पेज दोबारा लोड करें।",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "लोकेशन ब्लॉक है। अपने फ़ोन की सेटिंग्स में tiny maps के लिए इसकी अनुमति दें।",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "लोकेशन की अनुमति नहीं दी गई। अपने ब्राउज़र की साइट सेटिंग्स में इसकी अनुमति दें।",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "लोकेशन अभी उपलब्ध नहीं है। बाहर जाकर फिर कोशिश करें।",
   "{city} mit allen Details öffnen": "{city} पूरे विवरण के साथ खोलें",
