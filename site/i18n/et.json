@@ -26,6 +26,7 @@
   "Näher": "Lähemale",
   "Ort": "Koht",
   "Quellen": "Allikad",
+  "davon E-Bikes: {n}": "neist elektrirattaid: {n}",
   "Abschnittskontrolle in {d}": "Lõigukiiruse mõõtmine {d} pärast",
   "Rotlichtkamera in {d}": "Punase tule kaamera {d} pärast",
   "Ende der Abschnittskontrolle": "Lõigukiiruse mõõtmise lõpp",

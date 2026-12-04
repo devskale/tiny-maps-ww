@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204013108";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204013108";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204013108";
-const V = "20261204013108"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204014652";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204014652";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204014652";
+const V = "20261204014652"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9c49e6fa7e25";
@@ -1519,7 +1519,8 @@ async function showBikes(place) {
   if (!best || best[3] == null) return;
   const st = $("cardStatus");
   st.hidden = false; st.dataset.open = String(best[3] > 0);
-  st.textContent = tr("Freie Räder: {n}", { n: best[3] }) + (best[4] != null ? " · " + tr("Freie Plätze: {n}", { n: best[4] }) : "");
+  st.textContent = [tr("Freie Räder: {n}", { n: best[3] }), best[5] > 0 ? tr("davon E-Bikes: {n}", { n: best[5] }) : null,
+    best[4] != null ? tr("Freie Plätze: {n}", { n: best[4] }) : null].filter(Boolean).join(" · ");
 }
 // a car route through Wien: the roadworks along it, as cones on the map and a count in the planner
 let worksMarks = [], worksSeq = 0;

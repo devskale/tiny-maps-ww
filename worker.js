@@ -491,15 +491,19 @@ function disruptions(ctx) {
   }, ctx);
 }
 
-// WienMobil Rad, the city's bike share: free bikes and docks per station (nextbike GBFS, CC0)
+// WienMobil Rad, the city's bike share: free bikes (and how many of them e-bikes) and docks per station (nextbike GBFS, CC0)
 function bikes(ctx) {
   return cachedJson("raeder", 60, async () => {
     const base = "https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_wr/de/";
-    const [info, status] = await Promise.all([getJson(base + "station_information.json"), getJson(base + "station_status.json")]);
+    const [info, status, types] = await Promise.all([getJson(base + "station_information.json"), getJson(base + "station_status.json"),
+      getJson(base + "vehicle_types.json").catch(() => null)]);
     const now = new Map((status.data?.stations || []).map((s) => [s.station_id, s]));
+    // which of the bike types have a motor (the e-bikes), to count them per station
+    const electric = new Set((types?.data?.vehicle_types || []).filter((t) => /electric/.test(t.propulsion_type || "")).map((t) => t.vehicle_type_id));
     return (info.data?.stations || []).map((s) => {
       const st = now.get(s.station_id) || {};
-      return [+s.lon.toFixed(5), +s.lat.toFixed(5), s.name, st.num_bikes_available ?? null, st.num_docks_available ?? null];
+      const e = types && st.vehicle_types_available ? st.vehicle_types_available.reduce((n, v) => n + (electric.has(v.vehicle_type_id) ? v.count || 0 : 0), 0) : null;
+      return [+s.lon.toFixed(5), +s.lat.toFixed(5), s.name, st.num_bikes_available ?? null, st.num_docks_available ?? null, e];
     });
   }, ctx);
 }

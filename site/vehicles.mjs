@@ -98,6 +98,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // refreshLive). On that stretch they replace the timetable's; outside it, and where a line has no real time, the
   // timetable stays
   let liveSeg = new Map(), liveKey = 0;
+  // timetable trips the countdowns stood in for (taken over by a live vehicle, or not there at all): they stay away
+  // for the rest of their trip while their line has real time, also past the stretch the countdowns cover, so no
+  // ghost comes back beside the real one
+  const replaced = new Map();
   // where the timetable has a trip after some seconds on its way
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
@@ -125,7 +129,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function vehicles(view) {
     const { day, sec } = clock();
     const nowS = Date.now() / 1000, midnight = nowS - sec, tnow = performance.now();
-    const out = [];
+    const out = [], active = new Set();
+    for (const sg of liveSeg.values()) if (sg.until > Date.now()) active.add(sg.group);
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
       if (p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
@@ -146,17 +151,22 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
           const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
-          if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) continue;
-          add({ j, k, along, day: d, key: tripKey(pi, j, d), live: false, t0: p.starts[j] - (t - sec) });
+          const key = tripKey(pi, j, d);
+          if (active.has(replaced.get(key)?.group)) continue;
+          if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) { replaced.set(key, { until: Date.now() + (p.span - el + 60) * 1000, group: seg.group }); continue; }
+          add({ j, k, along, day: d, key, live: false, t0: p.starts[j] - (t - sec) });
         }
       }
-      // the vehicles the countdowns show: each glides to where its next arrival puts it (backwards at a crawl, forwards
-      // at most at a fast tram's pace), so a new reading moves nothing with a jump; one more than 150 m off where it
-      // was shown is a different vehicle: the old badge fades out, the new one in
+      // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
+      // faster than it should be going; one ahead waits there, as at a stop, and never backs up), so a new reading moves
+      // nothing with a jump; one more than 400 m off is a different vehicle: the old badge fades out, the new one in
       if (covered) for (const it of seg.items) {
         const target = liveAlong(p, it, nowS), dt = Math.min(1, (tnow - it.t) / 1000);
-        it.t = tnow;
-        it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(-3 * dt, Math.min(14 * dt, target - it.cur));
+        // catching up: at most 4 m/s faster than where it should be is moving (a bus at 30 km/h does 45, not 50 on a
+        // side street), so a correction looks like driving a little briskly, not like racing
+        const pace = it.last != null && dt > 0 ? Math.max(0, (target - it.last) / dt) : 8;
+        it.t = tnow; it.last = target;
+        it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(0, Math.min(Math.min(17, pace + 4) * dt, target - it.cur));
         let k = it.i - 1; while (k < p.at.length - 2 && p.at[k + 1] < it.cur - 1) k++;
         add({ j: -1, k, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
       }
@@ -248,7 +258,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + 90000, items, group });
       }
       // the same vehicle from one reading to the next keeps its key and its place on screen, found by where it is on
-      // the map (a line's variants in one direction are one group: a vehicle may be counted on another variant next
+      // the map within 400 m, the countdowns being rough (a line's variants in one direction are one group: a vehicle may be counted on another variant next
       // time). On the first reading of a group the timetable's vehicles are taken over the same way, and glide to
       // their real places instead of popping
       const pool = new Map();
@@ -256,19 +266,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const [pi, sg] of liveSeg) for (const it of sg.items) { const [x, y] = shapeAt(P[pi], it.cur); toPool(sg.group, x, y, it.key); }
       const known = new Set(pool.keys());
       for (const q of live) {
-        if (q.live) continue;
-        for (const sg of fresh.values()) if (!known.has(sg.group) && sg.group.startsWith(P[q.pi].line + "|")) { toPool(sg.group, q.x, q.y, q.key); break; }
+        const g = !q.live && fresh.get(q.pi)?.group;
+        if (g && !known.has(g)) toPool(g, q.x, q.y, q.key);
       }
       for (const [pi, sg] of fresh) {
         const cands = pool.get(sg.group) || [];
         for (const it of sg.items) {
           const at = liveAlong(P[pi], it, nowS), [x, y] = shapeAt(P[pi], at);
-          let best = null, bd = 150;
+          let best = null, bd = 400;
           for (const c of cands) { if (c.taken) continue; const d = Math.hypot((c.x - x) * kx, (c.y - y) * ky); if (d < bd) { bd = d; best = c; } }
           if (best) { best.taken = true; it.key = best.key; it.cur = alongNear(P[pi], best.x, best.y, at); } else { it.key = "L" + ++liveKey; it.cur = at; }
           it.t = performance.now();
         }
       }
+      for (const [k, r] of replaced) if (r.until < Date.now()) replaced.delete(k);
       // stretches out of view now keep their vehicles until they run out
       for (const [pi, sg] of liveSeg) if (!fresh.has(pi) && sg.until > Date.now()) fresh.set(pi, sg);
       liveSeg = fresh;
@@ -609,7 +620,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, pi: q.pi, k: q.k, t0: q.t0, to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, pi: q.pi, k: q.k, t0: q.t0, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
     hit,
