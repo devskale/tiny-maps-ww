@@ -34,7 +34,7 @@ const app = await (await fetch(base + "/phone/app.json")).json();
 
 const browser = await launch(chromium, [new URL(base).port]);
 const context = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, locale: "de-AT" });
-const requests = [], stopped = [], errors = [], upstreamErrors = [];
+const requests = [], stopped = [], errors = [];
 context.on("request", (r) => requests.push(r.url()));
 // anything for the website is stopped here, before it leaves, and counted
 await context.route((u) => website(u.href), (route) => { stopped.push(route.request().url()); route.abort(); });
@@ -44,16 +44,9 @@ await context.addInitScript(() => {
   const sw = navigator.serviceWorker;
   if (sw) { const register = sw.register.bind(sw); sw.register = (...a) => { window.__swCalls.push(String(a[0])); return register(...a); }; }
 });
-// (a service that fails now and then answers /__up/ with its error, which the browser logs as a failed load, as it
-// logs the Worker's 502 on the website: listed apart, since no code of the app caused it; each feature's check below
-// still needs the answers it tests)
+// (a service's error answer through /__up/ counts too: the browser logs it as a failed load)
 const watch = (page) => {
-  page.on("console", (m) => {
-    if (m.type() !== "error") return;
-    const at = m.location()?.url || "";
-    if (/^Failed to load resource/.test(m.text()) && at.startsWith(base + "/__up/")) upstreamErrors.push(`${m.text()} ${new URL(at).pathname.split("/")[2]}`);
-    else errors.push(m.text() + (at ? ` (${at})` : ""));
-  });
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text() + (m.location()?.url ? ` (${m.location().url})` : "")); });
   page.on("pageerror", (e) => errors.push("pageerror " + e.message));
 };
 const answered = (page, path) => page.evaluate((p) => window.__phone.answered.filter((a) => a.path === p), path);
@@ -147,6 +140,20 @@ check(tripAnswers.some((a) => a.status === 200) && trip.length > 0, `Öffi trip:
 const car = await page.evaluate(() => fetch("/api/route?profile=car&steps=1&from=16.37250,48.20850&to=16.34900,48.19650").then((r) => r.json()));
 check(Array.isArray(car.limits) && car.limits.length > 0, `car route with ${car.steps?.length} steps and speed limits ${JSON.stringify(car.limits?.slice(0, 4))}`);
 
+// the layer itself refuses what worker.js may not ask: a host off the list, plain http, a POST other than Valhalla's,
+// a Valhalla POST too long for a GET. None of them may leave the page
+const refusals = await page.evaluate(async () => {
+  const { fetch: up } = await import("/phone/layer.mjs");
+  const tries = [["https://example.com/refused-host", {}], ["http://www.wienerlinien.at/refused-http", {}],
+    ["https://photon.komoot.io/refused-post", { method: "POST", body: "{}" }],
+    ["https://valhalla1.openstreetmap.de/refused-long", { method: "POST", body: JSON.stringify({ shape: "a".repeat(8000) }) }]];
+  const out = [];
+  for (const [u, init] of tries) out.push(await up(u, init).then((r) => `answered ${r.status}`, (e) => `refused: ${e.message}`));
+  return out;
+});
+check(refusals.every((r) => r.startsWith("refused")) && !requests.some((u) => /refused-/.test(u)),
+  `the layer refuses what worker.js may not ask, before it leaves the page: ${refusals.map((r) => r.replace(/^refused: tiny maps app: /, "")).join(" | ")}`);
+
 await page.screenshot({ path: (process.env.SHOT_DIR || ".") + "/phone-wien.png" }).catch(() => {});
 console.log("answered in the page:", JSON.stringify(await page.evaluate(() => window.__phone.answered.map((a) => `${a.path} ${a.status} ${a.ms}ms`))));
 const toWorld = await page.evaluate(() => document.querySelector('a.city-link[href="/welt/"]') !== null);
@@ -164,7 +171,8 @@ check(toWorld, "the Wien page links the world at /welt/ in the app");
 }
 await browser.close();
 
-// what went over the network
+// what went over the network (the log sees the map's own worker too: its tile requests are in it)
+check(requests.some((u) => /^https:\/\/tiles\.openfreemap\.org\/.+\.pbf/.test(u)), `the request log has the map worker's tile requests (${requests.filter((u) => /\.pbf/.test(u)).length})`);
 const upHosts = [...new Set(requests.filter((u) => new URL(u).pathname.startsWith("/__up/")).map((u) => new URL(u).pathname.split("/")[2]))];
 check(!requests.some(website) && !stopped.length, `no request to maps.nenaj.at or world.nenaj.at (${requests.length} requests, ${stopped.length} stopped${stopped.length ? ": " + stopped.slice(0, 3).join(" ") : ""})`);
 check(!requests.some((u) => new URL(u).origin === new URL(base).origin && new URL(u).pathname.startsWith("/api/")), "no /api/ request left the page");
@@ -175,6 +183,5 @@ if (serverLog) {
   check([...hosts].every((h) => app.upstream.hosts.includes(h)), `the server asked only hosts on the list: ${[...hosts].join(", ")} (${lines.length} requests, statuses ${[...new Set(lines.map((l) => l.split(" ")[1]))].join(",")})`);
 }
 check(!errors.length, `no console errors${errors.length ? ": " + errors.slice(0, 5).join(" | ") : ""}`);
-if (upstreamErrors.length) console.log(`note: a service answered with an error ${upstreamErrors.length} times: ${upstreamErrors.slice(0, 3).join(" | ")}`);
 console.log(failed.length ? `\n${failed.length} failed` : "\nall passed");
 process.exit(failed.length ? 1 : 0);

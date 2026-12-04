@@ -73,9 +73,7 @@ left out and the path percent-decoded once:
 4. Anything else: `notFound` with status 404.
 
 A file goes out with status 200 and the `Content-Type` of its extension from `types` (`text/javascript` for `.mjs`
-too: a module script served as anything else does not run). No other header is needed. On iOS also answer
-`Range: bytes=...` on files with 206, `Content-Range` and `Accept-Ranges: bytes`: WebKit's audio element (the
-sound effects) asks byte ranges.
+too: a module script served as anything else does not run). No other header is needed.
 
 ## /__up/
 
@@ -91,18 +89,21 @@ sound effects) asks byte ranges.
 - Redirects: followed up to `maxRedirects` times, and only to an `https://` address whose host is on the list, without
   a port. Any other redirect: 502.
 - At most `timeoutSeconds` for the whole exchange, redirects and a second try included: 504 after that.
-- No answer at all, or an answer whose body breaks off (connection, DNS or TLS failure): ask once more, then 502. A
-  service may close a connection the client still counts as open: `data.wien.gv.at` does that over HTTP/2, and
-  without the second try the roadworks fail now and then. An answer with an error status is passed on, never asked
-  again.
+- No answer at all, or an answer whose body breaks off (connection, DNS or TLS failure): ask once more, then 502. An
+  answer with an error status is passed on, never asked again. Why: with Deno's HTTP/2 client (the desktop stand-in
+  below), a connection to `data.wien.gv.at` that had been idle for a moment broke off the requests sent on it,
+  and the roadworks failed in two of five test runs; the second try opens a new connection. Whether the phones'
+  clients run into the same is not known.
 - The answer to the page: the service's status (never a 3xx, see above), its body unchanged, and its `Content-Type`
-  when it sent one. No other header. Bodies reach about 2 MB (the live times of 120 platforms at once).
+  when it sent one. No other header. The answers measured were 1 to 50 KB; the largest are the live times of many
+  platforms at once (about 10 KB per platform, and worker.js asks at most 120: an estimate of up to about 1 MB).
 - Several requests run at the same time: answer each as it comes, none waits for another.
 
-Android: `WebResourceResponse` needs a reason phrase and refuses 3xx codes; split `Content-Type` into the MIME type and
-the charset (`application/json;charset=UTF-8` is `application/json` and `UTF-8`). `shouldInterceptRequest` runs off
-the main thread, so the request to the service may block there. iOS: when WebKit stops a task
-(`webView(_:stop:)`, the page gave up), cancel its request and never answer that task again.
+Android: `WebResourceResponse` needs a reason phrase and refuses 3xx codes. It takes the MIME type and the charset
+apart, for the bundle's files as for `/__up/`: `text/html; charset=utf-8` from `types` is `text/html` and `utf-8`,
+`application/json;charset=UTF-8` from a service is `application/json` and `UTF-8`. `shouldInterceptRequest` runs off
+the main thread, so the request to the service may block there. iOS: when WebKit stops a task (`webView(_:stop:)`,
+the page gave up), cancel its request and never answer that task again.
 
 The services on the list, all asked by `worker.js`: `www.wienerlinien.at` (departures, Öffi trips, live times,
 disruptions), `routing.openstreetmap.de` (car, bike and walking routes), `valhalla1.openstreetmap.de` (walking and
@@ -133,9 +134,18 @@ begins with "tiny" with an empty error 500 (seen on 2026-12-04, `tiny-maps-app/1
 - Edge to edge: the page uses `viewport-fit=cover` and the safe-area insets itself. Keep the text zoom at 100 %
   (Android: `settings.textZoom = 100`); the page has its own text size setting.
 - Android: the back button goes back in the WebView's history while it can.
-- iOS: MapLibre finds its worker by itself only on http and https. On the app's own scheme the page names it
-  (`tinymaps://app/maplibre-gl-worker.mjs?v=...`), so WebKit must load that module worker through the scheme handler.
-  This is not tested yet: check that the map draws.
+
+Nothing on iOS has been tried yet (the desktop stand-in below is Chromium, as Android's WebView is). Check each of
+these on a phone:
+
+- The origin `tinymaps://app`: that WebKit treats it as one origin for the pages, their module scripts, `fetch` to
+  `/__up/` and `localStorage`, and that `location.origin` is `tinymaps://app`.
+- MapLibre finds its worker by itself only on http and https. On the app's own scheme the page names it
+  (`tinymaps://app/maplibre-gl-worker.mjs?v=...`), so WebKit must load that module worker through the scheme handler:
+  check that the map draws.
+- Sound effects: WebKit's audio element may ask byte ranges (`Range: bytes=...`). If they do not play, answer such
+  requests on files with 206, `Content-Range` and `Accept-Ranges: bytes`.
+- Location and sharing on the app's own scheme (secure context, `navigator.share`).
 
 ## Trying it on a desktop computer
 
@@ -153,7 +163,9 @@ node local/phone/test.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9
 ## What the apps do not have
 
 - The speed limit sign on long drives: `worker.js` asks Valhalla for the limits with a POST, which the layer turns into
-  a GET; a request longer than 7.8 KB (a drive of very roughly 50 to 100 km) is not sent, and that route has no sign.
+  a GET. Valhalla's server refuses addresses of about 8 KB and more (measured: 7.8 KB passed, 10.3 KB did not), so a
+  request longer than 7.8 KB is not sent and that route has no sign; that is about 1,000 to 1,300 points of the route
+  (measured with test lines; how many kilometres that is depends on the road).
 - The list pages (`/orte`, `/en/places`), the sitemap and the link previews stay on the website.
 - No web analytics.
 - The Worker's per-address limits count per app: a guard for the services' fair use.
