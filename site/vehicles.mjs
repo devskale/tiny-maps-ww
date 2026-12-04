@@ -1020,6 +1020,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
     hasLine: (line) => P.some((p) => sameLine(p, line)),
+    // a trip's key from a shared link names this line towards this destination (after a new timetable the same
+    // number can be another line's trip, or none)
+    isTrip(key, line, towards) {
+      if (!Number.isInteger(key) || key < 0) return false;
+      const p = P[Math.floor(key / 1e6)], j = Math.floor((key % 1e6) / 8), d = key % 8, { day } = clock();
+      if (!p || j >= p.starts.length || !sameLine(p, line)) return false;
+      // (today's trip, or yesterday's still out after midnight, and running on that day)
+      if ((d !== day && d !== (day + 6) % 7) || !(p.t[j][1] & (1 << d))) return false;
+      const goal = words(towards);
+      return !goal.length || words(p.dest).some((w) => goal.includes(w));
+    },
     // the trip a vehicle went on as after turning at its terminus (its key), once it has left as that
     turnedInto(key) { const t = turnOf.get(key); return t?.gone ? t.key : null; },
     // where a vehicle is drawn now (its middle); not drawn (out of view, or its real time still asked for): where
