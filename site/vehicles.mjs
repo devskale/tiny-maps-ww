@@ -337,10 +337,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
   // visitor of the site shares: a tab left open must not use it up
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
+  // (the pace comes from the Worker with every answer, see pace(): known trips every two minutes, new ones after 25 s;
+  // planOnly: readings stopped for now, the timetable's vehicles shown, one check every ten minutes)
+  let paceEvery = 120000, paceFresh = 25000, planOnly = false;
   const liveEvery = () => {
     const idle = performance.now() - lastInput;
-    if (followed && idle < 1800000) return 30000;
-    return idle < 300000 ? 60000 : idle < 900000 ? 180000 : Infinity;
+    if (planOnly) return 600000;
+    if (followed && idle < 1800000) return Math.max(30000, paceFresh);
+    return idle < 300000 ? paceEvery : idle < 900000 ? Math.max(180000, paceEvery) : Infinity;
   };
   let liveAt = -1e9, liveBusy = false, liveFailAt = 0, liveFails = 0;
   // vehicles are drawn from real times only; only when readings have been failing for three minutes (the service
@@ -349,17 +353,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // far out or nobody has touched it for long, and coming back after that, every timetable trip showed for a moment
   // before the first reading took it away
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
-  const byPlan = () => !liveFor || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  const byPlan = () => !liveFor || planOnly || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   // (a line under another name in the real-time data: the Badner Bahn is BB in the timetable, WLB there)
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
   const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
   async function refreshLive() {
-    // trips that came into view and are not known yet are not drawn: they are asked for sooner, 20 s after the last
-    // reading, but only while you move the map (half a minute after the last touch) and each of them once; a trip
+    // trips that came into view and are not known yet are not drawn: they are asked for sooner, 25 s after the last
+    // reading (paceFresh), but only while you move the map (half a minute after the last touch) and each of them once; a trip
     // asked for without an answer waits for the normal pace
-    const fresh = performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
-    const due = performance.now() - liveAt >= (fresh ? 20000 : liveEvery());
+    const fresh = !planOnly && performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
+    const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
     if (!liveFor || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
     try {
@@ -1031,6 +1035,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     // a trip asked for from a station's departures: drawn even before its real time is known (for ten minutes)
     want(key) { wanted.add(key); setTimeout(() => wanted.delete(key), 600000); map.triggerRepaint(); },
+    // the pace the Worker asks for, in seconds (every 0: no readings for now, see liveEvery)
+    pace(every, fresh) {
+      if (!Number.isFinite(every)) return;
+      planOnly = every === 0;
+      if (every >= 30 && every <= 3600) paceEvery = every * 1000;
+      if (Number.isFinite(fresh) && fresh >= 10 && fresh <= 600) paceFresh = fresh * 1000;
+    },
     // a vehicle's card opened as if it was tapped (when it is drawn)
     open(key) { const q = live.find((x) => x.key === key); if (q) tap(q); return !!q; },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },

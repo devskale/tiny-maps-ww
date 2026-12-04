@@ -78,7 +78,7 @@ export default {
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
     // (on Cloudflare the old address /api/live is answered from the files, without the Worker: see wrangler.jsonc)
-    if (url.pathname === "/api/live" || url.pathname === "/api/live2") return liveTimes(url, ctx);
+    if (url.pathname === "/api/live" || url.pathname === "/api/live2") return paced(await liveTimes(url, ctx), env);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
@@ -583,6 +583,17 @@ async function vehicleAt(url, ctx) {
 // Real times at up to 120 stop platforms (Wiener Linien real-time monitor): for each departure its platform, line,
 // planned and expected time as seconds since 1970, the direction (1 or 2) and where it goes. The map rebuilds the
 // vehicles in view from these countdowns along each line. Kept small: one array per departure, twenty seconds cached.
+// How often the pages ask for live readings, in seconds, told with every answer: LIVE_EVERY for the trips already
+// known, LIVE_FRESH for vehicles new in view (0 for LIVE_EVERY: no readings, the timetable's vehicles, one check every
+// ten minutes). Set in wrangler.jsonc vars, so the pace of every open page can be slowed with a deploy, without new
+// code: the account's 100,000 requests a day are shared by every visitor
+function paced(res, env) {
+  const out = new Response(res.body, res);
+  const every = Number(env?.LIVE_EVERY), fresh = Number(env?.LIVE_FRESH);
+  out.headers.set("X-Live-Every", String(Number.isFinite(every) ? every : 120));
+  out.headers.set("X-Live-Fresh", String(Number.isFinite(fresh) && fresh > 0 ? fresh : 25));
+  return out;
+}
 async function liveTimes(url, ctx) {
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
