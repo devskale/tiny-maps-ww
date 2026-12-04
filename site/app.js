@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204061115";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204061115";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204061115";
-const V = "20261204061115"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204061526";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204061526";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204061526";
+const V = "20261204061526"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8c2edff73cb2";
@@ -2026,6 +2026,7 @@ async function maybeVehicles() {
       return list.flatMap(([rbl, line, planned, real, dir, towards, isReal]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards, isReal]));
     },
     onTap: showVehicle,
+    fps: localStorage.getItem("tv-fps") || "30",
   });
   ubahnFromTracks(T);
 }
@@ -2033,6 +2034,14 @@ map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
+// how smoothly the vehicles move (the settings): about 30 frames a second, 60, or fewer far out to save power
+{
+  const sel = $("setFps");
+  if (sel) {
+    sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); });
+  }
+}
 let ubahnTracks = null;
 // the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
 const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;

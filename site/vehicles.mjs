@@ -19,7 +19,8 @@ const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, fps = "30" }) {
+  let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const P = T.patterns.map((p) => {
@@ -469,12 +470,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!on || z < 13 || paused?.()) return;
       drawBadges(matrixOf(o), z);
       refreshLive();
-      // the next frame: about 30 a second while vehicles are in view, at every zoom and also while nobody touches
-      // the map (they move the same far out as close up); with reduced motion asked for, one a second; nothing while
-      // none is in view. Each frame redraws the whole map, so this is the cost
-      if ((live.length || pending.length) && !nextFrame) {
+      // the next frame while vehicles are in view, at every zoom and also while nobody touches the map (they move the
+      // same far out as close up): about 30 a second, or every frame the screen shows (60 fps, chosen in the
+      // settings); to save power (chosen, or reduced motion asked for in the system) only as often as they move a
+      // pixel. Nothing while none is in view. Each frame redraws the whole map, so this is the cost
+      if ((live.length || pending.length) && fpsMode === "60" && !calm.matches) map.triggerRepaint();
+      else if ((live.length || pending.length) && !nextFrame) {
         let every = 33;
-        if (calm.matches) every = 1000;
+        if (fpsMode === "eco" || calm.matches) {
+          const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
+          every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
+          if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
+          if (calm.matches) every = Math.max(every, 1000);
+        }
         nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, every);
       } else if (!nextFrame) nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, 5000);
     },
@@ -775,6 +783,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return out.filter(([g]) => g.length > 1);
     },
     show(v) { on = v; map.triggerRepaint(); },
+    fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)
     follow(key) { followed = key; },
