@@ -284,7 +284,9 @@ function layers({ radar = false } = {}) {
   L.push(
     road("gasse", ["minor", "service"], C.gasse, [[12, .5], [14, 2.4], [16, 7], [18, 18]], { minzoom: 11.5 }),
     road("strasse", ["tertiary", "secondary"], C.strasse, [[10, .8], [13, 3], [16, 10], [18, 24]]),
-    { id: "gleis", type: "line", source: "omt", "source-layer": "transportation", minzoom: 11,
+    // (gone from 16.8, where the sleepers and rails have taken over: the map then skips it instead of drawing it at
+    // no opacity in every frame; the radar keeps it at all zooms)
+    { id: "gleis", type: "line", source: "omt", "source-layer": "transportation", minzoom: 11, ...(radar ? {} : { maxzoom: 16.8 }),
       filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"]],
       paint: { "line-color": C.gleis, "line-width": w([[11, .6], [15, 1.6], [18, 3.2]]), "line-opacity": radar ? 1 : ["interpolate", ["linear"], ["zoom"], 16, 1, 16.8, 0] } },
     // close up, tracks look like tracks: under a train line the sleepers (a wide dashed band), then two rails (a line
@@ -1460,17 +1462,22 @@ function updateWhere() {
     hits.sort((x, y) => (RANK[x.properties.class] ?? 9) - (RANK[y.properties.class] ?? 9));
     street = hits[0]?.properties["name:de"] || hits[0]?.properties.name || "";
   }
-  $("sign").hidden = !street;
-  $("signNr").textContent = b?.nr ? b.nr + ".," : "";
-  $("signStreet").textContent = street;
+  // (written only when it changed: each write makes the browser lay the HUD out again)
+  const sign = $("sign"), nr = b?.nr ? b.nr + ".," : "";
+  if (sign.hidden !== !street) sign.hidden = !street;
+  if ($("signNr").textContent !== nr) $("signNr").textContent = nr;
+  if ($("signStreet").textContent !== street) $("signStreet").textContent = street;
 }
 let whereQueued = false;
 function queueWhere() {
-  if (whereQueued) return;
+  // not while zooming: the place under the cross barely changes then, and each look-up of the street under it costs a
+  // millisecond or more on a phone, four times a second in the middle of a pinch. Read again when the camera stops
+  if (whereQueued || map.isZooming()) return;
   whereQueued = true;
   setTimeout(() => { whereQueued = false; updateWhere(); }, map.isMoving() ? 260 : 100);
 }
 map.on("move", queueWhere);
+map.on("moveend", queueWhere);
 // "idle" fires after every frame the map draws, also those the moving Öffis ask for several times a second: work
 // that belongs to a new view runs only when the view changed since its last run
 const viewKey = () => { const c = map.getCenter(); return `${c.lng.toFixed(6)},${c.lat.toFixed(6)},${map.getZoom().toFixed(3)},${map.getBearing().toFixed(1)},${map.getPitch().toFixed(1)}`; };
@@ -3128,8 +3135,10 @@ locBtn.addEventListener("click", () => {
 
 
 /* ---------- far out: the cities as big markers (every page, since every page shows all of Austria) ---------- */
+// (all of them, also those off the map just now: see toggle)
+const cityMarks = [];
 {
-  const marks = [];
+  const marks = cityMarks;
   for (const c of WORLD ? [] : Object.values(CITIES)) {
     if (c.mode === "tiles" || c.mode === "world") continue;
     const el = document.createElement("button");
@@ -3147,7 +3156,14 @@ locBtn.addEventListener("click", () => {
     marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
   }
   // gone as soon as the first blips (stations, sights) come in, so names and blips never share the screen
-  const toggle = () => { const show = map.getZoom() < LEVELS[0]; for (const [el] of marks) el.hidden = !show; };
+  // (hidden, they leave the map: MapLibre moves every marker on the map in every frame, also a hidden one)
+  let shown = null;
+  const toggle = () => {
+    const show = map.getZoom() < LEVELS[0];
+    if (show === shown) return;
+    shown = show;
+    for (const [el, m] of marks) { el.hidden = !show; if (show) m.addTo(map); else m.remove(); }
+  };
   map.on("zoom", toggle); toggle();
 }
 
@@ -3181,7 +3197,7 @@ function showPlace(c) {
     }
     applyFilters();
   }
-  for (const el of document.querySelectorAll(".city-mark")) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
+  for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
   if (ON_MAPS) history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
