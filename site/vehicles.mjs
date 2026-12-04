@@ -179,7 +179,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     return queue(out);
   }
-  // every 30 s, while you look at the street and have touched the map in the last three minutes: the real departures
+  // how often: every 30 s while you use the map; just watching, every minute, after ten minutes every three, and after
+  // half an hour untouched no more (each reading is one request against the day's limit). A stretch's vehicles last
+  // until the reading after next is due, so a vehicle never runs out between two readings
+  const liveEvery = () => {
+    const idle = performance.now() - lastInput;
+    return idle < 180000 ? 30000 : idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
+  };
+  // every 30 s, while you look at the street: the real departures
   // at the stops in view, for every line through them, in one request (up to 120 platforms). Along a line the
   // countdowns show where its vehicles are: one due at a stop in 2 minutes that the stop behind no longer lists has
   // passed that stop and is between the two, as far along as the time left says
@@ -204,7 +211,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return best;
   }
   async function refreshLive() {
-    if (!liveFor || liveBusy || performance.now() - liveAt < 30000 || document.hidden || performance.now() - lastInput > 180000 || map.getZoom() < 15) return;
+    if (!liveFor || liveBusy || performance.now() - liveAt < liveEvery() || document.hidden || map.getZoom() < 15) return;
     liveBusy = true; liveAt = performance.now();
     try {
       const bb = map.getBounds(), pad = 0.002, v = [bb.getWest() - pad, bb.getSouth() - pad, bb.getEast() + pad, bb.getNorth() + pad];
@@ -267,7 +274,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             seen.add(k); items.push({ i, e });
           }
         }
-        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + 90000, ok: Date.now(), items, group });
+        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + Math.max(90000, liveEvery() * 2.5), ok: Date.now(), items, group });
       }
       // the same vehicle from one reading to the next keeps its key and its place on screen, found by where it is on
       // the map within 400 m, the countdowns being rough (a line's variants in one direction are one group: a vehicle may be counted on another variant next
