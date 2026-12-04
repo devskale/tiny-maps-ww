@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204072043";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072043";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072043";
-const V = "20261204072043"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204072247";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072247";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072247";
+const V = "20261204072247"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "4ee2c77e5e93";
@@ -3734,7 +3734,8 @@ map.scrollZoom.setZoomRate(1 / 140);
 const bg = { queue: [], pack: [], done: new Set(), bytes: 0, visit: 0, budget: 25 * 1024 * 1024, perVisit: 8 * 1024 * 1024, packBudget: 40 * 1024 * 1024, running: 0, tpl: null, planned: "" };
 const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
 // a phone that does not say what network it is on (iOS) may be on mobile data: no unasked tiles for offline use there
-const metered = () => saveData() || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
+// (Android says so itself: "cellular")
+const metered = () => saveData() || navigator.connection?.type === "cellular" || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
 const bgKey = "tv-bg-bytes";
@@ -3847,10 +3848,14 @@ const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
   ...(trackHouses.length ? [["match", ["id"], trackHouses, false, true]] : [])];
 onViewIdle(loadChurches);
 
-/* ---------- right after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
-map.once("idle", () => idle(() => {
+/* ---------- after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
+// (these 25 tiles weigh about 5 MB: not on mobile data, and only once the flight has landed and its own tiles are in,
+// five seconds later, so they do not share the line with what is on screen)
+const furthestRing = () => {
+  if (introMoving || !map.areTilesLoaded()) return map.once("idle", furthestRing);
+  setTimeout(() => idle(() => {
   if (WORLD) return;
-  if (!bg.tpl || saveData()) return;
+  if (!bg.tpl || metered()) return;
   const urls = [];
   // the tiles the furthest zoom-out of this page will need around the view
   const zf = Math.floor(map.getMinZoom()), c = map.getCenter(), [cx, cy] = lonLatToTile(zf, c.lng, c.lat);
@@ -3865,7 +3870,9 @@ map.once("idle", () => idle(() => {
       .then((r) => r.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id)).finally(next);
   };
   next(); next();
-}));
+  }), 5000);
+};
+map.once("idle", () => setTimeout(furthestRing, 400));
 
 if (UNDERLAY_MODE) map.once("idle", () => {
   for (const l of map.getStyle().layers) {
@@ -4011,16 +4018,23 @@ function warmCoarse() {
 }
 onViewIdle(() => { clearTimeout(warmT); if (metered()) return; warmT = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warmCoarse, { timeout: 1500 }) : warmCoarse()), 400); });
 
-/* ---------- while the loading screen shows: fetch the tiles the flight will land on, so the landing does not pop ---------- */
-// (the square around the landing spot, about 25 tiles and 2 to 3 MB, at low priority so the map's own tiles go first)
-if (intro && !saveData()) fetch(TILES).then((r) => r.json()).then((j) => {
-  const tpl = j.tiles?.[0]; if (!tpl) return;
-  for (let z = Math.max(8, Math.floor(HOME.zoom) - 4); z <= Math.min(14, Math.ceil(HOME.zoom)); z++) {
+/* ---------- once the first picture is there: fetch the tiles the flight will land on, so the landing does not pop ---------- */
+// (Not before the first picture: "low" priority only orders requests to one server, and these go to the tile server
+// while the map's code and data come from here, so on a phone's line these 45 tiles, 5.6 MB in Wien, held up the
+// map's own worker and first tiles by seconds. First the level it lands on, the middle tile before those around it,
+// 9 tiles and about 3 MB; the coarser levels around the spot once it has landed and its own tiles are in.)
+if (intro && !saveData()) map.once("idle", () => {
+  if (!bg.tpl) return;
+  const square = (z) => {
     const [cx, cy] = lonLatToTile(z, HOME.center[0], HOME.center[1]);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-      fetch(tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin", priority: "low" }).catch(() => {});
-  }
-}).catch(() => {});
+    for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]])
+      fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin", priority: "low" }).catch(() => {});
+  };
+  const land = Math.min(14, Math.ceil(HOME.zoom));
+  square(land);
+  const rest = () => { if (introMoving || !map.areTilesLoaded()) return map.once("idle", rest); for (let z = land - 1; z >= Math.max(8, Math.floor(HOME.zoom) - 4); z--) square(z); };
+  setTimeout(rest, 400);   // (the flight starts 350 ms after the first picture)
+});
 
 /* ---------- ?perf: frame times and tile waiting on the screen, so they can be read on any phone ---------- */
 if (new URLSearchParams(location.search).has("perf")) {
