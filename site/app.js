@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204044411";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204044411";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204044411";
-const V = "20261204044411"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204050716";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204050716";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204050716";
+const V = "20261204050716"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "6fc8b86a4809";
+const DV = "a0290be1ef9b";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1522,6 +1522,7 @@ function closeCard() {
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
   markStop(null);
+  if (map.getLayer("ubahn")) map.setFilter("ubahn", null);
 }
 $("cardClose").addEventListener("click", closeCard);
 // on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
@@ -2078,6 +2079,8 @@ function showVehicle(v) {
   renderSave();
   document.body.classList.add("card-open");
   vehicles?.follow(v.key);
+  // the network's own line of this U-Bahn steps aside while its train is shown: one line, the train's, not two side by side
+  if (map.getLayer("ubahn")) map.setFilter("ubahn", v.kind === "metro" ? ["!=", ["get", "ref"], v.line] : null);
   depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
