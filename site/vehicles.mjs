@@ -237,8 +237,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           // as late as the Wiener Linien say it runs, once that is known (a tapped vehicle): where it really is
           const known = lateness.get(key);
           if (!known && !byPlan()) {
-            // no real time for it (yet): not drawn, but asked for at the next reading (if it is in view)
+            // no real time for it (yet): not drawn, but asked for at the next reading (if it is in view); one asked
+            // for from a station's departures is drawn by the timetable meanwhile (its card says so)
             const el0 = t - p.starts[j];
+            if (wanted.has(key) && el0 >= 0 && el0 <= p.span) {
+              let kw = 0; while (kw < p.o.length - 2 && p.o[kw + 1] <= el0) kw++;
+              const [px, py] = shapeAt(p, alongAt(p, el0));
+              pending.push({ key, pi, k: kw, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j });
+              add({ j, k: kw, along: alongAt(p, el0), day: d, key, live: false, rt: false, t0: p.starts[j] - (t - sec), late: 0 });
+              continue;
+            }
             if (el0 < -LAYOVER || el0 > p.span) continue;
             let k0 = 0; while (k0 < p.o.length - 2 && p.o[k0 + 1] <= el0) k0++;
             // in view by the timetable now, or up to a quarter of an hour ago (a late vehicle is still back there)
@@ -312,6 +320,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // before the first reading took it away
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
   const byPlan = () => !liveFor || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
   async function refreshLive() {
     // trips in view whose lateness is still unknown are not drawn yet: they are asked for within eight seconds
@@ -874,9 +883,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const known = lateness.get(tripKey(pi, j, day)), late = known ? known.eff ?? known.sec ?? 0 : 0;
         const at = p.starts[j] + p.o[k] + late;   // when it is at the station
         if (at < sec - 20 || at > sec + 3600) continue;
-        if (!best || at < best.at) {
-          const run = sec - p.starts[j] - late, along = run <= 0 ? 0 : alongAt(p, run), [x, y] = shapeAt(p, along);
-          best = { at, x, y, key: tripKey(pi, j, day), pi };
+        // (one already on its way comes first: one still to leave its first stop is not on the map yet)
+        const run = sec - p.starts[j] - late, onWay = run >= 0;
+        if (!best || (onWay && !best.onWay) || (onWay === best.onWay && at < best.at)) {
+          const along = run <= 0 ? 0 : alongAt(p, run), [x, y] = shapeAt(p, along);
+          best = { at, x, y, key: tripKey(pi, j, day), pi, onWay };
         }
       }
     }
@@ -937,8 +948,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
-    // where a vehicle is drawn now (its middle), while it is in view
-    where(key) { const q = live.find((x) => x.key === key); return q ? [q.x, q.y] : null; },
+    // where a vehicle is drawn now (its middle); not drawn (out of view, or its real time still asked for): where
+    // the timetable has it, as late as it is known to run
+    where(key) {
+      const q = live.find((x) => x.key === key);
+      if (q) return [q.x, q.y];
+      const pi = Math.floor(key / 1e6), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
+      if (!p || j >= p.starts.length) return null;
+      const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key);
+      const run = t - p.starts[j] - (L ? L.eff ?? L.sec ?? 0 : 0);
+      if (run < 0 || run > p.span) return null;
+      const [x, y] = shapeAt(p, alongAt(p, run));
+      return [x, y];
+    },
+    // a trip asked for from a station's departures: drawn even before its real time is known (for ten minutes)
+    want(key) { wanted.add(key); setTimeout(() => wanted.delete(key), 600000); map.triggerRepaint(); },
     // a vehicle's card opened as if it was tapped (when it is drawn)
     open(key) { const q = live.find((x) => x.key === key); if (q) tap(q); return !!q; },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },

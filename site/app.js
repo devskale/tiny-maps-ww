@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204074816";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204074816";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204074816";
-const V = "20261204074816"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204075212";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204075212";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204075212";
+const V = "20261204075212"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "50ebbf7f8086";
+const DV = "f587dc7d5b41";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2380,9 +2380,11 @@ function showVehicle(v) {
 function goToVehicle(line, towards, pos) {
   const hit = vehicles?.nextAt(line, towards, pos);
   if (!hit) { flash(tr("Gerade keine Abfahrten.")); return; }
+  // drawn from now on (by the timetable until its real time comes), the map with it from the first moment
+  vehicles.want(hit.key);
   map.easeTo({ center: [hit.x, hit.y], zoom: Math.max(map.getZoom(), 16.4), duration: reduceMotion ? 0 : 900 });
-  const until = Date.now() + 10000;
-  const tryOpen = () => { if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 400); };
+  const until = Date.now() + 15000;
+  const tryOpen = () => { if (vehicles.open(hit.key)) { followVehicle(hit.key); return; } if (Date.now() < until) setTimeout(tryOpen, 300); };
   setTimeout(tryOpen, reduceMotion ? 50 : 950);
 }
 // following a vehicle: it stays in the middle of the map (zoom and direction as you set them) until the map is
