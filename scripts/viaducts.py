@@ -171,7 +171,9 @@ def ring(c):
 
 # the blocks: along each middle, slices 1.5 m long and 9 m wide. The deck on top (1.2 m), a pier every 12 m (1.6 m
 # thick) down to the ground, and between them the arch: its underside rises from the piers to its crown
-SPAN, PIER, WIDTH, DECK, SLICE = 12.0, 1.6, 9.0, 1.2, 1.5
+# (as on the Gürtel: round arches of about 8 m, piers of 1.3 m, a deck of 1.2 m with a light cornice under it,
+# green railings along both edges, two tracks of two rails on the bed)
+SPAN, PIER, WIDTH, DECK, SLICE = 8.0, 1.3, 9.0, 1.2, 0.8
 parts = []
 for h, pts in rail:
     cum = [0.0]
@@ -188,13 +190,14 @@ for h, pts in rail:
         l = math.hypot(dx, dy) or 1
         return ax + (bx - ax) * t, ay + (by - ay) * t, dx / l, dy / l
 
-    def block(s0, s1, base, top, width=WIDTH, kind=0):
+    def block(s0, s1, base, top, width=WIDTH, kind=0, off=0.0):
+        """A block along the middle from s0 to s1 m, width wide, off metres to the left of the middle."""
         x0, y0, ux0, uy0 = at(s0)
         x1, y1, ux1, uy1 = at(s1)
-        w = width / 2
-        c = [(x0 - uy0 * w / KX, y0 + ux0 * w / KY), (x1 - uy1 * w / KX, y1 + ux1 * w / KY),
-             (x1 + uy1 * w / KX, y1 - ux1 * w / KY), (x0 + uy0 * w / KX, y0 - ux0 * w / KY)]
-        parts.append([round(base, 1), round(top, 2), ring(c)] + ([kind] if kind else []))
+        a, b = off + width / 2, off - width / 2
+        c = [(x0 - uy0 * a / KX, y0 + ux0 * a / KY), (x1 - uy1 * a / KX, y1 + ux1 * a / KY),
+             (x1 - uy1 * b / KX, y1 + ux1 * b / KY), (x0 - uy0 * b / KX, y0 + ux0 * b / KY)]
+        parts.append([round(base, 2), round(top, 2), ring(c)] + ([kind] if kind else []))
 
     rise = h - DECK - 1.0          # the arch springs a metre above the ground and reaches up under the deck
     s = 0.0
@@ -210,11 +213,18 @@ for h, pts in rail:
             under = 1.0 + rise * math.sqrt(max(0.0, 1 - (2 * a - 1) ** 2))
             block(s, e, round(under, 1), h)
         s = e
-    # on top, the bed of the two tracks: grey ballast, 6.4 m wide and a little raised (kind 1)
+    # on top, the bed of the two tracks (grey ballast, 6.4 m wide, a little raised: kind 1), their four rails
+    # (kind 2), the railings along both edges (kind 3) and the light cornice under the deck (kind 4)
     s = 0.0
     while s < total - 0.1:
         e = min(total, s + 6.0)
         block(s, e, h, h + 0.3, 6.4, 1)
+        for tr in (-1.9, 1.9):
+            for rl in (-0.72, 0.72):
+                block(s, e, h + 0.3, h + 0.45, 0.14, 2, tr + rl)
+        for side in (-4.35, 4.35):
+            block(s, e, h, h + 1.0, 0.18, 3, side)
+        block(s, e, h - DECK - 0.15, h - DECK + 0.35, WIDTH + 0.5, 4)
         s = e
 
 # the trains' heights in one small file; the blocks per cell of 0.01 degrees (as the buildings, see fetch_bkm.py),

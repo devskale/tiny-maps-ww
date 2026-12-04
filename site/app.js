@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204075212";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204075212";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204075212";
-const V = "20261204075212"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204080139";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204080139";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204080139";
+const V = "20261204080139"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "f587dc7d5b41";
+const DV = "7b1b458a1396";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -293,12 +293,12 @@ function layers({ radar = false } = {}) {
     paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
   if (!radar) L.push(
-    { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
+    { id: "ubahn-bett", type: "line", source: "ubahn", filter: ["!=", ["get", "via"], 1], minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": ["case", OG, "#A9A69F", "#7D7A74"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", OG, .9, .16]], "line-width": M(3.4) } },
     // one track all along the line; in a tunnel only faint, as seen through the ground (the line's colour shows there)
-    { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
+    { id: "ubahn-schwellen", type: "line", source: "ubahn", filter: ["!=", ["get", "via"], 1], minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, .9, .12]], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
-    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-join": "round" },
+    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: ["!=", ["get", "via"], 1], layout: { "line-join": "round" },
       paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .25]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
@@ -548,17 +548,28 @@ map.once("idle", bkmUpdate);
 /* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
    from scripts/viaducts.py, per cell of 0.01 degrees, loaded close up in a tilted view in Wien. The trains run on
    top of them (see vehicles.mjs) */
-const VIADUCTS = true;
+// the viaducts (and the trains up on them) belong to the detailed view of Wien (the setting for the city's building model)
+const VIADUCTS = true, viaOn = () => bkmOn;
 const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
-let viaIndex = null;
+let viaIndex = null, viaRamps = null, viaGroundWas = null;
+// the U-Bahn's track on the ground leaves out the stretches up on a viaduct or ramp while those are shown
+function viaGround() {
+  const up = viaOn();
+  if (up === viaGroundWas || !map.getLayer("ubahn-bett")) return;
+  viaGroundWas = up;
+  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setFilter(id, up ? ["!=", ["get", "via"], 1] : null);
+}
 async function viaUpdate() {
-  const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
+  const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && viaOn() && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
+  viaGround();
   if (!map.getSource("viadukt")) {
     if (!on) return;
     map.addSource("viadukt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "viadukt", type: "fill-extrusion", source: "viadukt", minzoom: 14.5,
-      paint: { "fill-extrusion-color": ["match", ["get", "k"], 1, "#8F8B84", "#CFC6B6"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
+      // (the arches in a light ochre as the Stadtbahn's, the bed grey, the rails steel, the railings green, the
+      // cornice lighter, the ramps' embankments a little darker)
+      paint: { "fill-extrusion-color": ["match", ["get", "k"], 1, "#8F8B84", 2, "#3A4048", 3, "#3E5E4C", 4, "#F2EDE0", 5, "#CFC3A6", "#E3D7BB"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
                "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] } },
       map.getLayer("haus-3d") ? "haus-3d" : undefined);
   }
@@ -571,10 +582,11 @@ async function viaUpdate() {
   const show = () => {
     if (seq !== viaSeq) return;
     const ready = want.filter((k) => Array.isArray(viaCells.get(k)));
-    const key = ready.join(",");
+    viaRamps ??= vehicles?.ramps?.() || null;   // (the ramps once the trains' lines are there)
+    const key = ready.join(",") + (viaRamps ? "|ramps" : "");
     if (key === viaShown) return;
     viaShown = key;
-    map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)) });
+    map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)).concat(viaRamps || []) });
   };
   const decode = (pack) => (pack.p || []).map(([base, top, ring, kind]) => { const f = bkmDecode({ p: [[top, base, ring]] })[0]; f.properties.k = kind || 0; return f; });
   Promise.all(want.map((k) => loadCell(viaCells, k, `/data/wien/viaducts/${k}.json?v=${DV}`, decode))).then(show);
@@ -2081,6 +2093,7 @@ async function maybeVehicles() {
     },
     onTap: showVehicle,
     fps: localStorage.getItem("tv-fps") || "30",
+    lifted: () => viaOn(),
   });
   ubahnFromTracks(T);
 }
@@ -2136,7 +2149,8 @@ function scanTrackHouses() {
     paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.3 } }, "haus-3d");
 }
-onViewIdle(scanTrackHouses);
+// (not used: drawn see-through, a station's hall over the track looked broken; the U-Bahn under it shows as an outline)
+// onViewIdle(scanTrackHouses);
 // the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
 const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;
 const along3 = (g, fn) => {
@@ -2188,9 +2202,9 @@ async function ubahnFromTracks(T) {
     // whole; another only where it runs on a track of its own (a branch, a siding): drawn twice on one track, its
     // sleepers would lie over each other out of step
     pick.forEach((p, n) => {
-      for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, false]]) {
+      for (const [g, og, high] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, false, false]]) {
         const runs = n < main ? [g] : ownStretches(g);
-        for (const r of runs) features.push({ type: "Feature", properties: { ref, colour: colourOf(ref), og: og ? 1 : 0 }, geometry: { type: "LineString", coordinates: r } });
+        for (const r of runs) features.push({ type: "Feature", properties: { ref, colour: colourOf(ref), og: og ? 1 : 0, via: high ? 1 : 0 }, geometry: { type: "LineString", coordinates: r } });
       }
       if (n === main - 1 || (main === 1 && n === 0)) for (const f of features) if (f.properties.ref === ref) markTrack(f.geometry.coordinates);
     });
@@ -2235,7 +2249,7 @@ async function ubahnFromTracks(T) {
   for (const f of features) if (f.properties.og) along3(f.geometry.coordinates, (x, y) => {
     const k = Math.floor(x / UTC) + ":" + Math.floor(y / UTC); (ubTrackPts.get(k) || ubTrackPts.set(k, []).get(k)).push([x, y]);
   });
-  scanTrackHouses();
+
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
 }
 // what the Wiener Linien say about the tapped vehicle: asked at the stop ahead, the departure of its line nearest to its
@@ -3712,7 +3726,7 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setBauten").checked = bkmOn;
-  $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); });
+  $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); viaUpdate(); map.triggerRepaint(); });
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));

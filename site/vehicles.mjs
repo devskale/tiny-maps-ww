@@ -19,7 +19,7 @@ const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, fps = "30" }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, fps = "30", lifted = () => true }) {
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
@@ -151,7 +151,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return null;
   };
   const liftAt = (p, d) => {
-    if (!p.lift) return 0;
+    if (!p.lift || !lifted()) return 0;   // (up on the viaducts only in the detailed view, see the settings)
     const f = Math.max(0, Math.min(p.lift.length - 1, d / 10)), i = Math.floor(f), j = Math.min(i + 1, p.lift.length - 1);
     return p.lift[i] + (p.lift[j] - p.lift[i]) * (f - i);
   };
@@ -937,14 +937,41 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   return {
     hit,
     // a pattern's course cut where it goes into a tunnel and comes out: [[points, above ground], ...]
+    // (a third value: up on a viaduct or a ramp, where the track is drawn up there, not on the ground)
     pieces(i) {
       const p = P[i], out = [];
       p.g.forEach((pt, k) => {
-        const up = !underAt(p, p.cum[k]), last = out[out.length - 1];
-        if (last && last[1] === up) last[0].push(pt);
-        else { if (last) last[0].push(pt); out.push([last ? [last[0][last[0].length - 2], pt] : [pt], up]); }
+        const up = !underAt(p, p.cum[k]), high = up && liftAt(p, p.cum[k]) > 0.5, last = out[out.length - 1];
+        if (last && last[1] === up && last[2] === high) last[0].push(pt);
+        else { if (last) last[0].push(pt); out.push([last ? [last[0][last[0].length - 2], pt] : [pt], up, high]); }
       });
       return out.filter(([g]) => g.length > 1);
+    },
+    // the ramps up to the viaducts, from the trains' own height along their lines: where a line climbs from the
+    // ground to a viaduct (or comes down), an embankment under it with its track bed on top, in steps of 5 m
+    // (once for all lines; the same stretch of another course is left out)
+    ramps() {
+      const out = [], seen = new Set();
+      const ring = (x0, y0, x1, y1, w) => {
+        const dx = (x1 - x0) * kx, dy = (y1 - y0) * ky, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * (w / 2), ny = (dx / l) * (w / 2);
+        return [[x0 + nx / kx, y0 + ny / ky], [x1 + nx / kx, y1 + ny / ky], [x1 - nx / kx, y1 - ny / ky], [x0 - nx / kx, y0 - ny / ky], [x0 + nx / kx, y0 + ny / ky]];
+      };
+      for (const p of P) {
+        if (!p.lift) continue;
+        const total = p.cum[p.cum.length - 1];
+        for (let a = 0; a < total - 1; a += 5) {
+          const b = Math.min(total, a + 5), h = liftAt(p, (a + b) / 2);
+          if (h < 0.3 || underAt(p, a) || underAt(p, b)) continue;
+          const [x0, y0] = shapeAt(p, a), [x1, y1] = shapeAt(p, b);
+          if (viaductAt((x0 + x1) / 2, (y0 + y1) / 2)) continue;   // on the viaduct itself: its own blocks
+          const key = Math.round(((x0 + x1) / 2) * kx / 4) + ":" + Math.round(((y0 + y1) / 2) * ky / 4);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ type: "Feature", properties: { h: Math.max(0.1, h - 0.3), b: 0, k: 5 }, geometry: { type: "Polygon", coordinates: [ring(x0, y0, x1, y1, 8)] } });
+          out.push({ type: "Feature", properties: { h, b: Math.max(0, h - 0.3), k: 1 }, geometry: { type: "Polygon", coordinates: [ring(x0, y0, x1, y1, 6.4)] } });
+        }
+      }
+      return out;
     },
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
