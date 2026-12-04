@@ -4,8 +4,9 @@ What the apps do, as the code has it (docs/apps.md):
 
 - No account, no analytics, no ads, no crash reporting of their own, no cookies, no advertising or device identifier.
 - Nothing goes to a server of the owner. maps.nenaj.at and world.nenaj.at are never asked for data.
-- The phone asks open services directly over https, each with its IP address and the app's user agent
-  (nenaj-maps-app/1.0): OpenFreeMap (map tiles; which part of the map), Wiener Linien (departures, live times, trips:
+- The phone asks open services directly over https, each with its IP address; the app's own requests carry its user
+  agent (nenaj-maps-app/1.0), the map tiles the WebView's (OS version, on Android the device model):
+  OpenFreeMap (map tiles; which part of the map), Wiener Linien (departures, live times, trips:
   station numbers, coordinates of start and goal), FOSSGIS routing.openstreetmap.de and valhalla1.openstreetmap.de
   (routes: coordinates of start, goal and the route), Photon and Nominatim (search text from three letters; the
   coordinates of a point outside Austria for its address), nextbike and Stadt Wien (whole lists, nothing of the person).

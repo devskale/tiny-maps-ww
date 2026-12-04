@@ -7,6 +7,11 @@ import SwiftUI
 struct TinyMapsApp: App {
     @State private var page = PageState()
 
+    init() {
+        // a ride along kept from before iOS ended the app goes on (iOS may start the app in the background for it)
+        RideController.shared.restore()
+    }
+
     var body: some Scene {
         WindowGroup {
             MapView(page: page)

@@ -24,7 +24,19 @@ def walk_off(t_from, at, metres=200, every=5):
         out.append({"t": t * 1000, "fix": [round(LAT0 + at * STEP, 6), round(LON + (k * every * 1.5) / 74000, 6), 10]})
     return out
 
+def wait_and_board(at, until, every=5):
+    """Waits at stop `at` (the ride turned on there) until `until` seconds, then rides on to the next stop in 40 s."""
+    out = [{"t": t * 1000, "fix": [round(LAT0 + at * STEP, 6), LON, 12]} for t in range(0, until, every)]
+    for t in range(until, until + 40, every):
+        out.append({"t": t * 1000, "fix": [round(LAT0 + (at + (t - until) / 40) * STEP, 6), LON, 12]})
+    return out
+
 scenarios = [
+    {"name": "turned on at Gumpendorfer Straße while the vehicle is still before Margaretengürtel: the times until it comes near, then on board to Westbahnhof",
+     "next": 1, "exit": 3, "every": False,
+     "steps": wait_and_board(2, 140) + [{"t": t * 1000, "fix": [round(LAT0 + 3 * STEP, 6), LON, 12]} for t in range(180, 200, 5)]
+     + walk_off(200, 3),
+     "announced": [3], "done": "exit"},
     {"name": "every stop with a position, off at Westbahnhof and walking away", "next": 1, "exit": 3, "every": True,
      "steps": ride(0, 3 * 60 + 15) + walk_off(3 * 60 + 20, 3),
      "announced": [1, 2, 3], "done": "exit"},

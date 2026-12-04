@@ -54,14 +54,21 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     private var queue: [(url: URL?, text: String, lang: String, strong: Bool)] = []
     private var speaking = false
 
-    private let clipDir = FileManager.default.temporaryDirectory.appendingPathComponent("ride", isDirectory: true)
+    // the ride and its clips are kept on the device while it lasts, so a ride goes on when iOS ended the app and wakes
+    // it again at a stop (a region, with "Always")
+    private static let store = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("ride", isDirectory: true)
+    private let clipDir = RideController.store.appendingPathComponent("clips", isDirectory: true)
+    private let saved = RideController.store.appendingPathComponent("ride.json")
+    private var startData: [String: Any] = [:]
 
     override init() {
         super.init()
         location.delegate = self
         location.activityType = .otherNavigation
         location.desiredAccuracy = kCLLocationAccuracyBest
-        location.distanceFilter = 10
+        // every position, also standing still: a tram waiting at a stop must not look like no position at all
+        location.distanceFilter = kCLDistanceFilterNone
         speech.delegate = self
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
@@ -97,6 +104,7 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
                 r.engine.exit = (m["exit"] as? NSNumber)?.intValue
                 r.engine.every = m["every"] as? Bool ?? true
                 watchRegions()
+                save()
             }
         case "ride.stop":
             end(nil)
@@ -109,8 +117,24 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
 
     private func start(_ o: [String: Any], now: Double) {
         end(nil)
+        try? FileManager.default.removeItem(at: clipDir)
+        try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
+        guard begin(o, now: now) else { return }
+        // after a ride that ended at its stop, once and in front: "Always" lets iOS wake the app at the stop
+        if UserDefaults.standard.bool(forKey: "wantAlways"), !UserDefaults.standard.bool(forKey: "askedAlways"),
+           location.authorizationStatus == .authorizedWhenInUse {
+            UserDefaults.standard.set(true, forKey: "askedAlways")
+            location.requestAlwaysAuthorization()
+        }
+        save()
+    }
+
+    /// The ride from the page's trip, ticking (also a kept ride, rebuilt after iOS ended the app)
+    @discardableResult
+    private func begin(_ o: [String: Any], now: Double, tickNow: Bool = true) -> Bool {
         let list = o["stops"] as? [[String: Any]] ?? []
-        guard !list.isEmpty else { return }
+        guard !list.isEmpty else { return false }
+        startData = o
         let stops = list.map {
             RideEngine.Stop(name: $0["name"] as? String ?? "", lat: ($0["lat"] as? NSNumber)?.doubleValue ?? 0,
                             lon: ($0["lon"] as? NSNumber)?.doubleValue ?? 0, eta: ($0["eta"] as? NSNumber)?.doubleValue)
@@ -120,13 +144,44 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
                                 every: o["every"] as? Bool ?? true, now: now)
         ride = Ride(key: (o["key"] as? NSNumber)?.doubleValue ?? 0, line: o["line"] as? String ?? "",
                     labels: Labels(o["labels"] as? [String: Any] ?? [:]), rbl: rbl, engine: engine)
-        try? FileManager.default.removeItem(at: clipDir)
-        try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
         startLocation()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        if tickNow { tick() }
+        return true
+    }
+
+    /// Keeps the ride as it is now (the trip, where it is, what was said, the stop to get off at, the clips)
+    private func save() {
+        guard let r = ride else { return }
+        let e = r.engine
+        let state: [String: Any] = [
+            "ride": startData, "next": e.next, "announced": Array(e.announced), "exit": e.exit ?? NSNull(), "every": e.every,
+            "texts": Dictionary(uniqueKeysWithValues: r.texts.map { ("\($0.key)", $0.value) }),
+            "clips": Dictionary(uniqueKeysWithValues: r.clips.map { ("\($0.key)", $0.value.lastPathComponent) }),
+            "saved": Date().timeIntervalSince1970,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: state) { try? data.write(to: saved, options: .atomic) }
+    }
+
+    /// A ride kept from before iOS ended the app goes on (at most three hours old)
+    func restore() {
+        guard ride == nil, let data = try? Data(contentsOf: saved),
+              let s = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let o = s["ride"] as? [String: Any],
+              Date().timeIntervalSince1970 - ((s["saved"] as? NSNumber)?.doubleValue ?? 0) < 3 * 3600 else { return }
+        guard begin(o, now: Date().timeIntervalSince1970 * 1000, tickNow: false), let r = ride else { return }
+        r.engine.restore(next: (s["next"] as? NSNumber)?.intValue ?? r.engine.next,
+                         announced: Set((s["announced"] as? [NSNumber] ?? []).map(\.intValue)))
+        r.engine.exit = (s["exit"] as? NSNumber)?.intValue
+        r.engine.every = s["every"] as? Bool ?? true
+        for (k, v) in s["texts"] as? [String: String] ?? [:] { if let i = Int(k) { r.texts[i] = v } }
+        for (k, v) in s["clips"] as? [String: String] ?? [:] {
+            let url = clipDir.appendingPathComponent(v)
+            if let i = Int(k), FileManager.default.fileExists(atPath: url.path) { r.clips[i] = url }
+        }
+        watchRegions()
         tick()
     }
 
@@ -139,6 +194,7 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
             if let old = r.clips[i] { try? FileManager.default.removeItem(at: old) }
             r.clips[i] = url
         }
+        save()
     }
 
     private func tick() {
@@ -152,15 +208,30 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
             guard ride === r else { return }
             switch e {
             case .announce(let i, let exit, _):
-                let text = r.texts[i] ?? r.labels.next.replacingOccurrences(of: "{stop}", with: r.engine.stops[i].name) + "."
-                say(url: r.clips[i], text: text, lang: r.labels.lang, strong: exit)
+                sayWhenReady(key: r.key, i, exit: exit, since: Date())
                 toPage?(["kind": "ride.said", "i": i, "key": r.key])
+                save()
             case .next:
                 watchRegions()
+                save()
             case .done(let reason, _):
                 end(reason)
             }
         }
+    }
+
+    /// The first announcement of a ride comes at once, before the page can have rendered its clip: it waits up to 8 s
+    /// for it while the page is in front, then the phone's speech says it
+    private func sayWhenReady(key: Double, _ i: Int, exit: Bool, since: Date) {
+        guard let r = ride, r.key == key else { return }
+        if r.clips[i] == nil, !pageAsleep, Date().timeIntervalSince(since) < 8 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                MainActor.assumeIsolated { self?.sayWhenReady(key: key, i, exit: exit, since: since) }
+            }
+            return
+        }
+        let text = r.texts[i] ?? r.labels.next.replacingOccurrences(of: "{stop}", with: r.engine.stops[i].name) + "."
+        say(url: r.clips[i], text: text, lang: r.labels.lang, strong: exit)
     }
 
     /// Ends the ride: by the page (reason nil) or the engine ("exit", "terminus", "timeout")
@@ -174,12 +245,9 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         for region in location.monitoredRegions where region.identifier.hasPrefix("ride-") { location.stopMonitoring(for: region) }
         if reason == nil { queue.removeAll(); player?.stop(); speech.stopSpeaking(at: .immediate); quiet() }
         if let reason { toPage?(["kind": "ride.ended", "key": r.key, "reason": reason]) }
-        // after the first ride with announcements in the background, once: "Always" lets iOS wake the app at the stop
-        if reason == "exit" || reason == "terminus", location.authorizationStatus == .authorizedWhenInUse,
-           !UserDefaults.standard.bool(forKey: "askedAlways") {
-            UserDefaults.standard.set(true, forKey: "askedAlways")
-            location.requestAlwaysAuthorization()
-        }
+        try? FileManager.default.removeItem(at: saved)
+        // a ride that ended at its stop: the next ride, started in front, asks once for "Always" (see start)
+        if reason == "exit" || reason == "terminus" { UserDefaults.standard.set(true, forKey: "wantAlways") }
     }
 
     /* ---------- the position ---------- */

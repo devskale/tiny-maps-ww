@@ -16,6 +16,14 @@
     <!-- the stop to get off at vibrates -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- the phone's speech engine, for an announcement whose clip is not ready (Android 11 and newer show an app only
+         the services it names here) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

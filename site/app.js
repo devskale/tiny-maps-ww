@@ -2962,7 +2962,8 @@ async function rideText(v, i) {
   const m = await metroLinesAt(), next = v.stops[i], last = i >= v.stops.length - 1, exit = appRide.exit === i;
   const change = [...(m.get(next.name) || [])].filter((l) => l !== v.line).sort();
   const list = (arr, and) => (arr.length < 2 ? arr[0] : arr.slice(0, -1).join(", ") + ` ${and} ` + arr[arr.length - 1]);
-  if (LANG === "en") return `Next stop: ${next.name}.${exit ? " Please get off here." : last ? " This is the last stop." : ""}${change.length ? ` Change for the ${list(change, "and")}.` : ""}`;
+  // (German in German, English in every other language: the phone's speech says it there, see labels.lang)
+  if (LANG !== "de") return `Next stop: ${next.name}.${exit ? " Please get off here." : last ? " This is the last stop." : ""}${change.length ? ` Change for the ${list(change, "and")}.` : ""}`;
   return `Nächste Haltestelle: ${next.name}.${exit ? " Hier aussteigen." : last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`;
 }
 // when the vehicle is at each stop, as milliseconds since 1970 (its real time where the map knows it)
@@ -2997,7 +2998,7 @@ async function appRideStart(v) {
     // the app's own words: the notification on Android, the spoken text when a clip is not ready
     labels: { title: tr(by, { line: v.line, to: v.towards }), next: tr("Nächste Haltestelle: {stop}"), exit: tr("Du steigst aus: {stop}, {time}"),
       end: tr("Fahrt beenden"), exitOnly: tr("Nur Ausstieg ansagen"), everyStop: tr("Jede Haltestelle ansagen"), channel: tr("Mitfahren"),
-      done: tr("Du bist in {stop} ausgestiegen."), terminus: tr("Endstation {stop}"), lang: LANG === "de" ? "de-AT" : LANG },
+      done: tr("Du bist in {stop} ausgestiegen."), terminus: tr("Endstation {stop}"), lang: LANG === "de" ? "de-AT" : "en-GB" },
   } });
   if (shownVehicle?.key === v.key) { $("cardRide").textContent = tr("Fahrt beenden"); showVehicleAgain(); }
   rideClips();
@@ -3048,14 +3049,16 @@ async function rideClips() {
   const gen = appRide.gen, v = appRide.v;
   if (!v) return;
   const st = vehicles?.state(v.key) || { k: v.k }, from = Math.min(v.stops.length - 1, (st.k ?? 0) + 1);
-  const order = [...new Set([appRide.exit, ...v.stops.map((_, i) => i).filter((i) => i >= from && i < from + 12)].filter((i) => i != null))];
+  // (the next stop first: the app says it at once and waits a few seconds for its clip; then the stop to get off at)
+  const order = [...new Set([from, appRide.exit, ...v.stops.map((_, i) => i).filter((i) => i > from && i < from + 12)].filter((i) => i != null))];
   for (const i of order) {
     if (gen !== appRide.gen) return;
     const text = await rideText(v, i);
     if (appRide.sent.get(i) === text) continue;
     appRide.sent.set(i, text);
     let wav = "";
-    if (HAS_VOICE && voice.on) {
+    // (also with spoken directions off in the settings: these announcements are what riding along in the app is for)
+    if (HAS_VOICE) {
       try {
         await loadVoice();
         const { audio, rate } = await voice.engine.synthesize(text, 0);

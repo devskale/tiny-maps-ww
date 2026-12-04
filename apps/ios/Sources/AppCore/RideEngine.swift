@@ -47,7 +47,7 @@ public final class RideEngine {
     private var arrivedExitAt = 0.0
     private var lastProgress: Double
 
-    static let freshMs = 30_000.0, accurateM = 150.0, atM = 60.0, leftM = 100.0, pastM = 150.0
+    static let freshMs = 30_000.0, accurateM = 150.0, atM = 60.0, leftM = 100.0, pastM = 150.0, stretchM = 200.0
     static let leftAfterMs = 20_000.0, exitStayMs = 180_000.0, idleMs = 90 * 60_000.0
 
     public init(stops: [Stop], next: Int, exit: Int?, every: Bool, now: Double) {
@@ -88,7 +88,10 @@ public final class RideEngine {
         if done { return [] }
         var out: [Event] = []
         let fresh = fix.map { now - $0.time <= Self.freshMs && $0.accuracy <= Self.accurateM } ?? false
-        if fresh, let fix {
+        // the position decides only on the stretch the vehicle is on now (from the stop it left to the next one): someone
+        // waiting further ahead is not on it, and the times say when it left each stop until it comes near
+        let onIt = fresh && fix.map(onStretch) == true
+        if onIt, let fix {
             for j in next...min(next + 3, last) where Self.dist(fix, stops[j]) < Self.atM {
                 while next < j && !done { advance(now, &out) }
                 atStop = j
@@ -105,17 +108,37 @@ public final class RideEngine {
             while !done && next < last, let eta = stops[next].eta, now > eta + Self.leftAfterMs { advance(now, &out) }
         }
         if done { return out }
-        if exit == next && (fresh ? atStop == next : (stops[next].eta.map { now > $0 } ?? false)) {
+        if exit == next && (onIt ? atStop == next : (stops[next].eta.map { now > $0 } ?? false)) {
             if arrivedExitAt == 0 { arrivedExitAt = now }
             if now - arrivedExitAt > Self.exitStayMs { return out + [finish("exit", next)] }
         }
-        if next == last && (fresh ? atStop == last : (stops[last].eta.map { now > $0 + Self.leftAfterMs * 3 } ?? false)) {
+        if next == last && (onIt ? atStop == last : (stops[last].eta.map { now > $0 + Self.leftAfterMs * 3 } ?? false)) {
             announce(&out)
             return out + [finish("terminus", last)]
         }
         announce(&out)
         if now - lastProgress > Self.idleMs { out.append(finish("timeout", next)) }
         return out
+    }
+
+    /// Within 200 m of the line from the stop the vehicle left last to the next one, or of the next stop itself
+    private func onStretch(_ fix: Fix) -> Bool {
+        let b = stops[next]
+        if Self.dist(fix, b) < Self.stretchM { return true }
+        if next == 0 { return false }
+        let a = stops[next - 1]
+        let kx = 111_320.0 * cos(a.lat * .pi / 180), ky = 110_540.0
+        let bx = (b.lon - a.lon) * kx, by = (b.lat - a.lat) * ky
+        let px = (fix.lon - a.lon) * kx, py = (fix.lat - a.lat) * ky
+        let l2 = bx * bx + by * by
+        let t = l2 == 0 ? 0 : min(1, max(0, (px * bx + py * by) / l2))
+        return ((px - t * bx) * (px - t * bx) + (py - t * by) * (py - t * by)).squareRoot() < Self.stretchM
+    }
+
+    /// A ride kept from before the app was ended (iOS): where it was and what was said
+    public func restore(next: Int, announced: Set<Int>) {
+        self.next = min(max(next, 0), stops.count - 1)
+        self.announced = announced
     }
 
     private func announce(_ out: inout [Event]) {

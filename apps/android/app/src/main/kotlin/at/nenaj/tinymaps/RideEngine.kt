@@ -84,7 +84,11 @@ class RideEngine(
         if (done) return emptyList()
         val out = mutableListOf<Event>()
         val fresh = fix != null && now - fix.time <= FRESH_MS && fix.accuracy <= ACCURATE_M
-        if (fresh && fix != null) {
+        // the position says where the vehicle is only when the person is on the stretch it is on now (from the stop it
+        // left to the next one): someone who turned the ride on at a stop further ahead and waits there for the
+        // vehicle is not on it, and the times say when it left each stop until it comes near
+        val onIt = fresh && fix != null && onStretch(fix)
+        if (onIt && fix != null) {
             // where the person is: a stop among the next four within 60 m
             for (j in next..minOf(next + 3, last)) {
                 if (dist(fix, stops[j]) < AT_M) {
@@ -110,18 +114,36 @@ class RideEngine(
         }
         if (done) return out
         // at the stop to get off at for three minutes: off the vehicle by then
-        if (exit == next && (if (fresh) atStop == next else (stops[next].eta?.let { now > it } ?: false))) {
+        if (exit == next && (if (onIt) atStop == next else (stops[next].eta?.let { now > it } ?: false))) {
             if (arrivedExitAt == 0L) arrivedExitAt = now
             if (now - arrivedExitAt > EXIT_STAY_MS) return out + finish("exit", next)
         }
         // at the last stop
-        if (next == last && (if (fresh) atStop == last else (stops[last].eta?.let { now > it + LEFT_AFTER_MS * 3 } ?: false))) {
+        if (next == last && (if (onIt) atStop == last else (stops[last].eta?.let { now > it + LEFT_AFTER_MS * 3 } ?: false))) {
             announce(out)
             return out + finish("terminus", last)
         }
         announce(out)
         if (now - lastProgress > IDLE_MS) out += finish("timeout", next)
         return out
+    }
+
+    // within 200 m of the line from the stop the vehicle left last to the next one, or of the next stop itself
+    private fun onStretch(fix: Fix): Boolean {
+        val b = stops[next]
+        if (dist(fix, b) < STRETCH_M) return true
+        if (next == 0) return false
+        val a = stops[next - 1]
+        // metres east and north of a, flat over the few hundred metres between two stops
+        val kx = 111_320.0 * kotlin.math.cos(a.lat * PI / 180)
+        val ky = 110_540.0
+        val bx = (b.lon - a.lon) * kx
+        val by = (b.lat - a.lat) * ky
+        val px = (fix.lon - a.lon) * kx
+        val py = (fix.lat - a.lat) * ky
+        val l2 = bx * bx + by * by
+        val t = if (l2 == 0.0) 0.0 else ((px * bx + py * by) / l2).coerceIn(0.0, 1.0)
+        return sqrt((px - t * bx) * (px - t * bx) + (py - t * by) * (py - t * by)) < STRETCH_M
     }
 
     private fun announce(out: MutableList<Event>) {
@@ -150,6 +172,7 @@ class RideEngine(
         const val AT_M = 60.0
         const val LEFT_M = 100.0
         const val PAST_M = 150.0
+        const val STRETCH_M = 200.0
         const val LEFT_AFTER_MS = 20_000L
         const val EXIT_STAY_MS = 180_000L
         const val IDLE_MS = 90 * 60_000L

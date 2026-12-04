@@ -40,6 +40,9 @@ dependencies {
     testImplementation("org.json:json:20250517")
 }
 
+// the ride engine's test reads the rides both apps share: a change to them runs it again
+tasks.withType<Test>().configureEach { inputs.file(file("../../ride-fixtures.json")) }
+
 // Without the bundle the app would open to an empty page: the build stops and says how to make it
 tasks.matching { it.name == "preBuild" }.configureEach {
     val appJson = file("bundle/www/phone/app.json")

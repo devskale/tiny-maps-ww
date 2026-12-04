@@ -142,9 +142,7 @@ object RideHub {
             if (ride !== r) return
             when (e) {
                 is RideEngine.Event.Announce -> {
-                    val stop = r.engine.stops[e.i].name
-                    val text = r.texts[e.i] ?: (r.labels.next.replace("{stop}", stop) + ".")
-                    announcer?.say(r.clips[e.i], text, r.labels.lang, e.exit)
+                    sayWhenReady(r, e, System.currentTimeMillis())
                     send(JSONObject().put("kind", "ride.said").put("i", e.i).put("key", r.key))
                     onChange?.invoke()
                 }
@@ -158,6 +156,19 @@ object RideHub {
                 }
             }
         }
+    }
+
+    // The first announcement of a ride comes at once, before the page can have rendered its clip: it waits up to 8 s
+    // for the clip (the page renders the next stop right after the stop to get off at), then the phone's speech says it
+    private fun sayWhenReady(r: Ride, e: RideEngine.Event.Announce, since: Long) {
+        if (ride !== r) return
+        val clip = r.clips[e.i]
+        if (clip == null && System.currentTimeMillis() - since < 8000 && pageVisible) {
+            main.postDelayed({ sayWhenReady(r, e, since) }, 400)
+            return
+        }
+        val text = r.texts[e.i] ?: (r.labels.next.replace("{stop}", r.engine.stops[e.i].name) + ".")
+        announcer?.say(clip, text, r.labels.lang, e.exit)
     }
 
     /** Ends the ride: by the page (reason null), the engine ("exit", "terminus", "timeout") or the notification ("stopped") */
