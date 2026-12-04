@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204194007";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204194007";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204194007";
-const V = "20261204194007"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204194859";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204194859";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204194859";
+const V = "20261204194859"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "c2def5430768";
@@ -2833,6 +2833,13 @@ function announceStop(v, k) {
 function startRide(v) {
   if (riding || !vehicles?.ride) return;
   stopFollow();
+  // the announcements need sound: opened inside the tap on Mitfahren (iOS plays nothing that a tap did not open, and
+  // only as playback also with the ringer switch on silent), the voice loaded at once instead of at the first stop.
+  // Started from a shared link there was no tap yet: the first touch anywhere opens it
+  if (voice.on) {
+    unlockAudio(); loadVoice();
+    if (voice.ctx?.state !== "running") addEventListener("pointerdown", () => { if (riding && voice.on) unlockAudio(); }, { once: true, capture: true });
+  }
   const key = v.key;
   const sign = document.createElement("div");
   sign.className = "ride-sign"; sign.setAttribute("role", "status");
