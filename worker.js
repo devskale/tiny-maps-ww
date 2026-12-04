@@ -448,7 +448,8 @@ async function nominatim(q, box, world, lang) {
 // register's own files and never asks here). Photon's reverse search first, Nominatim's when Photon does not answer,
 // with the same spacing, fair use and one-day cache as the search. The answer is the house nearest the point within
 // 40 m, or one whose outline the point lies in: { street, nr, postcode, place, cc, pos }; else only the street with
-// its place; else {}. A house number farther away would name the wrong house, so it is never given.
+// its place; else {}. A house number farther away would name the wrong house, so it is never given. Names come in the
+// place's own language, as on its street signs and letters (München, not Munich), whatever the page's language.
 const REVERSE_REACH = 40;
 async function reverse(url, ctx) {
   const lon = Number(url.searchParams.get("lon")), lat = Number(url.searchParams.get("lat"));
@@ -457,17 +458,16 @@ async function reverse(url, ctx) {
   const world = url.hostname.startsWith("world.");
   const near = lon > 5.5 && lon < 21.2 && lat > 41.5 && lat < 53.5;
   if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 85 || (!world && !near)) return new Response("bad coordinates", { status: 400 });
-  const lang = url.searchParams.get("lang") === "en" ? "en" : "de";
   // the point asked about and the cache key are the same, to a metre: a cached answer is never one for another spot
   const x = +lon.toFixed(5), y = +lat.toFixed(5);
-  const key = new Request(`https://cache.local/reverse1/${lang}/${x},${y}`);
+  const key = new Request(`https://cache.local/reverse1/${x},${y}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   let out = null;
-  try { out = await photonReverse(x, y, lang); } catch (e) { if (!(e instanceof Busy)) throw e; }
+  try { out = await photonReverse(x, y); } catch (e) { if (!(e instanceof Busy)) throw e; }
   if (!out) {
     try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
-    out = await nominatimReverse(x, y, lang);
+    out = await nominatimReverse(x, y);
   }
   if (!out) return new Response("{}", { status: 502, headers: { "Content-Type": "application/json" } });
   const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
@@ -490,9 +490,9 @@ function pickReverse(lon, lat, list) {
   const street = list.find((c) => c.street);
   return street ? { ...pick(street), nr: "" } : {};
 }
-async function photonReverse(lon, lat, lang) {
+async function photonReverse(lon, lat) {
   await slot(PHOTON_SLOT, 250);
-  const up = await fetch("https://photon.komoot.io/reverse?" + new URLSearchParams({ lon, lat, lang, limit: "10", radius: "0.1" }),
+  const up = await fetch("https://photon.komoot.io/reverse?" + new URLSearchParams({ lon, lat, limit: "10", radius: "0.1" }),
     { headers: UA, signal: AbortSignal.timeout(4000) }).catch(() => null);
   if (!up?.ok) return null;
   return pickReverse(lon, lat, ((await up.json()).features || []).map((f) => {
@@ -502,8 +502,8 @@ async function photonReverse(lon, lat, lang) {
       pos: f.geometry?.coordinates, box: Array.isArray(e) && e.length === 4 ? [e[0], e[3], e[2], e[1]] : null };
   }));
 }
-async function nominatimReverse(lon, lat, lang) {
-  const up = await fetch("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ lon, lat, format: "jsonv2", zoom: "18", addressdetails: "1", "accept-language": lang }),
+async function nominatimReverse(lon, lat) {
+  const up = await fetch("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ lon, lat, format: "jsonv2", zoom: "18", addressdetails: "1" }),
     { headers: UA, signal: AbortSignal.timeout(9000) }).catch(() => null);
   if (!up?.ok) return null;
   const r = await up.json().catch(() => null);
