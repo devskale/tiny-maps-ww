@@ -417,7 +417,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
   // told apart so the shader can paint windows, doors, the windscreen and the roof
   function drawModels(matrix, which) {
-    const solid = { verts: [], ids: [] }, ghost = { verts: [], ids: [] };
+    const solid = { verts: [], ids: [] }, ghost = { verts: [], ids: [] }, xray = { verts: [], ids: [] };
     for (const q of live) {
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       for (let k = 0; k < B.parts; k++) {
@@ -447,10 +447,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
         const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;
         const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
+        // a U-Bahn on the street also goes into the x-ray (drawn in the top layer where a building hides it)
+        const seeThrough = !under && which === "ghost" && p.kind === "metro";
         const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
           const s0 = verts.length / 16;
           pts.forEach((pt3, i) => verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...body, ...extra, shade));
           ids.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3);
+          if (seeThrough) {
+            const x0 = xray.verts.length / 16;
+            pts.forEach((pt3, i) => xray.verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...p.c, B.len, B.w, 0, shade));
+            xray.ids.push(x0, x0 + 1, x0 + 2, x0, x0 + 2, x0 + 3);
+          }
         };
         const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
         const hw = B.w / 2;
@@ -507,6 +514,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // in a tunnel: faint, through everything
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       pass(ghost, true);
+      // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where something stands in front
+      // of it, as in a tunnel; where it is seen, nothing more
+      if (xray.ids.length) {
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.GREATER); gl.depthMask(false);
+        pass(xray, true);
+        gl.depthFunc(gl.LEQUAL); gl.disable(gl.DEPTH_TEST);
+      }
     } else {
       // on the street: solid, tested against the depth the buildings left, so a house in front hides them
       gl.depthMask(true);
