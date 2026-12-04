@@ -83,6 +83,10 @@ Object.defineProperty(globalThis.caches, "default", { value: cacheDefault });
 const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughOnException() {} };
 
 // two addresses, as online: the Worker tells Austria and the world apart by the first part of the host name
+// How often the map asks for live readings of the Öffis, in seconds (worker.js paced()): online the pace is slow
+// because every visitor shares one daily limit; here you are the only one, so by default every 30 s for the trips
+// already known and 10 s for vehicles new in view. LIVE_EVERY and LIVE_FRESH change it (the launcher sets them)
+const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH: Deno.env.get("LIVE_FRESH") || "10" };
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
@@ -92,7 +96,7 @@ function serve(port, sub) {
     const url = new URL(request.url);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     let res;
-    try { res = await worker.fetch(new Request(url, { method: request.method, headers: request.headers }), { ASSETS }, ctx); } catch (err) {
+    try { res = await worker.fetch(new Request(url, { method: request.method, headers: request.headers }), ENV, ctx); } catch (err) {
       console.error(err);
       return new Response("Fehler / error", { status: 500 });
     }

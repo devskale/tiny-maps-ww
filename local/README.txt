@@ -23,6 +23,11 @@ What still needs the internet / Was weiterhin Internet braucht
   (Photon, Nominatim) come from these open services, as on maps.nenaj.at. Everything else runs here.
   Kartenkacheln, Abfahrten, Routen und Adresssuche kommen wie online von diesen offenen Diensten.
 
+How often the Öffis update / Wie oft sich die Öffis aktualisieren
+  Live times are read every 30 s for the vehicles already on the map and after 10 s for new ones.
+  Echtzeit alle 30 s für Fahrzeuge auf der Karte, nach 10 s für neue. Ändern / change:
+  LIVE_EVERY=60 LIVE_FRESH=20 ./tiny-maps      (Windows PowerShell: $env:LIVE_EVERY=60; .\tiny-maps.exe)
+
 Another port / Ein anderer Port
   PORT=9000 ./tiny-maps            (Windows PowerShell: $env:PORT=9000; .\tiny-maps.exe)
   NO_BROWSER=1 opens no browser / öffnet keinen Browser.
