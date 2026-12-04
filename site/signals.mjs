@@ -13,6 +13,70 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
   });
   let gl = null, prog = null, buf = null, idx = null, tex = null;
   const W = image.width / ratio, H = image.height / ratio;   // the picture is drawn at (ratio) times its size in CSS pixels
+  // The lights to draw are worked out again only when the view changed, and while the map moves at most every 100 ms
+  // (then with a margin of a quarter view around it, so lights coming in at an edge are there already). In between
+  // a frame only sets the matrix and draws: the lights' places are kept relative to a fixed point (o), the view's
+  // middle when they were worked out, and their size on screen comes as a number per frame. Before, every frame
+  // walked the grid, sorted, projected and uploaded all of it again, for both layers (lights and speed cameras)
+  let cw = 0, ch = 0;   // (the canvas in CSS pixels, read once and on every resize: reading it in a frame makes the browser lay out)
+  const measure = () => { const cv = map.getCanvas(); cw = cv.clientWidth; ch = cv.clientHeight; };
+  let ox = 0, oy = 0, count = 0, builtAt = -1e9, bz = NaN, bb = NaN, bp = NaN, bcx = NaN, bcy = NaN, bw = 0, bh = 0, stale = true;
+  let verts = new Float32Array(256 * 24), ids = new Uint16Array(256 * 6);
+  const taken = new Map(), m64 = new Float64Array(16), m32 = new Float32Array(16);
+  const mx = (lng) => (180 + lng) / 360, my = (lat) => (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
+  map.on("resize", () => { measure(); stale = true; });
+  // once more as it is now when the camera stops, always: the last rebuild while moving had a margin and may be up to
+  // 100 ms old, and the last moving frame may have been within the tolerance above (not held back by the 100 ms either,
+  // should the next ease start in the same frame)
+  map.on("moveend", () => { stale = true; builtAt = -1e9; if (map.getLayer(id)) map.triggerRepaint(); });
+  function rebuild(M, z, w, h, moving) {
+    const c = map.getCenter();
+    ox = mx(c.lng); oy = my(c.lat);
+    // the matrix with the fixed point folded in, in double precision (no shiver while the map moves)
+    for (let i = 0; i < 16; i++) m64[i] = M[i];
+    for (let i = 0; i < 4; i++) m64[12 + i] = M[i] * ox + M[4 + i] * oy + M[12 + i];
+    const m = m64, b = map.getBounds();
+    const padX = moving ? (b.getEast() - b.getWest()) / 4 : 0, padY = moving ? (b.getNorth() - b.getSouth()) / 4 : 0;
+    const marginX = moving ? cw / 4 : 0, marginY = moving ? ch / 4 : 0;
+    const near = [];
+    for (let gx = Math.floor((b.getWest() - padX) / cell); gx <= Math.floor((b.getEast() + padX) / cell); gx++)
+      for (let gy = Math.floor((b.getSouth() - padY) / cell); gy <= Math.floor((b.getNorth() + padY) / cell); gy++) {
+        const l = grid.get(gx + ":" + gy); if (l) for (const p of l) near.push(p);
+      }
+    near.sort((a, b2) => a[0] - b2[0]);
+    taken.clear();
+    let n = 0;
+    for (const [, px, py] of near) {
+      const x = px - ox, y = py - oy;
+      const cx = m[0] * x + m[4] * y + m[12], cy = m[1] * x + m[5] * y + m[13], cwv = m[3] * x + m[7] * y + m[15];
+      if (cwv <= 0) continue;
+      const sx = (cx / cwv * 0.5 + 0.5) * cw, sy = (0.5 - cy / cwv * 0.5) * ch;
+      if (sx < -w - marginX || sx > cw + w + marginX || sy < -marginY || sy > ch + h + marginY) continue;
+      // the box it takes on screen, one pixel apart from the others (looked up in a grid of 32 px cells)
+      const bx0 = sx - w / 2 - 1, bx1 = sx + w / 2 + 1, by0 = sy - h - 1, by1 = sy + 1;
+      const gx0 = Math.floor(bx0 / 32), gx1 = Math.floor(bx1 / 32), gy0 = Math.floor(by0 / 32), gy1 = Math.floor(by1 / 32);
+      let hit = false;
+      for (let gx = gx0; gx <= gx1 && !hit; gx++) for (let gy = gy0; gy <= gy1 && !hit; gy++)
+        for (const t of taken.get(gx * 65536 + gy) || []) if (bx0 < t[2] && bx1 > t[0] && by0 < t[3] && by1 > t[1]) { hit = true; break; }
+      if (hit) continue;
+      const box = [bx0, by0, bx1, by1];
+      for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) { const k = gx * 65536 + gy; (taken.get(k) || taken.set(k, []).get(k)).push(box); }
+      if ((n + 1) * 24 > verts.length) { const v = new Float32Array(verts.length * 2); v.set(verts); verts = v; const ix = new Uint16Array(ids.length * 2); ix.set(ids); ids = ix; }
+      // four corners: its place, its corner around the foot (in parts of its size, see u_wh) and the picture's corner
+      let i = n * 24;
+      for (const [u, v] of [[0, 1], [1, 1], [1, 0], [0, 0]]) { verts[i] = x; verts[i + 1] = y; verts[i + 2] = u - 0.5; verts[i + 3] = 1 - v; verts[i + 4] = u; verts[i + 5] = v; i += 6; }
+      const a = n * 4, j = n * 6;
+      ids[j] = a; ids[j + 1] = a + 1; ids[j + 2] = a + 2; ids[j + 3] = a; ids[j + 4] = a + 2; ids[j + 5] = a + 3;
+      n++;
+      if (n >= 600) break;
+    }
+    count = n;
+    if (count) {
+      gl.bindVertexArray?.(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, verts.subarray(0, count * 24), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ids.subarray(0, count * 6), gl.DYNAMIC_DRAW);
+    }
+  }
   const layer = {
     id, type: "custom", renderingMode: "3d",
     onAdd(_, g) {
@@ -35,63 +99,55 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
     render(g, o) {
       const z = map.getZoom();
       if (z < from) return;
-      const b = map.getBounds(), near = [];
-      for (let gx = Math.floor(b.getWest() / cell); gx <= Math.floor(b.getEast() / cell); gx++)
-        for (let gy = Math.floor(b.getSouth() / cell); gy <= Math.floor(b.getNorth() / cell); gy++) {
-          const l = grid.get(gx + ":" + gy); if (l) for (const p of l) near.push(p);
-        }
-      if (!near.length) return;
-      near.sort((a, b) => a[0] - b[0]);
-      // the matrix with the middle of the view folded in, in double precision (no shiver while the map moves)
+      if (!cw) measure();
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
-      const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0), m = new Float64Array(M);
-      for (let i = 0; i < 4; i++) m[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
-      const cw = map.getCanvas().clientWidth, ch = map.getCanvas().clientHeight;
       const size = sizeOf ? sizeOf(z) : z < 17 ? 0.8 + (z - 15.3) / 1.7 * 0.35 : Math.min(1.5, 1.15 + (z - 17) / 2 * 0.35);
-      const w = W * size, h = H * size, taken = [], verts = [], ids = [];
-      for (const [, mx, my] of near) {
-        const x = mx - c.x, y = my - c.y;
-        const cx = m[0] * x + m[4] * y + m[12], cy = m[1] * x + m[5] * y + m[13], cwv = m[3] * x + m[7] * y + m[15];
-        if (cwv <= 0) continue;
-        const sx = (cx / cwv * 0.5 + 0.5) * cw, sy = (0.5 - cy / cwv * 0.5) * ch;
-        if (sx < -w || sx > cw + w || sy < 0 || sy > ch + h) continue;
-        // the box it takes on screen, one pixel apart from the others
-        const bx0 = sx - w / 2 - 1, bx1 = sx + w / 2 + 1, by0 = sy - h - 1, by1 = sy + 1;
-        if (taken.some((t) => bx0 < t[2] && bx1 > t[0] && by0 < t[3] && by1 > t[1])) continue;
-        taken.push([bx0, by0, bx1, by1]);
-        const n = verts.length / 6;
-        for (const [u, v] of [[0, 1], [1, 1], [1, 0], [0, 0]]) verts.push(x, y, (u - 0.5) * w, (1 - v) * h, u, v);
-        ids.push(n, n + 1, n + 2, n, n + 2, n + 3);
-        if (taken.length >= 300) break;
+      const w = W * size, h = H * size;
+      // worked out again when the view changed (moved by half a pixel, zoomed, turned, tilted), while moving at most
+      // every 100 ms
+      const c = map.getCenter(), cx = mx(c.lng), cy = my(c.lat), ws = 512 * 2 ** z, now = performance.now();
+      const changed = stale || Math.abs(z - bz) > 0.001 || Math.hypot((cx - bcx) * ws, (cy - bcy) * ws) > 0.5
+        || Math.abs(map.getBearing() - bb) > 0.01 || Math.abs(map.getPitch() - bp) > 0.01 || Math.abs(w - bw) > 0.5 || Math.abs(h - bh) > 0.5;
+      if (changed) {
+        const moving = map.isMoving();
+        if (!moving || now - builtAt >= 100) {
+          rebuild(M, z, w, h, moving);
+          builtAt = now; bz = z; bcx = cx; bcy = cy; bb = map.getBearing(); bp = map.getPitch(); bw = w; bh = h; stale = false;
+        } else stale = true;
       }
-      if (!ids.length) return;
+      if (!count) return;
+      for (let i = 0; i < 16; i++) m64[i] = M[i];
+      for (let i = 0; i < 4; i++) m64[12 + i] = M[i] * ox + M[4 + i] * oy + M[12 + i];
+      m32.set(m64);
       gl.bindVertexArray?.(null);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
       gl.useProgram(prog.p);
-      gl.uniformMatrix4fv(prog.u.u_matrix, false, new Float32Array(m));
+      gl.uniformMatrix4fv(prog.u.u_matrix, false, m32);
       gl.uniform2f(prog.u.u_px, 2 / cw, 2 / ch);
+      gl.uniform2f(prog.u.u_wh, w, h);
       gl.uniform1f(prog.u.u_alpha, Math.min(1, (z - from) / 0.5));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u.u_tex, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ids), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
       const a = (name, size, off) => { const l = prog.a[name]; if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 24, off * 4); } };
       a("a_pos", 2, 0); a("a_off", 2, 2); a("a_uv", 2, 4);
       // tested against the houses' depth, writing none itself (the clear corners of one picture hide nothing)
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.drawElements(gl.TRIANGLES, ids.length, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
     },
   };
   map.addLayer(layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+  // (below its zoom the map skips the layer altogether)
+  map.setLayerZoomRange(id, from, 24);
   return layer;
 }
 
 const VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec2 u_px; in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv;
+uniform mat4 u_matrix; uniform vec2 u_px; uniform vec2 u_wh; in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv;
 void main() {
   vec4 p = u_matrix * vec4(a_pos, 0.0, 1.0);
-  // upright on screen from its foot, the foot's depth for the whole picture
-  p.xy += a_off * u_px * p.w;
+  // upright on screen from its foot, the foot's depth for the whole picture (u_wh: its size in CSS pixels)
+  p.xy += a_off * u_wh * u_px * p.w;
   gl_Position = p; v_uv = a_uv;
 }`;
 const FS = `#version 300 es

@@ -217,7 +217,8 @@
   "Adresse kopieren": "复制地址",
   "Kopiert": "已复制",
   "Adressen in Österreich": "奥地利的地址",
-  "Zurück zum Fahrzeug": "回到车辆"
+  "Zurück zum Fahrzeug": "回到车辆",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "地图无法启动。请重新加载页面，或在最新的浏览器中打开。"
  },
  "cats": {
   "sehenswert": "景点",

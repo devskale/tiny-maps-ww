@@ -217,7 +217,8 @@
   "Adresse kopieren": "Kopioi osoite",
   "Kopiert": "Kopioitu",
   "Adressen in Österreich": "Osoitteet Itävallassa",
-  "Zurück zum Fahrzeug": "Takaisin ajoneuvoon"
+  "Zurück zum Fahrzeug": "Takaisin ajoneuvoon",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Karttaa ei voitu käynnistää. Lataa sivu uudelleen tai avaa se ajantasaisella selaimella."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

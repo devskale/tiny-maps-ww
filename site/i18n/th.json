@@ -217,7 +217,8 @@
   "Adresse kopieren": "คัดลอกที่อยู่",
   "Kopiert": "คัดลอกแล้ว",
   "Adressen in Österreich": "ที่อยู่ในออสเตรีย",
-  "Zurück zum Fahrzeug": "กลับไปที่ยานพาหนะ"
+  "Zurück zum Fahrzeug": "กลับไปที่ยานพาหนะ",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "ไม่สามารถเริ่มแผนที่ได้ โหลดหน้านี้ใหม่หรือเปิดในเบราว์เซอร์รุ่นล่าสุด"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

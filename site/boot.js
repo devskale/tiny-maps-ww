@@ -64,6 +64,17 @@ function start(e) {
     // a press on a HUD button before the map existed: do it now
     if (button && e.type === "pointerdown") button.addEventListener("pointerup", () => setTimeout(() => button.click(), 0), { once: true });
     else if (button && e.type !== "focusin") setTimeout(() => button.click(), 0);
+  }).catch(() => {
+    // the map could not start (a browser without WebGL 2 or too old for the map's code, no network): the loading
+    // screen goes and a note says so, instead of a spinner for ever. The map's own note (no WebGL) stays if it is up
+    document.documentElement.dataset.map = "failed";
+    document.getElementById("poster")?.remove();
+    const n = document.getElementById("notice");
+    if (!n || !n.hidden) return;
+    const de = "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.";
+    n.textContent = EN ? "The map could not start. Reload the page or open it in an up-to-date browser." : de;
+    n.hidden = false;
+    if (EN) import(`/i18n.js?v=${V}`).then((m) => { n.textContent = m.t(de); }).catch(() => {});
   });
 }
 // a returning visitor has everything on the device (the service worker answers): no reason to wait

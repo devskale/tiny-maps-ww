@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give every deploy its own file addresses: app.js?v=, app.css?v=, icons.js?v= and the data files."""
+"""Give every deploy its own file addresses: app.js?v=, app.css?v=, boot.js?v=, old.js?v=, icons.js?v= and the data files."""
 import hashlib, os, re, time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 stamp = time.strftime("%Y%m%d%H%M%S")
@@ -12,7 +12,7 @@ for top in ("data", "underlay", "sfx", "tts"):
             path = os.path.join(d, f)
             h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
 data_stamp = h.hexdigest()[:12]
-for name, pats in (("index.html", [r'((?:app|boot)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
+for name, pats in (("index.html", [r'((?:app|boot|old)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
                    ("app.js", [r'((?:icons|i18n)\.js\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
     path = os.path.join(ROOT, name)
     s = open(path).read()
