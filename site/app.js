@@ -3591,14 +3591,41 @@ $("navEnd").addEventListener("click", stopNav);
 
 /* ---------- start and goal from the map: a button, and right click or a long press ---------- */
 $("startPick").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
-let ctxAt = null;
+// the menu names the address there first (see addressAt below): a click on it copies it, and a start or goal set from
+// the menu takes it as its name
+let ctxAt = null, ctxSeq = 0, ctxFound = null, ctxLookup = null;
 function openCtx(point, lngLat) {
   ctxAt = [lngLat.lng, lngLat.lat];
-  const m = $("ctx");
-  m.style.left = Math.min(Math.max(point.x, 90), innerWidth - 90) + "px";
-  m.style.top = Math.min(point.y, innerHeight - 120) + "px";
+  const m = $("ctx"), seq = ++ctxSeq, withAddress = map.getZoom() >= ADDR_ZOOM;
+  ctxFound = null;
+  ctxLookup = withAddress ? addressAt(point, lngLat).catch(() => null) : null;
+  m.classList.toggle("with-addr", withAddress);
+  $("ctxAddr").hidden = !withAddress;
+  showCtxAddress(undefined);
+  ctxLookup?.then((a) => { if (seq !== ctxSeq) return; ctxFound = a; showCtxAddress(a); });
   m.hidden = false;
+  // the whole menu on screen: clear of the side edges, and higher up where there is no room below the point
+  const half = m.offsetWidth / 2 + 8;
+  m.style.left = Math.min(Math.max(point.x, half), innerWidth - half) + "px";
+  m.style.top = Math.max(8, Math.min(point.y, innerHeight - m.offsetHeight - 24)) + "px";
 }
+// the address row: undefined while it is looked up, null when there is none, else { line1, line2, name }
+function showCtxAddress(a) {
+  const b = $("ctxAddr");
+  delete b.dataset.done;
+  b.disabled = !a;
+  $("ctxLine1").textContent = a ? a.line1 : a === null ? tr("Keine Adresse hier") : tr("Adresse wird gesucht");
+  $("ctxLine2").textContent = a?.line2 || "";
+  b.title = a ? a.name : "";
+  b.setAttribute("aria-label", a ? `${tr("Adresse kopieren")}: ${a.name}` : $("ctxLine1").textContent);
+}
+$("ctxAddr").addEventListener("click", async () => {
+  const a = ctxFound, b = $("ctxAddr");
+  if (!a) return;
+  try { await navigator.clipboard.writeText(a.name); } catch { return; }
+  b.dataset.done = "true";
+  setTimeout(() => { if (ctxFound === a) delete b.dataset.done; }, 1600);
+});
 const closeCtx = () => { $("ctx").hidden = true; };
 map.on("contextmenu", (e) => { e.preventDefault(); openCtx(e.point, e.lngLat); });
 // long press on touch screens
@@ -3614,8 +3641,205 @@ map.on("touchend", () => clearTimeout(pressT));
 map.on("movestart", closeCtx);
 map.on("click", () => { if (!$("ctx").hidden) setTimeout(closeCtx, 0); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeCtx(); });
-$("ctxStart").addEventListener("click", () => { closeCtx(); setStart(ctxAt, "Punkt auf der Karte"); });
-$("ctxGoal").addEventListener("click", () => { closeCtx(); setWaypoint(ctxAt, null); });
+// a start or goal from the menu is named by its address; one still on its way renames the point when it comes, if
+// that point is still the start or the goal
+$("ctxStart").addEventListener("click", () => {
+  closeCtx();
+  const at = ctxAt, found = ctxFound;
+  setStart(at, found?.name || tr("Punkt auf der Karte"));
+  if (!found) ctxLookup?.then((a) => { if (a && startPick?.pos === at) { startPick.name = a.name; setStartField(a.name); } });
+});
+$("ctxGoal").addEventListener("click", () => {
+  closeCtx();
+  const at = ctxAt, found = ctxFound;
+  setWaypoint(at, found?.name || null);
+  if (!found) ctxLookup?.then((a) => {
+    if (!a || waypoint?.pos !== at) return;
+    waypoint.name = a.name;
+    linkParam("zn", a.name);
+    wpEl.querySelector(".wp-name").textContent = a.name;
+    setGoalField(a.name);
+  });
+});
+
+/* ---------- the address at a point, for the menu above. In Austria from the address register's own files
+   (scripts/addresses.py): static files, so a lookup never reaches the Worker and its daily limit of requests.
+   Elsewhere one question to the Worker (/api/reverse), and only from street level. A house number is named for the
+   house clicked or the nearest address within 40 m; farther away only the street from the map's own data, or
+   nothing, rather than another house's number ---------- */
+const ADDR_ZOOM = 14;          // farther out a click is too coarse for a house number: the menu names none
+const ADDR_ZOOM_ASK = 15;      // outside Austria each lookup costs a request to the Worker: from closer in only
+const ADDR_REACH = 40;         // metres from the spot to the nearest address
+const ADDR_WALL = 15;          // metres from a clicked house's walls to its own address point
+let adrIndex = null;
+const adrCells = new Map();    // cell -> promise of its points
+function adrLoadIndex() {
+  // (a missing index is remembered for this visit: on Cloudflare a file that is not there costs a Worker request)
+  return adrIndex ??= fetch(`/data/at/a/index.json?v=${DV}`).then((r) => (r.ok ? r.json() : null))
+    .then((j) => j && { split: new Set(j.split), cells: new Set(j.cells) }).catch(() => null);
+}
+// the file that holds a point, as scripts/addresses.py cuts them: 0.1 degrees, quartered where many houses stand.
+// Only cells listed in the index are asked for
+function adrCell(idx, [lon, lat]) {
+  const C = 100000, x = lon * 1e6, y = lat * 1e6;
+  let x0 = Math.floor(x / C) * C, y0 = Math.floor(y / C) * C, size = C, key = `${x0 / C}_${y0 / C}`, first = true;
+  while (idx.split.has(key)) {
+    size /= 2;
+    const qx = x >= x0 + size ? 1 : 0, qy = y >= y0 + size ? 1 : 0;
+    x0 += qx * size; y0 += qy * size;
+    key += (first ? "_" : "") + (qx + 2 * qy);
+    first = false;
+  }
+  return idx.cells.has(key) ? key : null;
+}
+function adrLoad(key) {
+  if (!adrCells.has(key)) {
+    adrCells.set(key, fetch(`/data/at/a/${key}.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d) return null;
+      // flat lists for a quick search: each point's position, street, place and number
+      const n = d.a.reduce((sum, g) => sum + g[2].length, 0);
+      const x = new Float64Array(n), y = new Float64Array(n), s = new Uint32Array(n), p = new Uint32Array(n), nr = new Array(n);
+      let i = 0;
+      for (const [si, pi, nrs, c] of d.a) {
+        let px = 0, py = 0;
+        for (let j = 0; j < nrs.length; j++, i++) {
+          px = j ? px + c[2 * j] : c[0]; py = j ? py + c[2 * j + 1] : c[1];
+          x[i] = px / 1e6; y[i] = py / 1e6; s[i] = si; p[i] = pi; nr[i] = nrs[j];
+        }
+      }
+      return { streets: d.s, places: d.p, x, y, s, p, nr, n };
+    }).catch(() => { adrCells.delete(key); return null; }));
+    // a few dozen cells at most stay in memory
+    if (adrCells.size > 24) adrCells.delete(adrCells.keys().next().value);
+  }
+  return adrCells.get(key);
+}
+// a house's footprint as its outer rings; the middle of a ring
+const outerRings = (g) => (g?.type === "Polygon" ? [g.coordinates[0]] : g?.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : []);
+function ringMiddle(r) {
+  const n = r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.length - 1 : r.length;
+  let x = 0, y = 0;
+  for (let i = 0; i < n; i++) { x += r[i][0]; y += r[i][1]; }
+  return [x / n, y / n];
+}
+// the house under the pointer, as its footprint. In a tilted view the pointer's spot on the ground lies behind the
+// house it points at; the house itself comes from what is drawn there. A church model or a part of Wien's building
+// model is one piece of a house: the map tiles' footprint around it stands for the whole house, whose address may be
+// at its other end
+function houseAt(point) {
+  const layers = ["haus-wien", "kirchen", "haus-3d", "haus"].filter((id) => map.getLayer(id));
+  const f = layers.length ? map.queryRenderedFeatures(point, { layers })[0] : null;
+  let rings = outerRings(f?.geometry);
+  if (!rings.length) return null;
+  if (f.layer.id === "kirchen" || f.layer.id === "haus-wien") {
+    const mid = ringMiddle(rings[0]);
+    // (the churches' own footprints in the tiles are few; the hidden ones of the building model, all of them)
+    const filter = f.layer.id === "kirchen" && churches.hide.length ? ["match", ["id"], churches.hide, true, false] : undefined;
+    const whole = map.querySourceFeatures("omt", { sourceLayer: "building", filter }).find((t) => outerRings(t.geometry).some((r) => inRing(mid, r)));
+    if (whole) rings = outerRings(whole.geometry);
+  }
+  return rings;
+}
+// distance in metres from a point to the nearest wall of a footprint (both in metres), 0 inside it
+function wallDistance(x, y, rings) {
+  let d = Infinity;
+  for (const r of rings) {
+    if (inRing([x, y], r)) return 0;
+    for (let i = 1; i < r.length; i++) {
+      const [ax, ay] = r[i - 1], [bx, by] = r[i], dx = bx - ax, dy = by - ay;
+      const t = dx || dy ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))) : 0;
+      d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+  }
+  return d;
+}
+// the address for a click. On a house: an address point inside it (the one nearest the pointer on screen, for a
+// house with several doors), else the one nearest its walls within 15 m, else the nearest within 40 m of its middle.
+// Not on a house: the nearest within 40 m of the spot. Returns [cell, index] or null
+function pickAddress(packs, point, here, rings) {
+  const ref = rings ? ringMiddle(rings[0]) : here;
+  const kx = 111320 * Math.cos(ref[1] * Math.PI / 180), ky = 110540;
+  const rs = rings ? rings.map((r) => r.map(([lon, lat]) => [(lon - ref[0]) * kx, (lat - ref[1]) * ky])) : [];
+  // only points in a box around the house or the spot are looked at closely
+  let w = -ADDR_REACH, e = ADDR_REACH, s = -ADDR_REACH, n = ADDR_REACH;
+  for (const r of rs) for (const [x, y] of r) { w = Math.min(w, x - ADDR_WALL); e = Math.max(e, x + ADDR_WALL); s = Math.min(s, y - ADDR_WALL); n = Math.max(n, y + ADDR_WALL); }
+  let best = null, bestRank = 3, bestD = Infinity;
+  for (const pk of packs) {
+    if (!pk) continue;
+    for (let i = 0; i < pk.n; i++) {
+      const x = (pk.x[i] - ref[0]) * kx, y = (pk.y[i] - ref[1]) * ky;
+      if (x < w || x > e || y < s || y > n) continue;
+      let rank = 2, d = Math.hypot(x, y);
+      if (rs.length) {
+        const wall = wallDistance(x, y, rs);
+        if (wall === 0) { const q = map.project([pk.x[i], pk.y[i]]); rank = 0; d = Math.hypot(q.x - point.x, q.y - point.y); }
+        else if (wall <= ADDR_WALL) { rank = 1; d = wall; }
+      }
+      if (rank === 2 && d > ADDR_REACH) continue;
+      if (rank < bestRank || (rank === bestRank && d < bestD)) { best = [pk, i]; bestRank = rank; bestD = d; }
+    }
+  }
+  return best;
+}
+// the street under a point on screen, from the map's own data (the tiles' street names): the nearest line within reach
+function streetAt(point) {
+  if (!map.getLayer("names") || map.getZoom() < 13) return "";
+  const r = 24, segment = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  let best = "", bestD = Infinity;
+  for (const f of map.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers: ["names"] })) {
+    const name = f.properties.name, g = f.geometry;
+    if (!name) continue;
+    for (const line of g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []) {
+      let prev = null;
+      for (const c of line) {
+        const q = map.project(c);
+        if (prev) { const d = segment(point, prev, q); if (d < bestD) { bestD = d; best = name; } }
+        prev = q;
+      }
+    }
+  }
+  return best;
+}
+// "Stephansplatz 1" and "1010 Wien"; where the number comes first ("10 Downing Street") and the postcode last
+const NUMBER_FIRST = new Set(["US", "CA", "GB", "IE", "FR", "AU", "NZ"]), POSTCODE_LAST = new Set(["US", "CA", "GB", "IE"]);
+function addressText(street, nr, place, cc = "AT") {
+  const line1 = nr === "" || nr == null ? street : NUMBER_FIRST.has(cc) ? `${nr} ${street}` : `${street} ${nr}`;
+  return { line1, line2: place, name: [line1, place].filter(Boolean).join(", ") };
+}
+async function addressAt(point, lngLat) {
+  const here = [lngLat.lng, lngLat.lat], rings = houseAt(point);
+  // a house clicked counts with its middle, not with the ground behind it in a tilted view
+  const at = rings ? ringMiddle(rings[0]) : here, onScreen = rings ? map.project(at) : point;
+  const idx = await adrLoadIndex();
+  const austria = AT_RING ? inRing(at, AT_RING) : !!(idx && adrCell(idx, at));
+  if (austria) {
+    // never the Worker here: without the files (an instance built without scripts/addresses.py) only the street
+    const keys = idx ? new Set([at, ...(rings ? rings.flat() : [])].map((p) => adrCell(idx, p)).filter(Boolean)) : new Set();
+    const packs = await Promise.all([...keys].map(adrLoad));
+    const hit = pickAddress(packs, point, here, rings);
+    if (hit) { const [pk, i] = hit; return addressText(pk.streets[pk.s[i]], pk.nr[i], pk.places[pk.p[i]]); }
+    const street = streetAt(onScreen);
+    if (!street) return null;
+    // the street with the place of the register's nearest address on it (a few hundred metres at most)
+    let place = "", pd = 300;
+    for (const pk of packs) for (let i = 0; pk && i < pk.n; i++) {
+      if (pk.streets[pk.s[i]] !== street) continue;
+      const d = Math.hypot((pk.x[i] - at[0]) * 74000, (pk.y[i] - at[1]) * 111000);
+      if (d < pd) { pd = d; place = pk.places[pk.p[i]]; }
+    }
+    return addressText(street, "", place);
+  }
+  const street = streetAt(onScreen);
+  if (map.getZoom() < ADDR_ZOOM_ASK) return street ? addressText(street, "", "") : null;
+  const r = await api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}`, 3600000).catch(() => null);
+  const a = r?.ok ? await r.json().catch(() => ({})) : {};
+  const cc = (a.cc || "").toUpperCase(), place = POSTCODE_LAST.has(cc) ? [a.place, a.postcode].filter(Boolean).join(" ") : [a.postcode, a.place].filter(Boolean).join(" ");
+  if (a.nr && a.street) return addressText(a.street, a.nr, place, cc);
+  return street || a.street ? addressText(street || a.street, "", place, cc) : null;
+}
 
 /* ---------- spoken directions, with a speech model running in the page ----------
    German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m

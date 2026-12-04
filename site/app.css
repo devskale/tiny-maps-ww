@@ -316,6 +316,20 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .ctx button { padding: 11px 14px; border: 0; background: none; color: var(--fg); text-align: left; font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
 .ctx button:hover { background: rgb(255 255 255 / .1); }
 .ctx button + button { border-top: 1px solid var(--hud-line); }
+/* the address at the top: a fixed width and two lines kept free from the start, so nothing moves when it arrives */
+.ctx.with-addr { width: min(280px, calc(100vw - 24px)); }
+.ctx .ctx-addr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; font: inherit; letter-spacing: normal; text-transform: none; cursor: copy; }
+.ctx .ctx-addr:disabled { cursor: default; }
+.ctx .ctx-addr:disabled:hover { background: none; }
+.ctx-lines { display: grid; min-width: 0; }
+.ctx-line { min-height: 21px; font: 700 17px/21px var(--font-ui); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-line.ctx-place { min-height: 18px; font: 600 15px/18px var(--font-ui); color: var(--dim); }
+.ctx-addr:disabled .ctx-line { color: var(--dim); font-weight: 600; }
+.ctx-copy { width: 18px; height: 18px; color: var(--dim); }
+.ctx-addr:hover .ctx-copy { color: var(--fg); }
+.ctx-addr:disabled .ctx-copy { visibility: hidden; }
+.ctx-done { position: absolute; right: 8px; top: 50%; translate: 0 -50%; padding: 5px 8px; background: var(--route); color: #fff; font: 700 14px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; visibility: hidden; }
+.ctx-addr[data-done="true"] .ctx-done { visibility: visible; }
 .start-mark { cursor: grab; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #fff, 0 2px 6px rgb(10 18 30 / .5); }
 .trip-dist { flex: none; font: 600 17px/1.1 var(--font-ui); letter-spacing: .04em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trip svg { width: 16px; height: 16px; }

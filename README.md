@@ -124,9 +124,15 @@ deno run -A local/serve.mjs               # or this: the same Worker on http://l
 
 ```sh
 python3 -I scripts/fetch_city.py bregenz 75073   # one city: slug and OpenStreetMap boundary relation
+python3 -I scripts/addresses.py                  # every address in Austria, from the BEV's address register
 sh scripts/deploy.sh                             # build all data, stamp versions, write pages, upload
 sh scripts/deploy.sh none                        # code and pages only
 ```
+
+`addresses.py` fetches the register (about 120 MB, a new extract every April and October) into a scratch directory
+and writes `site/data/at/a/`, about 45 MB in some 1,150 files. Like Vienna's building model it is not in this
+repository: run it once where you deploy from. A right-click or long press reads these files, so an address in Austria
+costs no Worker request; outside Austria the Worker asks Photon.
 
 `deploy.sh` needs the pictograms of [`lucide-static`](https://www.npmjs.com/package/lucide-static) unpacked
 (`LUCIDE=<dir>`) and reads `CLOUDFLARE_ACCOUNT_ID` from a `.env` file. Deploy through it rather than with `wrangler
@@ -178,7 +184,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Vienna's districts and its building model (Baukörpermodell): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
-- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search: Photon (komoot), Nominatim as a reserve.
+- Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
+  (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
 - MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),
