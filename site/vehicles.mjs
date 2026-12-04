@@ -978,7 +978,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
     hit,

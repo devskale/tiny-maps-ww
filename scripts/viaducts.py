@@ -287,7 +287,9 @@ for ti, pts in enumerate(tracks):
     mids = []
     for x, y, h, st in pts:
         b = beside(ti, x, y)
-        mids.append(((x + b[1]) / 2, (y + b[2]) / 2, h, st) if b else (x, y, h, st))
+        # (a concrete viaduct's track with no other beside it, at an island platform or a siding: a deck of its own,
+        # one track wide: its style + 10)
+        mids.append(((x + b[1]) / 2, (y + b[2]) / 2, h, st) if b else (x, y, h, st + 10 if st >= MODERN else st))
     keys = [(round(m[0] * KX / 4), round(m[1] * KY / 4)) for m in mids]
     near = [m[2] <= 0.03 or any((kx + dx, ky + dy) in built for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for m, (kx, ky) in zip(mids, keys)]
     run = []
@@ -351,6 +353,9 @@ for pts in rail:
         l = math.hypot(dx, dy) or 1
         return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, dx / l, dy / l, a[2] + (b[2] - a[2]) * t, a[3]
 
+    def wide(st):
+        return 5.0 if st >= 10 else WIDTH
+
     def block(s0, s1, base, top, width=WIDTH, kind=0, off=0.0):
         """A block along the middle from s0 to s1 m, width wide, off metres to the left of the middle."""
         x0, y0, ux0, uy0 = at(s0)[:4]
@@ -367,6 +372,8 @@ for pts in rail:
         # (a level solid body or girder in longer pieces, a sloping one in pieces of a metre)
         if st0 != ARCH or h0 < 3.4:
             far = min(total, s + (2.4 if st0 == GIRDER else 12.0 if st0 >= MODERN else 6.0))
+            if st0 >= MODERN and at((s + far) / 2)[5] != st0:
+                far = s + 1.0
             e = far if abs(at(far)[4] - h0) < 0.02 and at(far)[5] == st0 else min(total, s + 1.0)
         mid = (s + e) / 2
         h, st = at(mid)[4:]
@@ -375,10 +382,10 @@ for pts in rail:
             continue
         if st >= MODERN:
             # concrete: a plain deck (its piers below), a solid wall under a low deck, a ramp and a raised station
-            if st == WALL or h < 3.4:
-                block(s, e, 0, h, WIDTH, 7)
+            if st % 10 == WALL or h < 3.4:
+                block(s, e, 0, h, wide(st), 7)
             else:
-                block(s, e, h - DEPTH[st], h, WIDTH, 7)
+                block(s, e, h - DEPTH[st % 10], h, wide(st), 7)
         elif st == GIRDER and h > 5:
             if mid % 40 < 2.4:
                 block(s, e, 0, h, 7.0, 6)
@@ -397,18 +404,19 @@ for pts in rail:
     s = 6.0
     while s < total - 3:
         h, st = at(s)[4:]
-        if st in DEPTH and h >= 3.4 and at(s + 3)[5] in DEPTH:
-            block(s, s + (2.0 if st == MODERN else 3.5), 0, h - DEPTH[st], 3.4 if st == MODERN else 7.0, 8)
+        one, st = st >= 10, st % 10
+        if st in DEPTH and h >= 3.4 and at(s + 3)[5] % 10 in DEPTH:
+            block(s, s + (2.0 if st == MODERN else 3.5), 0, h - DEPTH[st], (3.4 if st == MODERN else 7.0) * (0.7 if one else 1), 8)
         s += 30.0 if st == MODERN or st not in DEPTH else 60.0
     # the Reichsbrücke's roadway over the U1: a roof on a column at each edge every 6 m
     s = 0.0
     while s < total - 0.1:
         h0, st = at(s)[4:]
         e = min(total, s + 6.0)
-        if st == BOX and at(e)[5] == BOX and h0 > 2:
+        if st % 10 == BOX and at(e)[5] == st and h0 > 2:
             h = max(h0, at(e)[4])
-            block(s, e, h + 4.9, h + 5.7, 13.0, 7)
-            for side in (-4.2, 4.2):
+            block(s, e, h + 4.9, h + 5.7, wide(st) + 4.0, 7)
+            for side in (-wide(st) / 2 + 0.3, wide(st) / 2 - 0.3):
                 block(s, s + 0.6, h0, h + 4.9, 0.6, 8, side)
         s = e
     # on top, the bed of the two tracks (grey ballast, 6.4 m wide, a little raised: kind 1), their four rails
@@ -425,12 +433,12 @@ for pts in rail:
             s = e
             continue
         bed = 0.3 * min(1.0, h)
-        block(s, e, h, h + bed, 6.4, 1)
-        for tr in (-1.9, 1.9):
+        block(s, e, h, h + bed, 2.9 if st >= 10 else 6.4, 1)
+        for tr in ((0.0,) if st >= 10 else (-1.9, 1.9)):
             for rl in (-0.72, 0.72):
                 block(s, e, h + bed, h + bed + 0.15, 0.14, 2, tr + rl)
         if h > 0.8:
-            for side in (-4.35, 4.35):
+            for side in (-wide(st) / 2 + 0.15, wide(st) / 2 - 0.15):
                 block(s, e, h, h + 1.0, 0.18, 9 if st >= MODERN else 3, side)
         if st == ARCH and h >= 3.4:
             block(s, e, h - DECK - 0.15, h - DECK + 0.35, WIDTH + 0.5, 4)
@@ -448,7 +456,7 @@ def covered(q):
     up on the deck there even where its course counts as in a tunnel."""
     out = []
     for i, m in enumerate(q):
-        if m[3] == BOX:
+        if m[3] % 10 == BOX:
             if out and out[-1][1] == i - 1:
                 out[-1][1] = i
             else:
