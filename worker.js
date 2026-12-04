@@ -433,8 +433,8 @@ async function nominatim(q, box, world, lang) {
   });
 }
 
-// Every line at a station (S-Bahn and regional trains too, which the Wiener Linien monitor leaves out), from the
-// open VOR departure board on the Wiener Linien routing server. Cached 20 seconds.
+// Every line at a station: the Wiener Linien's from their real-time monitor, S-Bahn and regional trains (which the
+// monitor leaves out) from the open VOR departure board on the Wiener Linien routing server. Cached 20 seconds.
 async function departures(url, ctx) {
   const diva = url.searchParams.get("diva") || "";
   if (!/^\d{6,10}$/.test(diva)) return new Response("bad diva", { status: 400 });
@@ -442,13 +442,36 @@ async function departures(url, ctx) {
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const q = new URLSearchParams({ type_dm: "stopID", name_dm: diva, mode: "direct", outputFormat: "JSON", limit: "60", useRealtime: "1" });
-  const up = await fetch("https://www.wienerlinien.at/ogd_routing/XML_DM_REQUEST?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
-  if (!up?.ok) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
-  const raw = await up.json();
-  const lines = new Map();
+  // the Wiener Linien's own lines come from their real-time monitor (true countdowns, a late bus still listed after its
+  // planned minute); the board gives the rest, S-Bahn and regional trains, by the timetable
+  const [up, mon] = await Promise.all([
+    fetch("https://www.wienerlinien.at/ogd_routing/XML_DM_REQUEST?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null),
+    fetch(`https://www.wienerlinien.at/ogd_realtime/monitor?diva=${diva}`, { headers: UA, signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  if (!up?.ok && !mon) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
+  const raw = up?.ok ? await up.json().catch(() => ({})) : {};
+  const KIND = { ptMetro: "U-Bahn", ptTram: "Straßenbahn", ptTramWLB: "Badner Bahn", ptTrainS: "S-Bahn" };
+  const real = new Map();
+  for (const m of mon?.data?.monitors || []) for (const l of m.lines || []) {
+    const towards = String(l.towards || "").replace(/\s+/g, " ").trim(), k = l.name + "|" + towards;
+    if (!real.has(k)) real.set(k, { line: l.name, kind: KIND[l.type] || (/^ptBus/.test(l.type) ? "Bus" : l.type || ""), towards, deps: [] });
+    for (const d of l.departures?.departure || []) {
+      const t = d.departureTime || {};
+      if (!Number.isFinite(t.countdown)) continue;
+      const late = t.timeReal && t.timePlanned ? Math.round((Date.parse(t.timeReal) - Date.parse(t.timePlanned)) / 60000) : null;
+      real.get(k).deps.push({ min: t.countdown, late, live: !!t.timeReal });
+    }
+  }
+  const lines = new Map(), ownLines = new Set([...real.values()].map((r) => r.line));
+  for (const r of real.values()) {
+    r.deps.sort((a, b) => a.min - b.min);
+    const deps = r.deps.slice(0, 3);
+    if (deps.length) lines.set(r.line + "|" + r.towards, { line: r.line, kind: r.kind, towards: r.towards, mins: deps.map((d) => d.min), late: deps[0].late, live: deps.some((d) => d.live) });
+  }
   for (const d of raw.departureList || []) {
     const m = d.servingLine || {};
     const line = m.symbol || m.number || "";
+    if (ownLines.has(line)) continue;
     const towards = (m.direction || "").replace(/^Wien[ ,]+/, "");
     const k = line + "|" + towards;
     if (!lines.has(k)) lines.set(k, { line, kind: m.name || "", towards, mins: [] });

@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204014652";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204014652";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204014652";
-const V = "20261204014652"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204015821";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204015821";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204015821";
+const V = "20261204015821"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9c49e6fa7e25";
@@ -1297,6 +1297,7 @@ async function openCard(f) {
   clearInterval(depTimer);
   card.hidden = false;
   placeCard();
+  renderSave();
   document.body.classList.add("card-open");
   if (cat.key === "citybike") showBikes(cardPlace);
   if (f.properties.d < 0) return;
@@ -1330,7 +1331,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
-  $("card").hidden = true; $("card").dataset.kind = ""; $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
 }
@@ -1442,7 +1443,9 @@ async function showDepartures(diva, place, tapped) {
         for (const x of groups.get(k).sort((a, b) => a.mins[0] - b.mins[0]).slice(0, 8)) {
           const row = document.createElement("div"); row.className = "dep";
           const to = document.createElement("span"); to.className = "dep-to"; to.textContent = x.towards;
-          const t = document.createElement("span"); t.className = "dep-min"; t.textContent = x.mins.map((m) => (m <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : m)).join(", ") + (x.mins.some((m) => m > 0) ? " min" : "");
+          // real-time minutes in green, and how late the next one runs
+          const t = document.createElement("span"); t.className = "dep-min" + (x.live ? " is-live" : ""); t.textContent = x.mins.map((m) => (m <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : m)).join(", ") + (x.mins.some((m) => m > 0) ? " min" : "");
+          if (x.late >= 2) t.prepend(Object.assign(document.createElement("span"), { className: "dep-late", textContent: "+" + x.late + " " }));
           row.append(badge(x.line), to, t);
           kids.push(row);
         }
@@ -1846,6 +1849,7 @@ function showVehicle(v) {
   $("cardDeps").hidden = false;
   card.hidden = false;
   placeCard();
+  renderSave();
   document.body.classList.add("card-open");
   depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
   const src = map.getSource("veh-route");
@@ -2364,6 +2368,60 @@ $("startHere").addEventListener("click", useMyPosition);
 $("askHere").addEventListener("click", useMyPosition);
 $("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
 
+/* ---------- saved places: home, work and any place marked, kept only in this browser (localStorage), never sent ---------- */
+const SAVE_KINDS = { home: "Zuhause", work: "Arbeit", star: "Merken" };
+function savedList() {
+  try {
+    const l = JSON.parse(localStorage.getItem("tv-saved") || "[]");
+    return Array.isArray(l) ? l.filter((x) => x && SAVE_KINDS[x.kind] && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite)).slice(0, 200) : [];
+  } catch { return []; }
+}
+const samePlace = (a, b) => Math.abs(a[0] - b[0]) < 0.00005 && Math.abs(a[1] - b[1]) < 0.00005;
+const SAVE_GLYPH = {
+  home: '<path d="M6.8 12.4 12 7.8l5.2 4.6V18h-3.7v-3.5h-3V18H6.8z" fill="#fff"/>',
+  work: '<rect x="6.3" y="10" width="11.4" height="7.6" rx="1.2" fill="#fff"/><path d="M9.7 10V8.5c0-.6.4-1 1-1h2.6c.6 0 1 .4 1 1V10" fill="none" stroke="#fff" stroke-width="1.6"/>',
+  star: '<path d="m12 6.6 1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff"/>',
+};
+const savedIcon = (kind) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="#FF3F9B" stroke="#0A121E" stroke-width="1.6"/>${SAVE_GLYPH[kind]}</svg>`);
+// as suggestions: home and work first, then the marked places nearest first; typing "zu" or a part of the name finds them
+function savedMatches(q) {
+  const n = norm(q), ref = player.pos || [map.getCenter().lng, map.getCenter().lat], order = { home: 0, work: 1, star: 2 };
+  return savedList()
+    .filter((x) => !n || norm(tr(SAVE_KINDS[x.kind])).startsWith(n) || norm(x.name || "").includes(n))
+    .map((x) => ({ x, d: dist(ref[0], ref[1], x.pos[0], x.pos[1]) }))
+    .sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d)
+    .map(({ x, d }) => ({ name: x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind]), sub: [fmtDist(d), x.kind === "star" ? "" : x.name].filter(Boolean).join(", "),
+      pos: x.pos, icon: savedIcon(x.kind), real: x.name }));
+}
+// on a place's card: three buttons, each saves it (home and work once each, marks as many as you like) or takes it back
+function renderSave() {
+  const box = $("cardSave");
+  if (!cardPlace || $("card").dataset.kind === "fahrzeug") { box.hidden = true; return; }
+  const l = savedList();
+  box.replaceChildren(...Object.keys(SAVE_KINDS).map((kind) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "save-btn";
+    b.setAttribute("aria-pressed", String(l.some((x) => x.kind === kind && samePlace(x.pos, cardPlace.pos))));
+    b.append(Object.assign(document.createElement("img"), { src: savedIcon(kind), alt: "" }), document.createTextNode(tr(SAVE_KINDS[kind])));
+    b.addEventListener("click", () => toggleSave(kind));
+    return b;
+  }));
+  box.hidden = false;
+}
+function toggleSave(kind) {
+  if (!cardPlace) return;
+  let l = savedList();
+  const on = l.some((x) => x.kind === kind && samePlace(x.pos, cardPlace.pos));
+  if (on) l = l.filter((x) => !(x.kind === kind && samePlace(x.pos, cardPlace.pos)));
+  else {
+    if (kind !== "star") l = l.filter((x) => x.kind !== kind);
+    l.push({ kind, name: cardPlace.real || cardPlace.name, pos: cardPlace.pos.map((v) => +(+v).toFixed(6)) });
+  }
+  try { localStorage.setItem("tv-saved", JSON.stringify(l)); } catch {}
+  renderSave();
+  flash(tr(on ? "Nicht mehr gespeichert" : "Gespeichert, nur auf diesem Gerät"));
+}
+
 // suggestions while typing come only from what this page already has: places, stops, cities
 const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 let suggestFor = null, suggestItems = [], suggestSel = -1;
@@ -2405,7 +2463,7 @@ function showSuggest(field, items, note) {
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button"; b.setAttribute("role", "option");
-    if (it.cat) { const im = document.createElement("img"); im.src = svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
+    if (it.cat || it.icon) { const im = document.createElement("img"); im.src = it.icon || svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
     b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
     b.addEventListener("mousedown", (e) => e.preventDefault());
     b.addEventListener("click", () => choose(i));
@@ -2439,7 +2497,7 @@ async function remoteSearch(field, q) {
 // while typing: the places this page has at once, addresses from the search after a short pause below them
 let typeTimer = 0, typeSeq = 0;
 function suggestWhileTyping(el, field) {
-  const q = el.value.trim(), local = localMatches(el.value);
+  const q = el.value.trim(), mine = savedMatches(q), local = [...mine, ...localMatches(el.value)].slice(0, 8);
   clearTimeout(typeTimer);
   const seq = ++typeSeq;
   if (q.length < 3) { showSuggest(field, local, ""); return; }
@@ -2449,7 +2507,7 @@ function suggestWhileTyping(el, field) {
     try { remote = await geocodeList(q, true); } catch {}
     if (seq !== typeSeq || document.activeElement !== el) return;
     const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
-    const top = local.slice(0, remote.length ? 4 : 8);
+    const top = local.slice(0, remote.length ? Math.max(4, mine.length) : 8);
     const items = [...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8);
     showSuggest(field, items, items.length ? "" : tr("Nichts gefunden."));
   }, 350);
@@ -2457,7 +2515,11 @@ function suggestWhileTyping(el, field) {
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);
   el.addEventListener("input", () => suggestWhileTyping(el, field));
-  el.addEventListener("focus", () => { if (field === "start" && el.value === "Mein Standort") el.select(); });
+  el.addEventListener("focus", () => {
+    if (field === "start" && el.value === "Mein Standort") el.select();
+    // an empty field offers the saved places (home, work, marked) at once
+    if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
+  });
   // leaving a field closes its own list only, not the one the other field just opened
   el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
   el.addEventListener("keydown", (e) => {
@@ -2508,7 +2570,7 @@ function found(it) {
 function showAddress(it) {
   const card = $("card");
   card.dataset.kind = "adresse";
-  cardPlace = { pos: it.pos, name: it.name };
+  cardPlace = { pos: it.pos, name: it.name, real: it.real };
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;
   $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
@@ -2516,6 +2578,7 @@ function showAddress(it) {
   $("cardRoute").hidden = false;
   card.hidden = false;
   placeCard();
+  renderSave();
   document.body.classList.add("card-open");
 }
 
