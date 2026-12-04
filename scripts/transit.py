@@ -164,10 +164,51 @@ def main():
             line = [(x, y) for _, x, y in shapes.get(p["shape"], [])]
             p.update(done=True, r=route_idx[rid], s=si, line=line)
 
+    # buses keep to the street: the feed's course lies a few metres beside it in places, so each point of a bus line
+    # moves onto the nearest street axis from OpenStreetMap when one is within 9 m (data/<slug>/roads.osm.json, the
+    # street download of fetch_city.py); further away it stays, so nothing jumps onto a street nearby
+    road_grid, RC = {}, 0.0003
+    roads_path = os.path.join(ROOT, "data", slug, "roads.osm.json")
+    if os.path.exists(roads_path):
+        for w in json.load(open(roads_path)).get("elements", []):
+            g = w.get("geometry") or []
+            for a, b in zip(g, g[1:]):
+                seg = (a["lon"], a["lat"], b["lon"], b["lat"])
+                for gx in range(int(min(seg[0], seg[2]) / RC), int(max(seg[0], seg[2]) / RC) + 1):
+                    for gy in range(int(min(seg[1], seg[3]) / RC), int(max(seg[1], seg[3]) / RC) + 1):
+                        road_grid.setdefault((gx, gy), []).append(seg)
+    skx, sky = 111320 * math.cos(math.radians(48.2)), 110540
+
+    def on_street(line):
+        if not road_grid or len(line) < 2:
+            return line
+        dense = [line[0]]
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            n = max(1, int(math.hypot((bx - ax) * skx, (by - ay) * sky) / 6))
+            dense += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(1, n + 1)]
+        out = []
+        for x, y in dense:
+            best, bd = (x, y), 9.0
+            cx, cy = int(x / RC), int(y / RC)
+            for gx in (cx - 1, cx, cx + 1):
+                for gy in (cy - 1, cy, cy + 1):
+                    for ax, ay, bx, by in road_grid.get((gx, gy), ()):
+                        dx, dy = (bx - ax) * skx, (by - ay) * sky
+                        px, py = (x - ax) * skx, (y - ay) * sky
+                        l2 = dx * dx + dy * dy
+                        t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
+                        d = math.hypot(px - dx * t, py - dy * t)
+                        if d < bd:
+                            bd, best = d, (ax + (bx - ax) * t, ay + (by - ay) * t)
+            out.append(best)
+        return out
+
     out_patterns = []
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
+        if str(routes[p["r"]][1]) == "3":
+            line = on_street(line)
         # where each stop sits on the shape: its projection onto the nearest stretch of the line (not the nearest
         # corner), searched forward from the stop before and not much further than the way there, so a loop's way
         # back is not taken. The stops become corners of the line themselves, so simplifying it cannot move them

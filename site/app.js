@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204031119";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204031119";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204031119";
-const V = "20261204031119"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204031454";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204031454";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204031454";
+const V = "20261204031454"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "69dda46c021e";
+const DV = "bee677bc2d43";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -413,6 +413,61 @@ function refreshPlaces() {
     }
   }, 60);
 }
+/* ---------- blips on the roofs: a blip is drawn over everything, so one standing on the ground inside a house
+   shines through the walls in front of it when the map is tilted. In 3D each blip in a building sits on its roof
+   instead. The heights come from the map's own building tiles, for the places in view, worked out once each ---------- */
+let roofT = 0;
+function roofBlips() {
+  clearTimeout(roofT);
+  roofT = setTimeout(() => {
+    const src = map.getSource("pois");
+    if (!src?.updateData || map.getZoom() < 15 || map.getPitch() < 8) return;
+    const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), no = b.getNorth();
+    const cell = 0.0005, grid = new Map(), todo = [];
+    for (const f of FEATS) {
+      if (f.properties.h !== undefined) continue;
+      const [x, y] = f.geometry.coordinates;
+      if (x < w || x > e || y < so || y > no) continue;
+      todo.push(f);
+      const k = Math.floor(x / cell) + ":" + Math.floor(y / cell);
+      (grid.get(k) || grid.set(k, []).get(k)).push(f);
+    }
+    if (!todo.length) return;
+    const inRing = (x, y, r) => {
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = r[i], [xj, yj] = r[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+    const roof = new Map();
+    for (const bf of map.querySourceFeatures("omt", { sourceLayer: "building" })) {
+      const h = bf.properties.render_height;
+      if (!(h > 0) || bf.properties.hide_3d) continue;
+      const polys = bf.geometry.type === "Polygon" ? [bf.geometry.coordinates] : bf.geometry.type === "MultiPolygon" ? bf.geometry.coordinates : [];
+      for (const poly of polys) {
+        const ring = poly[0];
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++)
+          for (const f of grid.get(gx + ":" + gy) || []) {
+            const [x, y] = f.geometry.coordinates;
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && h > (roof.get(f) || 0) && inRing(x, y, ring)) roof.set(f, h);
+          }
+      }
+    }
+    // the tiles in view are all there once the map is idle: a place in none of their buildings stands outside
+    const update = [];
+    for (const f of todo) {
+      const h = Math.round(roof.get(f) || 0);
+      f.properties.h = h;
+      if (h) update.push({ id: f.id, addOrUpdateProperties: [{ key: "h", value: h }] });
+    }
+    if (update.length) src.updateData({ update });
+  }, 250);
+}
+map.on("idle", roofBlips);
 let introMoving = false;
 // box: [west, south, east, north] to load an area other than the screen (the landing spot of the start flight)
 async function loadCells(box) {
@@ -550,7 +605,9 @@ map.on("load", async () => {
       layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
                 // stations win when blips collide: U-Bahn, S-Bahn and tram first, then the rest in legend order
                 "symbol-sort-key": SORT_KEY,
-                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, 1, 18, 5], "icon-allow-overlap": false } });
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, 1, 18, 5], "icon-allow-overlap": false,
+                // on its building's roof in 3D (see roofBlips)
+                "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
   }
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
   // place names from the map tiles, for the readout outside the city districts we know
@@ -558,7 +615,8 @@ map.on("load", async () => {
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
     paint: { "circle-radius": 1, "circle-opacity": 0 } });
   map.addLayer({ id: "pois-hover", type: "symbol", source: "pois", filter: ["==", ["get", "i"], -1],
-    layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true,
+              "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
   if (shown) for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
   if (shown && !shown.size) shown = null;
   buildLegend();

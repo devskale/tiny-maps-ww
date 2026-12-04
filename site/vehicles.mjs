@@ -102,10 +102,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // for the rest of their trip while their line has real time, also past the stretch the countdowns cover, so no
   // ghost comes back beside the real one
   const replaced = new Map();
-  // where the timetable has a trip after some seconds on its way
+  // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
+  // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
+  // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
+  const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 };
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
-    const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k])));
+    const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
+    const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
   // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
@@ -147,8 +151,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (!(p.t[j][1] & bit)) continue;
           const el = t - p.starts[j];
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
-          const f = Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k]));
-          const along = p.at[k] + (p.at[k + 1] - p.at[k]) * f;
+          const along = alongAt(p, el);
           const key = tripKey(pi, j, d);
           if (active.has(replaced.get(key)?.group)) continue;
           if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) { replaced.set(key, { until: Date.now() + (p.span - el + 60) * 1000, group: seg.group }); continue; }
@@ -585,7 +588,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
   function tap(q) {
     const p = P[q.pi];
-    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
+    // each stop where it sits on the line (the stop itself is on the pavement beside it), so its dot is on the line
+    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [T.stops[s][1], T.stops[s][2]] }));
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live, key: q.key, k: q.k, t0: q.t0 });
   }
   // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
