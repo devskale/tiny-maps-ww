@@ -3679,7 +3679,7 @@ const ADDR_WALL = 15;          // metres from a clicked house's walls to its own
 let adrIndex = null;
 const adrCells = new Map();    // cell -> promise of its points
 function adrLoadIndex() {
-  // (a missing index is remembered for this visit: on Cloudflare a file that is not there costs a Worker request)
+  // (asked once per visit: an instance built without the files gets street names only, and never asks again)
   return adrIndex ??= fetch(`/data/at/a/index.json?v=${DV}`).then((r) => (r.ok ? r.json() : null))
     .then((j) => j && { split: new Set(j.split), cells: new Set(j.cells) }).catch(() => null);
 }
