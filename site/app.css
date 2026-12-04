@@ -522,7 +522,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) { .card, .trip { transition: opacity .15s ease, display .15s allow-discrete; translate: none !important; scale: none !important; } }
 
 /* settings: beside the buttons on a wide screen, a bottom sheet on a phone */
-.settings { position: absolute; right: calc(var(--edge-r) + 48px); top: var(--top); z-index: 6; width: 300px; padding: 4px 14px 12px; background: var(--hud-solid); color: var(--fg); }
+.settings { position: absolute; right: calc(var(--edge-r) + 48px); top: var(--top); z-index: 7; width: 300px; padding: 4px 14px 12px; background: var(--hud-solid); color: var(--fg); }
 .settings[hidden] { display: none; }
 .settings-head { display: flex; align-items: center; justify-content: space-between; margin: 0 -6px 4px 0; }
 .settings-head h2 { margin: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
@@ -608,6 +608,12 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .bike-stat b { font: 700 26px/1 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
 .bike-stat.has b { color: #7CE6A2; }
 .bike-stat span { font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+/* a station pointed at in a vehicle's list: a pink dot, a ring pulsing out from it */
+.stop-mark { width: 18px; height: 18px; pointer-events: none; }
+.stop-mark b { position: absolute; inset: 0; border-radius: 50%; background: var(--route); border: 3px solid #fff; box-shadow: 0 1px 4px rgb(10 18 30 / .5); }
+.stop-mark i { position: absolute; inset: -2px; border-radius: 50%; border: 3px solid var(--route); animation: stop-pulse 1.2s ease-out infinite; }
+@keyframes stop-pulse { from { scale: 1; opacity: .9; } to { scale: 3; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stop-mark i { animation: none; opacity: .5; scale: 1.6; } }
 .dep-min.is-live { color: #7CE6A2; }
 .dep-late { color: #FF9A9A; }
 .chip { padding: 4px 8px; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 14px/1 var(--font-ui); }

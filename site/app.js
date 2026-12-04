@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204043613";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043613";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043613";
-const V = "20261204043613"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204044110";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204044110";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204044110";
+const V = "20261204044110"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -1521,6 +1521,7 @@ function closeCard() {
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
+  markStop(null);
 }
 $("cardClose").addEventListener("click", closeCard);
 // on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
@@ -2003,6 +2004,18 @@ async function vehicleLive(v, next) {
   return lateSec;
 }
 // a tapped vehicle: its line and direction, the stops still ahead with their times by the timetable, its course on the map
+// one station of a vehicle's course marked on the map: a pink dot with a ring that pulses out from it (a page element
+// with a CSS animation, so the map does not redraw for it)
+let stopMark = null;
+function markStop(pos) {
+  if (!pos) { stopMark?.remove(); return; }
+  if (!stopMark) {
+    const el = document.createElement("div");
+    el.className = "stop-mark"; el.innerHTML = "<i></i><b></b>";
+    stopMark = new maplibregl.Marker({ element: el, anchor: "center", subpixelPositioning: true });
+  }
+  stopMark.setLngLat(pos).addTo(map);
+}
 function showVehicle(v) {
   closeCard();
   const card = $("card");
@@ -2039,6 +2052,10 @@ function showVehicle(v) {
       shown = sig;
       const row = (x, cls) => {
         const r = document.createElement("div"); r.className = "stop " + cls;
+        // pointed at in the list: the station marked on the map; clicked: the map goes there
+        r.addEventListener("mouseenter", () => markStop(x.pos));
+        r.addEventListener("mouseleave", () => markStop(null));
+        r.addEventListener("click", () => map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }));
         r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
           Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
           Object.assign(document.createElement("span"), { className: "stop-time" + (x.plan != null ? (x.sec > x.plan ? " is-late" : " is-early") : ""), textContent: hhmm(x.sec) }));
