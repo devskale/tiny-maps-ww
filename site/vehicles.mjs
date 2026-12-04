@@ -902,9 +902,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         carPass(matrix, true);
       }
-      // on the street: solid, tested against the depth the buildings left, so a house in front hides them
+      // on the street: solid, tested against the depth the buildings left, so a house in front hides them (blended,
+      // premultiplied: the bodies are opaque, their shadows on the ground are not)
       gl.depthMask(true);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       carPass(matrix, false);
     }
     if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
@@ -1242,14 +1243,22 @@ out vec4 o;
 float band(float x, float a, float b) { float w = fwidth(x) * 1.2 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 void main() {
   vec3 N = normalize(v_wn), V = normalize(v_view);
+  float mf = v_m + 0.0005;
+  int m = int(floor(mf));
+  if (m == 24) {
+    // the shadow on the ground: dark in the middle, fading out at its edges (premultiplied, see drawModels)
+    if (u_mode > 0.5) discard;
+    vec2 q = abs(v_uv);
+    float a = (1.0 - smoothstep(0.55, 1.0, q.x)) * (1.0 - smoothstep(0.4, 1.0, q.y));
+    o = vec4(0.0, 0.0, 0.0, 0.42 * a);
+    return;
+  }
   if (u_mode > 0.5) {
     // the x-ray: where a building hides a U-Bahn, its shape in its line's colour, its edges brighter
     float rim = 1.0 - abs(dot(N, V));
     o = vec4(mix(v_c4, vec3(1.0), 0.25), 1.0) * mix(0.16, 0.85, smoothstep(0.3, 0.95, rim));
     return;
   }
-  float mf = v_m + 0.0005;
-  int m = int(floor(mf));
   float extra = fract(mf) * 10.0;
   vec3 ink = vec3(0.035, 0.038, 0.045), gl0 = vec3(0.085, 0.105, 0.125);
   vec3 c = v_c1;
@@ -1371,7 +1380,7 @@ function invert4(m) {
    back, s to its left, z up from the rail or the road) and kept on the GPU ---------- */
 // what the shader paints on a face (see CAR_FS)
 const MT = { PAINT: 0, PAINT2: 1, PAINT3: 2, WIN: 3, DOOR: 4, DOORL: 5, DARK: 6, METAL: 7, WHEEL: 8, BELLOWS: 9, GLASS: 10,
-  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23 };
+  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24 };
 const VS = 9;   // numbers per corner: a, s, z, its normal (a, s, z), material, u, v
 const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -1451,6 +1460,11 @@ function body(G, o) {
   const prof = [...L, ...L.slice(0, -1).reverse().map(([s, z]) => [-s, z])];
   const PM = [...LM, ...LM.slice().reverse()];
   const fN = o.front, bN = o.back;
+  // its shadow on the ground (or the deck): a soft dark patch a little larger than the part
+  if (o.shadow !== false) {
+    const sw = hw + 0.3, n = [0, 0, 1];
+    quad(G, [[-0.3, sw, 0.03], [o.len + 0.3, sw, 0.03], [o.len + 0.3, -sw, 0.03], [-0.3, -sw, 0.03]], MT.SHADOW, [[-1, 1], [1, 1], [1, -1], [-1, -1]], null, [n, n, n, n]);
+  }
   const aB = bN ? bN.len : 0, aF = o.len - (fN ? fN.len : 0);
   const K = 5, zc = (o.zb + H) / 2;
   // the stations along the part, each the section moved and shaped: [a, nose, t, end]
@@ -1590,6 +1604,12 @@ function joint(G, gap, w, z0, z1, m = MT.BELLOWS) {
   for (const side of [1, -1]) quad(G, [[a0, side * hw, z1 - r], [a1, side * hw, z1 - r], [a1, side * (hw - r), z1], [a0, side * (hw - r), z1]], m, null, c);
   quad(G, [[a0, hw - r, z1], [a1, hw - r, z1], [a1, -(hw - r), z1], [a0, -(hw - r), z1]], m, null, c);
 }
+// what build() adds, moved by da along the part (a joint built from its own back, set into the gap behind a part)
+function shifted(G, da, build) {
+  const v0 = G.v.length;
+  build();
+  for (let i = v0; i < G.v.length; i += VS) G.v[i] += da;
+}
 
 /* ---------- the vehicle types, after the real ones (docs/vehicles.md: their sizes, doors, fronts, liveries and lines,
    with the sources) ---------- */
@@ -1690,10 +1710,10 @@ const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93] })(G); box(G
 const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1] })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
 const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H) })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
 // the portal between two modules: full height, light grey, its wheel hidden behind a skirt; the motor on its roof
-const ULF_PORTAL = shape("ulfPortal", (G) => {
-  body(G, { len: 0.9, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], endMat: MT.PAINT2 });
+const ULF_PORTAL = shape("ulfPortal", (G) => shifted(G, -0.9, () => {
+  body(G, { len: 0.9, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], endMat: MT.PAINT2, shadow: false });
   box(G, 0.12, 0.78, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
-});
+}));
 
 /* the high-floor E2 with its trailer c5 (red, a white band under the windows, grey roof; folding doors on the right) */
 const E2 = { w: 2.2, H: 3.35, zb: 0.62, r: 0.28 };
