@@ -213,12 +213,13 @@ def main():
                         bd, best = d, nid
         return best
 
-    def street_way(a, b):
+    def street_way(a, b, s0=None, s1=None, limit=None):
         straight = math.hypot((b[0] - a[0]) * skx, (b[1] - a[1]) * sky)
-        s0, s1 = near_node(*a), near_node(*b)
+        s0 = s0 if s0 is not None else near_node(*a)
+        s1 = s1 if s1 is not None else near_node(*b)
         if s0 is None or s1 is None or s0 == s1:
             return None
-        limit = straight * 2.5 + 300
+        limit = limit if limit is not None else straight * 2.5 + 300
         dist, prev, heap = {s0: 0.0}, {}, [(0.0, s0)]
         while heap:
             d, u = heapq.heappop(heap)
@@ -233,11 +234,13 @@ def main():
                     heapq.heappush(heap, (nd, v))
         if s1 not in prev:
             return None
+        if dist[s1] > limit:
+            return None
         path, u = [s1], s1
         while u != s0:
             u = prev[u]
             path.append(u)
-        return [gnode[n] for n in reversed(path)]
+        return list(reversed(path))
 
     def off_street(x, y, limit=15.0):
         cx, cy = int(x / RC), int(y / RC)
@@ -252,9 +255,70 @@ def main():
                         return False
         return True
 
+    def follow_streets(line):
+        """The whole line on the street axes: a waypoint on the feed's course every 120 m keeps the bus on its own
+        streets, and between two the shortest way on the network connects them. Where that way is much longer than
+        the course (a one-way loop, a gap in the network), the course stays as it is for that stretch."""
+        if not gadj or len(line) < 2:
+            return line
+        cum = [0.0]
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            cum.append(cum[-1] + math.hypot((bx - ax) * skx, (by - ay) * sky))
+        total = cum[-1]
+        marks, k = [], 0
+        for i in range(int(total // 120) + 1):
+            d = min(total, i * 120)
+            while k < len(line) - 2 and cum[k + 1] < d:
+                k += 1
+            seg = cum[k + 1] - cum[k]
+            f = (d - cum[k]) / seg if seg else 0
+            marks.append((d, k, (line[k][0] + (line[k + 1][0] - line[k][0]) * f, line[k][1] + (line[k + 1][1] - line[k][1]) * f)))
+        if marks[-1][0] < total:
+            marks.append((total, len(line) - 2, line[-1]))
+        nodes = [near_node(*m[2], within=25.0) for m in marks]
+        out_nodes, out = [], [line[0]]
+        for (d0, k0, p0), (d1, k1, p1), n0, n1 in zip(marks, marks[1:], nodes, nodes[1:]):
+            way = street_way(p0, p1, n0, n1, limit=(d1 - d0) * 1.6 + 60) if n0 is not None and n1 is not None and n0 != n1 else None
+            if way:
+                out += [gnode[n] for n in way]
+            else:
+                out += line[k0 + 1:k1 + 1] + [p1]
+        out.append(line[-1])
+        # spurs: a way into a side street and straight back out (a waypoint fell on the cross street) is cut off
+        changed = True
+        while changed:
+            changed = False
+            for i in range(1, len(out) - 1):
+                if abs(out[i - 1][0] - out[i + 1][0]) < 1e-7 and abs(out[i - 1][1] - out[i + 1][1]) < 1e-7:
+                    del out[i:i + 2]
+                    changed = True
+                    break
+        # loops: back at a point it passed less than 400 m before (round a block to reach a waypoint): cut out
+        seen_at, looped, run = {}, [], 0.0
+        for q in out:
+            if looped:
+                run += math.hypot((q[0] - looped[-1][0]) * skx, (q[1] - looped[-1][1]) * sky)
+            key = (round(q[0], 6), round(q[1], 6))
+            j = seen_at.get(key)
+            if j is not None and run - j[1] < 400:
+                del looped[j[0] + 1:]
+                run = j[1]
+                seen_at = {k: v for k, v in seen_at.items() if v[0] <= j[0]}
+                continue
+            seen_at[key] = (len(looped), run)
+            looped.append(q)
+        out = looped
+        # repeated points out
+        clean = [out[0]]
+        for q in out[1:]:
+            if abs(q[0] - clean[-1][0]) > 1e-7 or abs(q[1] - clean[-1][1]) > 1e-7:
+                clean.append(q)
+        return clean
+
     def on_street(line):
         if not road_grid or len(line) < 2:
             return line
+        line = follow_streets(line)
         # straight stretches over 40 m that leave the streets: driven on the streets instead
         routed = [line[0]]
         for a, b in zip(line, line[1:]):
@@ -262,7 +326,7 @@ def main():
             if L > 40 and gadj and any(off_street(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) for f in (0.25, 0.5, 0.75)):
                 way = street_way(a, b)
                 if way:
-                    routed += way
+                    routed += [gnode[n] for n in way]
                     routes_fixed[0] += 1
             routed.append(b)
         line = routed
