@@ -77,27 +77,28 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   const underAt = (p, d) => !!p.under?.some(([a, b]) => d >= a && d <= b);
   // up on a viaduct (scripts/viaducts.py): per U-Bahn pattern its height every 10 m along it, near a viaduct's middle
-  // its height, ramping up and down at 5 % where it leaves the ground
+  // the height of that middle there. The middles come with their ramps (a height per point, down to the ground or
+  // to a tunnel's portal), so the trains climb exactly on the ramps that are drawn
   const vcell = 0.0004, vgrid = new Map();
-  for (const [h, f] of T.viaducts?.rail || []) {
-    let x = 0, y = 0, px = null, py = null;
+  for (const [hs, f] of T.viaducts?.rail || []) {
+    let x = 0, y = 0, px = null, py = null, ph = 0;
     for (let i = 0; i < f.length; i += 2) {
       x = i ? x + f[i] : f[i]; y = i ? y + f[i + 1] : f[i + 1];
-      const ax = x / 1e6, ay = y / 1e6;
+      const ax = x / 1e6, ay = y / 1e6, h = typeof hs === "number" ? hs : hs[i / 2];
       if (px != null) for (let gx = Math.floor(Math.min(px, ax) / vcell) - 1; gx <= Math.floor(Math.max(px, ax) / vcell) + 1; gx++)
         for (let gy = Math.floor(Math.min(py, ay) / vcell) - 1; gy <= Math.floor(Math.max(py, ay) / vcell) + 1; gy++) {
-          const k = gx + ":" + gy; (vgrid.get(k) || vgrid.set(k, []).get(k)).push([px, py, ax, ay, h]);
+          const k = gx + ":" + gy; (vgrid.get(k) || vgrid.set(k, []).get(k)).push([px, py, ax, ay, ph, h]);
         }
-      px = ax; py = ay;
+      px = ax; py = ay; ph = h;
     }
   }
   const viaductAt = (x, y) => {
     let best = 0, bd = 7;
-    for (const [ax, ay, bx, by, h] of vgrid.get(Math.floor(x / vcell) + ":" + Math.floor(y / vcell)) || []) {
+    for (const [ax, ay, bx, by, h0, h1] of vgrid.get(Math.floor(x / vcell) + ":" + Math.floor(y / vcell)) || []) {
       const dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
       const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
       const d = Math.hypot((ax - x) * kx + dx * t, (ay - y) * ky + dy * t);
-      if (d < bd) { bd = d; best = h; }
+      if (d < bd) { bd = d; best = h0 + (h1 - h0) * t; }
     }
     return best;
   };
@@ -105,8 +106,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (p.kind !== "metro") continue;
     const total = p.cum[p.cum.length - 1], n = Math.ceil(total / 10) + 1, lift = new Float32Array(n);
     let any = false;
-    // (on its track bed, 0.3 m above the deck)
-    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10); if (!underAt(p, i * 10)) { const h = viaductAt(x, y); lift[i] = h ? h + 0.32 : 0; } any ||= lift[i] > 0; }
+    // (on its track bed, 0.3 m above the deck; thinner where a ramp meets the ground)
+    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10); if (!underAt(p, i * 10)) { const h = viaductAt(x, y); lift[i] = h > 0.05 ? h + 0.32 * Math.min(1, h) : 0; } any ||= lift[i] > 0; }
     if (!any) continue;
     for (let i = 1; i < n; i++) lift[i] = Math.max(lift[i], lift[i - 1] - 0.5);
     for (let i = n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - 0.5);
@@ -711,7 +712,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function buildModels(matrix) {
     solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
     signFrame++;
-    buildRamps();
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;

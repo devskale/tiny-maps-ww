@@ -580,8 +580,8 @@ async function viaUpdate() {
     map.addSource("viadukt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "viadukt", type: "fill-extrusion", source: "viadukt", minzoom: 14.5,
       // (the arches in a light ochre as the Stadtbahn's, the bed grey, the rails steel, the railings green, the
-      // cornice lighter, the ramps' embankments a little darker)
-      paint: { "fill-extrusion-color": ["match", ["get", "k"], 1, "#8F8B84", 2, "#3A4048", 3, "#3E5E4C", 4, "#F2EDE0", 5, "#CFC3A6", "#E3D7BB"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
+      // cornice lighter, the ramps and embankments a little darker, the Donau bridges' girders and piers concrete)
+      paint: { "fill-extrusion-color": ["match", ["get", "k"], 1, "#8F8B84", 2, "#3A4048", 3, "#3E5E4C", 4, "#F2EDE0", 5, "#D6CBB0", 6, "#B9BDBF", "#E3D7BB"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
                "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] } },
       map.getLayer("haus-3d") ? "haus-3d" : undefined);
   }
