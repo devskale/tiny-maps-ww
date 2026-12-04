@@ -1,37 +1,47 @@
 tiny maps on your own computer / auf deinem eigenen Computer
 
+This is the version without a window: it runs in a terminal. The installers on the same download page start the
+same maps from a small window instead, with the same settings as buttons.
+Das ist die Version ohne Fenster, sie läuft im Terminal. Die Installer auf derselben Downloadseite starten dieselben
+Karten aus einem kleinen Fenster, mit denselben Einstellungen als Knöpfe.
+
 Start / Starten
   Windows: double-click tiny-maps.exe / Doppelklick auf tiny-maps.exe
   macOS:   double-click tiny-maps (Terminal opens) / Doppelklick auf tiny-maps (Terminal öffnet sich)
   Linux:   ./tiny-maps
 
-Without a terminal: the installers on the same download page start the maps from a small window.
-Ohne Terminal: Die Installer auf derselben Downloadseite starten die Karten aus einem kleinen Fenster.
-
 Your browser opens the map. Austria and its cities are on http://localhost:8787 (Vienna: /wien),
-the world on http://localhost:8788. Close the window, or press Ctrl+C, to stop.
+the world on http://localhost:8788. Close the terminal window, or press Ctrl+C, to stop.
 Dein Browser öffnet die Karte. Österreich und seine Städte: http://localhost:8787 (Wien: /wien),
-die Welt: http://localhost:8788. Fenster schließen oder Strg+C beendet sie.
+die Welt: http://localhost:8788. Terminalfenster schließen oder Strg+C beendet sie.
 
 The first start / Der erste Start
-  This file is not signed with a paid certificate, so the system asks once:
-  Die Datei ist nicht mit einem kostenpflichtigen Zertifikat signiert, deshalb fragt das System einmal nach:
-  Windows: "Windows protected your PC" -> More info -> Run anyway
-           ("Der Computer wurde durch Windows geschützt" -> Weitere Informationen -> Trotzdem ausführen)
-  macOS:   "cannot be opened" -> System Settings -> Privacy & Security -> Open Anyway, then open it again
-           ("kann nicht geöffnet werden" -> Systemeinstellungen -> Datenschutz & Sicherheit -> Dennoch öffnen)
+  This file is not signed with a paid certificate, so the system asks once.
+  Die Datei ist nicht mit einem kostenpflichtigen Zertifikat signiert, deshalb fragt das System einmal nach.
+  Windows: "Windows protected your PC", More info, Run anyway
+           ("Der Computer wurde durch Windows geschützt", Weitere Informationen, Trotzdem ausführen)
+  macOS:   a message says Apple could not check tiny-maps: close it with OK (macOS 14) or Done (macOS 15),
+           then System Settings, Privacy & Security, Open Anyway, and open it again
+           (Apple konnte tiny-maps nicht überprüfen: mit OK (macOS 14) oder Fertig (macOS 15) schließen,
+           dann Systemeinstellungen, Datenschutz & Sicherheit, Dennoch öffnen, und noch einmal öffnen)
 
 What still needs the internet / Was weiterhin Internet braucht
   The map tiles (OpenFreeMap), live departures (Wiener Linien), routes (FOSSGIS) and the address search
   (Photon, Nominatim) come from these open services, as on maps.nenaj.at. Everything else runs here.
   Kartenkacheln, Abfahrten, Routen und Adresssuche kommen wie online von diesen offenen Diensten.
 
-How often the Öffis update / Wie oft sich die Öffis aktualisieren
-  Live times are read every 30 s for the vehicles already on the map and after 10 s for new ones.
-  Echtzeit alle 30 s für Fahrzeuge auf der Karte, nach 10 s für neue. Ändern / change:
-  LIVE_EVERY=60 LIVE_FRESH=20 ./tiny-maps      (Windows PowerShell: $env:LIVE_EVERY=60; .\tiny-maps.exe)
+Transit updates / Öffis aktualisieren
+  How often the live times in Vienna are read, in seconds: for the vehicles already on the map, and for new ones.
+  Wie oft die Live-Zeiten in Wien gelesen werden, in Sekunden: für Fahrzeuge auf der Karte und für neue.
+  Live (the default / Standard):  LIVE_EVERY=30  LIVE_FRESH=10
+  Normal:                         LIVE_EVERY=60  LIVE_FRESH=20
+  Saver / Sparsam:                LIVE_EVERY=120 LIVE_FRESH=25
+  For example / zum Beispiel:  LIVE_EVERY=60 LIVE_FRESH=20 ./tiny-maps
+  (Windows PowerShell: $env:LIVE_EVERY=60; $env:LIVE_FRESH=20; .\tiny-maps.exe)
 
 Another port / Ein anderer Port
+  When 8787 or 8788 is taken, it says so and stops; start it on another pair:
+  Ist 8787 oder 8788 belegt, sagt es das und beendet sich; dann auf einem anderen Paar starten:
   PORT=9000 ./tiny-maps            (Windows PowerShell: $env:PORT=9000; .\tiny-maps.exe)
   NO_BROWSER=1 opens no browser / öffnet keinen Browser.
 
