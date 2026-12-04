@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261204015821">
+<link rel="stylesheet" href="/app.css?v=20261204040709">
 </head>
 <body>
 <div id="app">
@@ -111,6 +111,8 @@
     <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch"></label>
     <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
     <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
+    <label class="set-row" id="rowBauten"><span>Detaillierte Gebäude in Wien</span><input type="checkbox" id="setBauten" class="switch" aria-describedby="noteBauten"></label>
+    <p class="set-note" id="noteBauten">Das Baukörpermodell der Stadt Wien: jeder Gebäudeteil mit seiner echten Höhe. Lädt beim Heranzoomen mehr Daten.</p>
     <label class="set-row"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
     <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
     <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
@@ -217,7 +219,7 @@
     Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
     Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
-    <span id="districtCredit">Bezirke und Baustellen <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>
+    <span id="districtCredit">Bezirke, Baustellen und Baukörpermodell <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>
     Idee und Farben nach <a href="https://tiny.london/" target="_blank" rel="noopener">tiny.london</a>.
     <a href="/impressum">Impressum</a>,
     <a href="/datenschutz">Datenschutz</a>
@@ -225,6 +227,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261204015821"></script>
+<script type="module" src="/boot.js?v=20261204040709"></script>
 </body>
 </html>

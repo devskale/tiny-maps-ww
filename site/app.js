@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204034730";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204034730";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204034730";
-const V = "20261204034730"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204040709";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204040709";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204040709";
+const V = "20261204040709"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "3f1cb15e2138";
+const DV = "6fc8b86a4809";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -413,6 +413,96 @@ function refreshPlaces() {
     }
   }, 60);
 }
+/* ---------- detailed buildings in Wien (a setting, off unless chosen): the city's own building body model, every part
+   of a building with its real height (towers, courtyard wings, roof steps, arcades), instead of the map tiles' one
+   height per house. Loaded from street level in cells of about 1 km around the view (scripts/fetch_bkm.py) ---------- */
+let bkmOn = localStorage.getItem("tv-bkm") === "on";
+const BKM_CELL = 0.01, bkmCells = new Map();
+let bkmShown = "", bkmSeq = 0;
+function bkmDecode(pack) {
+  const out = [];
+  for (const [h, b, ...rings] of pack.p || []) {
+    const coords = rings.map((r) => {
+      const ring = [];
+      let x = 0, y = 0;
+      for (let i = 0; i < r.length; i += 2) { x = i ? x + r[i] : r[i]; y = i ? y + r[i + 1] : r[i + 1]; ring.push([x / 1e6, y / 1e6]); }
+      ring.push(ring[0]);
+      return ring;
+    });
+    out.push({ type: "Feature", geometry: { type: "Polygon", coordinates: coords }, properties: { h, b } });
+  }
+  return out;
+}
+// a part of the city's model whose middle lies in a church model's footprint (a grid over the churches, rebuilt
+// when more of them load)
+let churchGrid = null, churchN = -1;
+function inChurch(f) {
+  if (churchN !== churches.feats.length) {
+    churchN = churches.feats.length; churchGrid = new Map();
+    for (const c of churches.feats) {
+      const ring = c.geometry.type === "Polygon" ? c.geometry.coordinates[0] : c.geometry.coordinates[0]?.[0];
+      if (!ring) continue;
+      let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+      for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const e = { ring, x0, y0, x1, y1 };
+      for (let gx = Math.floor(x0 / 0.002); gx <= Math.floor(x1 / 0.002); gx++) for (let gy = Math.floor(y0 / 0.002); gy <= Math.floor(y1 / 0.002); gy++)
+        (churchGrid.get(gx + ":" + gy) || churchGrid.set(gx + ":" + gy, []).get(gx + ":" + gy)).push(e);
+    }
+  }
+  const r = f.geometry.coordinates[0], n = r.length - 1;
+  let x = 0, y = 0;
+  for (let i = 0; i < n; i++) { x += r[i][0]; y += r[i][1]; }
+  x /= n; y /= n;
+  for (const e of churchGrid.get(Math.floor(x / 0.002) + ":" + Math.floor(y / 0.002)) || []) {
+    if (x < e.x0 || x > e.x1 || y < e.y0 || y > e.y1) continue;
+    let inside = false;
+    for (let i = 0, j = e.ring.length - 1; i < e.ring.length; j = i++) {
+      const [xi, yi] = e.ring[i], [xj, yj] = e.ring[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+function bkmUpdate() {
+  const z = map.getZoom(), c = map.getCenter(), on = bkmOn && z >= 14.5 && inWien([c.lng, c.lat]);
+  // the tiles' houses step aside where the city's model stands; the church models stay (with roofs and spires, finer
+  // than the model's blocks), and the model's parts inside a church are left out
+  if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["==", 1, 0] : houseFilter());
+  if (!map.getSource("bkm")) {
+    if (!on) return;
+    map.addSource("bkm", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "haus-wien", type: "fill-extrusion", source: "bkm", minzoom: 14,
+      paint: { "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"], 6, C.low, 25, C.mid, 70, C.tall],
+               "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-vertical-gradient": true } },
+      map.getLayer("route-casing") ? "route-casing" : undefined);
+  }
+  map.setLayoutProperty("haus-wien", "visibility", on ? "visible" : "none");
+  if (!on) return;
+  // the cells in view and one around it; far ones leave memory once there are many
+  const b = map.getBounds(), want = [];
+  for (let cx = Math.floor(b.getWest() / BKM_CELL) - 1; cx <= Math.floor(b.getEast() / BKM_CELL) + 1; cx++)
+    for (let cy = Math.floor(b.getSouth() / BKM_CELL) - 1; cy <= Math.floor(b.getNorth() / BKM_CELL) + 1; cy++) want.push(cx + "_" + cy);
+  if (want.length > 64) return;   // far out (a tilted view to the horizon): not cell by cell
+  const seq = ++bkmSeq;
+  const show = () => {
+    if (seq !== bkmSeq) return;
+    const ready = want.filter((k) => Array.isArray(bkmCells.get(k)));
+    const key = ready.join(",");
+    if (key === bkmShown) return;
+    bkmShown = key;
+    map.getSource("bkm").setData({ type: "FeatureCollection", features: ready.flatMap((k) => bkmCells.get(k)).filter((f) => !inChurch(f)) });
+    if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && bkmCells.get(k) !== "loading") bkmCells.delete(k);
+  };
+  const todo = want.filter((k) => !bkmCells.has(k));
+  for (const k of todo) bkmCells.set(k, "loading");
+  Promise.all(todo.map((k) => fetch(`/data/wien/bkm/${k}.json?v=${DV}`).then((r) => (r.ok ? r.json() : { p: [] })).then((pack) => bkmCells.set(k, bkmDecode(pack)))
+    .catch(() => bkmCells.delete(k)))).then(show);
+  show();
+}
+map.on("moveend", bkmUpdate);
+map.once("idle", bkmUpdate);
+
 /* ---------- blips on the roofs: a blip is drawn over everything, so one standing on the ground inside a house
    shines through the walls in front of it when the map is tilted. In 3D each blip in a building sits on its roof
    instead. The heights come from the map's own building tiles, for the places in view, worked out once each ---------- */
@@ -442,8 +532,9 @@ function roofBlips() {
       return inside;
     };
     const roof = new Map();
-    for (const bf of map.querySourceFeatures("omt", { sourceLayer: "building" })) {
-      const h = bf.properties.render_height;
+    const city = map.getSource("bkm") && map.getLayoutProperty("haus-wien", "visibility") === "visible";
+    for (const bf of city ? map.querySourceFeatures("bkm") : map.querySourceFeatures("omt", { sourceLayer: "building" })) {
+      const h = city ? bf.properties.h : bf.properties.render_height;
       if (!(h > 0) || bf.properties.hide_3d) continue;
       const polys = bf.geometry.type === "Polygon" ? [bf.geometry.coordinates] : bf.geometry.type === "MultiPolygon" ? bf.geometry.coordinates : [];
       for (const poly of polys) {
@@ -3040,6 +3131,8 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("setText").addEventListener("change", (e) => { localStorage.setItem("tv-text", e.target.value); text(e.target.value); });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
+  $("setBauten").checked = bkmOn;
+  $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); });
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
@@ -3217,8 +3310,11 @@ async function loadChurches() {
                "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
   } else map.getSource("kirchen").setData({ type: "FeatureCollection", features: churches.feats });
   // (a match is a lookup per building; "in" over thousands of ids was a scan)
-  map.setFilter("haus-3d", churches.hide.length ? ["all", ["!=", ["get", "hide_3d"], true], ["match", ["id"], churches.hide, false, true]] : ["!=", ["get", "hide_3d"], true]);
+  map.setFilter("haus-3d", houseFilter());
+  bkmShown = ""; bkmUpdate();   // the city's model leaves out the new churches' place
 }
+// the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
+const houseFilter = () => (churches.hide.length ? ["all", ["!=", ["get", "hide_3d"], true], ["match", ["id"], churches.hide, false, true]] : ["!=", ["get", "hide_3d"], true]);
 onViewIdle(loadChurches);
 
 /* ---------- right after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */

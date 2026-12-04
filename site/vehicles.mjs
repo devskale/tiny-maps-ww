@@ -132,7 +132,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   function vehicles(view) {
     const { day, sec } = clock();
-    const nowS = Date.now() / 1000, midnight = nowS - sec, tnow = performance.now();
+    const nowS = Date.now() / 1000, midnight = nowS - sec, midnightS = midnight, tnow = performance.now();
     const out = [], active = new Set();
     for (const sg of liveSeg.values()) if (sg.until > Date.now()) active.add(sg.group);
     for (let pi = 0; pi < P.length; pi++) {
@@ -156,7 +156,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const along = alongAt(p, el);
           const key = tripKey(pi, j, d);
           if (active.has(replaced.get(key)?.group)) continue;
-          if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) { replaced.set(key, { until: Date.now() + (p.span - el + 60) * 1000, group: seg.group }); continue; }
+          if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) {
+            // the stop ahead lists this trip by its timetable time (no real time for it): it is there, by the timetable
+            const due = midnightS + p.starts[j] - (t - sec) + p.o[Math.min(k + 1, p.o.length - 1)];
+            const listed = seg.plan?.[Math.min(k + 1, p.o.length - 1) - seg.i0]?.some((e) => Math.abs(e - due) < 150);
+            if (!listed) { replaced.set(key, { until: Date.now() + (p.span - el + 60) * 1000, group: seg.group }); continue; }
+          }
           add({ j, k, along, day: d, key, live: false, t0: p.starts[j] - (t - sec) });
         }
       }
@@ -257,12 +262,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const p = P[sg.pi], dir = direction(p, sg, by);
         if (dir === null) continue;
         const group = p.line + "|" + dir;
-        const E = [];
+        const E = [], plan = [];
         let have = 0;
         for (let i = sg.i0; i <= sg.i1; i++) {
-          // a stop that answered for this direction counts as covered; only its real times place vehicles
+          // a stop that answered for this direction counts as covered; only its real times place vehicles, and its
+          // timetable-only ones (a trip the Wiener Linien track no real time for) keep that trip on the map by the timetable
           const rows = (by.get(p.s[i] + "|" + p.line) || []).filter((r) => r[1] === dir);
           E.push([...new Set(rows.filter((r) => r[3]).map((r) => r[0]))].sort((x, y) => x - y)); if (rows.length) have++;
+          plan.push(rows.filter((r) => !r[3]).map((r) => r[0]));
         }
         // too little real time on this stretch (a line without it, or a stop that lists nothing): the timetable stays
         if (have < Math.max(2, (sg.i1 - sg.i0 + 1) * 0.6)) continue;
@@ -277,7 +284,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             seen.add(k); items.push({ i, e });
           }
         }
-        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + Math.max(90000, liveEvery() * 2.5), ok: Date.now(), items, group });
+        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], i0: sg.i0, plan, until: Date.now() + Math.max(90000, liveEvery() * 2.5), ok: Date.now(), items, group });
       }
       // the same vehicle from one reading to the next keeps its key and its place on screen, found by where it is on
       // the map within 400 m, the countdowns being rough (a line's variants in one direction are one group: a vehicle may be counted on another variant next

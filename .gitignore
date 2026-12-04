@@ -13,3 +13,6 @@ node_modules/
 .wrangler/
 .og/
 __pycache__/
+
+# the detailed Vienna building model (scripts/fetch_bkm.py, about 50 MB): built locally, uploaded by the deploy
+site/data/wien/bkm/
