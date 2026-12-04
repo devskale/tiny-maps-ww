@@ -105,6 +105,8 @@ export default {
     const inApp = url.pathname.match(/^\/s\/([a-z]+)\/?$/);
     if (inApp) return Response.redirect(new URL(inApp[1] === "oesterreich" ? "/" : inApp[1] === "welt" ? "https://world.nenaj.at/" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
     const cityPath = url.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
+    // the world under the Austrian address (an old link, a search that once wrote /welt): its own address
+    if ((cityPath === "welt" || cityPath === "world") && HOSTS[url.hostname.split(".")[0]] === "oesterreich") return Response.redirect("https://world.nenaj.at/" + url.search, 301);
     if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
       // ?city= only matters where there is no known host (local testing)
       const sub = url.hostname.split(".")[0];
