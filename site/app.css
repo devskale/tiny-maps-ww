@@ -727,7 +727,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   /* the row of buttons covers the stop list below it completely */
   /* the buttons at their normal height, inside the sheet's side margins (clear of the display's round corners), and
      only just above the home indicator: no tall empty strip under them */
-  .card-ride-row { z-index: 3; margin: 12px 0 0; padding: 0 0 max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px)); gap: 8px;
+  .card-ride-row { z-index: 3; margin: 12px 0 0; padding: 0 calc(env(safe-area-inset-bottom, 0px) * .12) max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); gap: 8px;
     box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
   .card-ride-row .card-ride { border: 0; margin: 0; }
   .card-ride-row .card-ego { border: 1px solid rgba(255, 255, 255, 0.25); margin: 0; }
