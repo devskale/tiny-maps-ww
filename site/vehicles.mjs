@@ -230,15 +230,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (set by glide for each round: how far ahead of now the round looks, and how many seconds back from there a
   // vehicle new in view starts gliding; see glide)
   let roundAhead = 0, roundBack = 0.25, pendingAt = -1e9;
-  function vehicles(view) {
+  // (fresh: gathered now whatever the time, for a round that starts because the view left the box: a jump, a search)
+  function vehicles(view, fresh = false) {
     const { day, sec } = clock(roundAhead);
     const tnow = performance.now(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
     // terminus stand one behind the other, see queue())
     const claimed = new Set();
     // the trips in view still waiting for their real time: what the next reading asks for. Gathered once a second
-    // (each costs up to four looks along its course), kept in between
-    const gather = tnow - pendingAt >= 900;
+    // (each costs up to four looks along its course), kept in between; at once for a view somewhere else
+    const gather = fresh || tnow - pendingAt >= 900;
     if (gather) { pending = []; pendingAt = tnow; }
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
@@ -536,7 +537,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
       roundBox = [w - px, s - py, e + px, n + py];
       roundAhead = ahead; roundBack = len / 1000;
-      round = vehicles(roundBox);
+      round = vehicles(roundBox, left);
       for (const q of round) {
         // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
         // so it glides on from the start instead of standing a round)
