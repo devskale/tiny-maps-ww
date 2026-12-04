@@ -94,7 +94,7 @@
 		<dict>
 			<key>CFBundleIconFiles</key>
 			<array>
-				<string>oesterreich-512</string>
+				<string>icon-1024</string>
 			</array>
 		</dict>
 	</dict>
@@ -104,7 +104,7 @@
 		<dict>
 			<key>CFBundleIconFiles</key>
 			<array>
-				<string>oesterreich-512</string>
+				<string>icon-1024</string>
 			</array>
 		</dict>
 	</dict>

@@ -156,12 +156,15 @@ const lock = await page.evaluate(async () => {
 check(lock.ops.join() === "awake true,awake false" && lock.released === 1 && lock.gone && lock.refused === "TypeError",
   `wake lock: ${lock.ops.join(", ")}, released once when hidden: ${lock.gone}`);
 
-// on a desktop the share button copies (navigator.clipboard): the website's address, never the app's own
+// on a desktop the share button opens the share menu, whose copy button copies (navigator.clipboard): the website's
+// address, never the app's own
 await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.3725, 48.2085], zoom: 15 }));
 await page.click("#share");
-await waitFor(page, () => window.__app.sent.some((m) => m.op === "copy") && document.getElementById("share").dataset.done, null, 5000, "the copy");
-const copied = await page.evaluate(() => ({ text: window.__app.sent.find((m) => m.op === "copy").text, done: document.getElementById("share").dataset.done }));
-check(/^https:\/\/maps\.nenaj\.at\/wien[?#]/.test(copied.text) && copied.done === "true", `the share button copies ${copied.text}`);
+await waitFor(page, () => !document.getElementById("shareMenu").hidden, null, 5000, "the share menu");
+await page.click("#shareCopy");
+await waitFor(page, () => window.__app.sent.some((m) => m.op === "copy") && document.getElementById("shareCopy").dataset.done, null, 5000, "the copy");
+const copied = await page.evaluate(() => ({ text: window.__app.sent.find((m) => m.op === "copy").text, done: document.getElementById("shareCopy").dataset.done, shown: document.getElementById("shareUrl").value }));
+check(/^https:\/\/maps\.nenaj\.at\/wien[?#]/.test(copied.text) && copied.done === "true" && copied.shown === copied.text, `the share menu shows and copies ${copied.text}`);
 await page.close();
 
 // on a phone it opens the share sheet (navigator.share); closing the sheet rejects with AbortError
