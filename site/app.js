@@ -129,7 +129,7 @@ async function api(path, ttl = 120000, quiet = false) {
   if (quiet && dayLimited()) return new Response(null, { status: 429 });
   const r = await fetch(path);
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
-  if (r.status === 429 && await isDayLimit(r)) reachDayLimit();
+  if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
   else if ((r.status === 429 || r.status === 503) && !quiet) busy();
   if (r.ok) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
   return r;
@@ -149,12 +149,13 @@ function busy() {
    refusal costs nothing ---------- */
 const dayLimit = { at: 0, until: 0, timer: 0, note: null };
 const dayLimited = () => Date.now() < dayLimit.until;
-// a 429 that is neither the Worker's own answer to one visitor asking too fast ({"error":"busy"}) nor a rate limiting
-// rule of the zone holding back one address for a few seconds (error 1015)
+// Cloudflare's error 1027, whatever the status; else a 429 that is neither the Worker's own answer to one visitor
+// asking too fast ({"error":"busy"}) nor a rate limiting rule of the zone holding back one address for a few seconds
+// (error 1015)
 async function isDayLimit(r) {
   const text = await r.clone().text().catch(() => "");
   if (/\b1027\b/.test(text)) return true;
-  if (/\b1015\b/.test(text)) return false;
+  if (r.status !== 429 || /\b1015\b/.test(text)) return false;
   try { return JSON.parse(text)?.error !== "busy"; } catch { return true; }
 }
 // when it is lifted: the next 00:00 UTC, as a time of day where the visitor is, in the page's language
@@ -3289,13 +3290,14 @@ function suggestWhileTyping(el, field) {
   if (q.length < 3) { showSuggest(field, local, ""); return; }
   showSuggest(field, local, local.length ? "" : tr("Suche Adresse..."));
   typeTimer = setTimeout(async () => {
-    let remote = [];
-    try { remote = await geocodeList(q, true); } catch {}
+    let remote = [], lost = false;
+    try { remote = await geocodeList(q, true); } catch { lost = true; }
     if (seq !== typeSeq || document.activeElement !== el) return;
     const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
     const top = local.slice(0, remote.length ? Math.max(4, mine.length) : 8);
     const items = [...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8);
-    showSuggest(field, items, items.length ? "" : dayLimited() ? dayLimitText() : tr("Nichts gefunden."));
+    // (the day's limit: said under the places this page has too, so it is clear why no address comes)
+    showSuggest(field, items, lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden."));
   }, 350);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
