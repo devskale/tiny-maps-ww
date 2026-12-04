@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -23,6 +25,9 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 // the schemes a link may hand to another app: the browser, mail, the phone, a maps app
 private val OUTSIDE = setOf("http", "https", "mailto", "tel", "geo")
@@ -59,6 +64,14 @@ class MainActivity : ComponentActivity() {
         callback.invoke(origin, granted.values.any { it }, false)
     }
 
+    // Riding along with announcements (the page's explainer said why): the location while the app is in use, and on
+    // Android 13 and newer the notification that shows the ride. A ride already on gets its notification now
+    private val askRide = registerForActivityResult(RequestMultiplePermissions()) { granted ->
+        val location = LOCATION.any { granted[it] == true || checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        toPage(JSONObject().put("kind", "ride.permission").put("granted", location))
+        if (location && RideHub.ride != null) startForegroundService(Intent(this, RideService::class.java))
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,25 +94,107 @@ class MainActivity : ComponentActivity() {
         }
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
-        setContentView(web)
+        bridge()
+        // The page between the status bar and the navigation bar: this WebView hands the page no safe-area insets
+        // (seen on the Android 16 emulator: the search bar lay under the clock), so the app keeps the bars free itself,
+        // in the HUD's dark ink
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(getColor(R.color.ink))
+        frame.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        frame.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = if (android.os.Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            else @Suppress("DEPRECATION") android.graphics.Insets.of(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        setContentView(frame)
         onBackPressedDispatcher.addCallback(this, back)
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(startUrl())
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(startUrl(intent))
     }
 
-    // Austria; a debug build opens the page its start names (the emulator test: am start ... --es page /wien)
-    private fun startUrl(): String {
-        val page = intent.getStringExtra("page")?.takeIf { debuggable && it.startsWith("/") && !it.startsWith("//") }
+    // Austria; a link to maps.nenaj.at or world.nenaj.at opens the same view in the app (an app link, once the website
+    // carries its assetlinks.json); a debug build opens the page its start names (am start ... --es page /wien)
+    private fun startUrl(intent: Intent?): String {
+        siteUrl(intent?.data)?.let { return it }
+        val page = intent?.getStringExtra("page")?.takeIf { debuggable && it.startsWith("/") && !it.startsWith("//") }
         return ORIGIN + (page ?: "/")
+    }
+
+    private fun siteUrl(u: Uri?): String? {
+        if (u == null || u.scheme != "https") return null
+        val rest = (u.encodedQuery?.let { "?$it" } ?: "") + (u.encodedFragment?.let { "#$it" } ?: "")
+        return when (u.host) {
+            "maps.nenaj.at" -> ORIGIN + (u.encodedPath?.takeIf { it.isNotEmpty() } ?: "/") + rest
+            "world.nenaj.at" -> "$ORIGIN/welt$rest"
+            else -> null
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        siteUrl(intent.data)?.let { web.loadUrl(it) }
     }
 
     override fun onResume() {
         super.onResume()
         web.onResume()
+        RideHub.pageVisible = true
     }
 
     override fun onPause() {
         web.onPause()
+        RideHub.pageVisible = false
         super.onPause()
+    }
+
+    /* ---------- the page's channel to the app (res/raw/bridge.js): sharing and riding along ---------- */
+
+    private fun bridge() {
+        RideHub.debug = debuggable
+        RideHub.toPage = pageSink
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            Log.w(TAG, "this WebView has no message listener: no share sheet, no announcements in the background")
+            return
+        }
+        val origins = setOf(ORIGIN)
+        WebViewCompat.addWebMessageListener(web, "tinymapsNative", origins) { _, message, origin, isMainFrame, _ ->
+            if (!isMainFrame || origin.authority != HOST) return@addWebMessageListener
+            val m = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
+            when (m.optString("op")) {
+                "share" -> share(m)
+                "ride.permission" -> {
+                    val ask = LOCATION.toMutableList()
+                    if (android.os.Build.VERSION.SDK_INT >= 33) ask += Manifest.permission.POST_NOTIFICATIONS
+                    askRide.launch(ask.toTypedArray())
+                }
+                else -> if (m.optString("op").startsWith("ride.")) RideHub.fromPage(this, m)
+            }
+        }
+        val script = resources.openRawResource(R.raw.bridge).bufferedReader().use { it.readText() }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(web, script, origins)
+        else Log.w(TAG, "this WebView cannot run a script before the page's own: no share sheet, no announcements")
+    }
+
+    private val pageSink: (JSONObject) -> Unit = { toPage(it) }
+
+    private fun toPage(m: JSONObject) {
+        web.evaluateJavascript("window.__tinymaps&&window.__tinymaps.answer($m)", null)
+    }
+
+    // the system's share sheet with the website's link to the same view (the page made it)
+    private fun share(m: JSONObject) {
+        val url = m.optString("url")
+        val text = m.optString("text").takeIf { it.isNotEmpty() && it != url }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, listOfNotNull(text, url.ifEmpty { null }).joinToString("\n"))
+            .putExtra(Intent.EXTRA_TITLE, m.optString("title"))
+        try {
+            startActivity(Intent.createChooser(send, null))
+            toPage(JSONObject().put("kind", "done").put("id", m.optInt("id")).put("ok", true))
+        } catch (e: ActivityNotFoundException) {
+            toPage(JSONObject().put("kind", "done").put("id", m.optInt("id")).put("ok", false))
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -108,6 +203,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // (a ride along goes on without the page: RideService and RideHub have all it needs)
+        if (RideHub.toPage === pageSink) {
+            RideHub.toPage = null
+            RideHub.pageVisible = false
+        }
         (web.parent as? ViewGroup)?.removeView(web)
         web.destroy()
         super.onDestroy()
