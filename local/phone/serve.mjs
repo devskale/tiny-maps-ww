@@ -24,32 +24,37 @@ async function upstream(request, url) {
   if (request.method !== "GET") return plain(405, "only GET");
   const m = url.pathname.match(/^\/__up\/([^/]+)(\/.*)?$/);
   if (!m || !HOSTS.has(m[1])) return plain(403, "not on the list");
-  let target = `https://${m[1]}${m[2] || "/"}${url.search}`;
-  const t0 = Date.now();
-  try {
-    for (let hops = 0; ; hops++) {
-      const up = await fetch(target, { headers: { "User-Agent": APP.upstream.userAgent }, redirect: "manual",
-        signal: AbortSignal.timeout(APP.upstream.timeoutSeconds * 1000) });
-      if (up.status >= 300 && up.status < 400) {
-        await up.body?.cancel();
-        const next = up.headers.get("Location") ? new URL(up.headers.get("Location"), target) : null;
-        if (!next || next.protocol !== "https:" || next.port || !HOSTS.has(next.hostname) || hops >= APP.upstream.maxRedirects) {
-          log(502, target, t0, "redirect to " + (next?.host || "nowhere"));
-          return plain(502, "redirected off the list");
+  const first = `https://${m[1]}${m[2] || "/"}${url.search}`;
+  // one time limit for the whole exchange, redirects and a second try included
+  const signal = AbortSignal.timeout(APP.upstream.timeoutSeconds * 1000), t0 = Date.now();
+  for (let tries = 1; ; tries++) {
+    let target = first;
+    try {
+      for (let hops = 0; ; hops++) {
+        const up = await fetch(target, { headers: { "User-Agent": APP.upstream.userAgent }, redirect: "manual", signal });
+        if (up.status >= 300 && up.status < 400) {
+          await up.body?.cancel();
+          const next = up.headers.get("Location") ? new URL(up.headers.get("Location"), target) : null;
+          if (!next || next.protocol !== "https:" || next.port || !HOSTS.has(next.hostname) || hops >= APP.upstream.maxRedirects) {
+            log(502, target, t0, "redirect to " + (next?.host || "nowhere"));
+            return plain(502, "redirected off the list");
+          }
+          target = next.href;
+          continue;
         }
-        target = next.href;
-        continue;
+        const body = await up.arrayBuffer();
+        log(up.status, target, t0, tries > 1 ? "(second try)" : "");
+        const headers = new Headers();
+        if (up.headers.get("Content-Type")) headers.set("Content-Type", up.headers.get("Content-Type"));
+        return new Response(body, { status: up.status, headers });
       }
-      const body = await up.arrayBuffer();
-      log(up.status, target, t0);
-      const headers = new Headers();
-      if (up.headers.get("Content-Type")) headers.set("Content-Type", up.headers.get("Content-Type"));
-      return new Response(body, { status: up.status, headers });
+    } catch (err) {
+      // no answer, or one that broke off, is asked once more: a service may close a connection the client still
+      // counts as open (data.wien.gv.at does, over HTTP/2). Not after the time limit, and never an error status
+      if (!signal.aborted && tries < 2) continue;
+      log(signal.aborted ? 504 : 502, target, t0, String(err?.message || err).slice(0, 80));
+      return plain(signal.aborted ? 504 : 502, signal.aborted ? "upstream timeout" : "upstream unreachable");
     }
-  } catch (err) {
-    const timeout = err?.name === "TimeoutError";
-    log(timeout ? 504 : 502, target, t0, String(err?.message || err).slice(0, 80));
-    return plain(timeout ? 504 : 502, timeout ? "upstream timeout" : "upstream unreachable");
   }
 }
 const plain = (status, text) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });

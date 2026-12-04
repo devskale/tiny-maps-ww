@@ -90,7 +90,11 @@ sound effects) asks byte ranges.
   header, no cookie (no cookie store at all), no cache (always ask the service).
 - Redirects: followed up to `maxRedirects` times, and only to an `https://` address whose host is on the list, without
   a port. Any other redirect: 502.
-- At most `timeoutSeconds` for the whole exchange: 504 after that. No connection, DNS or TLS failure: 502.
+- At most `timeoutSeconds` for the whole exchange, redirects and a second try included: 504 after that.
+- No answer at all, or an answer whose body breaks off (connection, DNS or TLS failure): ask once more, then 502. A
+  service may close a connection the client still counts as open: `data.wien.gv.at` does that over HTTP/2, and
+  without the second try the roadworks fail now and then. An answer with an error status is passed on, never asked
+  again.
 - The answer to the page: the service's status (never a 3xx, see above), its body unchanged, and its `Content-Type`
   when it sent one. No other header. Bodies reach about 2 MB (the live times of 120 platforms at once).
 - Several requests run at the same time: answer each as it comes, none waits for another.

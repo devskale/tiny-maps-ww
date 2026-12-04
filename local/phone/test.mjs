@@ -1,8 +1,9 @@
 // The app bundle in a browser, served by local/phone/serve.mjs the way the phone apps serve it. On /wien: vehicles
-// moving by their live times, a station's departures, an address search, a walking route and an Öffi trip, all
-// answered by worker.js inside the page through /__up/. No request may reach maps.nenaj.at or world.nenaj.at (each
-// is stopped before it leaves and fails the test), no /api/ request may leave the page, the console stays free of
-// errors, and no service worker registers.
+// moving by their live times, a station's departures, an address search, a walking route, an Öffi trip and a car
+// route with speed limits, all answered by worker.js inside the page through /__up/; on /welt the links stay in the
+// app and the search covers the planet. No request may reach maps.nenaj.at or world.nenaj.at (each is stopped before
+// it leaves and fails the test), no /api/ request may leave the page, the console stays free of errors, and no
+// service worker registers.
 //   node local/phone/test.mjs <playwright-core/index.mjs> <address of local/phone/serve.mjs> [its output]
 // Chromium as scripts/browser.mjs starts it (CHROMIUM, CHROMIUM_ARGS); the services are asked a few times each.
 import { readFileSync } from "node:fs";
@@ -33,7 +34,7 @@ const app = await (await fetch(base + "/phone/app.json")).json();
 
 const browser = await launch(chromium, [new URL(base).port]);
 const context = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, locale: "de-AT" });
-const requests = [], stopped = [], errors = [];
+const requests = [], stopped = [], errors = [], upstreamErrors = [];
 context.on("request", (r) => requests.push(r.url()));
 // anything for the website is stopped here, before it leaves, and counted
 await context.route((u) => website(u.href), (route) => { stopped.push(route.request().url()); route.abort(); });
@@ -43,8 +44,16 @@ await context.addInitScript(() => {
   const sw = navigator.serviceWorker;
   if (sw) { const register = sw.register.bind(sw); sw.register = (...a) => { window.__swCalls.push(String(a[0])); return register(...a); }; }
 });
+// (a service that fails now and then answers /__up/ with its error, which the browser logs as a failed load, as it
+// logs the Worker's 502 on the website: listed apart, since no code of the app caused it; each feature's check below
+// still needs the answers it tests)
 const watch = (page) => {
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    const at = m.location()?.url || "";
+    if (/^Failed to load resource/.test(m.text()) && at.startsWith(base + "/__up/")) upstreamErrors.push(`${m.text()} ${new URL(at).pathname.split("/")[2]}`);
+    else errors.push(m.text() + (at ? ` (${at})` : ""));
+  });
   page.on("pageerror", (e) => errors.push("pageerror " + e.message));
 };
 const answered = (page, path) => page.evaluate((p) => window.__phone.answered.filter((a) => a.path === p), path);
@@ -76,24 +85,36 @@ const veh = await page.evaluate(() => { const v = window.__vehicles?.() || []; r
 const live2 = await answered(page, "/api/live2");
 check(veh.n > 0 && veh.real > 0 && live2.some((a) => a.status === 200), `live vehicles near Stephansplatz: ${veh.n}, ${veh.real} of them on real times (lines ${veh.lines.join(" ")}), /api/live2 answered ${live2.map((a) => a.status).join(",")}`);
 
-// a station's departures: a click on a U-Bahn station's symbol opens its card
-await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.3725, 48.2085], zoom: 16.5 }));
-await waitFor(page, () => window.__tv.map.loaded(), null, 30000, "the map at 16.5");
-await page.waitForTimeout(1500);
-const station = await page.evaluate(() => {
-  const m = window.__tv.map, layers = m.getStyle().layers.filter((l) => /^pois-/.test(l.id)).map((l) => l.id);
-  const c = m.project(m.getCenter());
-  // (a train under the finger would win the click: the station nearest the middle with no vehicle close by)
-  const vs = (window.__vehicles?.() || []).map((q) => m.project([q.x, q.y]));
-  const fs = m.queryRenderedFeatures({ layers }).map((f) => ({ name: f.properties.name, at: m.project(f.geometry.coordinates) }))
-    .filter((f) => f.at.x > 40 && f.at.x < innerWidth - 40 && f.at.y > 120 && f.at.y < innerHeight - 200)
-    .map((f) => ({ ...f, free: Math.min(1e9, ...vs.map((v) => Math.hypot(v.x - f.at.x, v.y - f.at.y))) > 90 }));
-  fs.sort((a, b) => b.free - a.free || Math.hypot(a.at.x - c.x, a.at.y - c.y) - Math.hypot(b.at.x - c.x, b.at.y - c.y));
-  return fs[0] && { name: fs[0].name, x: fs[0].at.x, y: fs[0].at.y };
-});
-if (station) await page.mouse.click(station.x, station.y);
-await waitFor(page, () => document.querySelectorAll("#cardDeps .dep").length > 0, null, 30000, "departures");
-const deps = await page.evaluate(() => ({ card: document.getElementById("cardName").textContent, rows: [...document.querySelectorAll("#cardDeps .dep")].slice(0, 3).map((d) => d.textContent.replace(/\s+/g, " ").trim()) }));
+// a station's departures: a click on a U-Bahn station's symbol opens its card. A train under the finger wins the
+// click (its own card opens): then the card is closed and the click tried again, at most three times
+let deps = { card: "", rows: [] }, station = null;
+for (let tries = 0; tries < 3 && !deps.rows.length; tries++) {
+  await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.3725, 48.2085], zoom: 16.5, bearing: 0, pitch: 0 }));
+  await waitFor(page, () => window.__tv.map.loaded(), null, 30000, "the map at 16.5");
+  await page.waitForTimeout(1500);
+  station = await page.evaluate(() => {
+    const m = window.__tv.map, layers = m.getStyle().layers.filter((l) => /^pois-/.test(l.id)).map((l) => l.id);
+    const c = m.project(m.getCenter());
+    // the station nearest the middle with no vehicle close by (a train is about 100 px long here)
+    const vs = (window.__vehicles?.() || []).map((q) => m.project([q.x, q.y]));
+    const fs = m.queryRenderedFeatures({ layers }).map((f) => ({ name: f.properties.name, at: m.project(f.geometry.coordinates) }))
+      .filter((f) => f.at.x > 40 && f.at.x < innerWidth - 40 && f.at.y > 120 && f.at.y < innerHeight - 200)
+      .map((f) => ({ ...f, free: Math.min(1e9, ...vs.map((v) => Math.hypot(v.x - f.at.x, v.y - f.at.y))) > 130 }));
+    fs.sort((a, b) => b.free - a.free || Math.hypot(a.at.x - c.x, a.at.y - c.y) - Math.hypot(b.at.x - c.x, b.at.y - c.y));
+    return fs[0] && { name: fs[0].name, x: fs[0].at.x, y: fs[0].at.y };
+  });
+  if (!station) break;
+  await page.mouse.click(station.x, station.y);
+  await page.waitForTimeout(800);
+  if ((await page.evaluate(() => document.getElementById("card").dataset.kind)) !== "ubahn") {
+    console.log(`  (the click at ${station.name} opened another card, tried again)`);
+    await page.click("#cardClose").catch(() => {});
+    await page.waitForTimeout(4000);
+    continue;
+  }
+  await waitFor(page, () => document.querySelectorAll("#cardDeps .dep").length > 0, null, 30000, "departures");
+  deps = await page.evaluate(() => ({ card: document.getElementById("cardName").textContent, rows: [...document.querySelectorAll("#cardDeps .dep")].slice(0, 3).map((d) => d.textContent.replace(/\s+/g, " ").trim()) }));
+}
 const depAnswers = await answered(page, "/api/departures");
 check(deps.rows.length > 0 && depAnswers.some((a) => a.status === 200), `departures at ${deps.card || station?.name || "(no station found)"}: ${deps.rows.join(" | ")}`);
 await page.click("#cardClose").catch(() => {});
@@ -128,6 +149,19 @@ check(Array.isArray(car.limits) && car.limits.length > 0, `car route with ${car.
 
 await page.screenshot({ path: (process.env.SHOT_DIR || ".") + "/phone-wien.png" }).catch(() => {});
 console.log("answered in the page:", JSON.stringify(await page.evaluate(() => window.__phone.answered.map((a) => `${a.path} ${a.status} ${a.ms}ms`))));
+const toWorld = await page.evaluate(() => document.querySelector('a.city-link[href="/welt/"]') !== null);
+check(toWorld, "the Wien page links the world at /welt/ in the app");
+
+// 3. the world page: its links to Austria and the cities stay in the app, and its address search covers the planet
+{
+  const w = await context.newPage(); watch(w);
+  await w.goto(`${base}/welt?test=1`, { waitUntil: "load" });
+  await waitFor(w, () => window.__tv?.map?.loaded() && document.querySelectorAll("a.city-link").length > 0, null, 60000, "the world");
+  const links = await w.evaluate(() => [...document.querySelectorAll("a.city-link")].map((a) => a.getAttribute("href")));
+  const far = await w.evaluate(() => fetch("/api/geocode?q=Eiffelturm&lang=de").then((r) => r.json()).catch(() => []));
+  check(links.includes("/wien") && links.includes("/") && far.some((x) => x.pos[0] < 9), `world page: links ${links.join(" ")}, "Eiffelturm" at ${JSON.stringify(far[0]?.pos)}`);
+  await w.close();
+}
 await browser.close();
 
 // what went over the network
@@ -141,5 +175,6 @@ if (serverLog) {
   check([...hosts].every((h) => app.upstream.hosts.includes(h)), `the server asked only hosts on the list: ${[...hosts].join(", ")} (${lines.length} requests, statuses ${[...new Set(lines.map((l) => l.split(" ")[1]))].join(",")})`);
 }
 check(!errors.length, `no console errors${errors.length ? ": " + errors.slice(0, 5).join(" | ") : ""}`);
+if (upstreamErrors.length) console.log(`note: a service answered with an error ${upstreamErrors.length} times: ${upstreamErrors.slice(0, 3).join(" | ")}`);
 console.log(failed.length ? `\n${failed.length} failed` : "\nall passed");
 process.exit(failed.length ? 1 : 0);
