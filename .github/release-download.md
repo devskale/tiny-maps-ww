@@ -1,14 +1,25 @@
 **Run it on your own computer**
 
-Download the file for your system below, unzip it and double-click `tiny-maps`. Your browser opens Austria on
-`http://localhost:8787` (Vienna: `/wien`) and the world on `http://localhost:8788`; closing the window stops it.
+Install tiny maps from the file for your system below. A small window starts the maps and opens them in your browser:
+Austria on `http://localhost:8787` (Vienna: `/wien`), the world on `http://localhost:8788`. In the window you choose how
+often the Öffis update; closing it stops the maps.
 
-- Windows: `tiny-maps-windows-x64.zip`
-- macOS: `tiny-maps-macos-arm64.zip` (Apple silicon) or `tiny-maps-macos-x64.zip` (Intel)
-- Linux: `tiny-maps-linux-x64.zip` or `tiny-maps-linux-arm64.zip`
+- Windows: `tiny-maps-windows-x64-setup.exe`. It installs for you alone, without admin rights, with a Start menu entry
+  (uninstall in Settings, Apps).
+- macOS: `tiny-maps-macos-arm64.dmg` (Apple silicon) or `tiny-maps-macos-x64.dmg` (Intel). Open it and drag tiny maps
+  into Applications.
+- Linux: `tiny-maps-linux-x64.AppImage` (make it executable, then start it) or `tiny-maps-linux-x64.deb`; on ARM the
+  same with `linux-arm64`.
 
-The file is not signed with a paid certificate, so Windows and macOS ask once before the first start (Windows: More
-info, Run anyway; macOS: System Settings, Privacy & Security, Open Anyway). Map tiles, departures, routes and the
-address search still come from the same open services as online, straight from your computer.
+The installers are not signed with a paid certificate, so Windows and macOS ask once at the first start. Windows: "Windows
+protected your PC", More info, Run anyway. macOS: the message that Apple could not check tiny maps, Done, then System
+Settings, Privacy & Security, Open Anyway, and open tiny maps again.
+
+Without installing: the zip for your system (`tiny-maps-windows-x64.zip`, `tiny-maps-macos-arm64.zip`,
+`tiny-maps-macos-x64.zip`, `tiny-maps-linux-x64.zip`, `tiny-maps-linux-arm64.zip`) holds a single file that runs the
+maps in a terminal window: unzip it and double-click `tiny-maps`. It asks the same once.
+
+Map tiles, departures, routes and the address search still come from the same open services as online, straight from
+your computer.
 
 Map data: OpenStreetMap contributors (ODbL). Live data from Wiener Linien and Stadt Wien (CC BY 4.0).

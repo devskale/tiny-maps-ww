@@ -1,0 +1,2 @@
+# the server compiled from local/serve.mjs, one file per target triple (see .github/workflows/desktop.yml)
+tiny-maps-server-*

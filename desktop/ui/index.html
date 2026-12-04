@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>tiny maps</title>
+<link rel="stylesheet" href="launcher.css">
+<script src="launcher.js" defer></script>
+</head>
+<body>
+<main class="win" data-phase="starting">
+  <header class="poster">
+    <div class="poster-pic" role="img" data-label="picture"></div>
+    <h1 class="wordmark">tiny maps</h1>
+    <p class="bar" role="status"><span class="bar-dot"></span><span class="bar-text"></span></p>
+    <span class="poster-spin" aria-hidden="true"></span>
+  </header>
+
+  <section class="maps">
+    <div class="lead">
+      <p class="lead-main"></p>
+      <p class="lead-note" hidden></p>
+    </div>
+    <nav class="dests" data-label="nav">
+      <a class="dest" data-map="austria" href="#">
+        <img src="img/oesterreich-192.png" alt="">
+        <span class="dest-text"><span class="dest-name"></span><span class="dest-addr"></span></span>
+        <span class="dest-go"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+      </a>
+      <a class="dest" data-map="vienna" href="#">
+        <img src="img/wien-192.png" alt="">
+        <span class="dest-text"><span class="dest-name"></span><span class="dest-addr"></span></span>
+        <span class="dest-go"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+      </a>
+      <a class="dest" data-map="world" href="#">
+        <img src="img/welt-192.png" alt="">
+        <span class="dest-text"><span class="dest-name"></span><span class="dest-addr"></span></span>
+        <span class="dest-go"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+      </a>
+    </nav>
+  </section>
+
+  <section class="settings">
+    <div class="pace">
+      <p class="group-head" data-t="paceHead"></p>
+      <div class="pace-track" role="radiogroup" data-label="paceHead">
+        <button type="button" role="radio" data-pace="live"></button>
+        <button type="button" role="radio" data-pace="normal"></button>
+        <button type="button" role="radio" data-pace="saver"></button>
+      </div>
+      <p class="pace-note"></p>
+    </div>
+    <label class="switch-row">
+      <span data-t="openAtStart"></span>
+      <input type="checkbox" class="switch" role="switch">
+    </label>
+  </section>
+
+  <section class="fail" role="alert" hidden>
+    <h2 data-t="failHead"></h2>
+    <p class="fail-what"></p>
+    <p class="fail-do" data-t="failDo"></p>
+    <p class="fail-sys"></p>
+    <button type="button" class="retry" data-t="retry"></button>
+  </section>
+
+  <footer class="foot">
+    <p data-t="footNote"></p>
+    <button type="button" class="quit" data-t="quit"></button>
+  </footer>
+</main>
+</body>
+</html>

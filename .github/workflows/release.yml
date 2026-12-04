@@ -1,12 +1,13 @@
 name: release
 
-# The downloads always match what runs on maps.nenaj.at: every push to main that changes the maps (the site is
-# deployed from main by hand, then pushed) gets its own release, v1.0.1, v1.0.2 ..., with the portable app built and
-# tested by portable.yml. Pushes close together give one release: a newer push cancels the run of the one before.
+# The downloads always match what runs on maps.nenaj.at: every push to main that changes the maps or the launcher
+# (the site is deployed from main by hand, then pushed) gets its own release, v1.0.1, v1.0.2 ..., with the installers
+# built and tested by desktop.yml and the portable app by portable.yml. Pushes close together give one release: a
+# newer push cancels the run of the one before.
 on:
   push:
     branches: [main]
-    paths: ["site/**", "worker.js", "local/**", "wrangler.jsonc"]
+    paths: ["site/**", "worker.js", "local/**", "wrangler.jsonc", "desktop/**"]
   workflow_dispatch:
 
 concurrency:
@@ -17,39 +18,69 @@ permissions:
   contents: read
 
 jobs:
+  # the next version first: the installers carry it (desktop.yml stamps it into the app)
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      last: ${{ steps.v.outputs.last }}
+      skip: ${{ steps.v.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Next version
+        id: v
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          # (nothing new for the maps or the launcher since the last release: no release)
+          if [ -z "$(git log --format=%H "$last"..HEAD -- site worker.js local wrangler.jsonc desktop)" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          IFS=. read -r major minor patch <<< "${last#v}"
+          echo "tag=v$major.$minor.$((patch + 1))" | tee -a "$GITHUB_OUTPUT"
+
   portable:
     uses: ./.github/workflows/portable.yml
     permissions:
       contents: write
 
+  desktop:
+    needs: version
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+    permissions:
+      contents: write
+
   release:
-    needs: portable
+    needs: [version, portable, desktop]
+    if: needs.version.outputs.skip != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: portable
           path: dist
-      - name: Next version and what changed
-        id: v
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+      - name: Notes
+        env:
+          LAST: ${{ needs.version.outputs.last }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
-          # (nothing new for the maps since the last release: no release)
-          if [ -z "$(git log --format=%H "$last"..HEAD -- site worker.js local wrangler.jsonc)" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-          IFS=. read -r major minor patch <<< "${last#v}"
-          tag="v$major.$minor.$((patch + 1))"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           # the notes are for people who download the app: no commit messages (they speak of the servers behind the
           # site), only where to see the changes and how to run it
-          { echo "The current version of tiny maps. What changed since $last: https://github.com/$GITHUB_REPOSITORY/compare/$last...$tag"; echo; cat .github/release-download.md; } > notes.md
+          { echo "The current version of tiny maps. What changed since $LAST: https://github.com/$GITHUB_REPOSITORY/compare/$LAST...$TAG"; echo; cat .github/release-download.md; } > notes.md
+          ls -la dist
       - name: Release
-        if: steps.v.outputs.skip != '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ steps.v.outputs.tag }}" dist/tiny-maps-*.zip --target "$GITHUB_SHA" --title "tiny maps ${{ steps.v.outputs.tag }}" --notes-file notes.md
+        run: gh release create "${{ needs.version.outputs.tag }}" dist/tiny-maps-* --target "$GITHUB_SHA" --title "tiny maps ${{ needs.version.outputs.tag }}" --notes-file notes.md

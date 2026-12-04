@@ -5,6 +5,9 @@ Start / Starten
   macOS:   double-click tiny-maps (Terminal opens) / Doppelklick auf tiny-maps (Terminal öffnet sich)
   Linux:   ./tiny-maps
 
+Without a terminal: the installers on the same download page start the maps from a small window.
+Ohne Terminal: Die Installer auf derselben Downloadseite starten die Karten aus einem kleinen Fenster.
+
 Your browser opens the map. Austria and its cities are on http://localhost:8787 (Vienna: /wien),
 the world on http://localhost:8788. Close the window, or press Ctrl+C, to stop.
 Dein Browser öffnet die Karte. Österreich und seine Städte: http://localhost:8787 (Wien: /wien),
