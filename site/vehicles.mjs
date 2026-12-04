@@ -109,11 +109,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
   // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
-  // there; past stop i (the reading is up to half a minute old) it runs on at the timetable's pace to the next one
-  const liveAlong = (p, it, nowS) => {
-    const el = nowS - it.e + p.o[it.i];
-    return Math.max(p.at[it.i - 1], alongAt(p, Math.min(el, p.o[Math.min(it.i + 1, p.o.length - 1)])));
-  };
+  // there; past stop i (the reading is half a minute old, or the next one did not come) it runs on at the timetable's
+  // pace, as late as it was
+  const liveAlong = (p, it, nowS) => Math.max(p.at[it.i - 1], alongAt(p, nowS - it.e + p.o[it.i]));
   // where on a pattern's course a point lies, searched within half a kilometre of a guess
   function alongNear(p, x, y, near) {
     let best = near, bd = Infinity;
@@ -228,7 +226,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         more.forEach((x) => stops.add(x)); use.push(sg);
       }
       const rows = use.length ? await liveFor([...stops]) : [];
-      if (!rows) return;
+      // no answer: the vehicles it showed run on as they were going, for up to five minutes since the last answer
+      if (!rows) { for (const sg of liveSeg.values()) sg.until = Math.max(sg.until, Math.min(sg.ok + 300000, Date.now() + 90000)); return; }
       const by = new Map();
       for (const [stop, line, , real, dir, towards] of rows) { const k = stop + "|" + line; (by.get(k) || by.set(k, []).get(k)).push([real, dir || "", towards || ""]); }
       const nowS = Date.now() / 1000, seen = new Set(), fresh = new Map();
@@ -255,7 +254,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             seen.add(k); items.push({ i, e });
           }
         }
-        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + 90000, items, group });
+        fresh.set(sg.pi, { a0: p.at[sg.i0], a1: p.at[sg.i1], until: Date.now() + 90000, ok: Date.now(), items, group });
       }
       // the same vehicle from one reading to the next keeps its key and its place on screen, found by where it is on
       // the map within 400 m, the countdowns being rough (a line's variants in one direction are one group: a vehicle may be counted on another variant next
