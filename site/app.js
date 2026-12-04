@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204042053";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204042053";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204042053";
-const V = "20261204042053"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204042436";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204042436";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204042436";
+const V = "20261204042436"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -153,7 +153,10 @@ const svgUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent
 
 /* ---------- style ---------- */
 const w = (stops) => ["interpolate", ["exponential", 1.6], ["zoom"], ...stops.flat()];
-const heightRamp = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 12], 6, C.low, 25, C.mid, 70, C.tall];
+// houses nearly one colour, a little darker the taller they are: the light (strong, from the side) gives them their
+// shape, lit roofs over shaded walls, not a colour per height
+const HOUSE = ["#AEBACB", "#A6B4C7", "#9FAFC4"];
+const heightRamp = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 12], 4, HOUSE[0], 30, HOUSE[1], 90, HOUSE[2]];
 function layers({ radar = false } = {}) {
   const fill = (id, layer, filter, color, extra = {}) => ({ id, type: "fill", source: "omt", "source-layer": layer, ...(filter ? { filter } : {}), paint: { "fill-color": color }, ...extra });
   const off = { visibility: "none" };
@@ -318,7 +321,7 @@ function style({ radar = false } = {}) {
     },
     ...(radar ? {} : { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }),
     layers: layers({ radar }),
-    light: { anchor: "viewport", color: "#FFFFFF", intensity: .32, position: [1.3, 210, 35] },
+    light: { anchor: "viewport", color: "#FFFFFF", intensity: .5, position: [1.4, 215, 42] },
     // the far edge of the tilted city melts into a pale haze instead of stopping hard
     sky: { "sky-color": "#8DBBE8", "horizon-color": "#C6CFDA", "fog-color": "#C6CFDA",
       "sky-horizon-blend": .6, "horizon-fog-blend": .7, "fog-ground-blend": .55, "atmosphere-blend": 0 },
@@ -473,7 +476,7 @@ function bkmUpdate() {
     if (!on) return;
     map.addSource("bkm", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "haus-wien", type: "fill-extrusion", source: "bkm", minzoom: 14,
-      paint: { "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"], 6, C.low, 25, C.mid, 70, C.tall],
+      paint: { "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"], 4, HOUSE[0], 30, HOUSE[1], 90, HOUSE[2]],
                "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-vertical-gradient": true } },
       map.getLayer("route-casing") ? "route-casing" : undefined);
   }
