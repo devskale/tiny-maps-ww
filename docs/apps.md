@@ -183,8 +183,8 @@ python3 -I scripts/app_bundle.py apps/ios/Web     # the bundle, as the folder We
 cd apps/ios
 xtool dev build                                   # xtool/TinyMaps.app, unsigned
 xtool dev build --configuration release --ipa     # xtool/TinyMaps.ipa, unsigned
-xtool dev run                                     # signed with the Apple account xtool is logged in with, onto a
-                                                  # connected iPhone; this registers at.nenaj.tinymaps in that account
+xtool dev run                                     # signed, onto a connected iPhone (needs the Apple account xtool
+                                                  # is logged in with: it sets up the app's id and a profile there)
 swift test                                        # AppCore on Linux; TINYMAPS_BUNDLE=$PWD/Web also checks every file
 ```
 
@@ -234,7 +234,8 @@ and the position needs one permission prompt only, the app's. It asks the app th
   for the quick first fix, as precisely as it can when `enableHighAccuracy` asks for it, and stops when none is left.
   A request takes only a position no older than its `maximumAge` (Core Location may first hand over one it kept); the
   time limit counts from the permission on, as in browsers; a direction or speed Core Location does not know is
-  `null`. A refused permission is error 1, a time limit passed is 3.
+  `null`. A refused permission is error 1 (in both apps the page then asks to allow it for tiny maps in the phone's
+  settings, since the phone asks only once), a time limit passed is 3.
 - Sharing: the share sheet with the address the page shares (on an iPad as a popover from the middle of the map);
   closing it rejects with `AbortError`, as in browsers.
 - The wake lock: held while navigation runs, released when the page is hidden (app.js asks again when it comes back).
@@ -258,7 +259,8 @@ Check on a phone set to another language that the page follows it.
 
 ### Still open
 
-- Signing: `xtool dev build` without `--sign` makes an unsigned app. Signing (`--sign`, `xtool dev run`) uses the Apple
-  account xtool is logged in with.
-- The App Store wants a 1024 px icon in an asset catalog, which xtool cannot build on Linux; the app has the 512 px
-  icon as a file (`CFBundleIconFiles`), enough for a phone.
+- Signing: `xtool dev build` without `--sign` makes an unsigned app, which no iPhone installs. Signing (`--sign`,
+  `xtool dev run`) uses the Apple account xtool is logged in with and sets up the app's id and a development profile
+  in it.
+- The App Store wants the icon from an asset catalog, at 1024 px. This build makes none: it carries the 512 px icon as
+  a file (`CFBundleIconFiles`), which a phone shows.
