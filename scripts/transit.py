@@ -171,9 +171,11 @@ def main():
     roads_path = os.path.join(ROOT, "data", slug, "roads.osm.json")
     if os.path.exists(roads_path):
         for w in json.load(open(roads_path)).get("elements", []):
-            g = w.get("geometry") or []
+            g, t = w.get("geometry") or [], w.get("tags", {})
+            ow = t.get("oneway") if t.get("oneway:bus") != "no" and t.get("oneway:psv") != "no" else "no"
+            flag = 1 if ow in ("yes", "true", "1") else -1 if ow == "-1" else 0
             for a, b in zip(g, g[1:]):
-                seg = (a["lon"], a["lat"], b["lon"], b["lat"])
+                seg = (a["lon"], a["lat"], b["lon"], b["lat"], flag)
                 for gx in range(int(min(seg[0], seg[2]) / RC), int(max(seg[0], seg[2]) / RC) + 1):
                     for gy in range(int(min(seg[1], seg[3]) / RC), int(max(seg[1], seg[3]) / RC) + 1):
                         road_grid.setdefault((gx, gy), []).append(seg)
@@ -201,7 +203,20 @@ def main():
                 if ow not in ("yes", "true", "1"):
                     gadj.setdefault(b, []).append((a, d))
 
-    def near_node(x, y, within=35.0):
+    def fits(nid, heading):
+        """A node the bus can leave in its own direction: some street from it runs roughly that way and may be
+        driven that way (a node only on the other carriageway of a divided road does not fit)."""
+        hx, hy = heading
+        hl = math.hypot(hx, hy) or 1
+        x0, y0 = gnode[nid]
+        for v, _ in gadj.get(nid, ()):
+            vx, vy = (gnode[v][0] - x0) * skx, (gnode[v][1] - y0) * sky
+            vl = math.hypot(vx, vy) or 1
+            if (vx * hx + vy * hy) / (vl * hl) > 0.3:
+                return True
+        return False
+
+    def near_node(x, y, within=35.0, heading=None):
         best, bd = None, within
         cx, cy = int(x / NC), int(y / NC)
         for gx in (cx - 1, cx, cx + 1):
@@ -209,6 +224,8 @@ def main():
                 for nid in ngrid.get((gx, gy), ()):
                     nx, ny = gnode[nid]
                     d = math.hypot((nx - x) * skx, (ny - y) * sky)
+                    if d < bd and heading is not None and not fits(nid, heading):
+                        continue
                     if d < bd:
                         bd, best = d, nid
         return best
@@ -246,7 +263,7 @@ def main():
         cx, cy = int(x / RC), int(y / RC)
         for gx in (cx - 1, cx, cx + 1):
             for gy in (cy - 1, cy, cy + 1):
-                for ax, ay, bx, by in road_grid.get((gx, gy), ()):
+                for ax, ay, bx, by, ow in road_grid.get((gx, gy), ()):
                     dx, dy = (bx - ax) * skx, (by - ay) * sky
                     px, py = (x - ax) * skx, (y - ay) * sky
                     l2 = dx * dx + dy * dy
@@ -275,7 +292,10 @@ def main():
             marks.append((d, k, (line[k][0] + (line[k + 1][0] - line[k][0]) * f, line[k][1] + (line[k + 1][1] - line[k][1]) * f)))
         if marks[-1][0] < total:
             marks.append((total, len(line) - 2, line[-1]))
-        nodes = [near_node(*m[2], within=25.0) for m in marks]
+        def heading_at(k):
+            a, b = line[k], line[min(k + 1, len(line) - 1)]
+            return ((b[0] - a[0]) * skx, (b[1] - a[1]) * sky)
+        nodes = [near_node(*m[2], within=25.0, heading=heading_at(m[1])) for m in marks]
         out_nodes, out = [], [line[0]]
         for (d0, k0, p0), (d1, k1, p1), n0, n1 in zip(marks, marks[1:], nodes, nodes[1:]):
             way = street_way(p0, p1, n0, n1, limit=(d1 - d0) * 1.6 + 60) if n0 is not None and n1 is not None and n0 != n1 else None
@@ -315,6 +335,29 @@ def main():
                 clean.append(q)
         return clean
 
+    def wrong_way(ow, dx, dy, heading):
+        """A one-way carriageway that runs against the bus's direction of travel (the other side of a divided road)."""
+        if not ow or heading is None:
+            return False
+        return (dx * heading[0] + dy * heading[1]) * ow < 0
+
+    def snap_pt(x, y, within=12.0, heading=None):
+        best, bd = (x, y), within
+        cx, cy = int(x / RC), int(y / RC)
+        for gx in (cx - 1, cx, cx + 1):
+            for gy in (cy - 1, cy, cy + 1):
+                for ax, ay, bx, by, ow in road_grid.get((gx, gy), ()):
+                    dx, dy = (bx - ax) * skx, (by - ay) * sky
+                    if wrong_way(ow, dx, dy, heading):
+                        continue
+                    px, py = (x - ax) * skx, (y - ay) * sky
+                    l2 = dx * dx + dy * dy
+                    t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
+                    d = math.hypot(px - dx * t, py - dy * t)
+                    if d < bd:
+                        bd, best = d, (ax + (bx - ax) * t, ay + (by - ay) * t)
+        return best
+
     def on_street(line):
         if not road_grid or len(line) < 2:
             return line
@@ -335,13 +378,18 @@ def main():
             n = max(1, int(math.hypot((bx - ax) * skx, (by - ay) * sky) / 6))
             dense += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(1, n + 1)]
         out = []
-        for x, y in dense:
+        for n, (x, y) in enumerate(dense):
+            # the way the bus goes here, so a point never lands on the carriageway for the other direction
+            q0, q1 = dense[max(0, n - 2)], dense[min(len(dense) - 1, n + 2)]
+            heading = ((q1[0] - q0[0]) * skx, (q1[1] - q0[1]) * sky)
             best, bd = (x, y), 9.0
             cx, cy = int(x / RC), int(y / RC)
             for gx in (cx - 1, cx, cx + 1):
                 for gy in (cy - 1, cy, cy + 1):
-                    for ax, ay, bx, by in road_grid.get((gx, gy), ()):
+                    for ax, ay, bx, by, ow in road_grid.get((gx, gy), ()):
                         dx, dy = (bx - ax) * skx, (by - ay) * sky
+                        if wrong_way(ow, dx, dy, heading):
+                            continue
                         px, py = (x - ax) * skx, (y - ay) * sky
                         l2 = dx * dx + dy * dy
                         t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
@@ -356,8 +404,7 @@ def main():
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
-        if str(routes[p["r"]][1]) == "3":
-            line = on_street(line)
+        bus = str(routes[p["r"]][1]) == "3"
         # where each stop sits on the shape: its projection onto the nearest stretch of the line (not the nearest
         # corner), searched forward from the stop before and not much further than the way there, so a loop's way
         # back is not taken. The stops become corners of the line themselves, so simplifying it cannot move them
@@ -391,7 +438,9 @@ def main():
             best = min(c[0] for c in cands)
             # the first pass close to the stop (a later one only if it is clearly nearer)
             d, k, t, xy = next(c for c in cands if c[0] <= best + 15)
-            proj.append((k, t, xy))
+            # a bus stop's point on the street axis too, so the line does not step aside to it and back
+            head = ((line[k + 1][0] - line[k][0]) * skx, (line[k + 1][1] - line[k][1]) * sky) if len(line) > 1 else None
+            proj.append((k, t, snap_pt(*xy, heading=head) if bus and road_grid else xy))
             last_k, last_t, last_at, last_xy = k, t, cum[k] + seg_len[k] * t, (x, y)
         pts, gi2 = [], []
         for n, (k, t, xy) in enumerate(proj):
@@ -400,9 +449,34 @@ def main():
                 continue
             k0, t0, xy0 = proj[n - 1]
             piece = [list(xy0)] + [list(line[j]) for j in range(k0 + 1, k + 1)] + [list(xy)]
+            # a bus between two stops on the streets; the stops themselves stay fixed points, so a real way into a
+            # side street to a stop and back out is kept
+            if bus:
+                piece = [list(q) for q in on_street([tuple(q) for q in piece])]
+                piece[0], piece[-1] = list(xy0), list(xy)
             piece = rdp(piece, 0.00004) if len(piece) > 2 else piece
             pts.extend(piece[1:]); gi2.append(len(pts) - 1)
         keep = pts
+        # a bus line once more without turns back on itself (the stops' points and the simplifying can leave some);
+        # the stops' own points stay where they are
+        if str(routes[p["r"]][1]) == "3":
+            stopset, changed = set(gi2), True
+            while changed:
+                changed = False
+                for i in range(1, len(keep) - 1):
+                    ax, ay = (keep[i][0] - keep[i - 1][0]) * kx, (keep[i][1] - keep[i - 1][1]) * ky
+                    bx, by = (keep[i + 1][0] - keep[i][0]) * kx, (keep[i + 1][1] - keep[i][1]) * ky
+                    la, lb = math.hypot(ax, ay), math.hypot(bx, by)
+                    if not (la < 0.5 or lb < 0.5 or ((ax * bx + ay * by) / (la * lb) < -0.5 and min(la, lb) < 40)):
+                        continue
+                    # the corner goes; at a stop the stop stays and the near end of its short leg goes instead
+                    drop = i if i not in stopset else (i - 1 if la <= lb else i + 1)
+                    if drop in stopset or drop <= 0 or drop >= len(keep) - 1:
+                        continue
+                    del keep[drop]
+                    gi2 = [g - 1 if g > drop else g for g in gi2]
+                    stopset, changed = set(gi2), True
+                    break
         # the timetable says minutes only, so several stops in a row share one: the times in between are spread by the
         # way, from where the minute changes to where it changes next (no vehicle covers a stretch in no time)
         at = [0.0]
