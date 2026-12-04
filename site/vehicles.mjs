@@ -98,9 +98,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // refreshLive). On that stretch they replace the timetable's; outside it, and where a line has no real time, the
   // timetable stays
   let liveSeg = new Map(), liveKey = 0;
+  // where the timetable has a trip after some seconds on its way
+  const alongAt = (p, el) => {
+    let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
+    const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, p.o[k + 1] - p.o[k])));
+    return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
+  };
+  // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
+  // there; past stop i (the reading is up to half a minute old) it runs on at the timetable's pace to the next one
   const liveAlong = (p, it, nowS) => {
-    const T = Math.max(20, p.o[it.i] - p.o[it.i - 1]), f = Math.max(0, Math.min(1, 1 - (it.e - nowS) / T));
-    return p.at[it.i - 1] + (p.at[it.i] - p.at[it.i - 1]) * f;
+    const el = nowS - it.e + p.o[it.i];
+    return Math.max(p.at[it.i - 1], alongAt(p, Math.min(el, p.o[Math.min(it.i + 1, p.o.length - 1)])));
   };
   // where on a pattern's course a point lies, searched within half a kilometre of a guess
   function alongNear(p, x, y, near) {
@@ -149,7 +157,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const target = liveAlong(p, it, nowS), dt = Math.min(1, (tnow - it.t) / 1000);
         it.t = tnow;
         it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(-3 * dt, Math.min(14 * dt, target - it.cur));
-        add({ j: -1, k: it.i - 1, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
+        let k = it.i - 1; while (k < p.at.length - 2 && p.at[k + 1] < it.cur - 1) k++;
+        add({ j: -1, k, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
       }
     }
     return queue(out);
@@ -567,7 +576,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function tap(q) {
     const p = P[q.pi];
     const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: [T.stops[s][1], T.stops[s][2]] }));
-    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live });
+    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live, key: q.key, k: q.k, t0: q.t0 });
   }
   // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
   // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
@@ -600,11 +609,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, under: q.under }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, pi: q.pi, k: q.k, t0: q.t0, to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
     hit,
     show(v) { on = v; map.triggerRepaint(); },
+    // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
+    state(key) { const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live }; },
   };
 }
 

@@ -168,26 +168,87 @@ def main():
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
-        # cut the shape to the stops and simplify; remember where each stop sits on it
-        gi, last = [], 0
+        # where each stop sits on the shape: its projection onto the nearest stretch of the line (not the nearest
+        # corner), searched forward from the stop before and not much further than the way there, so a loop's way
+        # back is not taken. The stops become corners of the line themselves, so simplifying it cannot move them
+        kx, ky = 111320 * math.cos(math.radians(48.2)), 110540
+        seg_len = [math.hypot((line[k + 1][0] - line[k][0]) * kx, (line[k + 1][1] - line[k][1]) * ky) for k in range(len(line) - 1)]
+        cum = [0.0]
+        for d in seg_len:
+            cum.append(cum[-1] + d)
+        proj, last_k, last_t, last_at, last_xy = [], 0, 0.0, 0.0, None
         for i in p["s"]:
             x, y = stops[i][1], stops[i][2]
-            best = min(range(last, len(line)), key=lambda k: (line[k][0] - x) ** 2 + (line[k][1] - y) ** 2) if line else 0
-            gi.append(best)
-            last = best
-        part = line[gi[0]:gi[-1] + 1] if line else []
-        keep = rdp([list(q) for q in part], 0.00004) if len(part) > 2 else [list(q) for q in part]
-        # map stop positions onto the simplified line
-        kept_idx = []
-        j = 0
-        for k, q in enumerate(part):
-            if j < len(keep) and list(q) == keep[j]:
-                kept_idx.append(k)
-                j += 1
-        gi2 = []
-        for g in gi:
-            rel = g - gi[0]
-            gi2.append(max(0, sum(1 for k in kept_idx if k <= rel) - 1))
+            if len(line) < 2:
+                proj.append((0, 0.0, (x, y)))
+                continue
+            reach = last_at + (3 * math.hypot((x - last_xy[0]) * kx, (y - last_xy[1]) * ky) + 800 if last_xy else 3000)
+            cands = []
+            for k in range(last_k, len(line) - 1):
+                if cum[k] > reach:
+                    break
+                (ax, ay), (bx, by) = line[k], line[k + 1]
+                dx, dy = (bx - ax) * kx, (by - ay) * ky
+                l2 = dx * dx + dy * dy
+                t = max(0.0, min(1.0, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) if l2 else 0.0
+                if k == last_k:
+                    t = max(t, last_t)
+                px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+                cands.append((math.hypot((px - x) * kx, (py - y) * ky), k, t, (px, py)))
+            if not cands:
+                k = len(line) - 2
+                cands = [(0.0, k, 1.0, line[-1])]
+            best = min(c[0] for c in cands)
+            # the first pass close to the stop (a later one only if it is clearly nearer)
+            d, k, t, xy = next(c for c in cands if c[0] <= best + 15)
+            proj.append((k, t, xy))
+            last_k, last_t, last_at, last_xy = k, t, cum[k] + seg_len[k] * t, (x, y)
+        pts, gi2 = [], []
+        for n, (k, t, xy) in enumerate(proj):
+            if n == 0:
+                pts.append(list(xy)); gi2.append(0)
+                continue
+            k0, t0, xy0 = proj[n - 1]
+            piece = [list(xy0)] + [list(line[j]) for j in range(k0 + 1, k + 1)] + [list(xy)]
+            piece = rdp(piece, 0.00004) if len(piece) > 2 else piece
+            pts.extend(piece[1:]); gi2.append(len(pts) - 1)
+        keep = pts
+        # the timetable says minutes only, so several stops in a row share one: the times in between are spread by the
+        # way, from where the minute changes to where it changes next (no vehicle covers a stretch in no time)
+        at = [0.0]
+        for n in range(1, len(keep)):
+            at.append(at[-1] + math.hypot((keep[n][0] - keep[n - 1][0]) * kx, (keep[n][1] - keep[n - 1][1]) * ky))
+        sd = [at[g] for g in gi2]
+        anchors = [0] + [n for n in range(1, len(offs)) if offs[n] > offs[n - 1]]
+        if anchors[-1] != len(offs) - 1:
+            anchors.append(len(offs) - 1)
+        smooth = list(offs)
+        for a, b in zip(anchors, anchors[1:]):
+            span = sd[b] - sd[a]
+            for n in range(a + 1, b):
+                f = (sd[n] - sd[a]) / span if span > 0 else (n - a) / (b - a)
+                smooth[n] = int(round(offs[a] + (offs[b] - offs[a]) * f))
+        offs = smooth
+        # a stretch faster than the vehicle can go (a bus said to cover 2 km in a minute after five minutes at a stop):
+        # it leaves earlier, the time taken from the slack before it, so it arrives when the timetable says
+        vmax = {0: 50, 1: 80, 2: 120, 3: 55}.get(int(routes[p["r"]][1]), 60) / 3.6
+        for k in range(len(offs) - 1):
+            deficit = (sd[k + 1] - sd[k]) / vmax - (offs[k + 1] - offs[k])
+            for j in range(k, 0, -1):
+                if deficit <= 0.5:
+                    break
+                slack = (offs[j] - offs[j - 1]) - (sd[j] - sd[j - 1]) / vmax
+                if slack <= 0:
+                    continue
+                take = int(math.ceil(min(slack, deficit)))
+                for m in range(j, k + 1):
+                    offs[m] -= take
+                deficit -= take
+            # the first stretch has nothing before it: the trip starts that much earlier instead
+            if k == 0 and deficit > 0.5:
+                early = int(math.ceil(deficit))
+                offs = [0] + [o + early for o in offs[1:]]
+                p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
                              "g": [[round(x, 5), round(y, 5)] for x, y in keep], "gi": gi2,
                              "t": sorted(set(p["trips"]))})

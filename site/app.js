@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204011419";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204011419";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204011419";
-const V = "20261204011419"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204013108";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204013108";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204013108";
+const V = "20261204013108"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "2a5b2ff4d4e3";
+const DV = "9c49e6fa7e25";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1809,29 +1809,44 @@ function showVehicle(v) {
   $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
   $("cardName").replaceChildren(badge(v.line, v.colour), document.createTextNode(" " + tr("Richtung {to}", { to: v.towards })));
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
-  $("cardKind").hidden = false; $("cardKind").textContent = [tr(kindName), tr(v.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
-  // stop still ahead, the time on the right; at the end of the line it says so
-  const ahead = v.stops.filter((x) => !x.past), behind = v.stops.filter((x) => x.past).slice(-2);
-  const row = (x, cls) => {
-    const r = document.createElement("div"); r.className = "stop " + cls;
-    r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
-      Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
-      Object.assign(document.createElement("span"), { className: "stop-time", textContent: hhmm(x.sec) }));
-    return r;
+  // stop still ahead, the time on the right; at the end of the line it says so. It runs on with the vehicle: every
+  // few seconds the stop it passed, its times (a live vehicle's from its real place) and whether it is live
+  const offs = v.stops.map((x) => x.sec - v.t0);
+  let shown = "", asked = -1;
+  const draw = (st) => {
+    $("cardKind").hidden = false;
+    $("cardKind").textContent = [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
+    // a stop twice in a row (the last one's two platforms at a loop) is shown once
+    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
+    const ahead = stops.filter((x) => !x.past), behind = stops.filter((x) => x.past).slice(-2);
+    const sig = [st.live, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
+    if (sig !== shown) {
+      shown = sig;
+      const row = (x, cls) => {
+        const r = document.createElement("div"); r.className = "stop " + cls;
+        r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
+          Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
+          Object.assign(document.createElement("span"), { className: "stop-time", textContent: hhmm(x.sec) }));
+        return r;
+      };
+      const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
+      list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
+      const notes = [];
+      if (ahead.length <= 1) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
+      $("cardDeps").replaceChildren(...notes, list);
+    }
+    // the Wiener Linien's word on it (late, air-conditioned, low-floor), asked again at each next stop
+    if (ahead[0] && st.k !== asked) { asked = st.k; vehicleLive({ ...v, live: st.live }, ahead[0]); }
   };
-  const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
-  list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
-  const notes = [];
-  if (ahead.length <= 1) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
-  $("cardDeps").replaceChildren(...notes, list);
+  draw({ k: v.k, t0: v.t0, live: v.live });
   $("cardDeps").hidden = false;
   card.hidden = false;
   placeCard();
   document.body.classList.add("card-open");
-  vehicleLive(v, ahead[0]);
+  depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
   if (src) src.setData(data);
