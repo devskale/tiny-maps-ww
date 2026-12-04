@@ -663,7 +663,7 @@ if __name__ == "__main__":
             cfg[city["slug"]] = {k: city[k] for k in ("slug", "host", "name", "start", "zoom", "areaWord", "bounds", "count", "kinds") if k in city}
             cfg[city["slug"]]["districtNr"] = city["districts"] == "wien-ogd"
     for slug, c in cfg.items():
-        c["transit"] = os.path.exists(os.path.join(ROOT, "site", "data", slug, "transit.json"))
+        c["transit"] = any(os.path.exists(os.path.join(ROOT, "site", "data", slug, n)) for n in ("transit2.json", "transit.json"))
     cfg["oesterreich"] = AUSTRIA
     cfg["welt"] = WORLD
     json.dump(cfg, open(cfg_path, "w"), ensure_ascii=False, indent=1)

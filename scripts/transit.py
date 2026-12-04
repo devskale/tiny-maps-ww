@@ -2,7 +2,7 @@
 """Cut a GTFS feed down to one city and write the compact timetable the in-browser planner (RAPTOR) reads.
 
 usage: transit.py GTFS_ZIP SLUG WEEK_MONDAY(YYYYMMDD) [GTFS_ZIP ...]
-Writes site/data/<slug>/transit.json:
+Writes site/data/<slug>/transit2.json (transit.json was the form before compact trips):
   stops:    [[name, lon, lat], ...]
   routes:   [[short name, type, colour], ...]
   patterns: [{r: route, s: [stop...], o: [seconds from first stop...], g: [[lon,lat]...] shape, gi: [shape index per stop],
@@ -803,6 +803,15 @@ def main():
                 runs.append([i, i])
         return out, [moved[g] for g in gi], [r for r in runs if r[1] > r[0]]
 
+    def enc_trips(trips):
+        """A pattern's trips compact: per set of days one list, [days, first start, then the step to each next
+        start] (a line every 5 minutes is a row of 300s, which packs to almost nothing; the page turns it back into
+        [start, days] in order of start, see wienTransit). A third of the file was these pairs."""
+        by = {}
+        for start, days in sorted(set(tuple(t) for t in trips)):
+            by.setdefault(days, []).append(start)
+        return [[days, starts[0]] + [b - a for a, b in zip(starts, starts[1:])] for days, starts in by.items()]
+
     def enc_line(pts):
         """A line compact: whole tenths of a metre (micro-degrees), the first point as it is, every other as the step
         from the one before, all in one flat list (the page turns it back, see wienTransit)."""
@@ -1007,7 +1016,7 @@ def main():
             keep, gi2, runs = under_runs(keep, gi2, osm, osm_flags)
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
                              "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}), **({"u": runs} if runs else {}),
-                             "t": sorted(set(p["trips"]))})
+                             "t": enc_trips(p["trips"])})
     print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
     if asked[0]:
@@ -1028,11 +1037,12 @@ def main():
                     d = math.hypot((stops[j][1] - x) * kx, (stops[j][2] - y) * 110540)
                     if d <= 300:
                         foot.append([i, j, int(d * 1.3 / 1.25) + 30])
-    out = {"week": monday, "stops": stops, "routes": routes, "patterns": out_patterns, "foot": foot, "enc": 1}
-    path = os.path.join(ROOT, "site", "data", slug, "transit.json")
+    out = {"week": monday, "stops": stops, "routes": routes, "patterns": out_patterns, "foot": foot, "enc": 2}
+    # (a new name for the new format: a page still open with the code before reads transit.json as it was)
+    path = os.path.join(ROOT, "site", "data", slug, "transit2.json")
     json.dump(out, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print(slug, len(stops), "stops", len(routes), "routes", len(out_patterns), "patterns",
-          sum(len(p["t"]) for p in out_patterns), "trips", len(foot), "footpaths", os.path.getsize(path) // 1024, "KB")
+          sum(len(t) - 1 for p in out_patterns for t in p["t"]), "trips", len(foot), "footpaths", os.path.getsize(path) // 1024, "KB")
 
 
 if __name__ == "__main__":
