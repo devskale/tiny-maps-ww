@@ -1,0 +1,53 @@
+name: release
+
+# The downloads always match what runs on maps.nenaj.at: every push to main that changes the maps (the site is
+# deployed from main by hand, then pushed) gets its own release, v1.0.1, v1.0.2 ..., with the portable app built and
+# tested by portable.yml. Pushes close together give one release: a newer push cancels the run of the one before.
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "worker.js", "local/**", "wrangler.jsonc"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    uses: ./.github/workflows/portable.yml
+    permissions:
+      contents: write
+
+  release:
+    needs: portable
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable
+          path: dist
+      - name: Next version and what changed
+        id: v
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          changes=$(git log --reverse --format='- %s' "$last"..HEAD -- site worker.js local wrangler.jsonc)
+          # (nothing new for the maps since the last release: no release)
+          if [ -z "$changes" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          IFS=. read -r major minor patch <<< "${last#v}"
+          echo "tag=v$major.$minor.$((patch + 1))" >> "$GITHUB_OUTPUT"
+          { echo "What changed since $last:"; echo; echo "$changes"; echo; cat .github/release-download.md; } > notes.md
+      - name: Release
+        if: steps.v.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ steps.v.outputs.tag }}" dist/tiny-maps-*.zip --target "$GITHUB_SHA" --title "tiny maps ${{ steps.v.outputs.tag }}" --notes-file notes.md

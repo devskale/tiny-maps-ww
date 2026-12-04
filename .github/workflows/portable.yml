@@ -6,6 +6,8 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  # (release.yml calls it for every push to main that changes the maps)
+  workflow_call:
 
 permissions:
   contents: read
