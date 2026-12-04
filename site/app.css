@@ -400,6 +400,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; transition: max-height .25s cubic-bezier(.2, .8, .2, 1); }
+  /* folded to its title: the map above is free, a tap on it unfolds it again */
+  .card.peek { max-height: calc(var(--peek, 96px) + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+  .card.peek > :not(.card-head) { visibility: hidden; }
   /* pulled up: nearly the whole screen, below the top bar */
   .card.expanded, .trip.expanded { max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
   /* without the route button at the bottom (a vehicle's stops): room for the home bar and the rounded corners */

@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204030532";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204030532";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204030532";
-const V = "20261204030532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204031119";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204031119";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204031119";
+const V = "20261204031119"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "9c49e6fa7e25";
+const DV = "69dda46c021e";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1343,6 +1343,7 @@ $("cardClose").addEventListener("click", closeCard);
 const cardDesk = matchMedia("(min-width: 641px) and (pointer: fine)");
 function placeCard() {
   const card = $("card");
+  card.classList.remove("peek");
   card.classList.remove("placed"); card.style.left = card.style.top = "";
   if (!cardDesk.matches || card.hidden) return;
   let at = null;
@@ -2158,6 +2159,8 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
   el.addEventListener("touchmove", (e) => {
     if (y0 === null) return;
     const d = e.touches[0].clientY - y0;
+    // pulled up from its folded state: back to its normal height
+    if (!dragging && d < -24 && el.classList.contains("peek")) { el.classList.remove("peek"); y0 = null; return; }
     // pulled up: the sheet grows to nearly the whole screen (once), and its content scrolls from there
     if (!dragging && d < -24 && !el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4) {
       el.classList.add("expanded"); y0 = null; return;
@@ -2174,11 +2177,25 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
     el.style.transition = "";
     // pulled down from full height: back to its normal height; from there further down, or far, closes it
     if (dragging && el.classList.contains("expanded") && dy > 40 && dy < 220) { el.classList.remove("expanded"); el.style.translate = ""; return; }
+    const down = dragging && (dy > 90 || (fast && dy > 30));
+    // a place's or a vehicle's card folds down to its title first, so the map (a vehicle's line and its stations)
+    // is free to look at; a tap on the title brings it back, a second swipe down closes it
+    if (down && el === $("card") && !el.classList.contains("peek")) { el.classList.remove("expanded"); peekCard(); el.style.translate = ""; return; }
     // closing fades the sheet out where the finger left it; otherwise it springs back
-    if (dragging && (dy > 90 || (fast && dy > 30))) { el.classList.remove("expanded"); close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
+    if (down) { el.classList.remove("expanded", "peek"); close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
 }
+function peekCard() {
+  const card = $("card"), head = card.querySelector(".card-head");
+  card.style.setProperty("--peek", Math.ceil(head.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 14) + "px");
+  card.classList.add("peek");
+}
+$("card").addEventListener("click", (e) => {
+  if (!$("card").classList.contains("peek") || e.target.closest("#cardClose")) return;
+  e.preventDefault(); e.stopPropagation();
+  $("card").classList.remove("peek");
+}, true);
 new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
 $("creditToggle").addEventListener("click", () => {
   const open = !document.body.classList.contains("credits-open");
