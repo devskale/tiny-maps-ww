@@ -505,6 +505,63 @@ def main():
         out.append(line[-1])
         return out
 
+    def smooth_line(pts, gi, half):
+        """A line without corners: every point becomes the mean of the line `half` metres either side of it (less
+        towards the line's ends, which stay). A corner turns into a bend that begins `half` before it and ends
+        `half` after it and passes at most a quarter of `half` beside the street's or the track's axis, whatever the
+        angle and however many short pieces the corner is drawn with (an arc set into each corner cannot round a
+        junction mapped as three points 4 m apart); a straight stays as it is, a wide curve moves by centimetres.
+        The stops keep their place along the line, so each still lies on it. Gives the line and the stops' point
+        numbers, simplified to a third of a metre."""
+        from bisect import bisect_right
+        xs, ys, at, where = [pts[0][0]], [pts[0][1]], [0.0], [0]
+        for q in pts[1:]:
+            d = math.hypot((q[0] - xs[-1]) * skx, (q[1] - ys[-1]) * sky)
+            if d > 0.05:
+                xs.append(q[0]); ys.append(q[1]); at.append(at[-1] + d)
+            where.append(len(xs) - 1)
+        total, n = at[-1], len(xs)
+        if n < 3 or total < 4:
+            return pts, gi
+        # the line's integral along its length, so the mean over any stretch is two look-ups
+        ix, iy = [0.0], [0.0]
+        for k in range(1, n):
+            ix.append(ix[-1] + (xs[k - 1] + xs[k]) / 2 * (at[k] - at[k - 1]))
+            iy.append(iy[-1] + (ys[k - 1] + ys[k]) / 2 * (at[k] - at[k - 1]))
+
+        def upto(d):
+            k = min(n - 2, bisect_right(at, d) - 1)
+            f = (d - at[k]) / (at[k + 1] - at[k])
+            x, y = xs[k] + (xs[k + 1] - xs[k]) * f, ys[k] + (ys[k + 1] - ys[k]) * f
+            return ix[k] + (xs[k] + x) / 2 * (d - at[k]), iy[k] + (ys[k] + y) / 2 * (d - at[k]), x, y
+
+        # where to take the mean: every `step` near a point where the line turns, and at every point and stop
+        step, spots = max(1.5, half / 5), set(at)
+        for k in range(1, n - 1):
+            ux, uy, vx, vy = (xs[k] - xs[k - 1]) * skx, (ys[k] - ys[k - 1]) * sky, (xs[k + 1] - xs[k]) * skx, (ys[k + 1] - ys[k]) * sky
+            if abs(ux * vy - uy * vx) > 0.005 * math.hypot(ux, uy) * math.hypot(vx, vy) or ux * vx + uy * vy < 0:
+                m = int(half / step) + 1
+                spots.update(min(total, max(0.0, round((at[k] + j * step) / step) * step)) for j in range(-m, m + 1))
+        stop_at = [at[where[g]] for g in gi]
+        order = sorted(spots)
+        out, index = [], {}
+        for d in order:
+            h = min(half, d, total - d)
+            if h < 0.5:
+                _, _, x, y = upto(d)
+            else:
+                ax, ay, _, _ = upto(d - h)
+                bx, by, _, _ = upto(d + h)
+                x, y = (bx - ax) / (2 * h), (by - ay) / (2 * h)
+            index[d] = len(out)
+            out.append([x, y])
+        cut = sorted({0, len(out) - 1} | {index[d] for d in stop_at})
+        thin, new = [out[0]], {0: 0}
+        for a, b in zip(cut, cut[1:]):
+            thin += rdp(out[a:b + 1], 0.000003)[1:]
+            new[b] = len(thin) - 1
+        return thin, [new[index[d]] for d in stop_at]
+
     # OpenStreetMap's own line of every route and direction (scripts/fetch_routes.py): its ways in order make one line,
     # through roundabouts (a way that loops is left where the next way leaves it). A trip whose stops all lie along such
     # a line, in their order, takes that line: the bus on its carriageway, the tram and the U-Bahn on their track
@@ -516,9 +573,41 @@ def main():
         # the points of track and road that lie underground (a way in a tunnel, by its own tag): a line's own tunnels,
         # not another line's crossing beneath it
         # (and covered: through a building, a station hall over the track; drawn as in a tunnel, not through its walls)
-        under_nodes = {n for w in ways.values() if (w.get("tags") or {}).get("tunnel") not in (None, "no")
-                       or (w.get("tags") or {}).get("covered") == "yes"
-                       or (w.get("tags") or {}).get("location") == "underground" for n in w.get("nodes") or []}
+        # What counts: U-Bahn and railway track in a tunnel or under a station hall; tram track and streets only in
+        # a real tunnel, 150 m of tunnel ways in a row at least (the underground tram stretches, a covered road). A
+        # street or tram track under a railway bridge is mapped as a tunnel of 20 to 110 m, a way through a house as
+        # a building passage, a bus station's roof as covered: none of these is underground
+        def low_way(w):
+            t = w.get("tags") or {}
+            heavy = t.get("railway") in ("subway", "light_rail", "rail", "narrow_gauge")
+            if t.get("tunnel") not in (None, "no", "building_passage", "avalanche_protector") or t.get("location") == "underground":
+                return 1 if heavy else 2
+            return 1 if heavy and (t.get("covered") == "yes" or t.get("tunnel") == "building_passage") else 0
+
+        low_ways, at_node = {w["id"]: low_way(w) for w in ways.values()}, {}
+        for i, k in low_ways.items():
+            if k == 2:
+                for n in ((ways[i].get("nodes") or [0])[0], (ways[i].get("nodes") or [0])[-1]):
+                    at_node.setdefault(n, []).append(i)
+        seen = set()
+        for i, k in list(low_ways.items()):
+            if k != 2 or i in seen:
+                continue
+            group, todo, total = [], [i], 0.0
+            seen.add(i)
+            while todo:
+                j = todo.pop()
+                group.append(j)
+                g = ways[j].get("geometry") or []
+                total += sum(math.hypot((b["lon"] - a["lon"]) * skx, (b["lat"] - a["lat"]) * sky) for a, b in zip(g, g[1:]))
+                for n in ((ways[j].get("nodes") or [0])[0], (ways[j].get("nodes") or [0])[-1]):
+                    for o in at_node.get(n, ()):
+                        if o not in seen:
+                            seen.add(o)
+                            todo.append(o)
+            for j in group:
+                low_ways[j] = 1 if total >= 150 else 0
+        under_nodes = {n for i, k in low_ways.items() if k for n in ways[i].get("nodes") or []}
         for r in (e for e in els if e["type"] == "relation"):
             ref = (r.get("tags") or {}).get("ref")
             if not ref:
@@ -571,31 +660,54 @@ def main():
         cum = [0.0]
         for (ax, ay), (bx, by) in zip(line, line[1:]):
             cum.append(cum[-1] + math.hypot((bx - ax) * skx, (by - ay) * sky))
-        k0, t0, ds, projs = 0, 0.0, [], []
-        for x, y in pts:
-            best = None
-            reach = cum[k0] + 6000
-            for k in range(k0, len(line) - 1):
-                if cum[k] > reach:
-                    break
-                (ax, ay), (bx, by) = line[k], line[k + 1]
-                dx, dy = (bx - ax) * skx, (by - ay) * sky
-                l2 = dx * dx + dy * dy
-                t = max(0.0, min(1.0, ((x - ax) * skx * dx + (y - ay) * sky * dy) / l2)) if l2 else 0.0
-                if k == k0:
-                    t = max(t, t0)
-                d = math.hypot((ax + (bx - ax) * t - x) * skx, (ay + (by - ay) * t - y) * sky)
-                if best is None or d < best[0] - 0.5:
-                    best = (d, k, t)
-                if best[0] < 8 and d > 60:
-                    break   # the first good pass is it
-            if best is None:
-                return 1e9, 0, []
-            ds.append(best[0])
-            k0, t0 = best[1], best[2]
-            (ax, ay), (bx, by) = line[k0], line[k0 + 1]
-            projs.append((k0, t0, (ax + (bx - ax) * t0, ay + (by - ay) * t0)))
-        return sum(min(d, 300) for d in ds) / len(ds), sum(1 for d in ds if d <= 50), projs
+        def seg_dist(k, x, y, tmin=0.0):
+            (ax, ay), (bx, by) = line[k], line[k + 1]
+            dx, dy = (bx - ax) * skx, (by - ay) * sky
+            l2 = dx * dx + dy * dy
+            t = max(tmin, min(1.0, ((x - ax) * skx * dx + (y - ay) * sky * dy) / l2)) if l2 else tmin
+            return math.hypot((ax + (bx - ax) * t - x) * skx, (ay + (by - ay) * t - y) * sky), k, t
+
+        def run(first):
+            k0, t0, ds, projs = 0, 0.0, [], []
+            for n, (x, y) in enumerate(pts):
+                best = first if n == 0 else None
+                reach = cum[k0] + 6000
+                for k in range(k0, len(line) - 1) if best is None else ():
+                    if cum[k] > reach:
+                        break
+                    d, _, t = seg_dist(k, x, y, t0 if k == k0 else 0.0)
+                    if best is None or d < best[0] - 0.5:
+                        best = (d, k, t)
+                    if best[0] < 8 and d > 60:
+                        break   # the first good pass is it
+                if best is None:
+                    return 1e9, 0, []
+                ds.append(best[0])
+                k0, t0 = best[1], best[2]
+                (ax, ay), (bx, by) = line[k0], line[k0 + 1]
+                projs.append((k0, t0, (ax + (bx - ax) * t0, ay + (by - ay) * t0)))
+            return sum(min(d, 300) for d in ds) / len(ds), sum(1 for d in ds if d <= 50), projs
+
+        # the first stop anywhere along the line: a short run begins far down it, further than the search from the
+        # line's start reaches. A line can pass it more than once (a loop, a way out and back). So the fit is made
+        # as before, searching from the line's start, and again from every pass of the first stop (within 50 m):
+        # a pass counts only when the stops fit clearly better from it
+        passes, cur = [], None
+        for k in range(len(line) - 1):
+            c = seg_dist(k, *pts[0])
+            if c[0] < 50:
+                cur = c if cur is None or c[0] < cur[0] else cur
+            elif cur:
+                passes.append(cur)
+                cur = None
+        if cur:
+            passes.append(cur)
+        best_run = None
+        for first in [None] + passes:
+            r = run(first)
+            if best_run is None or r[0] < best_run[0] - 2:
+                best_run = r
+        return best_run
 
     osm_used = [0]
 
@@ -634,27 +746,62 @@ def main():
             return None
         return out, out_f, proj2
 
-    def under_runs(pts, line, flags):
-        """Which of a line's points lie underground, as runs [first, last] of point numbers: each point as the
-        nearest point of OpenStreetMap's line it was made from."""
-        cell, grid = 0.0003, {}
-        for (x, y), f in zip(line, flags):
-            grid.setdefault((int(x / cell), int(y / cell)), []).append((x, y, f))
-        runs = []
-        for i, (x, y) in enumerate(pts):
+    def under_runs(pts, gi, line, flags):
+        """Which stretches of a line lie underground, as runs [first, last] of point numbers. A point is underground
+        when the nearest stretch of OpenStreetMap's line it was made from is (the stretch, not its end points: a
+        tunnel drawn with two points 300 m apart has none of them near its middle). Where the line goes under or
+        comes out between two of its points (a portal on a straight track, a station hall), a point is set in
+        there, so a run begins and ends at the portal and not at the next bend. Gives the line with these points,
+        the stops' point numbers in it and the runs."""
+        cell, grid, lowcells = 0.0003, {}, set()
+        for n, ((ax, ay), (bx, by)) in enumerate(zip(line, line[1:])):
+            m = max(1, int(max(abs(bx - ax), abs(by - ay)) / cell * 2))
+            for k in range(m + 1):
+                c = (int((ax + (bx - ax) * k / m) / cell), int((ay + (by - ay) * k / m) / cell))
+                grid.setdefault(c, set()).add(n)
+                if flags[n] and flags[n + 1]:
+                    lowcells.update((c[0] + i, c[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+
+        def low(x, y):
             cx, cy, best = int(x / cell), int(y / cell), None
-            for gx in (cx - 1, cx, cx + 1):
-                for gy in (cy - 1, cy, cy + 1):
-                    for ox, oy, f in grid.get((gx, gy), []):
-                        d = (ox - x) ** 2 + (oy - y) ** 2
-                        if best is None or d < best[0]:
-                            best = (d, f)
-            if best and best[1]:
-                if runs and runs[-1][1] == i - 1:
-                    runs[-1][1] = i
-                else:
-                    runs.append([i, i])
-        return runs
+            if (cx, cy) not in lowcells:
+                return False   # nothing underground near here
+            for n in {n for gx in (cx - 1, cx, cx + 1) for gy in (cy - 1, cy, cy + 1) for n in grid.get((gx, gy), ())}:
+                (ax, ay), (bx, by) = line[n], line[n + 1]
+                dx, dy = (bx - ax) * skx, (by - ay) * sky
+                l2 = dx * dx + dy * dy
+                t = max(0.0, min(1.0, ((x - ax) * skx * dx + (y - ay) * sky * dy) / l2)) if l2 else 0.0
+                d = math.hypot((ax + (bx - ax) * t - x) * skx, (ay + (by - ay) * t - y) * sky)
+                if best is None or d < best[0]:
+                    best = (d, flags[n] and flags[n + 1])
+            return bool(best and best[1])
+
+        out, lows, moved = [pts[0]], [low(*pts[0])], [0]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            m = max(1, int(math.hypot((bx - ax) * skx, (by - ay) * sky) / 25))
+            f0, was = 0.0, lows[-1]
+            for k in range(1, m + 1):
+                f1 = k / m
+                now = low(ax + (bx - ax) * f1, ay + (by - ay) * f1)
+                if now != was:
+                    lo, hi = f0, f1   # the portal lies between: found to a metre or two
+                    for _ in range(5):
+                        mid = (lo + hi) / 2
+                        lo, hi = (mid, hi) if low(ax + (bx - ax) * mid, ay + (by - ay) * mid) == was else (lo, mid)
+                    if 0.0 < hi < 1.0:
+                        out.append([ax + (bx - ax) * hi, ay + (by - ay) * hi])
+                        lows.append(now)
+                f0, was = f1, now
+            out.append([bx, by])
+            lows.append(was)
+            moved.append(len(out) - 1)
+        runs = []
+        for i, f in enumerate(lows):
+            if f and runs and runs[-1][1] == i - 1:
+                runs[-1][1] = i
+            elif f:
+                runs.append([i, i])
+        return out, [moved[g] for g in gi], [r for r in runs if r[1] > r[0]]
 
     def enc_line(pts):
         """A line compact: whole tenths of a metre (micro-degrees), the first point as it is, every other as the step
@@ -676,6 +823,16 @@ def main():
         if cands:
             pts = [(stops[i][1], stops[i][2]) for i in p["s"]]
             scored = sorted(((along_fit(c[0], pts), c) for c in cands), key=lambda x: x[0][0])
+            # two lines that fit the stops alike (a line and its variant round another block): the one as long as
+            # the feed's course between the first stop and the last
+            if p["line"] and len(scored) > 1 and scored[1][0][0] < scored[0][0][0] + 2:
+                def span(sc):
+                    pr, c = sc[0][2], sc[1][0]
+                    return pr[0][1] * -math.hypot((c[pr[0][0] + 1][0] - c[pr[0][0]][0]) * skx, (c[pr[0][0] + 1][1] - c[pr[0][0]][1]) * sky) \
+                        + pr[-1][1] * math.hypot((c[pr[-1][0] + 1][0] - c[pr[-1][0]][0]) * skx, (c[pr[-1][0] + 1][1] - c[pr[-1][0]][1]) * sky) \
+                        + length(c[pr[0][0]:pr[-1][0] + 1])
+                course, alike = length(p["line"]), scored[0][0][0] + 2
+                scored.sort(key=lambda sc: abs(span(sc) - course) if sc[0][0] < alike and sc[0][2] else 1e9)
             (mean, near, osm_proj), (best_line, best_flags) = scored[0]
             # every stop along it; at a terminus where OpenStreetMap's route ends a little before the stop (it maps
             # the platform's end, not the stop's point) up to 300 m off: the train ends there
@@ -698,7 +855,19 @@ def main():
             if mean < 25 and ends_ok:
                 # the line reaches on to such a terminus, along the track's own direction
                 if far:
-                    best_line = ([pts[0]] if 0 in far else []) + list(best_line) + ([pts[-1]] if len(pts) - 1 in far else [])
+                    def onward(end, back, stop):
+                        # the point abreast of the stop on the track's straight continuation (not the stop's own
+                        # point: that lies between the two tracks, and both would bend to meet in it)
+                        ux, uy = (end[0] - back[0]) * skx, (end[1] - back[1]) * sky
+                        ul = math.hypot(ux, uy) or 1.0
+                        along = max(0.0, ((stop[0] - end[0]) * skx * ux + (stop[1] - end[1]) * sky * uy) / ul)
+                        return (end[0] + ux / ul * along / skx, end[1] + uy / ul * along / sky)
+
+                    def some_way_in(c):
+                        return next((q for q in c[1:] if math.hypot((q[0] - c[0][0]) * skx, (q[1] - c[0][1]) * sky) > 15), c[-1])
+
+                    best_line = ([onward(best_line[0], some_way_in(best_line), pts[0])] if 0 in far else []) + list(best_line) \
+                        + ([onward(best_line[-1], some_way_in(best_line[::-1]), pts[-1])] if len(pts) - 1 in far else [])
                     best_flags = ([best_flags[0]] if 0 in far else []) + list(best_flags) + ([best_flags[-1]] if len(pts) - 1 in far else [])
                     osm_proj = along_fit(best_line, pts)[2]
                 osm, osm_flags = best_line, best_flags
@@ -723,7 +892,9 @@ def main():
             if len(line) < 2:
                 proj.append((0, 0.0, (x, y)))
                 continue
-            reach = last_at + (3 * math.hypot((x - last_xy[0]) * kx, (y - last_xy[1]) * ky) + 800 if last_xy else 3000)
+            # (the first stop anywhere along the course: the feed's course is the whole trip's, also where the trip
+            # was cut to the city and begins far down it)
+            reach = last_at + 3 * math.hypot((x - last_xy[0]) * kx, (y - last_xy[1]) * ky) + 800 if last_xy else cum[-1]
             cands = []
             for k in range(last_k, len(line) - 1):
                 if cum[k] > reach:
@@ -788,6 +959,13 @@ def main():
                     gi2 = [g - 1 if g > drop else g for g in gi2]
                     stopset, changed = set(gi2), True
                     break
+        # what the arcs leave: a corner drawn with several points a few metres apart (a junction, a small roundabout:
+        # an arc set into each fits only a metre or two), a corner at a stop (the arcs are set from stop to stop and
+        # never at one), the join of two ways at a switch. The whole line is smoothed once more, over the stops too:
+        # U-Bahn over 30 m of track, a tram over 12 m, a bus over 16 m of street
+        kind = str(routes[p["r"]][1])
+        if len(keep) > 2:
+            keep, gi2 = smooth_line(keep, gi2, 15.0 if kind in ("1", "2") else 6.0 if kind == "0" else 8.0)
         # the timetable says minutes only, so several stops in a row share one: the times in between are spread by the
         # way, from where the minute changes to where it changes next (no vehicle covers a stretch in no time)
         at = [0.0]
@@ -824,8 +1002,11 @@ def main():
                 early = int(math.ceil(deficit))
                 offs = [0] + [o + early for o in offs[1:]]
                 p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
+        runs = []
+        if osm and any(osm_flags):
+            keep, gi2, runs = under_runs(keep, gi2, osm, osm_flags)
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
-                             "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}), **({"u": under_runs(keep, osm, osm_flags)} if osm and any(osm_flags) else {}),
+                             "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}), **({"u": runs} if runs else {}),
                              "t": sorted(set(p["trips"]))})
     print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
