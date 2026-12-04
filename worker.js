@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 12 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too

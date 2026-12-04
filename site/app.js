@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204060152";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204060152";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204060152";
-const V = "20261204060152"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204061115";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204061115";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204061115";
+const V = "20261204061115"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8c2edff73cb2";
@@ -122,11 +122,12 @@ const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` :
 
 /* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
 const apiMemo = new Map();
-async function api(path, ttl = 120000) {
+async function api(path, ttl = 120000, quiet = false) {
   const hit = apiMemo.get(path);
   if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
   const r = await fetch(path);
-  if (r.status === 429 || r.status === 503) busy();
+  // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
+  if ((r.status === 429 || r.status === 503) && !quiet) busy();
   if (r.ok) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
   return r;
 }
@@ -1723,7 +1724,7 @@ async function showDepartures(diva, place, tapped) {
 /* ---------- live from Vienna: disruptions and lifts out of order (Wiener Linien), free bikes (WienMobil Rad), roadworks
    (Stadt Wien). Each comes through the Worker, a minute old at most (roadworks half an hour), and only for places in Wien. */
 const inWien = (p) => { const b = CITIES.wien?.bounds; return !!(b && p && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1]); };
-const liveJson = (name, ttl) => api(`/api/${name}`, ttl).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const liveJson = (name, ttl) => api(`/api/${name}`, ttl, true).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const plainName = (n) => (n || "").toLowerCase().replace(/\b(s\+u|u|s|bahnhof|bhf|station)\b/g, "").replace(/[^a-zäöüß]/g, "");
 function liveNote(kind, lines, text) {
   const el = document.createElement("div"); el.className = "live-note"; el.dataset.kind = kind;
