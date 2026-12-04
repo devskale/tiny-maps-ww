@@ -5,8 +5,9 @@ name: release
 # built and tested by desktop.yml and the portable app by portable.yml. Pushes close together give one release: a
 # newer push cancels the run of the one before. Nothing new since the last release: nothing is built.
 #
-# The zips always go out; every installer that built and passed its test is attached, and one that did not is named
-# in the notes and the run's summary, without holding back the others. Started on another branch (to test this
+# The zips always go out once they are built (a zip test that failed, or found no runner, is named in the run's
+# summary as a warning); every installer that built and passed its test is attached, and one that did not is named
+# in the notes and the summary, without holding back the others. Started on another branch (to test this
 # file), it does everything except publishing: it shows the tag, the notes and the files it would have published.
 on:
   push:
@@ -64,10 +65,10 @@ jobs:
     permissions:
       contents: write
 
-  # waits for both, but needs only the zips: an installer that failed is left out and named, the rest go out
+  # waits for both, but needs only the built zips: an installer that failed is left out and named, the rest go out
   release:
     needs: [version, portable, desktop]
-    if: ${{ !cancelled() && needs.version.outputs.skip != '1' && needs.portable.result == 'success' }}
+    if: ${{ !cancelled() && needs.version.outputs.skip != '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -90,6 +91,7 @@ jobs:
           LAST: ${{ needs.version.outputs.last }}
           TAG: ${{ needs.version.outputs.tag }}
           DESKTOP: ${{ needs.desktop.result }}
+          PORTABLE: ${{ needs.portable.result }}
         run: |
           missing=()
           for f in tiny-maps-windows-x64-setup.exe tiny-maps-macos-arm64.dmg tiny-maps-macos-x64.dmg \
@@ -110,10 +112,11 @@ jobs:
           } > notes.md
           {
             echo "### $TAG"
-            echo "Installers: desktop.yml ended with **$DESKTOP**."
+            echo "Zips: portable.yml ended with **$PORTABLE**. Installers: desktop.yml ended with **$DESKTOP**."
             if [ ${#missing[@]} -gt 0 ]; then echo "Left out: ${missing[*]}"; else echo "All installers attached."; fi
           } >> "$GITHUB_STEP_SUMMARY"
           for f in "${missing[@]}"; do echo "::warning::$f is not in this release: its build or test failed"; done
+          if [ "$PORTABLE" != success ]; then echo "::warning::a zip test failed or found no runner (portable.yml: $PORTABLE); the zips go out as built"; fi
           ls -la dist
       - name: Release
         env:
