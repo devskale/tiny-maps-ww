@@ -40,12 +40,14 @@ jobs:
         id: v
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
-          changes=$(git log --reverse --format='- %s' "$last"..HEAD -- site worker.js local wrangler.jsonc)
           # (nothing new for the maps since the last release: no release)
-          if [ -z "$changes" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$(git log --format=%H "$last"..HEAD -- site worker.js local wrangler.jsonc)" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           IFS=. read -r major minor patch <<< "${last#v}"
-          echo "tag=v$major.$minor.$((patch + 1))" >> "$GITHUB_OUTPUT"
-          { echo "What changed since $last:"; echo; echo "$changes"; echo; cat .github/release-download.md; } > notes.md
+          tag="v$major.$minor.$((patch + 1))"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # the notes are for people who download the app: no commit messages (they speak of the servers behind the
+          # site), only where to see the changes and how to run it
+          { echo "The current version of tiny maps. What changed since $last: https://github.com/$GITHUB_REPOSITORY/compare/$last...$tag"; echo; cat .github/release-download.md; } > notes.md
       - name: Release
         if: steps.v.outputs.skip != '1'
         env:
