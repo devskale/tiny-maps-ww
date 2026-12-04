@@ -198,6 +198,16 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* info card for a place, right side under the camera buttons */
 .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); overflow-y: auto; overflow-x: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .card-head { display: flex; align-items: flex-start; gap: 10px; }
+/* on a computer: a vehicle's card at the right edge beside the buttons, so its line stays free; any card can be moved */
+@media (min-width: 641px) {
+  .card[data-kind="fahrzeug"] { left: auto; right: calc(var(--edge-r) + 52px); top: var(--top); transform: none; }
+  .card.placed { right: auto; transform: none; }
+}
+@media (min-width: 641px) and (pointer: fine) {
+  .card-head { cursor: grab; }
+  .card.dragging { transition: none; user-select: none; }
+  .card.dragging .card-head { cursor: grabbing; }
+}
 .card-head img { width: 34px; height: 34px; flex: none; margin-top: -2px; }
 .card-title { flex: 1; min-width: 0; }
 .card h2 { margin: 0; font: 700 21px/1.1 var(--font-ui); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }

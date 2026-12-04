@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204000401";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204000401";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204000401";
-const V = "20261204000401"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204011419";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204011419";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204011419";
+const V = "20261204011419"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "2a5b2ff4d4e3";
@@ -1296,6 +1296,7 @@ async function openCard(f) {
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
   clearInterval(depTimer);
   card.hidden = false;
+  placeCard();
   document.body.classList.add("card-open");
   if (cat.key === "citybike") showBikes(cardPlace);
   if (f.properties.d < 0) return;
@@ -1334,6 +1335,54 @@ function closeCard() {
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
 }
 $("cardClose").addEventListener("click", closeCard);
+// on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
+// so it fits another window size too); a double click on the head puts it back. Until then a vehicle's card opens at the
+// right edge, so the line it shows stays in view, and a place's in the middle
+const cardDesk = matchMedia("(min-width: 641px) and (pointer: fine)");
+function placeCard() {
+  const card = $("card");
+  card.classList.remove("placed"); card.style.left = card.style.top = "";
+  if (!cardDesk.matches || card.hidden) return;
+  let at = null;
+  try { at = JSON.parse(localStorage.getItem("tv-card-at")); } catch {}
+  if (!at || !(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1)) return;
+  const box = card.offsetParent?.getBoundingClientRect(); if (!box) return;
+  card.classList.add("placed");
+  card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px";
+  card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px";
+}
+addEventListener("resize", placeCard);
+{
+  const head = $("card").querySelector(".card-head");
+  let drag = null;
+  head.addEventListener("pointerdown", (e) => {
+    if (!cardDesk.matches || e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
+    const card = $("card"), r = card.getBoundingClientRect(), box = card.offsetParent.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, box, w: r.width, h: r.height };
+    card.classList.add("placed", "dragging"); card.style.left = r.left - box.left + "px"; card.style.top = r.top - box.top + "px";
+    head.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const { box, w, h } = drag, card = $("card");
+    card.style.left = Math.max(0, Math.min(box.width - w, e.clientX - box.left - drag.dx)) + "px";
+    card.style.top = Math.max(0, Math.min(box.height - h, e.clientY - box.top - drag.dy)) + "px";
+  });
+  const drop = () => {
+    if (!drag) return;
+    const { box, w, h } = drag, card = $("card");
+    drag = null; card.classList.remove("dragging");
+    const x = parseFloat(card.style.left) / Math.max(1, box.width - w), y = parseFloat(card.style.top) / Math.max(1, box.height - h);
+    try { localStorage.setItem("tv-card-at", JSON.stringify({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) })); } catch {}
+  };
+  head.addEventListener("pointerup", drop);
+  head.addEventListener("pointercancel", drop);
+  head.addEventListener("dblclick", (e) => {
+    if (!cardDesk.matches || e.target.closest("button")) return;
+    try { localStorage.removeItem("tv-card-at"); } catch {}
+    placeCard();
+  });
+}
 $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(cardPlace.pos, cardPlace.name); closeCard(); });
 
 /* ---------- the radar shows the blips too, as a game radar does ---------- */
@@ -1780,6 +1829,7 @@ function showVehicle(v) {
   $("cardDeps").replaceChildren(...notes, list);
   $("cardDeps").hidden = false;
   card.hidden = false;
+  placeCard();
   document.body.classList.add("card-open");
   vehicleLive(v, ahead[0]);
   const src = map.getSource("veh-route");
@@ -2449,6 +2499,7 @@ function showAddress(it) {
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
   $("cardRoute").hidden = false;
   card.hidden = false;
+  placeCard();
   document.body.classList.add("card-open");
 }
 

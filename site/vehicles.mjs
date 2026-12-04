@@ -302,7 +302,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   /* ---------- drawing: one WebGL layer for the dots and the models ---------- */
   let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, frameAt = -1;
   // the vehicles on the street are drawn after the buildings, tested against their depth, so a house hides a tram
-  // behind it; the outlines in tunnels and the badges come on top of everything, as if seen through the city
+  // behind it; the outlines in tunnels come on top of the city, as if seen through it, and the badges on top of all
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
     onAdd(_, g) {
@@ -325,9 +325,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     render(g, o) {
       const z = map.getZoom();
       if (!on || z < 13 || paused?.()) return;
-      const matrix = matrixOf(o);
-      if (z >= MODELS_FROM) drawModels(matrix, "ghost");
-      drawBadges(matrix, z);
+      if (z >= MODELS_FROM) drawModels(matrixOf(o), "ghost");
+    },
+  };
+  // the badges above everything, the places' icons too: a U-Bahn sign or a café must not sit on a moving line's number
+  const badgeLayer = {
+    id: "vehicles-badges", type: "custom", renderingMode: "3d",
+    render(g, o) {
+      const z = map.getZoom();
+      if (!on || z < 13 || paused?.()) return;
+      drawBadges(matrixOf(o), z);
       refreshLive();
       // the next frame only as often as the vehicles move a pixel on screen (they run about 10 m/s): a few a second far
       // out, up to 30 close up; nothing while none is in view. Each frame redraws the whole map, so this is the cost
@@ -355,6 +362,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   };
   map.addLayer(solidLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+  map.addLayer(badgeLayer);
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
   // told apart so the shader can paint windows, doors, the windscreen and the roof
