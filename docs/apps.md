@@ -186,9 +186,13 @@ statistics are switched off, and the app keeps no cookies.
 - `MainActivity.kt`: the WebView's settings, Android's location permission (asked the first time the page wants the
   location, for the app's own origin only), links to other sites in the browser, the back button through the page's
   history. Turning the phone, a keyboard or dark mode do not load the page again.
-- Edge to edge: Android 15 and newer draw every app under the status and navigation bars. The WebView fills the
-  screen there and hands the size of the bars to the page as its safe-area insets. Older versions keep the page
-  between the bars.
+- Edge to edge: Android 15 and newer draw every app under the status and navigation bars, and the app leaves it so.
+  Older versions keep the page between the bars. On the newer ones the page's top and bottom controls rely on the
+  WebView handing the size of the bars to the page as its safe-area insets. Chromium's source does that for a WebView
+  that fills the screen (`AwDisplayCutoutController` counts the system bars and the display cutout). Since which
+  WebView version is not known, and nothing has run on a phone yet. The screenshots of the emulator test (Android 17)
+  are the first place to see it: if the search field sits under the status bar there, the app has to pad the WebView
+  by the bars instead.
 - The launcher icon is the site's Austria icon; `apps/android/icon.py` makes the layer Android needs from it.
 
 Debug builds also write the page's console to the log (`adb logcat -s TinyMaps`), one line for every answer of

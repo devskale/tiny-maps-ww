@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The page draws its own interface: no action bar, the sea behind it while it loads. Android 15 and newer draw
-         the app under the system bars, and the WebView hands their size to the page as its safe-area insets; older
-         versions keep the page between the bars, with a status bar in the colour of the sea -->
+         the app under the system bars, where a WebView that fills the screen should hand their size to the page as
+         its safe-area insets (WebView's source says so; not yet seen on a phone, see docs/apps.md); older versions
+         keep the page between the bars, with a status bar in the colour of the sea -->
     <style name="Theme.TinyMaps" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/sea</item>
         <item name="android:statusBarColor">@color/sea</item>

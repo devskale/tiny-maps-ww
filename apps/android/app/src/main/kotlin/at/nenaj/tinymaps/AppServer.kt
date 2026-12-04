@@ -151,7 +151,7 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
                     conn.disconnect()
                     val next = if (location == null) null else URL(target, location)
                     if (next == null || next.protocol != "https" || (next.port != -1 && next.port != 443) ||
-                        next.host.lowercase() !in hosts || hops == maxRedirects
+                        next.host.orEmpty().lowercase() !in hosts || hops == maxRedirects
                     ) throw OffTheList()
                     target = next
                     hops++
