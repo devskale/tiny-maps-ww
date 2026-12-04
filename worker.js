@@ -585,7 +585,9 @@ async function liveTimes(url, ctx) {
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
   return cachedJson("live3/" + ids.join(","), 20, async () => {
-    const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&"));
+    // (the Wiener Linien answer an error now and then, gone a moment later: asked once more after 400 ms)
+    const u = "https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&");
+    const d = await getJson(u).catch(async () => { await new Promise((r) => setTimeout(r, 400)); return getJson(u); });
     const out = [];
     for (const m of d.data?.monitors || []) {
       const rbl = m.locationStop?.properties?.attributes?.rbl;
