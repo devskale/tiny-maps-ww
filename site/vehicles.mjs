@@ -1814,6 +1814,9 @@ const TYPES = {
   MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
 };
 for (const [name, T] of Object.entries(TYPES)) {
+  // (written above with the part behind each joint; drawn with the part in front of it, in the gap behind that one)
+  const js = T.parts.map((p) => p.joint);
+  T.parts = T.parts.map((p, k) => ({ ...p, joint: js[k + 1] ?? null }));
   T.name = name;
   T.total = T.parts.reduce((s, p, i) => s + p.len + (i < T.parts.length - 1 ? p.gap : 0), 0);
 }
