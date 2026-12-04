@@ -295,8 +295,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-street { font: 700 27px/1.05 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
 .nav-then { font: 600 14px/1.2 var(--font-ui); letter-spacing: .06em; color: var(--dim); }
 .nav-then:empty { display: none; }
-.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; align-items: center; gap: 12px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; }
-.nav-left { display: flex; flex-direction: column; gap: 3px; }
+.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; align-items: center; gap: 8px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; }
+.nav-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-right: 4px; }
 /* the speedometer and the limit sign, above the bar on its left: the sign round, white with a red ring as on the road */
 .nav-speed { position: absolute; left: max(12px, calc(50% - 248px)); bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .nav-limit { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #C8102E, 0 3px 10px rgb(10 18 30 / .35); color: #0A121E; font: 700 25px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -307,16 +307,57 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-speed.over .nav-kmh b { color: #FF4A4A; }
 .nav-time { font: 700 34px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 .nav-rest { font: 600 15px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.nav-voice { margin-left: auto; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
+.nav-share { margin-left: auto; width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
+.nav-share svg { width: 22px; height: 22px; }
+.nav-share + .nav-voice { margin-left: 0; }
+.nav-voice { margin-left: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
 .nav-voice svg { width: 22px; height: 22px; }
 .nav-voice[aria-pressed="false"] .wave { display: none; }
 .nav-voice[aria-pressed="false"] { color: var(--dim); }
 .nav-voice { position: relative; }
 .nav-voice[data-state="loading"]::after { content: attr(data-loading); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-.nav-end { margin-left: 0; padding: 12px 16px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.nav-end { margin-left: 0; flex: none; padding: 14px 14px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .ride-recenter[hidden], .nav-recenter[hidden] { display: none; }
 .nav-recenter { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; padding: 12px 18px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgb(10 18 30 / .4); }
 .nav-gps { position: absolute; right: var(--edge-r); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 6; margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+/* the top while there is no move to show (GPS looking, a new route on its way): the box in the street sign's blue */
+.nav-top[data-state] .nav-turn { background: #1E3A5C; }
+.nav-turn span:empty { display: none; }
+/* no position: one message and one button, where the next move would be */
+.nav-note { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--hud-solid); color: var(--fg); }
+.nav-note[hidden], .nav-take[hidden] { display: none; }
+.nav-note h2 { margin: 0; font: 700 24px/1.1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
+.nav-note p { margin: 0; font: 600 18px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--dim); }
+.nav-note button { align-self: flex-start; padding: 14px 16px; border: 0; background: var(--fg); color: var(--ink); font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+/* a navigation from a link: where it goes, how, and one button to start it here */
+.nav-take { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); z-index: 8; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: rgb(9 15 26); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.nav-take-head { display: flex; gap: 12px; align-items: flex-start; }
+.nav-take-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; background: var(--route); }
+.nav-take-icon svg { width: 26px; height: 26px; }
+.nav-take-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nav-take-label { font: 600 14px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.nav-take h2 { margin: 0; font: 700 28px/1.05 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
+.nav-take-how { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav-take-how span { padding: 8px 12px; background: rgb(255 255 255 / .08); font: 700 15px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.nav-take-text { margin: 0; font: 600 18px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--dim); }
+.nav-take-acts { display: flex; flex-direction: column; gap: 8px; }
+.nav-take-go { padding: 16px; border: 0; background: var(--route); color: #fff; font: 700 20px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.nav-take-close { padding: 14px 12px; border: 0; background: transparent; color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.nav-take.is-replace .nav-take-acts { flex-direction: row; }
+.nav-take.is-replace .nav-take-acts button { flex: 1; padding: 16px 12px; font-size: 20px; }
+.nav-take.is-replace .nav-take-close { background: rgb(255 255 255 / .12); }
+body.taking .trip { display: none !important; }
+/* your position while navigating: a marker the camera follows in the same frame (app.js, glide) */
+.nav-puck { pointer-events: none; }
+.nav-puck svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 640px) {
+  .nav-note { top: max(8px, env(safe-area-inset-top, 0px)); width: calc(100% - 16px); }
+  .nav-take { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none; border-radius: 14px 14px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 360px) {
+  .nav-bottom { padding-left: 12px; padding-right: 12px; }
+  .nav-end { padding: 14px 10px; letter-spacing: .06em; }
+}
 .navigating .controls { display: none !important; }
 .navigating .legend, .navigating .controls > :not(#mode):not(#north), .navigating .trip, .navigating .card, .navigating .bezirk, .navigating .credit, .navigating .foot, .navigating .radar { display: none !important; }
 .navigating .where { bottom: 110px; }
@@ -623,8 +664,8 @@ noscript .notice { z-index: 9; }
 .live-notes[open] > summary { margin-bottom: 6px; }
 
 /* larger text, chosen in the settings: the panels grow as a whole, so nothing inside them breaks */
-body[data-text="l"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom) { zoom: 1.15; }
-body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom) { zoom: 1.3; }
+body[data-text="l"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom, .nav-note, .nav-take) { zoom: 1.15; }
+body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom, .nav-note, .nav-take) { zoom: 1.3; }
 
 /* search: a bar at the top middle, the suggestions under it */
 .find { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 7; width: min(480px, calc(100% - 140px)); }

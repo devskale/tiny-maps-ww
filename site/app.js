@@ -416,7 +416,7 @@ const hashParams = () => new URLSearchParams(location.hash.slice(1));
 // the part after # as one readable string: commas and slashes plain, a key without a value (polar, mitfahren) bare,
 // everything else encoded, so a name with "&", "#" or "+" in it ("H&M") stays one value. Every writer of the hash
 // goes through here (MapLibre's own too, see below: it used to decode the whole hash and split such a name)
-const FLAGS = ["polar", "mitfahren", "fahrersicht"];
+const FLAGS = ["polar", "mitfahren", "fahrersicht", "navi"];
 let shareFor = null;   // the share menu's link and the button it opened from (see share())
 function hashString(p) {
   return p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/%3A/gi, ":")
@@ -472,7 +472,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   writeHash(p);
 }
 if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
-  get nav() { return nav; }, get voice() { return voice; }, warnCams, routeCams, setPos: (p) => { player.pos = p; } };
+  get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; } };
 // (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
@@ -1208,6 +1208,7 @@ function linkParam(key, value) {
 }
 function clearWaypoint() {
   waypoint = null;
+  gpsWarm(false);
   linkParam("ziel"); linkParam("zn");
   $("tripShare").hidden = true; if (shareFor?.btn === $("tripShare")) closeShare();
   $("goalInput").value = "";
@@ -1274,7 +1275,7 @@ async function osrmRoute(from, to, profile = "car") {
 }
 const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 async function updateRoute() {
-  if (!waypoint) return;
+  if (!waypoint || nav.on) return;
   clearTransit();
   $("tripLegs").hidden = true;
   $("trip").hidden = false;
@@ -1311,6 +1312,7 @@ async function updateRoute() {
   if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); return; }
   setRoute(r);
   $("navGo").hidden = !!startPick || !player.pos;
+  if (!$("navGo").hidden) gpsWarm(true);
   label.textContent = fmtDist(r.metres);
   $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
   if (r.line.length > 2) setHeading(bearingOf(r.line[0], r.line[Math.min(2, r.line.length - 1)]));
@@ -1539,16 +1541,23 @@ function openPolarView(tapped) {
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
-// a goal in the link (after a reload or from a shared link): the same route again
+// a goal in the link (after a reload or from a shared link): the same route again. With &navi a navigation: one tap
+// starts it from this device's own position (or carries on with it, after a reload of the window that navigated)
 {
   const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
-  const start = lonLat(h.get("start")), sn = h.get("sn");
+  const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi");
+  if (navi) { h.delete("navi"); writeHash(h); }
   if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
     if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
     if (name) $("goalInput").value = name;
     // the start the link names (quietly: the route is asked for once, by setWaypoint)
-    if (start) { startPick = { pos: start, name: sn || tr("Punkt auf der Karte") }; startMarker.setLngLat(start).addTo(map); setStartField(startPick.name); }
+    if (start && !navi) { startPick = { pos: start, name: sn || tr("Punkt auf der Karte") }; startMarker.setLngLat(start).addTo(map); setStartField(startPick.name); }
     setWaypoint([x, y], name || null);
+    if (navi) {
+      let here = null;
+      try { here = sessionStorage.getItem("tv-nav-here"); } catch {}
+      openTake({ resume: here === `${r5(x)},${r5(y)}`, other: navElsewhere() });
+    }
   });
 }
 /* ---------- sharing: one link for what is open, made from this page's own address (maps.nenaj.at, world.nenaj.at,
@@ -1565,6 +1574,7 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
 function shareKind() {
+  if (nav.on && waypoint) return "nav";
   if (riding) return "ride";
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
   if (kind === "fahrzeug" && shownVehicle) return "vehicle";
@@ -1597,6 +1607,18 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+  } else if (kind === "nav") {
+    // a running navigation: the goal, the way and step-free, opened on another device it starts from that device's
+    // own position. Never this one's: the map looks at the goal, not at where the camera follows you
+    p.delete("show");
+    p.set("map", `15/${r5(waypoint.pos[1])}/${r5(waypoint.pos[0])}/0/0`);
+    p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
+    const goal = waypoint.name || $("goalInput").value.trim();
+    if (goal) p.set("zn", goal);
+    if (tripMode !== "auto") p.set("mit", tripMode);
+    if (access) p.set("bf", "1");
+    p.set("navi", "");
+    title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehicles?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -2496,7 +2518,7 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); nav.fps = sel.value; });
   }
 }
 let ubahnTracks = null;
@@ -3831,11 +3853,18 @@ function whenQuery(later) {
 }
 
 /* ---------- navigation: follow your real position along the route, the next move large on top ---------- */
-const nav = { on: false, watch: 0, route: null, cum: [], steps: [], profile: "car", lastReroute: 0, off: 0 };
+// fix: the last position from the GPS as used ({ p, v m/s, h degrees or null, t, acc, s metres along the route or null});
+// anchor: where you stand (the GPS wanders a few metres at a red light: such fixes keep the dot where it is);
+// coarse: the route was planned from a rough or old position (the phone's last known one), planned again quietly
+// once a precise fix lies off it; reroute: null, "busy" or "failed"
+const nav = { on: false, watch: 0, route: null, cum: [], steps: [], profile: "car", lastReroute: 0, off: 0, follow: true,
+  fix: null, anchor: null, lastFix: 0, gpsStart: 0, coarse: false, planning: false, reroute: null, next: null, done: undefined,
+  clock: 0, zoomOff: 0, pinchAt: 0, fps: "30" };
 const TURN = {
   left: "M14 20v-7a3 3 0 0 0-3-3H5m4-4L5 10l4 4", right: "M10 20v-7a3 3 0 0 1 3-3h6m-4-4 4 4-4 4",
   "slight left": "M15 20v-6l-7-7m0 5V7h5", "slight right": "M9 20v-6l7-7m0 5V7h-5", "sharp left": "M16 4v9l-9 7m0-5v5h5", "sharp right": "M8 4v9l9 7m0-5v5h-5",
   straight: "M12 20V4m-5 5 5-5 5 5", uturn: "M8 20V9a4 4 0 0 1 8 0v4m-3-3 3 3 3-3", arrive: "M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  search: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5", reroute: "M19 12a7 7 0 1 1-2.05-4.95M19 4v4.5h-4.5",
 };
 const MOD = { left: "links", right: "rechts", "slight left": "leicht links", "slight right": "leicht rechts", "sharp left": "scharf links", "sharp right": "scharf rechts", straight: "geradeaus", uturn: "wenden" };
 function say(st) {
@@ -3872,49 +3901,108 @@ function sayEn(st) {
 }
 const sayShown = (st) => (LANG === "de" ? say(st) : sayEn(st));
 const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "foot" : "car");
+const modeLabel = (m) => tr(m === "rad" ? "Rad" : m === "fuss" ? "Zu Fuß" : "Auto");
+const modeName = () => modeLabel(tripMode);
+// how close the camera is while you go: further out the faster you drive
+const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
+const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
   const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r?.line?.length) return false;
-  nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false;
+  if (!r?.line?.length || !nav.on) return false;
+  nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
+  // the dot finds its place on the new line from where it is drawn now (see glide)
+  glide.mode = null; glide.i = 0; glide.trimS = -1;
+  if (nav.fix) snapFix(nav.fix);
   return true;
 }
 // the closest point on the route's line, not just its nearest corner: on a long straight street the corners lie far
-// apart, and measuring to them alone took a car in the middle of the street for one that had left the route
-function nearestOnRoute(p) {
-  const L = nav.route.line;
-  let best = { i: 0, d: Infinity, at: 0 };
+// apart, and measuring to them alone took a car in the middle of the street for one that had left the route.
+// near: metres along the route where you were last; only the stretch around it is searched (a route that passes the
+// same street twice is not mistaken for its other pass), the whole line when nothing is close there
+function nearestOnRoute(p, near) {
+  const L = nav.route.line, C = nav.cum;
+  let best = { i: 0, d: Infinity, at: 0, pt: L[0] };
   for (let i = 0; i < L.length - 1; i++) {
+    if (near != null && (C[i + 1] < near - 250 || C[i] > near + 400)) continue;
     const ax = (L[i][0] - p[0]) * KX, ay = (L[i][1] - p[1]) * KY, bx = (L[i + 1][0] - p[0]) * KX, by = (L[i + 1][1] - p[1]) * KY;
     const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
     const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
     const d = Math.hypot(ax + dx * t, ay + dy * t);
-    if (d < best.d) best = { i, d, at: nav.cum[i] + (nav.cum[i + 1] - nav.cum[i]) * t, pt: [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t] };
+    if (d < best.d) best = { i, d, at: C[i] + (C[i + 1] - C[i]) * t, pt: [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t] };
   }
-  if (L.length === 1) best = { i: 0, d: dist(p[0], p[1], L[0][0], L[0][1]), at: 0 };
+  if (near != null && best.d > 60) return nearestOnRoute(p);
+  if (L.length === 1) best = { i: 0, d: dist(p[0], p[1], L[0][0], L[0][1]), at: 0, pt: L[0] };
   return best;
+}
+// the point this many metres along the route (from the segment i on, which the dot passed last)
+function routeAt(s, i = 0) {
+  const L = nav.route.line, C = nav.cum;
+  s = Math.max(0, Math.min(C[C.length - 1], s));
+  i = Math.max(0, Math.min(i, C.length - 2));
+  while (i > 0 && C[i] > s) i--;
+  while (i < C.length - 2 && C[i + 1] < s) i++;
+  const len = C[i + 1] - C[i], t = len > 0 ? (s - C[i]) / len : 0;
+  return { i, p: [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t] };
+}
+// a fix close to the route counts as on it: then the dot moves along the line (snapped, so it keeps to the road)
+function snapFix(f) {
+  f.s = null;
+  if (!nav.route || nav.route.line.length < 2) return;
+  const n = nearestOnRoute(f.p, nav.done), snap = nav.profile === "car" ? 25 : nav.profile === "bike" ? 18 : 14;
+  if (n.d <= Math.max(snap, Math.min(f.acc || 0, 35))) f.s = n.at;
+}
+function navGlyph(d, filled) {
+  $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+// the top while there is no next move to show: looking for your position, or planning anew after you left the route
+function navTopState(kind) {
+  $("navTop").dataset.state = kind;
+  if (kind === "search") {
+    navGlyph(TURN.search);
+    setText("navIn", `${Math.round((performance.now() - nav.gpsStart) / 1000)} s`);
+    setText("navWhat", tr("GPS sucht deinen Standort")); setText("navStreet", goalName()); setText("navThen", tr("Die Route startet, sobald er da ist"));
+    setText("navTime", modeName()); setText("navRest", tr("nach {goal}", { goal: goalName() }));
+  } else {
+    navGlyph(TURN.reroute);
+    setText("navIn", ""); setText("navWhat", tr("Abseits der Route"));
+    setText("navStreet", tr(kind === "failed" ? "Keine Verbindung" : "Neue Route"));
+    setText("navThen", tr(kind === "failed" ? "Ich versuche es gleich wieder" : "wird berechnet"));
+  }
+}
+// off the route: a new one from here, said once and shown at the top until it is there; without a connection the top
+// says so and it is tried again every 10 s while you are still off it. quiet: the first precise fix showed that the
+// rough start was wrong, nothing to say
+function reroute(quiet) {
+  nav.lastReroute = Date.now(); nav.off = 0;
+  const again = nav.reroute === "failed";
+  nav.reroute = "busy";
+  if (!quiet) { navTopState("reroute"); if (!again) speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); }
+  voice.said.clear();
+  navRoute().then((ok) => {
+    if (!nav.on) return;
+    if (ok) { nav.reroute = null; navUpdate(); }
+    else if (quiet) nav.reroute = null;
+    else { nav.reroute = "failed"; navTopState("failed"); }
+  });
 }
 function navUpdate() {
   if (!nav.on || !nav.route || !player.pos) return;
-  const { d, at: done, i: seg, pt } = nearestOnRoute(player.pos);
+  const { d, at: done } = nearestOnRoute(player.pos, nav.done);
+  nav.done = done;
   const total = nav.cum[nav.cum.length - 1], left = Math.max(0, total - done);
-  // the way already driven goes from the map: the line starts where you are
-  if (pt && d < 60) {
-    const mode = nav.profile === "foot" ? "fuss" : nav.profile === "bike" ? "rad" : "auto";
-    const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [pt, ...nav.route.line.slice(seg + 1)] }, properties: { mode } },
-      ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
-    map.getSource("route")?.setData(fc);
-    radar?.getSource("route")?.setData(fc);
-  }
   // off the route for two fixes in a row: plan again from here (at most every 20 s)
   const limit = nav.profile === "foot" ? 35 : 50;
   // counted only once you have been on it: a start inside a building or a courtyard, away from the street the route
   // begins on, is no detour (it planned again at once and said so, for the same route)
-  if (d <= limit) nav.joined = true;
+  if (d <= limit) { nav.joined = true; if (nav.reroute === "failed") nav.reroute = null; }
   nav.off = nav.joined && d > limit ? nav.off + 1 : 0;
-  if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); voice.said.clear(); navRoute().then(navUpdate); return; }
+  if (nav.off >= 2 && nav.reroute !== "busy" && Date.now() - nav.lastReroute > (nav.reroute === "failed" ? 10000 : 20000)) { reroute(false); return; }
+  showSpeed(done);
+  if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
   if (left < 25 && d < 60) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
   // the next move: the first one ahead of where you are. A street that only changes its name, or "carry on
@@ -3926,45 +4014,248 @@ function navUpdate() {
     const m = nav.moves[k];
     if (m.at > done + 8) { next = { ...m, metres: m.at - done }; const a = nav.moves[k + 1]; if (a) after = { ...a, metres: a.at - done }; break; }
   }
+  nav.next = next;
   const st = next?.st || { type: "arrive" };
   announce(next, after);
   warnCams(done);
-  showSpeed(done);
   // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
   if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
-  $("navGlyph").innerHTML = `<path d="${TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight}" fill="${st.type === "arrive" ? "#fff" : "none"}" stroke="${st.type === "arrive" ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-  $("navIn").textContent = next ? fmtDist(Math.max(0, next.metres)) : fmtDist(left);
-  $("navWhat").textContent = sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : "");
-  $("navStreet").textContent = st.type === "arrive" ? (waypoint.name || tr("Ziel")) : (st.name || "");
+  delete $("navTop").dataset.state;
+  navGlyph(TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight, st.type === "arrive");
+  setText("navWhat", sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : ""));
+  setText("navStreet", st.type === "arrive" ? goalName() : (st.name || ""));
   const af = after?.st;
-  $("navThen").textContent = af && af.type !== "arrive"
-    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "";
+  setText("navThen", af && af.type !== "arrive"
+    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "");
   const secs = nav.route.seconds * (left / Math.max(1, total));
-  $("navTime").textContent = fmtTime(secs);
+  setText("navTime", fmtTime(secs));
   const eta = new Date(Date.now() + secs * 1000);
   wpEl.querySelector(".wp-label").textContent = fmtDist(left);
-  $("navRest").textContent = `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` });
+  setText("navRest", `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` }));
+  navTexts(true);
 }
-function onFix(pos) {
-  const p = [pos.coords.longitude, pos.coords.latitude];
-  const prev = player.pos;
-  player.pos = p;
-  trackSpeed(pos);
-  if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 0.8) player.heading = pos.coords.heading;
-  if (nav.profile === "car" && pos.coords.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
-  else if (prev && dist(prev[0], prev[1], p[0], p[1]) > 4) player.heading = bearingOf(prev, p);
-  showPlayer();
-  if (nav.follow) {
-    // faster means further ahead: zoom out a little with speed (km/h from the GPS where it gives one)
-    const kmh = Number.isFinite(pos.coords.speed) ? pos.coords.speed * 3.6 : 0;
-    const zoom = nav.profile === "car" ? Math.max(15, 17 - Math.min(2, kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6;
-    nav.autoMove = true;
-    map.easeTo({ center: p, bearing: player.heading, pitch: 58, zoom, duration: reduceMotion ? 0 : 900, padding: { top: innerWidth <= 640 ? 150 : 130, bottom: innerWidth <= 640 ? 170 : 140 } });
-    map.once("moveend", () => { nav.autoMove = false; });
+
+/* the dot: GPS fixes come about once a second, the dot moves in every frame the map draws. Along the route it moves by
+   metres along the line: from the last fix on at the speed the GPS gave, for a little over a second, then slower, at
+   rest 2.6 s after the last fix (a tunnel, a lost signal: it stops near the last known spot instead of driving on).
+   A new fix corrects it by speeding up or slowing down, never by a step and never backwards; only a big difference
+   (the first precise fix after a rough one, a new route) is a jump. Away from the route it eases towards the fix,
+   a little ahead in the direction of travel. The camera follows it in the same frame (see navFrame) */
+const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
+  zoom: null, pitch: null, camH: null, blend: 1, from: null, cam: null, px: 0, hidden: true };
+const A1 = 1.1, A2 = 2.6;
+const aheadOf = (v, a) => (a <= A1 ? v * a : a >= A2 ? v * (A1 + (A2 - A1) / 2) : v * (a - (a - A1) ** 2 / (2 * (A2 - A1))));
+const speedAt = (v, a) => (a <= A1 ? v : a >= A2 ? 0 : (v * (A2 - a)) / (A2 - A1));
+const puckEl = document.createElement("div");
+puckEl.className = "nav-puck";
+puckEl.innerHTML = PLAYER_SVG.replace('id="c"', 'id="puckc"').replace("url(#c)", "url(#puckc)");
+// (a marker, not the map's own layer: a layer's data reaches the screen a frame or two after it is set, the marker
+// in the same frame as the camera, so the dot sits still on the screen while the city moves under it)
+const puck = new maplibregl.Marker({ element: puckEl, rotationAlignment: "map", pitchAlignment: "map", subpixelPositioning: true });
+const navPad = () => (innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+const angleTo = (from, to) => ((to - from + 540) % 360) - 180;
+function stepGlide(dt, now) {
+  const f = nav.fix;
+  if (!f) return false;
+  const a = Math.max(0, (now - f.t) / 1000), v = f.v || 0, vp = speedAt(v, a);
+  let headTo = null;
+  if (!glide.pos) {
+    glide.pos = f.s != null ? routeAt(f.s).p : f.p.slice();
+    glide.s = f.s ?? 0; glide.mode = f.s != null ? "route" : "free"; glide.off = [0, 0];
+    glide.h = f.h ?? player.heading ?? 0;
   }
+  if (f.s != null) {
+    if (glide.mode !== "route") {
+      // onto the line from where the dot is drawn: the step sideways fades out over half a second
+      const n = nearestOnRoute(glide.pos, f.s);
+      glide.s = Math.abs(n.at - f.s) < 80 ? n.at : f.s; glide.i = 0;
+      const q = routeAt(glide.s).p;
+      glide.off = [glide.pos[0] - q[0], glide.pos[1] - q[1]];
+      glide.mode = "route";
+    }
+    const total = nav.cum[nav.cum.length - 1], target = Math.min(total, f.s + aheadOf(v, a)), err = target - glide.s;
+    if (err > 80 || err < -60) glide.s = target;
+    else glide.s = Math.min(total, glide.s + Math.max(0, Math.min(vp + err * 1.6, Math.max(2 * vp, vp + 6))) * dt);
+    const r = routeAt(glide.s, glide.i);
+    glide.i = r.i;
+    const k = Math.exp(-dt / 0.5);
+    glide.off = [glide.off[0] * k, glide.off[1] * k];
+    glide.pos = [r.p[0] + glide.off[0], r.p[1] + glide.off[1]];
+    // the way the road goes just here (a little behind and ahead), so the dot and the camera turn with the bend
+    if (v > 0.5) headTo = bearingOf(routeAt(glide.s - 4, glide.i).p, routeAt(glide.s + 12, glide.i).p);
+  } else {
+    glide.mode = "free";
+    let tx = f.p[0], ty = f.p[1];
+    if (f.h != null && v > 0.5) { const d = aheadOf(v, a), r = (f.h * Math.PI) / 180; tx += (Math.sin(r) * d) / KX; ty += (Math.cos(r) * d) / KY; }
+    const dx = (tx - glide.pos[0]) * KX, dy = (ty - glide.pos[1]) * KY, d = Math.hypot(dx, dy);
+    if (d > 80) glide.pos = [tx, ty];
+    else if (d > 0.01) {
+      const step = Math.min(d * (1 - Math.exp(-dt / 0.45)), Math.max(2 * vp, vp + 6) * dt + 0.05);
+      glide.pos = [glide.pos[0] + (dx / d) * step / KX, glide.pos[1] + (dy / d) * step / KY];
+    }
+    if (f.h != null && v > 0.5) headTo = f.h;
+  }
+  if (headTo != null) glide.h = (glide.h + angleTo(glide.h, headTo) * (1 - Math.exp(-dt / 0.3)) + 360) % 360;
+  player.heading = glide.h;
+  return true;
+}
+// the next move's distance and the way left, from where the dot is drawn: four times a second, counting down evenly
+// (and the route line, which starts just behind the dot)
+function navTexts(now) {
+  if (!nav.route || nav.reroute) return;
+  const t = performance.now();
+  if (!now && t - glide.text < 250) return;
+  glide.text = t;
+  const s = glide.mode === "route" ? glide.s : nav.done ?? 0, total = nav.cum[nav.cum.length - 1];
+  setText("navIn", fmtDist(Math.max(0, (nav.next ? nav.next.at : total) - s)));
+  if (glide.mode === "route" && Math.abs(s - glide.trimS) > 3) {
+    glide.trimS = s;
+    const r = routeAt(Math.max(0, s - 3), 0), mode = nav.profile === "foot" ? "fuss" : nav.profile === "bike" ? "rad" : "auto";
+    const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [r.p, ...nav.route.line.slice(r.i + 1)] }, properties: { mode } },
+      ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
+    map.getSource("route")?.setData(fc);
+    radar?.getSource("route")?.setData(fc);
+  }
+}
+function navFrame(ts) {
+  glide.raf = 0;
+  if (!nav.on || document.hidden) return;
+  glide.raf = requestAnimationFrame(navFrame);
+  // how often: every frame the screen shows (60 fps in the settings), else about 30 a second (20 to save power), by
+  // the screen's own frames with half a frame to spare
+  const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
+  glide.prevTs = ts;
+  const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  if (every && glide.t && ts - glide.t < every - per / 2) return;
+  const dt = glide.t ? Math.min(0.1, (ts - glide.t) / 1000) : 0;
+  glide.t = ts;
+  if (!stepGlide(dt, performance.now())) return;
+  const p = glide.pos;
+  // the dot: its size grows with the zoom as the map's own one did, a thing on the street
+  const z = map.getZoom(), px = Math.round(32 * Math.max(1, 1.4 + (z - 14) * 0.3) * 2) / 2;
+  if (px !== glide.px) { glide.px = px; puckEl.style.width = puckEl.style.height = px + "px"; }
+  if (glide.hidden) { glide.hidden = false; puck.setLngLat(p).addTo(map); }
+  let drew = false;
+  // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
+  // a turn by hand lets it go until "Zurück zu mir"
+  if (nav.follow && performance.now() - nav.pinchAt > 250) {
+    const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
+    const auto = navZoom();
+    glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
+    glide.zoom += (Math.max(13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
+    glide.pitch += (58 - glide.pitch) * k(0.5);
+    glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+    let c = p;
+    if (glide.blend < 1) {
+      glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
+      const e = 1 - (1 - glide.blend) ** 3;
+      c = [glide.from[0] + (p[0] - glide.from[0]) * e, glide.from[1] + (p[1] - glide.from[1]) * e];
+    }
+    const o = glide.cam;
+    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
+      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch];
+      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: navPad() });
+      drew = true;
+    }
+  }
+  const lp = puck.getLngLat();
+  if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
+  if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
+  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later)
+  if (drew) map.redraw();
+  navTexts(false);
+}
+function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
+
+function onFix(pos) {
+  const c = pos.coords, now = performance.now();
+  let p = [c.longitude, c.latitude];
+  const acc = Number.isFinite(c.accuracy) ? c.accuracy : 30, prev = nav.fix?.cached ? null : nav.fix;
+  nav.lastFix = now;
+  trackSpeed(pos);
+  // the speed from the GPS where it gives one, else from the last fix
+  let v = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null;
+  if (v === null && prev) {
+    const d = dist(prev.p[0], prev.p[1], p[0], p[1]), secs = (now - prev.t) / 1000;
+    v = d < Math.max(6, acc / 2) ? 0 : secs > 0.2 ? Math.min(70, d / secs) : prev.v;
+  }
+  v ??= 0;
+  // standing (a red light): fixes within what the GPS wanders around the spot keep the dot there
+  if (v < 0.8) {
+    if (nav.anchor && dist(nav.anchor[0], nav.anchor[1], p[0], p[1]) < Math.max(6, Math.min(25, acc))) { p = nav.anchor; v = 0; }
+    else nav.anchor = p;
+  } else nav.anchor = null;
+  const h = Number.isFinite(c.heading) && v > 1.2 ? c.heading
+    : prev && v > 1.2 && dist(prev.p[0], prev.p[1], p[0], p[1]) > 4 ? bearingOf(prev.p, p) : null;
+  nav.fix = { p, v, h, t: now, acc };
+  player.pos = p;
+  if (nav.profile === "car" && Number.isFinite(c.speed) && c.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
+  if (!nav.route) { if (!nav.planning) navOrigin(p, acc); return; }
+  snapFix(nav.fix);
+  // the first precise fix after a rough start: off the route planned from there, a new one at once and quietly
+  if (nav.coarse && acc <= 35) {
+    nav.coarse = false;
+    if (nav.fix.s == null && nav.reroute !== "busy") { reroute(true); return; }
+  }
+  if ($("navGps").hidden === false) navClock();
   navUpdate();
 }
+// the route from the first position there is (the phone's last known one is good enough to start): the precise
+// fixes follow
+async function navOrigin(p, acc) {
+  if (nav.planning || nav.route || !nav.on) return;
+  nav.planning = true;
+  player.pos = p; nav.coarse = !(acc <= 35);
+  const ok = await navRoute();
+  nav.planning = false;
+  if (!nav.on) return;
+  if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
+  speak(LANG === "en"
+    ? `Route started. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "on foot " : nav.profile === "bike" ? "by bike " : ""}to go.`
+    : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
+  nav.fix ??= { p, v: 0, h: null, t: performance.now(), acc, cached: true };
+  snapFix(nav.fix);
+  if (!nav.fix.h && nav.route.line.length > 1) glide.h = player.heading = bearingOf(nav.route.line[0], nav.route.line[Math.min(2, nav.route.line.length - 1)]);
+  navClock();
+  navUpdate();
+}
+// once a second while navigating: how long the GPS has been looking (at the top before the first position, in the
+// corner when fixes stop coming), "Kein GPS-Signal" after 30 s with none at all, and the note for other tabs
+function navClock() {
+  if (!nav.on) return;
+  const now = performance.now(), since = Math.round((now - nav.gpsStart) / 1000);
+  if (!nav.route && !nav.reroute) {
+    if (!nav.planning) navTopState("search");
+    if (since >= 30 && !nav.fix && $("navNote").hidden) navNote("nosignal");
+  }
+  const age = nav.lastFix ? (now - nav.lastFix) / 1000 : null;
+  const lost = !!nav.route && (age === null || age > 4);
+  $("navGps").hidden = !lost;
+  if (lost) setText("navGps", tr("GPS sucht, {n} s", { n: age === null ? since : Math.round(age) }));
+  if (Date.now() - (nav.beat || 0) > 10000) navSave();
+}
+// no position: one message, one thing to do
+function navNote(kind) {
+  $("navNoteTitle").textContent = tr(kind === "denied" ? "Standort nicht freigegeben" : "Kein GPS-Signal");
+  $("navNoteText").textContent = kind === "denied" ? tr("Erlaube ihn für diese Seite in den Einstellungen des Browsers und versuch es noch einmal.")
+    : tr("Seit {n} s keine Position. Unter freiem Himmel geht es schneller.", { n: Math.round((performance.now() - nav.gpsStart) / 1000) });
+  $("navNote").hidden = false; $("navTop").hidden = true;
+  $("navNoteRetry").focus({ preventScroll: true });
+}
+function navWatch() {
+  if (nav.watch) navigator.geolocation.clearWatch(nav.watch);
+  nav.watch = navigator.geolocation.watchPosition((p) => { if (nav.on) { if (!$("navNote").hidden) { $("navNote").hidden = true; $("navTop").hidden = false; } onFix(p); } },
+    (e) => { if (nav.on && e.code === 1 && !nav.fix) navNote("denied"); }, { enableHighAccuracy: true, maximumAge: 1000 });
+  // a position at once where there is none yet: the phone's last known one, up to ten minutes old
+  if (!player.pos) navigator.geolocation.getCurrentPosition((p) => { if (nav.on && !nav.route && !nav.planning) navOrigin([p.coords.longitude, p.coords.latitude], 1e9); },
+    (e) => { if (nav.on && e.code === 1 && !nav.fix) navNote("denied"); }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
+}
+$("navNoteRetry").addEventListener("click", () => {
+  $("navNote").hidden = true; $("navTop").hidden = false;
+  nav.gpsStart = performance.now();
+  navWatch(); navClock();
+});
 function unlockAudio() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
   voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -3973,46 +4264,179 @@ function unlockAudio() {
   const b = voice.ctx.createBuffer(1, 1, 22050), src = voice.ctx.createBufferSource();
   src.buffer = b; src.connect(voice.ctx.destination); src.start(0);
 }
+// the GPS gets ready while the route is on screen with "Los": the first precise fix is there before the drive starts
+// (a few minutes at most, and only once the position was allowed)
+let warm = 0, warmUntil = 0, warmLast = null;
+function gpsWarm(on) {
+  if (on && !warm && player.pos && !nav.on) {
+    warmUntil = Date.now() + 3 * 60000;
+    warm = navigator.geolocation.watchPosition((p) => {
+      if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
+      const q = [p.coords.longitude, p.coords.latitude];
+      if (p.coords.accuracy <= 50 && inside(q) && !startPick) { player.pos = q; showPlayer(); warmLast = { at: Date.now(), acc: p.coords.accuracy }; }
+    }, () => gpsWarm(false), { enableHighAccuracy: true, maximumAge: 5000 });
+  } else if (!on && warm) { navigator.geolocation.clearWatch(warm); warm = 0; }
+}
 async function startNav() {
   if (!waypoint) return;
+  closeTake();
   if (voice.on) { unlockAudio(); loadVoice(); }
-  if (!player.pos) { flash(tr("Für die Navigation brauche ich deinen echten Standort.")); $("locate").click(); return; }
+  // (a fix from the GPS getting ready in the last 15 s is precise: no second plan needed)
+  const ready = warmLast && Date.now() - warmLast.at < 15000 ? warmLast.acc : 1e9;
+  gpsWarm(false);
   nav.profile = navProfile();
-  if (!(await navRoute())) { flash(tr("Keine Route für die Navigation gefunden.")); return; }
-  nav.on = true;
+  nav.fps = localStorage.getItem("tv-fps") || "30";
+  Object.assign(nav, { on: true, route: null, fix: null, anchor: null, lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
+    reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
-  // audio must be unlocked by this tap (iOS); the voice itself loads now and speaks as soon as it is there
-  speak(LANG === "en"
-    ? `Route started. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "on foot " : nav.profile === "bike" ? "by bike " : ""}to go.`
-    : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
   document.body.classList.add("navigating");
-  $("navTop").hidden = false; $("navBottom").hidden = false;
+  $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   clearTransit();
-  nav.gpsBad = 0;
-  nav.watch = navigator.geolocation.watchPosition((p) => { nav.gpsBad = 0; $("navGps").hidden = true; onFix(p); },
-    () => { if (++nav.gpsBad >= 2) $("navGps").hidden = false; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
-  for (const id of ["pois-hover", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  navSave();
+  navTopState("search");
+  navWatch();
+  // where this page already knows your position (the button, the GPS getting ready): the route at once from there
+  if (player.pos) navOrigin(player.pos, ready);
+  clearInterval(nav.clock); nav.clock = setInterval(navClock, 1000);
+  navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
-  nav.follow = true;
-  if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["linear"], ["zoom"], 14, 1.4, 18, 2.6]);
-  map.easeTo({ center: player.pos, pitch: 60, zoom: nav.profile === "car" ? 16.4 : 17.2, duration: reduceMotion ? 0 : 900 });
-  navUpdate();
 }
 function stopNav() {
+  if (!nav.on) return;
   nav.on = false;
-  for (const id of ["pois-hover", "bezirk-grenze"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
-  if (map.getLayer("player")) map.setLayoutProperty("player", "icon-size", ["interpolate", ["exponential", 1.6], ["zoom"], 11, .75, 15, 1.05, 17, 1.7, 19, 3.2]);
-  $("navRecenter").hidden = true; $("navGps").hidden = true;
-  navigator.geolocation.clearWatch(nav.watch);
+  cancelAnimationFrame(glide.raf); glide.raf = 0;
+  clearInterval(nav.clock);
+  puck.remove(); glide.hidden = true;
+  showPlayer();
+  $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
+  navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
   document.body.classList.remove("navigating");
   $("navTop").hidden = true; $("navBottom").hidden = true; $("navSpeed").hidden = true;
-  map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0 } });
+  if (shareFor?.btn === $("navShare")) closeShare();
+  navForget();
+  map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
 }
 $("navGo").addEventListener("click", startNav);
 $("navEnd").addEventListener("click", stopNav);
+$("navShare").addEventListener("click", () => { if (nav.on && waypoint) share("nav", $("navShare")); });
+
+/* ---------- a running navigation in the address (#...&navi), so a reload, a phone that dropped the page while
+   locked or a shared link brings it back; and in this browser (localStorage) with a heartbeat, so a second window
+   that opens a shared navigation asks before it takes over (the other one stops) ---------- */
+const TAB = Math.random().toString(36).slice(2);
+const navChannel = "BroadcastChannel" in window ? new BroadcastChannel("tv-nav") : null;
+navChannel?.addEventListener("message", (e) => { if (e.data?.stop === TAB && nav.on) { stopNav(); flash(tr("Die Navigation läuft jetzt in einem anderen Fenster.")); } });
+function navSave() {
+  nav.beat = Date.now();
+  const p = hashParams(), goal = `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`;
+  p.set("ziel", goal);
+  if (waypoint.name) p.set("zn", waypoint.name); else p.delete("zn");
+  if (tripMode !== "auto") p.set("mit", tripMode); else p.delete("mit");
+  if (access) p.set("bf", "1"); else p.delete("bf");
+  p.set("navi", ""); writeHash(p);
+  try { sessionStorage.setItem("tv-nav-here", goal); localStorage.setItem("tv-nav", JSON.stringify({ tab: TAB, goal, name: goalName(), at: Date.now() })); } catch {}
+}
+function navForget() {
+  const p = hashParams(); if (p.has("navi")) { p.delete("navi"); writeHash(p); }
+  try {
+    sessionStorage.removeItem("tv-nav-here");
+    if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav");
+  } catch {}
+}
+// a navigation running in another window of this browser (its heartbeat at most 15 minutes old: a window in the
+// background beats seldom; a closed one takes its note away)
+function navElsewhere() {
+  try { const o = JSON.parse(localStorage.getItem("tv-nav") || "null"); return o && o.tab !== TAB && Date.now() - o.at < 15 * 60000 ? o : null; } catch { return null; }
+}
+// the sheet for a navigation from a link: one tap starts it (the tap lets the page use the position and play sound).
+// resume: this window was navigating there before the reload. other: the goal of a navigation already running here
+// or in another window, which the tap replaces
+let takeOther = null;
+function openTake({ resume = false, other = null, title = goalName(), how = [modeName(), access && tripMode === "fuss" ? tr("Barrierefrei") : ""] } = {}) {
+  takeOther = other;
+  const box = $("navTake");
+  box.classList.toggle("is-replace", !!other);
+  $("navTakeLabel").textContent = tr(resume ? "Navigation" : "Geteilte Navigation");
+  $("navTakeTitle").textContent = tr("nach {goal}", { goal: title });
+  $("navTakeHow").replaceChildren(...how.filter(Boolean)
+    .map((t) => Object.assign(document.createElement("span"), { textContent: t })));
+  $("navTakeText").textContent = other ? tr("Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?", { goal: other.name || tr("Ziel") })
+    : tr("Die Route beginnt an deinem Standort. Er bleibt auf diesem Gerät.");
+  $("navTakeGo").textContent = tr(other ? "Ersetzen" : resume ? "Navigation fortsetzen" : "Navigation starten");
+  $("navTakeClose").textContent = tr(other ? "Weiterfahren" : "Nur die Route ansehen");
+  box.hidden = false;
+  document.body.classList.add("taking");
+  $("navTakeGo").focus({ preventScroll: true });
+}
+function closeTake() { $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
+$("navTakeGo").addEventListener("click", () => {
+  const other = takeOther;
+  if (other?.tab && other.tab !== TAB) navChannel?.postMessage({ stop: other.tab });
+  if (other?.here) { const next = other.here; stopNav(); applyNavLink(next); }
+  startNav();
+});
+$("navTakeClose").addEventListener("click", () => {
+  const other = takeOther;
+  closeTake();
+  // (keeping the running navigation here: its goal back in the address)
+  if (other?.here && nav.on) navSave();
+});
+// the goal, the way and step-free from a link's keys, as the planner would have them
+function applyNavLink(h) {
+  const x = lonLat(h.get("ziel")), mode = h.get("mit") || "auto", bf = h.get("bf") === "1";
+  if (!x) return false;
+  modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
+  if (bf !== access) $("access").click();
+  const name = h.get("zn");
+  $("goalInput").value = name || "";
+  setWaypoint(x, name || null);
+  return true;
+}
+// a navigation link pasted into this window while it navigates: the same question before it replaces the drive
+addEventListener("hashchange", () => {
+  const h = hashParams();
+  if (!h.has("navi") || !lonLat(h.get("ziel"))) return;
+  const goal = `${r5(lonLat(h.get("ziel"))[0])},${r5(lonLat(h.get("ziel"))[1])}`;
+  if (nav.on && waypoint && goal === `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`) return;
+  if (nav.on) {
+    openTake({ other: { name: goalName(), here: h }, title: h.get("zn") || tr("Ziel"), how: [modeLabel(h.get("mit")), h.get("bf") === "1" && h.get("mit") === "fuss" ? tr("Barrierefrei") : ""] });
+    navSave();   // (the running navigation's goal back in the address while the question is open)
+    return;
+  }
+  h.delete("navi"); writeHash(h);
+  if (applyNavLink(h)) openTake({ other: navElsewhere() });
+});
+
+/* ---------- navigation on a phone: you can look around, one tap brings you back. A drag, a turn or a tilt by hand
+   lets the camera go (the camera's own moves have no original event); a pinch or the wheel only changes how close it
+   follows (a pinch turns a little too, which is not a turn while the fingers zoom) ---------- */
+for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
+  if (!nav.on || !e.originalEvent || !nav.follow) return;
+  if (ev !== "dragstart" && performance.now() - nav.pinchAt < 400) return;
+  nav.follow = false; $("navRecenter").hidden = false;
+});
+map.on("zoom", (e) => {
+  if (!nav.on || !e.originalEvent) return;
+  nav.pinchAt = performance.now(); glide.zoom = map.getZoom();
+  nav.zoomOff = Math.max(-4, Math.min(3, map.getZoom() - navZoom()));
+});
+$("navRecenter").addEventListener("click", () => {
+  nav.follow = true; $("navRecenter").hidden = true;
+  Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
+});
+document.addEventListener("visibilitychange", async () => {
+  if (!nav.on || document.hidden) return;
+  navLoop();
+  if (!nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} }
+});
+// (a closed window: no other one asks about it; a reload brings it back from the address)
+addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
 
 /* ---------- start and goal from the map: a button, and right click or a long press ---------- */
 $("startPick").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
@@ -4438,10 +4862,6 @@ function announce(next, after) {
   map.on("idle", () => { clearTimeout(t); bar.hidden = true; });
 }
 
-/* ---------- navigation on a phone: you can look around, one tap brings you back ---------- */
-map.on("dragstart", () => { if (nav.on) { nav.follow = false; $("navRecenter").hidden = false; } });
-$("navRecenter").addEventListener("click", () => { nav.follow = true; $("navRecenter").hidden = true; if (player.pos) onFix({ coords: { longitude: player.pos[0], latitude: player.pos[1], speed: null, heading: null } }); });
-document.addEventListener("visibilitychange", async () => { if (nav.on && !document.hidden && !nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} } });
 
 // (zoom-out tiles are part of the background loader below)
 
