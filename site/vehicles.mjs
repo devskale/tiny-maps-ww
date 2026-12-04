@@ -6,18 +6,9 @@
 // - close up also: a model of the vehicle at its real size, every part following the track, so a tram bends in a curve
 
 const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
-// parts and their length in metres, width and height: a U-Bahn train of six cars, a five-part low-floor tram,
-// a 12-metre city bus
-const BODY = { metro: { parts: 6, len: 18.4, w: 2.8, h: 3.5 }, tram: { parts: 5, len: 6.8, w: 2.4, h: 3.4 },
-  rail: { parts: 3, len: 25, w: 2.9, h: 3.9 }, bus: { parts: 1, len: 12, w: 2.55, h: 3.1 } };
-// the liveries, body and second colour: Wiener Linien trams (ULF, Flexity) red with a grey-black window band and a
-// white roof, buses (Citaro) red with a light grey roof, the U-Bahn bare aluminium with black ends and a red line,
-// the Badner Bahn blue and white, trains white with red
-const LIVERY = { red: [0.78, 0.07, 0.11], silver: [0.78, 0.80, 0.83], blue: [0.08, 0.22, 0.50], white: [0.92, 0.92, 0.93] };
-const SECOND = { tram: [0.93, 0.93, 0.91], bus: [0.84, 0.85, 0.86], metro: [0.78, 0.07, 0.11], rail: [0.78, 0.07, 0.11] };
 const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
-const MODELS_FROM = 16.6;
+const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their bogies, wheels and roof gear from there)
 
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, byTimetable = () => false, fps = "30", lifted = () => true }) {
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
@@ -30,11 +21,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const [x, y] of p.g) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
     const route = T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
     const c = hexRgb(colour(line, route[2]));
-    // the Wiener Linien colours: trams and buses red, the U-Bahn silver with a band in its line's colour, the Badner Bahn blue
-    const blue = /^(WLB|BB)$/.test(line);
-    const body = blue ? LIVERY.blue : kind === "metro" ? LIVERY.silver : kind === "rail" ? LIVERY.white : LIVERY.red;
-    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c, body,
-             stripe: blue ? LIVERY.white : SECOND[kind] || SECOND.tram, starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
+    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c,
+             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
   const cell = 0.002, grids = {};
@@ -191,7 +179,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let base = null, baseAt = 0, checkedAt = 0;
   // (ahead: the time that many milliseconds from now, see glide)
   function clock(ahead = 0) {
-    const t = performance.now();
+    // (?test: window.__vehFreezeAt stops the clock there, so a browser test can look at a vehicle standing still)
+    const t = TEST && window.__vehFreezeAt ? window.__vehFreezeAt : performance.now();
     // (set again only when the city's clock and the counted one differ by more than a second and a half: re-basing on
     // its whole seconds every second made every vehicle stand a quarter second and then lurch)
     // (checked once a second, counted from the last check: from the last re-basing, every call after the first
@@ -461,8 +450,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function queue(list, heads) {
     // (where each one is and where it heads is known from vehicles(): not looked up on its course again)
     const info = list.map((q, i) => {
-      const B = BODY[P[q.pi].kind] || BODY.bus;
-      return { q, L: B.parts * B.len, x: q.x * kx, y: q.y * ky, dx: heads[2 * i], dy: heads[2 * i + 1] };
+      return { q, L: pickType(P[q.pi], q.key).total, x: q.x * kx, y: q.y * ky, dx: heads[2 * i], dy: heads[2 * i + 1] };
     });
     const cell = 60, grid = new Map(), want = new Map();
     info.forEach((a, i) => { const k = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
@@ -650,14 +638,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   map.setLayerZoomRange("vehicles-top", MODELS_FROM, 24);
   map.addLayer(badgeLayer);
 
-  // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
-  // told apart so the shader can paint windows, doors, the windscreen and the roof. Built once a frame, by the pass
-  // that comes first (the street's), and kept for the other (the tunnels'): the vehicles on the street, those in a
-  // tunnel and the U-Bahn's x-ray, each in buffers that are kept and filled again (16 numbers a corner)
-  const mesh = () => ({ v: new Float32Array(65536), n: 0, ix: new Uint32Array(6144), m: 0 });
-  const solid = mesh(), ghost = mesh(), xray = mesh();
+  // the models: every vehicle drawn from the shapes of its parts (see TYPES: the cars of a U-Bahn train, the modules
+  // of a tram, a bus), each shape built once and drawn in one call for all the parts that use it (instanced). Per part
+  // a frame only says where it stands, which way it points, how it tilts on a ramp and its colours (24 numbers); the
+  // shapes themselves stay on the GPU. Built once a frame, by the pass that comes first (the street's), and kept for
+  // the other (the tunnels'). In a tunnel a part is only its flat outline in its line's colour, made here every frame
+  // (four corners a part, 16 numbers a corner)
+  const mesh = () => ({ v: new Float32Array(16384), n: 0, ix: new Uint32Array(1536), m: 0 });
+  const ghost = mesh();
   let built = false;   // for the vehicles of this frame (see solidLayer)
-  // one face: its four corners with what the shader needs to paint it
+  // one face of an outline: its four corners with what the shader needs to paint it
   function face(M, pts, uvs, f, flags, len, wid, body, extra, shade) {
     if (M.n + 64 > M.v.length) { const v = new Float32Array(M.v.length * 2); v.set(M.v); M.v = v; }
     if (M.m + 6 > M.ix.length) { const ix = new Uint32Array(M.ix.length * 2); ix.set(M.ix); M.ix = ix; }
@@ -676,8 +666,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     ix[m] = s0; ix[m + 1] = s0 + 1; ix[m + 2] = s0 + 2; ix[m + 3] = s0; ix[m + 4] = s0 + 2; ix[m + 5] = s0 + 3;
     M.m = m + 6;
   }
-  const RAKE = { metro: 0.45, rail: 0.55, tram: 0.35, bus: 0.12 };
-  const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
+  // which vehicle a trip runs with (see pickType)
+  const typeOf = (pi, key) => pickType(P[pi], key);
   // the destination displays on the vehicles' cabs: the line and where it goes, amber on black as on the real ones.
   // One slot each in a texture of 2 x 32 slots of 256 x 32 px, written when a new one is needed (the one used least
   // recently gives way)
@@ -717,10 +707,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // screen): those get no model. (m: the frame's matrix, see matrixOf)
   const EDGES = [[0, 1], [0, -1], [1, 1], [1, -1]];
   const outOfSight = (q, m) => {
-    const p = P[q.pi], B = BODY[p.kind] || BODY.bus, half = B.parts * B.len / 2 + 2, seen = [];
+    const p = P[q.pi], V = typeOf(q.pi, q.key), half = V.total / 2 + 2, seen = [];
     for (const d of [0, half, -half]) {
       const at = d ? shapeAt(p, q.along + d) : [q.x, q.y], c = maplibregl.MercatorCoordinate.fromLngLat([at[0], at[1]], 0);
-      const x = c.x - origin[0], y = c.y - origin[1], top = (B.h + 1 + (q.under ? 0 : liftAt(p, q.along + d))) * c.meterInMercatorCoordinateUnits();
+      const x = c.x - origin[0], y = c.y - origin[1], top = (V.h + 3 + (q.under ? 0 : liftAt(p, q.along + d))) * c.meterInMercatorCoordinateUnits();
       for (const z of [0, top]) {
         const w = m[3] * x + m[7] * y + m[11] * z + m[15];
         if (w > 0) seen.push([(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w]);
@@ -729,91 +719,160 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!seen.length) return true;
     return seen.length === 6 && EDGES.some(([i, side]) => seen.every((n) => n[i] * side > 1.6));
   };
+  // this frame's parts, per shape: IS numbers each (see CAR_VS for what they are)
+  const IS = 24, inst = [], instN = [], instOff = [];
+  let instAll = new Float32Array(IS * 256), geo = null, vao = null, instBuf = null, progCar = null, anyMetro = false;
+  function put(mi, ox, oy, ux, uy, sx, sy, sz, lb, slope, flags, sign, V, p) {
+    if (mi == null) return;
+    let a = inst[mi];
+    const n = instN[mi] || 0;
+    if (!a || (n + 1) * IS > a.length) { const b = new Float32Array(Math.max(IS * 16, (n + 1) * IS * 2)); if (a) b.set(a); a = inst[mi] = b; }
+    const o = n * IS;
+    a[o] = ox; a[o + 1] = oy; a[o + 2] = ux; a[o + 3] = uy;
+    a[o + 4] = sx; a[o + 5] = sy; a[o + 6] = sz; a[o + 7] = lb;
+    a[o + 8] = slope; a[o + 9] = flags; a[o + 10] = sign; a[o + 11] = 0;
+    a[o + 12] = V.c1[0]; a[o + 13] = V.c1[1]; a[o + 14] = V.c1[2];
+    a[o + 15] = V.c2[0]; a[o + 16] = V.c2[1]; a[o + 17] = V.c2[2];
+    a[o + 18] = V.c3[0]; a[o + 19] = V.c3[1]; a[o + 20] = V.c3[2];
+    a[o + 21] = p.c[0]; a[o + 22] = p.c[1]; a[o + 23] = p.c[2];
+    instN[mi] = n + 1;
+  }
   function buildModels(matrix) {
-    solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
+    ghost.n = ghost.m = 0;
+    instN.fill(0);
+    anyMetro = false;
     signFrame++;
+    if (!geo) geo = geometry();
+    const detail = map.getZoom() >= DETAIL_FROM;
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
-      const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
-      // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
-      const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
+      if (TEST) stats.models++;
+      const p = P[q.pi], V = typeOf(q.pi, q.key);
       // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
-      const under = q.under, M = under ? ghost : solid;
-      const body = under ? p.c : p.body, outline = [B.len, B.w, 0], extra = under ? outline : p.stripe;
-      // a U-Bahn on the street also goes into the x-ray (drawn where a building hides it, see below)
-      const seeThrough = !under && p.kind === "metro";
-      for (let k = 0; k < B.parts; k++) {
-        const front = q.along + half - k * (B.len + gap), mid = front - B.len / 2;
-        // each part runs on two axles (bogies) on the track, 15 % of its length in from its ends; its body hangs
-        // between them, so in a bend it stays on the line and swings out ahead and behind alike, as a real one does
-        const axle = B.len * 0.35;
-        const [fx, fy] = trackAt(p, mid + axle), [ax, ay] = trackAt(p, mid - axle);
+      const under = q.under, outline = [0, 0, 0];
+      // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
+      let front = q.along + V.total / 2;
+      for (let k = 0; k < V.parts.length; k++) {
+        const part = V.parts[k], l = part.len, mid = front - l / 2;
+        // each part runs on two axles (bogies) on the track, part.axle of its length in from its ends (a bus: its
+        // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
+        // alike, as a real one does
+        const axle = l * (0.5 - part.axle);
+        const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift);
         const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
         const ux = dx / chord, uy = dy / chord;
         // the body its full length, centred between the axles and turned with them
-        const l = B.len, bx = (fx + ax) / 2 - (ux * l / 2) / kx, by = (fy + ay) / 2 - (uy * l / 2) / ky;
+        const cx = (fx + ax) / 2 - (ux * part.shift) / kx, cy = (fy + ay) / 2 - (uy * part.shift) / ky;
+        const bx = cx - (ux * l / 2) / kx, by = cy - (uy * l / 2) / ky;
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
         // at its front (level parts at their own heights would show steps)
-        const liftB = under ? 0 : liftAt(p, mid - B.len / 2), liftF = under ? 0 : liftAt(p, mid + B.len / 2), lift = (liftB + liftF) / 2;
+        const liftB = under ? 0 : liftAt(p, mid - l / 2), liftF = under ? 0 : liftAt(p, mid + l / 2);
         // the part's back on the map once, its other points by the metre from there, east, north and up (over a
-        // part's length the map is flat to well under a millimetre; every corner on its own was some 350 a train)
+        // part's length the map is flat to well under a millimetre)
         const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
         const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
-        // a point of this part: a metres from its back along it, s metres to its left, z up
-        const pt = (a, s, z) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + (liftF - liftB) * (a / l)) * sz];
-        // (and on a cab, which slot of the destination displays it shows: 512 x (slot + 1))
-        const cabPart = !under && (k === 0 || (k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail")));
-        const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k
-          + (cabPart ? 512 * (signFor(p) + 1) : 0);
-        const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
-          face(M, pts, uvs, f, flags, len, wid, body, extra, shade);
-          if (seeThrough) face(xray, pts, uvs, f, flags, len, wid, p.c, outline, shade);
-        };
-        const hw = B.w / 2;
+        front -= l + part.gap;
         if (under) {
           // in a tunnel: the flat outline only
-          quad([pt(0, hw, 0.05), pt(l, hw, 0.05), pt(l, -hw, 0.05), pt(0, -hw, 0.05)], [[0, 0], [B.len, 0], [B.len, B.w], [0, B.w]], 0, 1.08, B.len, B.w);
+          const pt = (a, s) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, 0.05 * sz], hw = V.w / 2;
+          outline[0] = l; outline[1] = V.w;
+          face(ghost, [pt(0, hw), pt(l, hw), pt(l, -hw), pt(0, -hw)], [[0, 0], [l, 0], [l, V.w], [0, V.w]], 0, 0, l, V.w, p.c, outline, 1.08);
           continue;
         }
-        // the body: straight sides up to the shoulder, a rounded shoulder (one sloped strip) to a narrower roof, the
-        // cab ends raked back (the windscreen leans), a dark bellows to the next part
-        const H = B.h, r = 0.32, ins = 0.26, top = H - r;
-        const cabF = k === 0, cabB = k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail");
-        const rake = RAKE[p.kind] || 0.2;
-        const fF = cabF ? rake : 0, fB = cabB ? rake : 0;             // set back at the top, front and back
-        const sF = fF * top / H, sB = fB * top / H;                     // at the shoulder
-        const nL = [-uy, ux];                                             // the left side's direction, east and north
-        // sides (u from the back along, v up)
-        for (const side of [1, -1]) {
-          const S = side * hw, n = [nL[0] * side, nL[1] * side];
-          quad([pt(0, S, 0), pt(l, S, 0), pt(l - sF, S, top), pt(sB, S, top)], [[0, 0], [l, 0], [l - sF, top], [sB, top]], side > 0 ? 1 : 7, sun(n[0], n[1]));
-          // the shoulder
-          quad([pt(sB, S, top), pt(l - sF, S, top), pt(l - fF, side * (hw - ins), H), pt(fB, side * (hw - ins), H)], [[sB, 0], [l - sF, 0], [l - fF, 1], [fB, 1]], 4, sun(n[0] * 0.6, n[1] * 0.6, 0.7));
-        }
-        // the roof
-        quad([pt(fB, hw - ins, H), pt(l - fF, hw - ins, H), pt(l - fF, -(hw - ins), H), pt(fB, -(hw - ins), H)], [[fB, 0], [l - fF, 0], [l - fF, B.w - 2 * ins], [fB, B.w - 2 * ins]], 0, 1.06);
-        // the two ends (u across from the left, v up) with their shoulders
-        const endFace = (front) => {
-          const a0 = front ? l : 0, sa = front ? l - sF : sB, ta = front ? l - fF : fB, dir = front ? 1 : -1;
-          const cab = front ? cabF : cabB, f = cab ? 2 : (front || k < B.parts - 1) ? 3 : 8;
-          const L = front ? hw : -hw;
-          quad([pt(a0, L, 0), pt(a0, -L, 0), pt(sa, -L, top), pt(sa, L, top)], [[0, 0], [B.w, 0], [B.w, top], [0, top]], f, sun(ux * dir, uy * dir), l, B.w);
-          quad([pt(sa, L, top), pt(sa, -L, top), pt(ta, -(front ? hw - ins : -(hw - ins)), H), pt(ta, front ? hw - ins : -(hw - ins), H)], [[0, 0], [B.w, 0], [B.w, 1], [0, 1]], 4, sun(ux * dir * 0.6, uy * dir * 0.6, 0.7));
-        };
-        endFace(true); endFace(false);
-        // the bellows to the next part, in the gap behind this one
-        if (k < B.parts - 1) {
-          const g = gap + 0.1, bw = hw - 0.18, bz = H - 0.45;
-          for (const side of [1, -1]) quad([pt(-g, side * bw, 0.25), pt(0.05, side * bw, 0.25), pt(0.05, side * bw, bz), pt(-g, side * bw, bz)], [[0, 0], [g, 0], [g, bz], [0, bz]], 5, sun(nL[0] * side, nL[1] * side) * 0.9);
-          quad([pt(-g, bw, bz), pt(0.05, bw, bz), pt(0.05, -bw, bz), pt(-g, -bw, bz)], [[0, 0], [g, 0], [g, 1], [0, 1]], 5, 1);
+        if (V.kind === "metro") anyMetro = true;
+        const slope = (liftF - liftB) / l, sign = part.sign ? signFor(p) : -1;
+        // (the joint to the part behind: in this part's own frame, behind its back)
+        if (part.ji != null) put(part.ji, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+        // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
+        // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
+        if (part.rev) {
+          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
+          if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
+        } else {
+          put(detail ? part.mi : part.li, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.inner ? 2 : 0, sign, V, p);
+          if (detail && part.di != null) put(part.di, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
         }
       }
     }
+    // all parts in one buffer, the shapes' runs one after the other
+    let total = 0;
+    for (let mi = 0; mi < instN.length; mi++) total += instN[mi] || 0;
+    if (instAll.length < total * IS) instAll = new Float32Array(Math.max(total * IS, instAll.length * 2));
+    let at = 0;
+    for (let mi = 0; mi < instN.length; mi++) {
+      instOff[mi] = at;
+      if (instN[mi]) { instAll.set(inst[mi].subarray(0, instN[mi] * IS), at * IS); at += instN[mi]; }
+    }
+    instAll.n = total;
+  }
+  // (?test: the time spent here, the corners and the draw calls, for the browser tests: window.__vehStats)
+  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0 };
+  if (TEST) window.__vehStats = stats;
+  const SYNC = TEST && new URLSearchParams(location.search).has("vehsync"), px1 = new Uint8Array(4);
+  // where the camera is, in the frame's own coordinates (for the light on the bodies): the point the matrix sends to
+  // infinity, worked out from its inverse
+  const eye = new Float32Array(3);
+  function eyeOf(m) {
+    const inv = invert4(m);
+    if (!inv) return;
+    const w = inv[11];
+    if (Math.abs(w) < 1e-30) return;
+    eye[0] = inv[8] / w; eye[1] = inv[9] / w; eye[2] = inv[10] / w;
+  }
+  const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
+  function setupCars() {
+    progCar ||= program(gl, CAR_VS, CAR_FS);
+    vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
+    for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 3, 6]]) {
+      const loc = progCar.a[name];
+      if (loc == null || loc < 0) continue;
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, VS * 4, off * 4); gl.vertexAttribDivisor(loc, 0);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.ix, gl.STATIC_DRAW);
+    instBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    for (const [name] of INST) {
+      const loc = progCar.a[name];
+      if (loc == null || loc < 0) continue;
+      gl.enableVertexAttribArray(loc); gl.vertexAttribDivisor(loc, 1);
+    }
+    gl.bindVertexArray(null);
+  }
+  function carPass(matrix, xray) {
+    gl.useProgram(progCar.p);
+    gl.uniformMatrix4fv(progCar.u.u_matrix, false, matrix);
+    gl.uniform3fv(progCar.u.u_eye, eye);
+    gl.uniform1f(progCar.u.u_mode, xray ? 1 : 0);
+    if (progCar.u.u_sign) gl.uniform1i(progCar.u.u_sign, 1);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    for (let mi = 0; mi < geo.meshes.length; mi++) {
+      const n = instN[mi], g = geo.meshes[mi];
+      if (!n || (xray && (!g.metro || g.detail))) continue;
+      const base = instOff[mi] * IS * 4;
+      for (const [name, size, off] of INST) {
+        const loc = progCar.a[name];
+        if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, IS * 4, base + off * 4);
+      }
+      gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, n);
+      if (TEST) { stats.verts += g.verts * n; stats.calls++; }
+    }
+    gl.bindVertexArray(null);
   }
   function drawModels(matrix, which) {
-    if (!built) { buildModels(matrix); built = true; }
-    gl.useProgram(progBox.p);
-    gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
+    if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
+    const t0 = TEST ? performance.now() : 0;
+    if (!built) {
+      buildModels(matrix); built = true; eyeOf(matrix);
+      if (!vao) setupCars();
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, instAll.subarray(0, instAll.n * IS), gl.DYNAMIC_DRAW);
+      if (TEST) stats.frames++;
+    }
+    gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
     if (signCanvas) {
       gl.activeTexture(gl.TEXTURE1);
       if (!signTex) {
@@ -821,35 +880,37 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       } else gl.bindTexture(gl.TEXTURE_2D, signTex);
       if (signDirty) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, signCanvas); signDirty = false; }
-      gl.uniform1i(progBox.u.u_sign, 1);
       gl.activeTexture(gl.TEXTURE0);
     }
-    const pass = (M, ghostly) => {
-      if (!M.m) return;
-      upload(M.v.subarray(0, M.n), M.ix.subarray(0, M.m));
-      attrib(progBox, "a_pos", 3, 16, 0); attrib(progBox, "a_uv", 2, 16, 3); attrib(progBox, "a_face", 4, 16, 5);
-      attrib(progBox, "a_body", 3, 16, 9); attrib(progBox, "a_stripe", 3, 16, 12); attrib(progBox, "a_shade", 1, 16, 15);
-      gl.uniform1f(progBox.u.u_ghost, ghostly ? 1 : 0);
-      gl.drawElements(gl.TRIANGLES, M.m, gl.UNSIGNED_INT, 0);
-    };
     if (which === "ghost") {
       // in a tunnel: faint, through everything
-      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      pass(ghost, true);
-    } else {
+      if (ghost.m) {
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(progBox.p);
+        gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
+        upload(ghost.v.subarray(0, ghost.n), ghost.ix.subarray(0, ghost.m));
+        attrib(progBox, "a_pos", 3, 16, 0); attrib(progBox, "a_uv", 2, 16, 3); attrib(progBox, "a_face", 4, 16, 5); attrib(progBox, "a_body", 3, 16, 9); attrib(progBox, "a_stripe", 3, 16, 12); attrib(progBox, "a_shade", 1, 16, 15);
+        gl.drawElements(gl.TRIANGLES, ghost.m, gl.UNSIGNED_INT, 0);
+        if (TEST) { stats.verts += ghost.n / 16; stats.calls++; }
+      }
+    } else if (instAll.n) {
       // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where a building stands in
       // front of it, as in a tunnel. Drawn before the trains themselves, against the buildings' depth alone (after
       // them, a train's own far side would count as hidden behind its near side and veil it in its line's colour)
-      if (xray.m) {
+      if (anyMetro) {
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.GREATER); gl.depthMask(false);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        pass(xray, true);
+        carPass(matrix, true);
       }
-      // on the street: solid, tested against the depth the buildings left, so a house in front hides them
+      // on the street: solid, tested against the depth the buildings left, so a house in front hides them (close up
+      // blended, premultiplied: the bodies are opaque, their shadows on the ground are not)
       gl.depthMask(true);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
-      pass(solid, false);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (map.getZoom() >= DETAIL_FROM) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);   // (the shadows close up only)
+      carPass(matrix, false);
     }
+    if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
+    if (TEST) { const dt = performance.now() - t0; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
   }
   function upload(v, ix) {
     // the map may leave face culling and the stencil test on from its own layers: neither applies here
@@ -860,7 +921,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   function attrib(pr, name, size, stride, off) {
     const loc = pr.a[name];
-    if (loc < 0) return;
+    if (loc == null || loc < 0) return;
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4);
   }
 
@@ -1041,12 +1102,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const reach = matchMedia("(pointer: coarse)").matches ? 26 : 16, lift = z >= MODELS_FROM ? 20 : 0;
     let best = null, bd = reach;
     for (const q of z < 15.5 ? shown.filter((f) => f.a > 0.5 && live.includes(f.q)).map((f) => f.q) : live) {
-      const p = P[q.pi], B = BODY[p.kind] || BODY.bus, f = map.project([q.x, q.y]);
+      const p = P[q.pi], f = map.project([q.x, q.y]);
       // the badge
       let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
       // the body: the line from its front to its back along the track (its place is its middle)
       if (z >= 15) {
-        const half = B.parts * B.len / 2, [ax, ay] = trackAt(p, q.along + half), [bx, by] = trackAt(p, q.along - half);
+        const half = pickType(p, q.key).total / 2, [ax, ay] = trackAt(p, q.along + half), [bx, by] = trackAt(p, q.along - half);
         const a = map.project([ax, ay]), b = map.project([bx, by]);
         const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / l2)) : 0;
         d = Math.min(d, Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y));
@@ -1065,7 +1126,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
+  // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
+  {
+    const t0 = performance.now();
+    geo = geometry();
+    if (gl) progCar = program(gl, CAR_VS, CAR_FS);
+    if (TEST) stats.setupMs = performance.now() - t0;
+  }
   map.triggerRepaint();
   // a vehicle as it is drawn, or, when it is not drawn (out of view, or the map zoomed out below the vehicles),
   // worked out from the timetable and its known lateness: a ride and its announcements go on wherever the person looks
@@ -1143,8 +1211,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     ride(key) {
       const q = pose(key);
       if (!q) return null;
-      const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
-      const front = q.along + (B.parts * B.len + (B.parts - 1) * gap) / 2;
+      const p = P[q.pi], front = q.along + pickType(p, q.key).total / 2;
       const [x, y] = trackAt(p, front + 0.8), [ax, ay] = trackAt(p, front + 30);
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
@@ -1167,139 +1234,709 @@ void main() {
 const TAG_FS = `#version 300 es
 precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;
 void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
-const BOX_VS = `#version 300 es
-uniform mat4 u_matrix; in vec3 a_pos; in vec2 a_uv; in vec4 a_face; in vec3 a_body; in vec3 a_stripe; in float a_shade;
-out vec2 v_uv; flat out vec4 v_face; out vec3 v_body; out vec3 v_stripe; out float v_shade;
-void main() { v_uv = a_uv; v_face = a_face; v_body = a_body; v_stripe = a_stripe; v_shade = a_shade; gl_Position = u_matrix * vec4(a_pos, 1.0); }`;
-// the painting, in metres on each face, after the real vehicles: windows in a dark band with thin pillars, doors
-// with their glass and a seam, a black skirt, on the bus its wheels; the cab with its leaning windscreen, the amber
-// destination display, headlights, on the tail red lights; the roof in the second colour with its air unit (and on a
-// tram the pantograph); all edges smoothed, so no zoom shows pixels
-//   faces: 0 roof, 1 left side, 7 right side, 2 cab, 3 inner end, 8 tail, 4 shoulder, 5 bellows
-//   flags: 2 first part, 4 last part, 8 pantograph, 16 x kind (0 tram, 1 U-Bahn, 2 train, 3 bus), 64 x part
-const BOX_FS = `#version 300 es
-precision highp float; uniform float u_ghost; uniform sampler2D u_sign;
-in vec2 v_uv; flat in vec4 v_face; in vec3 v_body; in vec3 v_stripe; in float v_shade; out vec4 o;
-float band(float x, float a, float b) { float w = fwidth(x) * 1.2 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
-float disc(vec2 p, float r) { float d = length(p), w = fwidth(d) + 1e-4; return 1.0 - smoothstep(r - w, r + w, d); }
-vec3 glassAt(float h, float top) { return mix(vec3(0.06, 0.09, 0.13), vec3(0.30, 0.38, 0.48), smoothstep(top - 0.9, top, h) * 0.55); }
+// the vehicles' shapes: each corner from its part's frame (i_o: the part's back in the frame's coordinates and its
+// direction east and north; i_s: metres to those coordinates, east, north and up, and its height at the back;
+// i_t: its rise per metre, flags (1: turned round, the lamps red), its display's slot; i_c1-3: its colours, i_c4: its
+// line's colour)
+const CAR_VS = `#version 300 es
+uniform mat4 u_matrix; uniform vec3 u_eye;
+in vec3 a_p; in vec3 a_n; in vec3 a_m;
+in vec4 i_o; in vec4 i_s; in vec4 i_t; in vec3 i_c1; in vec3 i_c2; in vec3 i_c3; in vec3 i_c4;
+out vec3 v_p; out vec3 v_wn; out vec3 v_view; out vec2 v_uv;
+flat out float v_m; flat out vec2 v_t; flat out vec3 v_c1; flat out vec3 v_c2; flat out vec3 v_c3; flat out vec3 v_c4;
 void main() {
-  float f = v_face.x, u = v_uv.x, h = v_uv.y, flags = mod(v_face.y, 512.0), len = v_face.z, wid = v_face.w;
-  float sgn = floor(v_face.y / 512.0) - 1.0;   // the destination display's slot (-1: none)
-  vec3 body = v_body;
-  if (f > 8.5 && f < 9.5 && u_ghost < 0.5) { o = vec4(v_body * v_shade, 1.0); return; }   // a plain face (the ramps)
-  if (u_ghost > 0.5) {
-    // in a tunnel: the part's outline in its line's colour over a faint fill, as if seen through the ground
-    float L = v_stripe.x, W = v_stripe.y;
-    float d = min(min(u, L - u), min(h, W - h)), w = fwidth(d) + 0.04;
-    float edge = 1.0 - smoothstep(0.32, 0.32 + w, d);
-    o = vec4(mix(body, vec3(1.0), 0.25), 1.0) * mix(0.2, 0.95, edge);
+  float a = a_p.x, s = a_p.y;
+  vec2 xy = i_o.xy + vec2((i_o.z * a - i_o.w * s) * i_s.x, (i_o.w * a + i_o.z * s) * i_s.y);
+  float z = (a_p.z + i_s.w + i_t.x * a) * i_s.z;
+  gl_Position = u_matrix * vec4(xy, z, 1.0);
+  v_p = a_p; v_uv = a_m.yz; v_m = a_m.x; v_t = i_t.yz;
+  v_c1 = i_c1; v_c2 = i_c2; v_c3 = i_c3; v_c4 = i_c4;
+  v_wn = vec3(i_o.z * a_n.x - i_o.w * a_n.y, i_o.w * a_n.x + i_o.z * a_n.y, a_n.z);
+  vec3 d = u_eye - vec3(xy, z);
+  v_view = vec3(d.x, -d.y, d.z);
+}`;
+// the painting (materials: see MT): the paint, glass that mirrors the sky, the windows between their pillars, the doors
+// with their leaves and panes, the destination display, lamps that glow; light from the sun with a gloss on the paint
+const CAR_FS = `#version 300 es
+precision highp float; uniform sampler2D u_sign; uniform float u_mode;
+in vec3 v_p; in vec3 v_wn; in vec3 v_view; in vec2 v_uv;
+flat in float v_m; flat in vec2 v_t; flat in vec3 v_c1; flat in vec3 v_c2; flat in vec3 v_c3; flat in vec3 v_c4;
+out vec4 o;
+float band(float x, float a, float b) { float w = fwidth(x) * 1.2 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+void main() {
+  vec3 N = normalize(v_wn), V = normalize(v_view);
+  float mf = v_m + 0.0005;
+  int m = int(floor(mf));
+  if (m == 24) {
+    // the shadow on the ground: dark in the middle, fading out at its edges (premultiplied, see drawModels)
+    if (u_mode > 0.5) discard;
+    vec2 q = abs(v_uv);
+    float a = (1.0 - smoothstep(0.55, 1.0, q.x)) * (1.0 - smoothstep(0.4, 1.0, q.y));
+    o = vec4(0.0, 0.0, 0.0, 0.42 * a);
     return;
   }
-  float kind = mod(floor(flags / 16.0), 4.0), part = floor(flags / 64.0);
-  bool panto = mod(floor(flags / 8.0), 2.0) > 0.5;
-  bool tram = kind < 0.5, metro = abs(kind - 1.0) < 0.5, rail = abs(kind - 2.0) < 0.5, bus = kind > 2.5;
-  vec3 acc = v_stripe, ink = vec3(0.04, 0.045, 0.055), frame = vec3(0.10, 0.11, 0.12), amber = vec3(1.0, 0.62, 0.12);
-  vec3 roofc = metro ? body * 0.94 : acc;
-  // window band per vehicle (bottom, top) and the side's height
-  vec2 wb = tram ? vec2(1.0, 2.55) : bus ? vec2(1.1, 2.45) : metro ? vec2(1.2, 2.45) : vec2(1.35, 2.7);
-  vec3 c = body;
-  if (f > 0.5 && f < 1.5 || f > 6.5) {
-    bool right = f > 6.5;
-    // a gentle light from above, darker towards the street
-    c = body * mix(0.86, 1.04, smoothstep(0.0, 3.0, h));
-    if (metro) c = mix(c, c * 1.08, band(fract(u * 0.7), 0.0, 0.5) * 0.25);           // the aluminium's ribs
-    // the window band: grey-black on trams and buses, glass between thin pillars. On a tram (as on Vienna's
-    // Flexity and ULF: red, grey-black and white) it runs as one anthracite band the whole length, from just
-    // above the floor to under the roof, the doors in it
-    vec3 anth = vec3(0.15, 0.155, 0.165);
-    float bandOn = tram ? band(h, 0.9, 2.76) : band(h, wb.x - 0.08, wb.y + 0.08);
-    c = mix(c, tram ? anth : frame, bandOn);
-    float pill = tram ? 1.55 : bus ? 1.45 : metro ? 1.55 : 1.8;
-    float win = band(h, wb.x, wb.y) * (1.0 - band(fract(u / pill), 0.0, tram ? 0.035 : 0.06));
-    c = mix(c, glassAt(h, wb.y), win);
-    if (metro || rail) c = mix(c, acc, band(h, wb.x - 0.42, wb.x - 0.26));              // the red line
-    // doors: trams and buses on the right side only, the U-Bahn and trains on both
-    float door = 0.0, dw = 1.3, dc = -10.0;
-    if (tram && right && mod(part, 2.0) < 0.5) dc = len * 0.5;
-    if (bus && right) { float a = abs(u - (len - 1.9)), b2 = abs(u - len * 0.47), c3 = abs(u - 2.5), m = min(a, min(b2, c3)); dc = a <= m ? len - 1.9 : b2 <= m ? len * 0.47 : 2.5; dw = 1.2; }
-    if (metro) { float a = len * 0.2, b2 = len * 0.5, c3 = len * 0.8; dc = abs(u - a) < abs(u - b2) ? a : (abs(u - b2) < abs(u - c3) ? b2 : c3); }
-    if (rail) dc = abs(u - len * 0.25) < abs(u - len * 0.75) ? len * 0.25 : len * 0.75;
-    float dd = abs(u - dc), dtop = wb.y + 0.12;
-    if (dd < dw * 0.5 + 0.06 && h < dtop + 0.02) {
-      float outer = band(dd, -1.0, dw * 0.5) * band(h, 0.18, dtop);
-      c = mix(c, metro ? body * 0.82 : tram ? anth : frame, outer);
-      float pane = band(dd, 0.06, dw * 0.5 - 0.08) * band(h, metro ? wb.x : 0.55, dtop - 0.1);
-      c = mix(c, glassAt(h, dtop), pane);
-      c = mix(c, ink, band(dd, -1.0, 0.025) * band(h, 0.18, dtop));                   // the seam between the leaves
+  if (u_mode > 0.5) {
+    // the x-ray: where a building hides a U-Bahn, its shape in its line's colour, its edges brighter
+    float rim = 1.0 - abs(dot(N, V));
+    o = vec4(mix(v_c4, vec3(1.0), 0.25), 1.0) * mix(0.16, 0.85, smoothstep(0.3, 0.95, rim));
+    return;
+  }
+  float extra = fract(mf) * 10.0;
+  vec3 ink = vec3(0.035, 0.038, 0.045), gl0 = vec3(0.085, 0.105, 0.125);
+  vec3 c = v_c1;
+  float gloss = 0.5, glass = 0.0, emit = 0.0;
+  if (m == 1) c = v_c2;
+  else if (m == 2) c = v_c3;
+  else if (m == 3 || m == 22) {
+    // windows (u along the run between two doors, v a window's length in centimetres and in its fraction how far up
+    // the band, the band's height in the material): one band of glass between thin black pillars, or (22) single
+    // windows with rounded corners in black frames, the paint between them
+    float w = max(0.3, floor(v_uv.y) / 100.0), h = max(0.2, extra), y = fract(v_uv.y) * h, x = mod(v_uv.x + 0.001, w);
+    if (m == 3) {
+      float pane = band(x, 0.05, w - 0.05) * band(y, 0.035, h - 0.035);
+      c = mix(ink, gl0, pane); glass = pane;
+    } else {
+      vec2 q = vec2(x - w * 0.5, y - h * 0.5), hs = vec2(w * 0.5 - 0.15, h * 0.5 - 0.04);
+      float d = length(max(abs(q) - hs + 0.13, 0.0)) - 0.13, fw = fwidth(d) + 1e-4;
+      float fr = 1.0 - smoothstep(-fw, fw, d), pane = 1.0 - smoothstep(-0.05 - fw, -0.05 + fw, d);
+      c = mix(v_c1, ink, fr); c = mix(c, gl0, pane); glass = pane;
     }
-    // the skirt, and on the bus its wheels in their arches
-    c = mix(c, ink * 1.6, band(h, -1.0, tram ? 0.22 : bus ? 0.3 : 0.55));
-    if (bus) {
-      for (int i = 0; i < 2; i++) {
-        vec2 w = vec2(u - (i == 0 ? len - 2.75 : 3.3), h - 0.5);
-        c = mix(c, c * 0.35, disc(w, 0.66));
-        c = mix(c, vec3(0.06), disc(w, 0.5));
-        c = mix(c, vec3(0.55, 0.57, 0.6), disc(w, 0.24));
+  } else if (m == 4 || m == 5) {
+    // a door: two leaves in their frame colour, their panes (from 0.95 m on a high floor, nearly to the step on a
+    // low one), the seam between them
+    float u = v_uv.x, y = v_uv.y, h = extra, leaf = abs(u - 0.5);
+    float gb = m == 4 ? 0.9 : 0.22;
+    float pane = band(leaf, 0.04, 0.44) * band(y, gb, h - 0.13);
+    c = mix(v_c3, gl0, pane); glass = pane;
+    c = mix(c, ink, 1.0 - band(leaf, 0.008, 1.0));
+    // (the rubber round it: black on a light door, light grey on a dark one, as the edges catch the light)
+    c = mix(c, dot(v_c3, vec3(0.33)) < 0.3 ? vec3(0.42, 0.44, 0.47) : ink, 1.0 - band(u, 0.025, 0.975));
+    gloss = 0.6;
+  } else if (m == 6) { c = vec3(0.065, 0.068, 0.075); gloss = 0.1; }
+  else if (m == 7) { c = vec3(0.6, 0.62, 0.64); gloss = 0.3; }
+  else if (m == 8) {
+    // a wheel: the tyre, its rim and hub (on the outer face, u and v from the middle)
+    float r = length(v_uv);
+    c = r > 1.5 ? vec3(0.05) : mix(vec3(0.55, 0.57, 0.6), vec3(0.06), smoothstep(0.62, 0.7, r));
+    gloss = 0.15;
+  } else if (m == 9) { c = mix(vec3(0.07), vec3(0.15), step(0.5, fract(v_p.x * 8.0))); gloss = 0.05; }
+  else if (m == 10) { c = gl0; glass = 1.0; }
+  else if (m == 11) {
+    // the destination display: the line and where it goes (amber dots where it shows none)
+    vec2 st = clamp(v_uv, 0.0, 1.0);
+    float sg = v_t.y;
+    if (sg >= 0.0) {
+      vec2 at = vec2((mod(sg, 2.0) + st.x) / 2.0, (floor(sg / 2.0) + st.y) / 32.0);
+      float led = 0.8 + 0.2 * step(0.3, fract(st.x * 128.0)) * step(0.3, fract(st.y * 16.0));
+      c = texture(u_sign, at).rgb * led;
+    } else c = vec3(0.04, 0.035, 0.03);
+    emit = 1.0;
+  } else if (m == 12) {
+    // a lamp: white ahead, red at the back, off where a cab is coupled to the next unit (flags 1: turned round, 2: coupled)
+    c = mod(v_t.x, 2.0) > 0.5 ? vec3(0.95, 0.1, 0.08) : vec3(1.0, 0.97, 0.88); emit = 1.0;
+    if (mod(floor(v_t.x / 2.0), 2.0) > 0.5) { c = vec3(0.2, 0.21, 0.22); emit = 0.0; gloss = 0.8; }
+  }
+  else if (m == 13) { c = vec3(0.78, 0.06, 0.05); emit = 0.7; }
+  else if (m == 14) { c = vec3(0.022, 0.024, 0.028); gloss = 1.0; }
+  else if (m == 15) { c = vec3(0.12, 0.125, 0.13); gloss = 0.2; }
+  else if (m == 16) { if (length(v_uv) > 1.0) discard; c = vec3(0.025); gloss = 0.0; }
+  else if (m == 17) { c = v_c4; emit = 0.5; }
+  else if (m == 18) { c = vec3(0.98, 0.97, 0.92); emit = 1.0; }
+  else if (m == 19) { c = v_c2 * mix(0.9, 0.97, step(0.06, fract(v_p.x / 1.6))); gloss = 0.2; }
+  else if (m == 21) { c = vec3(0.85, 0.02, 0.09); gloss = 0.5; }
+  else if (m == 23) { c = vec3(0.16, 0.165, 0.18); gloss = 0.4; }
+  else if (m == 20) { c = mix(vec3(0.05), vec3(0.16), step(0.5, fract(v_p.z * 9.0))); gloss = 0.1; }
+  // the light: the sun from the north-east and high, the sky all round, darker low down near the street; a gloss
+  vec3 Ls = normalize(vec3(0.45, 0.62, 0.68));
+  vec3 R = reflect(-V, N);
+  float dif = max(dot(N, Ls), 0.0), amb = 0.5 + 0.2 * N.z;
+  float ao = mix(0.7, 1.0, smoothstep(0.0, 1.0, v_p.z));
+  vec3 sky = mix(vec3(0.38, 0.42, 0.47), vec3(0.80, 0.86, 0.93), smoothstep(-0.25, 0.7, R.z));
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+  float spec = pow(max(dot(R, Ls), 0.0), mix(12.0, 90.0, max(gloss, glass)));
+  vec3 col = c * (amb + 0.55 * dif) * ao;
+  col = mix(col, sky * (0.4 + 0.3 * smoothstep(-0.2, 0.6, R.z)), glass * (0.26 + 0.6 * fres));
+  col += sky * fres * 0.12 * gloss * (1.0 - glass) + vec3(1.0) * spec * (0.25 * gloss + 0.55 * glass);
+  col = mix(col, c, emit);
+  o = vec4(col, 1.0);
+}`;
+// in a tunnel: each part's outline in its line's colour over a faint fill, as if seen through the ground
+const BOX_VS = `#version 300 es
+uniform mat4 u_matrix; in vec3 a_pos; in vec2 a_uv; in vec3 a_body; in vec3 a_stripe;
+out vec2 v_uv; out vec3 v_body; out vec3 v_stripe;
+void main() { v_uv = a_uv; v_body = a_body; v_stripe = a_stripe; gl_Position = u_matrix * vec4(a_pos, 1.0); }`;
+const BOX_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv; in vec3 v_body; in vec3 v_stripe; out vec4 o;
+void main() {
+  float u = v_uv.x, h = v_uv.y, L = v_stripe.x, W = v_stripe.y;
+  float d = min(min(u, L - u), min(h, W - h)), w = fwidth(d) + 0.04;
+  float edge = 1.0 - smoothstep(0.32, 0.32 + w, d);
+  o = vec4(mix(v_body, vec3(1.0), 0.25), 1.0) * mix(0.2, 0.95, edge);
+}`;
+function invert4(m) {
+  const a = Array.from(m), inv = new Float64Array(16);
+  inv[0] = a[5] * a[10] * a[15] - a[5] * a[11] * a[14] - a[9] * a[6] * a[15] + a[9] * a[7] * a[14] + a[13] * a[6] * a[11] - a[13] * a[7] * a[10];
+  inv[4] = -a[4] * a[10] * a[15] + a[4] * a[11] * a[14] + a[8] * a[6] * a[15] - a[8] * a[7] * a[14] - a[12] * a[6] * a[11] + a[12] * a[7] * a[10];
+  inv[8] = a[4] * a[9] * a[15] - a[4] * a[11] * a[13] - a[8] * a[5] * a[15] + a[8] * a[7] * a[13] + a[12] * a[5] * a[11] - a[12] * a[7] * a[9];
+  inv[12] = -a[4] * a[9] * a[14] + a[4] * a[10] * a[13] + a[8] * a[5] * a[14] - a[8] * a[6] * a[13] - a[12] * a[5] * a[10] + a[12] * a[6] * a[9];
+  inv[1] = -a[1] * a[10] * a[15] + a[1] * a[11] * a[14] + a[9] * a[2] * a[15] - a[9] * a[3] * a[14] - a[13] * a[2] * a[11] + a[13] * a[3] * a[10];
+  inv[5] = a[0] * a[10] * a[15] - a[0] * a[11] * a[14] - a[8] * a[2] * a[15] + a[8] * a[3] * a[14] + a[12] * a[2] * a[11] - a[12] * a[3] * a[10];
+  inv[9] = -a[0] * a[9] * a[15] + a[0] * a[11] * a[13] + a[8] * a[1] * a[15] - a[8] * a[3] * a[13] - a[12] * a[1] * a[11] + a[12] * a[3] * a[9];
+  inv[13] = a[0] * a[9] * a[14] - a[0] * a[10] * a[13] - a[8] * a[1] * a[14] + a[8] * a[2] * a[13] + a[12] * a[1] * a[10] - a[12] * a[2] * a[9];
+  inv[2] = a[1] * a[6] * a[15] - a[1] * a[7] * a[14] - a[5] * a[2] * a[15] + a[5] * a[3] * a[14] + a[13] * a[2] * a[7] - a[13] * a[3] * a[6];
+  inv[6] = -a[0] * a[6] * a[15] + a[0] * a[7] * a[14] + a[4] * a[2] * a[15] - a[4] * a[3] * a[14] - a[12] * a[2] * a[7] + a[12] * a[3] * a[6];
+  inv[10] = a[0] * a[5] * a[15] - a[0] * a[7] * a[13] - a[4] * a[1] * a[15] + a[4] * a[3] * a[13] + a[12] * a[1] * a[7] - a[12] * a[3] * a[5];
+  inv[14] = -a[0] * a[5] * a[14] + a[0] * a[6] * a[13] + a[4] * a[1] * a[14] - a[4] * a[2] * a[13] - a[12] * a[1] * a[6] + a[12] * a[2] * a[5];
+  inv[3] = -a[1] * a[6] * a[11] + a[1] * a[7] * a[10] + a[5] * a[2] * a[11] - a[5] * a[3] * a[10] - a[9] * a[2] * a[7] + a[9] * a[3] * a[6];
+  inv[7] = a[0] * a[6] * a[11] - a[0] * a[7] * a[10] - a[4] * a[2] * a[11] + a[4] * a[3] * a[10] + a[8] * a[2] * a[7] - a[8] * a[3] * a[6];
+  inv[11] = -a[0] * a[5] * a[11] + a[0] * a[7] * a[9] + a[4] * a[1] * a[11] - a[4] * a[3] * a[9] - a[8] * a[1] * a[7] + a[8] * a[3] * a[5];
+  inv[15] = a[0] * a[5] * a[10] - a[0] * a[6] * a[9] - a[4] * a[1] * a[10] + a[4] * a[2] * a[9] + a[8] * a[1] * a[6] - a[8] * a[2] * a[5];
+  const det = a[0] * inv[0] + a[1] * inv[4] + a[2] * inv[8] + a[3] * inv[12];
+  if (!det) return null;
+  for (let i = 0; i < 16; i++) inv[i] /= det;
+  return inv;
+}
+
+/* ---------- the shapes of the vehicles: a few hundred faces per part, built once in metres (a along the part from its
+   back, s to its left, z up from the rail or the road) and kept on the GPU ---------- */
+// what the shader paints on a face (see CAR_FS)
+const MT = { PAINT: 0, PAINT2: 1, PAINT3: 2, WIN: 3, DOOR: 4, DOORL: 5, DARK: 6, METAL: 7, WHEEL: 8, BELLOWS: 9, GLASS: 10,
+  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24 };
+const VS = 9;   // numbers per corner: a, s, z, its normal (a, s, z), material, u, v
+// (LOD: building the plainer shapes drawn further out, below DETAIL_FROM: noses of fewer sections, doors flush with the
+// side, a wheel of fewer faces, no mirrors; a third of the corners)
+let LOD = false;
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vnorm = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 1]; };
+function vtx(G, p, n, m, u = 0, w = 0) { G.v.push(p[0], p[1], p[2], n[0], n[1], n[2], m, u, w); return G.v.length / VS - 1; }
+// a flat face of four corners (a triangle: two the same), its normal pointing away from `inside`
+function quad(G, p, m, uv = null, inside = null, ns = null) {
+  let n = vcross(vsub(p[1], p[0]), vsub(p[3], p[0]));
+  if (Math.hypot(...n) < 1e-9) n = vcross(vsub(p[2], p[1]), vsub(p[0], p[1]));
+  n = vnorm(n);
+  if (inside) { const c = [0, 1, 2].map((i) => (p[0][i] + p[1][i] + p[2][i] + p[3][i]) / 4); if (vdot(n, vsub(c, inside)) < 0) n = [-n[0], -n[1], -n[2]]; }
+  const i = p.map((c, k) => vtx(G, c, ns ? ns[k] : n, m, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0));
+  G.ix.push(i[0], i[1], i[2], i[0], i[2], i[3]);
+}
+// a box from a0 to a1, s0 to s1, z0 to z1 (skip: faces left out, of "b" bottom, "t" top, "f" front, "r" rear)
+function box(G, a0, a1, s0, s1, z0, z1, m, skip = "b") {
+  const c = [(a0 + a1) / 2, (s0 + s1) / 2, (z0 + z1) / 2];
+  if (!skip.includes("t")) quad(G, [[a0, s0, z1], [a1, s0, z1], [a1, s1, z1], [a0, s1, z1]], m, null, c);
+  if (!skip.includes("b")) quad(G, [[a0, s0, z0], [a1, s0, z0], [a1, s1, z0], [a0, s1, z0]], m, null, c);
+  if (!skip.includes("f")) quad(G, [[a1, s0, z0], [a1, s1, z0], [a1, s1, z1], [a1, s0, z1]], m, null, c);
+  if (!skip.includes("r")) quad(G, [[a0, s0, z0], [a0, s1, z0], [a0, s1, z1], [a0, s0, z1]], m, null, c);
+  if (!skip.includes("L")) quad(G, [[a0, s1, z0], [a1, s1, z0], [a1, s1, z1], [a0, s1, z1]], m, null, c);
+  if (!skip.includes("R")) quad(G, [[a0, s0, z0], [a1, s0, z0], [a1, s0, z1], [a0, s0, z1]], m, null, c);
+}
+// a bar of square section t from p0 to p1 (the pantographs' arms)
+function bar(G, p0, p1, t, m) {
+  const d = vnorm(vsub(p1, p0));
+  let x = vcross(d, [0, 0, 1]);
+  if (Math.hypot(...x) < 1e-3) x = vcross(d, [0, 1, 0]);
+  x = vnorm(x).map((v) => (v * t) / 2);
+  const y = vnorm(vcross(x, d)).map((v) => (v * t) / 2);
+  const P = (p, sx, sy) => [p[0] + x[0] * sx + y[0] * sy, p[1] + x[1] * sx + y[1] * sy, p[2] + x[2] * sx + y[2] * sy];
+  const c = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2];
+  for (const [a, b] of [[[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]], [[-1, 1], [1, 1]]])
+    quad(G, [P(p0, ...a), P(p1, ...a), P(p1, ...b), P(p0, ...b)], m, null, c);
+}
+// a wheel: a disc across the vehicle at a, its axle at height z, from s0 (inner) to s1 (outer), radius r
+function wheel(G, a, z, s0, s1, r, n = 10) {
+  if (LOD) n = 6;
+  const out = Math.sign(s1 - s0) || 1;
+  for (let k = 0; k < n; k++) {
+    const t0 = (k / n) * 2 * Math.PI, t1 = ((k + 1) / n) * 2 * Math.PI;
+    const p = (t, s) => [a + r * Math.cos(t), s, z + r * Math.sin(t)], nr = (t) => [Math.cos(t), 0, Math.sin(t)];
+    quad(G, [p(t0, s0), p(t1, s0), p(t1, s1), p(t0, s1)], MT.WHEEL, [[2, 0], [2, 0], [2, 0], [2, 0]], null, [nr(t0), nr(t1), nr(t1), nr(t0)]);
+    // the outer face: uv from the middle (the hub and the tyre are painted)
+    quad(G, [[a, s1, z], p(t0, s1), p(t1, s1), [a, s1, z]], MT.WHEEL, [[0, 0], [Math.cos(t0), Math.sin(t0)], [Math.cos(t1), Math.sin(t1)], [0, 0]], null, [[0, out, 0], [0, out, 0], [0, out, 0], [0, out, 0]]);
+  }
+}
+// a rail bogie under a car at a: its frame and two axles of wheels each side (gauge 1435 mm)
+function bogie(G, a, base, r, zTop, frameW = 2.2) {
+  const hf = frameW / 2;
+  for (const side of [1, -1]) {
+    for (const d of [-base / 2, base / 2]) wheel(G, a + d, r, side * 0.66, side * 0.8, r, 10);
+    box(G, a - base / 2 - 0.55, a + base / 2 + 0.55, side * (hf - 0.16), side * hf, r - 0.12, r + 0.3, MT.DARK, "b");
+    // the axle boxes
+    for (const d of [-base / 2, base / 2]) box(G, a + d - 0.2, a + d + 0.2, side * (hf - 0.14), side * (hf + 0.06), r - 0.18, r + 0.16, MT.DARK, "b");
+  }
+  box(G, a - 0.6, a + 0.6, -hf + 0.1, hf - 0.1, r + 0.1, zTop, MT.DARK, "b");
+}
+
+// the body of one part: its cross-section (straight sides in bands of paint, glass and black, a rounded shoulder, a
+// roof with a camber) swept along its length, its doors cut into the sides and set back, and at each end either a
+// flat end (to the joint) or a nose: the section narrowing (the corners rounded in plan), its top dropping and
+// leaning back (the windscreen), closed by the front face with its lights and the destination display
+//   o.strips: [[top of the band, material], ...] from the bottom zb up to the shoulder (H - r)
+//   o.doors: [{ a: middle, w: width, z0, z1, side: 1 left / -1 right / 0 both, m }]
+//   o.front / o.back: null or { len, plan, drop, rake, zw, mats: { material: material on the nose }, items: [...] }
+function body(G, o) {
+  const hw = o.w / 2, H = o.H, r = o.r, zs = H - r;
+  const L = [[hw, o.zb]], LM = [];
+  for (const [z, m] of o.strips) { L.push([hw, z]); LM.push(m); }
+  const arc = LOD ? 1 : o.arc ?? 3;
+  for (let i = 1; i <= arc; i++) { const t = (i / arc) * Math.PI / 2; L.push([hw - r + r * Math.cos(t), zs + r * Math.sin(t)]); LM.push(o.shoulder ?? o.roof); }
+  if (o.roofEdge) { L.push([hw - r - o.roofEdge, H + (o.camber || 0) * 0.6]); LM.push(o.roof); }
+  L.push([0, H + (o.camber || 0)]); LM.push(o.roof);
+  const mid = L.length - 1, NP = 2 * mid + 1;
+  const prof = [...L, ...L.slice(0, -1).reverse().map(([s, z]) => [-s, z])];
+  const PM = [...LM, ...LM.slice().reverse()];
+  const fN = o.front, bN = o.back;
+  // its shadow on the ground (or the deck): a soft dark patch a little larger than the part (close up only)
+  if (o.shadow !== false && !LOD) {
+    const sw = hw + 0.3, n = [0, 0, 1];
+    quad(G, [[-0.3, sw, 0.03], [o.len + 0.3, sw, 0.03], [o.len + 0.3, -sw, 0.03], [-0.3, -sw, 0.03]], MT.SHADOW, [[-1, 1], [1, 1], [1, -1], [-1, -1]], null, [n, n, n, n]);
+  }
+  const aB = bN ? bN.len : 0, aF = o.len - (fN ? fN.len : 0);
+  const K = LOD ? 2 : 5, zc = (o.zb + H) / 2;
+  // the stations along the part, each the section moved and shaped: [a, nose, t, end]
+  const st = [];
+  if (bN) for (let k = K; k >= 1; k--) st.push([bN, k / K, -1]);
+  st.push([null, 0, -1], [null, 0, 1]);
+  if (fN) for (let k = 1; k <= K; k++) st.push([fN, k / K, 1]);
+  const placed = (nose, t, end, s, z) => {
+    const a0 = end > 0 ? aF : aB;
+    if (!nose) return [a0, s, z];
+    const u = z > nose.zw ? Math.min(1, (z - nose.zw) / (H - nose.zw)) : 0;
+    // (below the waist the front may lean forward a little, the chin: nose.chin metres at the bottom)
+    const low = z < nose.zw ? (nose.zw - z) / (nose.zw - o.zb) : 0;
+    const zz = z > nose.zw ? nose.zw + (z - nose.zw) * (1 - nose.drop * t * t) : z + (nose.lift || 0) * low * t * t;
+    const ss = s * (1 - nose.plan * Math.pow(t, nose.pow || 2));
+    const back = nose.rake * Math.pow(u, nose.curve || 1) * t + (nose.chin || 0) * low * low * t;
+    return [end > 0 ? a0 + nose.len * t - back : a0 - nose.len * t + back, ss, zz];
+  };
+  const grid = st.map(([nose, t, end]) => prof.map(([s, z]) => placed(nose, t, end, s, z)));
+  const S = grid.length;
+  // smooth normals at the nodes, from their neighbours
+  const nrm = grid.map((row, i) => row.map((p, j) => {
+    const dI = vsub(grid[Math.min(S - 1, i + 1)][j], grid[Math.max(0, i - 1)][j]);
+    const dJ = vsub(row[Math.min(NP - 1, j + 1)], row[Math.max(0, j - 1)]);
+    let n = vnorm(vcross(dJ, dI));
+    const c = [Math.max(aB + 0.5, Math.min(aF - 0.5, p[0])), 0, zc];
+    if (vdot(n, vsub(p, c)) < 0) n = [-n[0], -n[1], -n[2]];
+    return n;
+  }));
+  const mid0 = bN ? K : 0;   // the station where the straight part begins
+  for (let i = 0; i < S - 1; i++) {
+    const nose = i < mid0 ? bN : i > mid0 ? fN : null;
+    for (let j = 0; j < NP - 1; j++) {
+      const p = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], n = [nrm[i][j], nrm[i + 1][j], nrm[i + 1][j + 1], nrm[i][j + 1]];
+      if (nose) { const mm = nose.mats?.[PM[j]] ?? PM[j]; quad(G, p, mm === MT.WIN || mm === MT.WINS ? MT.GLASS : mm, null, null, n); continue; }
+      const side = Math.abs(prof[j][0]) > hw - 1e-6 && Math.abs(prof[j + 1][0]) > hw - 1e-6 ? Math.sign(prof[j][0]) : 0;
+      if (!side) { quad(G, p, PM[j] === MT.WIN || PM[j] === MT.WINS ? MT.GLASS : PM[j], null, null, n); continue; }
+      sideStrip(G, o, side, prof[j][1], prof[j + 1][1], PM[j], aB, aF, [0, side, 0]);
+    }
+  }
+  // the doors themselves, set back into the side
+  for (const d of o.doors || []) for (const side of d.side ? [d.side] : [1, -1]) {
+    const a0 = d.a - d.w / 2, a1 = d.a + d.w / 2, so = side * hw, si = side * (LOD ? hw + 0.04 : hw - (d.depth ?? 0.05));
+    // (the material carries the door's height in its tenths: the shader places the glass from it; u across 0 to 1)
+    const m = (d.m ?? MT.DOOR) + Math.min(0.999, (d.z1 - d.z0) / 10), u = [[0, 0], [1, 0], [1, d.z1 - d.z0], [0, d.z1 - d.z0]];
+    quad(G, [[a0, si, d.z0], [a1, si, d.z0], [a1, si, d.z1], [a0, si, d.z1]], m, u, null, [[0, side, 0], [0, side, 0], [0, side, 0], [0, side, 0]]);
+    if (LOD) continue;
+    for (const a of [a0, a1]) quad(G, [[a, so, d.z0], [a, si, d.z0], [a, si, d.z1], [a, so, d.z1]], MT.DARK, null, [d.a, 0, d.z0 + 0.5]);
+    quad(G, [[a0, so, d.z1], [a1, so, d.z1], [a1, si, d.z1], [a0, si, d.z1]], MT.DARK, null, [d.a, side * hw * 2, d.z1 + 0.5]);
+    quad(G, [[a0, so, d.z0], [a1, so, d.z0], [a1, si, d.z0], [a0, si, d.z0]], MT.DARK, null, [d.a, 0, d.z0 - 0.5]);
+  }
+  // the ends: a nose's front face, or a flat end
+  for (const [i, nose, end] of [[0, bN, -1], [S - 1, fN, 1]]) {
+    const R = grid[i], inside = [end > 0 ? R[mid][0] - 1 : R[mid][0] + 1, 0, zc];
+    if (!nose && LOD) continue;   // (a flat end, between two parts: further out not drawn, the joint covers it)
+    for (let j = 0; j < mid; j++) {
+      let m = nose ? (nose.cap?.[PM[j]] ?? nose.mats?.[PM[j]] ?? PM[j]) : (o.endMat ?? MT.DARK);
+      if (m === MT.WIN || m === MT.WINS) m = MT.GLASS;
+      quad(G, [R[j], R[j + 1], R[NP - 2 - j], R[NP - 1 - j]], m, null, inside);
+    }
+    if (!nose) continue;
+    // on the face: lamps, the display, a bumper ([s0, s1, z0, z1, material, out], mirrored when s0 > 0)
+    const faceAt = (s, z) => {
+      // the face's a and half width at height z, from its outline
+      let k = 0; while (k < mid - 1 && R[k + 1][2] < z) k++;
+      const p0 = R[k], p1 = R[k + 1], f = p1[2] === p0[2] ? 0 : Math.max(0, Math.min(1, (z - p0[2]) / (p1[2] - p0[2])));
+      return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f];
+    };
+    for (const it of nose.items || []) {
+      const [s0, s1, z0, z1, m, o0 = 0.015, both = true] = it;
+      // (at least 4 cm proud of the face, the display 7 cm, on the glass: less, and from zoom 16.6 the depth buffer
+      // would let the face shimmer through)
+      const out = m === MT.SIGN ? Math.max(o0, 0.07) : Math.max(o0, 0.04);
+      for (const mir of both && s0 > 0 ? [1, -1] : [1]) {
+        const c = (s, z) => { const [a] = faceAt(s, z); return [a + end * out, s * mir, z]; };
+        // (the display's picture: u across as you look at it, from its left)
+        const u0 = end > 0 ? 0 : 1, u1 = 1 - u0;
+        quad(G, [c(s1, z0), c(s0, z0), c(s0, z1), c(s1, z1)], m, [[u1, 1], [u0, 1], [u0, 0], [u1, 0]], inside);
+        if (o0 > 0.05 && !LOD) {
+          // a raised part (a bumper): its top and sides
+          const b = (s, z) => { const [a] = faceAt(s, z); return [a, s * mir, z]; };
+          quad(G, [b(s0, z1), b(s1, z1), c(s1, z1), c(s0, z1)], m, null, [b(0, z0)[0] - end, 0, z0]);
+          for (const s of [s0, s1]) quad(G, [b(s, z0), c(s, z0), c(s, z1), b(s, z1)], m, null, [b(0, z0)[0] - end, 0, (z0 + z1) / 2]);
+        }
       }
     }
-    if (metro || rail || tram) {
-      // the bogies under the floor
-      for (int i = 0; i < 2; i++) { float x = i == 0 ? len * 0.18 : len * 0.82; c = mix(c, vec3(0.08), band(u, x - 1.1, x + 1.1) * band(h, -1.0, tram ? 0.3 : 0.75)); }
-    }
-  } else if (f > 3.5 && f < 4.5) {   // the rounded shoulder
-    c = (bus ? mix(body, roofc, smoothstep(0.3, 0.7, h)) : roofc) * mix(0.92, 1.02, h);
-  } else if (f < 0.5) {              // the roof seen from above
-    c = roofc * 0.96;
-    float unit = band(u, len * 0.5 - (bus ? 2.2 : 1.1), len * 0.5 + (bus ? 2.2 : 1.1)) * band(h, wid * 0.12, wid * 0.62);
-    c = mix(c, mix(roofc, vec3(0.62, 0.64, 0.67), 0.6), unit);
-    c = mix(c, vec3(0.40, 0.42, 0.45), unit * band(fract(u * 2.5), 0.0, 0.12));
-    if (bus) c = mix(c, vec3(0.25, 0.27, 0.30), band(u, 1.0, 1.8) * band(h, wid * 0.3, wid * 0.5));   // the hatch
-    if (panto) {
-      float x0 = len * 0.45;
-      float arm = band(u, x0 - 0.05, x0 + 0.05) + band(u, x0 + 1.1, x0 + 1.2);
-      float bar = band(h, wid * 0.12, wid * 0.62) * band(u, x0, x0 + 1.2);
-      c = mix(c, vec3(0.14, 0.15, 0.17), clamp(arm * band(h, wid * 0.12, wid * 0.62) + bar * band(fract(h * 3.0), 0.0, 0.25), 0.0, 1.0));
-    }
-  } else if (f > 1.5 && f < 2.5) {   // the cab: windscreen, display, lights
-    vec3 mask = metro || rail ? ink : body;
-    c = mask * mix(0.85, 1.05, smoothstep(0.0, 2.5, h));
-    if (tram) c = mix(c, frame, band(h, 0.95, 9.0) * band(u, 0.08, wid - 0.08));     // the black frame round the glass
-    float ws0 = bus ? 0.95 : tram ? 1.05 : 1.15;
-    float screen = band(h, ws0, 2.62 + (bus ? 0.0 : 0.25)) * band(u, 0.16, wid - 0.16);
-    c = mix(c, glassAt(h, 2.9) + vec3(0.04), screen);
-    // the destination display along the top of the glass: the line and where it goes (amber dots where none is set)
-    float h0 = 2.33 + (bus ? 0.0 : 0.25), h1 = 2.6 + (bus ? 0.0 : 0.25), u0 = 0.35, u1 = wid - 0.35;
-    float disp = band(h, h0, h1) * band(u, u0, u1);
-    if (sgn >= 0.0) {
-      // (u runs across the face from the vehicle's left, which is the right as you look at it: read the other way)
-      vec2 st = vec2(1.0 - clamp((u - u0) / (u1 - u0), 0.0, 1.0), clamp((h1 - h) / (h1 - h0), 0.0, 1.0));
-      vec2 at = vec2((mod(sgn, 2.0) + st.x) / 2.0, (floor(sgn / 2.0) + st.y) / 32.0);
-      float led = 0.78 + 0.22 * step(0.3, fract(st.x * 256.0 / 2.0)) * step(0.3, fract(st.y * 32.0 / 2.0));
-      c = mix(c, texture(u_sign, at).rgb * led, disp);
-    } else {
-      float dots = step(0.35, fract(u * 18.0)) * step(0.35, fract(h * 18.0));
-      c = mix(c, mix(amber * 0.35, amber, dots), disp);
-    }
-    // headlights low at both corners, a bumper below
-    float hl = band(h, bus ? 0.45 : 0.62, bus ? 0.68 : 0.86) * (band(u, 0.18, 0.62) + band(u, wid - 0.62, wid - 0.18));
-    c = mix(c, vec3(1.0, 0.97, 0.88), hl);
-    c = mix(c, ink * 1.5, band(h, -1.0, bus ? 0.3 : 0.22));
-    if (metro || rail) c = mix(c, acc, band(h, 0.95, 1.05) * band(u, 0.1, wid - 0.1));
-  } else if (f > 7.5) {              // the tail: a window, red lights, on the bus the engine grille
-    c = body * mix(0.85, 1.02, smoothstep(0.0, 2.5, h));
-    c = mix(c, glassAt(h, 2.6), band(h, bus ? 1.75 : 1.2, 2.55) * band(u, 0.3, wid - 0.3));
-    float tl = band(h, 0.55, bus ? 1.35 : 0.95) * (band(u, 0.1, 0.32) + band(u, wid - 0.32, wid - 0.1));
-    c = mix(c, vec3(0.85, 0.06, 0.06), tl);
-    if (bus) c = mix(c, ink * 1.4, band(h, 0.35, 1.05) * band(u, 0.6, wid - 0.6) * (0.6 + 0.4 * step(0.5, fract(h * 9.0))));
-    c = mix(c, ink * 1.5, band(h, -1.0, 0.3));
-  } else if (f > 4.5 && f < 5.5) {   // the bellows: dark folds
-    c = mix(ink * 1.4, ink * 2.6, step(0.5, fract(u * 14.0)));
-  } else {                           // an inner end, mostly hidden by the bellows
-    c = body * 0.55;
   }
-  o = vec4(c * v_shade, 1.0);
-}`;
+  return { aB, aF };
+}
+// one band of a side between the noses, from z0 to z1, with the doors cut out of it; a band of glass gets its windows'
+// places (u along the run between two doors, v the window's length: the shader draws the pillars)
+function sideStrip(G, o, side, z0, z1, m, aB, aF, n) {
+  const hw = o.w / 2, s = side * hw, lo = Math.min(z0, z1), hi = Math.max(z0, z1);
+  // (further out the doors are not cut out: drawn over the side instead, see body)
+  const ds = (LOD ? [] : o.doors || []).filter((d) => !d.side || d.side === side).map((d) => [d.a - d.w / 2, d.a + d.w / 2, d.z0, d.z1]).sort((x, y) => x[0] - y[0]);
+  // the runs between the doors (and the breaks set apart: a bus's front window)
+  const cuts = [aB, ...ds.flatMap((d) => [d[0], d[1]]), aF].concat(o.breaks?.(side) || []).sort((x, y) => x - y);
+  const q = (a0, a1, za, zb, mm, uv) => quad(G, [[a0, s, za], [a1, s, za], [a1, s, zb], [a0, s, zb]], mm, uv, null, [n, n, n, n]);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const a0 = cuts[i], a1 = cuts[i + 1];
+    if (a1 - a0 < 1e-4) continue;
+    const door = ds.find((d) => d[0] < a0 + 1e-4 && d[1] > a1 - 1e-4);
+    if (door) {
+      // above and below a door
+      if (hi > door[3] + 1e-4) q(a0, a1, Math.max(lo, door[3]), hi, m === MT.WIN || m === MT.WINS ? o.overDoor ?? MT.DARK : m);
+      if (lo < door[2] - 1e-4) q(a0, a1, lo, Math.min(hi, door[2]), m === MT.WIN || m === MT.WINS ? o.overDoor ?? MT.DARK : m);
+            continue;
+    }
+    if (m === MT.WIN || m === MT.WINS) {
+      // (v: the window's length in centimetres, and in its fraction how high up the band; the band's height in the
+      // material's tenths)
+      const len = a1 - a0, pitch = o.pitch || 1.5, nwin = Math.max(1, Math.round(len / pitch)), w = Math.round((len / nwin) * 100);
+      q(a0, a1, lo, hi, m + Math.min(0.999, (hi - lo) / 10), [[0, w], [len, w], [len, w + 0.999], [0, w + 0.999]]);
+    } else q(a0, a1, lo, hi, m);
+  }
+}
+// a pantograph on the roof at a (height of the roof H): the frame, the lower and the upper arm and the bow at the wire
+function pantograph(G, a, H, up = 1.5) {
+  box(G, a - 0.7, a + 0.7, -0.65, 0.65, H, H + 0.14, MT.DARK, "b");
+  for (const s of [0.45, -0.45]) for (const da of [-0.55, 0.55]) box(G, a + da - 0.07, a + da + 0.07, s - 0.07, s + 0.07, H + 0.14, H + 0.28, MT.METAL, "b");
+  const knee = [a + 0.95, 0, H + 0.3 + up * 0.5], top = [a - 0.05, 0, H + 0.3 + up];
+  for (const s of [0.32, -0.32]) bar(G, [a - 0.5, s, H + 0.3], [knee[0], s * 0.3, knee[2]], 0.07, MT.DARK);
+  bar(G, knee, top, 0.06, MT.DARK);
+  bar(G, [top[0], 0.85, top[2]], [top[0], -0.85, top[2]], 0.07, MT.DARK);
+  bar(G, [top[0] + 0.16, 0.7, top[2] - 0.02], [top[0] + 0.16, -0.7, top[2] - 0.02], 0.05, MT.DARK);
+}
+// a cylinder lying along the part (a tank on a bus's roof): from a0 to a1, its axis at s, z, radius r
+function tank(G, a0, a1, s, z, r, m = MT.METAL, n = 10) {
+  if (LOD) n = 5;
+  for (let k = 0; k < n; k++) {
+    const t0 = (k / n) * 2 * Math.PI, t1 = ((k + 1) / n) * 2 * Math.PI, P = (a, t) => [a, s + r * Math.cos(t), z + r * Math.sin(t)], N = (t) => [0, Math.cos(t), Math.sin(t)];
+    quad(G, [P(a0, t0), P(a1, t0), P(a1, t1), P(a0, t1)], m, null, null, [N(t0), N(t0), N(t1), N(t1)]);
+    for (const a of [a0, a1]) quad(G, [[a, s, z], P(a, t0), P(a, t1), [a, s, z]], m, null, null, [[a === a0 ? -1 : 1, 0, 0], [a === a0 ? -1 : 1, 0, 0], [a === a0 ? -1 : 1, 0, 0], [a === a0 ? -1 : 1, 0, 0]]);
+  }
+}
+// a joint between two parts: a bellows of the section's shape a little smaller, from `gap` behind the part's back to
+// it (or a portal, full size, as the ULF's)
+function joint(G, gap, w, z0, z1, m = MT.BELLOWS) {
+  const hw = w / 2, a0 = -gap - 0.06, a1 = 0.06, r = 0.25, c = [(a0 + a1) / 2, 0, (z0 + z1) / 2];
+  for (const side of [1, -1]) quad(G, [[a0, side * hw, z0], [a1, side * hw, z0], [a1, side * hw, z1 - r], [a0, side * hw, z1 - r]], m, null, c);
+  for (const side of [1, -1]) quad(G, [[a0, side * hw, z1 - r], [a1, side * hw, z1 - r], [a1, side * (hw - r), z1], [a0, side * (hw - r), z1]], m, null, c);
+  quad(G, [[a0, hw - r, z1], [a1, hw - r, z1], [a1, -(hw - r), z1], [a0, -(hw - r), z1]], m, null, c);
+}
+// what build() adds, moved by da along the part (a joint built from its own back, set into the gap behind a part)
+function shifted(G, da, build) {
+  const v0 = G.v.length;
+  build();
+  for (let i = v0; i < G.v.length; i += VS) G.v[i] += da;
+}
+
+/* ---------- the vehicle types, after the real ones (docs/vehicles.md: their sizes, doors, fronts, liveries and lines,
+   with the sources) ---------- */
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const COL = { red: rgb("#C8102E"), white: rgb("#ECEDEA"), roof: rgb("#C4C7CA"), graphite: rgb("#2B2D30"), silver: rgb("#B8BBBE"),
+  t1grey: rgb("#C9CBCC"), ulfGrey: rgb("#B9BDC0"), wlbBlue: rgb("#1C4F9C"), wlbDark: rgb("#163A70"), cream: rgb("#E9E4D4"), busRoof: rgb("#D3D5D7") };
+// the shapes, by name: built once into one buffer (see geometry). A part has a body (its shell: drawn from zoom 16.6, and
+// the x-ray's shape) and its details (bogies, wheels, pantograph: from DETAIL_FROM)
+const SHAPES = new Map();
+const shape = (name, build, opt = {}) => { SHAPES.set(name, { build, ...opt }); return name; };
+const both = (name, shell, detail, opt = {}) => { shape(name, shell, opt); if (detail) shape(name + ".d", detail, { ...opt, detail: true }); return name; };
+
+/* the U-Bahn (U1-U4): six cars, walk-through, 2.85 m wide, the floor 1 m above the rail; three double doors a side in
+   every car, 3.4 m in from its ends and in its middle; silver aluminium with one thin red line under the windows,
+   single windows in black frames, a light grey roof with an air unit at each end of each car */
+const UB = { w: 2.85, H: 3.55, zb: 0.88, r: 0.34 };
+const ubStrips = [[1.52, MT.PAINT], [1.58, MT.REDL], [1.8, MT.PAINT], [2.86, MT.WINS], [UB.H - UB.r, MT.PAINT]];
+// the fronts: the X's black mask round the whole cab end with the light bar under its windscreen; the V's silver front
+// with a black windscreen and two lamps low at the corners; the Silberpfeil's flat front with its windows
+const UB_NOSE = {
+  X: { len: 1.35, plan: 0.11, drop: 0.16, rake: 0.42, zw: 1.75, pow: 2, curve: 1.4, lift: 0.06,
+    mats: { [MT.PAINT]: MT.MASK, [MT.REDL]: MT.MASK, [MT.WINS]: MT.GLASS }, cap: { [MT.PAINT]: MT.MASK, [MT.REDL]: MT.MASK },
+    items: [[-0.95, 0.95, 2.58, 2.78, MT.SIGN, 0.03], [-1.18, 1.18, 1.56, 1.64, MT.LAMP, 0.025], [-0.14, 0.14, 1.02, 1.1, MT.LED, 0.02]] },
+  V: { len: 1.2, plan: 0.13, drop: 0.12, rake: 0.55, zw: 1.62, pow: 2, curve: 1.2, chin: 0.08,
+    mats: { [MT.WINS]: MT.GLASS }, cap: { [MT.WINS]: MT.GLASS, [MT.PAINT]: MT.PAINT },
+    items: [[-1.0, 1.0, 1.78, 3.1, MT.GLASS, 0.012], [-0.9, 0.9, 2.78, 2.98, MT.SIGN, 0.03], [0.86, 1.2, 1.18, 1.36, MT.LAMP, 0.02]] },
+  U: { len: 0.35, plan: 0.06, drop: 0.04, rake: 0.12, zw: 1.75,
+    mats: { [MT.WINS]: MT.GLASS }, cap: { [MT.WINS]: MT.PAINT },
+    items: [[-1.25, -0.1, 1.85, 2.85, MT.GLASS, 0.012], [0.1, 1.25, 1.85, 2.85, MT.GLASS, 0.012], [-0.85, 0.85, 2.92, 3.12, MT.SIGN, 0.02], [0.85, 1.15, 1.2, 1.42, MT.LAMP, 0.02]] },
+};
+function ubCar(name, len, nose, o = {}) {
+  const nl = nose ? UB_NOSE[nose].len : 0, ends = o.ends ?? 3.4;
+  const doors = [ends + (nose ? 0.3 : 0), len / 2, len - ends - (nose ? nl * 0.4 : 0)].map((a) => ({ a, w: 1.4, z0: 1.0, z1: 2.95, m: MT.DOOR }));
+  if (nose === "X") doors.push({ a: len - nl - 0.45, w: 0.6, z0: 1.0, z1: 2.9, m: MT.DOOR });
+  const bog = [3.125, len - 3.125];
+  return both(name, (G) => {
+    body(G, { len, ...UB, camber: 0.05, roof: MT.ROOF, shoulder: MT.PAINT, strips: ubStrips, doors, pitch: 2.05, overDoor: MT.PAINT,
+      front: nose ? UB_NOSE[nose] : null, endMat: MT.DARK });
+    // the air units on the roof, one at each end
+    for (const a of [1.7, len - 1.7 - (nose ? nl + 0.6 : 0)]) box(G, a - 1.05, a + 1.05, -0.9, 0.9, UB.H + 0.02, UB.H + 0.24, MT.METAL);
+    // the skirt between the bogies, the equipment boxes under the floor
+    if (!LOD) box(G, bog[0] + 1.6, bog[1] - 1.6, -1.25, 1.25, 0.42, UB.zb + 0.01, MT.DARK, "b");
+  }, (G) => {
+    for (const a of bog) bogie(G, a, 2.0, 0.41, UB.zb, 2.3);
+  }, { metro: true });
+}
+const X_END = ubCar("xEnd", 18.7, "X"), X_MID = ubCar("xMid", 17.85, null), V_END = ubCar("vEnd", 18.7, "V"), V_MID = ubCar("vMid", 17.85, null);
+const U_END = ubCar("uEnd", 18.15, "U"), U_MID = ubCar("uMid", 18.15, null, {});
+const UB_JOINT = shape("ubJoint", (G) => joint(G, 0.5, 2.5, 1.05, 3.3), { metro: true });
+
+/* the U6 (type T and T1, Bombardier): units of three sections, 26.8 m, 2.65 m wide, low floor; one double door per
+   section and side (in the end sections nearer the joint), light grey with red doors, a red line under the graphite
+   window band, the pantograph on the middle section; four units coupled, every unit with a cab at each end */
+const T1 = { w: 2.65, H: 3.4, zb: 0.32, r: 0.3 };
+const t1Strips = [[0.86, MT.PAINT], [0.95, MT.REDL], [1.04, MT.PAINT], [1.1, MT.GRAPH], [2.6, MT.WIN], [2.78, MT.GRAPH], [T1.H - T1.r, MT.PAINT]];
+const T1_NOSE = { len: 1.0, plan: 0.13, drop: 0.12, rake: 0.5, zw: 1.1, pow: 2, curve: 1.3,
+  mats: { [MT.GRAPH]: MT.MASK }, cap: { [MT.GRAPH]: MT.MASK },
+  items: [[-1.0, 1.0, 1.15, 2.9, MT.GLASS, 0.012], [-0.85, 0.85, 2.62, 2.84, MT.SIGN, 0.03], [-1.25, 1.25, 0.34, 0.74, MT.MASK, 0.015], [-1.25, 1.25, 0.76, 0.96, MT.REDL, 0.015],
+    [0.72, 1.08, 0.46, 0.62, MT.LAMP, 0.03]] };
+const T1_END = both("t1End", (G) => {
+  body(G, { len: 9.55, ...T1, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT, strips: t1Strips, pitch: 1.3, overDoor: MT.GRAPH,
+    doors: [{ a: 3.4, w: 1.3, z0: 0.34, z1: 2.72, m: MT.DOORL }], front: T1_NOSE, endMat: MT.DARK });
+  box(G, 1.2, 5.6, -0.9, 0.9, T1.H, T1.H + 0.32, MT.METAL);
+}, (G) => bogie(G, 7.6, 1.8, 0.33, T1.zb, 2.1));
+const T1_MID = both("t1Mid", (G) => {
+  body(G, { len: 7.0, ...T1, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT, strips: t1Strips, pitch: 1.3, overDoor: MT.GRAPH,
+    doors: [{ a: 3.5, w: 1.3, z0: 0.34, z1: 2.72, m: MT.DOORL }], endMat: MT.DARK });
+  box(G, 0.6, 2.0, -0.7, 0.7, T1.H, T1.H + 0.25, MT.METAL);
+}, (G) => { pantograph(G, 4.2, T1.H, 1.7); bogie(G, 1.2, 1.8, 0.33, T1.zb, 2.1); bogie(G, 5.8, 1.8, 0.33, T1.zb, 2.1); });
+const T1_JOINT = shape("t1Joint", (G) => joint(G, 0.3, 2.35, 0.4, 3.15), { metro: true });
+
+/* the trams (Wiener Linien red, a graphite window band, white above): the Flexity (type D, 34 m, five modules, six
+   doors on the right, a flat nose with a large leaning windscreen, red below), the ULF (A 24 m, B 35 m: short modules
+   between narrow light grey portals that carry the wheels, a door in every module, a black rounded front) */
+const TR = { w: 2.4, H: 3.35, zb: 0.2, r: 0.3 };
+const flexStrips = [[0.9, MT.PAINT], [0.97, MT.PAINT2], [1.05, MT.PAINT3], [2.62, MT.WIN], [TR.H - TR.r, MT.PAINT3]];
+const FLEX_NOSE = { len: 1.45, plan: 0.2, drop: 0.12, rake: 0.75, zw: 1.0, pow: 2, curve: 1.2,
+  mats: { [MT.PAINT3]: MT.MASK }, cap: { [MT.PAINT3]: MT.MASK },
+  items: [[-0.95, 0.95, 1.08, 2.95, MT.GLASS, 0.012], [-0.82, 0.82, 2.68, 2.9, MT.SIGN, 0.03], [0.6, 1.0, 0.74, 0.82, MT.LAMP, 0.02], [-1.0, 1.0, 0.22, 0.36, MT.MASK, 0.02]] };
+const TAIL_NOSE = (H, zw = 1.0) => ({ len: 0.55, plan: 0.12, drop: 0.06, rake: 0.25, zw,
+  mats: { [MT.PAINT3]: MT.PAINT3 }, cap: {}, items: [[0.82, 1.08, 0.75, 1.05, MT.TAIL, 0.02]] });
+const trDoor = (a) => ({ a, w: 1.3, z0: 0.22, z1: 2.55, side: -1, m: MT.DOORL });
+const flexBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: flexStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map(trDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
+const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
+const FLX_2 = both("flex2", (G) => { flexBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
+const FLX_3 = both("flex3", (G) => { flexBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
+const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
+const TR_JOINT = shape("trJoint", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
+
+const ulfStrips = [[0.95, MT.PAINT], [1.05, MT.PAINT3], [2.62, MT.WIN], [3.05, MT.PAINT3]];
+const ULF = { w: 2.4, H: 3.3, zb: 0.12, r: 0.25 };
+const ULF_NOSE = { len: 1.7, plan: 0.24, drop: 0.2, rake: 0.85, zw: 0.95, pow: 1.8, curve: 1.1,
+  mats: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK }, cap: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK },
+  items: [[-0.9, 0.9, 1.0, 2.75, MT.GLASS, 0.012], [-0.78, 0.78, 2.5, 2.72, MT.SIGN, 0.03], [0.55, 0.92, 0.62, 0.74, MT.LAMP, 0.02], [-0.95, 0.95, 0.16, 0.3, MT.REDL, 0.02]] };
+const ulfBody = (len, o) => (G) => body(G, { len, ...ULF, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: ulfStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map((a) => ({ ...trDoor(a), z0: 0.14 })), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
+const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE })(G); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
+const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93] })(G); box(G, 0.5, 3.35, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
+const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1] })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
+const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H) })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
+// the portal between two modules: full height, light grey, its wheel hidden behind a skirt; the motor on its roof
+const ULF_PORTAL = shape("ulfPortal", (G) => shifted(G, -0.9, () => {
+  body(G, { len: 0.9, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], endMat: MT.PAINT2, shadow: false });
+  box(G, 0.12, 0.78, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
+}));
+
+/* the high-floor E2 with its trailer c5 (red, a white band under the windows, grey roof; folding doors on the right) */
+const E2 = { w: 2.2, H: 3.35, zb: 0.62, r: 0.28 };
+const e2Strips = [[1.25, MT.PAINT], [1.38, MT.PAINT2], [2.55, MT.WIN], [E2.H - E2.r, MT.PAINT]];
+const E2_NOSE = { len: 0.75, plan: 0.3, drop: 0.08, rake: 0.25, zw: 1.3,
+  mats: {}, cap: { [MT.WIN]: MT.GLASS },
+  items: [[-0.75, 0.75, 2.62, 2.84, MT.SIGN, 0.03], [0.55, 0.78, 0.95, 1.15, MT.LAMP, 0.02], [-0.9, 0.9, 0.62, 0.74, MT.DARK, 0.06]] };
+const e2Door = (a) => ({ a, w: 1.25, z0: 0.35, z1: 2.6, side: -1, m: MT.DOOR });
+const e2Body = (len, o) => (G) => body(G, { len, ...E2, camber: 0.05, roof: MT.METAL, shoulder: MT.PAINT, strips: e2Strips, pitch: 1.2, overDoor: MT.PAINT, doors: o.doors.map(e2Door), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
+const E2_A = both("e2a", e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE }), (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
+const E2_B = both("e2b", e2Body(9.6, { doors: [2.0, 8.2] }), (G) => { bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 0.0, 1.8, 0.34, E2.zb, 2.0); });
+const C5 = both("c5", e2Body(14.6, { doors: [1.6, 7.3, 13.0], back: TAIL_NOSE(E2.H, 1.3) }), (G) => { bogie(G, 3.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 11.6, 1.8, 0.34, E2.zb, 2.0); });
+
+/* the Badner Bahn: TW 500 (Flexity 2, 27.8 m, five sections, three bogies, cabs at both ends, run as two coupled) and
+   TW 400 (26.9 m, three sections after the U6's type T, two doors a side); the blue of the Wiener Lokalbahnen */
+const BB = { w: 2.5, H: 3.4, zb: 0.24, r: 0.3 };
+const bbStrips = [[0.92, MT.PAINT], [1.0, MT.PAINT2], [1.06, MT.PAINT3], [2.62, MT.WIN], [3.1, MT.PAINT3]];
+const BB_NOSE = { len: 1.3, plan: 0.16, drop: 0.12, rake: 0.7, zw: 1.0, pow: 2, curve: 1.2,
+  mats: { [MT.PAINT3]: MT.MASK, [MT.PAINT2]: MT.PAINT }, cap: { [MT.PAINT3]: MT.MASK, [MT.PAINT2]: MT.PAINT },
+  items: [[-1.0, 1.0, 1.08, 2.98, MT.GLASS, 0.012], [-0.85, 0.85, 2.7, 2.92, MT.SIGN, 0.03], [0.65, 1.05, 0.72, 0.84, MT.LAMP, 0.02], [-0.35, 0.35, 0.3, 0.62, MT.PAINT3, 0.12]] };
+const bbDoor = (a) => ({ a, w: 1.3, z0: 0.26, z1: 2.55, m: MT.DOORL });
+const bbBody = (len, o) => (G) => body(G, { len, ...BB, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: bbStrips, pitch: 1.55, overDoor: MT.PAINT3, doors: o.doors.map(bbDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
+const BB5_1 = both("bb5a", (G) => { bbBody(5.8, { doors: [4.4], front: BB_NOSE })(G); box(G, 0.6, 3.2, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); });
+const BB5_2 = both("bb5b", (G) => { bbBody(5.1, { doors: [2.55] })(G); tank(G, 1.6, 3.6, 0, BB.H + 0.05, 0.42, MT.METAL); });
+const BB5_3 = both("bb5c", (G) => { bbBody(4.5, { doors: [] })(G); box(G, 0.5, 4.0, -0.85, 0.85, BB.H, BB.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, BB.H + 0.32, 1.9));
+const BB4_E = both("bb4a", (G) => { bbBody(9.6, { doors: [5.6], front: BB_NOSE })(G); box(G, 1.2, 4.4, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); }, (G) => bogie(G, 7.7, 1.8, 0.33, BB.zb, 2.1));
+const BB4_M = both("bb4b", (G) => { bbBody(7.1, { doors: [] })(G); }, (G) => { pantograph(G, 3.6, BB.H, 1.9); });
+const BB_JOINT = shape("bbJoint", (G) => joint(G, 0.3, 2.25, 0.3, 3.15));
+
+/* the buses (Mercedes-Benz Citaro, Wiener Linien red with black glazing and a light grey roof): the 12 m bus with three
+   doors, the 18 m articulated one with four, the eCitaro with its batteries on the roof, and the 8 m Rampini on the
+   inner city's 2A and 3A with its hydrogen tanks */
+const BUS = { w: 2.55, H: 3.05, zb: 0.3, r: 0.22 };
+const busFront = (w = BUS.w) => ({ len: 0.45, plan: 0.12, drop: 0.08, rake: 0.2, zw: 1.0, pow: 2,
+  mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.WIN]: MT.GLASS, [MT.MASK]: MT.GLASS, [MT.ROOF]: MT.PAINT },
+  items: [[-w * 0.37, w * 0.37, 2.62, 2.86, MT.SIGN, 0.03], [w * 0.24, w * 0.44, 0.52, 0.68, MT.LAMP, 0.02], [-w * 0.48, w * 0.48, 0.28, 0.46, MT.PLASTIC, 0.06]] });
+const busBack = (w = BUS.w) => ({ len: 0.3, plan: 0.08, drop: 0.04, rake: 0.05, zw: 1.0,
+  mats: { [MT.WIN]: MT.MASK }, cap: { [MT.WIN]: MT.GLASS, [MT.MASK]: MT.MASK },
+  items: [[w * 0.37, w * 0.46, 0.55, 1.55, MT.TAIL, 0.02], [-w * 0.33, w * 0.33, 0.55, 1.5, MT.GRILLE, 0.02], [-w * 0.48, w * 0.48, 0.28, 0.45, MT.PLASTIC, 0.05]] });
+function busBody(G, len, o) {
+  const w = o.w ?? BUS.w, H = o.H ?? BUS.H, hw = w / 2;
+  body(G, {
+    len, w, H, zb: BUS.zb, r: BUS.r, camber: 0.04, arc: 3, pitch: 1.55, shoulder: MT.ROOF, roof: MT.ROOF,
+    strips: [[0.95, MT.PAINT], [1.05, MT.MASK], [2.5, MT.WIN], [H - BUS.r, MT.MASK]], overDoor: MT.MASK,
+    doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: 2.55, side: -1, m: MT.DOORL, depth: 0.06 })),
+    front: o.front ? busFront(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
+  });
+  // the mirrors on their arms, reaching forward over the front corners (detail)
+  if (o.front && o.mirrors !== false && !LOD) for (const side of [1, -1]) {
+    bar(G, [len - 0.3, side * (hw - 0.08), H - 0.22], [len + 0.34, side * (hw + 0.04), H - 0.5], 0.05, MT.DARK);
+    box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), H - 0.95, H - 0.5, MT.DARK, "");
+  }
+  // the wheels in their arches
+  for (const a of LOD ? [] : o.wheels) for (const side of [1, -1]) {
+    const s = side * (hw + 0.02), n = [0, side, 0];
+    quad(G, [[a - 0.72, s, 0.3], [a + 0.72, s, 0.3], [a + 0.72, s, 1.04], [a - 0.72, s, 1.04]], MT.ARCH, [[-1, -0.55], [1, -0.55], [1, 1], [-1, 1]], null, [n, n, n, n]);
+    wheel(G, a, 0.5, side * (hw - 0.3), side * (hw - 0.03), 0.5, 12);
+  }
+}
+// (a bus is drawn from its back: a doors and wheels are given from the front and turned round here)
+const fromFront = (len, xs) => xs.map((x) => len - x);
+const BUS12 = shape("bus12", (G) => {
+  busBody(G, 12.1, { front: true, back: true, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  box(G, 4.6, 7.9, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
+});
+const EBUS = shape("ebus12", (G) => {
+  busBody(G, 12.1, { front: true, back: true, H: 3.05, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  // the battery packs along the roof, the air unit, the rails for the charging pantograph at the front
+  box(G, 1.0, 6.2, -1.0, 1.0, BUS.H, BUS.H + 0.3, MT.ROOF);
+  box(G, 6.6, 8.6, -0.85, 0.85, BUS.H, BUS.H + 0.26, MT.METAL);
+  for (const s of [0.45, -0.45]) box(G, 9.2, 11.0, s - 0.05, s + 0.05, BUS.H + 0.05, BUS.H + 0.2, MT.METAL);
+});
+const BUSG_F = shape("busG1", (G) => {
+  busBody(G, 10.7, { front: true, back: false, doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
+});
+const BUSG_R = shape("busG2", (G) => {
+  busBody(G, 6.8, { front: false, back: true, doors: fromFront(6.8, [1.2, 5.85]), wheels: fromFront(6.8, [3.55]) });
+});
+const BUS_JOINT = shape("busJoint", (G) => joint(G, 0.62, 2.35, 0.45, 2.9));
+const MIDI = shape("midi8", (G) => {
+  busBody(G, 7.95, { w: 2.2, H: 3.0, front: true, back: true, doors: fromFront(7.95, [1.05, 4.3]), wheels: fromFront(7.95, [1.95, 6.0]) });
+  // the three hydrogen tanks
+  for (const s of [-0.62, 0, 0.62]) if (LOD) box(G, 2.6, 6.4, s - 0.22, s + 0.22, 3.0, 3.46, MT.METAL); else tank(G, 2.6, 6.4, s, 3.0 + 0.24, 0.24, MT.METAL);
+  box(G, 2.4, 6.6, -0.95, 0.95, 3.0, 3.06, MT.ROOF);
+});
+
+// per type: its parts from the front ([shape, length, the gap behind it, where its axles are (a share of its length
+// in from its ends), its axles' middle moved forward (shift), turned round (rev), showing the display (sign), a cab
+// coupled to the next unit (inner: its lamps off), the joint in the gap behind it]), width and height, its colours (c1 body, c2 second colour and roof, c3 third: doors, bands)
+const part = (mesh, len, o = {}) => ({ mesh, len, gap: o.gap ?? 0, axle: o.axle ?? 0.17, shift: o.shift ?? 0, rev: !!o.rev, sign: !!o.sign && !o.inner, inner: !!o.inner,
+  joint: o.joint ?? null, detail: SHAPES.has(mesh + ".d") ? mesh + ".d" : null });
+const ubTrain = (end, mid, endLen, midLen) => [part(end, endLen, { sign: true, gap: 0.5 }), ...[0, 1, 2, 3].map(() => part(mid, midLen, { gap: 0.5, joint: UB_JOINT })), part(end, endLen, { rev: true, sign: true, joint: UB_JOINT })];
+const t1Unit = (first, last) => [part(T1_END, 9.55, { sign: true, inner: !first, gap: 0.3, axle: 0.2 }), part(T1_MID, 7.0, { gap: 0.3, joint: T1_JOINT }), part(T1_END, 9.55, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.95, joint: T1_JOINT, axle: 0.2 })];
+const ulf = (n, mid, ml) => [part(ULF_1, 4.6, { sign: true, gap: 0.9 }), ...Array.from({ length: n - 2 }, () => part(mid, ml, { gap: 0.9, joint: ULF_PORTAL })), part(ULF_E, 4.3, { joint: ULF_PORTAL })];
+const bb5 = (last) => [part(BB5_1, 5.8, { sign: true, inner: last, gap: 0.3 }), part(BB5_2, 5.1, { gap: 0.3, joint: BB_JOINT }), part(BB5_3, 4.5, { gap: 0.3, joint: BB_JOINT }), part(BB5_2, 5.1, { gap: 0.3, joint: BB_JOINT }), part(BB5_1, 5.8, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT })];
+const bb4 = (last) => [part(BB4_E, 9.6, { sign: true, inner: last, gap: 0.3, axle: 0.2 }), part(BB4_M, 7.1, { gap: 0.3, joint: BB_JOINT }), part(BB4_E, 9.6, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT, axle: 0.2 })];
+const red = { c1: COL.red, c2: COL.white, c3: COL.graphite };
+const TYPES = {
+  X: { kind: "metro", label: "U-Bahn type X", w: UB.w, h: UB.H + 0.3, parts: ubTrain(X_END, X_MID, 18.7, 17.85), c1: COL.silver, c2: COL.roof, c3: COL.silver },
+  V: { kind: "metro", label: "U-Bahn type V", w: UB.w, h: UB.H + 0.3, parts: ubTrain(V_END, V_MID, 18.7, 17.85), c1: COL.silver, c2: COL.roof, c3: COL.silver },
+  U11: { kind: "metro", label: "U-Bahn type U11 (Silberpfeil)", w: 2.8, h: UB.H + 0.3,
+    parts: [0, 1, 2].flatMap((i) => [part(U_END, 18.15, { sign: true, inner: i > 0, gap: 0.5 }), part(U_END, 18.15, { rev: true, sign: true, inner: i < 2, gap: 0.5, joint: UB_JOINT })]).map((p, i, a) => (i === a.length - 1 ? { ...p, gap: 0 } : p)),
+    c1: COL.silver, c2: COL.roof, c3: COL.silver },
+  T1: { kind: "metro", label: "U6 type T1", w: T1.w, h: T1.H + 2, parts: [0, 1, 2, 3].flatMap((i) => t1Unit(i === 0, i === 3)), c1: COL.t1grey, c2: COL.roof, c3: COL.red },
+  FLEX: { kind: "tram", label: "Flexity (type D)", w: TR.w, h: TR.H + 2.3, ...red,
+    parts: [part(FLX_1, 7.3, { sign: true, gap: 0.3 }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_3, 4.9, { gap: 0.3, joint: TR_JOINT }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_5, 7.3, { joint: TR_JOINT })] },
+  ULFA: { kind: "tram", label: "ULF A", w: ULF.w, h: ULF.H + 2.4, parts: ulf(5, ULF_MA, 3.85), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
+  ULFB: { kind: "tram", label: "ULF B", w: ULF.w, h: ULF.H + 2.4, parts: ulf(7, ULF_MB, 4.2), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
+  E2C5: { kind: "tram", label: "E2 with c5", w: E2.w, h: E2.H + 2.2, c1: COL.red, c2: COL.white, c3: COL.red,
+    parts: [part(E2_A, 9.9, { sign: true, gap: 0.3 }), part(E2_B, 9.6, { gap: 0.9, joint: TR_JOINT }), part(C5, 14.6, { axle: 0.2 })] },
+  TW500: { kind: "tram", label: "Badner Bahn TW 500", w: BB.w, h: BB.H + 2.3, parts: [...bb5(false), ...bb5(true)], c1: COL.wlbBlue, c2: COL.white, c3: COL.wlbDark },
+  TW400: { kind: "tram", label: "Badner Bahn TW 400", w: BB.w, h: BB.H + 2.3, parts: [...bb4(false), ...bb4(true)], c1: COL.wlbBlue, c2: COL.cream, c3: COL.wlbDark },
+  BUS12: { kind: "bus", label: "Citaro 12 m", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
+  EBUS: { kind: "bus", label: "eCitaro", w: BUS.w, h: BUS.H + 0.3, parts: [part(EBUS, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
+  BUSG: { kind: "bus", label: "Citaro G", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.graphite,
+    parts: [part(BUSG_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSG_R, 6.8, { joint: BUS_JOINT, axle: 0.25, shift: 1.65 })] },
+  MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
+};
+for (const [name, T] of Object.entries(TYPES)) {
+  // (written above with the part behind each joint; drawn with the part in front of it, in the gap behind that one)
+  const js = T.parts.map((p) => p.joint);
+  T.parts = T.parts.map((p, k) => ({ ...p, joint: js[k + 1] ?? null }));
+  T.name = name;
+  T.total = T.parts.reduce((s, p, i) => s + p.len + (i < T.parts.length - 1 ? p.gap : 0), 0);
+}
+// which type each line runs, with a share each where it runs several (docs/vehicles.md, "Line assignment")
+const LINE_TYPES = {
+  U1: [["V", 0.8], ["U11", 0.2]], U4: [["V", 0.8], ["U11", 0.2]], U2: [["X", 0.6], ["V", 0.4]], U3: [["X", 0.65], ["V", 0.2], ["U11", 0.15]], U6: [["T1", 1]],
+  BB: [["TW500", 0.75], ["TW400", 0.25]],
+  2: [["ULFB", 0.75], ["FLEX", 0.25]], O: [["ULFB", 0.75], ["FLEX", 0.25]],
+  6: [["FLEX", 0.8], ["E2C5", 0.2]], 11: [["FLEX", 0.8], ["E2C5", 0.2]], 71: [["FLEX", 0.8], ["E2C5", 0.2]],
+  25: [["ULFB", 0.7], ["E2C5", 0.3]], 26: [["ULFB", 0.7], ["E2C5", 0.3]], 27: [["ULFB", 0.7], ["E2C5", 0.3]], 30: [["ULFB", 0.7], ["E2C5", 0.3]],
+  "2A": [["MIDI", 1]], "3A": [["MIDI", 1]],
+};
+for (const l of ["1", "18", "43", "46", "49", "52", "60", "D"]) LINE_TYPES[l] = [["FLEX", 1]];
+for (const l of ["12", "31"]) LINE_TYPES[l] = [["ULFB", 1]];
+for (const l of ["5", "9", "10", "37", "38", "40", "41", "42", "44", "62"]) LINE_TYPES[l] = [["ULFA", 1]];
+for (const l of ["7A", "10A", "11A", "13A", "14A", "15A", "24A", "26A", "29A", "29B", "31A", "32A", "34A", "35A", "40A", "48A", "62A", "63A", "66A", "68A", "68B", "69A", "73A", "74A", "92A", "92B"]) LINE_TYPES[l] = [["BUSG", 1]];
+for (const l of ["9A", "17A", "57A", "61A", "61B", "64A", "64B", "70A", "71A", "71B", "73B"]) LINE_TYPES[l] = [["EBUS", 1]];
+const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]], rail: [["TW500", 1]] };
+// the type of a trip: the share by its own number (so a shared link shows the same vehicle; a vehicle that turns at
+// its terminus may come back as another type, being another trip)
+const pickCache = new Map();
+function pickType(p, key) {
+  const force = globalThis.__forceType?.[p.line];
+  if (force && TYPES[force]) return TYPES[force];
+  const c = pickCache.get(key);
+  if (c && c.line === p.line) return c.T;
+  const list = LINE_TYPES[p.line] || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  let h = Math.imul(key | 0, 2654435761) >>> 0;
+  h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
+  let T = TYPES[list[list.length - 1][0]];
+  for (const [name, share] of list) { if (h < share) { T = TYPES[name]; break; } h -= share; }
+  if (pickCache.size > 4000) pickCache.clear();
+  pickCache.set(key, { line: p.line, T });
+  return T;
+}
+// every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
+function geometry() {
+  const G = { v: [], ix: [] }, meshes = [], index = new Map();
+  // (the U-Bahn's shapes, which the x-ray draws: those of every metro type)
+  for (const T of Object.values(TYPES)) if (T.kind === "metro") for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
+  // (every body twice: as it is, and plainer for further out, see LOD)
+  for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
+    const v0 = G.v.length / VS, i0 = G.ix.length;
+    LOD = lod;
+    S.build(G);
+    LOD = false;
+    index.set(lod ? name + ".l" : name, meshes.length);
+    meshes.push({ name, first: i0, count: G.ix.length - i0, verts: G.v.length / VS - v0, metro: !!S.metro, detail: !!S.detail });
+  }
+  // a part with a joint behind it: its shape and the joint's as one (one call fewer per joint); a part turned round
+  // keeps its joint apart (it would come out ahead of it)
+  const withJoint = (name, joint, lod) => {
+    const key = name + "+" + joint + (lod ? ".l" : "");
+    if (!index.has(key)) {
+      const v0 = G.v.length / VS, i0 = G.ix.length, S = SHAPES.get(name);
+      LOD = lod;
+      S.build(G); SHAPES.get(joint).build(G);
+      LOD = false;
+      index.set(key, meshes.length);
+      meshes.push({ name: key, first: i0, count: G.ix.length - i0, verts: G.v.length / VS - v0, metro: !!S.metro, detail: false });
+    }
+    return index.get(key);
+  };
+  for (const T of Object.values(TYPES)) for (const p of T.parts) {
+    p.di = p.detail ? index.get(p.detail) : null;
+    if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
+    else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
+  }
+  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes };
+}
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
