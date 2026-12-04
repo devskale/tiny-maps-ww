@@ -526,10 +526,12 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .set-row select { max-width: 60%; padding: 6px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 15px/1.2 var(--font-ui); }
 .set-row select option { color: #0A121E; }
 .set-note { margin: -4px 0 6px; font: 500 13px/1.4 var(--font-ui); letter-spacing: .01em; color: var(--fg-dim, rgb(255 255 255 / .7)); }
-.switch { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: rgb(255 255 255 / .18); position: relative; cursor: pointer; transition: background .15s; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: translate .15s; }
-.switch:checked { background: var(--route); }
-.switch:checked::after { translate: 18px 0; }
+/* the knob is painted into the track (not a box of its own), so at any zoom it sits exactly in the middle: a box of
+   its own snaps to whole pixels apart from the track and looks a pixel off at 125 or 133 % */
+.switch { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; cursor: pointer;
+  background: radial-gradient(circle, #fff 9.6px, rgb(255 255 255 / 0) 10.2px) 0 0 / 26px 26px no-repeat, rgb(255 255 255 / .18);
+  transition: background-color .15s, background-position .15s; }
+.switch:checked { background-color: var(--route); background-position: 18px 0; }
 #settingsBtn[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 @media (max-width: 640px) {
   .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; padding: 4px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
