@@ -521,16 +521,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // on every side, so zooming out stays inside it
   const ROUND = 250, MOVING_ROUND = 1000, lastDrawn = new Map();   // (per vehicle where it was drawn last)
   let fromAt = 0, lastFrame = 0;
-  let round = [], roundAt = -1e9, roundLen = ROUND, roundBox = [0, 0, 0, 0];
+  let round = [], roundAt = -1e9, roundLen = ROUND, targetAt = -1e9, roundBox = [0, 0, 0, 0];
   function glide(t) {
     const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
     const left = w < roundBox[0] || s < roundBox[1] || e > roundBox[2] || n > roundBox[3];
     if (left || t - roundAt >= roundLen) {
       const was = new Map(round.map((q) => [q.key, q.along]));
-      const moving = map.isMoving(), len = moving ? MOVING_ROUND : ROUND;
+      const moving = map.isMoving();
+      let len = moving ? MOVING_ROUND : ROUND, ahead = len - ROUND;
+      // (never a time before the last round's: a jump out of the box in the middle of a long round, the map not
+      // moving, would have looked up to 0.75 s back; that round lasts as much longer instead)
+      if (t + ahead < targetAt) { ahead = targetAt - t; len = ahead + ROUND; }
+      targetAt = t + ahead;
       const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
       roundBox = [w - px, s - py, e + px, n + py];
-      roundAhead = len - ROUND; roundBack = len / 1000;
+      roundAhead = ahead; roundBack = len / 1000;
       round = vehicles(roundBox);
       for (const q of round) {
         // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
