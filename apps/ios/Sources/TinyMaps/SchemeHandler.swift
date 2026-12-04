@@ -8,8 +8,8 @@ import WebKit
 /// scripts/app_bundle.py), /__up/ from the open services worker.js asks inside the page.
 @MainActor
 final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
-    static let scheme = "tinymaps"
-    static let host = "app"
+    nonisolated static let scheme = "tinymaps"
+    nonisolated static let host = "app"
 
     private let root: URL
     private let router: Router
@@ -28,7 +28,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         self.upstream = UpstreamClient(manifest: manifest, transport: URLSessionTransport())
     }
 
-    static func isApp(_ url: URL) -> Bool {
+    nonisolated static func isApp(_ url: URL) -> Bool {
         url.scheme?.lowercased() == scheme && url.host?.lowercased() == host
     }
 

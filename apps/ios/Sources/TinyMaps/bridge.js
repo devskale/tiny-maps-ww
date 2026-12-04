@@ -1,7 +1,7 @@
-// tiny maps in the iOS app: what the page needs from the phone and cannot have from WebKit on the app's own address.
-// tinymaps://app is no secure context in WebKit (the scheme is not https and the host is not localhost), and such a
-// page has no navigator.share, navigator.clipboard or navigator.wakeLock, and navigator.geolocation refuses it. This
-// script stands in for all four. The app puts it into each of its pages before the page's own scripts (a WKUserScript
+// tiny maps in the iOS app: what the page needs from the phone and may not have from WebKit on the app's own address.
+// By WebKit's rules tinymaps://app is no secure context (the scheme is not https and the host is not localhost), and
+// such a page has no navigator.share, navigator.clipboard or navigator.wakeLock, and navigator.geolocation refuses
+// it (expected, not yet seen on a phone; this script works either way). It stands in for all four. The app puts it into each of its pages before the page's own scripts (a WKUserScript
 // at document start, main frame only); it asks the app (Bridge.swift, message handler "tinymaps") for the position
 // from Core Location, the system's share sheet, the pasteboard and the screen kept on, and the app answers through
 // window.__tinymaps.answer(). It takes their place even where WebKit has them, so the page meets the same behaviour

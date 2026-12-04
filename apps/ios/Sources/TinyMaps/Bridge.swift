@@ -4,8 +4,8 @@ import UIKit
 import WebKit
 
 /// The app's side of bridge.js: the page's position requests answered from Core Location, its share and copy
-/// requests by the system's share sheet and the pasteboard, its wake lock by keeping the screen on. WebKit gives the
-/// page none of these on tinymaps://app, which it does not count as a secure context.
+/// requests by the system's share sheet and the pasteboard, its wake lock by keeping the screen on. By WebKit's rules
+/// tinymaps://app is no secure context, which gives the page none of these (docs/apps.md, "No secure context").
 @MainActor
 final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate {
     static let name = "tinymaps"
@@ -23,10 +23,13 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        // only the app's own pages, never a frame inside them
+        // only the app's own pages, never a frame inside them. The page's address counts as well as its origin: should
+        // WebKit spell the origin of a scheme of the app's own differently, the location button would otherwise wait
+        // for an answer that never comes (the main frame shows nothing but the app's pages: see MapView.swift)
         let origin = message.frameInfo.securityOrigin
-        guard message.frameInfo.isMainFrame, origin.protocol == AppSchemeHandler.scheme, origin.host == AppSchemeHandler.host,
-              let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
+        let own = (origin.protocol == AppSchemeHandler.scheme && origin.host == AppSchemeHandler.host)
+            || (message.frameInfo.request.url.map(AppSchemeHandler.isApp) ?? false)
+        guard message.frameInfo.isMainFrame, own, let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
         let id = (body["id"] as? NSNumber)?.intValue ?? 0
         switch op {
         case "geo.start":
