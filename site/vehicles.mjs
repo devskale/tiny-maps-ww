@@ -179,14 +179,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     return queue(out);
   }
-  // how often: every 30 s while you use the map; just watching, every minute, after ten minutes every three, and after
-  // half an hour untouched no more (each reading is one request against the day's limit). A stretch's vehicles last
+  // how often: every 30 s while a vehicle's card is open (you follow it), else every minute (between readings the
+  // vehicles run on by the timetable and their lateness), after ten minutes untouched every three, after half an
+  // hour no more (each reading is one request against the day's limit). A stretch's vehicles last
   // until the reading after next is due, so a vehicle never runs out between two readings
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s, however long
   const liveEvery = () => {
     if (followed) return 30000;
     const idle = performance.now() - lastInput;
-    return idle < 180000 ? 30000 : idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
+    return idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
   };
   // every 30 s, while you look at the street: the real departures
   // at the stops in view, for every line through them, in one request (up to 120 platforms). Along a line the
@@ -299,6 +300,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (best) { best.taken = true; it.key = best.key; it.cur = alongNear(P[pi], best.x, best.y, at); } else { it.key = "L" + ++liveKey; it.cur = at; }
           it.t = performance.now();
         }
+      }
+      // a live vehicle missing from this one reading (a stop that answered nothing this time, a gap in the list)
+      // runs on as late as it was, for up to two readings, unless a new vehicle turned up on its line in its
+      // direction that it may be (then that one is it, and it fades over as before)
+      const taken = new Set(), newIn = new Set();
+      for (const sg of fresh.values()) for (const it of sg.items) { taken.add(it.key); if (!it.miss && String(it.key).startsWith("L") && !pool.get(sg.group)?.some((c) => c.key === it.key)) newIn.add(sg.group); }
+      for (const [pi, sg] of liveSeg) for (const it of sg.items) {
+        if (taken.has(it.key) || newIn.has(sg.group) || (it.miss || 0) >= 2 || it.cur >= P[pi].cum[P[pi].cum.length - 1] - 5) continue;
+        let f = fresh.get(pi);
+        if (!f) fresh.set(pi, f = { ...sg, items: [] });
+        f.until = Math.max(f.until, Date.now() + Math.max(90000, liveEvery() * 2.5));
+        f.items.push({ ...it, miss: (it.miss || 0) + 1 });
+        taken.add(it.key);
       }
       for (const [k, r] of replaced) if (r.until < Date.now()) replaced.delete(k);
       // stretches out of view now keep their vehicles until they run out
@@ -639,6 +653,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); map.triggerRepaint(); });
+  // moved to another part of the map: its real times now, not at the next minute (at most every 10 s)
+  map.on("moveend", () => { if (performance.now() - liveAt > 10000) liveAt = 0; });
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
