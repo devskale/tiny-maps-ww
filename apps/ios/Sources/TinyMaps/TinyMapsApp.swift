@@ -13,6 +13,8 @@ struct TinyMapsApp: App {
                 .ignoresSafeArea()
                 .background(Color(uiColor: WebCoordinator.sea).ignoresSafeArea())
                 .preferredColorScheme(page.night ? .dark : .light)
+                // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
+                .onOpenURL { page.link = $0 }
         }
     }
 }

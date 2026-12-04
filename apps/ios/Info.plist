@@ -70,7 +70,22 @@
 	<true/>
 	<!-- asked when the location button or navigation is first pressed; the German text is in Localized/de.lproj -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>I show on the map where you are and start routes and navigation there.</string>
+	<string>I show on the map where you are, start routes and navigation there, and announce the stops while you ride along, also with the app closed. Your location stays on your iPhone.</string>
+	<!-- asked once, after the first ride along with announcements ended at its stop (RideController): with Always, iOS
+	     can wake the app at the stop should it have ended the app meanwhile -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While you ride along, I announce your stop even if iOS ended the app in the meantime. Your location stays on your iPhone.</string>
+	<!-- riding along with the app closed: the position keeps the ride going, the announcements play over the music -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
+	<!-- the iPhone only for now: the store listing would need iPad screenshots and an iPad check first -->
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
 	<!-- the icon xtool copies into the app by its file name (iconPath in xtool.yml); named here as well, for the
 	     iOS versions that read only the icon list and no longer CFBundleIconFile -->
 	<key>CFBundleIcons</key>

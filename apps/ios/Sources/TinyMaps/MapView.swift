@@ -9,6 +9,8 @@ import WebKit
 @MainActor @Observable
 final class PageState {
     var night = false
+    /// a link to the website opened in the app (onOpenURL), shown by the web view once
+    var link: URL?
 }
 
 /// The one web view of the app, edge to edge
@@ -17,7 +19,11 @@ struct MapView: UIViewRepresentable {
 
     func makeCoordinator() -> WebCoordinator { WebCoordinator(page: page) }
     func makeUIView(context: Context) -> WKWebView { context.coordinator.webView }
-    func updateUIView(_ webView: WKWebView, context: Context) {}
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        guard let url = page.link else { return }
+        context.coordinator.open(url)
+        DispatchQueue.main.async { page.link = nil }
+    }
 }
 
 @MainActor
@@ -76,10 +82,29 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         bridge.webView = webView
+        // riding along: the ride's messages to this page (the ride itself outlives the page)
+        RideController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
         }
         webView.load(URLRequest(url: Self.start))
+    }
+
+    /// A link to the website (a universal link, once the site carries apple-app-site-association): the same view in
+    /// the app, maps.nenaj.at/<path> as tinymaps://app/<path>, world.nenaj.at as tinymaps://app/welt
+    func open(_ url: URL) {
+        guard url.scheme == "https", let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        var app = URLComponents()
+        app.scheme = AppSchemeHandler.scheme
+        app.host = AppSchemeHandler.host
+        switch c.host {
+        case "maps.nenaj.at": app.percentEncodedPath = c.percentEncodedPath.isEmpty ? "/" : c.percentEncodedPath
+        case "world.nenaj.at": app.percentEncodedPath = "/welt"
+        default: return
+        }
+        app.percentEncodedQuery = c.percentEncodedQuery
+        app.percentEncodedFragment = c.percentEncodedFragment
+        if let u = app.url { webView.load(URLRequest(url: u)) }
     }
 
     private func followPage() {

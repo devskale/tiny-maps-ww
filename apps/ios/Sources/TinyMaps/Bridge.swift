@@ -44,6 +44,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
             answer(["kind": "done", "id": id, "ok": true])
         case "awake":
             UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
+        case let ride where ride.hasPrefix("ride."):
+            // riding along with the app closed (RideController, docs/apps.md "Riding along")
+            RideController.shared.fromPage(body)
         default:
             break
         }
@@ -141,6 +144,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         }
         top.present(sheet, animated: true)
     }
+
+    /// A message of the app's own to the page (riding along), a "tinymaps" event there
+    func send(_ message: [String: Any]) { answer(message) }
 
     /// One message to bridge.js in the page
     private func answer(_ message: [String: Any]) {
