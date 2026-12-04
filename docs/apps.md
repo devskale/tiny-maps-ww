@@ -207,9 +207,10 @@ The page and the app share the work:
   (`ride.times`); the choice of stop (`ride.exit`) and the end (`ride.stop`) as they happen.
 - The app says every announcement of the ride itself, in front too, and only once each: `RideEngine` (Android
   `RideEngine.kt`, iOS `AppCore/RideEngine.swift`, the same rules) says which stop is due. A stop is announced when
-  the vehicle has left the stop before it, as on board: with a fresh position (at most 30 s old, accurate to 150 m)
-  when the person was at that stop and is now 100 m from it, or is past it towards the next; without one (the U-Bahn
-  underground, no location allowed) 20 s after the vehicle's time there. The ride ends when the stop to get off at is
+  the vehicle has left the stop before it, as on board: with a fresh position (at most 30 s old, accurate to 150 m) on
+  the stretch the vehicle is on (within 200 m of the line from the stop it left to the next) when the person was at
+  that stop and is now 100 m from it, or is past it towards the next; otherwise (the U-Bahn underground, no location
+  allowed, or the person waiting at a stop further ahead to board there) 20 s after the vehicle's time there. The ride ends when the stop to get off at is
   left (or was reached three minutes ago), at the last stop, after 90 minutes without a stop left, or by "Fahrt
   beenden". While the page sleeps the app asks the Wiener Linien for the next two stops' real times every 30 s and
   moves the times of the stops after them by as much.
@@ -232,17 +233,20 @@ from the recent apps; the notification ends it.
 
 iOS: `RideController` keeps Core Location running in the background (`UIBackgroundModes` location and audio,
 `allowsBackgroundLocationUpdates`, no automatic pause, the blue indicator), which keeps the app alive for the ride
-with the permission "While Using". After the first ride that ended at its stop the app asks once for "Always"; with it
-the next stops and the stop to get off at are also watched as regions (at most 20), so iOS can wake the app there.
+with the permission "While Using". After a ride that ended at its stop, the next ride (started in front) asks once for
+"Always"; with it the next stops and the stop to get off at are also watched as regions (at most 20), so iOS can start
+the app again there should it have ended it. The ride is kept on the device while it lasts (the trip, where it is,
+what was said, the clips, `Application Support/ride/`), so a ride started again that way goes on where it was.
 Each announcement sets the audio session to `.playback` (mode `.voicePrompt`) with `.duckOthers` and
 `.interruptSpokenAudioAndMixWithOthers`, plays, and deactivates it with `.notifyOthersOnDeactivation`, so the music
-comes back up. The stop to get off at vibrates three times. Swiping the app away on an iPhone ends it, and with it the
-ride (iOS gives a closed app no time of its own).
+comes back up. The stop to get off at vibrates three times. Swiping the app away on an iPhone ends it and its position
+updates; with "Always" the next watched stop starts it again and the kept ride goes on, without it the ride ends there.
 
 Tested so far:
 
-- `apps/ride-fixtures.json` (`scripts/ride_fixtures.py`): five rides (every stop with a position and walking away at
-  the stop, only the stop to get off at underground, the page in front, only the last stop, a stale position); the
+- `apps/ride-fixtures.json` (`scripts/ride_fixtures.py`): six rides (every stop with a position and walking away at
+  the stop, only the stop to get off at underground, the page in front, only the last stop, a stale position, turned
+  on at a stop further ahead and boarding there); the
   Android test (`gradlew testDebugUnitTest`) and the iOS test (`swift test`) run the same rides.
 - On the Android 16 emulator (Tomacco): the explainer, the location and notification prompts, the stop chosen in the
   list, then the app in the background while a GPX ride on the 6 from Eichenstraße to Westbahnhof played (Tomacco
@@ -412,8 +416,8 @@ Check on a phone set to another language that the page follows it.
 ### Still open
 
 - Signing: `xtool dev build --sign` signs with the Apple account xtool is logged in with, but only for development: a
-  development profile for the account's registered devices, `get-task-allow`, and xtool's own app id
-  (`XTL-0D89547B.at.nenaj.tinymaps` on 2026-12-04) instead of `at.nenaj.tinymaps`, without the associated domains. The
+  development profile for the account's registered devices, `get-task-allow`, and an app id of xtool's own making
+  instead of `at.nenaj.tinymaps`, without the associated domains. The
   App Store needs a distribution signature for `at.nenaj.tinymaps`: Tomacco's `ios.store_ship` builds and signs it from
   this xtool project with an App Store Connect key (the `.p8` file stays the owner's) and validates it offline.
 - The App Store reads the icon from an asset catalog. xtool on Linux makes none: the app carries the 1024 px icon as a
