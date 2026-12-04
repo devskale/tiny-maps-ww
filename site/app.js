@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204032719";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204032719";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204032719";
-const V = "20261204032719"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204033529";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204033529";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204033529";
+const V = "20261204033529"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "bee677bc2d43";
+const DV = "0a7524ab645a";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1350,7 +1350,10 @@ loadLineColours();
 const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
+// a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
+function plainCardHead() { $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; }
 async function openCard(f) {
+  plainCardHead();
   const cat = CATS[f.properties.c], card = $("card");
   card.dataset.kind = cat.key;
   // at a police station quick taps are for the wanted level, not for zooming in
@@ -1398,7 +1401,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -1881,7 +1884,13 @@ function showVehicle(v) {
   card.dataset.kind = "fahrzeug";
   cardPlace = { pos: v.pos, name: v.line };
   $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
-  $("cardName").replaceChildren(badge(v.line, v.colour), document.createTextNode(" " + tr("Richtung {to}", { to: v.towards })));
+  // the line's badge in the icon's place, large; beside it "towards" small over the destination, then the kind
+  $("cardIcon").hidden = true;
+  const head = card.querySelector(".card-head"), big = badge(v.line, v.colour);
+  big.classList.add("card-badge");
+  head.insertBefore(big, head.querySelector(".card-title"));
+  const [pre, post] = tr("Richtung {to}", { to: "\u0000" }).split("\u0000");
+  $("cardName").replaceChildren(Object.assign(document.createElement("small"), { className: "card-to", textContent: (pre || post || "").trim() }), document.createTextNode(v.towards));
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
@@ -2669,6 +2678,7 @@ function found(it) {
 }
 // an address: its name, where it is, and a route there
 function showAddress(it) {
+  plainCardHead();
   const card = $("card");
   card.dataset.kind = "adresse";
   cardPlace = { pos: it.pos, name: it.name, real: it.real };
