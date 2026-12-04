@@ -5,6 +5,9 @@ set -e
 cd "$(dirname "$0")/.."
 # settings of this instance (CLOUDFLARE_ACCOUNT_ID), kept out of the repository
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
+# the addresses in Austria are built apart and kept out of the repository (scripts/addresses.py): without them a
+# right-click on the map names only the street
+[ -f site/data/at/a/index.json ] || echo "note: no address files in site/data/at/a (python3 -I scripts/addresses.py)" >&2
 python3 -I scripts/build.py "${LUCIDE:-$TMPDIR/lucide/package}" "$@"
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
