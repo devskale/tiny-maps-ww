@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204025055";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204025055";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204025055";
-const V = "20261204025055"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204030241";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204030241";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204030241";
+const V = "20261204030241"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9c49e6fa7e25";
@@ -2428,11 +2428,16 @@ const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").rep
 let suggestFor = null, suggestItems = [], suggestSel = -1;
 // Names match from the start of a word, and also without spaces and apostrophes ("losteria" finds L'Osteria).
 // Places with the same name stay apart (every L'Osteria is its own row, one row per place even when it is a restaurant and a pizzeria), nearest first: from you, else from the middle of the map.
+// nearest from where you are, when that is on the map you look at; looking at another city, from its middle
+function searchRef() {
+  const c = map.getCenter();
+  return player.pos && map.getBounds().contains(player.pos) ? player.pos : [c.lng, c.lat];
+}
 function localMatches(q) {
   const n = norm(q);
   if (n.length < 2) return [];
   const nc = n.replace(/ /g, "");
-  const ref = player.pos || [map.getCenter().lng, map.getCenter().lat], out = [], seen = new Set();
+  const ref = searchRef(), out = [], seen = new Set();
   for (const city of Object.values(CITIES)) if (city.mode !== "tiles" && norm(city.name).startsWith(n)) out.push({ name: city.name, sub: "Stadt", pos: city.start, city, score: -1e9 });
   for (const f of FEATS) {
     const nm = f.properties.name;
@@ -2483,9 +2488,10 @@ function choose(i) {
 }
 // the address search on the server (Photon, Nominatim as reserve); its order is kept, the distance is shown
 async function geocodeList(q, typing) {
-  const b = map.getBounds(), vb = TILE_MODE || WORLD ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [...CITY.bounds[0], ...CITY.bounds[1]];
+  // the view you look at steers it (the city you are in comes first, see the Worker), wherever the page started
+  const b = map.getBounds(), vb = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000);
-  const ref = player.pos || [map.getCenter().lng, map.getCenter().lat];
+  const ref = searchRef();
   return (r.ok ? await r.json() : []).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
 }
 async function remoteSearch(field, q) {

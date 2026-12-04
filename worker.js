@@ -418,7 +418,11 @@ async function photon(q, box, world, lang) {
     // a word of the search that is not in the name or street names the town ("Hauptplatz 1 Linz"): that town first
     const words = low(q).split(/[\s,]+/).filter((w) => w.length > 2 && !/\d/.test(w) && !low(name + " " + street).includes(w));
     const town = words.length && !words.every((w) => low(place).includes(w)) ? 10 : 0;
-    const rank = town + (want ? (p.housenumber?.toLowerCase() === want ? (p.name ? 1 : 0) : 2) : 0);
+    // the city you are looking at first: a hit more than 20 km from the middle of the view goes behind (a town
+    // named in the search still wins, see above)
+    const [lon, lat] = f.geometry.coordinates;
+    const far = box && !world && Math.hypot((lon - (w + e) / 2) * 74, (lat - (s + n) / 2) * 111) > 20 ? 5 : 0;
+    const rank = town + far + (want ? (p.housenumber?.toLowerCase() === want ? (p.name ? 1 : 0) : 2) : 0);
     list.push({ rank, name, sub: [p.name && street ? street : "", place, world ? p.country : ""].filter(Boolean).join(", "), pos: f.geometry.coordinates.map((v) => +(+v).toFixed(5)) });
   }
   return list.sort((a, b) => a.rank - b.rank).slice(0, 8).map(({ rank, ...r }) => r);
