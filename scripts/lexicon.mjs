@@ -105,8 +105,9 @@ for (const w of ["in", "In", "an", "auf", "die", "der", "das", "den", "dem", "na
 
 // 3b. compound names whose second part begins with st or sp (Bahn-straße, Rauhen-stein-gasse, Taub-stummen-gasse):
 // eSpeak does not know the compound and says s-t there. Said as two words and joined, the second part gets its
-// sch (ʃt, ʃp), its stress made the secondary one. Only after a first part of four letters or more (Kristall stays)
-const TAIL = /^(.{4,}?)(straße|strasse|steig|stein|stern|stadt|stätte|stift|steg|stiege|stadion|stadl|spital|spitz|sport|stube|stumm|stall|stock|stand|stamm|strand)/i;
+// sch (ʃt, ʃp), its stress made the secondary one. Only after a first part of four letters or more (Kristall stays;
+// Restaurant and Erlebnis-turm are not on the list and keep s-t)
+const TAIL = /^(.{4,}?)(straße|strasse|steig|stein|stern|stadt|stätte|stift|steg|stiege|stadion|stadl|spital|spitz|sport|stube|stumm|stall|stock|stand|stamm|strand|stelle|station|staub|stange|stoff|stück|stunde|stufe)/i;
 const fix = [];
 for (const [w, ipa] of lex) { const m = w.match(TAIL); if (m && !/ʃ_[tp]/.test(ipa)) fix.push([w, m[1], w.slice(m[1].length)]); }
 let fixed = 0;

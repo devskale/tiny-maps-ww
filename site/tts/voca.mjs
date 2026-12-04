@@ -135,7 +135,8 @@ export function parseEspeak(output) {
 // can still say it. Output has eSpeak's shape (units joined by "_", stress marks), so parseEspeak works unchanged.
 const fnv = (w) => { let h = 0x811c9dc5; for (const c of w) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 const shards = new Map();
-const shard = (n) => shards.get(n) ?? shards.set(n, fetch(BASE + `lex/${n}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))).get(n);
+// (with this file's ?v=: the shards are kept by browsers for a year, so a rebuilt lexicon needs new addresses)
+const shard = (n) => shards.get(n) ?? shards.set(n, fetch(BASE + `lex/${n}.json` + Q).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))).get(n);
 async function lookup(w) {
   const hit = (await shard(fnv(w) % 256))[w];
   if (hit) return hit;
@@ -147,6 +148,7 @@ const VOWEL = /[aeiouyäöü]/;
 const LONG = { a: 'ɑː', e: 'eː', i: 'iː', o: 'oː', u: 'uː', ä: 'ɛː', ö: 'øː', ü: 'yː', y: 'yː' };
 const SHORT = { a: 'a', e: 'ɛ', i: 'ɪ', o: 'ɔ', u: 'ʊ', ä: 'ɛ', ö: 'œ', ü: 'y', y: 'y' };
 const PREFIX = ['ver', 'zer', 'ent', 'emp', 'be', 'ge', 'er'];
+const COMPOUND_TAIL = /^(stell(e|en|ung|ungen)?|station(en)?|stra(ß|ss)e(n)?|stein(e)?|stern(e)?|stadt|städte|steig|steg(e)?|stiege(n)?|stück(e)?|stunde(n)?|stange(n)?|stamm|stall|stock|strand|staub|stoff|strom|stufe(n)?|spital|sport|spiel(e)?|sprung)$/;
 export function g2p(word) {
   const w = word.toLowerCase().normalize('NFC').replace(/[^a-zäöüß]/g, '');
   if (!w) return '';
@@ -171,6 +173,9 @@ export function g2p(word) {
     if (r.startsWith('ng')) { u.push(['ŋ']); i += 2; continue; }
     if (r.startsWith('nk')) { u.push(['ŋ'], ['k']); i += 2; continue; }
     if (i === 0 && (r.startsWith('sp') || r.startsWith('st'))) { u.push(['ʃ'], [r[1]]); i += 2; continue; }
+    // the second part of a compound that begins with st or sp is said with sch as well (Halte-stellen, Service-station,
+    // Kunst-stoff); only for endings that are not also the inside of a plain word (Restaurant, Fenster keep s-t)
+    if (i >= 3 && COMPOUND_TAIL.test(r)) { u.push(['ʃ'], [r[1]]); i += 2; continue; }
     if ((m = /^(ei|ey|ai|ay)/.exec(r))) { u.push(['aɪ', 1]); i += 2; continue; }
     if ((m = /^(eu|äu)/.exec(r))) { u.push(['ɔø', 1]); i += 2; continue; }
     if (r.startsWith('au')) { u.push(['aʊ', 1]); i += 2; continue; }
@@ -284,10 +289,12 @@ export class GermanTinyVoca {
 
 // one call for the map: load everything, then speak(text, voice) gives Float32 samples at 24 kHz
 export async function load() {
-  const ort = await import(BASE + 'ort.wasm.min.mjs');
-  ort.env.wasm.wasmPaths = BASE;
+  // every file with this file's ?v= (content version): the browser keeps /tts/ files for a year, so an updated model or
+  // lexicon must come from new addresses
+  const ort = await import(BASE + 'ort.wasm.min.mjs' + Q);
+  ort.env.wasm.wasmPaths = { mjs: BASE + 'ort-wasm-simd-threaded.mjs' + Q, wasm: BASE + 'ort-wasm-simd-threaded.wasm' + Q };
   ort.env.wasm.numThreads = 1;
-  const [voice, vocos] = await Promise.all([GermanTinyVoca.load(BASE + 'tiny-voca-de.onnx', BASE + 'de_symbols.json', ort),
+  const [voice, vocos] = await Promise.all([GermanTinyVoca.load(BASE + 'tiny-voca-de.onnx' + Q, BASE + 'de_symbols.json' + Q, ort),
     import(BASE + 'vocos.mjs' + Q).then((m) => m.Vocos.load(BASE, ort, Q)).catch((err) => { console.warn('vocos', err); return null; })]);
   voice.vocos = vocos;
   return voice;
