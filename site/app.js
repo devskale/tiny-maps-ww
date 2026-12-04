@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204082459";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204082459";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204082459";
-const V = "20261204082459"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204082751";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204082751";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204082751";
+const V = "20261204082751"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "7b1b458a1396";
+const DV = "fe0f9f7f0ff5";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -518,7 +518,7 @@ function bkmUpdate() {
   bkmActive = on;
   // the tiles' houses step aside where the city's model stands; the church models stay (with roofs and spires, finer
   // than the model's blocks), and the model's parts inside a church are left out
-  if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["==", 1, 0] : houseFilter());
+  if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["<", ["zoom"], 0] : houseFilter());
   if (!map.getSource("bkm")) {
     if (!on) return;
     map.addSource("bkm", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -4550,7 +4550,7 @@ if (WORLD) {
     const lines = merged;
     // city tags and pins only on the island
     // (moved countries carry no cities: the ones under them belong to somewhere else)
-    const inside = COMPARE.on ? ["==", 1, 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
+    const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
