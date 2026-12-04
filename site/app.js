@@ -434,6 +434,7 @@ const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
 const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD;
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
+const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
 let map;
 try {
   map = new maplibregl.Map({
@@ -460,6 +461,13 @@ if (map._hash && typeof map._hash.getHashString === "function") {
     const p = hashParams(); if (at) p.set("map", at);
     return "#" + hashString(p);
   };
+}
+// (its first write comes from inside the constructor, before the lines above: the hash as the page was opened, with
+// MapLibre's number)
+if (hashAtStart && location.hash !== hashAtStart) {
+  const p = new URLSearchParams(hashAtStart.slice(1)), at = hashParams().get("map");
+  if (at) p.set("map", at);
+  writeHash(p);
 }
 if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, warnCams, routeCams, setPos: (p) => { player.pos = p; } };
