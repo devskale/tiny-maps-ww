@@ -33,7 +33,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // the Wiener Linien colours: trams and buses red, the U-Bahn silver with a band in its line's colour, the Badner Bahn blue
     const blue = /^(WLB|BB)$/.test(line);
     const body = blue ? LIVERY.blue : kind === "metro" ? LIVERY.silver : kind === "rail" ? LIVERY.white : LIVERY.red;
-    return { ...p, cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c, body,
+    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c, body,
              stripe: blue ? LIVERY.white : SECOND[kind] || SECOND.tram, starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
@@ -525,8 +525,42 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   const RAKE = { metro: 0.45, rail: 0.55, tram: 0.35, bus: 0.12 };
   const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
+  // the destination displays on the vehicles' cabs: the line and where it goes, amber on black as on the real ones.
+  // One slot each in a texture of 2 x 32 slots of 256 x 32 px, written when a new one is needed (the one used least
+  // recently gives way)
+  const SIGN_W = 256, SIGN_H = 32, SIGN_COLS = 2, SIGN_ROWS = 32, signs = new Map();
+  let signCanvas = null, signTex = null, signDirty = false, signFrame = 0;
+  function signFor(p) {
+    const key = p.line + "|" + p.dest;
+    let s = signs.get(key);
+    if (!s) {
+      let slot = signs.size;
+      if (slot >= SIGN_COLS * SIGN_ROWS) {
+        let oldKey = null, old = Infinity;
+        for (const [k, v] of signs) if (v.seen < old) { old = v.seen; oldKey = k; }
+        slot = signs.get(oldKey).slot; signs.delete(oldKey);
+      }
+      s = { slot, seen: 0 }; signs.set(key, s);
+      if (!signCanvas) { signCanvas = document.createElement("canvas"); signCanvas.width = SIGN_W * SIGN_COLS; signCanvas.height = SIGN_H * SIGN_ROWS; }
+      const g = signCanvas.getContext("2d"), x = (slot % SIGN_COLS) * SIGN_W, y = Math.floor(slot / SIGN_COLS) * SIGN_H;
+      const face = (w, px) => `${w} ${px}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
+      g.fillStyle = "#0B0A08"; g.fillRect(x, y, SIGN_W, SIGN_H);
+      g.fillStyle = "#FFB238"; g.textBaseline = "middle"; g.textAlign = "left";
+      g.font = face(700, 25);
+      const lw = g.measureText(p.line).width;
+      g.fillText(p.line, x + 8, y + SIGN_H / 2 + 1);
+      const room = SIGN_W - lw - 28;
+      let px = 22; g.font = face(600, px);
+      while (g.measureText(p.dest).width > room && px > 13) g.font = face(600, --px);
+      g.textAlign = "center"; g.fillText(p.dest, x + lw + 18 + room / 2, y + SIGN_H / 2 + 1, room);
+      signDirty = true;
+    }
+    s.seen = signFrame;
+    return s.slot;
+  }
   function buildModels() {
     solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
+    signFrame++;
     for (const q of live) {
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
@@ -553,7 +587,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
         // a point of this part: a metres from its back along it, s metres to its left, z up
         const pt = (a, s, z) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + lift) * sz];
-        const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;
+        // (and on a cab, which slot of the destination displays it shows: 512 x (slot + 1))
+        const cabPart = !under && (k === 0 || (k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail")));
+        const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k
+          + (cabPart ? 512 * (signFor(p) + 1) : 0);
         const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
           face(M, pts, uvs, f, flags, len, wid, body, extra, shade);
           if (seeThrough) face(xray, pts, uvs, f, flags, len, wid, p.c, outline, shade);
@@ -603,6 +640,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!built) { buildModels(); built = true; }
     gl.useProgram(progBox.p);
     gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
+    if (signCanvas) {
+      gl.activeTexture(gl.TEXTURE1);
+      if (!signTex) {
+        signTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, signTex);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      } else gl.bindTexture(gl.TEXTURE_2D, signTex);
+      if (signDirty) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, signCanvas); signDirty = false; }
+      gl.uniform1i(progBox.u.u_sign, 1);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     const pass = (M, ghostly) => {
       if (!M.m) return;
       upload(M.v.subarray(0, M.n), M.ix.subarray(0, M.m));
@@ -839,13 +886,14 @@ void main() { v_uv = a_uv; v_face = a_face; v_body = a_body; v_stripe = a_stripe
 //   faces: 0 roof, 1 left side, 7 right side, 2 cab, 3 inner end, 8 tail, 4 shoulder, 5 bellows
 //   flags: 2 first part, 4 last part, 8 pantograph, 16 x kind (0 tram, 1 U-Bahn, 2 train, 3 bus), 64 x part
 const BOX_FS = `#version 300 es
-precision highp float; uniform float u_ghost;
+precision highp float; uniform float u_ghost; uniform sampler2D u_sign;
 in vec2 v_uv; flat in vec4 v_face; in vec3 v_body; in vec3 v_stripe; in float v_shade; out vec4 o;
 float band(float x, float a, float b) { float w = fwidth(x) * 1.2 + 1e-4; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float disc(vec2 p, float r) { float d = length(p), w = fwidth(d) + 1e-4; return 1.0 - smoothstep(r - w, r + w, d); }
 vec3 glassAt(float h, float top) { return mix(vec3(0.06, 0.09, 0.13), vec3(0.30, 0.38, 0.48), smoothstep(top - 0.9, top, h) * 0.55); }
 void main() {
-  float f = v_face.x, u = v_uv.x, h = v_uv.y, flags = v_face.y, len = v_face.z, wid = v_face.w;
+  float f = v_face.x, u = v_uv.x, h = v_uv.y, flags = mod(v_face.y, 512.0), len = v_face.z, wid = v_face.w;
+  float sgn = floor(v_face.y / 512.0) - 1.0;   // the destination display's slot (-1: none)
   vec3 body = v_body;
   if (u_ghost > 0.5) {
     // in a tunnel: the part's outline in its line's colour over a faint fill, as if seen through the ground
@@ -925,10 +973,19 @@ void main() {
     float ws0 = bus ? 0.95 : tram ? 1.05 : 1.15;
     float screen = band(h, ws0, 2.62 + (bus ? 0.0 : 0.25)) * band(u, 0.16, wid - 0.16);
     c = mix(c, glassAt(h, 2.9) + vec3(0.04), screen);
-    // the destination display along the top of the glass, amber dots
-    float disp = band(h, 2.35 + (bus ? 0.0 : 0.25), 2.58 + (bus ? 0.0 : 0.25)) * band(u, 0.45, wid - 0.45);
-    float dots = step(0.35, fract(u * 18.0)) * step(0.35, fract(h * 18.0));
-    c = mix(c, mix(amber * 0.35, amber, dots), disp);
+    // the destination display along the top of the glass: the line and where it goes (amber dots where none is set)
+    float h0 = 2.33 + (bus ? 0.0 : 0.25), h1 = 2.6 + (bus ? 0.0 : 0.25), u0 = 0.35, u1 = wid - 0.35;
+    float disp = band(h, h0, h1) * band(u, u0, u1);
+    if (sgn >= 0.0) {
+      // (u runs across the face from the vehicle's left, which is the right as you look at it: read the other way)
+      vec2 st = vec2(1.0 - clamp((u - u0) / (u1 - u0), 0.0, 1.0), clamp((h1 - h) / (h1 - h0), 0.0, 1.0));
+      vec2 at = vec2((mod(sgn, 2.0) + st.x) / 2.0, (floor(sgn / 2.0) + st.y) / 32.0);
+      float led = 0.78 + 0.22 * step(0.3, fract(st.x * 256.0 / 2.0)) * step(0.3, fract(st.y * 32.0 / 2.0));
+      c = mix(c, texture(u_sign, at).rgb * led, disp);
+    } else {
+      float dots = step(0.35, fract(u * 18.0)) * step(0.35, fract(h * 18.0));
+      c = mix(c, mix(amber * 0.35, amber, dots), disp);
+    }
     // headlights low at both corners, a bumper below
     float hl = band(h, bus ? 0.45 : 0.62, bus ? 0.68 : 0.86) * (band(u, 0.18, 0.62) + band(u, wid - 0.62, wid - 0.18));
     c = mix(c, vec3(1.0, 0.97, 0.88), hl);
