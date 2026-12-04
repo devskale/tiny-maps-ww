@@ -49,8 +49,9 @@ async function upstream(request, url) {
         return new Response(body, { status: up.status, headers });
       }
     } catch (err) {
-      // no answer, or one that broke off, is asked once more: a service may close a connection the client still
-      // counts as open (data.wien.gv.at does, over HTTP/2). Not after the time limit, and never an error status
+      // no answer, or one that broke off, is asked once more, on a new connection: here an HTTP/2 connection to
+      // data.wien.gv.at that had been idle for a moment broke off the requests sent on it. Not after the time limit,
+      // and never an answer with an error status
       if (!signal.aborted && tries < 2) continue;
       log(signal.aborted ? 504 : 502, target, t0, String(err?.message || err).slice(0, 80));
       return plain(signal.aborted ? 504 : 502, signal.aborted ? "upstream timeout" : "upstream unreachable");
