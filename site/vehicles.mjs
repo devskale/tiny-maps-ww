@@ -917,13 +917,15 @@ void main() {
     // a gentle light from above, darker towards the street
     c = body * mix(0.86, 1.04, smoothstep(0.0, 3.0, h));
     if (metro) c = mix(c, c * 1.08, band(fract(u * 0.7), 0.0, 0.5) * 0.25);           // the aluminium's ribs
-    // the window band: grey-black on trams and buses, glass between thin pillars
-    float bandOn = band(h, wb.x - (tram ? 0.14 : 0.08), wb.y + (tram ? 0.16 : 0.08));
-    c = mix(c, frame, bandOn);
-    float pill = tram ? 1.7 : bus ? 1.45 : metro ? 1.55 : 1.8;
-    float win = band(h, wb.x, wb.y) * (1.0 - band(fract(u / pill), 0.0, 0.06));
+    // the window band: grey-black on trams and buses, glass between thin pillars. On a tram (as on Vienna's
+    // Flexity and ULF: red, grey-black and white) it runs as one anthracite band the whole length, from just
+    // above the floor to under the roof, the doors in it
+    vec3 anth = vec3(0.15, 0.155, 0.165);
+    float bandOn = tram ? band(h, 0.9, 2.76) : band(h, wb.x - 0.08, wb.y + 0.08);
+    c = mix(c, tram ? anth : frame, bandOn);
+    float pill = tram ? 1.55 : bus ? 1.45 : metro ? 1.55 : 1.8;
+    float win = band(h, wb.x, wb.y) * (1.0 - band(fract(u / pill), 0.0, tram ? 0.035 : 0.06));
     c = mix(c, glassAt(h, wb.y), win);
-    if (tram) c = mix(c, acc, band(h, wb.x - 0.36, wb.x - 0.24));                       // a white line under the windows
     if (metro || rail) c = mix(c, acc, band(h, wb.x - 0.42, wb.x - 0.26));              // the red line
     // doors: trams and buses on the right side only, the U-Bahn and trains on both
     float door = 0.0, dw = 1.3, dc = -10.0;
@@ -934,7 +936,7 @@ void main() {
     float dd = abs(u - dc), dtop = wb.y + 0.12;
     if (dd < dw * 0.5 + 0.06 && h < dtop + 0.02) {
       float outer = band(dd, -1.0, dw * 0.5) * band(h, 0.18, dtop);
-      c = mix(c, metro ? body * 0.82 : frame, outer);
+      c = mix(c, metro ? body * 0.82 : tram ? anth : frame, outer);
       float pane = band(dd, 0.06, dw * 0.5 - 0.08) * band(h, metro ? wb.x : 0.55, dtop - 0.1);
       c = mix(c, glassAt(h, dtop), pane);
       c = mix(c, ink, band(dd, -1.0, 0.025) * band(h, 0.18, dtop));                   // the seam between the leaves

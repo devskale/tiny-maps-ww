@@ -628,6 +628,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 @media (pointer: coarse), (max-width: 640px) { .set-keys { display: none; } }
 .dep-min.is-live { color: #7CE6A2; }
 .dep-late { color: #FF9A9A; }
+.dep-to .dep-late { display: block; font: 600 12px/1.25 var(--font-ui); letter-spacing: .02em; }
 .chip { padding: 4px 8px; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 14px/1 var(--font-ui); }
 .chip.is-ok { background: rgb(124 230 162 / .18); color: #7CE6A2; }
 .chip.is-late { background: rgb(255 138 138 / .18); color: #FF9A9A; }

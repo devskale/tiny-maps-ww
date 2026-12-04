@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204070844";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204070844";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204070844";
-const V = "20261204070844"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204072043";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072043";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072043";
+const V = "20261204072043"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "6f4ec7e43e8a";
+const DV = "4ee2c77e5e93";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -285,6 +285,10 @@ function layers({ radar = false } = {}) {
   // close up the U-Bahn is track: a bed of grey ballast (darker in a tunnel), sleepers and two rails
   // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
   const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
+  // the trams' rails, close up: two rails 1.435 m apart, set into the street (Wien, from the lines the trams run on)
+  if (!radar) L.push(...[-1, 1].map((side) => ({ id: `bim-schiene${side}`, type: "line", source: "bim", minzoom: 16.3, layout: { "line-join": "round" },
+    paint: { "line-color": "#4C535C", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.3, 0, 17, .95], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.3, 0.85, 21, 4],
+             "line-offset": M(side * 0.72) } })));
   L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
@@ -334,6 +338,7 @@ function style({ radar = false } = {}) {
       bezirke: { type: "geojson", data: D("districts") },
       ...(WORLD && !radar ? { coast: { type: "geojson", data: `/data/welt/coast.json?v=${DV}` }, ata: { type: "geojson", data: { type: "FeatureCollection", features: [] } } } : {}),
       ubahn: { type: "geojson", data: D("lines") },
+      bim: { type: "geojson", data: empty },
       route: { type: "geojson", data: empty },
     },
     ...(radar ? {} : { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }),
@@ -1613,15 +1618,19 @@ function placeCard() {
   const card = $("card");
   card.classList.remove("peek");
   $("tip").hidden = true;   // a place's name under the pointer would show through the card
-  card.classList.remove("placed"); card.style.left = card.style.top = "";
+  card.classList.remove("placed"); card.style.left = card.style.top = card.style.right = card.style.bottom = "";
   if (!cardDesk.matches || card.hidden) return;
   let at = null;
   try { at = JSON.parse(localStorage.getItem("tv-card-at")); } catch {}
   if (!at || !(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1)) return;
   const box = card.offsetParent?.getBoundingClientRect(); if (!box) return;
   card.classList.add("placed");
-  card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px";
-  card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px";
+  // put down nearer the right or the bottom: it keeps that distance to that edge (a taller card, or one whose
+  // departures come in after it opened, grows upwards and stays on screen); else the distance to the left and top
+  if (at.r != null) { card.style.right = Math.max(0, Math.round(at.r)) + "px"; card.style.left = "auto"; }
+  else { card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px"; card.style.right = "auto"; }
+  if (at.b != null) { card.style.bottom = Math.max(0, Math.round(at.b)) + "px"; card.style.top = "auto"; }
+  else { card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px"; card.style.bottom = "auto"; }
 }
 addEventListener("resize", placeCard);
 {
@@ -1631,7 +1640,7 @@ addEventListener("resize", placeCard);
     if (!cardDesk.matches || e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
     const card = $("card"), r = card.getBoundingClientRect(), box = card.offsetParent.getBoundingClientRect();
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, box, w: r.width, h: r.height };
-    card.classList.add("placed", "dragging"); card.style.left = r.left - box.left + "px"; card.style.top = r.top - box.top + "px";
+    card.classList.add("placed", "dragging"); card.style.left = r.left - box.left + "px"; card.style.top = r.top - box.top + "px"; card.style.right = card.style.bottom = "auto";
     head.setPointerCapture(e.pointerId); e.preventDefault();
   });
   head.addEventListener("pointermove", (e) => {
@@ -1644,8 +1653,11 @@ addEventListener("resize", placeCard);
     if (!drag) return;
     const { box, w, h } = drag, card = $("card");
     drag = null; card.classList.remove("dragging");
-    const x = parseFloat(card.style.left) / Math.max(1, box.width - w), y = parseFloat(card.style.top) / Math.max(1, box.height - h);
-    try { localStorage.setItem("tv-card-at", JSON.stringify({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) })); } catch {}
+    const left = parseFloat(card.style.left), top = parseFloat(card.style.top);
+    const x = left / Math.max(1, box.width - w), y = top / Math.max(1, box.height - h);
+    const r = box.width - w - left, b = box.height - h - top;
+    try { localStorage.setItem("tv-card-at", JSON.stringify({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)), ...(r < left ? { r } : {}), ...(b < top ? { b } : {}) })); } catch {}
+    placeCard();
   };
   head.addEventListener("pointerup", drop);
   head.addEventListener("pointercancel", drop);
@@ -1716,7 +1728,9 @@ async function showDepartures(diva, place, tapped) {
           const to = document.createElement("span"); to.className = "dep-to"; to.textContent = x.towards;
           // real-time minutes in green, and how late the next one runs
           const t = document.createElement("span"); t.className = "dep-min" + (x.live ? " is-live" : ""); t.textContent = x.mins.map((m) => (m <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : m)).join(", ") + (x.mins.some((m) => m > 0) ? " min" : "");
-          if (x.late >= 2) t.prepend(Object.assign(document.createElement("span"), { className: "dep-late", textContent: "+" + x.late + " " }));
+          // (how late the next one runs, said in words under its destination: a bare "+9" before the minutes read as
+          // part of them)
+          if (x.late >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: x.late }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: x.late }); }
           row.append(badge(x.line), to, t);
           kids.push(row);
         }
@@ -2174,6 +2188,41 @@ async function ubahnFromTracks(T) {
     });
   }
   ubahnTracks = { type: "FeatureCollection", features };
+  // the trams' rails above ground: every track once (where lines share one, the first draws it), in steps of 6 m.
+  // A track counts as drawn only where one runs within 3 m in the same direction: the other direction's track a
+  // few metres beside it is a track of its own
+  {
+    const RG = 0.00004, railGrid = new Map();
+    const ownRails = (g) => {
+      const pts = [];
+      along3(g, (x, y) => pts.push([x, y]));
+      const runs = [];
+      let run = [];
+      pts.forEach(([x, y], i) => {
+        const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
+        const hx = (bx - ax) * TKX, hy = (by - ay) * TKY, hl = Math.hypot(hx, hy) || 1;
+        const cx = Math.floor(x / RG), cy = Math.floor(y / RG);
+        let near = false;
+        for (let dx = -1; dx <= 1 && !near; dx++) for (let dy = -1; dy <= 1 && !near; dy++)
+          for (const o of railGrid.get(cx + dx + ":" + (cy + dy)) || [])
+            if (Math.hypot((o[0] - x) * TKX, (o[1] - y) * TKY) < 3 && (o[2] * hx + o[3] * hy) / hl > 0.8) { near = true; break; }
+        if (near) { if (run.length >= 5) runs.push(run); run = []; } else run.push([x, y, hx / hl, hy / hl]);
+      });
+      if (run.length >= 5) runs.push(run);
+      for (const r of runs) for (const q of r) { const k = Math.floor(q[0] / RG) + ":" + Math.floor(q[1] / RG); (railGrid.get(k) || railGrid.set(k, []).get(k)).push(q); }
+      return runs.map((r) => r.map((q) => [q[0], q[1]]));
+    };
+    const byLine = new Map(), rails = [];
+    for (const p of T.patterns) { const r = T.routes[p.r]; if (String(r[1]) === "0" && p.m) (byLine.get(r[0]) || byLine.set(r[0], []).get(r[0])).push(p); }
+    for (const ps of [...byLine.values()].sort((a, b) => b.reduce((n, p) => n + p.t.length, 0) - a.reduce((n, p) => n + p.t.length, 0))) {
+      ps.sort((a, b) => b.s.length - a.s.length);
+      for (const p of ps) for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, true]]) {
+        if (!og) continue;
+        for (const run of ownRails(g)) rails.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: run.filter((_, i) => i % 2 === 0 || i === run.length - 1) } });
+      }
+    }
+    map.getSource("bim")?.setData({ type: "FeatureCollection", features: rails });
+  }
   ubTrackPts.clear();
   for (const f of features) if (f.properties.og) along3(f.geometry.coordinates, (x, y) => {
     const k = Math.floor(x / UTC) + ":" + Math.floor(y / UTC); (ubTrackPts.get(k) || ubTrackPts.set(k, []).get(k)).push([x, y]);
