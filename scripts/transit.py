@@ -515,7 +515,9 @@ def main():
         ways = {e["id"]: e for e in els if e["type"] == "way"}
         # the points of track and road that lie underground (a way in a tunnel, by its own tag): a line's own tunnels,
         # not another line's crossing beneath it
+        # (and covered: through a building, a station hall over the track; drawn as in a tunnel, not through its walls)
         under_nodes = {n for w in ways.values() if (w.get("tags") or {}).get("tunnel") not in (None, "no")
+                       or (w.get("tags") or {}).get("covered") == "yes"
                        or (w.get("tags") or {}).get("location") == "underground" for n in w.get("nodes") or []}
         for r in (e for e in els if e["type"] == "relation"):
             ref = (r.get("tags") or {}).get("ref")

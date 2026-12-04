@@ -75,6 +75,46 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     p.under = runs.filter(([a, b]) => b - a >= 80).map(([a, b]) => [a - 20, b + 20]);
   }
   const underAt = (p, d) => !!p.under?.some(([a, b]) => d >= a && d <= b);
+  // up on a viaduct (scripts/viaducts.py): per U-Bahn pattern its height every 10 m along it, near a viaduct's middle
+  // its height, ramping up and down at 5 % where it leaves the ground
+  const vcell = 0.0004, vgrid = new Map();
+  for (const [h, f] of T.viaducts?.rail || []) {
+    let x = 0, y = 0, px = null, py = null;
+    for (let i = 0; i < f.length; i += 2) {
+      x = i ? x + f[i] : f[i]; y = i ? y + f[i + 1] : f[i + 1];
+      const ax = x / 1e6, ay = y / 1e6;
+      if (px != null) for (let gx = Math.floor(Math.min(px, ax) / vcell) - 1; gx <= Math.floor(Math.max(px, ax) / vcell) + 1; gx++)
+        for (let gy = Math.floor(Math.min(py, ay) / vcell) - 1; gy <= Math.floor(Math.max(py, ay) / vcell) + 1; gy++) {
+          const k = gx + ":" + gy; (vgrid.get(k) || vgrid.set(k, []).get(k)).push([px, py, ax, ay, h]);
+        }
+      px = ax; py = ay;
+    }
+  }
+  const viaductAt = (x, y) => {
+    let best = 0, bd = 7;
+    for (const [ax, ay, bx, by, h] of vgrid.get(Math.floor(x / vcell) + ":" + Math.floor(y / vcell)) || []) {
+      const dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
+      const d = Math.hypot((ax - x) * kx + dx * t, (ay - y) * ky + dy * t);
+      if (d < bd) { bd = d; best = h; }
+    }
+    return best;
+  };
+  if (vgrid.size) for (const p of P) {
+    if (p.kind !== "metro") continue;
+    const total = p.cum[p.cum.length - 1], n = Math.ceil(total / 10) + 1, lift = new Float32Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10); if (!underAt(p, i * 10)) lift[i] = viaductAt(x, y); any ||= lift[i] > 0; }
+    if (!any) continue;
+    for (let i = 1; i < n; i++) lift[i] = Math.max(lift[i], lift[i - 1] - 0.5);
+    for (let i = n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - 0.5);
+    p.lift = lift;
+  }
+  const liftAt = (p, d) => {
+    if (!p.lift) return 0;
+    const f = Math.max(0, Math.min(p.lift.length - 1, d / 10)), i = Math.floor(f), j = Math.min(i + 1, p.lift.length - 1);
+    return p.lift[i] + (p.lift[j] - p.lift[i]) * (f - i);
+  };
   // a point on a pattern's shape at a distance along it, with the direction of travel there
   function shapeAt(p, d) {
     d = Math.max(0, Math.min(p.cum[p.cum.length - 1], d));
@@ -444,7 +484,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // the body its full length, centred between the axles and turned with them
         const l = B.len, cx0 = (fx + bx) / 2, cy0 = (fy + by) / 2;
         bx = cx0 - (ux * l / 2) / kx; by = cy0 - (uy * l / 2) / ky;
-        const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x - origin[0], c.y - origin[1], c.z]; };
+        const lift = under ? 0 : liftAt(p, mid);   // on a viaduct: up on its deck
+        const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h + lift); return [c.x - origin[0], c.y - origin[1], c.z]; };
         // a point of this part: a metres from its back along it, s metres to its left, z up
         const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
         const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;

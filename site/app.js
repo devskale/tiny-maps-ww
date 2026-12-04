@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204053631";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204053631";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204053631";
-const V = "20261204053631"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204054011";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204054011";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204054011";
+const V = "20261204054011"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "558062702580";
+const DV = "69752476074f";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -61,8 +61,8 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
 const OG = ["==", ["get", "og"], 1];
-// the U-Bahn's coloured line; close up, above ground, the track takes its place
-const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .85]];
+// the U-Bahn's coloured line; close up the track takes its place, all along the line
+const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, 0];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
 const START = CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
@@ -281,20 +281,20 @@ function layers({ radar = false } = {}) {
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
     { id: "kueste", type: "line", source: "outline", layout: { "line-join": "round" }, paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 3] } });
-  // above ground, close up, the U-Bahn is track: a bed of grey ballast, sleepers and two rails
+  // close up the U-Bahn is track: a bed of grey ballast (darker in a tunnel), sleepers and two rails
   // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
   const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
   L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
   if (!radar) L.push(
-    { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, filter: OG, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": "#A9A69F", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .9], "line-width": M(3.4) } },
-    // the sleepers and rails run on through the tunnels too, fainter there (over the line's colour)
+    { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": ["case", OG, "#A9A69F", "#7D7A74"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .9], "line-width": M(3.4) } },
+    // one track all along the line; in a tunnel its bed darker
     { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, .9, .3]], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
+      paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, .9], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
     ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-join": "round" },
-      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .45]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
+      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, 1], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
@@ -521,6 +521,48 @@ function bkmUpdate() {
 }
 map.on("moveend", bkmUpdate);
 map.once("idle", bkmUpdate);
+
+/* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
+   from scripts/viaducts.py, per cell of 0.01 degrees, loaded close up in a tilted view in Wien. The trains run on
+   top of them (see vehicles.mjs) */
+const VIADUCTS = new URLSearchParams(location.search).has("viadukt");   // still being built: only with ?viadukt
+const viaCells = new Map();
+let viaShown = "", viaSeq = 0;
+function viaUpdate() {
+  const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
+  if (!map.getSource("viadukt")) {
+    if (!on) return;
+    map.addSource("viadukt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "viadukt", type: "fill-extrusion", source: "viadukt", minzoom: 14.5,
+      paint: { "fill-extrusion-color": "#C9C1B3", "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
+               "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] } },
+      map.getLayer("haus-3d") ? "haus-3d" : undefined);
+  }
+  map.setLayoutProperty("viadukt", "visibility", on ? "visible" : "none");
+  if (!on) return;
+  const b = map.getBounds(), want = [];
+  for (let cx = Math.floor(b.getWest() / BKM_CELL); cx <= Math.floor(b.getEast() / BKM_CELL); cx++)
+    for (let cy = Math.floor(b.getSouth() / BKM_CELL); cy <= Math.floor(b.getNorth() / BKM_CELL); cy++) want.push(cx + "_" + cy);
+  if (want.length > 64) return;
+  const seq = ++viaSeq;
+  const show = () => {
+    if (seq !== viaSeq) return;
+    const ready = want.filter((k) => Array.isArray(viaCells.get(k)));
+    const key = ready.join(",");
+    if (key === viaShown) return;
+    viaShown = key;
+    map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)) });
+  };
+  // (a cell without a viaduct has no file: an empty answer, remembered)
+  const todo = want.filter((k) => !viaCells.has(k));
+  for (const k of todo) viaCells.set(k, "loading");
+  Promise.all(todo.map((k) => fetch(`/data/wien/viaducts/${k}.json?v=${DV}`).then((r) => (r.ok ? r.json() : { p: [] }))
+    .then((pack) => viaCells.set(k, bkmDecode({ p: (pack.p || []).map(([base, top, ring]) => [top, base, ring]) }))).catch(() => viaCells.set(k, [])))).then(show);
+  show();
+}
+map.on("moveend", viaUpdate);
+map.on("pitchend", viaUpdate);
+map.once("idle", viaUpdate);
 
 /* ---------- blips on the roofs: a blip is drawn over everything, so one standing on the ground inside a house
    shines through the walls in front of it when the map is tilted. In 3D each blip in a building sits on its roof
@@ -1958,7 +2000,8 @@ async function maybeVehicles() {
   vehLoading = false;
   if (!T || !mod || vehicles) return;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
-  T.tunnels = await fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  [T.tunnels, T.viaducts] = await Promise.all([fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    !VIADUCTS ? null : fetch(`/data/wien/viaducts.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
   vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
     now: viennaClock,
