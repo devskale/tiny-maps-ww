@@ -3679,9 +3679,10 @@ const ADDR_WALL = 15;          // metres from a clicked house's walls to its own
 let adrIndex = null;
 const adrCells = new Map();    // cell -> promise of its points
 function adrLoadIndex() {
-  // (asked once per visit: an instance built without the files gets street names only, and never asks again)
+  // (an instance built without the files answers "not there" once and gets street names only; a lost connection is
+  // asked again with the next click)
   return adrIndex ??= fetch(`/data/at/a/index.json?v=${DV}`).then((r) => (r.ok ? r.json() : null))
-    .then((j) => j && { split: new Set(j.split), cells: new Set(j.cells) }).catch(() => null);
+    .then((j) => j && { split: new Set(j.split), cells: new Set(j.cells) }).catch(() => { adrIndex = null; return null; });
 }
 // the file that holds a point, as scripts/addresses.py cuts them: 0.1 degrees, quartered where many houses stand.
 // Only cells listed in the index are asked for
