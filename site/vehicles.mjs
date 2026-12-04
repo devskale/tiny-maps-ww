@@ -418,8 +418,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (let k = 0; k < B.parts; k++) {
         // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
         const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
-        const front = q.along + half - k * (B.len + gap), back = front - B.len;
-        let [fx, fy] = shapeAt(p, front), [bx, by] = shapeAt(p, back);
+        const front = q.along + half - k * (B.len + gap), mid = front - B.len / 2;
+        // each part runs on two axles (bogies) on the track, 15 % of its length in from its ends; its body hangs
+        // between them, so in a bend it stays on the line and swings out ahead and behind alike, as a real one does
+        const axle = B.len * 0.35;
+        let [fx, fy] = shapeAt(p, mid + axle), [bx, by] = shapeAt(p, mid - axle);
         // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
         const under = q.under, { verts, ids } = under ? ghost : solid;
         // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
@@ -431,11 +434,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
         const dx = (fx - bx) * kx, dy = (fy - by) * ky, chord = Math.hypot(dx, dy) || 1;
         const ux = dx / chord, uy = dy / chord;
-        // always its full length: in a bend the straight line between its ends is shorter than the track, and a box
-        // drawn between them would shrink; it keeps its length from the front back, the tail cutting the corner a
-        // little as a real one does
-        const l = B.len;
-        bx = fx - (ux * l) / kx; by = fy - (uy * l) / ky;
+        // the body its full length, centred between the axles and turned with them
+        const l = B.len, cx0 = (fx + bx) / 2, cy0 = (fy + by) / 2;
+        bx = cx0 - (ux * l / 2) / kx; by = cy0 - (uy * l / 2) / ky;
         const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h); return [c.x - origin[0], c.y - origin[1], c.z]; };
         // a point of this part: a metres from its back along it, s metres to its left, z up
         const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
