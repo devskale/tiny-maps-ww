@@ -34,13 +34,15 @@ final class BundleTests: XCTestCase {
         XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/welt/"), .file(path: "c/welt.html", status: 200))
         XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/"), .file(path: "c/oesterreich.html", status: 200))
 
-        // every file of the bundle by its own path, with a type of the table (only the models are octet-stream)
+        // every file of the bundle by its own path (a path of the route table goes to its page: /index.html is
+        // Austria), with a type of the table (only the models are octet-stream)
         let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])!
         var count = 0
         let rootPath = root.standardizedFileURL.path
         for case let url as URL in walker where (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
             let path = String(url.standardizedFileURL.path.dropFirst(rootPath.count + 1))
-            XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/" + path + "?v=1"), .file(path: path, status: 200), path)
+            let expected = manifest.routes["/" + path] ?? path
+            XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/" + path + "?v=1"), .file(path: expected, status: 200), path)
             let ext = String(path.split(separator: ".").last ?? "")
             XCTAssertNotNil(manifest.types[ext], "no type for \(path)")
             count += 1

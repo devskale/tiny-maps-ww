@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
       - name: JavaScript parses
-        run: for f in worker.js local/serve.mjs local/phone/*.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs; do node --check "$f"; done
+        run: for f in worker.js local/serve.mjs local/phone/*.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs apps/ios/Sources/TinyMaps/bridge.js apps/ios/Tests/*.mjs; do node --check "$f"; done
       - name: Python compiles
         run: python3 -m py_compile scripts/*.py
       - name: Data files are valid JSON
