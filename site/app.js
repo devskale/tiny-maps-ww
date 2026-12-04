@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204031454";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204031454";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204031454";
-const V = "20261204031454"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204032422";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204032422";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204032422";
+const V = "20261204032422"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "bee677bc2d43";
@@ -1826,7 +1826,7 @@ async function maybeVehicles() {
       if (!ids.length) return [];
       const list = await liveJson(`live?rbl=${ids.join(",")}`, 20000);
       if (!list) return null;   // no answer (no network, the service busy): not the same as no vehicles
-      return list.flatMap(([rbl, line, planned, real, dir, towards]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards]));
+      return list.flatMap(([rbl, line, planned, real, dir, towards, isReal]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards, isReal]));
     },
     onTap: showVehicle,
   });

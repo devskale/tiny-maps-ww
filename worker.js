@@ -584,15 +584,17 @@ async function vehicleAt(url, ctx) {
 async function liveTimes(url, ctx) {
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
-  return cachedJson("live2/" + ids.join(","), 20, async () => {
+  return cachedJson("live3/" + ids.join(","), 20, async () => {
     const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&"));
     const out = [];
     for (const m of d.data?.monitors || []) {
       const rbl = m.locationStop?.properties?.attributes?.rbl;
       for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
         const t = dep.departureTime || {}, planned = Date.parse(t.timePlanned || ""), real = Date.parse(t.timeReal || t.timePlanned || "");
+        // the last field says whether the time is real (1) or only the timetable's (0): the map places vehicles
+        // only from real ones
         if (Number.isFinite(planned)) out.push([rbl, dep.vehicle?.name || l.name, Math.round(planned / 1000), Math.round(real / 1000),
-          String(dep.vehicle?.richtungsId || l.richtungsId || ""), dep.vehicle?.towards || l.towards || ""]);
+          String(dep.vehicle?.richtungsId || l.richtungsId || ""), dep.vehicle?.towards || l.towards || "", t.timeReal ? 1 : 0]);
       }
     }
     return out;

@@ -102,6 +102,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // for the rest of their trip while their line has real time, also past the stretch the countdowns cover, so no
   // ghost comes back beside the real one
   const replaced = new Map();
+  // a vehicle that got a new key (see the fade below): an open card follows it under the new one
+  const renamed = new Map();
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
@@ -167,6 +169,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // side street), so a correction looks like driving a little briskly, not like racing
         const pace = it.last != null && dt > 0 ? Math.max(0, (target - it.last) / dt) : 8;
         it.t = tnow; it.last = target;
+        // much further back than shown (it got stuck since the last reading): not a jump back along the street but
+        // a new vehicle in its place, so the old badge fades out where it was and the real one fades in
+        if (target < it.cur - 400) { const was = it.key; it.key = "L" + ++liveKey; renamed.set(was, it.key); it.cur = target; }
         it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(0, Math.min(Math.min(17, pace + 4) * dt, target - it.cur));
         let k = it.i - 1; while (k < p.at.length - 2 && p.at[k + 1] < it.cur - 1) k++;
         add({ j: -1, k, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
@@ -232,7 +237,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // no answer: the vehicles it showed run on as they were going, for up to five minutes since the last answer
       if (!rows) { for (const sg of liveSeg.values()) sg.until = Math.max(sg.until, Math.min(sg.ok + 300000, Date.now() + 90000)); return; }
       const by = new Map();
-      for (const [stop, line, , real, dir, towards] of rows) { const k = stop + "|" + line; (by.get(k) || by.set(k, []).get(k)).push([real, dir || "", towards || ""]); }
+      // only real times say where a vehicle is: a departure the Wiener Linien give by the timetable alone (no
+      // real time for it) would place a late bus too far ahead, and the next real reading would pull it back
+      for (const [stop, line, , real, dir, towards, isReal] of rows) {
+        const k = stop + "|" + line; (by.get(k) || by.set(k, []).get(k)).push([real, dir || "", towards || "", isReal !== 0]);
+      }
       const nowS = Date.now() / 1000, seen = new Set(), fresh = new Map();
       for (const sg of use) {
         const p = P[sg.pi], dir = direction(p, sg, by);
@@ -241,8 +250,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const E = [];
         let have = 0;
         for (let i = sg.i0; i <= sg.i1; i++) {
-          const list = [...new Set((by.get(p.s[i] + "|" + p.line) || []).filter((r) => r[1] === dir).map((r) => r[0]))].sort((x, y) => x - y);
-          E.push(list); if (list.length) have++;
+          // a stop that answered for this direction counts as covered; only its real times place vehicles
+          const rows = (by.get(p.s[i] + "|" + p.line) || []).filter((r) => r[1] === dir);
+          E.push([...new Set(rows.filter((r) => r[3]).map((r) => r[0]))].sort((x, y) => x - y)); if (rows.length) have++;
         }
         // too little real time on this stretch (a line without it, or a stop that lists nothing): the timetable stays
         if (have < Math.max(2, (sg.i1 - sg.i0 + 1) * 0.6)) continue;
@@ -629,7 +639,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     hit,
     show(v) { on = v; map.triggerRepaint(); },
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
-    state(key) { const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live }; },
+    state(key) {
+      for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
+      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live };
+    },
   };
 }
 
