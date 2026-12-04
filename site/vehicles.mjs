@@ -151,6 +151,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = Math.hypot(dx, dy) || 1;
     return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, dx / l, dy / l];
   }
+  // the same for the axles of a model, which may lie past the line's ends: a vehicle's place is its middle, and every
+  // line begins and ends at its first and last stop. There the line runs straight on, so a train stands whole at
+  // a terminus (clamped to the end, half of its cars lay on that one point with no length)
+  function trackAt(p, d) {
+    const total = p.cum[p.cum.length - 1], over = d < 0 ? d : d > total ? d - total : 0, at = shapeAt(p, d);
+    if (over) { at[0] += at[2] * over / kx; at[1] += at[3] * over / ky; }
+    return at;
+  }
 
   // the clock: the city's time once a second, in between counted on, so the movement is smooth
   let base = null, baseAt = 0;
@@ -183,6 +191,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
   // (LAYOVER: how long before its departure a trip's real time is already asked for, so it is known when it leaves)
   const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 }, LAYOVER = 120;
+  // how late a trip runs this many seconds after its planned start: as late as at the stop behind it until it left
+  // that, as late as at the stop ahead once it leaves that one, and from the one to the other in between (the
+  // timetable's times are whole minutes, so the lateness read at one stop and at the next differ by half a minute
+  // as a rule: stepping from one to the other at a stop would move the vehicle by half a minute of travel)
+  const lateAt = (p, L, run) => {
+    if (L.k0 == null || L.ki == null) return L.sec || 0;
+    const a = p.o[L.k0] + L.sec0, b = p.o[L.ki] + L.sec;
+    return run >= b || b - a < 10 ? L.sec : run <= a ? L.sec0 : run - (p.o[L.k0] + (run - a) * (p.o[L.ki] - p.o[L.k0]) / (b - a));
+  };
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
     const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
@@ -235,7 +252,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const key = tripKey(pi, j, d);
           // as late as the Wiener Linien say it runs, once that is known (a tapped vehicle): where it really is
           const known = lateness.get(key);
-          if (!known && Date.now() - liveOkAt < 180000) {
+          if (!known && !byPlan()) {
             // no real time for it (yet): not drawn, but asked for at the next reading (if it is in view)
             const el0 = t - p.starts[j];
             if (el0 < -LAYOVER || el0 > p.span) continue;
@@ -256,7 +273,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           // backwards, never racing (over five minutes off, a different reading altogether: taken at once)
           let late = 0;
           if (known) {
-            const want = known.sec || 0, dt = Math.max(0, (tnow - (known.t ?? tnow)) / 1000);
+            const want = lateAt(p, known, t - p.starts[j]), dt = Math.max(0, (tnow - (known.t ?? tnow)) / 1000);
             if (known.eff == null || Math.abs(want - known.eff) > 300) known.eff = want;
             else known.eff += Math.max(-0.5 * dt, Math.min(0.6 * dt, want - known.eff));
             known.t = tnow;
@@ -324,10 +341,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // at the stops in view, for every line through them, in one request (up to 120 platforms). Along a line the
   // countdowns show where its vehicles are: one due at a stop in 2 minutes that the stop behind no longer lists has
   // passed that stop and is between the two, as far along as the time left says
-  let liveAt = -1e9, liveBusy = false, liveOkAt = Date.now();
-  // when the last reading came: vehicles are drawn from real times only; only when the real times have not come for
-  // three minutes (the service down) the timetable's vehicles stand in, marked as such. The page starts as if one
-  // had just come, so nothing is drawn by the timetable while the first reading is on its way
+  let liveAt = -1e9, liveBusy = false, liveFailAt = 0, liveFails = 0;
+  // vehicles are drawn from real times only; only when readings have been failing for three minutes (the service
+  // down, no network) the timetable's vehicles stand in. Counted in failed readings (three running, the first of
+  // them three minutes ago), not from the last good one: no readings are made while the page is hidden, the map is
+  // far out or nobody has touched it for long, and coming back after that, every timetable trip showed for a moment
+  // before the first reading took it away
+  const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
+  const byPlan = () => !liveFor || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
   function direction(p, s, by) {
     // which of the line's two directions this pattern is: the one whose destinations name its last stop, or else the
@@ -374,35 +395,56 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const list = [...stops], halves = list.length > 50 ? [list.slice(0, 50), list.slice(50)] : [list];
       const parts = list.length ? await Promise.all(halves.map((h) => liveFor(h))) : [[]];
       const rows = parts.some((r) => r) ? parts.flatMap((r) => r || []) : null;
-      if (!rows) return;                       // no answer: everything runs on as late as it was
-      liveOkAt = Date.now();
+      if (!rows) { failed(); return; }           // no answer: everything runs on as late as it was
+      liveFailAt = liveFails = 0;
       const midnight = Date.now() / 1000 - clock().sec;
+      // a row is one vehicle at one stop: it tells one trip only. So first every pair of a trip and a row that may be
+      // it (its line and direction, within four minutes of our timetable), then the nearest pairs first (the stop
+      // after next counts a minute further: the timetable's times are whole minutes): a trip whose own row is gone (it is past that stop) cannot take the next
+      // vehicle's row and be drawn a second time beside it
+      const pairs = [];
       for (const q of asked) {
-        const p = P[q.pi], goal = words(T.stops[p.s[p.s.length - 1]][0]), was = lateness.get(q.key);
+        const p = P[q.pi], goal = words(T.stops[p.s[p.s.length - 1]][0]);
+        // (the other way: the rows that name the stop this course starts from)
+        const from = words(T.stops[p.s[0]][0]).filter((w) => !goal.includes(w));
         for (const k1 of [q.k + 1, q.k + 2]) {
           if (k1 >= p.s.length) break;
           const planned = midnight + q.t0 - (q.late || 0) + p.o[k1];
           const here = rows.filter((r) => r[0] === p.s[k1] && r[1] === p.line);
           const own = here.filter((r) => words(r[5]).some((w) => goal.includes(w)));
-          let best = null, bd = 240;
-          for (const r of own.length ? own : here) { const d = Math.abs(r[2] - planned); if (d < bd) { bd = d; best = r; } }
-          if (!best) continue;                 // this stop no longer lists it (it is past it): the one after says
-          // a real time says how late, measured against this timetable (so it reaches the stop at the real time);
-          // a time by the timetable alone keeps what was known
-          // (wl: the lateness as the Wiener Linien count it, against their own timetable: what the card shows)
-          // a lateness that grows about as fast as time goes (two readings running): the vehicle is not moving, it
-          // waits somewhere (its first stop, held at a stop); the countdown only slides on
-          const sec = best[3] - planned, since = was?.at ? (Date.now() - was.at) / 1000 : 0;
-          const held = since > 20 && was?.sec != null && sec - was.sec > since * 0.8 ? (was.held || 0) + 1 : 0;
-          if (best[6] !== 0) lateness.set(q.key, { ...was, sec, wl: best[3] - best[2], at: Date.now(), plan: false, held });
-          else if (PLAN_TOO || was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
-          break;
+          // (rows of another direction never at the last stop: a stop lists departures, there those back the other way)
+          for (const r of own.length ? own : k1 === p.s.length - 1 ? [] : here.filter((r) => !words(r[5]).some((w) => from.includes(w)))) {
+            const d = Math.abs(r[2] - planned);
+            if (d < 240) pairs.push({ q, r, k1, planned, d: d + (k1 - q.k - 1) * 60 });
+          }
         }
+      }
+      pairs.sort((a, b) => a.d - b.d);
+      const told = new Set(), taken = new Set();
+      for (const { q, r: best, k1, planned } of pairs) {
+        if (told.has(q.key) || taken.has(best)) continue;
+        told.add(q.key); taken.add(best);
+        const was = lateness.get(q.key);
+        // a real time says how late, measured against this timetable (so it reaches the stop at the real time);
+        // a time by the timetable alone keeps what was known
+        // (wl: the lateness as the Wiener Linien count it, against their own timetable: what the card shows)
+        // a lateness that grows about as fast as time goes (two readings running): the vehicle is not moving, it
+        // waits somewhere (its first stop, held at a stop); the countdown only slides on
+        const sec = best[3] - planned, since = was?.at ? (Date.now() - was.at) / 1000 : 0;
+        // (held: only against a reading at the same stop; at the next stop the lateness differs by half a minute as
+        // a rule, see lateAt, which is not a vehicle standing)
+        const held = since > 20 && was?.sec != null && was.ki === k1 && sec - was.sec > since * 0.8 ? (was.held || 0) + 1 : 0;
+        // the lateness belongs to the stop it was read at (ki). Read at the next stop for the first time, the one
+        // before stays as the lateness at the stop behind (k0): between the two the vehicle runs from the one time to
+        // the other (see lateAt), instead of stepping by their difference when the stop changes
+        const behind = was?.ki == null || was.plan || k1 < was.ki ? {} : k1 > was.ki ? { k0: was.ki, sec0: was.sec } : { k0: was.k0, sec0: was.sec0 };
+        if (best[6] !== 0) lateness.set(q.key, { ...was, sec, ki: k1, k0: behind.k0, sec0: behind.sec0, wl: best[3] - best[2], at: Date.now(), plan: false, held });
+        else if (PLAN_TOO || was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
       }
       const inView = new Set(ask.map((q) => q.key));   // never one that is on the map
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
       if (tried.size > 2000) tried.clear();
-    } catch (e) { if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
+    } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
   }
 
   // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
@@ -536,7 +578,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // each part runs on two axles (bogies) on the track, 15 % of its length in from its ends; its body hangs
         // between them, so in a bend it stays on the line and swings out ahead and behind alike, as a real one does
         const axle = B.len * 0.35;
-        let [fx, fy] = shapeAt(p, mid + axle), [bx, by] = shapeAt(p, mid - axle);
+        let [fx, fy] = trackAt(p, mid + axle), [bx, by] = trackAt(p, mid - axle);
         // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
         const under = q.under, { verts, ids } = under ? ghost : solid;
         // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
@@ -770,7 +812,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
       // the body: the line from its front to its back along the track (its place is its middle)
       if (z >= 15) {
-        const half = B.parts * B.len / 2, [ax, ay] = shapeAt(p, q.along + half), [bx, by] = shapeAt(p, q.along - half);
+        const half = B.parts * B.len / 2, [ax, ay] = trackAt(p, q.along + half), [bx, by] = trackAt(p, q.along - half);
         const a = map.project([ax, ay]), b = map.project([bx, by]);
         const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / l2)) : 0;
         d = Math.min(d, Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y));
@@ -823,7 +865,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!q) return null;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       const front = q.along + (B.parts * B.len + (B.parts - 1) * gap) / 2;
-      const [x, y] = shapeAt(p, front + 0.8), [ax, ay] = shapeAt(p, front + 30);
+      const [x, y] = trackAt(p, front + 0.8), [ax, ay] = trackAt(p, front + 30);
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
