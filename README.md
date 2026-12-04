@@ -149,6 +149,7 @@ wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
 local/           the portable app (serve.mjs); phone/: the apps' layer, their native side for a desktop, its test
+apps/android/    the Android app: one WebView with the bundle; .github/workflows/android.yml builds its APKs
 data/            hand-made inputs
 docs/apps.md     what the Android and iOS apps implement
 docs/img/        the pictures in this file
