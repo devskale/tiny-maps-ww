@@ -28,8 +28,9 @@ async function page(req, e) {
   });
   const hit = shared ? null : await cache.match(key.href);
   if (!hit) return net;
-  // an error from the server (a moment during a deploy, a hiccup) shows the kept page, not the error
-  const good = net.then((res) => (res.ok ? res : hit), () => hit);
+  // an error from the server (a moment during a deploy, a hiccup, the day's limit of Worker requests reached) shows
+  // the kept page, not the error; a redirect (/wien/ to /wien, the city pages are files) is followed
+  const good = net.then((res) => (res.ok || res.type === "opaqueredirect" ? res : hit), () => hit);
   const late = new Promise((r) => setTimeout(() => r(hit), 2000));
   return Promise.race([good, late]);
 }

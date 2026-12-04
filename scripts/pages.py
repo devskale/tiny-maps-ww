@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """One HTML page per map (title, link preview, canonical), made from site/index.html (the Wien page).
 Austria at maps.nenaj.at/, each city at maps.nenaj.at/<slug> (same address, so one cache and one app), the world at
-world.nenaj.at/."""
+world.nenaj.at/.
+
+Every page goes to site/c/<slug>.html, where the Worker picks it by address. The cities' pages also go to
+site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
+Cache-Control from site/_headers, written here too: they cost nothing against the day's limit of Worker requests and
+still open when that limit is reached."""
 import base64, hashlib, json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 src = open(os.path.join(ROOT, "index.html")).read()
@@ -26,6 +31,7 @@ def minify_css(css):
 
 CSS = minify_css(open(os.path.join(ROOT, "app.css")).read())
 BOOT = "\n".join(l for l in open(os.path.join(ROOT, "boot.js")).read().split("\n") if not l.lstrip().startswith("//"))
+static, hashes = [], {"css": set(), "js": set()}   # the addresses served as files; the inline blocks' hashes
 for slug, c in cities.items():
     h = src.replace('<script type="module" src="/boot.js', BEACON + '<script type="module" src="/boot.js', 1)  # (inlined below)
     name = c["name"]
@@ -85,19 +91,33 @@ for slug, c in cities.items():
         # the status bar takes the colour of the night sky at the top of the globe, so it reads as one with the page
         h = h.replace('content="#2E91B0"', 'content="#110B2B"')
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
+    # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html; /wien/ is sent on
+    # to /wien by Cloudflare). Austria and the world share the address "/" and are told apart by the host: the Worker
+    # (worker.js) answers that one. (These files are build output, listed in .gitignore.)
+    if not c.get("mode"):
+        open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
+        static.append(f"/{slug}")
     # Austria and the world also where the rewrite rule looks for them: <host>.nenaj.at/ -> /p/<host>.nenaj.at/
     if c.get("mode"):
         os.makedirs(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at"), exist_ok=True)
         open(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at", "index.html"), "w").write(h)
-    css_hash = base64.b64encode(hashlib.sha256(re.search(r"<style>([\s\S]*?)</style>", h).group(1).encode()).digest()).decode()
-    js_hash = base64.b64encode(hashlib.sha256(re.search(r'<script type="module">([\s\S]*?)</script>', h).group(1).encode()).digest()).decode()
-# headers for the pages served straight from /p/ (without the Worker): the inline stylesheet allowed by its hash
+    # the page's own stylesheet and start script, allowed by their hashes (every page has the same two today; all
+    # of them are listed, so a page that ever differs still runs)
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+# headers for the pages served as files, without the Worker (/p/ and the cities): the same security policy as the
+# Worker gives the pages (worker.js, pageCsp), with the inline stylesheet and start script allowed by their hashes.
+# Only the nonce for Cloudflare's own bot check script is missing: a file has no answer of its own per request.
+src_js = " ".join(f"'sha256-{x}'" for x in sorted(hashes["js"]))
+src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
+       "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' " + src_css + "; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 hp = os.path.join(ROOT, "_headers")
 hd = open(hp).read()
-block = ("# >>> static pages (scripts/pages.py)\n/p/*\n  ! Content-Security-Policy\n"
-         "  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-" + js_hash + "' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
-         "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-" + css_hash + "'; font-src 'self'; "
-         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\n  Cache-Control: no-cache\n# <<< static pages\n")
+block = ("# >>> static pages (scripts/pages.py)\n"
+         + "".join(f"{path}\n  ! Content-Security-Policy\n  Content-Security-Policy: {CSP}\n  Cache-Control: no-cache\n" for path in ["/p/*", *static])
+         + "# <<< static pages\n")
 hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
 open(hp, "w").write(hd)
-print("pages", len(cities))
+print("pages", len(cities), "as files", len(static))

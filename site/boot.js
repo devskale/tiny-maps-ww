@@ -1,5 +1,15 @@
 // The loading screen is drawn at once; the heavy 3D map starts by itself about three seconds after the page has
 // loaded (or the moment someone touches the page), so the first paint stays fast and nobody has to tap.
+// The cities' pages are plain files, the same on every address that reaches this site, where the Worker used to answer
+// by address: a city's path on the world's address (world.nenaj.at/wien) shows the world, and on a city's former own
+// address (vienna.nenaj.at/wien) it moves on to maps.nenaj.at. Nothing else starts then (see start).
+const AWAY = (() => {
+  const host = location.hostname, rest = location.search + location.hash;
+  if (/^world\./.test(host) && document.documentElement.dataset.city !== "welt") return "/" + rest;
+  if (/^(vienna|graz|linz|salzburg|innsbruck|klagenfurt|stpoelten|bregenz|eisenstadt|villach|wels)\.nenaj\.at$/.test(host)) return "https://maps.nenaj.at" + location.pathname + rest;
+  return null;
+})();
+if (AWAY) location.replace(AWAY);
 // a different tip on each visit, as loading screens do
 const TIPS = ["Ein Rechtsklick oder langes Drücken auf die Karte setzt Start oder Ziel.", "Tipp auf ein Symbol: Öffnungszeiten, Adresse und an Stationen die Abfahrten.",
   "Mit 3D kippst du die Stadt; zwei Finger drehen sie.", "Die Filter links landen im Link, so teilst du zum Beispiel alle Trafiken.",
@@ -37,7 +47,7 @@ if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || (na
 const EVENTS = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "focusin"];
 let started = false;
 function start(e) {
-  if (started) return;
+  if (started || AWAY) return;
   started = true;
   for (const t of EVENTS) removeEventListener(t, start, true);
   const button = e?.target instanceof Element ? e.target.closest("button") : null;
@@ -66,5 +76,5 @@ else {
 }
 
 // keep the map on the device (sw.js): returning visits open at once, and without a network
-if ("serviceWorker" in navigator && !new URLSearchParams(location.search).has("test"))
+if ("serviceWorker" in navigator && !AWAY && !new URLSearchParams(location.search).has("test"))
   addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("/sw.js").catch(() => {}), 4000), { once: true });

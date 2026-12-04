@@ -109,6 +109,8 @@ export default {
     const cityPath = url.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
     // the world under the Austrian address (an old link, a search that once wrote /welt): its own address
     if ((cityPath === "welt" || cityPath === "world") && HOSTS[url.hostname.split(".")[0]]) return Response.redirect("https://world.nenaj.at/" + url.search, 301);
+    // (on Cloudflare only "/" and /index.html get here: the cities' pages are files there, site/wien.html ..., see
+    // wrangler.jsonc; the portable app, local/serve.mjs, still asks this for every page)
     if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
       // ?city= only matters where there is no known host (local testing)
       const sub = url.hostname.split(".")[0];
