@@ -432,7 +432,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const under = q.under, { verts, ids } = under ? ghost : solid;
         // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
         // own direction (OpenStreetMap's, p.m) and for a bus it runs in the middle of its line
-        if (!under && p.kind !== "bus" && !p.m) {
+        if (!under && p.kind === "tram" && !p.m) {
           const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = 1.5;
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
           fx += rx; fy += ry; bx += rx; by += ry;
@@ -667,6 +667,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   map.triggerRepaint();
   return {
     hit,
+    // a pattern's course cut where it goes into a tunnel and comes out: [[points, above ground], ...]
+    pieces(i) {
+      const p = P[i], out = [];
+      p.g.forEach((pt, k) => {
+        const up = !underAt(p, p.cum[k]), last = out[out.length - 1];
+        if (last && last[1] === up) last[0].push(pt);
+        else { if (last) last[0].push(pt); out.push([last ? [last[0][last[0].length - 2], pt] : [pt], up]); }
+      });
+      return out.filter(([g]) => g.length > 1);
+    },
     show(v) { on = v; map.triggerRepaint(); },
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)

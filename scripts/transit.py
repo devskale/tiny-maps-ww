@@ -614,7 +614,21 @@ def main():
             pts = [(stops[i][1], stops[i][2]) for i in p["s"]]
             scored = sorted(((along_fit(c, pts), c) for c in cands), key=lambda x: x[0][0])
             (mean, near, osm_proj), best_line = scored[0]
-            if mean < 20 and near == len(pts):
+            # every stop along it; at a terminus where OpenStreetMap's route ends a little before the stop (it maps
+            # the platform's end, not the stop's point) up to 300 m off: the train ends there
+            far = [i for i, (x, y) in enumerate(pts) if osm_proj and
+                   math.hypot((osm_proj[i][2][0] - x) * skx, (osm_proj[i][2][1] - y) * sky) > 50] if osm_proj else [0]
+            ends_ok = all(i in (0, len(pts) - 1) and math.hypot((osm_proj[i][2][0] - pts[i][0]) * skx, (osm_proj[i][2][1] - pts[i][1]) * sky) < 300
+                          for i in far)
+            if os.environ.get("DEBUG_OSM") == routes[p["r"]][0]:
+                print("fit", routes[p["r"]][0], len(pts), "stops:", [(round(m), n) for (m, n, _), _ in scored], "far", far, flush=True)
+            if far and str(routes[p["r"]][1]) != "1":
+                ends_ok = False   # only the U-Bahn (a bus keeps to streets, a tram to its loops at the ends)
+            if mean < 25 and ends_ok:
+                # the line reaches on to such a terminus, along the track's own direction
+                if far:
+                    best_line = ([pts[0]] if 0 in far else []) + list(best_line) + ([pts[-1]] if len(pts) - 1 in far else [])
+                    osm_proj = along_fit(best_line, pts)[2]
                 osm = best_line
                 line = osm
                 osm_used[0] += 1

@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204052008";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204052008";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204052008";
-const V = "20261204052008"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204053150";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204053150";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204053150";
+const V = "20261204053150"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "f9352a60deac";
+const DV = "62288e3ba59f";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -60,6 +60,9 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
+const OG = ["==", ["get", "og"], 1];
+// the U-Bahn's coloured line; close up, above ground, the track takes its place
+const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .85]];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
 const START = CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
@@ -278,8 +281,20 @@ function layers({ radar = false } = {}) {
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
     { id: "kueste", type: "line", source: "outline", layout: { "line-join": "round" }, paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 3] } });
+  // above ground, close up, the U-Bahn is track: a bed of ballast in a tint of its colour, sleepers and two rails
+  // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
+  const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
   L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : .85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 17, 5.5] } });
+    paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
+             "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
+  if (!radar) L.push(
+    { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, filter: OG, layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": ["get", "colour"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .45], "line-width": M(3.4) } },
+    { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, filter: OG, layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": "#6E6259", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, .9], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
+    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: OG, layout: { "line-join": "round" },
+      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, 1], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
+               "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
   { id: "route", type: "line", source: "route", filter: ["!=", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
@@ -1965,9 +1980,39 @@ async function maybeVehicles() {
     },
     onTap: showVehicle,
   });
+  ubahnFromTracks(T);
 }
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
+// the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
+// each train in the middle of its own. A line without such a course keeps the network's one line
+let ubahnTracks = null;
+async function ubahnFromTracks(T) {
+  const own = new Map();
+  for (const p of T.patterns) {
+    const r = T.routes[p.r];
+    if (String(r[1]) !== "1" || !p.m) continue;
+    (own.get(r[0]) || own.set(r[0], []).get(r[0])).push(p);
+  }
+  if (!own.size) return;
+  const net = await fetch(`/data/wien/lines.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const colourOf = (ref) => net?.features.find((f) => f.properties.ref === ref)?.properties.colour || lineColour(ref) || "#6B7A90";
+  const features = (net?.features || []).filter((f) => !own.has(f.properties.ref));
+  for (const [ref, ps] of own) {
+    // the longest course each way, and any other that reaches where those do not (a branch, a short turn's siding)
+    ps.sort((a, b) => b.s.length - a.s.length);
+    const pick = [ps[0]], ends = (p) => [p.s[0], p.s[p.s.length - 1]];
+    const back = ps.find((p) => ends(p)[0] !== ends(ps[0])[0] && ends(p)[1] !== ends(ps[0])[1]);
+    if (back) pick.push(back);
+    const stops = new Set(pick.flatMap((p) => p.s));
+    for (const p of ps) if (!pick.includes(p) && p.s.some((st) => !stops.has(st))) { pick.push(p); p.s.forEach((st) => stops.add(st)); }
+    // cut where it goes underground: above ground it is drawn as track (ballast, sleepers, two rails)
+    for (const p of pick) for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, false]])
+      features.push({ type: "Feature", properties: { ref, colour: colourOf(ref), og: og ? 1 : 0 }, geometry: { type: "LineString", coordinates: g } });
+  }
+  ubahnTracks = { type: "FeatureCollection", features };
+  if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
+}
 // what the Wiener Linien say about the tapped vehicle: asked at the stop ahead, the departure of its line nearest to its
 // time there by the timetable. Shown as a line under the title: air-conditioned, low-floor, ramp, and how late it runs
 let rblList = null;
@@ -2347,7 +2392,7 @@ function enterCity(c, fly = true) {
   graphLoad = null; G = null; TT = null; // the next route asks for this city's street graph
   for (const k in LINE_COLOUR) delete LINE_COLOUR[k];
   map.getSource("bezirke")?.setData(D("districts"));
-  map.getSource("ubahn")?.setData(D("lines"));
+  map.getSource("ubahn")?.setData(c.slug === "wien" && ubahnTracks ? ubahnTracks : D("lines"));
   loadDistricts(); loadLineColours();
 }
 function showPlace(c) {
@@ -2448,7 +2493,8 @@ function setTransitBadges(rides) {
 }
 function dimForTrip(on) {
   if (!map.getLayer("ubahn")) return;
-  map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : 0.85);
+  map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
+  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
   for (const id of [...POI_LAYERS, "pois-hover"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
