@@ -236,7 +236,9 @@ fn start(app: &AppHandle, prefer: Option<u16>, recover: bool) {
         v.slow = false;
         v.recovering = recover;
     });
-    if let Some(old) = core.server.lock().unwrap().take() {
+    // (taken out first: the lock is not held while it ends)
+    let old = core.server.lock().unwrap().take();
+    if let Some(old) = old {
         old.stop();
     }
     let sidecar = core.sidecar.clone();
@@ -318,7 +320,9 @@ fn start(app: &AppHandle, prefer: Option<u16>, recover: bool) {
                 let Some(run) = slot.as_mut() else { return };
                 if run.exited() {
                     let (taken, line) = (run.port_taken(), run.last_line());
-                    drop(slot.take());
+                    let gone = slot.take();
+                    drop(slot);
+                    drop(gone);
                     if taken {
                         if first_skip.is_none() {
                             first_skip = Some(Moved { why: "taken", port });
@@ -343,7 +347,8 @@ fn start(app: &AppHandle, prefer: Option<u16>, recover: bool) {
                 update(app, |v| v.slow = true);
             }
             if begun.elapsed() > Duration::from_secs(180) {
-                drop(core.server.lock().unwrap().take());
+                let late = core.server.lock().unwrap().take();
+                drop(late);
                 return fail(app, "slow", String::new(), recover);
             }
             std::thread::sleep(Duration::from_millis(150));
@@ -421,7 +426,8 @@ fn watchdog(app: AppHandle) {
 /// ports so open map tabs keep working; a second stop soon after shows the error with "Nochmal starten".
 fn on_stopped(app: &AppHandle, port: u16) {
     let core = app.state::<Core>();
-    let line = core.server.lock().unwrap().take().map(|run| {
+    let run = core.server.lock().unwrap().take();
+    let line = run.map(|run| {
         let line = run.last_line();
         run.stop();
         line
