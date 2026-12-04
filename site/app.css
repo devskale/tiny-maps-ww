@@ -569,9 +569,15 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 #app:has(.update-pill) .limit-note { top: calc(var(--top) + 42px); }
 #app:has(#find:not([hidden])) .limit-note, .navigating .limit-note { display: none; }
 @media (min-width: 641px) { #app:has(#trip:not([hidden])) .limit-note { display: none; } }
+/* where the middle is too narrow for it (a tablet), between the legend and the buttons instead of over the legend */
+@media (min-width: 641px) and (max-width: 960px) {
+  .limit-note { left: calc(var(--edge-l) + 244px); right: calc(var(--edge-r) + 52px); translate: none; width: auto; }
+}
 @media (max-width: 640px) {
   .limit-note { left: var(--edge-l); right: calc(var(--edge-r) + 48px); translate: none; width: auto; top: calc(var(--top) + 52px); }
   #app:has(.update-pill) .limit-note { top: calc(var(--top) + 94px); }
+  /* (an open legend reaches down over its place: the note waits until it is closed) */
+  #app:has(.legend[data-open="true"]) .limit-note { display: none; }
 }
 
 /* the moving Öffis: the line's badge riding along; fainter while the vehicle is in a tunnel */
