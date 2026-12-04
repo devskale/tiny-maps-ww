@@ -12,6 +12,7 @@ Trips are grouped into patterns (same route, same stops); a pattern keeps the me
 The weekday mask comes from one ordinary week (WEEK_MONDAY, pick one without public holidays): bit 0 Monday.
 """
 import csv
+import hashlib
 import datetime as dt
 import io
 import json
@@ -19,6 +20,8 @@ import math
 import os
 import statistics
 import sys
+import time
+import urllib.request
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -399,12 +402,212 @@ def main():
             out.append(best)
         return out
 
+    # a bus line laid on the street network by a map matcher: Valhalla (valhalla1.openstreetmap.de, OpenStreetMap
+    # data) follows the feed's course on the streets a bus may take (bus lanes, one-way streets, the carriageway of
+    # its own direction, roundabouts, bus station drives). Asked once per course and kept in data/<slug>/busmatch.json;
+    # it asks only when run with MATCH=1, else the kept answers serve and an unknown course takes the older way
+    cache_path = os.path.join(ROOT, "data", slug, "busmatch.json")
+    match_cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
+    asked = [0]
+
+    def unpoly6(enc):
+        out, i, lat, lon = [], 0, 0, 0
+        while i < len(enc):
+            vals = []
+            for _ in range(2):
+                shift = result = 0
+                while True:
+                    b = ord(enc[i]) - 63
+                    i += 1
+                    result |= (b & 0x1F) << shift
+                    shift += 5
+                    if b < 0x20:
+                        break
+                vals.append(~(result >> 1) if result & 1 else result >> 1)
+            lat += vals[0]
+            lon += vals[1]
+            out.append((lon / 1e6, lat / 1e6))
+        return out
+
+    def length(line):
+        return sum(math.hypot((b[0] - a[0]) * skx, (b[1] - a[1]) * sky) for a, b in zip(line, line[1:]))
+
+    def matched(line):
+        key = hashlib.sha1(json.dumps([[round(x, 5), round(y, 5)] for x, y in line]).encode()).hexdigest()[:20]
+        if key not in match_cache:
+            if not os.environ.get("MATCH"):
+                return None
+            # the course every 25 m at most (the matcher wants the way, not only its corners)
+            pts = [line[0]]
+            for (ax, ay), (bx, by) in zip(line, line[1:]):
+                n = max(1, int(math.hypot((bx - ax) * skx, (by - ay) * sky) / 25))
+                pts += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(1, n + 1)]
+            body = json.dumps({"shape": [{"lat": round(y, 6), "lon": round(x, 6)} for x, y in pts], "costing": "bus",
+                               "shape_match": "map_snap", "directions_type": "none", "trace_options": {"search_radius": 30}}).encode()
+            res = None
+            for attempt in range(3):
+                try:
+                    req = urllib.request.Request("https://valhalla1.openstreetmap.de/trace_route", data=body,
+                                                 headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (compatible; tiny-maps-build/1.0)"})
+                    res = json.loads(urllib.request.urlopen(req, timeout=90).read())
+                    break
+                except urllib.error.HTTPError as e:
+                    res = None
+                    if e.code == 400:
+                        break   # the matcher found no way along it: kept as such, not asked again
+                    time.sleep(5 * (attempt + 1))
+                except Exception:  # noqa: BLE001
+                    time.sleep(5 * (attempt + 1))
+            time.sleep(1.1)   # one question a second to a shared server
+            asked[0] += 1
+            way = []
+            for leg in ((res or {}).get("trip") or {}).get("legs", []):
+                part = unpoly6(leg.get("shape", ""))
+                way += part[1:] if way else part
+            # a way much longer or shorter than the course, or ending far from it, is not this bus's way
+            ok = len(way) > 1 and 0.75 < length(way) / max(1, length(line)) < 1.35 \
+                and math.hypot((way[0][0] - line[0][0]) * skx, (way[0][1] - line[0][1]) * sky) < 60 \
+                and math.hypot((way[-1][0] - line[-1][0]) * skx, (way[-1][1] - line[-1][1]) * sky) < 60
+            match_cache[key] = [[round(x, 6), round(y, 6)] for x, y in way] if ok else 0
+            if asked[0] % 25 == 0:
+                json.dump(match_cache, open(cache_path, "w"), separators=(",", ":"))
+                print("matched", asked[0], "courses", flush=True)
+        got = match_cache.get(key)
+        return [tuple(q) for q in got] if got else None
+
+    def round_corners(line, radius=15.0):
+        """Every corner a bend: the corner point gives way to an arc of up to 15 m radius (a bus turning), smaller
+        where the pieces either side are short, so the line has no corners and stays on its street; a turn back on
+        itself keeps its point."""
+        out = [line[0]]
+        for i in range(1, len(line) - 1):
+            (ax, ay), (bx, by), (cx2, cy2) = line[i - 1], line[i], line[i + 1]
+            ux, uy, vx, vy = (bx - ax) * skx, (by - ay) * sky, (cx2 - bx) * skx, (cy2 - by) * sky
+            la, lb = math.hypot(ux, uy), math.hypot(vx, vy)
+            if la < 0.5 or lb < 0.5:
+                continue
+            cos = max(-1.0, min(1.0, (ux * vx + uy * vy) / (la * lb)))
+            turn = math.acos(cos)
+            if turn < math.radians(4) or turn > math.radians(160):
+                out.append(line[i])
+                continue
+            t = min(radius * math.tan(turn / 2), la / 2, lb / 2)   # how far from the corner the bend starts
+            p1 = (bx - ux / la * t / skx, by - uy / la * t / sky)
+            p2 = (bx + vx / lb * t / skx, by + vy / lb * t / sky)
+            n = max(2, min(8, int(math.degrees(turn) / 12)))
+            for k in range(n + 1):
+                f = k / n
+                out.append(((1 - f) ** 2 * p1[0] + 2 * (1 - f) * f * bx + f * f * p2[0], (1 - f) ** 2 * p1[1] + 2 * (1 - f) * f * by + f * f * p2[1]))
+        out.append(line[-1])
+        return out
+
+    # OpenStreetMap's own line of every route and direction (scripts/fetch_routes.py): its ways in order make one line,
+    # through roundabouts (a way that loops is left where the next way leaves it). A trip whose stops all lie along such
+    # a line, in their order, takes that line: the bus on its carriageway, the tram and the U-Bahn on their track
+    osm_path = os.path.join(ROOT, "data", slug, "routes.osm.json")
+    osm_lines = {}
+    if os.path.exists(osm_path):
+        els = json.load(open(osm_path))["elements"]
+        ways = {e["id"]: e for e in els if e["type"] == "way"}
+        for r in (e for e in els if e["type"] == "relation"):
+            ref = (r.get("tags") or {}).get("ref")
+            if not ref:
+                continue
+            out, loop_from, first_len = [], None, 0
+            for m in r.get("members", []):
+                if m.get("type") != "way" or m.get("role", "") not in ("", "forward", "backward") or m.get("ref") not in ways:
+                    continue
+                w = ways[m["ref"]]
+                ids, g = w.get("nodes") or [], w.get("geometry") or []
+                if len(ids) != len(g) or len(ids) < 2:
+                    continue
+                seq = list(zip(ids, [(q["lon"], q["lat"]) for q in g]))
+                if not out:
+                    out, first_len = seq[:], len(seq)
+                    continue
+                ends = (seq[0][0], seq[-1][0])
+                # the first way the other way round: turned when the second meets its start, not its end
+                if len(out) == first_len and out[-1][0] not in ends and out[0][0] in ends:
+                    out.reverse()
+                end, closed = out[-1][0], seq[0][0] == seq[-1][0]
+                if not closed and seq[0][0] == end:
+                    out += seq[1:]; loop_from = None
+                elif not closed and seq[-1][0] == end:
+                    out += seq[::-1][1:]; loop_from = None
+                elif closed and end in [n for n, _ in seq]:
+                    # a roundabout as one closed way: round from where it was entered; cut where the next way leaves
+                    k = [n for n, _ in seq].index(end)
+                    seq = seq[k:-1] + seq[:k + 1]
+                    loop_from = len(out)
+                    out += seq[1:]
+                elif loop_from is not None and any(n in ends for n, _ in out[loop_from:]):
+                    j = next(j for j in range(loop_from, len(out)) if out[j][0] in ends)
+                    del out[j + 1:]
+                    if seq[0][0] != out[-1][0]:
+                        seq.reverse()
+                    out += seq[1:]; loop_from = None
+                else:
+                    # a gap in the relation: on from the nearer end
+                    ex, ey = out[-1][1]
+                    if math.hypot(seq[-1][1][0] - ex, seq[-1][1][1] - ey) < math.hypot(seq[0][1][0] - ex, seq[0][1][1] - ey):
+                        seq.reverse()
+                    out += seq; loop_from = None
+            if len(out) > 1:
+                osm_lines.setdefault(ref, []).append([xy for _, xy in out])
+        print("OpenStreetMap routes:", sum(len(v) for v in osm_lines.values()), "lines for", len(osm_lines), "line names", flush=True)
+
+    def along_fit(line, pts):
+        """How the stops lie along a line, in order: the mean distance to it and how many are within 40 m."""
+        cum = [0.0]
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            cum.append(cum[-1] + math.hypot((bx - ax) * skx, (by - ay) * sky))
+        k0, t0, ds, projs = 0, 0.0, [], []
+        for x, y in pts:
+            best = None
+            reach = cum[k0] + 6000
+            for k in range(k0, len(line) - 1):
+                if cum[k] > reach:
+                    break
+                (ax, ay), (bx, by) = line[k], line[k + 1]
+                dx, dy = (bx - ax) * skx, (by - ay) * sky
+                l2 = dx * dx + dy * dy
+                t = max(0.0, min(1.0, ((x - ax) * skx * dx + (y - ay) * sky * dy) / l2)) if l2 else 0.0
+                if k == k0:
+                    t = max(t, t0)
+                d = math.hypot((ax + (bx - ax) * t - x) * skx, (ay + (by - ay) * t - y) * sky)
+                if best is None or d < best[0] - 0.5:
+                    best = (d, k, t)
+                if best[0] < 8 and d > 60:
+                    break   # the first good pass is it
+            if best is None:
+                return 1e9, 0, []
+            ds.append(best[0])
+            k0, t0 = best[1], best[2]
+            (ax, ay), (bx, by) = line[k0], line[k0 + 1]
+            projs.append((k0, t0, (ax + (bx - ax) * t0, ay + (by - ay) * t0)))
+        return sum(min(d, 300) for d in ds) / len(ds), sum(1 for d in ds if d <= 50), projs
+
+    osm_used = [0]
+
     routes_fixed = [0]
     out_patterns = []
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
+        osm = None
+        cands = osm_lines.get(routes[p["r"]][0], [])
+        if cands:
+            pts = [(stops[i][1], stops[i][2]) for i in p["s"]]
+            scored = sorted(((along_fit(c, pts), c) for c in cands), key=lambda x: x[0][0])
+            (mean, near, osm_proj), best_line = scored[0]
+            if mean < 20 and near == len(pts):
+                osm = best_line
+                line = osm
+                osm_used[0] += 1
         bus = str(routes[p["r"]][1]) == "3"
+        way = matched(line) if bus and not osm and line and len(line) > 1 else None
+        if way:
+            line = round_corners(way)
         # where each stop sits on the shape: its projection onto the nearest stretch of the line (not the nearest
         # corner), searched forward from the stop before and not much further than the way there, so a loop's way
         # back is not taken. The stops become corners of the line themselves, so simplifying it cannot move them
@@ -414,7 +617,8 @@ def main():
         for d in seg_len:
             cum.append(cum[-1] + d)
         proj, last_k, last_t, last_at, last_xy = [], 0, 0.0, 0.0, None
-        for i in p["s"]:
+        # on OpenStreetMap's line the stops sit where the fit found them (the same search that accepted the line)
+        for i in ([] if osm else p["s"]):
             x, y = stops[i][1], stops[i][2]
             if len(line) < 2:
                 proj.append((0, 0.0, (x, y)))
@@ -440,8 +644,10 @@ def main():
             d, k, t, xy = next(c for c in cands if c[0] <= best + 15)
             # a bus stop's point on the street axis too, so the line does not step aside to it and back
             head = ((line[k + 1][0] - line[k][0]) * skx, (line[k + 1][1] - line[k][1]) * sky) if len(line) > 1 else None
-            proj.append((k, t, snap_pt(*xy, heading=head) if bus and road_grid else xy))
+            proj.append((k, t, snap_pt(*xy, heading=head) if bus and road_grid and not way and not osm else xy))
             last_k, last_t, last_at, last_xy = k, t, cum[k] + seg_len[k] * t, (x, y)
+        if osm:
+            proj = list(osm_proj)
         pts, gi2 = [], []
         for n, (k, t, xy) in enumerate(proj):
             if n == 0:
@@ -451,15 +657,18 @@ def main():
             piece = [list(xy0)] + [list(line[j]) for j in range(k0 + 1, k + 1)] + [list(xy)]
             # a bus between two stops on the streets; the stops themselves stay fixed points, so a real way into a
             # side street to a stop and back out is kept
-            if bus:
+            if bus and not way and not osm:
                 piece = [list(q) for q in on_street([tuple(q) for q in piece])]
                 piece[0], piece[-1] = list(xy0), list(xy)
-            piece = rdp(piece, 0.00004) if len(piece) > 2 else piece
+            # OpenStreetMap's lines keep their curves (finer); the others as before, a bus line's corners rounded
+            piece = rdp(piece, 0.000012 if osm else 0.00002 if bus else 0.00004) if len(piece) > 2 else piece
+            if bus and not osm:
+                piece = [list(q) for q in round_corners([tuple(q) for q in piece])]
             pts.extend(piece[1:]); gi2.append(len(pts) - 1)
         keep = pts
         # a bus line once more without turns back on itself (the stops' points and the simplifying can leave some);
         # the stops' own points stay where they are
-        if str(routes[p["r"]][1]) == "3":
+        if str(routes[p["r"]][1]) == "3" and not osm:
             stopset, changed = set(gi2), True
             while changed:
                 changed = False
@@ -514,9 +723,13 @@ def main():
                 offs = [0] + [o + early for o in offs[1:]]
                 p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
-                             "g": [[round(x, 5), round(y, 5)] for x, y in keep], "gi": gi2,
+                             "g": [[round(x, 5), round(y, 5)] for x, y in keep], "gi": gi2, **({"m": 1} if osm else {}),
                              "t": sorted(set(p["trips"]))})
+    print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
+    if asked[0]:
+        json.dump(match_cache, open(cache_path, "w"), separators=(",", ":"))
+    print("bus courses matched to the streets:", sum(1 for v in match_cache.values() if v), "of", len(match_cache))
     # foot transfers between stops up to 300 m apart, at 1.25 m/s on a path 1.3 times the straight distance
     foot = []
     grid = {}

@@ -148,7 +148,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const add = (q) => {
         const B = BODY[p.kind] || BODY.bus, [x, y] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
-        out.push({ ...q, pi, x, y, under: underAt(p, q.along - B.parts * B.len / 2) });
+        out.push({ ...q, pi, x, y, under: underAt(p, q.along) });
       };
       // trips of today, and of yesterday still running after midnight
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
@@ -317,7 +317,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function queue(list) {
     const lenOf = (q) => { const B = BODY[P[q.pi].kind] || BODY.bus; return B.parts * B.len; };
     const info = list.map((q) => {
-      const p = P[q.pi], L = lenOf(q), [mx, my, dx, dy] = shapeAt(p, q.along - L / 2);
+      const p = P[q.pi], L = lenOf(q), [mx, my, dx, dy] = shapeAt(p, q.along);
       return { q, L, x: mx * kx, y: my * ky, dx, dy };
     });
     const cell = 60, grid = new Map();
@@ -337,7 +337,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         back.q.along -= by;
         const [nx, ny] = shapeAt(P[back.q.pi], back.q.along);
         back.q.x = nx; back.q.y = ny;
-        const [mx, my] = shapeAt(P[back.q.pi], back.q.along - back.L / 2);
+        const [mx, my] = shapeAt(P[back.q.pi], back.q.along);
         back.x = mx * kx; back.y = my * ky;
       }
     }
@@ -416,13 +416,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const q of live) {
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       for (let k = 0; k < B.parts; k++) {
-        const front = q.along - k * (B.len + gap), back = front - B.len;
+        // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
+        const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
+        const front = q.along + half - k * (B.len + gap), back = front - B.len;
         let [fx, fy] = shapeAt(p, front), [bx, by] = shapeAt(p, back);
         // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
         const under = q.under, { verts, ids } = under ? ghost : solid;
-        // a tram keeps right of its line (both directions share the track's middle in the data); a bus runs in the
-        // middle of its line, which lies on the street's axis (or on its own carriageway on a divided road)
-        if (!under && p.kind !== "bus") {
+        // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
+        // own direction (OpenStreetMap's, p.m) and for a bus it runs in the middle of its line
+        if (!under && p.kind !== "bus" && !p.m) {
           const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = 1.5;
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
           fx += rx; fy += ry; bx += rx; by += ry;
@@ -633,11 +635,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, f = map.project([q.x, q.y]);
       // the badge
       let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
-      // the body: the line from its front back along the track
+      // the body: the line from its front to its back along the track (its place is its middle)
       if (z >= 15) {
-        const [bx, by] = shapeAt(p, q.along - B.parts * B.len), b = map.project([bx, by]);
-        const dx = b.x - f.x, dy = b.y - f.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((point.x - f.x) * dx + (point.y - f.y) * dy) / l2)) : 0;
-        d = Math.min(d, Math.hypot(f.x + dx * t - point.x, f.y + dy * t - point.y));
+        const half = B.parts * B.len / 2, [ax, ay] = shapeAt(p, q.along + half), [bx, by] = shapeAt(p, q.along - half);
+        const a = map.project([ax, ay]), b = map.project([bx, by]);
+        const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / l2)) : 0;
+        d = Math.min(d, Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y));
       }
       if (d < bd) { bd = d; best = q; }
     }
