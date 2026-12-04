@@ -332,14 +332,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     return queue(out, heads);
   }
-  // how often: every 30 s while a vehicle's card is open (you follow it), else every minute (between readings the
-  // vehicles run on by the timetable and their lateness), after ten minutes untouched every three, after half an
-  // hour no more (each reading is one request against the day's limit)
-  let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s, however long
+  // how often: every minute while you look at the map (between readings the vehicles run on by the timetable and
+  // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
+  // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
+  // visitor of the site shares: a tab left open must not use it up
+  let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
   const liveEvery = () => {
-    if (followed) return 30000;
     const idle = performance.now() - lastInput;
-    return idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
+    if (followed && idle < 1800000) return 30000;
+    return idle < 300000 ? 60000 : idle < 900000 ? 180000 : Infinity;
   };
   let liveAt = -1e9, liveBusy = false, liveFailAt = 0, liveFails = 0;
   // vehicles are drawn from real times only; only when readings have been failing for three minutes (the service
@@ -354,18 +355,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
   const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
   async function refreshLive() {
-    // trips in view whose lateness is still unknown are not drawn yet: they are asked for within eight seconds
-    // (a trip asked for twice without an answer has no real time: it waits for the normal pace, so no request every
-    // few seconds for nothing)
-    const fresh = pending.some((q) => (tried.get(q.key) || 0) < 2);
-    const due = performance.now() - liveAt >= (fresh ? 8000 : liveEvery());
+    // trips that came into view and are not known yet are not drawn: they are asked for sooner, 20 s after the last
+    // reading, but only while you move the map (half a minute after the last touch) and each of them once; a trip
+    // asked for without an answer waits for the normal pace
+    const fresh = performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
+    const due = performance.now() - liveAt >= (fresh ? 20000 : liveEvery());
     if (!liveFor || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
-      // it runs. Those not asked longest first, then the nearest, at most 50 stops
-      // the trips not known yet first (nearest first, one stop each, the one after it once that found nothing), then
-      // the known ones by how long ago they were asked; two requests of up to 50 stops
+      // it runs. The trips not known yet first (nearest first, one stop each, the one after it once that found
+      // nothing), then the known ones by how long ago they were asked; one request of at most 50 stops
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
       const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
       const ask = [...pending.slice().sort(near), ...live.slice().sort((a, b) => age(a) - age(b) || near(a, b))];
@@ -373,13 +373,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const q of ask) {
         const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
         const next = (lateness.has(q.key) ? [q.k + 1, q.k + 2] : [q.k + 1 + Math.min(tries, 1)]).filter((i) => i < s.length).map((i) => s[i]);
-        if (stops.size + next.filter((x) => !stops.has(x)).length > 100) continue;
+        if (stops.size + next.filter((x) => !stops.has(x)).length > 50) continue;
         next.forEach((x) => stops.add(x)); asked.push(q);
         if (!lateness.has(q.key)) tried.set(q.key, tries + 1);
       }
-      const list = [...stops], halves = list.length > 50 ? [list.slice(0, 50), list.slice(50)] : [list];
-      const parts = list.length ? await Promise.all(halves.map((h) => liveFor(h))) : [[]];
-      const rows = parts.some((r) => r) ? parts.flatMap((r) => r || []) : null;
+      const list = [...stops];
+      const rows = list.length ? await liveFor(list) : [];
       if (!rows) { failed(); return; }           // no answer: everything runs on as late as it was
       liveFailAt = liveFails = 0;
       const midnight = Date.now() / 1000 - clock().sec;
@@ -992,8 +991,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); map.triggerRepaint(); });
-  // moved to another part of the map: its real times now, not at the next minute (at most every 10 s)
-  map.on("moveend", () => { if (performance.now() - liveAt > 10000) liveAt = -1e9; });
+  // (moved to another part of the map: its vehicles are new in view, asked for 20 s after the last reading, see
+  // refreshLive; no reading of its own for every move, each is a request against the day's limit)
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are

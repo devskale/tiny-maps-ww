@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204090136";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204090136";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204090136";
-const V = "20261204090136"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204145720";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204145720";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204145720";
+const V = "20261204145720"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "922ef09b83e5";
@@ -2100,7 +2100,9 @@ async function maybeVehicles() {
         back.get(r).push(st);
       }
       if (!ids.length) return [];
-      const list = await liveJson(`live?rbl=${ids.join(",")}`, 20000);
+      // (live2: the address of this version; the old one is answered without the Worker, so tabs still open on an
+      // older version do not count against the day's limit)
+      const list = await liveJson(`live2?rbl=${ids.join(",")}`, 20000);
       if (!list) return null;   // no answer (no network, the service busy): not the same as no vehicles
       return list.flatMap(([rbl, line, planned, real, dir, towards, isReal]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards, isReal]));
     },

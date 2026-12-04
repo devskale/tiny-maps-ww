@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
@@ -77,7 +77,8 @@ export default {
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
-    if (url.pathname === "/api/live") return liveTimes(url, ctx);
+    // (on Cloudflare the old address /api/live is answered from the files, without the Worker: see wrangler.jsonc)
+    if (url.pathname === "/api/live" || url.pathname === "/api/live2") return liveTimes(url, ctx);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
@@ -498,14 +499,15 @@ async function cachedJson(name, maxAge, make, ctx) {
   const hit = await caches.default.match(key);
   if (hit) return hit;
   let body;
-  try { body = await make(); } catch { return new Response("upstream", { status: 502 }); }
+  // (why it failed goes to the log and into the answer: a status of the service, a timeout, an answer that is no JSON)
+  try { body = await make(); } catch (e) { const why = String(e?.message || e).slice(0, 80); console.log("upstream failed", name.slice(0, 24), why); return new Response("upstream " + why, { status: 502 }); }
   const res = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
 const getJson = async (u) => {
   const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) });
-  if (!r.ok) throw new Error(String(r.status));
+  if (!r.ok) throw new Error("status " + r.status + " " + (r.headers.get("Retry-After") ? "retry-after " + r.headers.get("Retry-After") : ""));
   return r.json();
 };
 
