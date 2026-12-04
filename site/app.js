@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204081753";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204081753";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204081753";
-const V = "20261204081753"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204082459";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204082459";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204082459";
+const V = "20261204082459"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "7b1b458a1396";
@@ -2312,8 +2312,10 @@ function markStop(pos) {
   }
   stopMark.setLngLat(pos).addTo(map);
 }
+let shownVehicle = null;   // the vehicle whose card is open (riding along takes it over when the vehicle turns)
 function showVehicle(v) {
   closeCard();
+  shownVehicle = v;
   const card = $("card");
   card.dataset.kind = "fahrzeug";
   cardPlace = { pos: v.pos, name: v.line };
@@ -2379,7 +2381,12 @@ function showVehicle(v) {
   vehicles?.follow(v.key);
   // the network's own line of this U-Bahn steps aside while its train is shown: one line, the train's, not two side by side
   if (map.getLayer("ubahn")) map.setFilter("ubahn", v.kind === "metro" ? ["!=", ["get", "ref"], v.line] : null);
-  depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
+  depTimer = setInterval(() => {
+    const st = vehicles?.state(v.key);
+    if (st && $("card").dataset.kind === "fahrzeug") draw(st);
+    // turned at its terminus: the card goes on with the trip it became (unless following or riding takes care of it)
+    else if (!st && $("card").dataset.kind === "fahrzeug" && !following && !riding) { const next = vehicles?.turnedInto?.(v.key); if (next != null) vehicles.open(next); }
+  }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
   // its stations as white dots along the line, ringed in the line's colour
@@ -2404,6 +2411,7 @@ function showVehicle(v) {
 // there (its real time may still be asked for: tried for ten seconds), and the map follows it from then on
 function goToVehicle(line, towards, pos) {
   const hit = vehicles?.nextAt(line, towards, pos);
+  if (new URLSearchParams(location.search).has("test")) window.__lastGo = { line, towards, pos, hit };
   if (!hit) { flash(tr("Gerade keine Abfahrten.")); return; }
   // drawn from now on (by the timetable until its real time comes), the map with it from the first moment
   vehicles.want(hit.key);
@@ -2420,6 +2428,9 @@ function followVehicle(key) {
   following = { key, raf: 0, lost: 0, pad: map.getPadding() };
   const step = () => {
     if (!following) return;
+    // (turned at its terminus and gone on as its line's next trip: on with that one, its card too)
+    const next = vehicles?.turnedInto?.(following.key);
+    if (next != null && vehicles.where(next)) { const f = following; following = null; vehicles.open(next); following = f; f.key = next; }
     const at = vehicles?.where(following.key);
     if (at) {
       following.lost = 0;
@@ -2503,6 +2514,13 @@ function startRide(v) {
   $("cardEgo").onclick = () => setEgo(!riding?.ego);
   const step = () => {
     if (!riding) return;
+    const turned = vehicles.turnedInto?.(riding.key);
+    if (turned != null && vehicles.ride(turned)) {
+      const was = riding; riding = null; vehicles.open(turned); riding = was;
+      riding.key = turned; riding.k = null; riding.v = shownVehicle || riding.v;
+      $("cardRide").textContent = tr("Aussteigen"); $("cardEgo").hidden = false; $("cardEgo").textContent = tr(riding.ego ? "Von oben" : "Fahrersicht");
+      if (!riding.sign.isConnected) $("app").append(riding.sign);
+    }
     const at = vehicles.ride(riding.key);
     // the stop it left last, looked at twice a second: a new one, the next stop is announced
     if (performance.now() - riding.kAt > 500) {

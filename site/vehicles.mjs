@@ -247,11 +247,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             // no real time for it (yet): not drawn, but asked for at the next reading (if it is in view); one asked
             // for from a station's departures is drawn by the timetable meanwhile (its card says so)
             const el0 = t - p.starts[j];
-            if (wanted.has(key) && el0 >= 0 && el0 <= p.span) {
-              let kw = 0; while (kw < p.o.length - 2 && p.o[kw + 1] <= el0) kw++;
-              const [px, py] = shapeAt(p, alongAt(p, el0));
+            // (one about to leave, within two minutes: standing at its first stop, where it waits)
+            if (wanted.has(key) && el0 >= -LAYOVER && el0 <= p.span) {
+              const e = Math.max(0, el0);
+              let kw = 0; while (kw < p.o.length - 2 && p.o[kw + 1] <= e) kw++;
+              const [px, py] = shapeAt(p, alongAt(p, e));
               pending.push({ key, pi, k: kw, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j });
-              add({ j, k: kw, along: alongAt(p, el0), day: d, key, live: false, rt: false, t0: p.starts[j] - (t - sec), late: 0 });
+              add({ j, k: kw, along: alongAt(p, e), day: d, key, live: false, rt: false, t0: p.starts[j] - (t - sec), late: 0 });
               continue;
             }
             if (el0 < -LAYOVER || el0 > p.span) continue;
@@ -295,8 +297,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             continue;
           }
           // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above)
-          if (run - late < 0) continue;
-          const el = run - late;
+          if (run - late < 0 && !(wanted.has(key) && run - late >= -LAYOVER)) continue;
+          const el = Math.max(0, run - late);
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
           // (one held at a stop, its lateness growing with the time, slows down as that comes in; it is not put
@@ -964,9 +966,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (at < sec - 20 || at > sec + 3600) continue;
         // (one already on its way comes first: one still to leave its first stop is not on the map yet)
         const run = sec - p.starts[j] - late, onWay = run >= 0;
-        if (!best || (onWay && !best.onWay) || (onWay === best.onWay && at < best.at)) {
+        const until = at - sec;   // (in seconds from now: the two service days compare)
+        if (!best || (onWay && !best.onWay) || (onWay === best.onWay && until < best.until)) {
           const along = run <= 0 ? 0 : alongAt(p, run), [x, y] = shapeAt(p, along);
-          best = { at, x, y, key: tripKey(pi, j, day), pi, onWay, leaves: p.starts[j] + late - sec };
+          best = { until, x, y, key: tripKey(pi, j, day), pi, onWay, leaves: p.starts[j] + late - sec };
         }
       }
     }
@@ -1058,6 +1061,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
     hasLine: (line) => P.some((p) => sameLine(p, line)),
+    // the trip a vehicle went on as after turning at its terminus (its key), once it has left as that
+    turnedInto(key) { const t = turnOf.get(key); return t?.gone ? t.key : null; },
     // where a vehicle is drawn now (its middle); not drawn (out of view, or its real time still asked for): where
     // the timetable has it, as late as it is known to run
     where(key) {
