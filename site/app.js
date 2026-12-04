@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204181431";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204181431";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204181431";
-const V = "20261204181431"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204190305";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204190305";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204190305";
+const V = "20261204190305"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "db884c9b760f";
+const DV = "c2def5430768";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1631,12 +1631,13 @@ function openShare(s, btn) {
   // the QR code only on a computer: from the desk to the phone (drawn here, see qr.mjs)
   const code = !coarsePointer.matches && innerWidth > 640;
   $("shareQr").hidden = true;
-  if (code) import(`./qr.mjs?v=${V}`).then(({ qr, qrPath }) => {
+  if (code) import(`./qr.mjs?v=${V}`).then(({ qr, qrArt }) => {
     if (shareFor?.url !== s.url) return;
     const m = qr(s.url); if (!m) return;
     const svg = $("shareQrCode");
     svg.setAttribute("viewBox", `-2 -2 ${m.length + 4} ${m.length + 4}`);
-    svg.querySelector("path").setAttribute("d", qrPath(m));
+    // (built from the encoder's own modules: no text from the link goes into the markup)
+    svg.innerHTML = qrArt(m); svg.setAttribute("shape-rendering", "geometricPrecision");
     $("shareQr").hidden = false;
     placeShare();
   }).catch(() => {});

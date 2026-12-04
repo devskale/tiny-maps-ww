@@ -147,3 +147,17 @@ export function qrPath(rows) {
   });
   return d;
 }
+
+// The code in the map's colours: the three corner marks as rounded squares in the route pink around ink centres, every
+// other module a round dot in ink, on white (dark on light, as scanners need). Same modules as qrPath, other shapes
+export function qrArt(rows, { ink = "#0A121E", mark = "#FF3F9B" } = {}) {
+  const n = rows.length, inMark = (x, y) => (x < 7 || x >= n - 7) && y < 7 || x < 7 && y >= n - 7;
+  let dots = "";
+  rows.forEach((row, y) => row.forEach((on, x) => {
+    if (!on || inMark(x, y)) return;
+    dots += `M${x + 0.08} ${y + 0.5}a.42 .42 0 1 0 .84 0a.42 .42 0 1 0-.84 0`;
+  }));
+  const corner = (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" rx="1.6" fill="none" stroke="${mark}" stroke-width="1"/>`
+    + `<rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".9" fill="${ink}"/>`;
+  return `<path d="${dots}" fill="${ink}"/>` + corner(0, 0) + corner(n - 7, 0) + corner(0, n - 7);
+}
