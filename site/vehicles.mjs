@@ -734,6 +734,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     signFrame++;
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
+      if (TEST) stats.models++;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
       const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
@@ -810,8 +811,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
     }
   }
+  // (?test: the time spent here, the corners and the draw calls, for the browser tests: window.__vehStats; with
+  // &vehsync the GPU is waited for before and after, so the time includes its drawing)
+  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0 };
+  if (TEST) window.__vehStats = stats;
+  const SYNC = TEST && new URLSearchParams(location.search).has("vehsync"), px1 = new Uint8Array(4);
   function drawModels(matrix, which) {
-    if (!built) { buildModels(matrix); built = true; }
+    if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
+    const t0 = TEST ? performance.now() : 0;
+    if (!built) { buildModels(matrix); built = true; if (TEST) stats.frames++; }
     gl.useProgram(progBox.p);
     gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
     if (signCanvas) {
@@ -831,6 +839,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       attrib(progBox, "a_body", 3, 16, 9); attrib(progBox, "a_stripe", 3, 16, 12); attrib(progBox, "a_shade", 1, 16, 15);
       gl.uniform1f(progBox.u.u_ghost, ghostly ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, M.m, gl.UNSIGNED_INT, 0);
+      if (TEST) { stats.verts += M.n / 16; stats.calls++; }
     };
     if (which === "ghost") {
       // in a tunnel: faint, through everything
@@ -850,6 +859,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
       pass(solid, false);
     }
+    if (SYNC) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
+    if (TEST) { const dt = performance.now() - t0; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
   }
   function upload(v, ix) {
     // the map may leave face culling and the stencil test on from its own layers: neither applies here
