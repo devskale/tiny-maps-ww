@@ -195,6 +195,7 @@ def sample(w, hs, st, s0, n, back):
     return out
 
 
+roofs = set()
 for r in els:
     if r["type"] != "relation" or (r.get("tags") or {}).get("route") != "subway":
         continue
@@ -221,6 +222,10 @@ for r in els:
             pts = sample(w, hs, st, start[k], start[k + 1] - start[k], back)
             if max(p[2] for p in pts) > 0.03:
                 dense[w["id"]] = pts
+                # (under a roof: a station's hall on the viaduct, the Reichsbrücke; the trains' courses count these
+                # as underground, see covered())
+                if (w.get("tags") or {}).get("covered") == "yes" and (r.get("tags") or {}).get("ref") != "U6":
+                    roofs.update((round(q[0] * KX / 4), round(q[1] * KY / 4)) for q in pts)
         i = j
 up = dense
 
@@ -452,11 +457,13 @@ for b in parts:
     cells.setdefault((math.floor(b[2][0] / 1e6 / 0.01), math.floor(b[2][1] / 1e6 / 0.01)), []).append(b)
 # (with the list of the cells that have blocks: the page asks for no other)
 def covered(q):
-    """The stretches of a middle under a roof (the U1 in the Reichsbrücke), as [first, last] of its points: a train is
-    up on the deck there even where its course counts as in a tunnel."""
+    """The stretches of a middle under a roof (the U1 in the Reichsbrücke, the halls of the stations on the U2's
+    viaduct), as [first, last] of its points: a train is up on the deck there even where its course counts as
+    underground."""
     out = []
     for i, m in enumerate(q):
-        if m[3] % 10 == BOX:
+        kx, ky = round(m[0] * KX / 4), round(m[1] * KY / 4)
+        if m[3] % 10 == BOX or (m[2] > 0.05 and any((kx + dx, ky + dy) in roofs for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2))):
             if out and out[-1][1] == i - 1:
                 out[-1][1] = i
             else:
