@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204041022";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204041022";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204041022";
-const V = "20261204041022"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204042053";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204042053";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204042053";
+const V = "20261204042053"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -1464,7 +1464,7 @@ const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
-function plainCardHead() { $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; }
+function plainCardHead() { $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; }
 async function openCard(f) {
   plainCardHead();
   const cat = CATS[f.properties.c], card = $("card");
@@ -1527,6 +1527,7 @@ const cardDesk = matchMedia("(min-width: 641px) and (pointer: fine)");
 function placeCard() {
   const card = $("card");
   card.classList.remove("peek");
+  $("tip").hidden = true;   // a place's name under the pointer would show through the card
   card.classList.remove("placed"); card.style.left = card.style.top = "";
   if (!cardDesk.matches || card.hidden) return;
   let at = null;
@@ -1705,10 +1706,14 @@ async function showBikes(place) {
   let best = null, bd = 80;
   for (const s of list) { const d = dist(place.pos[0], place.pos[1], s[0], s[1]); if (d < bd) { bd = d; best = s; } }
   if (!best || best[3] == null) return;
+  // three tiles, a large number each with its label under it: free bikes, how many of them e-bikes, free docks
   const st = $("cardStatus");
   st.hidden = false; st.dataset.open = String(best[3] > 0);
-  st.textContent = [tr("Freie Räder: {n}", { n: best[3] }), best[5] > 0 ? tr("davon E-Bikes: {n}", { n: best[5] }) : null,
-    best[4] != null ? tr("Freie Plätze: {n}", { n: best[4] }) : null].filter(Boolean).join(" · ");
+  const label = (key) => tr(key, { n: "\u0000" }).split("\u0000").map((x) => x.replace(/^[\s:：·]+|[\s:：·]+$/g, "")).filter(Boolean).join(" ");
+  const tile = (n, key) => { const t = document.createElement("span"); t.className = "bike-stat" + (n > 0 ? " has" : "");
+    t.append(Object.assign(document.createElement("b"), { textContent: n }), Object.assign(document.createElement("span"), { textContent: label(key) })); return t; };
+  st.className = "card-status bike-stats";
+  st.replaceChildren(tile(best[3], "Freie Räder: {n}"), ...(best[5] != null ? [tile(best[5], "davon E-Bikes: {n}")] : []), ...(best[4] != null ? [tile(best[4], "Freie Plätze: {n}")] : []));
 }
 // a car route through Wien: the roadworks along it, as cones on the map and a count in the planner
 let worksMarks = [], worksSeq = 0;

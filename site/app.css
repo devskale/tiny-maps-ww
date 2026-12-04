@@ -602,6 +602,12 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .stop-time .stop-plan { margin-right: 6px; color: var(--dim); font-weight: 500; text-decoration-thickness: 1.5px; }
 .stops .stop .stop-time.is-late { color: #FF9A9A; }
 .stops .stop .stop-time.is-early { color: #7CE6A2; }
+/* a bike station: free bikes, e-bikes among them and free docks as three tiles */
+.card-status.bike-stats { display: flex; gap: 6px; text-transform: none; letter-spacing: 0; }
+.bike-stat { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: rgb(255 255 255 / .06); }
+.bike-stat b { font: 700 26px/1 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.bike-stat.has b { color: #7CE6A2; }
+.bike-stat span { font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 .dep-min.is-live { color: #7CE6A2; }
 .dep-late { color: #FF9A9A; }
 .chip { padding: 4px 8px; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 14px/1 var(--font-ui); }
