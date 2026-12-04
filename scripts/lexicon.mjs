@@ -76,6 +76,13 @@ for (const slug of fs.readdirSync(path.join(ROOT, "data"))) {
   for (const e of JSON.parse(fs.readFileSync(p, "utf8")).elements) e.tags?.name && texts.push(e.tags.name);
 }
 
+// every German text of the interface (the keys of the translations are the German originals) and the spoken lines of
+// the explainer videos (scripts/lexicon-extra.txt, one text per line): the voice says words beyond place names too
+const src = path.join(ROOT, "scripts", "i18n", "source.json");
+if (fs.existsSync(src)) { const j = JSON.parse(fs.readFileSync(src, "utf8")); texts.push(...Object.keys(j.ui || {}), ...Object.keys(j.cats || {})); }
+const extra = path.join(ROOT, "scripts", "lexicon-extra.txt");
+if (fs.existsSync(extra)) texts.push(...fs.readFileSync(extra, "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#")));
+
 // 2. the words, cut exactly as the page cuts them (normalise, chunks, whitespace)
 const words = new Set();
 for (const t of texts) {
@@ -85,10 +92,12 @@ console.log(texts.length, "texts,", words.size, "words");
 
 // 3. eSpeak in batches: "word.\n" per entry gives one output line per word (with --fix-only: the words already on
 // disk, only step 3b run again)
-const FIX_ONLY = process.argv.includes("--fix-only");
-const list = FIX_ONLY ? [] : [...words];
+// (--add: the words on disk are kept, only the words not there yet go through eSpeak)
+const FIX_ONLY = process.argv.includes("--fix-only"), ADD = process.argv.includes("--add");
 const lex = new Map();
-if (FIX_ONLY) for (const f of fs.readdirSync(path.join(ROOT, "site", "tts", "lex"))) for (const [w, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, "site", "tts", "lex", f), "utf8")))) lex.set(w, v);
+if (FIX_ONLY || ADD) for (const f of fs.readdirSync(path.join(ROOT, "site", "tts", "lex"))) for (const [w, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, "site", "tts", "lex", f), "utf8")))) lex.set(w, v);
+const list = FIX_ONLY ? [] : ADD ? [...words].filter((w) => !lex.has(w)) : [...words];
+if (ADD) console.log(list.length, "new words");
 const BATCH = 500;
 for (let i = 0; i < list.length; i += BATCH) {
   const part = list.slice(i, i + BATCH);
