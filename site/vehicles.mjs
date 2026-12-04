@@ -407,9 +407,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let [fx, fy] = shapeAt(p, front), [bx, by] = shapeAt(p, back);
         // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
         const under = q.under, { verts, ids } = under ? ghost : solid;
-        // on the street each keeps right: the two directions share one line in the data
-        if (!under) {
-          const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = p.kind === "bus" ? 1.4 : 1.5;
+        // a tram keeps right of its line (both directions share the track's middle in the data); a bus runs in the
+        // middle of its line, which lies on the street's axis (or on its own carriageway on a divided road)
+        if (!under && p.kind !== "bus") {
+          const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = 1.5;
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
           fx += rx; fy += ry; bx += rx; by += ry;
         }
