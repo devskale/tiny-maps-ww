@@ -1,8 +1,10 @@
 **Run it on your own computer**
 
 Install tiny maps from the file for your system below. A small window starts the maps and opens them in your browser:
-Austria on `http://localhost:8787` (Vienna: `/wien`), the world on `http://localhost:8788`. In the window you choose how
-often the Öffis update; closing it stops the maps.
+Austria on `http://localhost:8787` (Vienna: `/wien`), the world on `http://localhost:8788`. When another program already
+uses one of these, the window says which one and shows the addresses it uses instead. Under "Transit updates" you choose
+how often the live times in Vienna are read: Live, Normal or Saver. Closing the window stops the maps. The window speaks
+your system's language, in any of the map's 51.
 
 - Windows: `tiny-maps-windows-x64-setup.exe`. It installs for you alone, without admin rights, with a Start menu entry
   (uninstall in Settings, Apps).
@@ -12,8 +14,9 @@ often the Öffis update; closing it stops the maps.
   same with `linux-arm64`.
 
 The installers are not signed with a paid certificate, so Windows and macOS ask once at the first start. Windows: "Windows
-protected your PC", More info, Run anyway. macOS: the message that Apple could not check tiny maps, Done, then System
-Settings, Privacy & Security, Open Anyway, and open tiny maps again.
+protected your PC", More info, Run anyway. macOS: a message says that Apple could not check tiny maps; close it with OK
+(macOS 14) or Done (macOS 15), then open System Settings, Privacy & Security, click Open Anyway next to tiny maps, confirm
+with your password and open tiny maps again.
 
 Without installing: the zip for your system (`tiny-maps-windows-x64.zip`, `tiny-maps-macos-arm64.zip`,
 `tiny-maps-macos-x64.zip`, `tiny-maps-linux-x64.zip`, `tiny-maps-linux-arm64.zip`) holds a single file that runs the

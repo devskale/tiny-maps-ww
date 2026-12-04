@@ -18,7 +18,9 @@ jobs:
         with:
           node-version: 22
       - name: JavaScript parses
-        run: for f in worker.js local/serve.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs; do node --check "$f"; done
+        run: for f in worker.js local/serve.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs desktop/*.mjs desktop/ui/*.js desktop/ui/i18n/*.js; do node --check "$f"; done
+      - name: The launcher has every word in all 51 languages
+        run: node desktop/check-ui.mjs --words
       - name: Python compiles
         run: python3 -m py_compile scripts/*.py
       - name: Data files are valid JSON

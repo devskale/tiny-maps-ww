@@ -1,66 +1,27 @@
 // tiny maps launcher: draws what the app reports (src-tauri/src/main.rs, View) and passes on what the person chooses.
-// German when the system speaks German, English otherwise.
-const T = {
-  de: {
-    picture: "Die Karte von Wien mit 3D-Häusern, Orten und dem Spielerpfeil",
-    starting: "Startet", running: "Läuft", failed: "Nicht gestartet",
-    leadStartBrowser: "Die Karte öffnet sich gleich im Browser.",
-    leadStart: "Gleich kannst du eine Karte öffnen.",
-    leadRunBrowser: "Die Karte ist in deinem Browser offen.",
-    leadRun: "Öffne eine Karte, sie erscheint in deinem Browser.",
-    otherPort: (first, port) => `Port ${first} war schon belegt, darum diesmal ${port}.`,
-    nav: "Karte öffnen",
-    austria: "Österreich", vienna: "Wien", world: "Welt",
-    open: (name) => `${name} im Browser öffnen`,
-    paceHead: "Öffis aktualisieren",
-    live: "Live", normal: "Normal", saver: "Sparsam",
-    note: {
-      live: "Live-Zeiten in Wien alle 30 s, neue Fahrzeuge nach 10 s",
-      normal: "Live-Zeiten in Wien jede Minute, neue Fahrzeuge nach 20 s",
-      saver: "Live-Zeiten in Wien alle 2 Minuten, neue Fahrzeuge nach 25 s",
-    },
-    openAtStart: "Karte beim Start öffnen",
-    footNote: "Fenster schließen beendet tiny maps auch.",
-    quit: "Beenden", quitLabel: "tiny maps beenden",
-    failHead: "tiny maps konnte nicht starten",
-    failPort: (a, b) => `Für die Karte war kein freier Port zu finden: ${a} bis ${b} sind belegt oder gesperrt.`,
-    failStart: "Der Teil von tiny maps, der die Karte ausliefert, ist nicht angelaufen.",
-    failDo: "Schließ Programme, die du gerade nicht brauchst, und starte noch einmal.",
-    system: (text) => `Meldung des Systems: ${text}`,
-    retry: "Nochmal starten",
-  },
-  en: {
-    picture: "The map of Vienna with 3D buildings, places and the player arrow",
-    starting: "Starting", running: "Running", failed: "Not started",
-    leadStartBrowser: "The map opens in your browser in a moment.",
-    leadStart: "You can open a map in a moment.",
-    leadRunBrowser: "The map is open in your browser.",
-    leadRun: "Open a map, it appears in your browser.",
-    otherPort: (first, port) => `Port ${first} was already taken, so this time it is ${port}.`,
-    nav: "Open a map",
-    austria: "Austria", vienna: "Vienna", world: "World",
-    open: (name) => `Open ${name} in the browser`,
-    paceHead: "Transit updates",
-    live: "Live", normal: "Normal", saver: "Saver",
-    note: {
-      live: "Live times in Vienna every 30 s, new vehicles after 10 s",
-      normal: "Live times in Vienna every minute, new vehicles after 20 s",
-      saver: "Live times in Vienna every 2 minutes, new vehicles after 25 s",
-    },
-    openAtStart: "Open the map at start",
-    footNote: "Closing this window also stops tiny maps.",
-    quit: "Quit", quitLabel: "Quit tiny maps",
-    failHead: "tiny maps could not start",
-    failPort: (a, b) => `No free port was found for the map: ${a} to ${b} are taken or blocked.`,
-    failStart: "The part of tiny maps that serves the map did not start.",
-    failDo: "Close programs you do not need right now and start again.",
-    system: (text) => `System message: ${text}`,
-    retry: "Start again",
-  },
-};
-const FIRST = 8787, LAST = 8806;
+// It speaks the system's language when the map does (the 51 of site/i18n.js), English otherwise: the words are in
+// i18n/<language>.js, one file each, loaded as scripts (the window's content security policy allows nothing else).
+const STRINGS = {};
+function tinyMapsStrings(lang, words) { STRINGS[lang] = words; }
+const RTL = new Set(["ar", "fa", "he", "ur"]);
+// scripts without capitals, or joined letters, or no spaces: no wide letter spacing and no capitals for them
+const PLAIN = new Set(["ar", "fa", "he", "ur", "hi", "bn", "ta", "si", "th", "ja", "ko", "zh-CN", "zh-TW"]);
+
+const loading = {};
+function load(lang) {
+  return (loading[lang] ||= new Promise((done) => {
+    const s = document.createElement("script");
+    s.src = `i18n/${lang}.js`;
+    s.onload = s.onerror = () => done();
+    document.head.append(s);
+  }));
+}
+
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
+// a script error in this window reaches the app (the smoke test prints it)
+addEventListener("error", (e) => invoke("ui_error", { text: `${e.message} (${e.filename}:${e.lineno})` }).catch(() => {}));
+addEventListener("unhandledrejection", (e) => invoke("ui_error", { text: String(e.reason) }).catch(() => {}));
 const $ = (s) => document.querySelector(s);
 const win = $(".win");
 let view = null;
@@ -70,22 +31,29 @@ function address(port, map) {
   if (map === "world") return `http://localhost:${port + 1}`;
   return `http://localhost:${port}`;
 }
+const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, k) => (k in vars ? String(vars[k]) : all));
+const show = (el, text) => { el.hidden = !text; el.textContent = text || ""; };
 
 function render(v) {
   if (view && v.seq < view.seq) return;
   view = v;
-  const t = T[v.lang] || T.en;
-  document.documentElement.lang = v.lang;
+  const t = { ...STRINGS.en, ...STRINGS[v.lang] };
+  const root = document.documentElement;
+  root.lang = v.lang;
+  root.dir = RTL.has(v.lang) ? "rtl" : "ltr";
+  root.dataset.type = PLAIN.has(v.lang) ? "plain" : "";
   win.dataset.phase = v.phase;
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = t[el.dataset.t];
   $(".poster-pic").setAttribute("aria-label", t.picture);
-  $(".bar-text").textContent = t[v.phase];
+  $(".bar-text").textContent = v.phase === "failed" && v.afterRun ? t.stopped : t[v.phase];
 
   const running = v.phase === "running";
-  $(".lead-main").textContent = running ? (v.browser ? t.leadRunBrowser : t.leadRun) : (v.browser ? t.leadStartBrowser : t.leadStart);
-  const note = $(".lead-note");
-  note.hidden = !(running && v.port !== FIRST);
-  note.textContent = note.hidden ? "" : t.otherPort(FIRST, v.port);
+  // (the newest news first: the map started again by itself, then where it is open)
+  $(".lead-main").textContent = running ? (v.recovering ? t.noteRestarted : v.browser ? t.leadRunBrowser : t.leadRun)
+    : v.recovering ? t.leadRestart : v.slow ? t.leadSlow : v.browser ? t.leadStartBrowser : t.leadStart;
+  const moved = running && v.moved;
+  show($(".lead-note"), moved ? fill(t[{ taken: "noteTaken", blocked: "noteBlocked", own: "noteOwn" }[moved.why]],
+    { port: moved.port, next: v.port, nextWorld: v.port + 1 }) : "");
 
   $(".dests").setAttribute("aria-label", t.nav);
   for (const a of document.querySelectorAll(".dest")) {
@@ -93,7 +61,7 @@ function render(v) {
     a.href = url;
     a.querySelector(".dest-name").textContent = t[map];
     a.querySelector(".dest-addr").textContent = url;
-    a.setAttribute("aria-label", t.open(t[map]));
+    a.setAttribute("aria-label", fill(t.open, { name: t[map] }));
     if (running) a.removeAttribute("aria-disabled"); else a.setAttribute("aria-disabled", "true");
   }
 
@@ -104,20 +72,69 @@ function render(v) {
     b.setAttribute("aria-checked", String(on));
     b.tabIndex = on ? 0 : -1;
   }
-  $(".pace-note").textContent = t.note[v.pace];
+  // (a number keeps its unit on the same line: 30 s, 10 с)
+  $(".pace-note").textContent = t[{ live: "noteLive", normal: "noteNormal", saver: "noteSaver" }[v.pace]]
+    .replace(/(\d) (?=\p{L}{1,4}(?!\p{L}))/gu, "$1\u00a0");
   $(".switch").checked = v.openAtStart;
+  // (the settings could not be saved: said in the footer, where the closing note was)
+  $(".foot-note").textContent = v.unsaved ? t.unsaved : t.footNote;
 
   const failed = v.phase === "failed";
   $(".maps").hidden = failed;
   $(".settings").hidden = failed;
   $(".fail").hidden = !failed;
   if (failed) {
-    $(".fail-what").textContent = v.failure === "port" ? t.failPort(FIRST, LAST) : t.failStart;
-    $(".fail-sys").textContent = v.system ? t.system(v.system) : "";
-    $(".fail-sys").hidden = !v.system;
+    $(".fail-head").textContent = v.afterRun ? t.failStoppedHead : t.failHead;
+    $(".fail-what").textContent = t[{ port: "failPort", start: "failStart", slow: "failSlow", stopped: "failStopped", moved: "failMoved" }[v.failure] || "failStart"];
+    $(".fail-do").textContent = v.failure === "moved" ? t.failDoMoved : v.afterRun ? t.failDoStopped : t.failDo;
+    show($(".fail-sys"), v.system ? fill(t.system, { text: v.system }) : "");
+    $(".retry").textContent = v.failure === "moved" ? t.quitLabel : t.retry;
   }
   $(".quit").setAttribute("aria-label", t.quitLabel);
-  invoke("drawn", { phase: v.phase }).catch(() => {});
+  fitAll();
+  const filled = Boolean(STRINGS[v.lang]) && [".bar-text", failed ? ".fail-what" : ".lead-main", ".quit"].every((s) => $(s).textContent.trim());
+  invoke("drawn", { phase: v.phase, lang: v.lang, filled }).catch(() => {});
+}
+
+// Every language in the 400 px window, without breaking a word: a label that must stay on one line loses its letter
+// spacing first, then gets smaller (down to 72 %); a text that wraps gets smaller only when a single word is wider than
+// its box. When it all is still taller than the window, the gaps get smaller, then the picture lower, and at last the
+// part between the picture and the footer is drawn smaller as a whole.
+const ONE_LINE = ".bar-text, .dest-name, .dest-addr, .pace-track button, .group-head, .quit, .retry";
+const WRAPS = ".lead-main, .lead-note, .pace-note, .switch-row span, .fail h2, .fail p, .foot p";
+const wider = (el) => el.scrollWidth > el.clientWidth + 0.5;
+function shrink(el) {
+  el.style.letterSpacing = el.style.fontSize = "";
+  if (!el.offsetParent || !wider(el)) return;
+  const cs = getComputedStyle(el);
+  if (parseFloat(cs.letterSpacing) > 0) el.style.letterSpacing = "0px";
+  let size = parseFloat(cs.fontSize);
+  const min = size * 0.72;
+  while (wider(el) && size > min) { size -= 0.5; el.style.fontSize = `${size}px`; }
+}
+function fitAll() {
+  win.classList.remove("tight", "tighter");
+  const parts = [...document.querySelectorAll(".win > section")];
+  for (const s of parts) s.style.zoom = "";
+  for (const el of document.querySelectorAll(`${ONE_LINE}, ${WRAPS}`)) shrink(el);
+  const foot = $(".foot");
+  const tall = () => {
+    const end = Math.max(...[...document.querySelectorAll(".win > section:not([hidden])")].map((s) => s.getBoundingClientRect().bottom));
+    const f = foot.getBoundingClientRect();
+    return end > f.top + 0.5 || f.bottom > win.getBoundingClientRect().bottom + 0.5;
+  };
+  for (const step of ["tight", "tighter"]) {
+    if (!tall()) break;
+    win.classList.add(step);
+    for (const el of document.querySelectorAll(`${ONE_LINE}, ${WRAPS}`)) shrink(el);
+  }
+  if (tall()) {
+    const shown = parts.filter((s) => !s.hidden);
+    const room = win.clientHeight - $(".poster").offsetHeight - foot.offsetHeight;
+    const need = shown.reduce((sum, s) => sum + s.offsetHeight, 0);
+    const z = Math.max(0.7, Math.floor((room / need) * 100) / 100);
+    for (const s of shown) s.style.zoom = String(z);
+  }
 }
 
 // each map opens in the default browser, never in this window
@@ -128,7 +145,7 @@ for (const a of document.querySelectorAll(".dest")) {
   });
 }
 
-// the pace: a radio group, arrow keys move the choice
+// the pace: a radio group, arrow keys move the choice (left and right swap in right-to-left languages)
 const paces = [...document.querySelectorAll(".pace-track button")];
 function choose(pace) {
   if (!view || view.pace === pace) return;
@@ -138,7 +155,8 @@ function choose(pace) {
 for (const b of paces) {
   b.addEventListener("click", () => choose(b.dataset.pace));
   b.addEventListener("keydown", (e) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const flip = document.documentElement.dir === "rtl" ? -1 : 1;
+    const step = { ArrowRight: flip, ArrowDown: 1, ArrowLeft: -flip, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
     const next = paces[(paces.indexOf(b) + step + paces.length) % paces.length];
@@ -148,7 +166,7 @@ for (const b of paces) {
 }
 
 $(".switch").addEventListener("change", (e) => invoke("set_open_at_start", { on: e.target.checked }));
-$(".retry").addEventListener("click", () => invoke("retry"));
+$(".retry").addEventListener("click", () => invoke(view?.failure === "moved" ? "quit" : "retry"));
 $(".quit").addEventListener("click", () => invoke("quit"));
 
 // a launcher, not a web page: no context menu, no reload, no zoom
@@ -169,5 +187,12 @@ function fit() {
 fit();
 addEventListener("resize", fit);
 
-// listen first, then ask: a change in between still arrives, and an older answer is ignored (seq)
-listen("view", (e) => render(e.payload)).then(() => invoke("view")).then(render);
+// listen first, then ask: a change in between still arrives, and an older answer is ignored (seq); the words of the
+// language come first, and the fitting waits for the fonts
+let ready = null;
+const draw = (v) => {
+  ready ||= Promise.all([load("en"), load(v.lang)]);
+  ready.then(() => render(v));
+};
+listen("view", (e) => draw(e.payload)).then(() => invoke("view")).then(draw);
+document.fonts.ready.then(() => { if (view) fitAll(); });

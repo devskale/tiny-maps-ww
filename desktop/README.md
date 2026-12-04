@@ -1,24 +1,39 @@
 # tiny maps launcher
 
 A small window (Tauri 2) that runs the maps on your own computer, opens them in the default browser and sets how
-often the Öffis update. Designed in Bogen (file "tiny vienna", page "Desktop launcher"); the window is plain HTML, CSS
-and JS in `ui/`, the rest is `src-tauri/src/` (about 600 lines of Rust).
+often the Öffis update. Designed in the project's Bogen file; the window is plain HTML, CSS and JS in `ui/`, the rest
+is in `src-tauri/src/` (`main.rs`: the window's state, the watchdog and the smoke test; `server.rs`: the map server).
 
-- **The server** is the one in the portable zips: `local/serve.mjs` compiled with Deno, unchanged, bundled as the
-  sidecar `src-tauri/binaries/tiny-maps-server-<target triple>` (Tauri's `externalBin`; not in git, CI compiles it).
-  The launcher starts it with `PORT`, `NO_BROWSER=1`, `LIVE_EVERY` and `LIVE_FRESH`.
-- **Ports**: 8787 and 8788 when both are free, else the next free pair up to 8805/8806; none free shows the error
-  state with the system's own message.
-- **Öffis**: Live 30/10 s, Normal 60/20 s, Sparsam 120/25 s (`LIVE_EVERY`/`LIVE_FRESH`). A new choice starts the
-  server again on the same ports; open map tabs pick up the new pace with their next reading.
+- **The server** is the one in the portable zips: `local/serve.mjs` compiled with Deno, bundled as the sidecar
+  `src-tauri/binaries/tiny-maps-server-<target triple>` (Tauri's `externalBin`; not in git, CI compiles it). The
+  launcher starts it with `PORT`, `NO_BROWSER=1`, `LIVE_EVERY`, `LIVE_FRESH` and `TINY_MAPS_LAUNCHER=1`. It listens on
+  127.0.0.1 only, so no firewall asks about it.
+- **The pipe**: with `TINY_MAPS_LAUNCHER=1` the server's stdin is a pipe that only the launcher holds. A line
+  `pace 60 20` sets the pace of the running server; when the pipe closes, the launcher is gone (quit, crash, killed,
+  on every system) and the server ends by itself. On Windows a job object ends it as well.
+- **Ports**: 8787 and 8788 when both are free (also on `[::1]`, where browsers look for `localhost` first), else the
+  next free pair up to 8805/8806, else a pair the system says is free. The window says which port was taken and
+  why: another program, blocked by the system, or another tiny maps. None free shows the error state.
+- **Öffis**: Live 30/10 s, Normal 60/20 s, Sparsam 120/25 s. A new choice goes through the pipe: the server keeps
+  running on the same ports, open map tabs read with the new pace from their next reading on.
+- **Watchdog**: while the maps run, the launcher watches the server. Its process ending counts at once; not answering
+  counts after three misses in a row, and never right after the computer slept. A stop is started again once by
+  itself, on the same ports (the window says so); a second stop within two minutes shows the error state with
+  "Nochmal starten".
+- **A slow first start** (an antivirus program checking the server): after 8 s the window says that it takes longer;
+  it waits up to three minutes while the server process lives.
+- **Moved while running** (the app moved or updated): a start that cannot find the server any more says so and offers
+  to quit, to open it again from its new place.
 - **Settings** (pace, open the map at start) are kept in `settings.json` in the app's config folder
-  (`at.nenaj.tinymaps`).
-- **Never left running**: Beenden or closing the window stops the server. When the launcher crashes or is killed the
-  server ends too: on Windows through a job object that the system closes with the launcher, on macOS and Linux
-  through a small guard (the launcher itself, started with `TINY_MAPS_GUARD`) that stops the server as soon as the
-  launcher is gone. Tauri's own sidecar handling only covers a normal quit.
-- **A second start** brings the open window to the front and opens the map, instead of a second launcher.
-- **Language**: German when the system language is German, English otherwise.
+  (`at.nenaj.tinymaps`), written to a new file first and then put in place. When the folder cannot be written, the
+  window says that the choices apply until quitting.
+- **A second start** brings the open window to the front instead of a second launcher, and opens the map only when
+  "Karte beim Start öffnen" is on.
+- **Language**: the system's language when the map speaks it (the 51 of `site/i18n.js`, matched the same way), else
+  English; `TINY_MAPS_LANG=fi` sets it for a test. The words are in `ui/i18n/<language>.js`; German and English are
+  the originals. Arabic, Persian, Hebrew and Urdu are laid out from right to left. A word is never broken: labels that
+  must stay on one line lose their letter spacing and get smaller, and a language with long lines gets smaller gaps
+  (`fitAll` in `launcher.js`).
 
 ## Version
 
@@ -38,7 +53,13 @@ Needs Rust, Node (for the Tauri CLI), Deno 2.9.8 and on Linux the WebKitGTK 4.1 
 ## Test without a person
 
 `TINY_MAPS_SMOKE=1 tiny-maps` opens the window, starts the server, asks for Austria, `/wien` and the world, checks
-that the window shows the running state, switches the Öffis to Normal and checks that the server runs again with
-60/20 s on the same ports, quits, checks that the server is gone, and exits 0 or 1. `TINY_MAPS_SMOKE=hold` does the
-same checks and keeps running, to test that killing the launcher ends the server. The smoke test never opens a
-browser and never reads or writes the settings. desktop.yml runs both on every system after installing.
+that nothing listens on the computer's network address, that the window drew the running state in its language,
+that a new pace reaches the same server process, that a server stopped from outside comes back by itself on the same
+ports and a second stop shows the error, that "Nochmal starten" works, and that the server ends by itself when its
+pipe closes; it exits 0 or 1. `TINY_MAPS_SMOKE=hold` stops after the pace and keeps running (to test that killing the
+launcher ends the server), `hold-failed` keeps running in the error state (for a picture). The smoke test never opens
+a browser and never reads or writes the settings. desktop.yml runs them on every system after installing.
+
+`node desktop/check-ui.mjs` draws the window in every language without the app (headless Chromium, or
+`--engine webkit`) and checks that it fits; `--words` only checks the words. desktop.yml runs it in WebKit and keeps
+the pictures.
