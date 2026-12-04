@@ -7,8 +7,8 @@ viaduct, mapped without the tag) is on it too. Both tracks of a line share one v
 Its height comes from the layer (1: 7 m to the rails, as on the Gürtel; each layer more 4 m); embankments are raised
 too, and the ramps between the ground, the portals and the viaducts are part of it (see profile()).
 
-Writes site/data/wien/viaducts.json, {"rail": [[[height per point], [lon, lat, ...]], ...]}: the middle of each
-viaduct and ramp, for the trains' height on it; and site/data/wien/viaducts/<x>_<y>.json per cell of 0.01 degrees, {"p": [[base, top, ring(, kind)],
+Writes site/data/wien/viaducts.json, {"rail": [[[height per point], [lon, lat, ...](, [[first, last], ...])], ...]}: the
+middle of each viaduct and ramp, for the trains' height on it (and its stretches under a roof); and site/data/wien/viaducts/<x>_<y>.json per cell of 0.01 degrees, {"p": [[base, top, ring(, kind)],
 ...]}: the deck, the piers and the arches as blocks (kind 1: the track bed on top). Lines and rings in micro-degrees, the first point as it is and
 every other as the step from the one before.
 """
@@ -44,10 +44,43 @@ def length(w):
 # nowhere in a step: not at a ramp, not where a bridge of another layer begins.
 RAMP, STEEP, BANK = 0.04, 0.05, 7.0
 ARCH, SOLID, GIRDER = 0, 1, 2
+# The other lines' viaducts are newer and of concrete: a plain deck on slim piers (MODERN: the U2 in the Donaustadt, the
+# U1 from Kaisermühlen to Kagran and at Rennbahnweg), longer spans over the Donau (SPAN), walls of concrete under ramps
+# and raised stations (WALL), and the U1 inside the Reichsbrücke, under its roadway (BOX: a roof on columns over it).
+# On them a way's level says how high it runs (OpenStreetMap's layer is only the order of crossing things): a bridge
+# with no level of 1 or more stays on the ground (the U4 over the Wienfluss at Hütteldorf and under the Zollamtsbrücke,
+# short bridges at Oberlaa and Heiligenstadt: the track is level there, what it crosses lies lower)
+MODERN, SPAN, WALL, BOX = 3, 4, 5, 6
+# the Donau where the U2 crosses it on the Donaustadtbrücke (its ways carry no name): lon, lat, lon, lat
+RIVERS = [(16.4318, 48.2064, 16.4399, 48.2118)]
+
+
+def num(tags, key, default=0):
+    try:
+        return int(float(str(tags.get(key, default)).split(";")[0]))
+    except ValueError:
+        return default
+
+
+def over_river(w):
+    g = w.get("geometry") or []
+    return any(all(x0 <= q["lon"] <= x1 and y0 <= q["lat"] <= y1 for q in (g[0], g[-1])) for x0, y0, x1, y1 in RIVERS)
 dense = {}   # way id: its points every 2 m in its own direction, (lon, lat, height, style)
 
 
-def kind_of(tags):
+def kind_of(tags, u6=True):
+    if not u6:
+        layer, level = num(tags, "layer"), num(tags, "level")
+        tunnel = tags.get("tunnel") not in (None, "no")
+        if tags.get("bridge") not in (None, "no"):
+            return "B" if level >= 1 else "T" if level < 0 else "G"
+        # (a covered stretch that is no lower than the ground, between two bridges: the U1 past the Donauinsel)
+        if tunnel and layer >= 0 and level >= 0 and tags.get("covered") == "yes" and tags.get("tunnel") == "yes":
+            return "G"
+        if tunnel or tags.get("cutting") not in (None, "no") or layer < 0 or level < 0:
+            return "T"
+        # (raised without a bridge: an embankment, a station up on walls as Ottakring)
+        return "E" if level >= 1 or (layer >= 1 and "level" not in tags) else "G"
     try:
         layer = int(str(tags.get("layer", "0")).split(";")[0])
     except ValueError:
@@ -61,10 +94,10 @@ def kind_of(tags):
     return "G"
 
 
-def profile(seq):
+def profile(seq, u6=True):
     """The heights and styles per metre along a run of ways that follow each other."""
     lens = [length(w) for w in seq]
-    kinds = [kind_of(w.get("tags") or {}) for w in seq]
+    kinds = [kind_of(w.get("tags") or {}, u6) for w in seq]
     # a short run on the ground between two raised runs: raised (a station on the viaduct)
     i = 0
     while i < len(seq):
@@ -83,7 +116,21 @@ def profile(seq):
         tags = w.get("tags") or {}
         start.append(len(nom))
         n = max(1, round(lens[k]))
-        if kinds[k] == "B":
+        if not u6:
+            if kinds[k] == "B":
+                h = 7.0 + 4.0 * (num(tags, "level", 1) - 1)
+                st = MODERN
+                if tags.get("covered") == "yes" and lens[k] > 300:
+                    h, st = 9.0, BOX
+                elif over_river(w):
+                    h, st = max(h, 11.0), SPAN
+            elif kinds[k] == "E":
+                h, st = BANK, WALL
+            elif kinds[k] == "S":
+                h, st = None, BOX if tags.get("covered") == "yes" else MODERN
+            else:
+                h, st = 0.0, WALL
+        elif kinds[k] == "B":
             h, st = height(tags), GIRDER if "Donau" in tags.get("bridge:name", "") else ARCH
         elif kinds[k] == "E":
             h, st = BANK, SOLID
@@ -161,7 +208,7 @@ for r in els:
         while j < len(seq) and {seq[j - 1]["nodes"][0], seq[j - 1]["nodes"][-1]} & {seq[j]["nodes"][0], seq[j]["nodes"][-1]}:
             j += 1
         run = seq[i:j]
-        hs, st, start, lens = profile(run)
+        hs, st, start, lens = profile(run, (r.get("tags") or {}).get("ref") == "U6")
         for k, w in enumerate(run):
             if w["id"] in dense:
                 continue
@@ -280,7 +327,8 @@ def ring(c):
 # with a light cornice under it); an embankment, a ramp and a deck under 3.4 m: a solid body; the bridges over the
 # Donau: a girder on a pier every 40 m. On top the bed (kind 1), two tracks of two rails (kind 2) and green railings
 # along both edges (kind 3)
-SPAN, PIER, WIDTH, DECK, SLICE = 8.0, 1.3, 9.0, 1.2, 0.8
+ARCH_SPAN, PIER, WIDTH, DECK, SLICE = 8.0, 1.3, 9.0, 1.2, 0.8
+DEPTH = {MODERN: 1.4, SPAN: 2.2, BOX: 2.2}   # how deep the concrete decks are
 parts = []
 for pts in rail:
     cum = [0.0]
@@ -318,26 +366,50 @@ for pts in rail:
         e = min(total, s + SLICE)
         # (a level solid body or girder in longer pieces, a sloping one in pieces of a metre)
         if st0 != ARCH or h0 < 3.4:
-            far = min(total, s + (2.4 if st0 == GIRDER else 6.0))
+            far = min(total, s + (2.4 if st0 == GIRDER else 12.0 if st0 >= MODERN else 6.0))
             e = far if abs(at(far)[4] - h0) < 0.02 and at(far)[5] == st0 else min(total, s + 1.0)
         mid = (s + e) / 2
         h, st = at(mid)[4:]
         if h < 0.03:
             s = e
             continue
-        if st == GIRDER and h > 5:
+        if st >= MODERN:
+            # concrete: a plain deck (its piers below), a solid wall under a low deck, a ramp and a raised station
+            if st == WALL or h < 3.4:
+                block(s, e, 0, h, WIDTH, 7)
+            else:
+                block(s, e, h - DEPTH[st], h, WIDTH, 7)
+        elif st == GIRDER and h > 5:
             if mid % 40 < 2.4:
                 block(s, e, 0, h, 7.0, 6)
             block(s, e, h - 1.8, h, WIDTH, 6)
         elif st == SOLID or h < 3.4:
             block(s, e, 0, h, WIDTH, 5)
-        elif (mid % SPAN) < PIER:
+        elif (mid % ARCH_SPAN) < PIER:
             block(s, e, 0, h)
         else:
             # a round arch: the underside along a half ellipse between the piers
-            a = (mid % SPAN - PIER) / (SPAN - PIER)
+            a = (mid % ARCH_SPAN - PIER) / (ARCH_SPAN - PIER)
             rise = h - DECK - 1.0          # the arch springs a metre above the ground and reaches up under the deck
             block(s, e, round(1.0 + rise * math.sqrt(max(0.0, 1 - (2 * a - 1) ** 2)), 1), h)
+        s = e
+    # the concrete viaducts' piers: slim ones every 30 m, broad ones every 60 m under the bridges over the Donau
+    s = 6.0
+    while s < total - 3:
+        h, st = at(s)[4:]
+        if st in DEPTH and h >= 3.4 and at(s + 3)[5] in DEPTH:
+            block(s, s + (2.0 if st == MODERN else 3.5), 0, h - DEPTH[st], 3.4 if st == MODERN else 7.0, 8)
+        s += 30.0 if st == MODERN or st not in DEPTH else 60.0
+    # the Reichsbrücke's roadway over the U1: a roof on a column at each edge every 6 m
+    s = 0.0
+    while s < total - 0.1:
+        h0, st = at(s)[4:]
+        e = min(total, s + 6.0)
+        if st == BOX and at(e)[5] == BOX and h0 > 2:
+            h = max(h0, at(e)[4])
+            block(s, e, h + 4.9, h + 5.7, 13.0, 7)
+            for side in (-4.2, 4.2):
+                block(s, s + 0.6, h0, h + 4.9, 0.6, 8, side)
         s = e
     # on top, the bed of the two tracks (grey ballast, 6.4 m wide, a little raised: kind 1), their four rails
     # (kind 2), the railings along both edges (kind 3) and the light cornice under the deck (kind 4); in pieces of
@@ -345,7 +417,7 @@ for pts in rail:
     s = 0.0
     while s < total - 0.1:
         h0, st = at(s)[4:]
-        e = min(total, s + 6.0)
+        e = min(total, s + (12.0 if st >= MODERN else 6.0))
         if abs(at(e)[4] - h0) > 0.02 or at(e)[5] != st:
             e = min(total, s + 1.0)
         h = at((s + e) / 2)[4]
@@ -359,7 +431,7 @@ for pts in rail:
                 block(s, e, h + bed, h + bed + 0.15, 0.14, 2, tr + rl)
         if h > 0.8:
             for side in (-4.35, 4.35):
-                block(s, e, h, h + 1.0, 0.18, 3, side)
+                block(s, e, h, h + 1.0, 0.18, 9 if st >= MODERN else 3, side)
         if st == ARCH and h >= 3.4:
             block(s, e, h - DECK - 0.15, h - DECK + 0.35, WIDTH + 0.5, 4)
         s = e
@@ -371,7 +443,24 @@ cells = {}
 for b in parts:
     cells.setdefault((math.floor(b[2][0] / 1e6 / 0.01), math.floor(b[2][1] / 1e6 / 0.01)), []).append(b)
 # (with the list of the cells that have blocks: the page asks for no other)
-json.dump({"rail": [[[round(q[2], 1) for q in p[::5] + [p[-1]]], ring([q[:2] for q in p[::5] + [p[-1]]])] for p in rail], "cells": sorted(f"{cx}_{cy}" for cx, cy in cells)},
+def covered(q):
+    """The stretches of a middle under a roof (the U1 in the Reichsbrücke), as [first, last] of its points: a train is
+    up on the deck there even where its course counts as in a tunnel."""
+    out = []
+    for i, m in enumerate(q):
+        if m[3] == BOX:
+            if out and out[-1][1] == i - 1:
+                out[-1][1] = i
+            else:
+                out.append([i, i])
+    return [out] if out else []
+
+
+def thin(p):
+    return p[::5] + [p[-1]]
+
+
+json.dump({"rail": [[[round(q[2], 1) for q in thin(p)], ring([q[:2] for q in thin(p)])] + covered(thin(p)) for p in rail], "cells": sorted(f"{cx}_{cy}" for cx, cy in cells)},
           open(os.path.join(base, "viaducts.json"), "w"), separators=(",", ":"))
 cdir = os.path.join(base, "viaducts")
 os.makedirs(cdir, exist_ok=True)
