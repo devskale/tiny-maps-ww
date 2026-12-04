@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204033529";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204033529";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204033529";
-const V = "20261204033529"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204034730";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204034730";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204034730";
+const V = "20261204034730"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "0a7524ab645a";
+const DV = "3f1cb15e2138";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1401,7 +1401,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -1930,6 +1930,7 @@ function showVehicle(v) {
   placeCard();
   renderSave();
   document.body.classList.add("card-open");
+  vehicles?.follow(v.key);
   depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };

@@ -182,7 +182,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // how often: every 30 s while you use the map; just watching, every minute, after ten minutes every three, and after
   // half an hour untouched no more (each reading is one request against the day's limit). A stretch's vehicles last
   // until the reading after next is due, so a vehicle never runs out between two readings
+  let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s, however long
   const liveEvery = () => {
+    if (followed) return 30000;
     const idle = performance.now() - lastInput;
     return idle < 180000 ? 30000 : idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
   };
@@ -647,6 +649,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     hit,
     show(v) { on = v; map.triggerRepaint(); },
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
+    // the card of a vehicle is open (its key) or closed (null)
+    follow(key) { followed = key; },
     state(key) {
       for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
       const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live };
