@@ -677,3 +677,6 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
     box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
   .card-ride-row .card-ride, .card-ego { border-bottom: 0; }
 }
+/* a departure leads to its vehicle */
+.dep.is-link { cursor: pointer; border-radius: 3px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
+.dep.is-link:hover, .dep.is-link:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }

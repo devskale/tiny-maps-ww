@@ -124,19 +124,31 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // the next trip leaving from a pattern's last stop after a vehicle arrived there (seconds of the day), at most a
   // quarter of an hour later and at least 20 s (to turn round)
-  const successor = (p, arrive, bit) => {
-    let best = null;
+  // Each departure is taken by one arriving vehicle only, the one that arrived first: two that come in before the
+  // same departure do not both wait for it (they would queue at the terminus); the later one takes the next free one.
+  // (turnOf: arriving trip -> the departure it becomes; takenBy: departure -> the trip that becomes it)
+  const turnOf = new Map(), takenBy = new Map();
+  const successor = (p, arrive, bit, d, arrKey) => {
+    const mine = turnOf.get(arrKey);
+    if (mine && takenBy.get(mine.key)?.arr === arrKey) return mine;
+    const cands = [];
     for (const qi of p.next) {
       const q = P[qi];
       let lo = 0, hi = q.starts.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (q.starts[mid] < arrive + 20) lo = mid + 1; else hi = mid; }
-      for (let j = lo; j < q.starts.length && q.starts[j] <= arrive + 900; j++) {
-        if (!(q.t[j][1] & bit)) continue;
-        if (!best || q.starts[j] < best.start) best = { qi, j, start: q.starts[j] };
-        break;
-      }
+      for (let j = lo; j < q.starts.length && q.starts[j] <= arrive + 900; j++) if (q.t[j][1] & bit) cands.push({ qi, j, start: q.starts[j], key: tripKey(qi, j, d) });
     }
-    return best;
+    cands.sort((a, b) => a.start - b.start);
+    for (const c of cands) {
+      const o = takenBy.get(c.key);
+      if (o && o.arr !== arrKey && o.arrive <= arrive) continue;
+      takenBy.set(c.key, { arr: arrKey, arrive });
+      turnOf.set(arrKey, c);
+      if (turnOf.size > 3000) { turnOf.clear(); takenBy.clear(); }
+      return c;
+    }
+    turnOf.delete(arrKey);
+    return null;
   };
   const liftAt = (p, d) => {
     if (!p.lift) return 0;
@@ -255,9 +267,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (run - late > p.span) {
             // arrived at its last stop. Where its line turns (the next trip leaves from the same place) it waits and
             // becomes that trip when it leaves; elsewhere it stands a minute, then leaves the map
-            const nx = p.next.length ? successor(p, p.starts[j] + p.span + late, bit) : null;
+            const nx = p.next.length ? successor(p, p.starts[j] + p.span + late, bit, d, key) : null;
             if (nx) {
-              const nk = tripKey(nx.qi, nx.j, d), dep = nx.start + (lateness.get(nk)?.sec || 0);
+              const nk = nx.key, dep = nx.start + (lateness.get(nk)?.sec || 0);
               if (t >= dep) continue;   // gone, as the next trip
               claimed.add(nk);
               add({ j, k: p.o.length - 2, along: p.cum[p.cum.length - 1], day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
@@ -843,6 +855,33 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
 
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
+  // the next vehicle of a line towards a destination at a station (a row of its departures): where it is now, by its
+  // real time when known, else by the timetable; null when none comes within the hour
+  function nextAt(line, towards, pos) {
+    const { day, sec } = clock(), bit = 1 << day, goal = words(towards);
+    let best = null;
+    for (let pi = 0; pi < P.length; pi++) {
+      const p = P[pi];
+      if (p.line !== line) continue;
+      const dest = words(p.dest);
+      if (goal.length && !dest.some((w) => goal.includes(w))) continue;
+      // its stop at this station: the nearest one on the course within 300 m
+      let k = -1, kd = 300;
+      p.s.forEach((st, i) => { const d = Math.hypot((T.stops[st][1] - pos[0]) * kx, (T.stops[st][2] - pos[1]) * ky); if (d < kd) { kd = d; k = i; } });
+      if (k < 0) continue;
+      for (let j = 0; j < p.starts.length; j++) {
+        if (!(p.t[j][1] & bit)) continue;
+        const known = lateness.get(tripKey(pi, j, day)), late = known ? known.eff ?? known.sec ?? 0 : 0;
+        const at = p.starts[j] + p.o[k] + late;   // when it is at the station
+        if (at < sec - 20 || at > sec + 3600) continue;
+        if (!best || at < best.at) {
+          const run = sec - p.starts[j] - late, along = run <= 0 ? 0 : alongAt(p, run), [x, y] = shapeAt(p, along);
+          best = { at, x, y, key: tripKey(pi, j, day), pi };
+        }
+      }
+    }
+    return best;
+  }
   function tap(q) {
     const p = P[q.pi];
     // each stop where it sits on the line (the stop itself is on the pavement beside it), so its dot is on the line
@@ -897,6 +936,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return out.filter(([g]) => g.length > 1);
     },
     show(v) { on = v; map.triggerRepaint(); },
+    nextAt,
+    // a vehicle's card opened as if it was tapped (when it is drawn)
+    open(key) { const q = live.find((x) => x.key === key); if (q) tap(q); return !!q; },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)

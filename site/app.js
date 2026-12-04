@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204072634";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204072634";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204072634";
-const V = "20261204072634"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204073830";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204073830";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204073830";
+const V = "20261204073830"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "e47cf90782a8";
@@ -1732,6 +1732,13 @@ async function showDepartures(diva, place, tapped) {
           // part of them)
           if (x.late >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: x.late }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: x.late }); }
           row.append(badge(x.line), to, t);
+          // in Wien a row leads to its next vehicle: the map goes there and its card opens
+          if (vehicles?.nextAt && inWien(place.pos)) {
+            row.classList.add("is-link"); row.tabIndex = 0; row.setAttribute("role", "button");
+            const go = () => goToVehicle(x.line, x.towards, place.pos);
+            row.addEventListener("click", go);
+            row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+          }
           kids.push(row);
         }
       }
@@ -2367,6 +2374,16 @@ function showVehicle(v) {
   }
 }
 
+// from a station's departures to the vehicle: the map flies to where it is now, and its card opens once it is drawn
+// there (its real time may still be asked for: tried for ten seconds)
+function goToVehicle(line, towards, pos) {
+  const hit = vehicles?.nextAt(line, towards, pos);
+  if (!hit) { flash(tr("Gerade keine Abfahrten.")); return; }
+  map.easeTo({ center: [hit.x, hit.y], zoom: Math.max(map.getZoom(), 16.4), duration: reduceMotion ? 0 : 900 });
+  const until = Date.now() + 10000;
+  const tryOpen = () => { if (vehicles.open(hit.key)) return; if (Date.now() < until) setTimeout(tryOpen, 400); };
+  setTimeout(tryOpen, reduceMotion ? 50 : 950);
+}
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
 let riding = null;
