@@ -553,6 +553,27 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .navigating .update-pill { display: none; }
 @media (max-width: 640px) { .update-pill { top: calc(var(--top) + 52px); } }
 
+/* the day's limit of the server is reached: a calm note at the top middle in the update pill's look, one line that
+   says what is paused and until when; a tap shows or folds away why. Below every panel (search, planner, cards), and
+   gone while one of those opens at the same place */
+.limit-note { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 3; width: min(440px, calc(100% - 140px)); background: var(--hud-solid); color: var(--fg); box-shadow: 0 4px 14px rgb(10 18 30 / .35); }
+.limit-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 0; background: none; color: var(--fg); font: 600 15px/1.2 var(--font-ui); letter-spacing: .04em; text-align: start; }
+.limit-head span { flex: 1; min-width: 0; }
+.limit-icon { width: 16px; height: 16px; flex: none; color: #FF9CC8; }
+.limit-head .chev { flex: none; }
+.limit-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.limit-body { padding: 0 12px 11px; padding-inline-start: 36px; font: 500 15px/1.35 var(--font-ui); letter-spacing: .02em; }
+.limit-body p { margin: 0 0 6px; color: var(--dim); }
+.limit-body a { color: #FF9CC8; font-weight: 700; text-decoration: none; }
+.limit-body a:hover { text-decoration: underline; }
+#app:has(.update-pill) .limit-note { top: calc(var(--top) + 42px); }
+#app:has(#find:not([hidden])) .limit-note, .navigating .limit-note { display: none; }
+@media (min-width: 641px) { #app:has(#trip:not([hidden])) .limit-note { display: none; } }
+@media (max-width: 640px) {
+  .limit-note { left: var(--edge-l); right: calc(var(--edge-r) + 48px); translate: none; width: auto; top: calc(var(--top) + 52px); }
+  #app:has(.update-pill) .limit-note { top: calc(var(--top) + 94px); }
+}
+
 /* the moving Öffis: the line's badge riding along; fainter while the vehicle is in a tunnel */
 .veh-tag { padding: 2px 5px; border: 1.5px solid #0A121E; border-radius: 4px; color: #fff; font: 700 12px/1 var(--font-ui); letter-spacing: .03em; cursor: pointer; box-shadow: 0 1px 3px rgb(10 18 30 / .4); }
 .veh-tag[data-close="true"] { translate: 0 -14px; }
@@ -571,8 +592,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .live-notes[open] > summary { margin-bottom: 6px; }
 
 /* larger text, chosen in the settings: the panels grow as a whole, so nothing inside them breaks */
-body[data-text="l"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .nav-top, .nav-bottom) { zoom: 1.15; }
-body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .nav-top, .nav-bottom) { zoom: 1.3; }
+body[data-text="l"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom) { zoom: 1.15; }
+body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip, .notice, .limit-note, .nav-top, .nav-bottom) { zoom: 1.3; }
 
 /* search: a bar at the top middle, the suggestions under it */
 .find { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 7; width: min(480px, calc(100% - 140px)); }

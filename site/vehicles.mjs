@@ -19,7 +19,7 @@ const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6;
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, fps = "30", lifted = () => true }) {
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, byTimetable = () => false, fps = "30", lifted = () => true }) {
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
@@ -349,7 +349,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // far out or nobody has touched it for long, and coming back after that, every timetable trip showed for a moment
   // before the first reading took it away
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
-  const byPlan = () => !liveFor || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  // (byTimetable: the server's day limit is reached, see app.js: no readings until it is lifted, and the timetable's
+  // vehicles stand in at once instead of after three minutes of failed readings)
+  const byPlan = () => !liveFor || byTimetable() || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   // (a line under another name in the real-time data: the Badner Bahn is BB in the timetable, WLB there)
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
@@ -360,7 +362,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // asked for without an answer waits for the normal pace
     const fresh = performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
     const due = performance.now() - liveAt >= (fresh ? 20000 : liveEvery());
-    if (!liveFor || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
+    if (!liveFor || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
