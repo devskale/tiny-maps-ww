@@ -402,7 +402,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }
 
-.notice { position: absolute; z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(80%, 420px); margin: 0; padding: 14px 18px; background: var(--hud-solid); font: 600 18px/1.35 var(--font-ui); letter-spacing: .03em; text-align: center; }
+.notice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(80%, 420px); margin: 0; padding: 14px 18px; background: var(--hud-solid); font: 600 18px/1.35 var(--font-ui); letter-spacing: .03em; text-align: center; }
+/* (without JavaScript the loading screen never goes: its note above it) */
+noscript .notice { z-index: 9; }
 
 @media (max-width: 900px) {
   .credit { max-width: calc(100% - var(--radar-w) - 30px - var(--edge-r)); }
