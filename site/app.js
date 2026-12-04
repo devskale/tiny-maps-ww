@@ -10,10 +10,18 @@ const DV = "922ef09b83e5";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+// inside the Android and iOS apps (docs/apps.md): the page comes from the app, its /api/ requests are answered in the
+// page (local/phone/layer.mjs), and Austria, its cities and the world share the app's one address, the world at /welt
+const PHONE_APP = document.documentElement.dataset.app === "phone";
 // Austria and every city live on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at
 // (run on your own computer, local/serve.mjs names its two addresses on the page instead)
-const HOME_OF = { maps: document.documentElement.dataset.maps || "https://maps.nenaj.at", world: document.documentElement.dataset.world || "https://world.nenaj.at" };
-const ON_MAPS = document.documentElement.dataset.maps ? location.origin === HOME_OF.maps : !location.hostname.startsWith("world.");
+const HOME_OF = PHONE_APP ? { maps: "", world: "/welt" }
+  : { maps: document.documentElement.dataset.maps || "https://maps.nenaj.at", world: document.documentElement.dataset.world || "https://world.nenaj.at" };
+const ON_MAPS = PHONE_APP ? document.documentElement.dataset.city !== "welt"
+  : document.documentElement.dataset.maps ? location.origin === HOME_OF.maps : !location.hostname.startsWith("world.");
+// MapLibre looks for its worker next to its own file only on http and https: inside the iOS app the page comes
+// through a scheme of the app's own, so it is told where the worker is
+if (!/^https?:$/.test(location.protocol)) maplibregl.setWorkerUrl(new URL(`./maplibre-gl-worker.mjs?v=${V}`, import.meta.url).href);
 const cityUrl = (c, hash = "") => c.mode === "world" ? `${HOME_OF.world}/${hash}`
   : (ON_MAPS ? "" : HOME_OF.maps) + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
 // which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
@@ -45,8 +53,8 @@ document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
-// showing Wien): then throw away what is kept here and load fresh, once
-{
+// showing Wien): then throw away what is kept here and load fresh, once (the apps keep no page that way)
+if (!PHONE_APP) {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
   const expected = sub === "world" ? "welt" : sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
@@ -1424,8 +1432,10 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 }
 $("share").addEventListener("click", async () => {
   writeShowToLink();
-  // the place's name goes into the address too (?at=), since link previews never see what follows the #
-  const u = new URL(location.href), here = cardPlace?.name || $("bezirk").textContent.trim();
+  // the place's name goes into the address too (?at=), since link previews never see what follows the #. Inside the
+  // apps the page's own address means nothing to anyone else: the link names the same view on the website
+  const u = new URL(PHONE_APP ? (WORLD ? "https://world.nenaj.at/" : "https://maps.nenaj.at" + location.pathname) + location.search + location.hash : location.href);
+  const here = cardPlace?.name || $("bezirk").textContent.trim();
   if (here && here !== CITY.name) u.searchParams.set("at", here.slice(0, 60)); else u.searchParams.delete("at");
   u.searchParams.delete("fresh");
   const url = u.toString(), btn = $("share");
