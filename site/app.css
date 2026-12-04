@@ -141,7 +141,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 @keyframes pulse { 50% { opacity: .35; } }
 .controls button { position: relative; }
 /* a share button whose menu is open: pressed, like 3D */
-.controls #share[aria-expanded="true"], .card-head .card-share[aria-expanded="true"], .trip-share[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
+.controls #share[aria-expanded="true"], .card-head .card-share[aria-expanded="true"], .end-btn.trip-share[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 
 /* city markers on the Austria overview */
 /* the marker is the pin; its name sits above it, or beside or below it where cities are close together */
@@ -726,8 +726,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* sharing: the button in a card's head and in the route's row, and the menu with the link, copy and a QR code
    (on a computer beside what it belongs to, on a phone a sheet from below); see share() in app.js */
 .card-head .card-share { background: rgb(255 255 255 / .08); color: var(--fg); }
-.trip-share { width: 32px; height: 32px; flex: none; display: grid; place-items: center; margin-inline-start: auto; padding: 0; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); }
-.trip-share svg { width: 16px; height: 16px; }
+.end-btn.trip-share { background: rgb(255 255 255 / .1); color: var(--fg); }
 .share-menu { position: absolute; z-index: 9; width: 296px; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .share-head { display: flex; align-items: flex-start; gap: 12px; }
 .share-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 18px/1.15 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
@@ -755,6 +754,6 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   .share-copy { padding: 16px 12px; }
   .card-head .card-share, .card-head #cardClose { width: 40px; height: 40px; }
   .card-head svg { width: 20px; height: 20px; }
-  .trip-share { width: 40px; height: 40px; }
+  .end-btn.trip-share { width: 40px; height: 40px; margin-inline-end: -2px; }
   .notice.under-sign { left: 12px; right: 66px; max-width: none; transform: none; }
 }

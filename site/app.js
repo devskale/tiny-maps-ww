@@ -1737,16 +1737,19 @@ function openSharedTrip(o) {
   const waitForVehicles = () => {
     if (seq !== goSeq) return;
     if (!vehicles) { if (vehOn() && Date.now() < until) setTimeout(waitForVehicles, 300); return; }
-    let key = null, other = false, leaves = 0;
+    let key = null, other = false, leaves = 0, first = null;
     if (vehicles.isTrip?.(o.hint, o.line, o.to) && vehicles.where(o.hint)) key = o.hint;
     else {
       const hit = vehicles.nextAt(o.line, o.to, o.bei);
-      if (hit) { key = hit.key; other = true; leaves = hit.leaves || 0; }
+      if (hit) { key = hit.key; other = true; leaves = hit.leaves || 0; first = [hit.x, hit.y]; }
     }
-    if (new URLSearchParams(location.search).has("test")) window.__shared = { ...o, key, other };
+    if (new URLSearchParams(location.search).has("test")) window.__shared = { ...o, key, other, leaves };
     if (key == null) { flash(tr("Gerade fährt keine {line} Richtung {to}.", { line: o.line, to: o.to })); return; }
+    const note = o.ride && other ? tr("Die geteilte Fahrt ist vorbei. Du fährst in der nächsten mit.") : "";
+    // (said at once: the next one may still wait at its first stop, where the map goes to meet it)
+    if (note) flash(note);
     vehicles.want(key);
-    const at = vehicles.where(key);
+    const at = vehicles.where(key) || first;
     if (at) map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 16.4) });
     const go = ++goSeq, stop = Date.now() + 15000 + Math.max(0, Math.min(900, leaves - 120)) * 1000;
     const tryOpen = () => {
@@ -1755,7 +1758,7 @@ function openSharedTrip(o) {
         if (o.ride && vehicles.ride) {
           startRide(shownVehicle);
           if (o.ego) setEgo(true);
-          if (other) flashUnderSign(tr("Die geteilte Fahrt ist vorbei. Du fährst in der nächsten mit."));
+          if (note) flashUnderSign(note);
         } else followVehicle(key);
         return;
       }

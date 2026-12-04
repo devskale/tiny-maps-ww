@@ -162,6 +162,7 @@
       </div>
       <div class="end"><span class="end-dot is-goal" aria-hidden="true"></span>
         <input id="goalInput" type="search" placeholder="Ziel: Ort oder Adresse" autocomplete="off" enterkeyhint="search" aria-label="Ziel" aria-controls="suggest">
+        <button id="tripShare" class="end-btn trip-share" type="button" hidden aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button id="tripClear" class="end-btn" type="button" aria-label="Route schließen" title="Route schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
       </div>
       <ul class="suggest" id="suggest" role="listbox" hidden></ul>
@@ -172,7 +173,6 @@
       </span>
       <button id="access" class="trip-access" type="button" aria-pressed="false" hidden aria-label="Barrierefrei" title="Barrierefrei: ohne Stufen, Aufzüge statt Treppen, Niederflur-Fahrzeuge"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="11" cy="3.2" r="1.7" fill="currentColor"/><path d="M10.5 6.5v5h4.2l2 4.5M10.5 9h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 9.4a4.6 4.6 0 1 0 6.3 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>Barrierefrei</span></button>
       <span class="trip-dist" id="tripDist"></span>
-      <button id="tripShare" class="trip-share" type="button" hidden aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="trip-ask" id="tripAsk" hidden>
       <span>Woher?</span>
