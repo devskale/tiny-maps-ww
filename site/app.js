@@ -1654,9 +1654,10 @@ function placeShare() {
   if (menu.hidden || !btn || innerWidth <= 640) return;
   const owner = btn.closest(".card, .trip") || btn, o = owner.getBoundingClientRect(), b = btn.getBoundingClientRect();
   const w = menu.offsetWidth, h = menu.offsetHeight, gap = 10;
-  let left = o.right + gap, top = owner === btn ? b.top : o.top;
-  if (left + w > innerWidth - 12) left = o.left - gap - w;
-  if (left < 12) { left = Math.min(innerWidth - 12 - w, Math.max(12, b.right - w)); top = b.bottom + gap; }
+  // (right of it, left of it, under it, over it; with room for none, over it at the button)
+  const side = owner === btn ? b.top : o.top, across = Math.min(innerWidth - 12 - w, Math.max(12, b.right - w));
+  const spots = [[o.right + gap, side], [o.left - gap - w, side], [across, o.bottom + gap], [across, o.top - gap - h]];
+  let [left, top] = spots.find(([x, y], i) => x >= 12 && x + w <= innerWidth - 12 && (i < 2 || (y >= 12 && y + h <= innerHeight - 12))) || [across, b.bottom + gap];
   menu.style.left = Math.round(left) + "px";
   menu.style.top = Math.round(Math.max(12, Math.min(innerHeight - 12 - h, top))) + "px";
 }
