@@ -33,6 +33,42 @@
 # >>> static pages (scripts/pages.py)
 /p/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-rJjl4gKGmrTyGK/2d/M3u+lKOuXqgU9Foedr6fi3Mzs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-eNBF/wfnZ0xYbV7Jpma4TCTs004CsKY61PCut0t4z9k='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/wien
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/linz
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/graz
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/salzburg
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/innsbruck
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/klagenfurt
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/stpoelten
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/bregenz
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Cache-Control: no-cache
+/eisenstadt
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-eOjtdbpuPvwQP1y4x6kiR7/lA9TK5nvpVfDjZBlZiKs=' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'sha256-hthCOg/DENG5l1zeQX9GbFsehlJIRyIXTTGDvGSFCZg='; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Cache-Control: no-cache
 # <<< static pages

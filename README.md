@@ -7,7 +7,7 @@
   <a href="https://maps.nenaj.at">Austria</a> &nbsp;·&nbsp;
   <a href="https://world.nenaj.at">World</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
-  <a href="#run-it-locally">Run it locally</a>
+  <a href="#run-it-yourself">Run it yourself</a>
 </p>
 
 <p align="center">
@@ -89,27 +89,32 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
 
 - **Open data in, small files out.** Python scripts fetch OpenStreetMap through Overpass and pack the places into cells
   of about 19 by 28 km. The page loads only the cells on screen, plus streets, districts and lines.
-- **One Worker.** Austria and every city live under maps.nenaj.at (`/`, `/wien`, `/graz` ...). `worker.js` picks the
-  map by path, serves the files and asks the route, trip and address services, each behind a per-IP rate limit and a
-  short cache. It all fits the free plan of Cloudflare Workers.
+- **One Worker.** Austria and every city live under maps.nenaj.at (`/`, `/wien`, `/graz` ...). The cities' pages and
+  all other files are served as they are; `worker.js` answers `/` (Austria or the world, by the address) and asks the
+  route, trip and address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of
+  Cloudflare Workers, and when its daily limit is reached the maps still open and say what is paused.
 - **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
   version, so browsers can keep files for a year and still get a new deploy at once.
 
-## Run it on your own computer
+## Run it yourself
 
-Download the file for your system from the [latest release](https://github.com/marselnenaj/tiny-maps/releases/latest)
-(`tiny-maps-windows-x64.zip`, `-macos-arm64`, `-macos-x64`, `-linux-x64`, `-linux-arm64`), unzip it and double-click
-`tiny-maps`. Your browser opens Austria on `http://localhost:8787` (Vienna: `/wien`) and the world on
-`http://localhost:8788`; closing the window stops it. The file is not signed with a paid certificate, so Windows and
-macOS ask once before the first start (Windows: More info, Run anyway; macOS: System Settings, Privacy & Security,
-Open Anyway). Map tiles, departures, routes and the address search still come from the same open services as online.
+tiny maps also runs on your own computer, as one small program for Windows, macOS and Linux, with no limit shared with
+other visitors. Download it from the [latest release](https://github.com/marselnenaj/tiny-maps/releases/latest):
+`tiny-maps-windows-x64.zip`, `tiny-maps-macos-arm64.zip` (Apple silicon), `tiny-maps-macos-x64.zip` (Intel),
+`tiny-maps-linux-x64.zip` or `tiny-maps-linux-arm64.zip`. Every change to the maps gets a new release.
+
+Unzip the download and start `tiny-maps`. Your browser opens Austria on `http://localhost:8787` (Vienna: `/wien`) and
+the world on `http://localhost:8788`; closing the window stops it. The program is not signed with a paid certificate,
+so Windows and macOS ask once before the first start (Windows: More info, Run anyway; macOS: System Settings,
+Privacy & Security, Open Anyway). The map tiles, departures, routes and the address search still
+need the internet: they come from the same open services as online.
 
 ## Run it from the source
 
 You need Python 3 with numpy and Pillow, and Node 22 or newer, or [Deno](https://deno.com).
 
 ```sh
-python3 -I scripts/pages.py               # write the city pages into site/c/
+python3 -I scripts/pages.py               # write the map pages (site/c/, site/<city>.html)
 npx wrangler@4.169.1 dev --port 8790      # then open http://localhost:8790/linz
 deno run -A local/serve.mjs               # or this: the same Worker on http://localhost:8787 and :8788
 ```

@@ -8,6 +8,16 @@ site/m/
 site/p/
 site/orte/
 site/en/
+# (the cities' pages as plain files at their own addresses, also from scripts/pages.py)
+/site/wien.html
+/site/graz.html
+/site/linz.html
+/site/salzburg.html
+/site/innsbruck.html
+/site/klagenfurt.html
+/site/stpoelten.html
+/site/bregenz.html
+/site/eisenstadt.html
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools

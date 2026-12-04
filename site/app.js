@@ -125,10 +125,15 @@ const apiMemo = new Map();
 async function api(path, ttl = 120000, quiet = false) {
   const hit = apiMemo.get(path);
   if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
+  // the day's limit is reached (see dayLimit below): what the map would ask by itself waits until it is lifted
+  if (quiet && dayLimited()) return new Response(null, { status: 429 });
   const r = await fetch(path);
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
-  if ((r.status === 429 || r.status === 503) && !quiet) busy();
+  if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
+  else if ((r.status === 429 || r.status === 503) && !quiet) busy();
   if (r.ok) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
+  // (an answer comes through again: whatever the refusal was, it is over, and the map asks by itself again)
+  if (r.ok && dayLimited() && path.startsWith("/api/")) { clearTimeout(dayLimit.timer); dayLimit.until = 0; dayLimit.note?.remove(); dayLimit.note = null; }
   return r;
 }
 let busyT = 0;
@@ -136,6 +141,60 @@ function busy() {
   if (Date.now() - busyT < 15000) return;
   busyT = Date.now();
   setTimeout(() => flash(tr("Gerade ist sehr viel los. Bitte gleich nochmal probieren.")), 0);
+}
+
+/* ---------- the day's limit: every visitor of the Worker shares one number of requests a day (Cloudflare's free
+   plan, for the whole account, counted from 00:00 UTC). Past it, Cloudflare answers every /api/ request itself with a
+   429 and a short text of its own (error 1027), while the map's own files keep coming. The page then says so in a
+   note at the top until the limit is lifted, and what it would ask by itself (live readings, departures, disruptions,
+   bikes) waits until then instead of asking again and again. What you ask for (a search, a route) is still sent: a
+   refusal costs nothing ---------- */
+const dayLimit = { at: 0, until: 0, timer: 0, note: null };
+const dayLimited = () => Date.now() < dayLimit.until;
+// Cloudflare's error 1027, whatever the status; else a 429 that is neither the Worker's own answer to one visitor
+// asking too fast ({"error":"busy"}) nor a rate limiting rule of the zone holding back one address for a few seconds
+// (error 1015)
+async function isDayLimit(r) {
+  const text = await r.clone().text().catch(() => "");
+  if (/\b1027\b/.test(text)) return true;
+  if (r.status !== 429 || /\b1015\b/.test(text)) return false;
+  try { return JSON.parse(text)?.error !== "busy"; } catch { return true; }
+}
+// when it is lifted: the next 00:00 UTC, as a time of day where the visitor is, in the page's language
+const dayLimitTime = () => new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" }).format(dayLimit.at);
+const dayLimitText = () => tr("Suche, Routen und Live-Daten pausieren bis {time}", { time: dayLimitTime() });
+const dayLimitShort = () => tr("pausiert bis {time}", { time: dayLimitTime() });   // (in a row with no room)
+function reachDayLimit() {
+  const now = new Date(), at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  if (dayLimit.at === at && dayLimit.note) return;
+  // (each page waits up to two minutes more, so the open pages do not all ask in the same second)
+  dayLimit.at = at; dayLimit.until = at + Math.random() * 120000;
+  clearTimeout(dayLimit.timer);
+  dayLimit.timer = setTimeout(() => { dayLimit.until = 0; dayLimit.note?.remove(); dayLimit.note = null; }, dayLimit.until - Date.now());
+  showDayLimit();
+}
+// the note: one line that says what is paused and until when, a tap on it shows or folds away why, and that tiny maps
+// also runs on your own computer. In the look of the update pill; any panel that opens at the top covers it
+function showDayLimit() {
+  dayLimit.note?.remove();
+  const note = document.createElement("section");
+  note.className = "limit-note"; note.setAttribute("role", "status");
+  const head = document.createElement("button");
+  head.type = "button"; head.className = "limit-head"; head.setAttribute("aria-expanded", "true"); head.setAttribute("aria-controls", "limitBody");
+  head.innerHTML = '<svg class="limit-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7v6M12 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  head.append(Object.assign(document.createElement("span"), { textContent: dayLimitText() }));
+  head.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>');
+  const body = document.createElement("div");
+  body.className = "limit-body"; body.id = "limitBody";
+  body.append(Object.assign(document.createElement("p"), { textContent: tr("Heute waren so viele Leute hier, dass der Server sein Tageslimit erreicht hat. Die Karte selbst funktioniert weiter.") }),
+    Object.assign(document.createElement("a"), { href: "https://github.com/marselnenaj/tiny-maps#run-it-yourself", target: "_blank", rel: "noopener", textContent: tr("tiny maps läuft auch auf deinem eigenen Computer") }));
+  head.addEventListener("click", () => {
+    const open = head.getAttribute("aria-expanded") !== "true";
+    head.setAttribute("aria-expanded", String(open)); body.hidden = !open;
+  });
+  note.append(head, body);
+  $("app").append(note);
+  dayLimit.note = note;
 }
 
 /* ---------- blip pictures ---------- */
@@ -1209,7 +1268,7 @@ async function updateRoute() {
     r = await osrmRoute(from, wp.pos, profile).catch(() => null);
   }
   if (seq !== carSeq || waypoint !== wp) return;
-  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = tr("keine Route gefunden"); return; }
+  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); return; }
   setRoute(r);
   $("navGo").hidden = !!startPick || !player.pos;
   label.textContent = fmtDist(r.metres);
@@ -1733,9 +1792,10 @@ async function showDepartures(diva, place, tapped) {
   // the kind you tapped comes first: trains at an S-Bahn symbol, the U-Bahn at a U symbol
   const first = tapped === "fernbahnhof" ? ["Zug", "S-Bahn"] : tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : [];
   const rank = (k) => (first.includes(k) ? -10 + first.indexOf(k) : ({ "S-Bahn": 0, "Zug": 1, "U-Bahn": 2, "Straßenbahn": 3, "Bus": 4 }[k] ?? 5));
-  const load = async () => {
+  // (a refresh is the map asking by itself: quiet, and not while the day's limit is reached)
+  const load = async (again = false) => {
     try {
-      const r = await api(`/api/departures?diva=${diva}`, 45000);
+      const r = await api(`/api/departures?diva=${diva}`, 45000, again);
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
       if (cardPlace !== place) return;
@@ -1772,7 +1832,7 @@ async function showDepartures(diva, place, tapped) {
       box.hidden = false;
       noteDisruptions(box, data.lines || [], place);
     } catch {
-      box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
+      box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: dayLimited() ? dayLimitText() : tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
       box.hidden = false;
     }
   };
@@ -1783,7 +1843,7 @@ async function showDepartures(diva, place, tapped) {
   const until = Date.now() + 3 * 60000;
   depTimer = setInterval(() => {
     if (Date.now() > until) { clearInterval(depTimer); return; }
-    if (!document.hidden) load();
+    if (!document.hidden && !dayLimited()) load(true);
   }, 60000);
 }
 
@@ -2110,6 +2170,8 @@ async function maybeVehicles() {
       if (!list) return null;
       return list.flatMap(([rbl, line, planned, real, dir, towards, isReal]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards, isReal]));
     },
+    // the day's limit of the server reached: no readings, the timetable's vehicles until it is lifted
+    byTimetable: dayLimited,
     onTap: showVehicle,
     fps: localStorage.getItem("tv-fps") || "30",
     lifted: () => viaOn(),
@@ -2605,14 +2667,15 @@ async function transitRoute(later) {
   // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
   if (whenMode === "now") found = found.filter((t) => !begun(t));
   tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
-  if (!tripList.length) { $("tripDist").textContent = tr("keine Öffi-Verbindung"); return; }
+  if (!tripList.length) { $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); return; }
   renderOptions(later ? tripList.length - found.length : 0);
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
-// an open list for "now" drops what can no longer be reached: once a trip has begun, ask again
+// an open list for "now" drops what can no longer be reached: once a trip has begun, ask again (not while the day's
+// limit is reached: the answer would be a refusal)
 setInterval(() => {
-  if (whenMode === "now" && tripMode === "oeffi" && waypoint && !$("tripOptions").hidden && tripList.some(begun)) transitRoute();
+  if (whenMode === "now" && tripMode === "oeffi" && waypoint && !$("tripOptions").hidden && tripList.some(begun) && !dayLimited()) transitRoute();
 }, 30000);
 // a trip whose first step lies before this minute (Vienna time; times are HH:MM, a day wraps at midnight)
 function begun(t) {
@@ -3213,14 +3276,16 @@ async function geocodeList(q, typing) {
   const b = map.getBounds(), vb = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000);
   const ref = searchRef();
-  return (r.ok ? await r.json() : []).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
+  // (no answer from the service is not the same as nothing found: the caller says which)
+  if (!r.ok) throw new Error(r.status);
+  return (await r.json()).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
 }
 async function remoteSearch(field, q) {
   showSuggest(field, [], tr("Suche Adresse..."));
   try {
     const list = await geocodeList(q, false);
     showSuggest(field, list, list.length ? "" : tr("Nichts gefunden."));
-  } catch { showSuggest(field, [], tr("Suche gerade nicht erreichbar.")); }
+  } catch { showSuggest(field, [], dayLimited() ? dayLimitText() : tr("Suche gerade nicht erreichbar.")); }
 }
 // while typing: the places this page has at once, addresses from the search after a short pause below them
 let typeTimer = 0, typeSeq = 0;
@@ -3231,13 +3296,14 @@ function suggestWhileTyping(el, field) {
   if (q.length < 3) { showSuggest(field, local, ""); return; }
   showSuggest(field, local, local.length ? "" : tr("Suche Adresse..."));
   typeTimer = setTimeout(async () => {
-    let remote = [];
-    try { remote = await geocodeList(q, true); } catch {}
+    let remote = [], lost = false;
+    try { remote = await geocodeList(q, true); } catch { lost = true; }
     if (seq !== typeSeq || document.activeElement !== el) return;
     const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
     const top = local.slice(0, remote.length ? Math.max(4, mine.length) : 8);
     const items = [...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8);
-    showSuggest(field, items, items.length ? "" : tr("Nichts gefunden."));
+    // (the day's limit: said under the places this page has too, so it is clear why no address comes)
+    showSuggest(field, items, lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden."));
   }, 350);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
