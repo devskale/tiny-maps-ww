@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Tässä ei ole osoitetta",
   "Adresse kopieren": "Kopioi osoite",
   "Kopiert": "Kopioitu",
-  "Adressen in Österreich": "Osoitteet Itävallassa"
+  "Adressen in Österreich": "Osoitteet Itävallassa",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Karttaa ei voitu käynnistää. Lataa sivu uudelleen tai avaa se ajantasaisella selaimella."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

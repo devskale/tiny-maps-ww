@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Itt nincs cím",
   "Adresse kopieren": "Cím másolása",
   "Kopiert": "Másolva",
-  "Adressen in Österreich": "Címek Ausztriában"
+  "Adressen in Österreich": "Címek Ausztriában",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "A térképet nem sikerült elindítani. Töltse be újra az oldalt, vagy nyissa meg egy friss böngészőben."
  },
  "cats": {
   "sehenswert": "Látnivalók",

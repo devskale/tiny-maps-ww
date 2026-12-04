@@ -473,7 +473,8 @@ if (hashAtStart && location.hash !== hashAtStart) {
 }
 if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, warnCams, routeCams, setPos: (p) => { player.pos = p; } };
-function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
+// (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
+function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
 /* ---------- blips ---------- */
 // when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, then legend order

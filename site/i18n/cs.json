@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Tady není žádná adresa",
   "Adresse kopieren": "Kopírovat adresu",
   "Kopiert": "Zkopírováno",
-  "Adressen in Österreich": "Adresy v Rakousku"
+  "Adressen in Österreich": "Adresy v Rakousku",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Mapu se nepodařilo spustit. Načtěte stránku znovu nebo ji otevřete v aktuálním prohlížeči."
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

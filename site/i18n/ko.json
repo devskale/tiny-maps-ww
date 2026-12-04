@@ -216,7 +216,8 @@
   "Keine Adresse hier": "이곳에는 주소가 없습니다",
   "Adresse kopieren": "주소 복사",
   "Kopiert": "복사됨",
-  "Adressen in Österreich": "오스트리아의 주소"
+  "Adressen in Österreich": "오스트리아의 주소",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "지도를 시작할 수 없습니다. 페이지를 새로 고치거나 최신 브라우저에서 여세요."
  },
  "cats": {
   "sehenswert": "명소",

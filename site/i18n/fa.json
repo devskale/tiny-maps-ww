@@ -216,7 +216,8 @@
   "Keine Adresse hier": "اینجا نشانی‌ای نیست",
   "Adresse kopieren": "کپی نشانی",
   "Kopiert": "کپی شد",
-  "Adressen in Österreich": "نشانی‌ها در اتریش"
+  "Adressen in Österreich": "نشانی‌ها در اتریش",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "نقشه راه‌اندازی نشد. صفحه را دوباره بارگیری کنید یا آن را در یک مرورگر به‌روز باز کنید."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

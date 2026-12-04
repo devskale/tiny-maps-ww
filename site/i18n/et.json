@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Siin pole aadressi",
   "Adresse kopieren": "Kopeeri aadress",
   "Kopiert": "Kopeeritud",
-  "Adressen in Österreich": "Aadressid Austrias"
+  "Adressen in Österreich": "Aadressid Austrias",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Kaarti ei õnnestunud käivitada. Laadi leht uuesti või ava see uuemas brauseris."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

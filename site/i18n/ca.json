@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Aquí no hi ha cap adreça",
   "Adresse kopieren": "Copia l'adreça",
   "Kopiert": "Copiat",
-  "Adressen in Österreich": "Adreces a Àustria"
+  "Adressen in Österreich": "Adreces a Àustria",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "El mapa no s'ha pogut iniciar. Torna a carregar la pàgina o obre-la en un navegador actualitzat."
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

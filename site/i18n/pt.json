@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Nenhuma morada aqui",
   "Adresse kopieren": "Copiar a morada",
   "Kopiert": "Copiado",
-  "Adressen in Österreich": "Moradas na Áustria"
+  "Adressen in Österreich": "Moradas na Áustria",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Não foi possível iniciar o mapa. Recarregue a página ou abra-a num navegador atualizado."
  },
  "cats": {
   "sehenswert": "Locais de interesse",

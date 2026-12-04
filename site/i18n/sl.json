@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Tu ni naslova",
   "Adresse kopieren": "Kopiraj naslov",
   "Kopiert": "Kopirano",
-  "Adressen in Österreich": "Naslovi v Avstriji"
+  "Adressen in Österreich": "Naslovi v Avstriji",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Zemljevida ni bilo mogoče zagnati. Znova naložite stran ali jo odprite v posodobljenem brskalniku."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

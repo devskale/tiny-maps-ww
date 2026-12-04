@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Nenhum endereço aqui",
   "Adresse kopieren": "Copiar o endereço",
   "Kopiert": "Copiado",
-  "Adressen in Österreich": "Endereços na Áustria"
+  "Adressen in Österreich": "Endereços na Áustria",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Não foi possível iniciar o mapa. Recarregue a página ou abra-a em um navegador atualizado."
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

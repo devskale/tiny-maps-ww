@@ -216,7 +216,8 @@
   "Keine Adresse hier": "لا يوجد عنوان هنا",
   "Adresse kopieren": "نسخ العنوان",
   "Kopiert": "تم النسخ",
-  "Adressen in Österreich": "العناوين في النمسا"
+  "Adressen in Österreich": "العناوين في النمسا",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "تعذّر تشغيل الخريطة. أعد تحميل الصفحة أو افتحها في متصفح حديث."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

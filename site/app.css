@@ -28,7 +28,9 @@
   --edge-r: max(var(--gap), env(safe-area-inset-right, 0px));
   --edge-b: max(var(--gap), env(safe-area-inset-bottom, 0px));
   --radar-w: 232px;
-  color-scheme: light;
+  /* (only light: browsers that darken light pages by force, as Opera's dark web pages or Chrome's auto dark mode,
+     leave this page as it is; they turned the off switches' white knobs black on the black sheet) */
+  color-scheme: only light;
 }
 * { box-sizing: border-box; }
 /* the sea around the island: Safari takes its bar colours top and bottom from here */
@@ -400,7 +402,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }
 
-.notice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(80%, 420px); margin: 0; padding: 14px 18px; background: var(--hud-solid); font: 600 18px/1.35 var(--font-ui); letter-spacing: .03em; text-align: center; }
+.notice { position: absolute; z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(80%, 420px); margin: 0; padding: 14px 18px; background: var(--hud-solid); font: 600 18px/1.35 var(--font-ui); letter-spacing: .03em; text-align: center; }
 
 @media (max-width: 900px) {
   .credit { max-width: calc(100% - var(--radar-w) - 30px - var(--edge-r)); }

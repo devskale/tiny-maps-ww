@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Δεν υπάρχει διεύθυνση εδώ",
   "Adresse kopieren": "Αντιγραφή διεύθυνσης",
   "Kopiert": "Αντιγράφηκε",
-  "Adressen in Österreich": "Διευθύνσεις στην Αυστρία"
+  "Adressen in Österreich": "Διευθύνσεις στην Αυστρία",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Ο χάρτης δεν μπόρεσε να ξεκινήσει. Φορτώστε ξανά τη σελίδα ή ανοίξτε την σε ενημερωμένο πρόγραμμα περιήγησης."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

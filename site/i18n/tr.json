@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Burada adres yok",
   "Adresse kopieren": "Adresi kopyala",
   "Kopiert": "Kopyalandı",
-  "Adressen in Österreich": "Avusturya'daki adresler"
+  "Adressen in Österreich": "Avusturya'daki adresler",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Harita başlatılamadı. Sayfayı yeniden yükleyin veya güncel bir tarayıcıda açın."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Здесь нет адреса",
   "Adresse kopieren": "Скопировать адрес",
   "Kopiert": "Скопировано",
-  "Adressen in Österreich": "Адреса в Австрии"
+  "Adressen in Österreich": "Адреса в Австрии",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Не удалось запустить карту. Перезагрузите страницу или откройте её в современном браузере."
  },
  "cats": {
   "sehenswert": "Достопримечательности",

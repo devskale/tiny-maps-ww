@@ -216,7 +216,8 @@
   "Keine Adresse hier": "Ovdje nema adrese",
   "Adresse kopieren": "Kopiraj adresu",
   "Kopiert": "Kopirano",
-  "Adressen in Österreich": "Adrese u Austriji"
+  "Adressen in Österreich": "Adrese u Austriji",
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Karta se nije mogla pokrenuti. Ponovno učitaj stranicu ili je otvori u ažuriranom pregledniku."
  },
  "cats": {
   "sehenswert": "Znamenitosti",
