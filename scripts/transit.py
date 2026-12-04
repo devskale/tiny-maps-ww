@@ -828,7 +828,8 @@ def main():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
         osm = None
-        cands = osm_lines.get(routes[p["r"]][0], [])
+        # (a line under another name in OpenStreetMap: the Badner Bahn is BB in the timetable, WLB there)
+        cands = osm_lines.get(routes[p["r"]][0], []) or osm_lines.get({"BB": "WLB"}.get(routes[p["r"]][0], ""), [])
         if cands:
             pts = [(stops[i][1], stops[i][2]) for i in p["s"]]
             scored = sorted(((along_fit(c[0], pts), c) for c in cands), key=lambda x: x[0][0])
