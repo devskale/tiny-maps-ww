@@ -109,7 +109,8 @@
     </header>
     <label class="set-row"><span>Sprache</span><select id="langSelect"></select></label>
     <label class="set-row"><span>Schriftgröße</span><select id="setText"><option value="m">Normal</option><option value="l">Groß</option><option value="xl">Sehr groß</option></select></label>
-    <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch"></label>
+    <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
+    <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
     <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
     <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
     <label class="set-row" id="rowFps"><span>Bewegung der Öffis</span><select id="setFps"><option value="eco">Sparsam</option><option value="30">Flüssig</option><option value="60">60 fps</option></select></label>
@@ -246,6 +247,7 @@
     Adressen in Österreich <a href="https://www.bev.gv.at/Services/Produkte/Adressregister.html" target="_blank" rel="noopener">&copy;&#xFE0E; Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, Koordinaten umgerechnet und ausgewählt.
     Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
+    Sprachansagen <a href="https://github.com/marselnenaj/tiny-voca-de" target="_blank" rel="noopener">tiny-voca-de</a>, <a href="https://github.com/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a>.
     Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
     <span id="districtCredit">Bezirke, Baustellen und Baukörpermodell <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>
     Idee und Farben nach <a href="https://tiny.london/" target="_blank" rel="noopener">tiny.london</a>.

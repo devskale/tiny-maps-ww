@@ -218,7 +218,8 @@
   "Kopiert": "Kopyalandı",
   "Adressen in Österreich": "Avusturya'daki adresler",
   "Zurück zum Fahrzeug": "Araca dön",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Harita başlatılamadı. Sayfayı yeniden yükleyin veya güncel bir tarayıcıda açın."
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Harita başlatılamadı. Sayfayı yeniden yükleyin veya güncel bir tarayıcıda açın.",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "Anonsları doğrudan cihazında çalışan bir yapay zeka sesi okur."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

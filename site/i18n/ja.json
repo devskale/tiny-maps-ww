@@ -218,7 +218,8 @@
   "Kopiert": "コピーしました",
   "Adressen in Österreich": "オーストリアの住所",
   "Zurück zum Fahrzeug": "車両に戻る",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "地図を起動できませんでした。ページを再読み込みするか、最新のブラウザで開いてください。"
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "地図を起動できませんでした。ページを再読み込みするか、最新のブラウザで開いてください。",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "案内は、端末上で直接動くAI音声が読み上げます。"
  },
  "cats": {
   "sehenswert": "観光スポット",

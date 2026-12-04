@@ -4371,7 +4371,7 @@ $("navVoice").addEventListener("click", () => setVoice(!voice.on));
   $("settingsClose").addEventListener("click", () => open(false));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
   addEventListener("pointerdown", (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
-  $("rowVoice").hidden = $("rowChime").hidden = !HAS_VOICE;
+  $("rowVoice").hidden = $("rowChime").hidden = $("noteVoice").hidden = !HAS_VOICE;
   $("setVoice").checked = voice.on;
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
   $("setChime").checked = voice.chime;

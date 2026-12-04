@@ -218,7 +218,8 @@
   "Kopiert": "복사됨",
   "Adressen in Österreich": "오스트리아의 주소",
   "Zurück zum Fahrzeug": "차량으로 돌아가기",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "지도를 시작할 수 없습니다. 페이지를 새로 고치거나 최신 브라우저에서 여세요."
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "지도를 시작할 수 없습니다. 페이지를 새로 고치거나 최신 브라우저에서 여세요.",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "안내는 기기에서 직접 실행되는 AI 음성이 읽어 줍니다."
  },
  "cats": {
   "sehenswert": "명소",

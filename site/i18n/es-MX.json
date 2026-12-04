@@ -218,7 +218,8 @@
   "Kopiert": "Copiado",
   "Adressen in Österreich": "Direcciones en Austria",
   "Zurück zum Fahrzeug": "Volver al vehículo",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "No se pudo iniciar el mapa. Vuelve a cargar la página o ábrela en un navegador actualizado."
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "No se pudo iniciar el mapa. Vuelve a cargar la página o ábrela en un navegador actualizado.",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "Los avisos los dice una voz de IA que funciona directamente en tu dispositivo."
  },
  "cats": {
   "sehenswert": "Lugares de interés",

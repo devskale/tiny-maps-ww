@@ -218,7 +218,8 @@
   "Kopiert": "Copied",
   "Adressen in Österreich": "Addresses in Austria",
   "Zurück zum Fahrzeug": "Back to the vehicle",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "The map could not start. Reload the page or open it in an up-to-date browser."
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "The map could not start. Reload the page or open it in an up-to-date browser.",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "The announcements are spoken by an AI voice that runs right on your device."
  },
  "cats": {
   "sehenswert": "Sights",

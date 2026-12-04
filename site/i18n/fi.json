@@ -218,7 +218,8 @@
   "Kopiert": "Kopioitu",
   "Adressen in Österreich": "Osoitteet Itävallassa",
   "Zurück zum Fahrzeug": "Takaisin ajoneuvoon",
-  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Karttaa ei voitu käynnistää. Lataa sivu uudelleen tai avaa se ajantasaisella selaimella."
+  "Die Karte konnte nicht starten. Lade die Seite neu oder öffne sie in einem aktuellen Browser.": "Karttaa ei voitu käynnistää. Lataa sivu uudelleen tai avaa se ajantasaisella selaimella.",
+  "Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.": "Kuulutukset lukee tekoälyääni, joka toimii suoraan laitteellasi."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",
