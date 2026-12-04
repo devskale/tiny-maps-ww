@@ -182,7 +182,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (run - late > p.span) continue;
           const el = Math.max(0, run - late);          // not off yet: it waits at its first stop
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
-          let along = alongAt(p, el);
+          // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
+          let along = known?.held ? p.at[k] : alongAt(p, el);
           if (known) {
             // a new lateness moves nothing with a jump: it glides there (never backwards; over 400 m off it is set)
             const dt = (tnow - (known.t ?? tnow)) / 1000, pace = known.last != null && dt > 0 ? Math.max(0, (along - known.last) / dt) : 8;
@@ -295,7 +296,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           // a real time says how late, measured against this timetable (so it reaches the stop at the real time);
           // a time by the timetable alone keeps what was known
           // (wl: the lateness as the Wiener Linien count it, against their own timetable: what the card shows)
-          if (best[6] !== 0) lateness.set(q.key, { ...was, sec: best[3] - planned, wl: best[3] - best[2], at: Date.now(), plan: false });
+          // a lateness that grows about as fast as time goes (two readings running): the vehicle is not moving, it
+          // waits somewhere (its first stop, held at a stop); the countdown only slides on
+          const sec = best[3] - planned, since = was?.at ? (Date.now() - was.at) / 1000 : 0;
+          const held = since > 20 && was?.sec != null && sec - was.sec > since * 0.8 ? (was.held || 0) + 1 : 0;
+          if (best[6] !== 0) lateness.set(q.key, { ...was, sec, wl: best[3] - best[2], at: Date.now(), plan: false, held });
           else if (PLAN_TOO || was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
           break;
         }
