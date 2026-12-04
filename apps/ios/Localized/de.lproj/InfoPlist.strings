@@ -1,0 +1,2 @@
+/* The question iOS asks before the app may use the position (Info.plist has the English one) */
+"NSLocationWhenInUseUsageDescription" = "Ich zeige auf der Karte, wo du bist, und beginne Routen und Navigation dort.";
