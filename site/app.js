@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204145720";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204145720";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204145720";
-const V = "20261204145720"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204155723";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204155723";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204155723";
+const V = "20261204155723"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "922ef09b83e5";
@@ -1248,9 +1248,9 @@ map.on("click", (e) => {
   if (f) openCard(f);
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
-  // a plain click is for looking around: a destination only while the route planner waits for one (otherwise by
-  // right-click or long press, "Route hierher" on a place, or the search)
-  else if (!$("trip").hidden && !waypoint && map.getZoom() >= 11) setWaypoint([e.lngLat.lng, e.lngLat.lat], null);
+  // a tap on a free spot sets the destination there (a new tap moves it): on a phone there is no right-click, and a
+  // long press is not what anyone tries first. Far out a tap is for looking around, so only from city zoom on
+  else if (map.getZoom() >= 11) setWaypoint([e.lngLat.lng, e.lngLat.lat], null);
 });
 // the nearest city pin within reach of a click (44 px, 56 on touch screens)
 function nearCity(pt) {
