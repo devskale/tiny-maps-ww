@@ -155,6 +155,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
   const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 }, LAYOVER = 120, END_WAIT = 60;
+  // a vehicle ahead of its place (it turned out later than thought) rolls on at this pace (m/s) to the next stop and
+  // waits there: its place may stand still for a while (at a stop), and so would a vehicle rolling at a share of it
+  const CRAWL = { bus: 3, tram: 3, metro: 5, rail: 5 };
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
     const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
@@ -238,7 +241,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             // thought): on at a third of its pace instead of standing in the street, until its place catches up
             known.cur = known.cur == null || dt > 2 || Math.abs(along - known.cur) > 400 ? along
               : along >= known.cur ? known.cur + Math.min(Math.min(17, pace + 4) * dt, along - known.cur)
-              : Math.max(known.cur, Math.min(stopAhead(p, k, known.cur), known.cur + pace * 0.33 * dt));
+              : Math.max(known.cur, Math.min(stopAhead(p, k, known.cur), known.cur + Math.max(pace * 0.33, CRAWL[p.kind] || 3) * dt));
             known.t = tnow; known.last = along; along = known.cur;
           }
           add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
@@ -474,7 +477,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const under = q.under, { verts, ids } = under ? ghost : solid;
         // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
         // own direction (OpenStreetMap's, p.m) and for a bus it runs in the middle of its line
-        if (!under && p.kind === "tram" && !p.m) {
+        if (false) {
           const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = 1.5;
           const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
           fx += rx; fy += ry; bx += rx; by += ry;
@@ -490,8 +493,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
         const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;
         const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
-        // a U-Bahn on the street also goes into the x-ray (drawn in the top layer where a building hides it)
-        const seeThrough = !under && which === "ghost" && p.kind === "metro";
+        // a U-Bahn on the street also goes into the x-ray (drawn where a building hides it, see below)
+        const seeThrough = !under && which === "solid" && p.kind === "metro";
         const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
           const s0 = verts.length / 16;
           pts.forEach((pt3, i) => verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...body, ...extra, shade));
@@ -557,14 +560,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // in a tunnel: faint, through everything
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       pass(ghost, true);
-      // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where something stands in front
-      // of it, as in a tunnel; where it is seen, nothing more
+    } else {
+      // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where a building stands in
+      // front of it, as in a tunnel. Drawn before the trains themselves, against the buildings' depth alone (after
+      // them, a train's own far side would count as hidden behind its near side and veil it in its line's colour)
       if (xray.ids.length) {
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.GREATER); gl.depthMask(false);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         pass(xray, true);
-        gl.depthFunc(gl.LEQUAL); gl.disable(gl.DEPTH_TEST);
       }
-    } else {
       // on the street: solid, tested against the depth the buildings left, so a house in front hides them
       gl.depthMask(true);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);

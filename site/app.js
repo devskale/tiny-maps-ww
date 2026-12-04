@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204054011";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204054011";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204054011";
-const V = "20261204054011"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204055518";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204055518";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204055518";
+const V = "20261204055518"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "69752476074f";
+const DV = "8c2edff73cb2";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2031,7 +2031,35 @@ map.once("idle", maybeVehicles);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
 let ubahnTracks = null;
+// the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
+const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;
+const along3 = (g, fn) => {
+  for (let i = 1; i < g.length; i++) {
+    const [ax, ay] = g[i - 1], [bx, by] = g[i], n = Math.max(1, Math.ceil(Math.hypot((bx - ax) * TKX, (by - ay) * TKY) / 3));
+    for (let t = i === 1 ? 0 : 1; t <= n; t++) fn(ax + ((bx - ax) * t) / n, ay + ((by - ay) * t) / n);
+  }
+};
+const markTrack = (g) => along3(g, (x, y) => trackGrid.add(Math.floor(x / TG) + ":" + Math.floor(y / TG)));
+const nearTrack = (x, y) => {
+  const cx = Math.floor(x / TG), cy = Math.floor(y / TG);
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (trackGrid.has(cx + dx + ":" + (cy + dy))) return true;
+  return false;
+};
+const ownStretches = (g) => {
+  const runs = [];
+  let run = [], prev = null;
+  // (each stretch begins and ends at the point where it leaves and joins a drawn track, so it meets it)
+  along3(g, (x, y) => {
+    if (nearTrack(x, y)) { if (run.length) { run.push([x, y]); if (run.length >= 5) runs.push(run); } run = []; }
+    else { if (!run.length && prev) run.push(prev); run.push([x, y]); }
+    prev = [x, y];
+  });
+  if (run.length >= 4) runs.push(run);
+  runs.forEach(markTrack);
+  return runs;
+};
 async function ubahnFromTracks(T) {
+  trackGrid.clear();
   const own = new Map();
   for (const p of T.patterns) {
     const r = T.routes[p.r];
@@ -2048,11 +2076,18 @@ async function ubahnFromTracks(T) {
     const pick = [ps[0]], ends = (p) => [p.s[0], p.s[p.s.length - 1]];
     const back = ps.find((p) => ends(p)[0] !== ends(ps[0])[0] && ends(p)[1] !== ends(ps[0])[1]);
     if (back) pick.push(back);
-    const stops = new Set(pick.flatMap((p) => p.s));
+    const stops = new Set(pick.flatMap((p) => p.s)), main = pick.length;
     for (const p of ps) if (!pick.includes(p) && p.s.some((st) => !stops.has(st))) { pick.push(p); p.s.forEach((st) => stops.add(st)); }
-    // cut where it goes underground: above ground it is drawn as track (ballast, sleepers, two rails)
-    for (const p of pick) for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, false]])
-      features.push({ type: "Feature", properties: { ref, colour: colourOf(ref), og: og ? 1 : 0 }, geometry: { type: "LineString", coordinates: g } });
+    // cut where it goes underground (in a tunnel the track's bed is darker). The longest course each way is drawn
+    // whole; another only where it runs on a track of its own (a branch, a siding): drawn twice on one track, its
+    // sleepers would lie over each other out of step
+    pick.forEach((p, n) => {
+      for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, false]]) {
+        const runs = n < main ? [g] : ownStretches(g);
+        for (const r of runs) features.push({ type: "Feature", properties: { ref, colour: colourOf(ref), og: og ? 1 : 0 }, geometry: { type: "LineString", coordinates: r } });
+      }
+      if (n === main - 1 || (main === 1 && n === 0)) for (const f of features) if (f.properties.ref === ref) markTrack(f.geometry.coordinates);
+    });
   }
   ubahnTracks = { type: "FeatureCollection", features };
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);

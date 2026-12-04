@@ -599,6 +599,41 @@ def main():
 
     osm_used = [0]
 
+    def hybrid_line(shape, line, flags, proj, far, pts):
+        """OpenStreetMap's line between the first and the last stop along it, the timetable's course (shape) before
+        and after; only when the stops off the line are all at the start and the end. None when it does not fit."""
+        n = len(pts)
+        a = next(i for i in range(n) if i not in far) if len(far) < n else None
+        if a is None:
+            return None
+        b = max(i for i in range(n) if i not in far)
+        if b - a < 2 or any(a < i < b for i in far):
+            return None
+        (ka, ta, pa), (kb, tb, pb) = proj[a], proj[b]
+        if (kb, tb) <= (ka, ta):
+            return None
+        mid = [pa] + [line[k] for k in range(ka + 1, kb + 1)] + [pb]
+        mid_f = [flags[ka]] + [flags[k] for k in range(ka + 1, kb + 1)] + [flags[min(kb + 1, len(flags) - 1)]]
+        d2 = lambda q, r: ((q[0] - r[0]) * skx) ** 2 + ((q[1] - r[1]) * sky) ** 2
+        head, tail = [], []
+        ia = 0
+        if a > 0:
+            ia = min(range(len(shape)), key=lambda k: d2(shape[k], pa))
+            if d2(shape[ia], pa) > 30 ** 2:
+                return None
+            head = [tuple(q) for q in shape[:ia]]
+        if b < n - 1:
+            ib = min(range(ia, len(shape)), key=lambda k: d2(shape[k], pb))
+            if d2(shape[ib], pb) > 30 ** 2:
+                return None
+            tail = [tuple(q) for q in shape[ib + 1:]]
+        out = head + mid + tail
+        out_f = [False] * len(head) + mid_f + [False] * len(tail)
+        m2, near2, proj2 = along_fit(out, pts)
+        if m2 >= 25 or near2 < n:
+            return None
+        return out, out_f, proj2
+
     def under_runs(pts, line, flags):
         """Which of a line's points lie underground, as runs [first, last] of point numbers: each point as the
         nearest point of OpenStreetMap's line it was made from."""
@@ -650,7 +685,15 @@ def main():
                           for i in far)
             if os.environ.get("DEBUG_OSM") == routes[p["r"]][0]:
                 print("fit", routes[p["r"]][0], len(pts), "stops:", [(round(m), n) for (m, n, _), _ in scored], "far", far, flush=True)
-            if far and str(routes[p["r"]][1]) != "1":
+            kind = str(routes[p["r"]][1])
+            # a tram or train trip that leaves its route's line only at its ends (from or to a depot, a short turn
+            # by another loop): on OpenStreetMap's line in between, on the timetable's own course at the ends
+            if far and kind in ("0", "1", "2") and not (kind == "1" and ends_ok) and p["line"] and len(p["line"]) > 1:
+                hybrid = hybrid_line(p["line"], best_line, best_flags, osm_proj, far, pts)
+                if hybrid:
+                    best_line, best_flags, osm_proj = hybrid
+                    far, ends_ok, mean = [], True, 0
+            if far and kind != "1":
                 ends_ok = False   # only the U-Bahn (a bus keeps to streets, a tram to its loops at the ends)
             if mean < 25 and ends_ok:
                 # the line reaches on to such a terminus, along the track's own direction
