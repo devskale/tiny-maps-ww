@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204074316";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204074316";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204074316";
-const V = "20261204074316"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204074816";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204074816";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204074816";
+const V = "20261204074816"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "e47cf90782a8";
+const DV = "50ebbf7f8086";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2326,7 +2326,7 @@ function showVehicle(v) {
         // pointed at in the list: the station marked on the map; clicked: the map goes there
         r.addEventListener("mouseenter", () => markStop(x.pos));
         r.addEventListener("mouseleave", () => markStop(null));
-        r.addEventListener("click", () => map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }));
+        r.addEventListener("click", () => { stopFollow(); if (riding) stopRide(); map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }); });
         r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
           Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
           Object.assign(document.createElement("span"), { className: "stop-time" + (x.plan != null ? (x.sec > x.plan ? " is-late" : " is-early") : ""), textContent: hhmm(x.sec) }));

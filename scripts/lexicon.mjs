@@ -25,8 +25,14 @@ const texts = [];
 const say = ["Los geht's", "Ziel erreicht", "Du hast dein Ziel erreicht.", "Route gestartet.", "Route wird neu berechnet.", "bis zum Ziel",
   "Jetzt", "In", "Metern", "Kilometern", "Stunde", "Minuten", "Minute", "links", "rechts", "leicht", "scharf", "geradeaus", "wenden", "Wenden",
   "abbiegen", "halten", "Im Kreisverkehr", "Ausfahrt", "An der Gabelung", "Am Ende der Straße", "Einfädeln", "Auffahrt nehmen", "Weiter", "in",
-  "Links", "Rechts", "Leicht", "Scharf", "danach", "weiter", "Kreisverkehr", "Gabelung", "nehmen", "Straße", "Gasse", "Platz", "Weg"];
+  "Links", "Rechts", "Leicht", "Scharf", "danach", "weiter", "Kreisverkehr", "Gabelung", "nehmen", "Straße", "Gasse", "Platz", "Weg",
+  // riding along (the announcements as on board) and the cameras on the way
+  "Nächste Haltestelle", "Endstation.", "Bitte alle aussteigen.", "Umsteigen zur", "Umsteigen zu den Linien", "und", "Richtung",
+  "Ab hier bitte absteigen und schieben.", "Abschnittskontrolle", "Ende der Abschnittskontrolle.", "Rotlichtkamera", "Radarbox",
+  "erlaubt sind", "auf", "Kilometern"];
 texts.push(...say);
+// the U-Bahn lines as said in "Umsteigen zur U2" or "zu den Linien U1 und U3"
+for (const l of ["U1", "U2", "U3", "U4", "U5", "U6"]) texts.push(`Umsteigen zur ${l}.`, `Linien ${l} und ${l}.`);
 for (let n = 0; n <= 999; n++) texts.push(cardinal(n));
 for (let n = 1; n <= 12; n++) texts.push(ordinal(n, "te"), ordinal(n, "ten"));
 for (let n = 1; n <= 30; n += 0.1) texts.push(String(Math.round(n * 10) / 10).replace(".", ","));
@@ -43,11 +49,25 @@ for (const slug of fs.readdirSync(data)) {
     if (f === "districts.json") for (const ft of j.features) texts.push(ft.properties.name);
   }
 }
-const at = path.join(data, "at", "c");
+// every stop of the timetables (the announcements say them all)
+for (const slug of fs.readdirSync(data)) {
+  for (const f of ["transit2.json", "transit.json"]) {
+    const p = path.join(data, slug, f);
+    if (!fs.existsSync(p)) continue;
+    for (const st of JSON.parse(fs.readFileSync(p, "utf8")).stops || []) st[0] && texts.push(st[0], `Nächste Haltestelle: ${st[0]}.`);
+    break;
+  }
+}
+// all Austria: the places' names per cell (c/), their details (d/, the address second) in files of their own
+const at = path.join(data, "at", "c"), atd = path.join(data, "at", "d");
 if (fs.existsSync(at)) for (const f of fs.readdirSync(at)) {
   const j = JSON.parse(fs.readFileSync(path.join(at, f), "utf8"));
-  for (const p of j.p) p[3] && texts.push(p[3]);
-  for (const d of j.d) d[1] && texts.push(d[1].split(",")[0]);
+  for (const p of j.p || []) p[3] && texts.push(p[3]);
+  for (const d of j.d || []) d[1] && texts.push(d[1].split(",")[0]);
+}
+if (fs.existsSync(atd)) for (const f of fs.readdirSync(atd)) {
+  const j = JSON.parse(fs.readFileSync(path.join(atd, f), "utf8"));
+  for (const d of Array.isArray(j) ? j : []) d?.[1] && texts.push(String(d[1]).split(",")[0]);
 }
 // street names of the routable city networks
 for (const slug of fs.readdirSync(path.join(ROOT, "data"))) {
@@ -63,9 +83,12 @@ for (const t of texts) {
 }
 console.log(texts.length, "texts,", words.size, "words");
 
-// 3. eSpeak in batches: "word.\n" per entry gives one output line per word
-const list = [...words];
+// 3. eSpeak in batches: "word.\n" per entry gives one output line per word (with --fix-only: the words already on
+// disk, only step 3b run again)
+const FIX_ONLY = process.argv.includes("--fix-only");
+const list = FIX_ONLY ? [] : [...words];
 const lex = new Map();
+if (FIX_ONLY) for (const f of fs.readdirSync(path.join(ROOT, "site", "tts", "lex"))) for (const [w, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, "site", "tts", "lex", f), "utf8")))) lex.set(w, v);
 const BATCH = 500;
 for (let i = 0; i < list.length; i += BATCH) {
   const part = list.slice(i, i + BATCH);
@@ -79,6 +102,25 @@ for (const w of ["in", "In", "an", "auf", "die", "der", "das", "den", "dem", "na
   const ctx = (await espeak(`geh ${w} Wien`)).split(/\s+/);
   if (ctx.length === 3) lex.set(w, ctx[1]);
 }
+
+// 3b. compound names whose second part begins with st or sp (Bahn-straße, Rauhen-stein-gasse, Taub-stummen-gasse):
+// eSpeak does not know the compound and says s-t there. Said as two words and joined, the second part gets its
+// sch (ʃt, ʃp), its stress made the secondary one. Only after a first part of four letters or more (Kristall stays)
+const TAIL = /^(.{4,}?)(straße|strasse|steig|stein|stern|stadt|stätte|stift|steg|stiege|stadion|stadl|spital|spitz|sport|stube|stumm|stall|stock|stand|stamm|strand)/i;
+const fix = [];
+for (const [w, ipa] of lex) { const m = w.match(TAIL); if (m && !/ʃ_[tp]/.test(ipa)) fix.push([w, m[1], w.slice(m[1].length)]); }
+let fixed = 0;
+for (let i = 0; i < fix.length; i += BATCH) {
+  const part = fix.slice(i, i + BATCH);
+  const lines = (await espeak(part.map(([, a, b]) => `${a} ${b}.`).join("\n"))).split("\n").map((l) => l.trim());
+  if (lines.length !== part.length) continue;
+  part.forEach(([w], k) => {
+    const two = lines[k].split(/\s+/);
+    if (two.length !== 2 || !/^ʃ_[tp]/.test(two[1])) return;
+    lex.set(w, two[0] + "_" + two[1].replace("ˈ", "ˌ")); fixed++;
+  });
+}
+console.log(`\n${fixed} of ${fix.length} compounds said with sch`);
 
 // 4. shards by a small hash of the word, so the page fetches only what it needs
 const fnv = (s) => { let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
