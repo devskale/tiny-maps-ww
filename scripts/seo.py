@@ -4,7 +4,8 @@
 maps.nenaj.at holds them all (one address for Austria and its cities):
   /orte/, /orte/<city or town>/, /orte/<city or town>/<kind>/              German, places by district or postcode
   /en/places/, /en/places/<city or town>/, /en/places/<city or town>/<kind>/   English
-Written to site/p/maps.nenaj.at/..., plus sitemap.xml, robots.txt and llms.txt. The Worker serves them.
+Written to site/orte/... and site/en/places/... (plain files, no Worker), plus sitemap.xml, robots.txt and llms.txt
+per host in site/p/<host>/, which the Worker serves.
 Data: OpenStreetMap (ODbL); towns and populations from data/towns.osm.json (Overpass, place=city|town).
 """
 import datetime as dt
@@ -172,7 +173,10 @@ class Site:
                            og=f"{self.host}/og-{og or self.slug}.jpg", ld=json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c"),
                            home=mapq, brand=e(brand), maplink=mapq + maplink, show=t["show"], other=url_en if lang == "de" else url_de,
                            otherlang="en" if lang == "de" else "de", switch=t["switch"], body="\n".join(body), foot=t["foot"].format(s=STAND[lang]), aside=aside, maptag="Karte" if lang == "de" else "Map", beacon=BEACON)
-        out = os.path.join(ROOT, "p", self.dir, t["list"], path)
+        # (the lists are plain files at their own address, /orte/... and /en/places/..., served without the Worker: crawlers
+        # read thousands of them, and every Worker request counts against the day's limit; only sitemap, robots and
+        # llms.txt differ per host and stay in site/p/<host name>/)
+        out = os.path.join(ROOT, t["list"], path)
         os.makedirs(out, exist_ok=True)
         open(os.path.join(out, "index.html"), "w").write(page)
         self.urls.append(url)

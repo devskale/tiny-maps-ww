@@ -6,6 +6,8 @@ data/**/gtfs.zip
 site/c/
 site/m/
 site/p/
+site/orte/
+site/en/
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools
