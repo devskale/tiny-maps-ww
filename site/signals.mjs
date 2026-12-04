@@ -26,8 +26,9 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
   const mx = (lng) => (180 + lng) / 360, my = (lat) => (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
   map.on("resize", () => { measure(); stale = true; });
   // once more as it is now when the camera stops, always: the last rebuild while moving had a margin and may be up to
-  // 100 ms old, and the last moving frame may have been within the tolerance above
-  map.on("moveend", () => { stale = true; if (map.getLayer(id)) map.triggerRepaint(); });
+  // 100 ms old, and the last moving frame may have been within the tolerance above (not held back by the 100 ms either,
+  // should the next ease start in the same frame)
+  map.on("moveend", () => { stale = true; builtAt = -1e9; if (map.getLayer(id)) map.triggerRepaint(); });
   function rebuild(M, z, w, h, moving) {
     const c = map.getCenter();
     ox = mx(c.lng); oy = my(c.lat);
