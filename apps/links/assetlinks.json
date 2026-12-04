@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "at.nenaj.tinymaps",
+      "sha256_cert_fingerprints": [
+        "PLAY_APP_SIGNING_KEY_SHA256",
+        "C7:98:FC:53:8D:11:09:26:13:2A:D9:6C:46:40:DA:14:FF:4D:22:61:CB:51:4B:40:1E:3B:E7:DD:00:F3:BC:BD"
+      ]
+    }
+  }
+]

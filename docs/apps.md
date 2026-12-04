@@ -23,8 +23,22 @@ stays as it is) and writes about 110 MB in some 3,100 files. Build it again afte
 or `local/phone/layer.mjs`, and copy the directory into the app as it is (Android: an assets folder, iOS: a folder
 reference in the app bundle). `phone/app.json` names the build (`stamp`).
 
-The detailed building model of Wien (`site/data/wien/bkm/`, about 55 MB) is not in git: it goes into the bundle only
-when `scripts/fetch_bkm.py` has built it. Without it the setting "Detaillierte Gebäude in Wien" finds no data.
+Two data sets are not in git: Wien's detailed building model (`site/data/wien/bkm/`, about 55 MB,
+`scripts/fetch_bkm.py`) and every address in Austria (`site/data/at/a/`, about 57 MB, `scripts/addresses.py`).
+`--data <a site folder>` takes them from a checkout that has them (`--data ~/Work/tiny-vienna/site`). Without the
+buildings the setting "Detaillierte Gebäude in Wien" is hidden in the apps; without the addresses an address at a
+point comes from `/api/reverse` in the app (Photon and Nominatim). With both the bundle is about 220 MB, 105 MB
+compressed: under Google Play's 200 MB for an app's base download.
+
+The legal notice and privacy policy belong to whoever publishes the apps and stay out of git, as the website's do.
+`--legal <folder>` (default `~/.config/tiny-maps/legal`) takes `impressum.html`, `datenschutz.html`, `legal.html`,
+`privacy.html` and `legal.css` written for the apps (they talk to the services directly, not through Cloudflare, and
+have no analytics); the map pages then link them at `/impressum` and so on. Without them the pages show no such links.
+
+Each map page gets the website's security policy as a `<meta http-equiv="Content-Security-Policy">`, first in the head,
+with the page's inline style and start script allowed by their hashes (made after every other change to the page) and
+without what only the website has (Cloudflare's analytics and bot check, `frame-ancestors`). `'self'` is the app's own
+address; `tinymaps://app` is named as well, should WebKit not count its scheme as `'self'`.
 
 ## What is in it
 
@@ -170,13 +184,81 @@ node local/phone/test.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9
 - The list pages (`/orte`, `/en/places`), the sitemap and the link previews stay on the website.
 - No web analytics.
 - The Worker's per-address limits count per app: a guard for the services' fair use.
+- The live times come every 30 s for the vehicles on the map and after 10 s for new ones (`LIVE_EVERY` 30 and
+  `LIVE_FRESH` 10 in the layer's `env`), as on your own computer: in an app one person asks, and the website's slower
+  pace only protects the Worker's daily limit, which the apps do not use.
+
+## Riding along
+
+In the apps a ride along goes on with the app closed: the person picks the stop to get off at ("Hier aussteigen" in
+the vehicle's stop list), chooses whether every stop is announced or only that one, closes the app and listens to
+music; before each stop the music goes quieter for the announcement, and before the stop to get off at there is an
+announcement of its own and the phone vibrates. The screens are on the page "Apps" of the Bogen file "tiny vienna".
+The website is unchanged.
+
+The page and the app share the work:
+
+- `site/app.js` hands the app the trip when the ride starts (`ride.start`: line, direction, colour, each stop with
+  its name, place, time by the vehicle's real time where the map knows it, and its platforms, the next stop, the stop to
+  get off at, every stop or not, and the app's words for its notification in the page's language). It renders the
+  announcements with its own voice (tiny-voca-de, tiny-voca in English), the stop to get off at first, then the next
+  twelve stops in order, each as a WAV with the chime before it, and hands each over with its text (`ride.clip`).
+  While it is in front it tells the app when the vehicle left a stop (`ride.say`) and the times every 10 s
+  (`ride.times`); the choice of stop (`ride.exit`) and the end (`ride.stop`) as they happen.
+- The app says every announcement of the ride itself, in front too, and only once each: `RideEngine` (Android
+  `RideEngine.kt`, iOS `AppCore/RideEngine.swift`, the same rules) says which stop is due. A stop is announced when
+  the vehicle has left the stop before it, as on board: with a fresh position (at most 30 s old, accurate to 150 m)
+  when the person was at that stop and is now 100 m from it, or is past it towards the next; without one (the U-Bahn
+  underground, no location allowed) 20 s after the vehicle's time there. The ride ends when the stop to get off at is
+  left (or was reached three minutes ago), at the last stop, after 90 minutes without a stop left, or by "Fahrt
+  beenden". While the page sleeps the app asks the Wiener Linien for the next two stops' real times every 30 s and
+  moves the times of the stops after them by as much.
+- An announcement without a clip (one not rendered yet, a language without the page's voice) is said by the phone's
+  speech engine from its text.
+- The app answers with `tinymaps` events in the page: `ride.said`, `ride.ended`, `ride.exit` (changed in the
+  notification), `ride.permission`.
+
+The channel: on iOS `bridge.js` and the message handler `tinymaps`; on Android `res/raw/bridge.js` (a document-start
+script) and the message listener `tinymapsNative`, both only for the app's own origin and main frame. In the page
+`window.__tinymaps.post({ op: "ride...." })` sends, a `tinymaps` event on `window` receives.
+
+Android: `RideService`, a foreground service of the type location, started while the app is in front with the
+location allowed while in use (no background location permission, no Google services: Android's own
+`LocationManager`), with the notification "Du fährst mit der 6 Richtung Burggasse-Stadthalle", the next stop, the stop
+to get off at and the buttons "Fahrt beenden" and "Nur Ausstieg ansagen". `Announcer` asks for the audio focus
+`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (usage navigation guidance, content speech) for each announcement and gives it
+back after it, so Android makes the music quieter and brings it back. The ride goes on when the app is swiped away
+from the recent apps; the notification ends it.
+
+iOS: `RideController` keeps Core Location running in the background (`UIBackgroundModes` location and audio,
+`allowsBackgroundLocationUpdates`, no automatic pause, the blue indicator), which keeps the app alive for the ride
+with the permission "While Using". After the first ride that ended at its stop the app asks once for "Always"; with it
+the next stops and the stop to get off at are also watched as regions (at most 20), so iOS can wake the app there.
+Each announcement sets the audio session to `.playback` (mode `.voicePrompt`) with `.duckOthers` and
+`.interruptSpokenAudioAndMixWithOthers`, plays, and deactivates it with `.notifyOthersOnDeactivation`, so the music
+comes back up. The stop to get off at vibrates three times. Swiping the app away on an iPhone ends it, and with it the
+ride (iOS gives a closed app no time of its own).
+
+Tested so far:
+
+- `apps/ride-fixtures.json` (`scripts/ride_fixtures.py`): five rides (every stop with a position and walking away at
+  the stop, only the stop to get off at underground, the page in front, only the last stop, a stale position); the
+  Android test (`gradlew testDebugUnitTest`) and the iOS test (`swift test`) run the same rides.
+- On the Android 16 emulator (Tomacco): the explainer, the location and notification prompts, the stop chosen in the
+  list, then the app in the background while a GPX ride on the 6 from Eichenstraße to Westbahnhof played (Tomacco
+  `gpx.play`): every stop announced with the page's voice as the position left the stop before it, each under the
+  transient may-duck focus (`dumpsys audio`), the real times moved by the Wiener Linien's, "Please get off here" at
+  Westbahnhof, the ride over after walking away, the notification gone.
+- Only a phone can show: the music really ducking under the announcement (the emulator plays no music), the
+  vibration, and on an iPhone everything of `RideController` (the virtual iPhone did not start on 2026-12-04).
 
 ## The Android app
 
 `apps/android`: Kotlin, one Activity with a WebView, built with the Gradle wrapper (Gradle 9.6.1 and the Android
 Gradle plugin 9.5.3, which compiles the Kotlin itself). Application id `at.nenaj.tinymaps`, Android 8.0 (API 26) and
-newer, built for Android 17 (API 37). No analytics and no Google services: WebView's Safe Browsing and its usage
-statistics are switched off, and the app keeps no cookies.
+newer, built for and targeting Android 16 (API 36), the level Google Play requires since 31 August 2026. No analytics
+and no Google services: WebView's Safe Browsing and its usage statistics are switched off, the location comes from
+Android's own `LocationManager`, and the app keeps no cookies.
 
 - The bundle lies in the APK's assets as `www/`. Build it into `apps/android/app/bundle/www` before Gradle runs; it is
   not in git, and the build stops when it is missing.
@@ -186,64 +268,55 @@ statistics are switched off, and the app keeps no cookies.
   before it goes to the page, so a body that breaks off can be asked again; a larger one streams on as it comes.
 - `MainActivity.kt`: the WebView's settings, Android's location permission (asked the first time the page wants the
   location, for the app's own origin only), links to other sites in the browser, the back button through the page's
-  history. Turning the phone, a keyboard or dark mode do not load the page again.
-- Edge to edge: Android 15 and newer draw every app under the status and navigation bars, and the app leaves it so.
-  Older versions keep the page between the bars. On the newer ones the page's top and bottom controls rely on the
-  WebView handing the size of the bars to the page as its safe-area insets. Chromium's source does that for a WebView
-  that fills the screen (`AwDisplayCutoutController` counts the system bars and the display cutout). Since which
-  WebView version is not known, and nothing has run on a phone yet. The screenshots of the emulator test (Android 17)
-  are the first place to see it: if the search field sits under the status bar there, the app has to pad the WebView
-  by the bars instead.
-- The launcher icon is the site's Austria icon; `apps/android/icon.py` makes the layer Android needs from it.
+  history, the page's channel (`res/raw/bridge.js`: the system's share sheet, which Android's WebView lacks, and riding
+  along), links to the website opened in the app. Turning the phone, a keyboard or dark mode do not load the page
+  again.
+- The page lies between the status bar and the navigation bar, with the HUD's dark ink behind both: on the Android 16
+  emulator the WebView handed the page no safe-area insets (the search bar lay under the clock), so the app pads the
+  WebView by the system bars, the display cutout and the keyboard itself.
+- Riding along with the app closed: `RideHub`, `RideEngine`, `RideService`, `Announcer` (see "Riding along").
+- The launcher icon is `apps/icon-1024.png`; `apps/android/icon.py` puts it into the 66 dp every launcher shows whole.
 
 Debug builds also write the page's console to the log (`adb logcat -s TinyMaps`), one line for every answer of
-`/__up/`, and `map ready: <city>` once a map is up. Their pages can be inspected with `chrome://inspect`, and they open
-another page when asked (`adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n
-at.nenaj.tinymaps/.MainActivity --es page /wien`).
+`/__up/`, `map ready: <city>` once a map is up, and the ride's steps (`ride: ...`). Their pages can be inspected with
+`chrome://inspect`, and they open another page when asked (`adb shell am start -n at.nenaj.tinymaps/.MainActivity
+--es page /wien`; a shared link's hash works there too).
 
 ### Building it
 
-On GitHub: the workflow "android app" (`.github/workflows/android.yml`, started by hand under Actions or by a
-published release) builds the bundle, `tiny-maps-android-unsigned.apk` (release) and `tiny-maps-android-debug.apk`,
-checks that every file of the bundle is in both, and starts the debug APK on an Android 17 emulator, where the maps of
-Austria, Wien and the world have to come up. The artifact `android` holds both APKs, `android-emulator` a screenshot
-and the log of every page. A published release gets the unsigned APK attached.
+On GitHub: the workflow "android app" (`.github/workflows/android.yml`) runs for every release (called by
+`release.yml`), by hand under Actions, and for a push to a branch `apps/...`. It builds the bundle,
+`tiny-maps-android-unsigned.apk` and `tiny-maps-android-unsigned.aab` (release) and `tiny-maps-android-debug.apk`,
+runs the ride engine's test, checks that every file of the bundle is in all three, and starts the debug APK on an
+Android 16 emulator, where the maps of Austria, Wien and the world have to come up. The artifact `android` holds the
+files, `android-emulator` a screenshot and the log of every page. `release.yml` attaches the unsigned APK and AAB to
+the release once both the release and this workflow are done; the release never waits for the app. Its bundle has
+neither the data that is not in git nor the legal pages (see "Building the bundle").
 
-On a computer with the Android SDK and JDK 17 or newer:
+On a computer with the Android SDK (platform 36) and JDK 17 or newer:
 
 ```sh
-python3 -I scripts/app_bundle.py apps/android/app/bundle/www
-cd apps/android && ./gradlew assembleRelease        # app/build/outputs/apk/release/app-release-unsigned.apk
+python3 -I scripts/app_bundle.py apps/android/app/bundle/www --data ~/Work/tiny-vienna/site
+cd apps/android && ./gradlew testDebugUnitTest bundleRelease assembleRelease \
+  -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1
+# -Ptinymaps.buildDir=/some/other/disk/build puts the build output elsewhere
 ```
 
 ### Signing a release
 
-Android installs no unsigned APK. The release APK is signed on my computer, with a key that never goes to GitHub or
-into this repository. It takes `keytool` (part of every JDK) and `apksigner` (Android SDK build-tools, for example
-`sdkmanager "build-tools;37.0.0"`, which asks to accept Google's licence).
-
-Once, the key, in a keystore outside the repository:
-
-```sh
-mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
-keytool -genkeypair -keystore ~/.android-keys/tiny-maps.jks -alias tiny-maps \
-  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=tiny maps"
-```
-
-Keep a copy of the keystore and its password somewhere safe. Every update has to be signed with the same key: with
-another one, Android refuses the update, and the app has to be uninstalled first, its settings with it.
-
-For every release:
+The upload key was made with Tomacco (`release.keystore`): `~/.config/tiny-maps/release.keystore`, alias `upload`,
+RSA 4096, valid until 2054, its password in `~/.config/tiny-maps/release.keystore.password` beside it. Neither ever goes
+to GitHub or into this repository. Keep a copy of both somewhere safe: with Play App Signing Google keeps the key that
+signs the app on phones, and a lost upload key can be reset in Play Console; for an APK handed out directly, every
+update needs this same key.
 
 ```sh
-gh release download <tag> -R marselnenaj/tiny-maps -p tiny-maps-android-unsigned.apk
-apksigner sign --ks ~/.android-keys/tiny-maps.jks --ks-key-alias tiny-maps \
-  --out tiny-maps-android.apk tiny-maps-android-unsigned.apk
-apksigner verify --print-certs tiny-maps-android.apk
-gh release upload <tag> tiny-maps-android.apk -R marselnenaj/tiny-maps
+tomaccoctl call release.sign '{"path":"<app-release.aab>","output":"<tiny-maps-1.0.0.aab>",
+  "keystore":"<home>/.config/tiny-maps/release.keystore","password_file":"<home>/.config/tiny-maps/release.keystore.password","alias":"upload"}' --wait
+tomaccoctl call release.verify '{"path":"<tiny-maps-1.0.0.aab>"}'
 ```
 
-To install it: `adb install tiny-maps-android.apk`, or open the file on the phone and allow that app to install apps.
+The same signs the release APK for people who install it themselves (`adb install`, or open the file on the phone).
 The debug APK of a workflow run is signed with a key of that run: installing it over an app with another signature
 fails, so uninstall the app first.
 
@@ -251,11 +324,13 @@ fails, so uninstall the app first.
 
 `apps/ios` is a SwiftUI app with one `WKWebView`, built on Linux with [xtool](https://github.com/xtool-org/xtool) from a
 Swift package (`Package.swift`, `xtool.yml`, `Info.plist`). Bundle id `at.nenaj.tinymaps`, name "tiny maps", iOS 17 and
-newer, iPhone and iPad, every orientation (no upside down on an iPhone). The icon is `site/icons/oesterreich-512.png`
-as it is.
+newer, the iPhone only for now (the App Store would want iPad screenshots and an iPad check first), every orientation
+but upside down. The icon is `apps/icon-1024.png`. `TinyMaps.entitlements` asks for the associated domains
+maps.nenaj.at and world.nenaj.at (universal links, see "Links that open the app").
 
 ```sh
-python3 -I scripts/app_bundle.py apps/ios/Web     # the bundle, as the folder Web in the app (not in git)
+python3 -I scripts/app_bundle.py apps/ios/Web --data ~/Work/tiny-vienna/site   # the bundle, as the folder Web
+                                                  # (not in git; a real folder: xtool copies a symlink as a symlink)
 cd apps/ios
 xtool dev build                                   # xtool/TinyMaps.app, unsigned
 xtool dev build --configuration release --ipa     # xtool/TinyMaps.ipa, unsigned
@@ -265,7 +340,8 @@ swift test                                        # AppCore on Linux; TINYMAPS_B
 ```
 
 `Sources/AppCore` is everything without WebKit, so `swift test` runs it on Linux: `Router` (which file or service
-answers an address, by the rules of "Answering a request"), `ByteRange` and `UpstreamClient` (`/__up/`).
+answers an address, by the rules of "Answering a request"), `ByteRange`, `UpstreamClient` (`/__up/`) and `RideEngine`
+(see "Riding along"). Besides the files below, `RideController.swift` keeps a ride along going with the app closed.
 `Sources/TinyMaps` is the app around it:
 
 - `SchemeHandler.swift`: `tinymaps://app`. Files are read away from the main thread and go out with their type from
@@ -335,8 +411,45 @@ Check on a phone set to another language that the page follows it.
 
 ### Still open
 
-- Signing: `xtool dev build` without `--sign` makes an unsigned app, which no iPhone installs. Signing (`--sign`,
-  `xtool dev run`) uses the Apple account xtool is logged in with and sets up the app's id and a development profile
-  in it.
-- The App Store wants the icon from an asset catalog, at 1024 px. This build makes none: it carries the 512 px icon as
-  a file (`CFBundleIconFiles`), which a phone shows.
+- Signing: `xtool dev build --sign` signs with the Apple account xtool is logged in with, but only for development: a
+  development profile for the account's registered devices, `get-task-allow`, and xtool's own app id
+  (`XTL-0D89547B.at.nenaj.tinymaps` on 2026-12-04) instead of `at.nenaj.tinymaps`, without the associated domains. The
+  App Store needs a distribution signature for `at.nenaj.tinymaps`: Tomacco's `ios.store_ship` builds and signs it from
+  this xtool project with an App Store Connect key (the `.p8` file stays the owner's) and validates it offline.
+- The App Store reads the icon from an asset catalog. xtool on Linux makes none: the app carries the 1024 px icon as a
+  file (`CFBundleIconFiles`), which a phone shows; `ios.store_ship` is where an asset catalog has to come from.
+- Nothing of the iOS app has run yet: the virtual iPhone did not start on 2026-12-04 (its guest tools did not install),
+  and installing on a phone waits for the owner. The Swift code compiles for iOS (xtool, iOS 26 SDK) and AppCore's
+  tests, the ride engine's included, pass on Linux.
+
+## Links that open the app
+
+A link to a map page of the website (maps.nenaj.at/, /wien, /graz ... and world.nenaj.at/) opens the same view in the
+app when the app is installed; the place lists stay on the website. The apps are ready for it (Android: an intent
+filter with `autoVerify` in the manifest; iOS: `TinyMaps.entitlements` and `onOpenURL`); the website needs two files on
+both addresses, which are in `apps/links/`:
+
+- `https://maps.nenaj.at/.well-known/assetlinks.json` and the same on world.nenaj.at: `apps/links/assetlinks.json`.
+  It names the upload key's SHA-256 fingerprint; with Play App Signing, Play Console shows the fingerprint of the key
+  Google signs the app with (Setup, App signing), which goes in place of `PLAY_APP_SIGNING_KEY_SHA256`.
+- `https://maps.nenaj.at/.well-known/apple-app-site-association` and the same on world.nenaj.at, without a file
+  extension, served as `application/json` and without a redirect: `apps/links/apple-app-site-association`, for the app
+  id `S4676778F2.at.nenaj.tinymaps` (team S4676778F2).
+
+On Cloudflare: both as files under `site/.well-known/` (check that the deploy carries a folder whose name begins with a
+dot), and a rule in `site/_headers` giving `/.well-known/apple-app-site-association` the type `application/json`.
+
+## Store builds
+
+The builds for the stores come from a computer with all the data and the apps' legal pages, not from CI:
+
+```sh
+python3 -I scripts/app_bundle.py <bundle> --data ~/Work/tiny-vienna/site      # legal pages from ~/.config/tiny-maps/legal
+# Android: the bundle as apps/android/app/bundle/www, then
+./gradlew bundleRelease -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1   # signed with release.sign (above)
+# iOS: the bundle as a real folder apps/ios/Web, then
+xtool dev build --configuration release --ipa                                    # unsigned; ios.store_ship for the store
+```
+
+The store texts, the answers for Apple's App Privacy and Google's Data safety, the age ratings and the release notes
+are in `apps/store/`.
