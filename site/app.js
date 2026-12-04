@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204070201";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204070201";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204070201";
-const V = "20261204070201"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204070844";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204070844";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204070844";
+const V = "20261204070844"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6f4ec7e43e8a";
@@ -1540,7 +1540,12 @@ const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
-function plainCardHead() { $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; }
+function plainCardHead() {
+  $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
+  // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
+  if (typeof riding !== "undefined" && riding) stopRide();
+  $("cardRide").hidden = true; $("cardEgo").hidden = true;
+}
 async function openCard(f) {
   plainCardHead();
   const cat = CATS[f.properties.c], card = $("card");
@@ -2391,7 +2396,11 @@ function startRide(v) {
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
-      else map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear });
+      else {
+        // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
+        const card = $("card"), pad = !card.hidden && innerWidth <= 640 ? Math.round(Math.min(innerHeight * 0.6, innerHeight - card.getBoundingClientRect().top)) : 0;
+        map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
+      }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
   };
@@ -2420,6 +2429,7 @@ function stopRide() {
   riding = null;
   document.body.classList.remove("riding");
   $("cardRide").textContent = tr("Mitfahren");
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
 }
 // a drag or a turn gets off (the camera's own moves have no original event); the wheel or a pinch only changes how close
 for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
