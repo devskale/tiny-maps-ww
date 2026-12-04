@@ -141,6 +141,32 @@ console.log(`
   Close this window or press Ctrl+C to stop.
 `);
 
+// Started by the desktop launcher (TINY_MAPS_LAUNCHER=1), stdin is a pipe that only the launcher holds: a line
+// "pace 60 20" sets LIVE_EVERY and LIVE_FRESH at once (open maps take it with their next reading, the server keeps
+// running), and when the pipe closes the launcher is gone, however it ended (quit, crash, killed), so the server ends
+// too. Started by hand or from the zip, stdin is the terminal and none of this applies.
+if (Deno.env.get("TINY_MAPS_LAUNCHER") === "1") {
+  (async () => {
+    let rest = "";
+    try {
+      for await (const chunk of Deno.stdin.readable.pipeThrough(new TextDecoderStream())) {
+        const lines = (rest + chunk).split("\n");
+        rest = lines.pop();
+        for (const line of lines) {
+          const m = /^pace (\d{1,4}) (\d{1,4})\s*$/.exec(line);
+          if (m) {
+            ENV.LIVE_EVERY = m[1];
+            ENV.LIVE_FRESH = m[2];
+            console.error(`pace ${m[1]} ${m[2]}`);
+          }
+        }
+      }
+    } catch {}
+    console.error("launcher gone, stopping");
+    Deno.exit(0);
+  })();
+}
+
 // open the map in the default browser, unless told not to (NO_BROWSER=1)
 if (!Deno.env.get("NO_BROWSER")) {
   const cmd = Deno.build.os === "windows" ? ["cmd", "/c", "start", "", maps] : Deno.build.os === "darwin" ? ["open", maps] : ["xdg-open", maps];

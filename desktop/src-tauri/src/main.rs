@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -47,6 +47,53 @@ impl Default for Settings {
     }
 }
 
+/// The languages of the map (site/i18n.js LANGS); the window has the same words in desktop/ui/i18n.
+const LANGS: [&str; 51] = [
+    "de", "en", "sq", "ar", "bn", "bg", "ca", "zh-CN", "zh-TW", "hr", "cs", "da", "nl", "et", "fil", "fi", "fr", "el", "he",
+    "hi", "hu", "is", "id", "ga", "it", "ja", "ko", "lv", "lt", "ms", "no", "fa", "pl", "pt-BR", "pt", "ro", "ru", "sr",
+    "si", "sk", "sl", "es-MX", "sw", "sv", "ta", "th", "tr", "uk", "ur", "uz", "vi",
+];
+
+/// A system language to one of ours, as site/i18n.js match() does: exact first, then by its first part
+/// (de-AT is de, es-AR es-MX, nb no, zh-Hant zh-TW).
+fn match_lang(tag: &str) -> Option<&'static str> {
+    let t = tag.split(['.', '@']).next().unwrap_or("").to_lowercase().replace('_', "-");
+    if let Some(l) = LANGS.iter().find(|l| l.to_lowercase() == t) {
+        return Some(l);
+    }
+    if t.starts_with("zh-") && ["-tw", "-hk", "-mo", "-hant"].iter().any(|s| t.contains(s)) {
+        return Some("zh-TW");
+    }
+    let base = t.split('-').next().unwrap_or("");
+    let alias = match base {
+        "zh" => Some("zh-CN"),
+        "pt" => Some(if t == "pt" || t == "pt-pt" { "pt" } else { "pt-BR" }),
+        "es" => Some("es-MX"),
+        "nb" | "nn" => Some("no"),
+        "tl" => Some("fil"),
+        "iw" => Some("he"),
+        "in" => Some("id"),
+        _ => None,
+    };
+    alias.or_else(|| LANGS.iter().find(|l| **l == base).copied())
+}
+
+/// TINY_MAPS_LANG (for tests), else the first of the system's languages that the map speaks, else English.
+fn system_lang() -> &'static str {
+    if let Some(l) = std::env::var("TINY_MAPS_LANG").ok().as_deref().and_then(match_lang) {
+        return l;
+    }
+    sys_locale::get_locales().find_map(|l| match_lang(&l)).unwrap_or("en")
+}
+
+/// Why the maps are not on the first pair: "taken" (another program), "blocked" (the system does not allow it) or
+/// "own" (another tiny maps), and which port it was.
+#[derive(Clone, Copy, PartialEq, Serialize)]
+struct Moved {
+    why: &'static str,
+    port: u16,
+}
+
 /// What the window shows.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,32 +101,52 @@ struct View {
     /// "starting", "running" or "failed"
     phase: &'static str,
     port: u16,
-    /// "de" when the system speaks German, else "en"
+    /// one of LANGS
     lang: &'static str,
     pace: Pace,
     open_at_start: bool,
     /// the map is open in the browser, or opens there once the server runs
     browser: bool,
-    /// why it failed: "port" (no free pair) or "start" (the server itself did not start)
+    /// starting takes longer than usual (often the first start, while an antivirus program checks the server)
+    slow: bool,
+    /// the server had stopped by itself: "starting" it again, then "running" again
+    recovering: bool,
+    /// why the maps are not on 8787/8788
+    moved: Option<Moved>,
+    /// why it failed: "port" (no free pair), "start" (the server did not start), "slow" (it never answered),
+    /// "stopped" (it stopped twice in a short time), "moved" (the app was moved while it ran)
     failure: &'static str,
+    /// the failure came after the maps had run (the server stopped and did not come back)
+    after_run: bool,
     /// the system's own error text
     system: String,
+    /// the settings could not be saved (no write access to the config folder): they apply until quitting
+    unsaved: bool,
     /// counts every change: the window ignores a state older than the one it drew
     seq: u64,
+}
+
+enum Job {
+    /// start the server, on `prefer` if it can (the pair it had); `recover`: it had stopped by itself
+    Start { prefer: Option<u16>, recover: bool },
 }
 
 struct Core {
     view: Mutex<View>,
     settings: Mutex<Settings>,
     settings_file: Option<PathBuf>,
+    /// where the server is, found once at the start (the app may be moved while it runs)
+    sidecar: PathBuf,
     server: Mutex<Option<server::Running>>,
-    jobs: Mutex<Sender<Option<u16>>>,
+    jobs: Mutex<Sender<Job>>,
     /// the server ran once since the launch (the browser opens only then)
     started: AtomicBool,
     opened: AtomicBool,
     quitting: AtomicBool,
-    /// the phase the window drew last (the smoke test waits for "running")
-    drawn: Mutex<String>,
+    /// when the server last started again by itself: a second stop soon after shows the error instead
+    recovered_at: Mutex<Option<Instant>>,
+    /// what the window drew last: (phase, language, every text filled in); the smoke test waits for it
+    drawn: Mutex<(String, String, bool)>,
     smoke: bool,
 }
 
@@ -103,51 +170,105 @@ fn url(port: u16, map: &str) -> String {
     }
 }
 
-fn save(core: &Core) {
+/// Written to a new file first, then put in place: a crash in between never leaves half a file.
+fn save(app: &AppHandle) {
+    let core = app.state::<Core>();
     let Some(file) = &core.settings_file else { return };
     let s = core.settings.lock().unwrap().clone();
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(json) = serde_json::to_string_pretty(&s) {
-        let _ = std::fs::write(file, json);
+    let ok = (|| -> std::io::Result<()> {
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let json = serde_json::to_string_pretty(&s).map_err(std::io::Error::other)?;
+        let tmp = file.with_extension("json.new");
+        std::fs::write(&tmp, json)?;
+        std::fs::rename(&tmp, file)
+    })()
+    .is_ok();
+    if core.view.lock().unwrap().unsaved != !ok {
+        update(app, |v| v.unsaved = !ok);
     }
 }
 
-fn shutdown(core: &Core) {
+fn shutdown(core: &Core) -> bool {
     core.quitting.store(true, SeqCst);
-    if let Some(run) = core.server.lock().unwrap().take() {
-        run.stop();
-    }
+    let run = core.server.lock().unwrap().take();
+    run.map(|r| r.stop()).unwrap_or(true)
 }
 
 // one start at a time, on its own thread; wishes that pile up meanwhile count as one (the newest)
-fn worker(app: AppHandle, jobs: Receiver<Option<u16>>) {
-    while let Ok(mut prefer) = jobs.recv() {
+fn worker(app: AppHandle, jobs: Receiver<Job>) {
+    while let Ok(mut job) = jobs.recv() {
         while let Ok(newer) = jobs.try_recv() {
-            prefer = newer;
+            job = newer;
         }
         if app.state::<Core>().quitting.load(SeqCst) {
             return;
         }
-        start(&app, prefer);
+        let Job::Start { prefer, recover } = job;
+        start(&app, prefer, recover);
     }
 }
 
-/// Start the server on the first free pair (or on `prefer`, the pair it had, when it starts again with a new pace).
-fn start(app: &AppHandle, prefer: Option<u16>) {
+fn fail(app: &AppHandle, failure: &'static str, system: String, after_run: bool) {
+    if app.state::<Core>().quitting.load(SeqCst) {
+        return;
+    }
+    update(app, |v| {
+        v.phase = "failed";
+        v.failure = failure;
+        v.system = system;
+        v.after_run = after_run;
+        v.slow = false;
+        v.recovering = false;
+    });
+}
+
+/// Start the server on the first free pair (or on `prefer`, the pair it had).
+fn start(app: &AppHandle, prefer: Option<u16>, recover: bool) {
     let core = app.state::<Core>();
-    update(app, |v| v.phase = "starting");
+    let (before_port, before_moved) = {
+        let v = core.view.lock().unwrap();
+        (v.port, v.moved)
+    };
+    update(app, |v| {
+        v.phase = "starting";
+        v.slow = false;
+        v.recovering = recover;
+    });
     if let Some(old) = core.server.lock().unwrap().take() {
         old.stop();
     }
-    let (every, fresh) = core.settings.lock().unwrap().pace.seconds();
+    let sidecar = core.sidecar.clone();
+    if !sidecar.is_file() {
+        // it was there when the launcher started: the app was moved or replaced while it ran
+        if core.started.load(SeqCst) || recover {
+            return fail(app, "moved", String::new(), recover);
+        }
+        return fail(app, "start", format!("{} not found", sidecar.display()), false);
+    }
+
     let mut ports: Vec<u16> = prefer.into_iter().collect();
     ports.extend((server::FIRST_PORT..=server::LAST_PORT).step_by(2).filter(|p| Some(*p) != prefer));
-    let sidecar = server::sidecar_path();
+    let mut first_skip: Option<Moved> = None;
     let mut failure: (&'static str, String) = ("port", String::new());
-
-    'ports: for port in ports {
+    let mut i = 0;
+    loop {
+        let port = if i < ports.len() {
+            ports[i]
+        } else if i < ports.len() + 4 {
+            // all of 8787 to 8806 taken: a pair the system says is free
+            match server::any_free_pair() {
+                Some(p) => p,
+                None => break,
+            }
+        } else {
+            break;
+        };
+        i += 1;
+        if core.quitting.load(SeqCst) {
+            return;
+        }
         // the server that had these ports may need a moment to let go of them
         let mut free = server::probe(port);
         if Some(port) == prefer {
@@ -159,21 +280,38 @@ fn start(app: &AppHandle, prefer: Option<u16>) {
                 free = server::probe(port);
             }
         }
-        if let Err(e) = free {
-            failure = ("port", e.to_string());
+        if let Err(skip) = free {
+            if first_skip.is_none() {
+                let why = if !skip.in_use {
+                    "blocked"
+                } else if server::is_tiny_maps(skip.port) {
+                    "own"
+                } else {
+                    "taken"
+                };
+                first_skip = Some(Moved { why, port: skip.port });
+            }
+            failure = ("port", skip.error.to_string());
             continue;
         }
-        if core.quitting.load(SeqCst) {
-            return;
-        }
+        let (every, fresh) = core.settings.lock().unwrap().pace.seconds();
         match server::spawn(&sidecar, port, every, fresh) {
-            Ok(run) => *core.server.lock().unwrap() = Some(run),
+            Ok(mut run) => {
+                // a pace chosen while it was being started
+                let now = core.settings.lock().unwrap().pace.seconds();
+                if now != (every, fresh) {
+                    let _ = run.set_pace(now.0, now.1);
+                }
+                *core.server.lock().unwrap() = Some(run)
+            }
             Err(e) => {
-                failure = ("start", e.to_string());
-                break;
+                let what = if sidecar.is_file() { "start" } else { "moved" };
+                return fail(app, what, e.to_string(), recover);
             }
         }
-        let until = Instant::now() + Duration::from_secs(30);
+        // the first start can be slow (an antivirus program checks the server first): wait while it lives
+        let begun = Instant::now();
+        let mut said_slow = false;
         loop {
             {
                 let mut slot = core.server.lock().unwrap();
@@ -182,36 +320,39 @@ fn start(app: &AppHandle, prefer: Option<u16>) {
                     let (taken, line) = (run.port_taken(), run.last_line());
                     drop(slot.take());
                     if taken {
+                        if first_skip.is_none() {
+                            first_skip = Some(Moved { why: "taken", port });
+                        }
                         failure = ("port", line);
-                        continue 'ports;
+                        break;
                     }
-                    failure = ("start", line);
-                    break 'ports;
+                    return fail(app, "start", line, recover);
                 }
             }
-            if server::answers(port) && server::answers(port + 1) {
-                running(app, port);
+            if server::answers(port, Duration::from_secs(10)) && server::answers(port + 1, Duration::from_secs(10)) {
+                let moved = if port == server::FIRST_PORT {
+                    None
+                } else {
+                    first_skip.or(if port == before_port { before_moved } else { None })
+                };
+                running(app, port, moved, recover);
                 return;
             }
-            if Instant::now() > until {
+            if !said_slow && begun.elapsed() > Duration::from_secs(8) {
+                said_slow = true;
+                update(app, |v| v.slow = true);
+            }
+            if begun.elapsed() > Duration::from_secs(180) {
                 drop(core.server.lock().unwrap().take());
-                failure = ("start", String::new());
-                break 'ports;
+                return fail(app, "slow", String::new(), recover);
             }
             std::thread::sleep(Duration::from_millis(150));
         }
     }
-    if core.quitting.load(SeqCst) {
-        return;
-    }
-    update(app, |v| {
-        v.phase = "failed";
-        v.failure = failure.0;
-        v.system = failure.1;
-    });
+    fail(app, failure.0, failure.1, recover);
 }
 
-fn running(app: &AppHandle, port: u16) {
+fn running(app: &AppHandle, port: u16, moved: Option<Moved>, recover: bool) {
     let core = app.state::<Core>();
     let launch = !core.started.swap(true, SeqCst);
     if launch && !core.smoke && core.settings.lock().unwrap().open_at_start {
@@ -221,8 +362,81 @@ fn running(app: &AppHandle, port: u16) {
     update(app, |v| {
         v.phase = "running";
         v.port = port;
+        v.moved = moved;
+        v.slow = false;
+        v.recovering = recover;
+        v.after_run = false;
         v.system.clear();
     });
+}
+
+/// Watches the server while the maps run. Its process ending is a stop at once; not answering counts only after
+/// three misses in a row, and never right after the computer slept (the clock jumps, the server needs a moment).
+fn watchdog(app: AppHandle) {
+    let core = app.state::<Core>();
+    let mut misses = 0;
+    let mut last_ask = Instant::now();
+    loop {
+        let wall = SystemTime::now();
+        std::thread::sleep(Duration::from_secs(1));
+        if core.quitting.load(SeqCst) {
+            return;
+        }
+        let slept = SystemTime::now().duration_since(wall).map_or(true, |d| d > Duration::from_secs(10));
+        if slept {
+            misses = 0;
+            last_ask = Instant::now();
+            continue;
+        }
+        let (phase, port) = {
+            let v = core.view.lock().unwrap();
+            (v.phase, v.port)
+        };
+        if phase != "running" {
+            misses = 0;
+            continue;
+        }
+        let gone = match core.server.lock().unwrap().as_mut() {
+            Some(run) => run.exited(),
+            None => continue,
+        };
+        let mut stopped = gone;
+        if !gone && last_ask.elapsed() >= Duration::from_secs(5) {
+            last_ask = Instant::now();
+            if server::answers(port, Duration::from_secs(5)) {
+                misses = 0;
+            } else {
+                misses += 1;
+                stopped = misses >= 3;
+            }
+        }
+        if stopped {
+            misses = 0;
+            on_stopped(&app, port);
+        }
+    }
+}
+
+/// The server stopped while the maps ran (an antivirus program, a crash): started again once by itself, on the same
+/// ports so open map tabs keep working; a second stop soon after shows the error with "Nochmal starten".
+fn on_stopped(app: &AppHandle, port: u16) {
+    let core = app.state::<Core>();
+    let line = core.server.lock().unwrap().take().map(|run| {
+        let line = run.last_line();
+        run.stop();
+        line
+    });
+    if core.quitting.load(SeqCst) {
+        return;
+    }
+    let mut at = core.recovered_at.lock().unwrap();
+    if at.is_some_and(|t| t.elapsed() < Duration::from_secs(120)) {
+        drop(at);
+        return fail(app, "stopped", line.unwrap_or_default(), true);
+    }
+    *at = Some(Instant::now());
+    drop(at);
+    let _ = core.jobs.lock().unwrap().send(Job::Start { prefer: Some(port), recover: true });
 }
 
 #[tauri::command]
@@ -235,6 +449,8 @@ fn set_pace(app: AppHandle, pace: Pace) {
     change_pace(&app, pace);
 }
 
+/// The running server takes the new pace at once (a line through its pipe): it keeps running, open maps keep their
+/// server and read with the new pace from their next reading on.
 fn change_pace(app: &AppHandle, pace: Pace) {
     let core = app.state::<Core>();
     {
@@ -244,23 +460,19 @@ fn change_pace(app: &AppHandle, pace: Pace) {
         }
         s.pace = pace;
     }
-    save(&core);
-    let (phase, port) = {
-        let v = core.view.lock().unwrap();
-        (v.phase, v.port)
-    };
     update(app, |v| v.pace = pace);
-    // the server reads the pace when it starts: start it again, on the same ports
-    if phase != "failed" {
-        let _ = core.jobs.lock().unwrap().send(Some(port));
+    let (every, fresh) = pace.seconds();
+    if let Some(run) = core.server.lock().unwrap().as_mut() {
+        let _ = run.set_pace(every, fresh);
     }
+    save(app);
 }
 
 #[tauri::command]
 fn set_open_at_start(app: AppHandle, core: State<Core>, on: bool) {
     core.settings.lock().unwrap().open_at_start = on;
-    save(&core);
     update(&app, |v| v.open_at_start = on);
+    save(&app);
 }
 
 #[tauri::command]
@@ -274,9 +486,12 @@ fn open_map(app: AppHandle, core: State<Core>, map: String) {
     }
 }
 
+/// "Nochmal starten": on the pair it had, so open map tabs find it again; one more stop is started again by itself.
 #[tauri::command]
 fn retry(core: State<Core>) {
-    let _ = core.jobs.lock().unwrap().send(None);
+    *core.recovered_at.lock().unwrap() = None;
+    let port = core.view.lock().unwrap().port;
+    let _ = core.jobs.lock().unwrap().send(Job::Start { prefer: Some(port), recover: false });
 }
 
 #[tauri::command]
@@ -286,8 +501,14 @@ fn quit(app: AppHandle, core: State<Core>) {
 }
 
 #[tauri::command]
-fn drawn(core: State<Core>, phase: String) {
-    *core.drawn.lock().unwrap() = phase;
+fn ui_error(text: String) {
+    eprintln!("window: {text}");
+    say(&format!("window error: {text}"));
+}
+
+#[tauri::command]
+fn drawn(core: State<Core>, phase: String, lang: String, filled: bool) {
+    *core.drawn.lock().unwrap() = (phase, lang, filled);
 }
 
 fn say(line: &str) {
@@ -296,26 +517,47 @@ fn say(line: &str) {
     let _ = out.flush();
 }
 
-/// TINY_MAPS_SMOKE=1: start, ask for Austria, Vienna and the world, check the window, stop, exit 0 or 1.
-/// TINY_MAPS_SMOKE=hold: the same checks, then keep running (to test that killing the launcher ends the server).
-fn smoke(app: AppHandle, hold: bool) {
-    let core = app.state::<Core>();
-    say(&format!("launcher pid {}", std::process::id()));
-    let until = Instant::now() + Duration::from_secs(90);
-    let v = loop {
-        let v = core.view.lock().unwrap().clone();
-        if v.phase != "starting" || Instant::now() > until {
-            break v;
+fn wait_for(secs: u64, mut ok: impl FnMut() -> bool) -> bool {
+    let until = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < until {
+        if ok() {
+            return true;
         }
         std::thread::sleep(Duration::from_millis(100));
+    }
+    ok()
+}
+
+/// TINY_MAPS_SMOKE=1: start, ask for Austria, Vienna and the world, check the window, change the pace, stop the server
+/// from outside twice (it must come back once, then show the error), start again, quit; exit 0 or 1.
+/// TINY_MAPS_SMOKE=hold: the first checks, then keep running (to test that killing the launcher ends the server).
+/// TINY_MAPS_SMOKE=hold-failed: the same up to the error after the second stop, then keep running (for a picture).
+#[derive(Clone, Copy, PartialEq)]
+enum Smoke {
+    Full,
+    Hold,
+    HoldFailed,
+}
+
+fn smoke(app: AppHandle, mode: Smoke) {
+    let core = app.state::<Core>();
+    say(&format!("launcher pid {}", std::process::id()));
+    let ok = std::cell::Cell::new(true);
+    let check = |good: bool, line: String| {
+        say(&format!("{} {line}", if good { "ok" } else { "FAILED" }));
+        ok.set(ok.get() && good);
     };
+    let phase = || core.view.lock().unwrap().phase;
+    let pid = || core.server.lock().unwrap().as_ref().map(|r| r.pid());
+
+    wait_for(200, || phase() != "starting");
+    let v = core.view.lock().unwrap().clone();
     if v.phase != "running" {
         say(&format!("FAILED: not running ({}, {}: {})", v.phase, v.failure, v.system));
         shutdown(&core);
         std::process::exit(1);
     }
     say(&format!("server on {} and {}", v.port, v.port + 1));
-    let mut ok = true;
     for (name, port, path, mark) in [
         ("Austria", v.port, "/", "data-city=\"oesterreich\""),
         ("Vienna", v.port, "/wien", "data-city=\"wien\""),
@@ -323,97 +565,107 @@ fn smoke(app: AppHandle, hold: bool) {
     ] {
         match server::get(port, path, Duration::from_secs(20)) {
             Ok((200, body)) if String::from_utf8_lossy(&body).contains(mark) => {
-                say(&format!("ok {name}: http://localhost:{port}{path} 200, {} bytes", body.len()))
+                check(true, format!("{name}: http://localhost:{port}{path} 200, {} bytes", body.len()))
             }
-            Ok((status, body)) => {
-                ok = false;
-                say(&format!("FAILED {name}: http://localhost:{port}{path} {status}, {} bytes, no {mark}", body.len()));
-            }
-            Err(e) => {
-                ok = false;
-                say(&format!("FAILED {name}: http://localhost:{port}{path} {e}"));
-            }
+            Ok((status, body)) => check(false, format!("{name}: http://localhost:{port}{path} {status}, {} bytes, no {mark}", body.len())),
+            Err(e) => check(false, format!("{name}: http://localhost:{port}{path} {e}")),
         }
     }
-    let until = Instant::now() + Duration::from_secs(30);
-    while core.drawn.lock().unwrap().as_str() != "running" && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    let drawn = core.drawn.lock().unwrap().clone();
-    if drawn == "running" {
-        say("ok window: shows the running state");
-    } else {
-        ok = false;
-        say(&format!("FAILED window: drew {:?}", drawn));
-    }
-    // the pace reaches the server, and a new one starts it again on the same ports
-    match server::pace(v.port) {
-        Some((30, 10)) => say("ok pace Live: every 30 s, new vehicles after 10 s"),
-        other => {
-            ok = false;
-            say(&format!("FAILED pace Live: {other:?}"));
+
+    // only this computer can reach it: nothing listens on the computer's network address (no firewall question)
+    let lan = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and(s.local_addr()));
+    match lan {
+        Ok(a) if !a.ip().is_loopback() && !a.ip().is_unspecified() => {
+            let reach = std::net::TcpStream::connect_timeout(&std::net::SocketAddr::new(a.ip(), v.port), Duration::from_secs(2));
+            check(reach.is_err(), format!("listens on 127.0.0.1 only: {}:{} {}", a.ip(), v.port, if reach.is_err() { "refused" } else { "ANSWERS" }));
         }
+        _ => say("(no network address to check 127.0.0.1-only against)"),
     }
+
+    let filled = wait_for(30, || {
+        let d = core.drawn.lock().unwrap();
+        d.0 == "running" && d.1 == v.lang && d.2
+    });
+    let d = core.drawn.lock().unwrap().clone();
+    check(filled, format!("window: shows the running state in {} ({d:?})", v.lang));
+
+    // the pace reaches the running server through its pipe: same process, same ports
+    check(server::pace(v.port) == Some((30, 10)), format!("pace Live: {:?}", server::pace(v.port)));
+    let before = pid();
     change_pace(&app, Pace::Normal);
-    let until = Instant::now() + Duration::from_secs(60);
-    let mut now = None;
-    while Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(200));
-        let phase = core.view.lock().unwrap().phase;
-        now = server::pace(v.port);
-        if phase == "running" && now == Some((60, 20)) {
-            break;
-        }
-    }
-    let port = core.view.lock().unwrap().port;
-    if now == Some((60, 20)) && port == v.port {
-        say(&format!("ok pace Normal: the server started again on {port}, every 60 s, new vehicles after 20 s"));
-    } else {
-        ok = false;
-        say(&format!("FAILED pace Normal: {now:?} on {port}"));
-    }
-    if hold {
-        say(if ok { "holding" } else { "holding, with failures" });
+    let paced = wait_for(10, || server::pace(v.port) == Some((60, 20)));
+    let same = pid() == before && phase() == "running" && core.view.lock().unwrap().port == v.port;
+    check(paced && same, format!("pace Normal without a restart: {:?}, server {:?} then {:?}", server::pace(v.port), before, pid()));
+
+    if mode == Smoke::Hold {
+        say(if ok.get() { "holding" } else { "holding, with failures" });
         return;
     }
-    shutdown(&core);
-    if server::get(v.port, "/", Duration::from_secs(2)).is_ok() || server::get(v.port + 1, "/", Duration::from_secs(2)).is_ok() {
-        ok = false;
-        say("FAILED stop: the server still answers");
-    } else {
-        say("ok stop: the server is gone");
+
+    // stopped from outside (as an antivirus program might): it comes back by itself on the same ports
+    if let Some(run) = core.server.lock().unwrap().as_mut() {
+        run.kill();
     }
-    say(if ok { "smoke test passed" } else { "smoke test FAILED" });
-    std::process::exit(if ok { 0 } else { 1 });
+    let back = wait_for(60, || {
+        let v2 = core.view.lock().unwrap();
+        v2.phase == "running" && v2.recovering && pid() != before
+    });
+    let v2 = core.view.lock().unwrap().clone();
+    check(
+        back && v2.port == v.port && server::answers(v.port, Duration::from_secs(5)) && server::pace(v.port) == Some((60, 20)),
+        format!("stopped once: started again by itself on {} ({}), pace kept", v2.port, v2.phase),
+    );
+    // stopped again soon after: the error, with "Nochmal starten"
+    if let Some(run) = core.server.lock().unwrap().as_mut() {
+        run.kill();
+    }
+    let failed = wait_for(30, || phase() == "failed");
+    let v3 = core.view.lock().unwrap().clone();
+    check(failed && v3.failure == "stopped" && v3.after_run, format!("stopped twice: shows the error ({}, {})", v3.phase, v3.failure));
+    let drew = wait_for(10, || core.drawn.lock().unwrap().0 == "failed");
+    check(drew, "window: shows the error state".into());
+    if mode == Smoke::HoldFailed {
+        say(if ok.get() { "holding" } else { "holding, with failures" });
+        return;
+    }
+    retry(app.state::<Core>());
+    let again = wait_for(60, || phase() == "running");
+    check(again && core.view.lock().unwrap().port == v.port, "Nochmal starten: running again on the same ports".into());
+
+    let by_itself = shutdown(&core);
+    check(by_itself, "stop: the server ended by itself when its pipe closed".into());
+    let gone = server::get(v.port, "/", Duration::from_secs(2)).is_err() && server::get(v.port + 1, "/", Duration::from_secs(2)).is_err();
+    check(gone, "stop: the server is gone".into());
+    say(if ok.get() { "smoke test passed" } else { "smoke test FAILED" });
+    std::process::exit(if ok.get() { 0 } else { 1 });
 }
 
 fn main() {
-    #[cfg(unix)]
-    if let Some(sidecar) = std::env::var_os("TINY_MAPS_GUARD") {
-        server::guard(sidecar);
-    }
     let smoke_mode = match std::env::var("TINY_MAPS_SMOKE").unwrap_or_default().as_str() {
         "" | "0" => None,
-        "hold" => Some(true),
-        _ => Some(false),
+        "hold" => Some(Smoke::Hold),
+        "hold-failed" => Some(Smoke::HoldFailed),
+        _ => Some(Smoke::Full),
     };
-    let lang = if sys_locale::get_locale().is_some_and(|l| l.to_lowercase().starts_with("de")) { "de" } else { "en" };
-    let (jobs, inbox) = channel::<Option<u16>>();
+    let lang = system_lang();
+    let (jobs, inbox) = channel::<Job>();
 
     let mut builder = tauri::Builder::default();
     if smoke_mode.is_none() {
-        // a second double-click brings this window to the front and opens the map again, instead of a second launcher
+        // a second double-click brings this window to the front instead of a second launcher, and opens the map only
+        // when "Karte beim Start öffnen" is on
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
             }
+            let core = app.state::<Core>();
             let (phase, port) = {
-                let v = app.state::<Core>().view.lock().unwrap().clone();
+                let v = core.view.lock().unwrap();
                 (v.phase, v.port)
             };
-            if phase == "running" {
+            if phase == "running" && core.settings.lock().unwrap().open_at_start {
                 let _ = app.opener().open_url(url(port, "austria"), None::<&str>);
             }
         }));
@@ -439,32 +691,41 @@ fn main() {
                 pace: settings.pace,
                 open_at_start: settings.open_at_start,
                 browser: settings.open_at_start,
+                slow: false,
+                recovering: false,
+                moved: None,
                 failure: "port",
+                after_run: false,
                 system: String::new(),
+                unsaved: false,
                 seq: 0,
             };
             app.manage(Core {
                 view: Mutex::new(view),
                 settings: Mutex::new(settings),
                 settings_file,
+                sidecar: server::sidecar_path(),
                 server: Mutex::new(None),
                 jobs: Mutex::new(jobs.clone()),
                 started: AtomicBool::new(false),
                 opened: AtomicBool::new(false),
                 quitting: AtomicBool::new(false),
-                drawn: Mutex::new(String::new()),
+                recovered_at: Mutex::new(None),
+                drawn: Mutex::new((String::new(), String::new(), false)),
                 smoke: smoke_mode.is_some(),
             });
             let handle = app.handle().clone();
             std::thread::spawn(move || worker(handle, inbox));
-            let _ = jobs.send(None);
-            if let Some(hold) = smoke_mode {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || watchdog(handle));
+            let _ = jobs.send(Job::Start { prefer: None, recover: false });
+            if let Some(mode) = smoke_mode {
                 let handle = app.handle().clone();
-                std::thread::spawn(move || smoke(handle, hold));
+                std::thread::spawn(move || smoke(handle, mode));
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![view, set_pace, set_open_at_start, open_map, retry, quit, drawn])
+        .invoke_handler(tauri::generate_handler![view, set_pace, set_open_at_start, open_map, retry, quit, drawn, ui_error])
         .build(tauri::generate_context!())
         .expect("tiny maps could not open its window");
     app.run(|app, event| {
