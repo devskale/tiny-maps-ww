@@ -821,7 +821,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
   function setupCars() {
-    progCar = program(gl, CAR_VS, CAR_FS);
+    progCar ||= program(gl, CAR_VS, CAR_FS);
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer(), ib = gl.createBuffer();
@@ -1127,6 +1127,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
+  // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
+  {
+    const t0 = performance.now();
+    geo = geometry();
+    if (gl) progCar = program(gl, CAR_VS, CAR_FS);
+    if (TEST) stats.setupMs = performance.now() - t0;
+  }
   map.triggerRepaint();
   return {
     hit,
@@ -1705,7 +1712,7 @@ const flexBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT
 const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
 const FLX_2 = both("flex2", (G) => { flexBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
 const FLX_3 = both("flex3", (G) => { flexBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
-const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.6, 6.2].reverse().map((a) => 7.3 - a).sort(), back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
+const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
 const TR_JOINT = shape("trJoint", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
 
 const ulfStrips = [[0.95, MT.PAINT], [1.05, MT.PAINT3], [2.62, MT.WIN], [3.05, MT.PAINT3]];
@@ -1884,6 +1891,8 @@ function pickType(p, key) {
 // every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
 function geometry() {
   const G = { v: [], ix: [] }, meshes = [], index = new Map();
+  // (the U-Bahn's shapes, which the x-ray draws: those of every metro type)
+  for (const T of Object.values(TYPES)) if (T.kind === "metro") for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
   // (every body twice: as it is, and plainer for further out, see LOD)
   for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
     const v0 = G.v.length / VS, i0 = G.ix.length;
