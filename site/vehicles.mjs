@@ -171,20 +171,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // every vehicle on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
   let live = [], pending = [];   // drawn vehicles; timetable trips in view still waiting for their real time
   const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
-  // real time: per pattern the stretch in view that the countdowns cover, and the vehicles rebuilt from them (see
-  // refreshLive). On that stretch they replace the timetable's; outside it, and where a line has no real time, the
-  // timetable stays
-  let liveSeg = new Map(), liveKey = 0;
-  // timetable trips the countdowns stood in for (taken over by a live vehicle, or not there at all): they stay away
-  // for the rest of their trip while their line has real time, also past the stretch the countdowns cover, so no
-  // ghost comes back beside the real one
-  const replaced = new Map();
   const TEST = new URLSearchParams(location.search).has("test");
-  // a vehicle that got a new key (see the fade below): an open card follows it under the new one
-  const renamed = new Map();
   // how late timetable trips run, in seconds, as the Wiener Linien said for a tapped one (kept half an hour)
   const lateness = new Map();
-  const PLAN_TOO = false;
   const tried = new Map();   // how often a trip not known yet was asked for (its next stop, then the one after)
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
@@ -206,39 +195,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
-  // a vehicle due at stop i at e: on the timetable's way, shifted to arrive then. Not yet at the stop behind it waits
-  // there; past stop i (the reading is half a minute old, or the next one did not come) it runs on at the timetable's
-  // pace, as late as it was
-  const liveAlong = (p, it, nowS) => Math.max(p.at[it.i - 1], alongAt(p, nowS - it.e + p.o[it.i]));
-  // where on a pattern's course a point lies, searched within half a kilometre of a guess
-  function alongNear(p, x, y, near) {
-    let best = near, bd = Infinity;
-    for (let i = 1; i < p.g.length; i++) {
-      if (p.cum[i] < near - 500 || p.cum[i - 1] > near + 500) continue;
-      const ax = p.g[i - 1][0] * kx, ay = p.g[i - 1][1] * ky, dx = p.g[i][0] * kx - ax, dy = p.g[i][1] * ky - ay, l2 = dx * dx + dy * dy;
-      const t = l2 ? Math.max(0, Math.min(1, ((x * kx - ax) * dx + (y * ky - ay) * dy) / l2)) : 0;
-      const d = Math.hypot(ax + dx * t - x * kx, ay + dy * t - y * ky);
-      if (d < bd) { bd = d; best = p.cum[i - 1] + (p.cum[i] - p.cum[i - 1]) * t; }
-    }
-    return best;
-  }
   function vehicles(view) {
     const { day, sec } = clock();
-    const nowS = Date.now() / 1000, midnight = nowS - sec, midnightS = midnight, tnow = performance.now();
-    const out = [], active = new Set();
+    const tnow = performance.now(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
     // terminus stand one behind the other, see queue())
     const claimed = new Set();
     pending = [];
-    for (const sg of liveSeg.values()) if (sg.until > Date.now()) active.add(sg.group);
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
       if (p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
-      const seg = liveSeg.get(pi), covered = seg && seg.until > Date.now();
       const add = (q) => {
-        const B = BODY[p.kind] || BODY.bus, [x, y] = shapeAt(p, q.along);
+        const [x, y, hx, hy] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
         out.push({ ...q, pi, x, y, under: underAt(p, q.along) });
+        heads.push(hx, hy);
       };
       // trips of today, and of yesterday still running after midnight
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
@@ -308,39 +279,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + said, late: said, wl: known?.wl, tgt: known?.last });
         }
       }
-      // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
-      // faster than it should be going; one ahead waits there, as at a stop, and never backs up), so a new reading moves
-      // nothing with a jump; one more than 400 m off is a different vehicle: the old badge fades out, the new one in
-      if (covered) for (const it of seg.items) {
-        const target = liveAlong(p, it, nowS), dt = Math.min(1, (tnow - it.t) / 1000);
-        // catching up: at most 4 m/s faster than where it should be is moving (a bus at 30 km/h does 45, not 50 on a
-        // side street), so a correction looks like driving a little briskly, not like racing
-        const pace = it.last != null && dt > 0 ? Math.max(0, (target - it.last) / dt) : 8;
-        it.t = tnow; it.last = target;
-        // much further back than shown (it got stuck since the last reading): not a jump back along the street but
-        // a new vehicle in its place, so the old badge fades out where it was and the real one fades in
-        if (target < it.cur - 400) { const was = it.key; it.key = "L" + ++liveKey; renamed.set(was, it.key); it.cur = target; }
-        it.cur = Math.abs(target - it.cur) > 400 ? target : it.cur + Math.max(0, Math.min(Math.min(17, pace + 4) * dt, target - it.cur));
-        let k = it.i - 1; while (k < p.at.length - 2 && p.at[k + 1] < it.cur - 1) k++;
-        add({ j: -1, k, along: it.cur, day, key: it.key, live: true, t0: it.e - midnight - p.o[it.i] });
-      }
     }
-    return queue(out);
+    return queue(out, heads);
   }
   // how often: every 30 s while a vehicle's card is open (you follow it), else every minute (between readings the
   // vehicles run on by the timetable and their lateness), after ten minutes untouched every three, after half an
-  // hour no more (each reading is one request against the day's limit). A stretch's vehicles last
-  // until the reading after next is due, so a vehicle never runs out between two readings
+  // hour no more (each reading is one request against the day's limit)
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s, however long
   const liveEvery = () => {
     if (followed) return 30000;
     const idle = performance.now() - lastInput;
     return idle < 600000 ? 60000 : idle < 1800000 ? 180000 : Infinity;
   };
-  // every 30 s, while you look at the street: the real departures
-  // at the stops in view, for every line through them, in one request (up to 120 platforms). Along a line the
-  // countdowns show where its vehicles are: one due at a stop in 2 minutes that the stop behind no longer lists has
-  // passed that stop and is between the two, as far along as the time left says
   let liveAt = -1e9, liveBusy = false, liveFailAt = 0, liveFails = 0;
   // vehicles are drawn from real times only; only when readings have been failing for three minutes (the service
   // down, no network) the timetable's vehicles stand in. Counted in failed readings (three running, the first of
@@ -350,24 +300,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
   const byPlan = () => !liveFor || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const words = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(bahnhof|station|wien|platz|gasse|strasse)$/.test(w));
-  function direction(p, s, by) {
-    // which of the line's two directions this pattern is: the one whose destinations name its last stop, or else the
-    // one whose countdowns run on in the pattern's order (a vehicle due later at the next stop, not earlier)
-    const goal = words(T.stops[p.s[p.s.length - 1]][0]), score = new Map();
-    for (let i = s.i0; i <= s.i1; i++) for (const [e, dir, towards] of by.get(p.s[i] + "|" + p.line) || []) {
-      let v = score.get(dir) || 0;
-      if (words(towards).some((w) => goal.includes(w))) v += 5;
-      if (i < s.i1) {
-        const T2 = Math.max(20, p.o[i + 1] - p.o[i]), next = (by.get(p.s[i + 1] + "|" + p.line) || []).filter((r) => r[1] === dir);
-        if (next.some((r) => Math.abs(r[0] - (e + T2)) < 75)) v += 1;
-        if (next.some((r) => Math.abs(r[0] - (e - T2)) < 75)) v -= 1;
-      }
-      score.set(dir, v);
-    }
-    let best = null, bv = 0;
-    for (const [dir, v] of score) if (v > bv) { bv = v; best = dir; }
-    return best;
-  }
   async function refreshLive() {
     // trips in view whose lateness is still unknown are not drawn yet: they are asked for within eight seconds
     // (a trip asked for twice without an answer has no real time: it waits for the normal pace, so no request every
@@ -383,7 +315,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // the known ones by how long ago they were asked; two requests of up to 50 stops
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
       const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
-      const ask = [...pending.filter((q) => q.j >= 0).sort(near), ...live.filter((q) => q.j >= 0).sort((a, b) => age(a) - age(b) || near(a, b))];
+      const ask = [...pending.slice().sort(near), ...live.slice().sort((a, b) => age(a) - age(b) || near(a, b))];
       const stops = new Set(), asked = [];
       for (const q of ask) {
         const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
@@ -439,7 +371,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // the other (see lateAt), instead of stepping by their difference when the stop changes
         const behind = was?.ki == null || was.plan || k1 < was.ki ? {} : k1 > was.ki ? { k0: was.ki, sec0: was.sec } : { k0: was.k0, sec0: was.sec0 };
         if (best[6] !== 0) lateness.set(q.key, { ...was, sec, ki: k1, k0: behind.k0, sec0: behind.sec0, wl: best[3] - best[2], at: Date.now(), plan: false, held });
-        else if (PLAN_TOO || was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
+        else if (was) lateness.set(q.key, { ...was, sec: was?.sec || 0, at: Date.now(), plan: was ? was.plan : true });
       }
       const inView = new Set(ask.map((q) => q.key));   // never one that is on the map
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
@@ -451,11 +383,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // puts them on the same spot, the street has them one behind the other. The one further back waits behind the
   // one in front, moved back along its own course
   const queued = new Map();   // per vehicle: how far it stands back behind the one in front, and since when
-  function queue(list) {
-    const lenOf = (q) => { const B = BODY[P[q.pi].kind] || BODY.bus; return B.parts * B.len; };
-    const info = list.map((q) => {
-      const p = P[q.pi], L = lenOf(q), [mx, my, dx, dy] = shapeAt(p, q.along);
-      return { q, L, x: mx * kx, y: my * ky, dx, dy };
+  function queue(list, heads) {
+    // (where each one is and where it heads is known from vehicles(): not looked up on its course again)
+    const info = list.map((q, i) => {
+      const B = BODY[P[q.pi].kind] || BODY.bus;
+      return { q, L: B.parts * B.len, x: q.x * kx, y: q.y * ky, dx: heads[2 * i], dy: heads[2 * i + 1] };
     });
     const cell = 60, grid = new Map(), want = new Map();
     info.forEach((a, i) => { const k = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
@@ -496,7 +428,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
 
   /* ---------- drawing: one WebGL layer for the dots and the models ---------- */
-  let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0, frameAt = -1;
+  let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0;
   // the vehicles on the street are drawn after the buildings, tested against their depth, so a house hides a tram
   // behind it; the outlines in tunnels come on top of the city, as if seen through it, and the badges on top of all
   const solidLayer = {
@@ -509,10 +441,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     render(g, o) {
       const z = map.getZoom();
+      built = false;
       if (!on || z < 13 || paused?.()) { live = []; return; }
       const b = map.getBounds(), pad = 0.004;
       live = vehicles([b.getWest() - pad, b.getSouth() - pad, b.getEast() + pad, b.getNorth() + pad]);
-      frameAt = performance.now();
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "solid");
     },
   };
@@ -566,52 +498,66 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   map.addLayer(badgeLayer);
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
-  // told apart so the shader can paint windows, doors, the windscreen and the roof
-  function drawModels(matrix, which) {
-    const solid = { verts: [], ids: [] }, ghost = { verts: [], ids: [] }, xray = { verts: [], ids: [] };
+  // told apart so the shader can paint windows, doors, the windscreen and the roof. Built once a frame, by the pass
+  // that comes first (the street's), and kept for the other (the tunnels'): the vehicles on the street, those in a
+  // tunnel and the U-Bahn's x-ray, each in buffers that are kept and filled again (16 numbers a corner)
+  const mesh = () => ({ v: new Float32Array(65536), n: 0, ix: new Uint32Array(6144), m: 0 });
+  const solid = mesh(), ghost = mesh(), xray = mesh();
+  let built = false;   // for the vehicles of this frame (see solidLayer)
+  // one face: its four corners with what the shader needs to paint it
+  function face(M, pts, uvs, f, flags, len, wid, body, extra, shade) {
+    if (M.n + 64 > M.v.length) { const v = new Float32Array(M.v.length * 2); v.set(M.v); M.v = v; }
+    if (M.m + 6 > M.ix.length) { const ix = new Uint32Array(M.ix.length * 2); ix.set(M.ix); M.ix = ix; }
+    const v = M.v, ix = M.ix, s0 = M.n / 16;
+    let n = M.n;
+    for (let i = 0; i < 4; i++) {
+      const c = pts[i], uv = uvs[i];
+      v[n] = c[0]; v[n + 1] = c[1]; v[n + 2] = c[2]; v[n + 3] = uv[0]; v[n + 4] = uv[1];
+      v[n + 5] = f; v[n + 6] = flags; v[n + 7] = len; v[n + 8] = wid;
+      v[n + 9] = body[0]; v[n + 10] = body[1]; v[n + 11] = body[2]; v[n + 12] = extra[0]; v[n + 13] = extra[1]; v[n + 14] = extra[2];
+      v[n + 15] = shade;
+      n += 16;
+    }
+    M.n = n;
+    const m = M.m;
+    ix[m] = s0; ix[m + 1] = s0 + 1; ix[m + 2] = s0 + 2; ix[m + 3] = s0; ix[m + 4] = s0 + 2; ix[m + 5] = s0 + 3;
+    M.m = m + 6;
+  }
+  const RAKE = { metro: 0.45, rail: 0.55, tram: 0.35, bus: 0.12 };
+  const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
+  function buildModels() {
+    solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
     for (const q of live) {
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
+      // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
+      const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
+      // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
+      const under = q.under, M = under ? ghost : solid;
+      const body = under ? p.c : p.body, outline = [B.len, B.w, 0], extra = under ? outline : p.stripe;
+      // a U-Bahn on the street also goes into the x-ray (drawn where a building hides it, see below)
+      const seeThrough = !under && p.kind === "metro";
       for (let k = 0; k < B.parts; k++) {
-        // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
-        const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
         const front = q.along + half - k * (B.len + gap), mid = front - B.len / 2;
         // each part runs on two axles (bogies) on the track, 15 % of its length in from its ends; its body hangs
         // between them, so in a bend it stays on the line and swings out ahead and behind alike, as a real one does
         const axle = B.len * 0.35;
-        let [fx, fy] = trackAt(p, mid + axle), [bx, by] = trackAt(p, mid - axle);
-        // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
-        const under = q.under, { verts, ids } = under ? ghost : solid;
-        // a tram keeps right of its line where both directions share the track's middle in the data; on a line of its
-        // own direction (OpenStreetMap's, p.m) and for a bus it runs in the middle of its line
-        if (false) {
-          const ex = (fx - bx) * kx, ny = (fy - by) * ky, l0 = Math.hypot(ex, ny) || 1, off = 1.5;
-          const rx = (ny / l0) * off / kx, ry = (-ex / l0) * off / ky;
-          fx += rx; fy += ry; bx += rx; by += ry;
-        }
-        const dx = (fx - bx) * kx, dy = (fy - by) * ky, chord = Math.hypot(dx, dy) || 1;
+        const [fx, fy] = trackAt(p, mid + axle), [ax, ay] = trackAt(p, mid - axle);
+        const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
         const ux = dx / chord, uy = dy / chord;
         // the body its full length, centred between the axles and turned with them
-        const l = B.len, cx0 = (fx + bx) / 2, cy0 = (fy + by) / 2;
-        bx = cx0 - (ux * l / 2) / kx; by = cy0 - (uy * l / 2) / ky;
+        const l = B.len, bx = (fx + ax) / 2 - (ux * l / 2) / kx, by = (fy + ay) / 2 - (uy * l / 2) / ky;
         const lift = under ? 0 : liftAt(p, mid);   // on a viaduct: up on its deck
-        const m = (x, y, ex, ny, h) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x + ex / kx, y + ny / ky], h + lift); return [c.x - origin[0], c.y - origin[1], c.z]; };
+        // the part's back on the map once, its other points by the metre from there, east, north and up (over a
+        // part's length the map is flat to well under a millimetre; every corner on its own was some 350 a train)
+        const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
+        const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
         // a point of this part: a metres from its back along it, s metres to its left, z up
-        const pt = (a, s, z) => m(bx, by, ux * a - uy * s, uy * a + ux * s, z);
+        const pt = (a, s, z) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + lift) * sz];
         const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k;
-        const body = under ? p.c : p.body, extra = under ? [B.len, B.w, 0] : p.stripe;
-        // a U-Bahn on the street also goes into the x-ray (drawn where a building hides it, see below)
-        const seeThrough = !under && which === "solid" && p.kind === "metro";
         const quad = (pts, uvs, f, shade, len = l, wid = B.w) => {
-          const s0 = verts.length / 16;
-          pts.forEach((pt3, i) => verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...body, ...extra, shade));
-          ids.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3);
-          if (seeThrough) {
-            const x0 = xray.verts.length / 16;
-            pts.forEach((pt3, i) => xray.verts.push(...pt3, uvs[i][0], uvs[i][1], f, flags, len, wid, ...p.c, B.len, B.w, 0, shade));
-            xray.ids.push(x0, x0 + 1, x0 + 2, x0, x0 + 2, x0 + 3);
-          }
+          face(M, pts, uvs, f, flags, len, wid, body, extra, shade);
+          if (seeThrough) face(xray, pts, uvs, f, flags, len, wid, p.c, outline, shade);
         };
-        const sun = (nx, ny, up = 0) => Math.min(1.12, 0.7 + 0.28 * Math.max(0, nx * 0.55 + ny * 0.83) + up * 0.3);
         const hw = B.w / 2;
         if (under) {
           // in a tunnel: the flat outline only
@@ -622,7 +568,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // cab ends raked back (the windscreen leans), a dark bellows to the next part
         const H = B.h, r = 0.32, ins = 0.26, top = H - r;
         const cabF = k === 0, cabB = k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail");
-        const rake = { metro: 0.45, rail: 0.55, tram: 0.35, bus: 0.12 }[p.kind] || 0.2;
+        const rake = RAKE[p.kind] || 0.2;
         const fF = cabF ? rake : 0, fB = cabB ? rake : 0;             // set back at the top, front and back
         const sF = fF * top / H, sB = fB * top / H;                     // at the shoulder
         const nL = [-uy, ux];                                             // the left side's direction, east and north
@@ -652,15 +598,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
+  }
+  function drawModels(matrix, which) {
+    if (!built) { buildModels(); built = true; }
     gl.useProgram(progBox.p);
     gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
-    const pass = ({ verts, ids }, ghostly) => {
-      if (!ids.length) return;
-      upload(new Float32Array(verts), new Uint32Array(ids));
+    const pass = (M, ghostly) => {
+      if (!M.m) return;
+      upload(M.v.subarray(0, M.n), M.ix.subarray(0, M.m));
       attrib(progBox, "a_pos", 3, 16, 0); attrib(progBox, "a_uv", 2, 16, 3); attrib(progBox, "a_face", 4, 16, 5);
       attrib(progBox, "a_body", 3, 16, 9); attrib(progBox, "a_stripe", 3, 16, 12); attrib(progBox, "a_shade", 1, 16, 15);
       gl.uniform1f(progBox.u.u_ghost, ghostly ? 1 : 0);
-      gl.drawElements(gl.TRIANGLES, ids.length, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, M.m, gl.UNSIGNED_INT, 0);
     };
     if (which === "ghost") {
       // in a tunnel: faint, through everything
@@ -670,7 +619,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where a building stands in
       // front of it, as in a tunnel. Drawn before the trains themselves, against the buildings' depth alone (after
       // them, a train's own far side would count as hidden behind its near side and veil it in its line's colour)
-      if (xray.ids.length) {
+      if (xray.m) {
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.GREATER); gl.depthMask(false);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         pass(xray, true);
@@ -831,7 +780,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // back in front: draw again (no frames are asked for while the page is hidden)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
   if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
@@ -851,16 +799,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)
     follow(key) { followed = key; },
-    // a timetable trip runs this many seconds late (from the Wiener Linien, for a tapped vehicle): drawn where it is
-    lateBy(key, sec) {
-      for (const [k, v] of lateness) if (v.at < Date.now() - 1800000) lateness.delete(k);
-      if (Math.abs(sec) < 1800) lateness.set(key, { ...lateness.get(key), sec, at: Date.now(), plan: false });
-      map.triggerRepaint();
-    },
     // the driver's view of a vehicle: just ahead of its front, at the height of a driver's eyes (on a viaduct up on
     // it), looking along the line 30 m ahead
     ride(key) {
-      for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
       const q = live.find((x) => x.key === key);
       if (!q) return null;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
@@ -870,7 +811,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
     state(key) {
-      for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
       const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
   };
