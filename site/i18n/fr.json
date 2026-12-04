@@ -201,7 +201,12 @@
   "suche...": "recherche...",
   "Suche Adresse...": "Recherche de l'adresse...",
   "Nichts gefunden.": "Aucun résultat.",
-  "Enter: Adresse suchen": "Entrée : rechercher des adresses"
+  "Enter: Adresse suchen": "Entrée : rechercher des adresses",
+  "Adresse wird gesucht": "Recherche de l'adresse",
+  "Keine Adresse hier": "Aucune adresse ici",
+  "Adresse kopieren": "Copier l'adresse",
+  "Kopiert": "Copié",
+  "Adressen in Österreich": "Adresses en Autriche"
  },
  "cats": {
   "sehenswert": "À voir",

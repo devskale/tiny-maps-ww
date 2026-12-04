@@ -201,7 +201,12 @@
   "suche...": "keresés...",
   "Suche Adresse...": "Cím keresése...",
   "Nichts gefunden.": "Nincs találat.",
-  "Enter: Adresse suchen": "Enter: cím keresése"
+  "Enter: Adresse suchen": "Enter: cím keresése",
+  "Adresse wird gesucht": "Cím keresése",
+  "Keine Adresse hier": "Itt nincs cím",
+  "Adresse kopieren": "Cím másolása",
+  "Kopiert": "Másolva",
+  "Adressen in Österreich": "Címek Ausztriában"
  },
  "cats": {
   "sehenswert": "Látnivalók",

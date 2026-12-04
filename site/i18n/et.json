@@ -201,7 +201,12 @@
   "suche...": "otsin...",
   "Suche Adresse...": "Otsin aadressi...",
   "Nichts gefunden.": "Midagi ei leitud.",
-  "Enter: Adresse suchen": "Enter: otsi aadressi"
+  "Enter: Adresse suchen": "Enter: otsi aadressi",
+  "Adresse wird gesucht": "Otsin aadressi",
+  "Keine Adresse hier": "Siin pole aadressi",
+  "Adresse kopieren": "Kopeeri aadress",
+  "Kopiert": "Kopeeritud",
+  "Adressen in Österreich": "Aadressid Austrias"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

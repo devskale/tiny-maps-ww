@@ -201,7 +201,12 @@
   "suche...": "szukam...",
   "Suche Adresse...": "Szukam adresu...",
   "Nichts gefunden.": "Nic nie znaleziono.",
-  "Enter: Adresse suchen": "Enter: szukaj adresu"
+  "Enter: Adresse suchen": "Enter: szukaj adresu",
+  "Adresse wird gesucht": "Szukam adresu",
+  "Keine Adresse hier": "Brak adresu w tym miejscu",
+  "Adresse kopieren": "Kopiuj adres",
+  "Kopiert": "Skopiowano",
+  "Adressen in Österreich": "Adresy w Austrii"
  },
  "cats": {
   "sehenswert": "Atrakcje",

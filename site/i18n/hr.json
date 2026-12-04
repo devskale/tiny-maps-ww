@@ -201,7 +201,12 @@
   "suche...": "tražim...",
   "Suche Adresse...": "Tražim adresu...",
   "Nichts gefunden.": "Ništa nije pronađeno.",
-  "Enter: Adresse suchen": "Enter: traži adresu"
+  "Enter: Adresse suchen": "Enter: traži adresu",
+  "Adresse wird gesucht": "Tražim adresu",
+  "Keine Adresse hier": "Ovdje nema adrese",
+  "Adresse kopieren": "Kopiraj adresu",
+  "Kopiert": "Kopirano",
+  "Adressen in Österreich": "Adrese u Austriji"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

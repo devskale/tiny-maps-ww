@@ -201,7 +201,12 @@
   "suche...": "aranıyor...",
   "Suche Adresse...": "Adres aranıyor...",
   "Nichts gefunden.": "Sonuç bulunamadı.",
-  "Enter: Adresse suchen": "Enter: adres ara"
+  "Enter: Adresse suchen": "Enter: adres ara",
+  "Adresse wird gesucht": "Adres aranıyor",
+  "Keine Adresse hier": "Burada adres yok",
+  "Adresse kopieren": "Adresi kopyala",
+  "Kopiert": "Kopyalandı",
+  "Adressen in Österreich": "Avusturya'daki adresler"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

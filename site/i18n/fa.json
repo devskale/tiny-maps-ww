@@ -201,7 +201,12 @@
   "suche...": "در حال جستجو...",
   "Suche Adresse...": "در حال جستجوی نشانی...",
   "Nichts gefunden.": "چیزی پیدا نشد.",
-  "Enter: Adresse suchen": "Enter: جستجوی نشانی"
+  "Enter: Adresse suchen": "Enter: جستجوی نشانی",
+  "Adresse wird gesucht": "در حال جستجوی نشانی",
+  "Keine Adresse hier": "اینجا نشانی‌ای نیست",
+  "Adresse kopieren": "کپی نشانی",
+  "Kopiert": "کپی شد",
+  "Adressen in Österreich": "نشانی‌ها در اتریش"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

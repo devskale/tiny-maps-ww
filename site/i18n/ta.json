@@ -201,7 +201,12 @@
   "suche...": "தேடுகிறது...",
   "Suche Adresse...": "முகவரியைத் தேடுகிறது...",
   "Nichts gefunden.": "எதுவும் கிடைக்கவில்லை.",
-  "Enter: Adresse suchen": "Enter: முகவரியைத் தேடு"
+  "Enter: Adresse suchen": "Enter: முகவரியைத் தேடு",
+  "Adresse wird gesucht": "முகவரியைத் தேடுகிறது",
+  "Keine Adresse hier": "இங்கு முகவரி இல்லை",
+  "Adresse kopieren": "முகவரியை நகலெடு",
+  "Kopiert": "நகலெடுக்கப்பட்டது",
+  "Adressen in Österreich": "ஆஸ்திரியாவில் உள்ள முகவரிகள்"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

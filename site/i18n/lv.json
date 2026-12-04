@@ -201,7 +201,12 @@
   "suche...": "meklē...",
   "Suche Adresse...": "Meklē adresi...",
   "Nichts gefunden.": "Nekas nav atrasts.",
-  "Enter: Adresse suchen": "Enter: meklēt adresi"
+  "Enter: Adresse suchen": "Enter: meklēt adresi",
+  "Adresse wird gesucht": "Meklē adresi",
+  "Keine Adresse hier": "Šeit nav adreses",
+  "Adresse kopieren": "Kopēt adresi",
+  "Kopiert": "Nokopēts",
+  "Adressen in Österreich": "Adreses Austrijā"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

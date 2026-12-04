@@ -201,7 +201,12 @@
   "suche...": "جارٍ البحث...",
   "Suche Adresse...": "جارٍ البحث عن العنوان...",
   "Nichts gefunden.": "لم يُعثر على شيء.",
-  "Enter: Adresse suchen": "Enter: البحث عن العناوين"
+  "Enter: Adresse suchen": "Enter: البحث عن العناوين",
+  "Adresse wird gesucht": "جارٍ البحث عن العنوان",
+  "Keine Adresse hier": "لا يوجد عنوان هنا",
+  "Adresse kopieren": "نسخ العنوان",
+  "Kopiert": "تم النسخ",
+  "Adressen in Österreich": "العناوين في النمسا"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

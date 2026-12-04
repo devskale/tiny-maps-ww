@@ -1,4 +1,4 @@
-// Serves the map pages and passes a few open services through (route, trips, departures, address search).
+// Serves the map pages and passes a few open services through (route, trips, departures, address search, the address at a point).
 // One address for Austria and its cities (maps.nenaj.at, maps.nenaj.at/wien ...), one for the world.
 const HOSTS = { maps: "oesterreich", world: "welt" };
 const CITY_PATHS = ["wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "stpoelten", "bregenz", "eisenstadt"];
@@ -22,7 +22,7 @@ function legacyTarget(slug, url) {
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
@@ -73,6 +73,7 @@ export default {
     if (url.pathname === "/api/trip") return trip(url, ctx);
     if (url.pathname === "/api/route") return carRoute(url, ctx);
     if (url.pathname === "/api/geocode") return geocode(url, ctx);
+    if (url.pathname === "/api/reverse") return reverse(url, ctx);
     if (url.pathname === "/api/stoerungen") return disruptions(ctx);
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
@@ -443,6 +444,77 @@ async function nominatim(q, box, world, lang) {
     const place = a.city || a.town || a.village || a.municipality || "";
     return { name: r.name && r.name !== a.road ? r.name : (street || r.display_name.split(",")[0]), sub: [street && r.name !== a.road ? street : "", place].filter(Boolean).join(", "), pos: [+(+r.lon).toFixed(5), +(+r.lat).toFixed(5)] };
   });
+}
+
+// The address at a point, for a right-click or long press outside Austria (in Austria the map reads the address
+// register's own files and never asks here). Photon's reverse search first, Nominatim's when Photon does not answer,
+// with the same spacing, fair use and one-day cache as the search. The answer is the house nearest the point within
+// 40 m, or one whose outline the point lies in: { street, nr, postcode, place, cc, pos }; else only the street with
+// its place; else {}. A house number farther away would name the wrong house, so it is never given. Names come in the
+// place's own language, as on its street signs and letters (München, not Munich), whatever the page's language.
+const REVERSE_REACH = 40;
+async function reverse(url, ctx) {
+  const lon = Number(url.searchParams.get("lon")), lat = Number(url.searchParams.get("lat"));
+  // the whole planet only from the world map's own address; the Austrian map reaches a little over the border (a
+  // route abroad shows the land there)
+  const world = url.hostname.startsWith("world.");
+  const near = lon > 5.5 && lon < 21.2 && lat > 41.5 && lat < 53.5;
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 85 || (!world && !near)) return new Response("bad coordinates", { status: 400 });
+  // the point asked about and the cache key are the same, to a metre: a cached answer is never one for another spot
+  const x = +lon.toFixed(5), y = +lat.toFixed(5);
+  const key = new Request(`https://cache.local/reverse1/${x},${y}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  let out = null;
+  try { out = await photonReverse(x, y); } catch (e) { if (!(e instanceof Busy)) throw e; }
+  if (!out) {
+    try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
+    out = await nominatimReverse(x, y);
+  }
+  if (!out) return new Response("{}", { status: 502, headers: { "Content-Type": "application/json" } });
+  const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+// of the objects near a point, the house to name (nearest, within reach or around the point), else a street
+function pickReverse(lon, lat, list) {
+  const metres = (p) => Math.hypot((p[0] - lon) * 111320 * Math.cos(lat * Math.PI / 180), (p[1] - lat) * 110540);
+  let best = null, bestD = Infinity;
+  for (const c of list) {
+    if (!c.nr || !c.street || !Array.isArray(c.pos)) continue;
+    // [west, south, east, north]: a click inside a large building's outline names it, however far its middle is
+    const inside = c.box && lon >= c.box[0] && lon <= c.box[2] && lat >= c.box[1] && lat <= c.box[3];
+    const d = inside ? 0 : metres(c.pos);
+    if (d <= REVERSE_REACH && d < bestD) { best = c; bestD = d; }
+  }
+  const pick = ({ street, nr, postcode, place, cc }) => ({ street, nr, postcode, place, cc });
+  if (best) return { ...pick(best), pos: best.pos.map((v) => +(+v).toFixed(6)) };
+  const street = list.find((c) => c.street);
+  return street ? { ...pick(street), nr: "" } : {};
+}
+async function photonReverse(lon, lat) {
+  await slot(PHOTON_SLOT, 250);
+  const up = await fetch("https://photon.komoot.io/reverse?" + new URLSearchParams({ lon, lat, limit: "10", radius: "0.1" }),
+    { headers: UA, signal: AbortSignal.timeout(4000) }).catch(() => null);
+  if (!up?.ok) return null;
+  return pickReverse(lon, lat, ((await up.json()).features || []).map((f) => {
+    const p = f.properties || {}, e = p.extent;   // (Photon's extent: west, north, east, south)
+    return { street: p.street || (p.type === "street" ? p.name || "" : ""), nr: p.housenumber || "", postcode: p.postcode || "",
+      place: p.city || p.town || p.village || p.locality || p.district || p.county || "", cc: p.countrycode || "",
+      pos: f.geometry?.coordinates, box: Array.isArray(e) && e.length === 4 ? [e[0], e[3], e[2], e[1]] : null };
+  }));
+}
+async function nominatimReverse(lon, lat) {
+  const up = await fetch("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ lon, lat, format: "jsonv2", zoom: "18", addressdetails: "1" }),
+    { headers: UA, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (!up?.ok) return null;
+  const r = await up.json().catch(() => null);
+  if (!r) return null;
+  if (r.error) return {};   // nothing there (open sea, a desert)
+  const a = r.address || {}, b = (r.boundingbox || []).map(Number);   // (Nominatim's box: south, north, west, east)
+  return pickReverse(lon, lat, [{ street: a.road || a.pedestrian || a.footway || a.path || a.square || a.place || "", nr: a.house_number || "",
+    postcode: a.postcode || "", place: a.city || a.town || a.village || a.municipality || a.hamlet || a.suburb || "",
+    cc: (a.country_code || "").toUpperCase(), pos: [+r.lon, +r.lat], box: b.length === 4 && b.every(Number.isFinite) ? [b[2], b[0], b[3], b[1]] : null }]);
 }
 
 // Every line at a station: the Wiener Linien's from their real-time monitor, S-Bahn and regional trains (which the

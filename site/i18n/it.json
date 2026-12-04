@@ -201,7 +201,12 @@
   "suche...": "ricerca...",
   "Suche Adresse...": "Ricerca dell'indirizzo...",
   "Nichts gefunden.": "Nessun risultato.",
-  "Enter: Adresse suchen": "Invio: cerca indirizzi"
+  "Enter: Adresse suchen": "Invio: cerca indirizzi",
+  "Adresse wird gesucht": "Ricerca dell'indirizzo",
+  "Keine Adresse hier": "Nessun indirizzo qui",
+  "Adresse kopieren": "Copia l'indirizzo",
+  "Kopiert": "Copiato",
+  "Adressen in Österreich": "Indirizzi in Austria"
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -201,7 +201,12 @@
   "suche...": "αναζήτηση...",
   "Suche Adresse...": "Αναζήτηση διεύθυνσης...",
   "Nichts gefunden.": "Δεν βρέθηκε τίποτα.",
-  "Enter: Adresse suchen": "Enter: αναζήτηση διεύθυνσης"
+  "Enter: Adresse suchen": "Enter: αναζήτηση διεύθυνσης",
+  "Adresse wird gesucht": "Αναζήτηση διεύθυνσης",
+  "Keine Adresse hier": "Δεν υπάρχει διεύθυνση εδώ",
+  "Adresse kopieren": "Αντιγραφή διεύθυνσης",
+  "Kopiert": "Αντιγράφηκε",
+  "Adressen in Österreich": "Διευθύνσεις στην Αυστρία"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

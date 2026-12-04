@@ -201,7 +201,12 @@
   "suche...": "po kërkoj...",
   "Suche Adresse...": "Po kërkoj adresën...",
   "Nichts gefunden.": "Nuk u gjet asgjë.",
-  "Enter: Adresse suchen": "Enter: kërko adresën"
+  "Enter: Adresse suchen": "Enter: kërko adresën",
+  "Adresse wird gesucht": "Po kërkoj adresën",
+  "Keine Adresse hier": "Këtu nuk ka adresë",
+  "Adresse kopieren": "Kopjo adresën",
+  "Kopiert": "U kopjua",
+  "Adressen in Österreich": "Adresat në Austri"
  },
  "cats": {
   "sehenswert": "Pamje turistike",

@@ -201,7 +201,12 @@
   "suche...": "qidirilmoqda...",
   "Suche Adresse...": "Manzil qidirilmoqda...",
   "Nichts gefunden.": "Hech narsa topilmadi.",
-  "Enter: Adresse suchen": "Enter: manzillarni qidirish"
+  "Enter: Adresse suchen": "Enter: manzillarni qidirish",
+  "Adresse wird gesucht": "Manzil qidirilmoqda",
+  "Keine Adresse hier": "Bu yerda manzil yoʻq",
+  "Adresse kopieren": "Manzilni nusxalash",
+  "Kopiert": "Nusxalandi",
+  "Adressen in Österreich": "Avstriyadagi manzillar"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

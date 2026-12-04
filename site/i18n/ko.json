@@ -201,7 +201,12 @@
   "suche...": "검색 중...",
   "Suche Adresse...": "주소 검색 중...",
   "Nichts gefunden.": "결과가 없습니다.",
-  "Enter: Adresse suchen": "Enter: 주소 검색"
+  "Enter: Adresse suchen": "Enter: 주소 검색",
+  "Adresse wird gesucht": "주소 검색 중",
+  "Keine Adresse hier": "이곳에는 주소가 없습니다",
+  "Adresse kopieren": "주소 복사",
+  "Kopiert": "복사됨",
+  "Adressen in Österreich": "오스트리아의 주소"
  },
  "cats": {
   "sehenswert": "명소",

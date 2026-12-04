@@ -201,7 +201,12 @@
   "suche...": "בחיפוש...",
   "Suche Adresse...": "מחפשים את הכתובת...",
   "Nichts gefunden.": "לא נמצאו תוצאות.",
-  "Enter: Adresse suchen": "Enter: חיפוש כתובות"
+  "Enter: Adresse suchen": "Enter: חיפוש כתובות",
+  "Adresse wird gesucht": "מחפשים את הכתובת",
+  "Keine Adresse hier": "אין כאן כתובת",
+  "Adresse kopieren": "העתקת הכתובת",
+  "Kopiert": "הועתק",
+  "Adressen in Österreich": "כתובות באוסטריה"
  },
  "cats": {
   "sehenswert": "אתרים",

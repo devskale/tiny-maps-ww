@@ -201,7 +201,12 @@
   "suche...": "se caută...",
   "Suche Adresse...": "Se caută adresa...",
   "Nichts gefunden.": "Nu s-a găsit nimic.",
-  "Enter: Adresse suchen": "Enter: căutați adrese"
+  "Enter: Adresse suchen": "Enter: căutați adrese",
+  "Adresse wird gesucht": "Se caută adresa",
+  "Keine Adresse hier": "Aici nu este nicio adresă",
+  "Adresse kopieren": "Copiați adresa",
+  "Kopiert": "Copiat",
+  "Adressen in Österreich": "Adrese din Austria"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

@@ -201,7 +201,12 @@
   "suche...": "пошук...",
   "Suche Adresse...": "Шукаємо адресу...",
   "Nichts gefunden.": "Нічого не знайдено.",
-  "Enter: Adresse suchen": "Enter: шукати адресу"
+  "Enter: Adresse suchen": "Enter: шукати адресу",
+  "Adresse wird gesucht": "Шукаємо адресу",
+  "Keine Adresse hier": "Тут немає адреси",
+  "Adresse kopieren": "Скопіювати адресу",
+  "Kopiert": "Скопійовано",
+  "Adressen in Österreich": "Адреси в Австрії"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

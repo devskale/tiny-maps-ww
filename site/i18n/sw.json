@@ -201,7 +201,12 @@
   "suche...": "inatafuta...",
   "Suche Adresse...": "Inatafuta anwani...",
   "Nichts gefunden.": "Hakuna kilichopatikana.",
-  "Enter: Adresse suchen": "Enter: tafuta anwani"
+  "Enter: Adresse suchen": "Enter: tafuta anwani",
+  "Adresse wird gesucht": "Inatafuta anwani",
+  "Keine Adresse hier": "Hakuna anwani hapa",
+  "Adresse kopieren": "Nakili anwani",
+  "Kopiert": "Imenakiliwa",
+  "Adressen in Österreich": "Anwani nchini Austria"
  },
  "cats": {
   "sehenswert": "Vivutio",

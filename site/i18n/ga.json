@@ -201,7 +201,12 @@
   "suche...": "ag cuardach...",
   "Suche Adresse...": "Ag cuardach an tseolta...",
   "Nichts gefunden.": "Níor aimsíodh tada.",
-  "Enter: Adresse suchen": "Enter: cuardaigh seoltaí"
+  "Enter: Adresse suchen": "Enter: cuardaigh seoltaí",
+  "Adresse wird gesucht": "Ag cuardach an tseolta",
+  "Keine Adresse hier": "Níl aon seoladh anseo",
+  "Adresse kopieren": "Cóipeáil an seoladh",
+  "Kopiert": "Cóipeáilte",
+  "Adressen in Österreich": "Seoltaí san Ostair"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

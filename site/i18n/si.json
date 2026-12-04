@@ -201,7 +201,12 @@
   "suche...": "සොයමින්...",
   "Suche Adresse...": "ලිපිනය සොයමින්...",
   "Nichts gefunden.": "කිසිවක් හමු නොවීය.",
-  "Enter: Adresse suchen": "Enter: ලිපිනය සොයන්න"
+  "Enter: Adresse suchen": "Enter: ලිපිනය සොයන්න",
+  "Adresse wird gesucht": "ලිපිනය සොයමින්",
+  "Keine Adresse hier": "මෙහි ලිපිනයක් නැත",
+  "Adresse kopieren": "ලිපිනය පිටපත් කරන්න",
+  "Kopiert": "පිටපත් විය",
+  "Adressen in Österreich": "ඔස්ට්‍රියාවේ ලිපින"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

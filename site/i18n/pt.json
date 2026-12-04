@@ -201,7 +201,12 @@
   "suche...": "a pesquisar...",
   "Suche Adresse...": "A pesquisar a morada...",
   "Nichts gefunden.": "Nada encontrado.",
-  "Enter: Adresse suchen": "Enter: pesquisar moradas"
+  "Enter: Adresse suchen": "Enter: pesquisar moradas",
+  "Adresse wird gesucht": "A pesquisar a morada",
+  "Keine Adresse hier": "Nenhuma morada aqui",
+  "Adresse kopieren": "Copiar a morada",
+  "Kopiert": "Copiado",
+  "Adressen in Österreich": "Moradas na Áustria"
  },
  "cats": {
   "sehenswert": "Locais de interesse",

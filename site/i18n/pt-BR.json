@@ -201,7 +201,12 @@
   "suche...": "buscando...",
   "Suche Adresse...": "Buscando o endereço...",
   "Nichts gefunden.": "Nada encontrado.",
-  "Enter: Adresse suchen": "Enter: buscar endereços"
+  "Enter: Adresse suchen": "Enter: buscar endereços",
+  "Adresse wird gesucht": "Buscando o endereço",
+  "Keine Adresse hier": "Nenhum endereço aqui",
+  "Adresse kopieren": "Copiar o endereço",
+  "Kopiert": "Copiado",
+  "Adressen in Österreich": "Endereços na Áustria"
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

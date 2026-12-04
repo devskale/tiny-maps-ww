@@ -201,7 +201,12 @@
   "suche...": "đang tìm...",
   "Suche Adresse...": "Đang tìm địa chỉ...",
   "Nichts gefunden.": "Không tìm thấy gì.",
-  "Enter: Adresse suchen": "Enter: tìm địa chỉ"
+  "Enter: Adresse suchen": "Enter: tìm địa chỉ",
+  "Adresse wird gesucht": "Đang tìm địa chỉ",
+  "Keine Adresse hier": "Không có địa chỉ ở đây",
+  "Adresse kopieren": "Sao chép địa chỉ",
+  "Kopiert": "Đã sao chép",
+  "Adressen in Österreich": "Địa chỉ ở Áo"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

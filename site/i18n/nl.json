@@ -201,7 +201,12 @@
   "suche...": "zoeken...",
   "Suche Adresse...": "Adres zoeken...",
   "Nichts gefunden.": "Niets gevonden.",
-  "Enter: Adresse suchen": "Enter: adres zoeken"
+  "Enter: Adresse suchen": "Enter: adres zoeken",
+  "Adresse wird gesucht": "Adres zoeken",
+  "Keine Adresse hier": "Hier is geen adres",
+  "Adresse kopieren": "Adres kopiëren",
+  "Kopiert": "Gekopieerd",
+  "Adressen in Österreich": "Adressen in Oostenrijk"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

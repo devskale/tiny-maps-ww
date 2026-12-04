@@ -201,7 +201,12 @@
   "suche...": "খোঁজা হচ্ছে...",
   "Suche Adresse...": "ঠিকানা খোঁজা হচ্ছে...",
   "Nichts gefunden.": "কিছু পাওয়া যায়নি।",
-  "Enter: Adresse suchen": "Enter: ঠিকানা খুঁজুন"
+  "Enter: Adresse suchen": "Enter: ঠিকানা খুঁজুন",
+  "Adresse wird gesucht": "ঠিকানা খোঁজা হচ্ছে",
+  "Keine Adresse hier": "এখানে কোনো ঠিকানা নেই",
+  "Adresse kopieren": "ঠিকানা কপি করুন",
+  "Kopiert": "কপি হয়েছে",
+  "Adressen in Österreich": "অস্ট্রিয়ার ঠিকানা"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

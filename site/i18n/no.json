@@ -201,7 +201,12 @@
   "suche...": "søker...",
   "Suche Adresse...": "Søker etter adressen...",
   "Nichts gefunden.": "Ingenting funnet.",
-  "Enter: Adresse suchen": "Enter: søk etter adresse"
+  "Enter: Adresse suchen": "Enter: søk etter adresse",
+  "Adresse wird gesucht": "Søker etter adressen",
+  "Keine Adresse hier": "Ingen adresse her",
+  "Adresse kopieren": "Kopier adressen",
+  "Kopiert": "Kopiert",
+  "Adressen in Österreich": "Adresser i Østerrike"
  },
  "cats": {
   "sehenswert": "Severdigheter",

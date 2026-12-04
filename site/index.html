@@ -188,6 +188,11 @@
   </div>
 
   <div class="ctx" id="ctx" hidden role="menu">
+    <button type="button" role="menuitem" class="ctx-addr" id="ctxAddr" hidden disabled aria-label="Adresse kopieren" title="Adresse kopieren">
+      <span class="ctx-lines"><span class="ctx-line" id="ctxLine1" dir="auto">Adresse wird gesucht</span><span class="ctx-line ctx-place" id="ctxLine2" dir="auto"></span></span>
+      <svg class="ctx-copy" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4.6V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <span class="ctx-done" aria-hidden="true">Kopiert</span>
+    </button>
     <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button>
   </div>
 
@@ -224,6 +229,7 @@
     <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.
     <span id="pixelLink"><a href="/pixel/">Innere Stadt in Pixeln (Probe)</a>.</span>
     Suche <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon (komoot)</a>, <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.
+    Adressen in Österreich <a href="https://www.bev.gv.at/Services/Produkte/Adressregister.html" target="_blank" rel="noopener">&copy;&#xFE0E; Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, Koordinaten umgerechnet und ausgewählt.
     Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
     Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.

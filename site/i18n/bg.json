@@ -201,7 +201,12 @@
   "suche...": "търсене...",
   "Suche Adresse...": "Търсене на адреса...",
   "Nichts gefunden.": "Нищо не е намерено.",
-  "Enter: Adresse suchen": "Enter: търсене на адрес"
+  "Enter: Adresse suchen": "Enter: търсене на адрес",
+  "Adresse wird gesucht": "Търсене на адреса",
+  "Keine Adresse hier": "Тук няма адрес",
+  "Adresse kopieren": "Копиране на адреса",
+  "Kopiert": "Копирано",
+  "Adressen in Österreich": "Адреси в Австрия"
  },
  "cats": {
   "sehenswert": "Забележителности",

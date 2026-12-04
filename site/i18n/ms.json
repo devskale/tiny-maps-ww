@@ -201,7 +201,12 @@
   "suche...": "mencari...",
   "Suche Adresse...": "Mencari alamat...",
   "Nichts gefunden.": "Tiada hasil.",
-  "Enter: Adresse suchen": "Enter: cari alamat"
+  "Enter: Adresse suchen": "Enter: cari alamat",
+  "Adresse wird gesucht": "Mencari alamat",
+  "Keine Adresse hier": "Tiada alamat di sini",
+  "Adresse kopieren": "Salin alamat",
+  "Kopiert": "Disalin",
+  "Adressen in Österreich": "Alamat di Austria"
  },
  "cats": {
   "sehenswert": "Tempat menarik",

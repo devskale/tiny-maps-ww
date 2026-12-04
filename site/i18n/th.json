@@ -201,7 +201,12 @@
   "suche...": "กำลังค้นหา...",
   "Suche Adresse...": "กำลังค้นหาที่อยู่...",
   "Nichts gefunden.": "ไม่พบผลลัพธ์",
-  "Enter: Adresse suchen": "Enter: ค้นหาที่อยู่"
+  "Enter: Adresse suchen": "Enter: ค้นหาที่อยู่",
+  "Adresse wird gesucht": "กำลังค้นหาที่อยู่",
+  "Keine Adresse hier": "ไม่มีที่อยู่ตรงนี้",
+  "Adresse kopieren": "คัดลอกที่อยู่",
+  "Kopiert": "คัดลอกแล้ว",
+  "Adressen in Österreich": "ที่อยู่ในออสเตรีย"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

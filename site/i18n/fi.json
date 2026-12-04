@@ -201,7 +201,12 @@
   "suche...": "haetaan...",
   "Suche Adresse...": "Haetaan osoitetta...",
   "Nichts gefunden.": "Mitään ei löytynyt.",
-  "Enter: Adresse suchen": "Enter: hae osoitetta"
+  "Enter: Adresse suchen": "Enter: hae osoitetta",
+  "Adresse wird gesucht": "Haetaan osoitetta",
+  "Keine Adresse hier": "Tässä ei ole osoitetta",
+  "Adresse kopieren": "Kopioi osoite",
+  "Kopiert": "Kopioitu",
+  "Adressen in Österreich": "Osoitteet Itävallassa"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

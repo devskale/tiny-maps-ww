@@ -201,7 +201,12 @@
   "suche...": "ieškoma...",
   "Suche Adresse...": "Ieškomas adresas...",
   "Nichts gefunden.": "Nieko nerasta.",
-  "Enter: Adresse suchen": "Enter: ieškoti adreso"
+  "Enter: Adresse suchen": "Enter: ieškoti adreso",
+  "Adresse wird gesucht": "Ieškomas adresas",
+  "Keine Adresse hier": "Čia adreso nėra",
+  "Adresse kopieren": "Kopijuoti adresą",
+  "Kopiert": "Nukopijuota",
+  "Adressen in Österreich": "Adresai Austrijoje"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

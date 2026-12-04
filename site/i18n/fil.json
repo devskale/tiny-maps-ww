@@ -201,7 +201,12 @@
   "suche...": "naghahanap...",
   "Suche Adresse...": "Hinahanap ang address...",
   "Nichts gefunden.": "Walang nahanap.",
-  "Enter: Adresse suchen": "Enter: maghanap ng address"
+  "Enter: Adresse suchen": "Enter: maghanap ng address",
+  "Adresse wird gesucht": "Hinahanap ang address",
+  "Keine Adresse hier": "Walang address dito",
+  "Adresse kopieren": "Kopyahin ang address",
+  "Kopiert": "Nakopya",
+  "Adressen in Österreich": "Mga address sa Austria"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

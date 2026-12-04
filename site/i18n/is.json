@@ -201,7 +201,12 @@
   "suche...": "leita...",
   "Suche Adresse...": "Leita að heimilisfangi...",
   "Nichts gefunden.": "Ekkert fannst.",
-  "Enter: Adresse suchen": "Enter: leita að heimilisfangi"
+  "Enter: Adresse suchen": "Enter: leita að heimilisfangi",
+  "Adresse wird gesucht": "Leita að heimilisfangi",
+  "Keine Adresse hier": "Ekkert heimilisfang hér",
+  "Adresse kopieren": "Afrita heimilisfangið",
+  "Kopiert": "Afritað",
+  "Adressen in Österreich": "Heimilisföng í Austurríki"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

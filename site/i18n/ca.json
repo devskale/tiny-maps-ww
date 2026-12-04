@@ -201,7 +201,12 @@
   "suche...": "cercant...",
   "Suche Adresse...": "Cercant l'adreça...",
   "Nichts gefunden.": "No s'ha trobat res.",
-  "Enter: Adresse suchen": "Retorn: cerca adreces"
+  "Enter: Adresse suchen": "Retorn: cerca adreces",
+  "Adresse wird gesucht": "Cercant l'adreça",
+  "Keine Adresse hier": "Aquí no hi ha cap adreça",
+  "Adresse kopieren": "Copia l'adreça",
+  "Kopiert": "Copiat",
+  "Adressen in Österreich": "Adreces a Àustria"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

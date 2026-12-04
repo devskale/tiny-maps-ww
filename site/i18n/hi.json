@@ -201,7 +201,12 @@
   "suche...": "खोज रहे हैं...",
   "Suche Adresse...": "पता खोजा जा रहा है...",
   "Nichts gefunden.": "कुछ नहीं मिला।",
-  "Enter: Adresse suchen": "Enter: पते खोजें"
+  "Enter: Adresse suchen": "Enter: पते खोजें",
+  "Adresse wird gesucht": "पता खोजा जा रहा है",
+  "Keine Adresse hier": "यहाँ कोई पता नहीं है",
+  "Adresse kopieren": "पता कॉपी करें",
+  "Kopiert": "कॉपी हो गया",
+  "Adressen in Österreich": "ऑस्ट्रिया के पते"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

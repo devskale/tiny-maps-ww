@@ -201,7 +201,12 @@
   "suche...": "搜索中...",
   "Suche Adresse...": "正在搜索地址...",
   "Nichts gefunden.": "未找到结果。",
-  "Enter: Adresse suchen": "Enter：搜索地址"
+  "Enter: Adresse suchen": "Enter：搜索地址",
+  "Adresse wird gesucht": "正在搜索地址",
+  "Keine Adresse hier": "此处没有地址",
+  "Adresse kopieren": "复制地址",
+  "Kopiert": "已复制",
+  "Adressen in Österreich": "奥地利的地址"
  },
  "cats": {
   "sehenswert": "景点",

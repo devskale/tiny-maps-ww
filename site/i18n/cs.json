@@ -201,7 +201,12 @@
   "suche...": "hledám...",
   "Suche Adresse...": "Hledám adresu...",
   "Nichts gefunden.": "Nic nenalezeno.",
-  "Enter: Adresse suchen": "Enter: hledat adresu"
+  "Enter: Adresse suchen": "Enter: hledat adresu",
+  "Adresse wird gesucht": "Hledám adresu",
+  "Keine Adresse hier": "Tady není žádná adresa",
+  "Adresse kopieren": "Kopírovat adresu",
+  "Kopiert": "Zkopírováno",
+  "Adressen in Österreich": "Adresy v Rakousku"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",
