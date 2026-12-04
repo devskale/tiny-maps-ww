@@ -492,9 +492,13 @@ def main():
                 out.append(line[i])
                 continue
             t = min(radius * math.tan(turn / 2), la / 2, lb / 2)   # how far from the corner the bend starts
+            if t < 1.5:
+                out.append(line[i])   # a bend under a metre and a half: not to be seen
+                continue
             p1 = (bx - ux / la * t / skx, by - uy / la * t / sky)
             p2 = (bx + vx / lb * t / skx, by + vy / lb * t / sky)
-            n = max(2, min(8, int(math.degrees(turn) / 12)))
+            arc = t / math.tan(turn / 2) * turn   # its length: a point every 3 m or so
+            n = max(2, min(12, math.ceil(arc / 3)))
             for k in range(n + 1):
                 f = k / n
                 out.append(((1 - f) ** 2 * p1[0] + 2 * (1 - f) * f * bx + f * f * p2[0], (1 - f) ** 2 * p1[1] + 2 * (1 - f) * f * by + f * f * p2[1]))
@@ -589,6 +593,16 @@ def main():
 
     osm_used = [0]
 
+    def enc_line(pts):
+        """A line compact: whole tenths of a metre (micro-degrees), the first point as it is, every other as the step
+        from the one before, all in one flat list (the page turns it back, see wienTransit)."""
+        out, px, py = [], 0, 0
+        for n, (x, y) in enumerate(pts):
+            ix, iy = round(x * 1e6), round(y * 1e6)
+            out += [ix, iy] if n == 0 else [ix - px, iy - py]
+            px, py = ix, iy
+        return out
+
     routes_fixed = [0]
     out_patterns = []
     for p in patterns.values():
@@ -662,8 +676,10 @@ def main():
                 piece[0], piece[-1] = list(xy0), list(xy)
             # OpenStreetMap's lines keep their curves (finer); the others as before, a bus line's corners rounded
             piece = rdp(piece, 0.000012 if osm else 0.00002 if bus else 0.00004) if len(piece) > 2 else piece
-            if bus and not osm:
-                piece = [list(q) for q in round_corners([tuple(q) for q in piece])]
+            # no line has corners: every bend an arc, as wide as the vehicle needs (track for the U-Bahn and trains,
+            # tighter for trams, a bus turning); after simplifying, which would cut the arcs off again
+            kind = str(routes[p["r"]][1])
+            piece = [list(q) for q in round_corners([tuple(q) for q in piece], radius=60.0 if kind in ("1", "2") else 20.0 if kind == "0" else 15.0)]
             pts.extend(piece[1:]); gi2.append(len(pts) - 1)
         keep = pts
         # a bus line once more without turns back on itself (the stops' points and the simplifying can leave some);
@@ -723,7 +739,7 @@ def main():
                 offs = [0] + [o + early for o in offs[1:]]
                 p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
-                             "g": [[round(x, 5), round(y, 5)] for x, y in keep], "gi": gi2, **({"m": 1} if osm else {}),
+                             "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}),
                              "t": sorted(set(p["trips"]))})
     print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
@@ -745,7 +761,7 @@ def main():
                     d = math.hypot((stops[j][1] - x) * kx, (stops[j][2] - y) * 110540)
                     if d <= 300:
                         foot.append([i, j, int(d * 1.3 / 1.25) + 30])
-    out = {"week": monday, "stops": stops, "routes": routes, "patterns": out_patterns, "foot": foot}
+    out = {"week": monday, "stops": stops, "routes": routes, "patterns": out_patterns, "foot": foot, "enc": 1}
     path = os.path.join(ROOT, "site", "data", slug, "transit.json")
     json.dump(out, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print(slug, len(stops), "stops", len(routes), "routes", len(out_patterns), "patterns",

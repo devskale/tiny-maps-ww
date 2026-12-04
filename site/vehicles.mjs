@@ -112,7 +112,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
-  const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 };
+  const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 }, LAYOVER = 120, END_WAIT = 60;
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
     const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
@@ -156,7 +156,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let lo = 0, hi = p.starts.length;
         // (a trip may run up to half an hour late, see lateness)
         while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span - 1800) lo = mid + 1; else hi = mid; }
-        for (let j = lo; j < p.starts.length && p.starts[j] <= t; j++) {
+        // (and the trips leaving in the next two minutes: a vehicle stands at its first stop before it leaves)
+        for (let j = lo; j < p.starts.length && p.starts[j] <= t + LAYOVER; j++) {
           if (!(p.t[j][1] & bit)) continue;
           const key = tripKey(pi, j, d);
           // as late as the Wiener Linien say it runs, once that is known (a tapped vehicle): where it really is
@@ -164,22 +165,23 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (!known && Date.now() - liveOkAt < 180000) {
             // no real time for it (yet): not drawn, but asked for at the next reading (if it is in view)
             const el0 = t - p.starts[j];
-            if (el0 < 0 || el0 > p.span) continue;
+            if (el0 < -LAYOVER || el0 > p.span) continue;
             let k0 = 0; while (k0 < p.o.length - 2 && p.o[k0 + 1] <= el0) k0++;
             // in view by the timetable now, or up to a quarter of an hour ago (a late vehicle is still back there)
             const seen = [0, 300, 600, 900].some((back) => {
-              if (el0 - back < 0) return false;
-              const [px, py] = shapeAt(p, alongAt(p, el0 - back));
+              if (el0 - back < 0 && back) return false;
+              const [px, py] = shapeAt(p, alongAt(p, Math.max(0, el0 - back)));
               return px >= view[0] && px <= view[2] && py >= view[1] && py <= view[3];
             });
-            if (seen) { const [px, py] = shapeAt(p, alongAt(p, el0)); pending.push({ key, pi, k: k0, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j }); }
+            if (seen) { const [px, py] = shapeAt(p, alongAt(p, Math.max(0, el0))); pending.push({ key, pi, k: k0, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j }); }
             continue;
           }
           // one model: a vehicle is a timetable trip and how late it runs. A reading only changes that number, so no
           // reading can take a vehicle away; it leaves the map at the end of its own (late) trip and nowhere else
           const late = known?.sec || 0;
           const run = t - p.starts[j];
-          if (run - late > p.span) continue;
+          // at its last stop it stands a minute before it leaves the map (it does not drive on and vanish)
+          if (run - late > p.span + END_WAIT) continue;
           const el = Math.max(0, run - late);          // not off yet: it waits at its first stop
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
@@ -194,7 +196,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
               : known.cur + pace * 0.33 * dt;
             known.t = tnow; known.last = along; along = known.cur;
           }
-          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl });
+          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
         }
       }
       // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
@@ -658,7 +660,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
     hit,

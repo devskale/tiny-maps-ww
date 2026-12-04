@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204050716";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204050716";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204050716";
-const V = "20261204050716"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204052008";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204052008";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204052008";
+const V = "20261204052008"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "a0290be1ef9b";
+const DV = "f9352a60deac";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -2467,7 +2467,17 @@ function clearTransit() {
 let TT = null;
 // Wien's timetable is fetched once, for the planner and the moving Öffis alike
 let wienTT = null;
-const wienTransit = () => wienTT ??= fetch(`/data/wien/transit.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// (the lines come compact, steps in micro-degrees in one flat list: turned back into points here)
+const decodeLines = (raw) => {
+  if (raw?.enc) for (const p of raw.patterns) {
+    const f = p.g, g = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < f.length; i += 2) { x = i ? x + f[i] : f[i]; y = i ? y + f[i + 1] : f[i + 1]; g.push([x / 1e6, y / 1e6]); }
+    p.g = g;
+  }
+  return raw;
+};
+const wienTransit = () => wienTT ??= fetch(`/data/wien/transit.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).then(decodeLines).catch(() => null);
 const ttReady = () => TT || (TT = ((AC || CITY).slug === "wien" ? wienTransit() : fetch(D("transit")).then((r) => (r.ok ? r.json() : null))).then((raw) => raw && prepTT({ ...raw })).catch(() => null));
 function prepTT(raw) {
   const n = raw.stops.length;
