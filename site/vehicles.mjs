@@ -105,7 +105,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (p.kind !== "metro") continue;
     const total = p.cum[p.cum.length - 1], n = Math.ceil(total / 10) + 1, lift = new Float32Array(n);
     let any = false;
-    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10); if (!underAt(p, i * 10)) lift[i] = viaductAt(x, y); any ||= lift[i] > 0; }
+    // (on its track bed, 0.3 m above the deck)
+    for (let i = 0; i < n; i++) { const [x, y] = shapeAt(p, i * 10); if (!underAt(p, i * 10)) { const h = viaductAt(x, y); lift[i] = h ? h + 0.32 : 0; } any ||= lift[i] > 0; }
     if (!any) continue;
     for (let i = 1; i < n; i++) lift[i] = Math.max(lift[i], lift[i - 1] - 0.5);
     for (let i = n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - 0.5);

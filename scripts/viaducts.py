@@ -7,8 +7,8 @@ viaduct, mapped without the tag) is on it too. Both tracks of a line share one v
 Its height comes from the layer (1: 7 m to the rails, as on the Gürtel; each layer more 4 m).
 
 Writes site/data/wien/viaducts.json, {"rail": [[height, [lon, lat, ...]], ...]}: the middle of each viaduct, for the
-trains' height on it; and site/data/wien/viaducts/<x>_<y>.json per cell of 0.01 degrees, {"p": [[base, top, ring],
-...]}: the deck, the piers and the arches as blocks. Lines and rings in micro-degrees, the first point as it is and
+trains' height on it; and site/data/wien/viaducts/<x>_<y>.json per cell of 0.01 degrees, {"p": [[base, top, ring(, kind)],
+...]}: the deck, the piers and the arches as blocks (kind 1: the track bed on top). Lines and rings in micro-degrees, the first point as it is and
 every other as the step from the one before.
 """
 import json, math, os
@@ -188,13 +188,13 @@ for h, pts in rail:
         l = math.hypot(dx, dy) or 1
         return ax + (bx - ax) * t, ay + (by - ay) * t, dx / l, dy / l
 
-    def block(s0, s1, base, top):
+    def block(s0, s1, base, top, width=WIDTH, kind=0):
         x0, y0, ux0, uy0 = at(s0)
         x1, y1, ux1, uy1 = at(s1)
-        w = WIDTH / 2
+        w = width / 2
         c = [(x0 - uy0 * w / KX, y0 + ux0 * w / KY), (x1 - uy1 * w / KX, y1 + ux1 * w / KY),
              (x1 + uy1 * w / KX, y1 - ux1 * w / KY), (x0 + uy0 * w / KX, y0 - ux0 * w / KY)]
-        parts.append([round(base, 1), round(top, 1), ring(c)])
+        parts.append([round(base, 1), round(top, 2), ring(c)] + ([kind] if kind else []))
 
     rise = h - DECK - 1.0          # the arch springs a metre above the ground and reaches up under the deck
     s = 0.0
@@ -210,14 +210,22 @@ for h, pts in rail:
             under = 1.0 + rise * math.sqrt(max(0.0, 1 - (2 * a - 1) ** 2))
             block(s, e, round(under, 1), h)
         s = e
+    # on top, the bed of the two tracks: grey ballast, 6.4 m wide and a little raised (kind 1)
+    s = 0.0
+    while s < total - 0.1:
+        e = min(total, s + 6.0)
+        block(s, e, h, h + 0.3, 6.4, 1)
+        s = e
 
 # the trains' heights in one small file; the blocks per cell of 0.01 degrees (as the buildings, see fetch_bkm.py),
 # loaded only where the map shows them close up
 base = os.path.join(ROOT, "site", "data", "wien")
-json.dump({"rail": [[h, ring(p[::5] + [p[-1]])] for h, p in rail]}, open(os.path.join(base, "viaducts.json"), "w"), separators=(",", ":"))
 cells = {}
 for b in parts:
     cells.setdefault((math.floor(b[2][0] / 1e6 / 0.01), math.floor(b[2][1] / 1e6 / 0.01)), []).append(b)
+# (with the list of the cells that have blocks: the page asks for no other)
+json.dump({"rail": [[h, ring(p[::5] + [p[-1]])] for h, p in rail], "cells": sorted(f"{cx}_{cy}" for cx, cy in cells)},
+          open(os.path.join(base, "viaducts.json"), "w"), separators=(",", ":"))
 cdir = os.path.join(base, "viaducts")
 os.makedirs(cdir, exist_ok=True)
 for f in os.listdir(cdir):

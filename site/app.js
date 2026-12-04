@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204064626";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204064626";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204064626";
-const V = "20261204064626"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204065731";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204065731";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204065731";
+const V = "20261204065731"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "8c2edff73cb2";
+const DV = "6f4ec7e43e8a";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -484,6 +484,26 @@ function inChurch(f) {
   }
   return false;
 }
+// one cell's file, loaded once: while it loads the cache holds its promise (every update waits for it, so one that
+// comes while another's cells still load shows them too), then its features
+function loadCell(cache, k, url, decode) {
+  if (!cache.has(k)) cache.set(k, fetch(url).then((r) => (r.ok ? r.json() : { p: [] })).then(decode)
+    .then((f) => { cache.set(k, f); return f; }).catch(() => { cache.delete(k); return []; }));
+  return cache.get(k);
+}
+// the cells of 0.01 degrees to load close up: those in view and not more than a few hundred metres to a few km from
+// the middle (a tilted view reaches to the horizon, where no detail shows anyway)
+function nearCells(pad = 0) {
+  const b = map.getBounds(), c = map.getCenter(), z = map.getZoom();
+  const r = Math.max(500, Math.min(3000, 1800 * 2 ** (15.5 - z)));
+  const kx = 111320 * Math.cos(c.lat * Math.PI / 180), ky = 110540;
+  const w = Math.max(b.getWest(), c.lng - r / kx), e = Math.min(b.getEast(), c.lng + r / kx);
+  const s = Math.max(b.getSouth(), c.lat - r / ky), n = Math.min(b.getNorth(), c.lat + r / ky);
+  const out = [];
+  for (let cx = Math.floor(w / BKM_CELL) - pad; cx <= Math.floor(e / BKM_CELL) + pad; cx++)
+    for (let cy = Math.floor(s / BKM_CELL) - pad; cy <= Math.floor(n / BKM_CELL) + pad; cy++) out.push(cx + "_" + cy);
+  return out;
+}
 let bkmActive = false;
 function bkmUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = bkmOn && z >= 14.5 && inWien([c.lng, c.lat]);
@@ -502,10 +522,8 @@ function bkmUpdate() {
   map.setLayoutProperty("haus-wien", "visibility", on ? "visible" : "none");
   if (!on) return;
   // the cells in view and one around it; far ones leave memory once there are many
-  const b = map.getBounds(), want = [];
-  for (let cx = Math.floor(b.getWest() / BKM_CELL) - 1; cx <= Math.floor(b.getEast() / BKM_CELL) + 1; cx++)
-    for (let cy = Math.floor(b.getSouth() / BKM_CELL) - 1; cy <= Math.floor(b.getNorth() / BKM_CELL) + 1; cy++) want.push(cx + "_" + cy);
-  if (want.length > 64) return;   // far out (a tilted view to the horizon): not cell by cell
+  const want = nearCells(1);
+  if (want.length > 64) return;
   const seq = ++bkmSeq;
   const show = () => {
     if (seq !== bkmSeq) return;
@@ -514,12 +532,9 @@ function bkmUpdate() {
     if (key === bkmShown) return;
     bkmShown = key;
     map.getSource("bkm").setData({ type: "FeatureCollection", features: ready.flatMap((k) => bkmCells.get(k)).filter((f) => !inChurch(f)) });
-    if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && bkmCells.get(k) !== "loading") bkmCells.delete(k);
+    if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && Array.isArray(bkmCells.get(k))) bkmCells.delete(k);
   };
-  const todo = want.filter((k) => !bkmCells.has(k));
-  for (const k of todo) bkmCells.set(k, "loading");
-  Promise.all(todo.map((k) => fetch(`/data/wien/bkm/${k}.json?v=${DV}`).then((r) => (r.ok ? r.json() : { p: [] })).then((pack) => bkmCells.set(k, bkmDecode(pack)))
-    .catch(() => bkmCells.delete(k)))).then(show);
+  Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, bkmDecode))).then(show);
   show();
 }
 map.on("moveend", bkmUpdate);
@@ -528,24 +543,24 @@ map.once("idle", bkmUpdate);
 /* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
    from scripts/viaducts.py, per cell of 0.01 degrees, loaded close up in a tilted view in Wien. The trains run on
    top of them (see vehicles.mjs) */
-const VIADUCTS = new URLSearchParams(location.search).has("viadukt");   // still being built: only with ?viadukt
+const VIADUCTS = true;
 const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
-function viaUpdate() {
+let viaIndex = null;
+async function viaUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
   if (!map.getSource("viadukt")) {
     if (!on) return;
     map.addSource("viadukt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "viadukt", type: "fill-extrusion", source: "viadukt", minzoom: 14.5,
-      paint: { "fill-extrusion-color": "#C9C1B3", "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
+      paint: { "fill-extrusion-color": ["match", ["get", "k"], 1, "#8F8B84", "#CFC6B6"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
                "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] } },
       map.getLayer("haus-3d") ? "haus-3d" : undefined);
   }
   map.setLayoutProperty("viadukt", "visibility", on ? "visible" : "none");
   if (!on) return;
-  const b = map.getBounds(), want = [];
-  for (let cx = Math.floor(b.getWest() / BKM_CELL); cx <= Math.floor(b.getEast() / BKM_CELL); cx++)
-    for (let cy = Math.floor(b.getSouth() / BKM_CELL); cy <= Math.floor(b.getNorth() / BKM_CELL); cy++) want.push(cx + "_" + cy);
+  const have = await (viaIndex ??= fetch(`/data/wien/viaducts.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((j) => new Set(j.cells || [])).catch(() => new Set()));
+  const want = nearCells(0).filter((k) => have.has(k));
   if (want.length > 64) return;
   const seq = ++viaSeq;
   const show = () => {
@@ -556,11 +571,8 @@ function viaUpdate() {
     viaShown = key;
     map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)) });
   };
-  // (a cell without a viaduct has no file: an empty answer, remembered)
-  const todo = want.filter((k) => !viaCells.has(k));
-  for (const k of todo) viaCells.set(k, "loading");
-  Promise.all(todo.map((k) => fetch(`/data/wien/viaducts/${k}.json?v=${DV}`).then((r) => (r.ok ? r.json() : { p: [] }))
-    .then((pack) => viaCells.set(k, bkmDecode({ p: (pack.p || []).map(([base, top, ring]) => [top, base, ring]) }))).catch(() => viaCells.set(k, [])))).then(show);
+  const decode = (pack) => (pack.p || []).map(([base, top, ring, kind]) => { const f = bkmDecode({ p: [[top, base, ring]] })[0]; f.properties.k = kind || 0; return f; });
+  Promise.all(want.map((k) => loadCell(viaCells, k, `/data/wien/viaducts/${k}.json?v=${DV}`, decode))).then(show);
   show();
 }
 map.on("moveend", viaUpdate);
