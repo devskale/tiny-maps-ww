@@ -64,8 +64,14 @@ export const caches = {
   },
 };
 
-// env.ASSETS: the bundled files, from the app's own address
-const env = { ASSETS: { fetch: (r) => { const u = new URL(cacheKey(r)); return pageFetch(u.pathname + u.search, { method: r.method || "GET" }); } } };
+// env.ASSETS: the bundled files, from the app's own address. LIVE_EVERY and LIVE_FRESH: how often the page asks for
+// the Öffis' live times (worker.js, paced()). Online every visitor shares the Worker's daily limit, so the website asks
+// every 120 s; in an app one person asks the Wiener Linien directly, as on your own computer (local/serve.mjs): every
+// 30 s for the vehicles on the map, after 10 s for new ones
+const env = {
+  ASSETS: { fetch: (r) => { const u = new URL(cacheKey(r)); return pageFetch(u.pathname + u.search, { method: r.method || "GET" }); } },
+  LIVE_EVERY: "30", LIVE_FRESH: "10",
+};
 const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => {}); }, passThroughOnException() {} };
 
 // worker.js, loaded at the first question (the map's first minutes ask none)

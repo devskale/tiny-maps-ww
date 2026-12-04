@@ -3,13 +3,21 @@
 and the layer that runs it in the page (local/phone/layer.mjs), so the map works on the phone without maps.nenaj.at
 and its Worker.
 
-  python3 -I scripts/app_bundle.py [out]        (default build/phone)
+  python3 -I scripts/app_bundle.py [out] [--data SITE] [--legal DIR]        (default out: build/phone)
+
+--data SITE: a site/ folder (usually the main checkout's) to take the data that is not in the repository from, when
+  this checkout has none of it: Wien's detailed buildings (data/wien/bkm, about 55 MB, scripts/fetch_bkm.py) and every
+  address in Austria (data/at/a, about 57 MB, scripts/addresses.py). Without them the bundle has neither: the setting
+  for the detailed buildings is hidden in the apps, and an address at a point comes from /api/reverse in the app.
+--legal DIR: the apps' own legal notice and privacy policy (impressum.html, datenschutz.html, legal.html, privacy.html,
+  legal.css). They belong to whoever publishes the apps and stay out of the repository, as the website's do; the
+  default is ~/.config/tiny-maps/legal. Without them the pages show no such links, as the portable app does.
 
 The bundle directory is what the app serves at its own address: the files of the site, phone/layer.mjs,
 phone/worker.mjs and phone/app.json (the route table, the list of services /__up/ may ask, the content types), which
 both apps read. The site is copied first and built there (scripts/stamp.py and scripts/pages.py run on the copy), so
 the checkout stays as it is."""
-import json, os, re, shutil, subprocess, sys
+import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SITE = os.path.join(REPO, "site")
@@ -43,8 +51,34 @@ TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf
 WORLD_PATH = "/welt"
 
 
+# the data that is not in the repository, taken from --data when this checkout has none (see above)
+UNTRACKED = ("data/wien/bkm", "data/at/a")
+LEGAL = ("impressum.html", "datenschutz.html", "legal.html", "privacy.html", "legal.css")
+
+
+def page_csp(h):
+    """The website's security policy (worker.js pageCsp, scripts/pages.py) as the apps can have it: in a meta tag, so
+    without frame-ancestors (a meta tag cannot set it), without Cloudflare's analytics and its bot check's nonce (the
+    apps have neither), with the page's inline stylesheet and start script allowed by their hashes. 'self' is the
+    app's own address (https://appassets.androidplatform.net, tinymaps://app); the iOS scheme is named as well, should
+    WebKit not count a scheme of the app's own as 'self'."""
+    def sha(pattern):
+        m = re.search(pattern, h)
+        return f" 'sha256-{base64.b64encode(hashlib.sha256(m.group(1).encode()).digest()).decode()}'" if m else ""
+    own = "'self' tinymaps://app"
+    script, style = sha(r'<script type="module">([\s\S]*?)</script>'), sha(r"<style>([\s\S]*?)</style>")
+    return (f"default-src {own}; script-src {own} 'wasm-unsafe-eval'{script}; worker-src {own} blob:; child-src blob:; "
+            f"connect-src {own} https://tiles.openfreemap.org; img-src {own} data: blob:; style-src {own}{style}; "
+            f"font-src {own}; object-src 'none'; base-uri 'none'; form-action 'none'")
+
+
 def main():
-    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "phone"))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", nargs="?", default=os.path.join(REPO, "build", "phone"))
+    ap.add_argument("--data", help="a site/ folder with the data that is not in the repository (data/wien/bkm, data/at/a)")
+    ap.add_argument("--legal", default=os.path.expanduser("~/.config/tiny-maps/legal"), help="the apps' own legal pages")
+    args = ap.parse_args()
+    out = os.path.abspath(args.out)
     # never into the site, over the checkout or over something that is not an earlier bundle
     if out in (REPO, SITE) or out.startswith(SITE + os.sep) or REPO.startswith(out + os.sep):
         sys.exit(f"not there: {out}")
@@ -67,6 +101,20 @@ def main():
         top = os.path.normpath(d) == os.path.normpath(SITE)
         return [n for n in names if n.startswith(".") or n in ("pois.json", "details.json") or (top and n in ("c", "m", "p"))]
     shutil.copytree(SITE, www, ignore=leave)
+    # the data that is not in the repository: from --data when this checkout has none of it
+    have = {}
+    for d in UNTRACKED:
+        if not os.path.isdir(os.path.join(www, d)) and args.data and os.path.isdir(os.path.join(args.data, d)):
+            shutil.copytree(os.path.join(args.data, d), os.path.join(www, d))
+        have[d] = os.path.isdir(os.path.join(www, d))
+    # the apps' own legal pages in place of the website's (pages.py links them when all four are there)
+    for f in LEGAL:
+        if os.path.exists(os.path.join(www, f)):
+            os.remove(os.path.join(www, f))
+    legal = all(os.path.isfile(os.path.join(args.legal, f)) for f in LEGAL)
+    if legal:
+        for f in LEGAL:
+            shutil.copy2(os.path.join(args.legal, f), os.path.join(www, f))
     for f in ("stamp.py", "pages.py"):
         subprocess.run([sys.executable, "-I", os.path.join(stage, "scripts", f)], check=True)
 
@@ -74,6 +122,8 @@ def main():
     # would only stand in their way), Cloudflare's header rules, the file that answers old pages' /api/live, the link
     # preview pictures
     shutil.rmtree(os.path.join(www, "p"))
+    for d in ("orte", "en"):
+        shutil.rmtree(os.path.join(www, d), ignore_errors=True)
     shutil.rmtree(os.path.join(www, "api"), ignore_errors=True)
     for f in ["sw.js", "_headers"] + [f for f in os.listdir(www) if re.fullmatch(r"og(-[a-z]+)?\.jpg", f)]:
         os.remove(os.path.join(www, f))
@@ -81,6 +131,11 @@ def main():
     # the map pages: marked as the app's (data-app="phone": no service worker, the map starts at once, links stay
     # in the app), the layer as their first script; no web analytics; no link to the list pages, which stay online
     cities = json.load(open(os.path.join(www, "data", "cities.json")))
+    # the cities' pages as plain files at their own address (site/wien.html, for the website without its Worker): the
+    # apps take every map page from c/, through the route table
+    for slug in cities:
+        if os.path.isfile(os.path.join(www, f"{slug}.html")):
+            os.remove(os.path.join(www, f"{slug}.html"))
     for slug in cities:
         path = os.path.join(www, "c", f"{slug}.html")
         h = open(path).read()
@@ -88,6 +143,12 @@ def main():
         h, n2 = re.subn(r'<meta charset="utf-8">', lambda m: m.group(0) + '\n<script type="module" src="/phone/layer.mjs"></script>', h, count=1)
         h = re.sub(r'<script defer src="https://static\.cloudflareinsights\.com/[^>]*></script>\n?', "", h)
         h = re.sub(r'\s*<a href="/orte/">[^<]*</a>\.', "", h)
+        # without Wien's detailed buildings the setting for them is hidden (nothing would come of it)
+        if not have["data/wien/bkm"]:
+            h, n3 = re.subn(r'(<label\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
+            assert n3 == 1, slug
+        # the security policy as a meta tag, first in the head, made after every other change to the page
+        h = h.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{page_csp(h)}">', 1)
         assert n1 == 1 and n2 == 1 and "/orte/" not in h and "cloudflareinsights" not in h, slug
         open(path, "w").write(h)
 
@@ -110,9 +171,8 @@ def main():
         routes.update({p: f"c/{slug}.html" for p in paths})
     # the pages beside the map: the legal pages (when this instance has them) and the pixel map, as Cloudflare
     # serves them (/impressum is impressum.html, /pixel/ is pixel/index.html)
-    for f in sorted(os.listdir(www)):
-        if f.endswith(".html") and f not in ("index.html", "404.html"):
-            routes["/" + f[:-5]] = f
+    if legal:
+        routes.update({"/" + f[:-5]: f for f in LEGAL if f.endswith(".html")})
     for d in sorted(os.listdir(www)):
         if d not in ("c", "phone") and os.path.isfile(os.path.join(www, d, "index.html")):
             routes[f"/{d}/"] = f"{d}/index.html"
@@ -139,6 +199,7 @@ def main():
     os.rename(www, out)
     shutil.rmtree(stage)
     print(f"app bundle {out}: {len(files)} files, {size / 1e6:.0f} MB, stamp {stamp}, {len(routes)} routes, {len(UPSTREAM)} services")
+    print("  " + ", ".join(f"{d} {'in it' if ok else 'not in it'}" for d, ok in have.items()) + f"; legal pages: {'the apps own' if legal else 'none'}")
 
 
 main()
