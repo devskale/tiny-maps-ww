@@ -786,10 +786,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
         // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
         if (part.rev) {
-          put(part.mi, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
+          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
           if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
         } else {
-          put(part.mi, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.inner ? 2 : 0, sign, V, p);
+          put(detail ? part.mi : part.li, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.inner ? 2 : 0, sign, V, p);
           if (detail && part.di != null) put(part.di, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
         }
       }
@@ -1382,6 +1382,9 @@ function invert4(m) {
 const MT = { PAINT: 0, PAINT2: 1, PAINT3: 2, WIN: 3, DOOR: 4, DOORL: 5, DARK: 6, METAL: 7, WHEEL: 8, BELLOWS: 9, GLASS: 10,
   SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24 };
 const VS = 9;   // numbers per corner: a, s, z, its normal (a, s, z), material, u, v
+// (LOD: building the plainer shapes drawn further out, below DETAIL_FROM: noses of fewer sections, doors flush with the
+// side, a wheel of fewer faces, no mirrors; a third of the corners)
+let LOD = false;
 const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -1420,6 +1423,7 @@ function bar(G, p0, p1, t, m) {
 }
 // a wheel: a disc across the vehicle at a, its axle at height z, from s0 (inner) to s1 (outer), radius r
 function wheel(G, a, z, s0, s1, r, n = 10) {
+  if (LOD) n = 6;
   const out = Math.sign(s1 - s0) || 1;
   for (let k = 0; k < n; k++) {
     const t0 = (k / n) * 2 * Math.PI, t1 = ((k + 1) / n) * 2 * Math.PI;
@@ -1452,7 +1456,7 @@ function body(G, o) {
   const hw = o.w / 2, H = o.H, r = o.r, zs = H - r;
   const L = [[hw, o.zb]], LM = [];
   for (const [z, m] of o.strips) { L.push([hw, z]); LM.push(m); }
-  const arc = o.arc ?? 3;
+  const arc = LOD ? 2 : o.arc ?? 3;
   for (let i = 1; i <= arc; i++) { const t = (i / arc) * Math.PI / 2; L.push([hw - r + r * Math.cos(t), zs + r * Math.sin(t)]); LM.push(o.shoulder ?? o.roof); }
   if (o.roofEdge) { L.push([hw - r - o.roofEdge, H + (o.camber || 0) * 0.6]); LM.push(o.roof); }
   L.push([0, H + (o.camber || 0)]); LM.push(o.roof);
@@ -1466,7 +1470,7 @@ function body(G, o) {
     quad(G, [[-0.3, sw, 0.03], [o.len + 0.3, sw, 0.03], [o.len + 0.3, -sw, 0.03], [-0.3, -sw, 0.03]], MT.SHADOW, [[-1, 1], [1, 1], [1, -1], [-1, -1]], null, [n, n, n, n]);
   }
   const aB = bN ? bN.len : 0, aF = o.len - (fN ? fN.len : 0);
-  const K = 5, zc = (o.zb + H) / 2;
+  const K = LOD ? 2 : 5, zc = (o.zb + H) / 2;
   // the stations along the part, each the section moved and shaped: [a, nose, t, end]
   const st = [];
   if (bN) for (let k = K; k >= 1; k--) st.push([bN, k / K, -1]);
@@ -1507,10 +1511,11 @@ function body(G, o) {
   }
   // the doors themselves, set back into the side
   for (const d of o.doors || []) for (const side of d.side ? [d.side] : [1, -1]) {
-    const a0 = d.a - d.w / 2, a1 = d.a + d.w / 2, so = side * hw, si = side * (hw - (d.depth ?? 0.05));
+    const a0 = d.a - d.w / 2, a1 = d.a + d.w / 2, so = side * hw, si = side * (LOD ? hw + 0.04 : hw - (d.depth ?? 0.05));
     // (the material carries the door's height in its tenths: the shader places the glass from it; u across 0 to 1)
     const m = (d.m ?? MT.DOOR) + Math.min(0.999, (d.z1 - d.z0) / 10), u = [[0, 0], [1, 0], [1, d.z1 - d.z0], [0, d.z1 - d.z0]];
     quad(G, [[a0, si, d.z0], [a1, si, d.z0], [a1, si, d.z1], [a0, si, d.z1]], m, u, null, [[0, side, 0], [0, side, 0], [0, side, 0], [0, side, 0]]);
+    if (LOD) continue;
     for (const a of [a0, a1]) quad(G, [[a, so, d.z0], [a, si, d.z0], [a, si, d.z1], [a, so, d.z1]], MT.DARK, null, [d.a, 0, d.z0 + 0.5]);
     quad(G, [[a0, so, d.z1], [a1, so, d.z1], [a1, si, d.z1], [a0, si, d.z1]], MT.DARK, null, [d.a, side * hw * 2, d.z1 + 0.5]);
     quad(G, [[a0, so, d.z0], [a1, so, d.z0], [a1, si, d.z0], [a0, si, d.z0]], MT.DARK, null, [d.a, 0, d.z0 - 0.5]);
@@ -1541,7 +1546,7 @@ function body(G, o) {
         // (the display's picture: u across as you look at it, from its left)
         const u0 = end > 0 ? 0 : 1, u1 = 1 - u0;
         quad(G, [c(s1, z0), c(s0, z0), c(s0, z1), c(s1, z1)], m, [[u1, 1], [u0, 1], [u0, 0], [u1, 0]], inside);
-        if (out > 0.03) {
+        if (o0 > 0.05 && !LOD) {
           // a raised part (a bumper): its top and sides
           const b = (s, z) => { const [a] = faceAt(s, z); return [a, s * mir, z]; };
           quad(G, [b(s0, z1), b(s1, z1), c(s1, z1), c(s0, z1)], m, null, [b(0, z0)[0] - end, 0, z0]);
@@ -1556,7 +1561,8 @@ function body(G, o) {
 // places (u along the run between two doors, v the window's length: the shader draws the pillars)
 function sideStrip(G, o, side, z0, z1, m, aB, aF, n) {
   const hw = o.w / 2, s = side * hw, lo = Math.min(z0, z1), hi = Math.max(z0, z1);
-  const ds = (o.doors || []).filter((d) => !d.side || d.side === side).map((d) => [d.a - d.w / 2, d.a + d.w / 2, d.z0, d.z1]).sort((x, y) => x[0] - y[0]);
+  // (further out the doors are not cut out: drawn over the side instead, see body)
+  const ds = (LOD ? [] : o.doors || []).filter((d) => !d.side || d.side === side).map((d) => [d.a - d.w / 2, d.a + d.w / 2, d.z0, d.z1]).sort((x, y) => x[0] - y[0]);
   // the runs between the doors (and the breaks set apart: a bus's front window)
   const cuts = [aB, ...ds.flatMap((d) => [d[0], d[1]]), aF].concat(o.breaks?.(side) || []).sort((x, y) => x - y);
   const q = (a0, a1, za, zb, mm, uv) => quad(G, [[a0, s, za], [a1, s, za], [a1, s, zb], [a0, s, zb]], mm, uv, null, [n, n, n, n]);
@@ -1590,6 +1596,7 @@ function pantograph(G, a, H, up = 1.5) {
 }
 // a cylinder lying along the part (a tank on a bus's roof): from a0 to a1, its axis at s, z, radius r
 function tank(G, a0, a1, s, z, r, m = MT.METAL, n = 10) {
+  if (LOD) n = 5;
   for (let k = 0; k < n; k++) {
     const t0 = (k / n) * 2 * Math.PI, t1 = ((k + 1) / n) * 2 * Math.PI, P = (a, t) => [a, s + r * Math.cos(t), z + r * Math.sin(t)], N = (t) => [0, Math.cos(t), Math.sin(t)];
     quad(G, [P(a0, t0), P(a1, t0), P(a1, t1), P(a0, t1)], m, null, null, [N(t0), N(t0), N(t1), N(t1)]);
@@ -1632,7 +1639,7 @@ const ubStrips = [[1.52, MT.PAINT], [1.58, MT.REDL], [1.8, MT.PAINT], [2.86, MT.
 const UB_NOSE = {
   X: { len: 1.35, plan: 0.11, drop: 0.16, rake: 0.42, zw: 1.75, pow: 2, curve: 1.4, lift: 0.06,
     mats: { [MT.PAINT]: MT.MASK, [MT.REDL]: MT.MASK, [MT.WINS]: MT.GLASS }, cap: { [MT.PAINT]: MT.MASK, [MT.REDL]: MT.MASK },
-    items: [[-0.95, 0.95, 2.58, 2.78, MT.SIGN, 0.03], [-1.18, 1.18, 1.56, 1.64, MT.LAMP, 0.025], [-0.22, 0.22, 0.98, 1.14, MT.LED, 0.02]] },
+    items: [[-0.95, 0.95, 2.58, 2.78, MT.SIGN, 0.03], [-1.18, 1.18, 1.56, 1.64, MT.LAMP, 0.025], [-0.14, 0.14, 1.02, 1.1, MT.LED, 0.02]] },
   V: { len: 1.2, plan: 0.13, drop: 0.12, rake: 0.55, zw: 1.62, pow: 2, curve: 1.2, chin: 0.08,
     mats: { [MT.WINS]: MT.GLASS }, cap: { [MT.WINS]: MT.GLASS, [MT.PAINT]: MT.PAINT },
     items: [[-1.0, 1.0, 1.78, 3.1, MT.GLASS, 0.012], [-0.9, 0.9, 2.78, 2.98, MT.SIGN, 0.03], [0.86, 1.2, 1.18, 1.36, MT.LAMP, 0.02]] },
@@ -1762,7 +1769,7 @@ function busBody(G, len, o) {
     front: o.front ? busFront(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
   });
   // the mirrors on their arms, reaching forward over the front corners (detail)
-  if (o.front && o.mirrors !== false) for (const side of [1, -1]) {
+  if (o.front && o.mirrors !== false && !LOD) for (const side of [1, -1]) {
     bar(G, [len - 0.3, side * (hw - 0.08), H - 0.22], [len + 0.34, side * (hw + 0.04), H - 0.5], 0.05, MT.DARK);
     box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), H - 0.95, H - 0.5, MT.DARK, "");
   }
@@ -1827,11 +1834,11 @@ const TYPES = {
     parts: [part(E2_A, 9.9, { sign: true, gap: 0.3 }), part(E2_B, 9.6, { gap: 0.9, joint: TR_JOINT }), part(C5, 14.6, { axle: 0.2 })] },
   TW500: { kind: "tram", label: "Badner Bahn TW 500", w: BB.w, h: BB.H + 2.3, parts: [...bb5(false), ...bb5(true)], c1: COL.wlbBlue, c2: COL.white, c3: COL.wlbDark },
   TW400: { kind: "tram", label: "Badner Bahn TW 400", w: BB.w, h: BB.H + 2.3, parts: [...bb4(false), ...bb4(true)], c1: COL.wlbBlue, c2: COL.cream, c3: COL.wlbDark },
-  BUS12: { kind: "bus", label: "Citaro 12 m", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
-  EBUS: { kind: "bus", label: "eCitaro", w: BUS.w, h: BUS.H + 0.3, parts: [part(EBUS, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
-  BUSG: { kind: "bus", label: "Citaro G", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.red,
+  BUS12: { kind: "bus", label: "Citaro 12 m", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
+  EBUS: { kind: "bus", label: "eCitaro", w: BUS.w, h: BUS.H + 0.3, parts: [part(EBUS, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
+  BUSG: { kind: "bus", label: "Citaro G", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.graphite,
     parts: [part(BUSG_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSG_R, 6.8, { joint: BUS_JOINT, axle: 0.25, shift: 1.65 })] },
-  MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
+  MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
 };
 for (const [name, T] of Object.entries(TYPES)) {
   // (written above with the part behind each joint; drawn with the part in front of it, in the gap behind that one)
@@ -1875,13 +1882,19 @@ function pickType(p, key) {
 // every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
 function geometry() {
   const G = { v: [], ix: [] }, meshes = [], index = new Map();
-  for (const [name, S] of SHAPES) {
+  // (every body twice: as it is, and plainer for further out, see LOD)
+  for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
     const v0 = G.v.length / VS, i0 = G.ix.length;
+    LOD = lod;
     S.build(G);
-    index.set(name, meshes.length);
+    LOD = false;
+    index.set(lod ? name + ".l" : name, meshes.length);
     meshes.push({ name, first: i0, count: G.ix.length - i0, verts: G.v.length / VS - v0, metro: !!S.metro, detail: !!S.detail });
   }
-  for (const T of Object.values(TYPES)) for (const p of T.parts) { p.mi = index.get(p.mesh); p.ji = p.joint ? index.get(p.joint) : null; p.di = p.detail ? index.get(p.detail) : null; }
+  for (const T of Object.values(TYPES)) for (const p of T.parts) {
+    p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.di = p.detail ? index.get(p.detail) : null;
+    p.ji = p.joint ? index.get(p.joint + ".l") : null;
+  }
   return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes };
 }
 
