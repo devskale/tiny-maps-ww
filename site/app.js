@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204030241";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204030241";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204030241";
-const V = "20261204030241"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204030532";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204030532";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204030532";
+const V = "20261204030532"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9c49e6fa7e25";
@@ -1334,6 +1334,7 @@ function closeCard() {
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
+  map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
 }
 $("cardClose").addEventListener("click", closeCard);
 // on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
@@ -1855,11 +1856,19 @@ function showVehicle(v) {
   depTimer = setInterval(() => { const st = vehicles?.state(v.key); if (st && $("card").dataset.kind === "fahrzeug") draw(st); }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
-  if (src) src.setData(data);
+  // its stations as white dots along the line, ringed in the line's colour
+  const stops = { type: "FeatureCollection", features: v.stops.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: x.pos }, properties: { c: v.colour } })) };
+  if (src) { src.setData(data); map.getSource("veh-stops")?.setData(stops); }
   else {
     map.addSource("veh-route", { type: "geojson", data });
     map.addLayer({ id: "veh-route", type: "line", source: "veh-route", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } }, "vehicles");
+    map.addSource("veh-stops", { type: "geojson", data: stops });
+    map.addLayer({ id: "veh-stops", type: "circle", source: "veh-stops",
+      paint: { "circle-color": "#FFFFFF", "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 14, 4.5, 17, 7], "circle-stroke-color": ["get", "c"],
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 17, 3.5], "circle-pitch-alignment": "map" } },
+      // above the places' icons (the stations must show), below the vehicles' badges
+      map.getLayer("vehicles-badges") ? "vehicles-badges" : undefined);
   }
 }
 
