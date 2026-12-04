@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204190305";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204190305";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204190305";
-const V = "20261204190305"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204194007";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204194007";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204194007";
+const V = "20261204194007"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "c2def5430768";
@@ -2747,6 +2747,16 @@ function goToVehicle(line, towards, pos) {
 // following a vehicle: it stays in the middle of the map (zoom and direction as you set them) until the map is
 // dragged, its card closed or another opened; on the phone in the middle of the map above the card
 let following = null;
+// on a phone the card covers the lower part of the map: how much, as the camera's bottom padding. Measured from the
+// card's place without the drag of a swipe (a card pulled below the screen gave a negative padding, MapLibre's camera
+// broke on it and the map stood still), and never below 0 or above 60 % of the screen
+function cardPad() {
+  const card = $("card");
+  if (card.hidden || innerWidth > 640) return 0;
+  const drag = parseFloat(card.style.translate?.split(" ")[1]) || 0;
+  const top = card.getBoundingClientRect().top - drag;
+  return Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - top)));
+}
 function followVehicle(key) {
   stopFollow();
   following = { key, raf: 0, lost: 0, pad: map.getPadding() };
@@ -2759,7 +2769,7 @@ function followVehicle(key) {
     const at = vehicles?.where(following.key) || (next != null ? vehicles.where(next) : null);
     if (at) {
       following.lost = 0;
-      const card = $("card"), pad = !card.hidden && innerWidth <= 640 ? Math.round(Math.min(innerHeight * 0.6, innerHeight - card.getBoundingClientRect().top)) : 0;
+      const pad = cardPad();
       map.jumpTo({ center: at, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
     } else if (++following.lost > 300) { stopFollow(); return; }
     following.raf = requestAnimationFrame(step);
@@ -2868,7 +2878,7 @@ function startRide(v) {
       if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
       else {
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
-        const card = $("card"), pad = !card.hidden && innerWidth <= 640 ? Math.round(Math.min(innerHeight * 0.6, innerHeight - card.getBoundingClientRect().top)) : 0;
+        const pad = cardPad();
         map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
