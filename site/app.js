@@ -1469,11 +1469,16 @@ function updateWhere() {
   if ($("signNr").textContent !== nr) $("signNr").textContent = nr;
   if ($("signStreet").textContent !== street) $("signStreet").textContent = street;
 }
-let whereQueued = false;
+let whereQueued = false, handZoom = false;
+// (a zoom of one's own: a pinch, the wheel, a double tap. The map's own eases, such as following the GPS while
+// navigating, carry no input event and keep the sign and district up to date)
+map.on("zoomstart", (e) => { handZoom = !!e.originalEvent; });
+map.on("zoomend", () => { handZoom = false; });
 function queueWhere() {
-  // not while zooming: the place under the cross barely changes then, and each look-up of the street under it costs a
-  // millisecond or more on a phone, four times a second in the middle of a pinch. Read again when the camera stops
-  if (whereQueued || map.isZooming()) return;
+  // not while zooming by hand: the place under the cross barely changes then, and each look-up of the street under it
+  // costs a millisecond or more on a phone, four times a second in the middle of a pinch. Read again when the camera
+  // stops
+  if (whereQueued || (handZoom && map.isZooming())) return;
   whereQueued = true;
   setTimeout(() => { whereQueued = false; updateWhere(); }, map.isMoving() ? 260 : 100);
 }
