@@ -108,6 +108,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // how late timetable trips run, in seconds, as the Wiener Linien said for a tapped one (kept half an hour)
   const lateness = new Map();
   const PLAN_TOO = false;
+  const tried = new Map();   // how often a trip not known yet was asked for (its next stop, then the one after)
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
@@ -249,21 +250,32 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return best;
   }
   async function refreshLive() {
-    if (!liveFor || liveBusy || performance.now() - liveAt < liveEvery() || document.hidden || map.getZoom() < 13) return;
+    // trips in view whose lateness is still unknown are not drawn yet: they are asked for within eight seconds
+    // (a trip asked for twice without an answer has no real time: it waits for the normal pace, so no request every
+    // few seconds for nothing)
+    const fresh = pending.some((q) => (tried.get(q.key) || 0) < 2);
+    const due = performance.now() - liveAt >= (fresh ? 8000 : liveEvery());
+    if (!liveFor || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
       // it runs. Those not asked longest first, then the nearest, at most 50 stops
+      // the trips not known yet first (nearest first, one stop each, the one after it once that found nothing), then
+      // the known ones by how long ago they were asked; two requests of up to 50 stops
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
-      const ask = [...live, ...pending].filter((q) => q.j >= 0)
-        .sort((a, b) => age(a) - age(b) || Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat));
+      const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
+      const ask = [...pending.filter((q) => q.j >= 0).sort(near), ...live.filter((q) => q.j >= 0).sort((a, b) => age(a) - age(b) || near(a, b))];
       const stops = new Set(), asked = [];
       for (const q of ask) {
-        const s = P[q.pi].s, next = [q.k + 1, q.k + 2].filter((i) => i < s.length).map((i) => s[i]);
-        if (stops.size + next.filter((x) => !stops.has(x)).length > 50) continue;
+        const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
+        const next = (lateness.has(q.key) ? [q.k + 1, q.k + 2] : [q.k + 1 + Math.min(tries, 1)]).filter((i) => i < s.length).map((i) => s[i]);
+        if (stops.size + next.filter((x) => !stops.has(x)).length > 100) continue;
         next.forEach((x) => stops.add(x)); asked.push(q);
+        if (!lateness.has(q.key)) tried.set(q.key, tries + 1);
       }
-      const rows = stops.size ? await liveFor([...stops]) : [];
+      const list = [...stops], halves = list.length > 50 ? [list.slice(0, 50), list.slice(50)] : [list];
+      const parts = list.length ? await Promise.all(halves.map((h) => liveFor(h))) : [[]];
+      const rows = parts.some((r) => r) ? parts.flatMap((r) => r || []) : null;
       if (!rows) return;                       // no answer: everything runs on as late as it was
       liveOkAt = Date.now();
       const midnight = Date.now() / 1000 - clock().sec;
@@ -287,6 +299,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
       const inView = new Set(ask.map((q) => q.key));   // never one that is on the map
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
+      if (tried.size > 2000) tried.clear();
     } catch (e) { if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
   }
 

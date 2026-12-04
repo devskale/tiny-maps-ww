@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204043201";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043201";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043201";
-const V = "20261204043201"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204043613";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043613";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043613";
+const V = "20261204043613"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -2031,7 +2031,8 @@ function showVehicle(v) {
     // the times as the vehicle really runs; when it runs late, the timetable's time beside them, struck through
     // late as the Wiener Linien count it (the same as the line under the title), known from the reading at once
     const lateSec = st.wl ?? ((st.live && liveLate) || 0);
-    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 60 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
+    // (from two minutes on, as the Wiener Linien call anything less on time)
+    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 120 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
     const ahead = stops.filter((x) => !x.past), behind = stops.filter((x) => x.past).slice(-2);
     const sig = [st.live, lateSec, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
     if (sig !== shown) {
