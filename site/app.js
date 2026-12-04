@@ -1595,7 +1595,8 @@ function shareLink(kind) {
     at = what;
   } else {
     // the view: as the address has it, with the route if one is shown
-    for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k)) p.set(k, now.get(k));
+    // (a start from an earlier route stays in the address: in a link only with a goal)
+    for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
   }
@@ -1733,12 +1734,13 @@ function openSharedPlace({ pos, name }) {
 // that trip if it is still on its way; else the next vehicle of the line in that direction at the stop, said in one
 // line; none within the hour: said so, the map stays at the stop
 function openSharedTrip(o) {
-  const until = Date.now() + 20000, seq = goSeq;
-  const waitForVehicles = () => {
+  const until = Date.now() + 20000;
+  let seq = goSeq;
+  const waitForVehicles = (hint = true) => {
     if (seq !== goSeq) return;
     if (!vehicles) { if (vehOn() && Date.now() < until) setTimeout(waitForVehicles, 300); return; }
     let key = null, other = false, leaves = 0, first = null;
-    if (vehicles.isTrip?.(o.hint, o.line, o.to) && vehicles.where(o.hint)) key = o.hint;
+    if (hint && vehicles.isTrip?.(o.hint, o.line, o.to) && vehicles.where(o.hint)) key = o.hint;
     else {
       const hit = vehicles.nextAt(o.line, o.to, o.bei);
       if (hit) { key = hit.key; other = true; leaves = hit.leaves || 0; first = [hit.x, hit.y]; }
@@ -1763,6 +1765,8 @@ function openSharedTrip(o) {
         return;
       }
       if (Date.now() < stop) setTimeout(tryOpen, 300);
+      // (the shared trip never came onto the map: once more without it, the next one from the stop)
+      else if (!other) { seq = goSeq; waitForVehicles(false); }
     };
     tryOpen();
   };
