@@ -100,7 +100,8 @@ await page.evaluate(() => { window.__app.geo = "deny"; });
 await page.click("#locate");
 await waitFor(page, () => !document.getElementById("notice").hidden, null, 5000, "the notice");
 const denied = await page.evaluate(() => { const n = document.getElementById("notice"), text = n.textContent; n.hidden = true; return text; });
-check(/nicht freigegeben|blockiert/.test(denied), `refused: "${denied}"`);
+// the apps' own message: the permission is the app's, not a browser's
+check(/^Standort ist blockiert\. Erlaube ihn für tiny maps/.test(denied), `refused: "${denied}"`);
 
 // the location button: the coarse position places the arrow, the precise one follows it
 const before = await page.evaluate(() => { window.__app.geo = "allow"; return window.__app.sent.length; });

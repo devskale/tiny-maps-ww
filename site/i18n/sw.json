@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Kwa sasa hauko {city}. Kwenye maps.nenaj.at unaweza kujiona popote nchini Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Kwa sasa hauko {city}. Mshale unabaki ulipo.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Mahali pamezuiwa. Kwenye iPhone: Mipangilio, kisha Chrome au Safari, kisha weka Mahali kuwa wakati wa kutumia programu, kisha pakia ukurasa upya.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Mahali pamezuiwa. Iruhusu kwa tiny maps kwenye mipangilio ya simu yako.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Ruhusa ya mahali haijatolewa. Iruhusu kwenye mipangilio ya tovuti ya kivinjari chako.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Mahali hapapatikani sasa hivi. Jaribu tena ukiwa nje.",
   "{city} mit allen Details öffnen": "Fungua {city} kwa maelezo yote",

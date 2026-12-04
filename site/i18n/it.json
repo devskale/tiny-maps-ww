@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Ora non sei a {city}. Su maps.nenaj.at ti vedi ovunque in Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: ora sei fuori dall'area. La freccia resta dov'è.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "La posizione è bloccata. Su iPhone: Impostazioni, poi Chrome o Safari, poi Posizione su “Mentre usi l'app”, e ricarica la pagina.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "La posizione è bloccata. Consentila a tiny maps nelle impostazioni del telefono.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Posizione non consentita. Consentila nelle impostazioni del sito del tuo browser.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Posizione non disponibile al momento. Riprova all'aperto.",
   "{city} mit allen Details öffnen": "Apri {city} nel dettaglio",

@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: níl tú sa limistéar seo faoi láthair. Ar maps.nenaj.at feiceann tú tú féin áit ar bith san Ostair.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: níl tú sa limistéar seo faoi láthair. Fanann an tsaighead mar a bhfuil sí.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Tá an suíomh blocáilte. Ar iPhone: Settings, ansin Chrome nó Safari, ansin Location go “While Using”, agus athlódáil an leathanach.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Tá an suíomh blocáilte. Ceadaigh é do tiny maps i socruithe do ghutháin.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Níor ceadaíodh an suíomh. Ceadaigh é i socruithe suímh do bhrabhsálaí.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Níl an suíomh ar fáil faoi láthair. Bain triail eile as amuigh faoin aer.",
   "{city} mit allen Details öffnen": "Oscail {city} go mion",

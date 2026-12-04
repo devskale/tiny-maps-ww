@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Jūs pašlaik neesat šajā vietā: {city}. Vietnē maps.nenaj.at varat redzēt sevi jebkurā vietā Austrijā.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Jūs pašlaik neesat šajā vietā: {city}. Bultiņa paliek savā vietā.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Atrašanās vieta ir bloķēta. iPhone ierīcē: Iestatījumi, tad Chrome vai Safari, tad Atrašanās vieta uz “Lietotnes lietošanas laikā”, un pārlādējiet lapu.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Atrašanās vieta ir bloķēta. Atļaujiet to lietotnei tiny maps tālruņa iestatījumos.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Atrašanās vieta nav atļauta. Atļaujiet to pārlūka vietnes iestatījumos.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Atrašanās vieta pašlaik nav pieejama. Mēģiniet vēlreiz ārā.",
   "{city} mit allen Details öffnen": "{city}: atvērt ar visām detaļām",

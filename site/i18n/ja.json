@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "現在{city}にいません。maps.nenaj.atならオーストリアのどこにいても現在地を表示できます。",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "現在{city}にいません。矢印は今の位置に残ります。",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "位置情報がブロックされています。iPhoneの場合：「設定」でChromeまたはSafariを選び、「位置情報」を「このAppの使用中」にして、ページを再読み込みしてください。",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "位置情報がブロックされています。端末の「設定」でtiny mapsに位置情報の使用を許可してください。",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "位置情報が許可されていません。ブラウザのサイト設定で許可してください。",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "現在、位置情報を取得できません。屋外でもう一度お試しください。",
   "{city} mit allen Details öffnen": "{city}を詳細表示で開く",

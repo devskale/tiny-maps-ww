@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Wala ka sa {city} ngayon. Sa maps.nenaj.at, makikita mo ang sarili mo kahit saan sa Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Wala ka sa {city} ngayon. Mananatili ang arrow kung nasaan ito.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Naka-block ang lokasyon. Sa iPhone: Settings, tapos Chrome o Safari, tapos itakda ang Location sa “While Using”, at i-reload ang page.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Naka-block ang lokasyon. Payagan ito para sa tiny maps sa settings ng iyong telepono.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Hindi pinapayagan ang lokasyon. Payagan ito sa site settings ng iyong browser.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Hindi available ang lokasyon ngayon. Subukan ulit sa labas.",
   "{city} mit allen Details öffnen": "Buksan ang {city} nang kumpleto ang detalye",

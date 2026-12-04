@@ -71,6 +71,8 @@ const EN = {
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "You are not in {city} right now. The arrow stays where it is.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.":
     "Location is blocked. On an iPhone: Settings, then Chrome or Safari, then Location to “While Using”, and reload the page.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.":
+    "Location is blocked. Allow it for tiny maps in your phone's settings.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Location not allowed. Allow it in your browser's site settings.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Location not available right now. Try again outdoors.",
   "{city} mit allen Details öffnen": "Open {city} with full detail", "Tipp auf die Karte, wo du losgehst.": "Tap the map where you start.",

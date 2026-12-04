@@ -167,6 +167,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Şu an {city} içinde değilsiniz. maps.nenaj.at üzerinde kendinizi Avusturya'nın her yerinde görebilirsiniz.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Şu an {city} içinde değilsiniz. Ok olduğu yerde kalır.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Konum engellendi. iPhone'da: Ayarlar, ardından Chrome veya Safari, ardından Konum'u “Uygulamayı Kullanırken” olarak ayarlayın ve sayfayı yeniden yükleyin.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Konum engellendi. Telefonunuzun ayarlarından tiny maps için izin verin.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Konum izni verilmedi. Tarayıcınızın site ayarlarından izin verin.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Konum şu an kullanılamıyor. Dışarıda tekrar deneyin.",
   "{city} mit allen Details öffnen": "{city} haritasını tüm ayrıntılarıyla aç",

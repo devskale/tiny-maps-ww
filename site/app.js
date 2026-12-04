@@ -2746,7 +2746,10 @@ locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
   const fail = (err) => {
     delete locBtn.dataset.busy;
-    if (err.code === 1) flash(isIOS
+    // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
+    if (err.code === 1) flash(PHONE_APP
+      ? tr("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
+      : isIOS
       ? tr("Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.")
       : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
     else flash(tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
