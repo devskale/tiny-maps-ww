@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204032422";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204032422";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204032422";
-const V = "20261204032422"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204032719";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204032719";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204032719";
+const V = "20261204032719"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "bee677bc2d43";
@@ -757,8 +757,17 @@ map.on("mousemove", (e) => {
   if (hoverRaf) return;
   hoverRaf = requestAnimationFrame(() => {
     hoverRaf = 0;
-    const point = hoverAt, f = blipAt(point);
+    const point = hoverAt;
     clearTimeout(tipTimer);
+    // a station dot of a tapped line: its name and the vehicle's time there
+    const st = map.getLayer("veh-stops") && map.queryRenderedFeatures([[point.x - 8, point.y - 8], [point.x + 8, point.y + 8]], { layers: ["veh-stops"] })[0];
+    if (st) {
+      setHover(-1); map.getCanvas().style.cursor = "";
+      tip.replaceChildren(document.createTextNode(st.properties.name), Object.assign(document.createElement("small"), { textContent: st.properties.t }));
+      tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
+      return;
+    }
+    const f = blipAt(point);
     if (f) {
       map.getCanvas().style.cursor = "pointer";
       // the same blip again: the name follows the pointer; a new one shows after a short rest
@@ -1916,7 +1925,7 @@ function showVehicle(v) {
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
   // its stations as white dots along the line, ringed in the line's colour
-  const stops = { type: "FeatureCollection", features: v.stops.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: x.pos }, properties: { c: v.colour } })) };
+  const stops = { type: "FeatureCollection", features: v.stops.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: x.pos }, properties: { c: v.colour, name: x.name, t: hhmm(x.sec) } })) };
   if (src) { src.setData(data); map.getSource("veh-stops")?.setData(stops); }
   else {
     map.addSource("veh-route", { type: "geojson", data });
