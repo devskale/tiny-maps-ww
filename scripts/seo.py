@@ -169,7 +169,7 @@ class Site:
         url_de, url_en = (url, f"{self.host}/en/places/{path_other}") if lang == "de" else (f"{self.host}/orte/{path_other}", url)
         mapq = mappath + ("?lang=en" if lang == "en" else "")
         page = PAGE.format(htmllang=t["lang"], title=e(title), desc=e(desc[:300]), url=url, url_de=url_de, url_en=url_en,
-                           og=f"{self.host}/og-{og or self.slug}.jpg", ld=json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"),
+                           og=f"{self.host}/og-{og or self.slug}.jpg", ld=json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c"),
                            home=mapq, brand=e(brand), maplink=mapq + maplink, show=t["show"], other=url_en if lang == "de" else url_de,
                            otherlang="en" if lang == "de" else "de", switch=t["switch"], body="\n".join(body), foot=t["foot"].format(s=STAND[lang]), aside=aside, maptag="Karte" if lang == "de" else "Map", beacon=BEACON)
         out = os.path.join(ROOT, "p", self.dir, t["list"], path)

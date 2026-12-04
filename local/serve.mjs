@@ -13,8 +13,12 @@ const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=
   onnx: "application/octet-stream", f32: "application/octet-stream", gguf: "application/octet-stream", txt: "text/plain; charset=utf-8",
   xml: "application/xml", webmanifest: "application/manifest+json" };
 
+// only files inside site/: a path with a backslash, a leading slash or anything that resolves outside it is refused
 async function file(path) {
-  try { return await Deno.readFile(new URL(path, SITE)); } catch { return null; }
+  if (path.includes("\\") || path.startsWith("/")) return null;
+  const at = new URL(path, SITE);
+  if (!at.href.startsWith(SITE.href)) return null;
+  try { return await Deno.readFile(at); } catch { return null; }
 }
 
 // site/_headers, as Cloudflare reads it: a path pattern (* matches anything), then indented "Name: value" lines;
@@ -83,6 +87,8 @@ function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
   return Deno.serve({ port, hostname: "127.0.0.1", onListen() {} }, async (request) => {
+    // only this computer by its own name: a web page that points another name at 127.0.0.1 (DNS rebinding) is refused
+    if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(request.headers.get("host") || "")) return new Response("not here", { status: 403 });
     const url = new URL(request.url);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     let res;

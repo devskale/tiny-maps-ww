@@ -25,9 +25,10 @@ function legacyTarget(slug, url) {
 const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 12 };
 const seen = new Map();
 function tooMany(request, path) {
-  const max = LIMITS[path];
-  if (!max) return false;
-  const ip = request.headers.get("CF-Connecting-IP") || "?";
+  const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
+  // one IPv6 subscriber holds a whole /64: count it as one
+  let ip = request.headers.get("CF-Connecting-IP") || "?";
+  if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
   const key = path + "|" + ip, now = Date.now();
   let e = seen.get(key);
   if (!e || now - e.t > 60000) e = { t: now, n: 0 };
@@ -159,13 +160,14 @@ async function trip(url, ctx) {
   // the same start and goal within about 20 m within a minute is answered from the cache
   const round = (v) => v.split(",").map((n) => (+n).toFixed(4)).join(",");
   const wheelchair = url.searchParams.get("rollstuhl") === "1";
-  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${url.searchParams.get("date") || ""}${url.searchParams.get("time") || ""}${url.searchParams.get("arr") || ""}${wheelchair ? "/rs" : ""}`);
+  // optional time: date YYYYMMDD, time HHMM, arr=1 for "arrive by"; checked before the cache key is built from them,
+  // so no request can name another answer's place in the cache
+  const date = url.searchParams.get("date") || "", time = url.searchParams.get("time") || "", arr = url.searchParams.get("arr") === "1";
+  if ((date && !/^20\d{6}$/.test(date)) || (time && !/^\d{4}$/.test(time))) return new Response("bad time", { status: 400 });
+  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${date || "-"}/${time || "-"}/${arr ? "arr" : "dep"}${wheelchair ? "/rs" : ""}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const c = (v) => v.replace(",", ":") + ":WGS84[DD.ddddd]";
-  // optional time: date YYYYMMDD, time HHMM, arr=1 for "arrive by"
-  const date = url.searchParams.get("date") || "", time = url.searchParams.get("time") || "", arr = url.searchParams.get("arr") === "1";
-  if ((date && !/^20\d{6}$/.test(date)) || (time && !/^\d{4}$/.test(time))) return new Response("bad time", { status: 400 });
   const q = new URLSearchParams({ type_origin: "coord", name_origin: c(from), type_destination: "coord", name_destination: c(to),
     outputFormat: "JSON", coordOutputFormat: "WGS84[DD.ddddd]", calcNumberOfTrips: "4", ptOptionsActive: "1", itdTripDateTimeDepArr: arr ? "arr" : "dep" });
   // barrier-free: no stairs or escalators, low-floor vehicles, step-free changes (the planner's mobility options)
@@ -306,7 +308,7 @@ async function carRouteInner(url, ctx) {
   const profile = PROFILES[url.searchParams.get("profile")] ? url.searchParams.get("profile") : "car";
   // start and goal in or around Austria (a route may run abroad, for example to Bratislava or Munich)
   const near = ([x, y]) => x > 7.5 && x < 19.2 && y > 45.4 && y < 50.2;
-  const world = url.hostname.startsWith("world.") || url.searchParams.get("scope") === "world";
+  const world = url.hostname.startsWith("world."); // the whole planet only from the world map's own address
   if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
@@ -337,13 +339,14 @@ async function carRouteInner(url, ctx) {
       for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + m(line[i - 1], line[i]));
       const total = cum[cum.length - 1];
       const at = (s) => line.findIndex((_, i) => cum[i] >= s);
-      for (const back of [200, 450, 900]) {
+      // two tries back and one ahead at most: each is a call to the shared routing server
+      for (const back of [300, 900]) {
         const i = at(Math.max(0, total - back));
         if (i <= 0) break;
         d = await leg("bike", a, line[i]);
         if (d?.code === "Ok") { walkTail = line.slice(i); walkTailMetres = total - cum[i]; break; }
       }
-      if (d?.code !== "Ok") for (const ahead of [200, 450, 900]) {
+      if (d?.code !== "Ok") for (const ahead of [300]) {
         const i = at(Math.min(total, ahead));
         if (i <= 0 || i >= line.length - 1) break;
         d = await leg("bike", line[i], b);
@@ -378,7 +381,7 @@ async function geocode(url, ctx) {
   // vb: west,south,east,north of the city or the view; results near its middle rank first
   const vb = (url.searchParams.get("vb") || "").split(",").map(Number);
   const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(1)).join(",") : "";
-  const world = url.hostname.startsWith("world.") || url.searchParams.get("scope") === "world";
+  const world = url.hostname.startsWith("world."); // the whole planet only from the world map's own address
   const typing = url.searchParams.get("ac") === "1";
   const lang = url.searchParams.get("lang") === "en" ? "en" : "de";
   const key = new Request(`https://cache.local/geocode3/${world ? "w/" : ""}${lang}/${box}/${encodeURIComponent(q.toLowerCase())}`);
@@ -559,7 +562,8 @@ function roadworks(ctx) {
 // planned and real time, and what the operator says about the vehicle: air-conditioned, low-floor, a ramp. The map asks
 // this for the stop ahead of the vehicle you tap. Twenty seconds in the cache.
 async function vehicleAt(url, ctx) {
-  const ids = (url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).slice(0, 8);
+  // in one order, so the same stops in another order are the same cache entry
+  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 8);
   if (!ids.length) return new Response("bad stop", { status: 400 });
   return cachedJson("fahrzeug/" + ids.join(","), 20, async () => {
     const q = ids.map((id) => "stopId=" + id).join("&");

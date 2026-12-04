@@ -4,8 +4,8 @@
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261203183024";
-const DATA_VERSION = "1f69542b45b3";
+const VERSION = "20261204032002";
+const DATA_VERSION = "bee677bc2d43";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
 const MAX_TILES = 2000;
@@ -74,6 +74,9 @@ self.addEventListener("fetch", (e) => {
     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/sfx/") || req.headers.has("range") || url.searchParams.has("test") || url.searchParams.has("fresh")) return;
     // the map pages: all Austria (/) and every city (/wien, /graz ...)
     if (req.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html" || /^\/(wien|graz|linz|salzburg|innsbruck|klagenfurt|stpoelten|bregenz|eisenstadt)\/?$/.test(url.pathname))) return e.respondWith(page(req, e));
+    // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
+    const v = url.searchParams.get("v");
+    if (v && v !== VERSION && v !== DATA_VERSION) return;
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(kept(req, DATA, 0, e));
     if (url.searchParams.has("v") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/") || url.pathname === "/blips.svg")
       return e.respondWith(kept(req, FILES, 0, e));

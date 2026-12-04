@@ -2,3 +2,6 @@
 # inputs of scripts/seo.py, never fetched by the page
 data/*/pois.json
 data/*/details.json
+# tool folders never go online
+.claude
+**/.claude
