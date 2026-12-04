@@ -3324,7 +3324,9 @@ function stopsNear(T, p, max) {
   return out;
 }
 function viennaClock() {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
+  // (one formatter for all calls: making one costs about a millisecond on a phone)
+  const fmt = (viennaClock.fmt ||= new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
+  const parts = fmt.formatToParts(new Date());
   const g = (t) => parts.find((x) => x.type === t)?.value;
   return { day: DAY[g("weekday").slice(0, 2)], sec: +g("hour") * 3600 + +g("minute") * 60 + +g("second") };
 }

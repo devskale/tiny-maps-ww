@@ -188,13 +188,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
 
   // the clock: the city's time once a second, in between counted on, so the movement is smooth
-  let base = null, baseAt = 0;
-  function clock() {
+  let base = null, baseAt = 0, checkedAt = 0;
+  // (ahead: the time that many milliseconds from now, see glide)
+  function clock(ahead = 0) {
     const t = performance.now();
     // (set again only when the city's clock and the counted one differ by more than a second and a half: re-basing on
     // its whole seconds every second made every vehicle stand a quarter second and then lurch)
-    if (!base || t - baseAt > 1000) { const c = now(), est = base ? base.sec + (t - baseAt) / 1000 : 0; if (!base || c.day !== base.day || Math.abs(c.sec - est) > 1.5) { base = c; baseAt = t; } }
-    return { day: base.day, sec: base.sec + (t - baseAt) / 1000 };
+    // (checked once a second, counted from the last check: from the last re-basing, every call after the first
+    // second asked the city's clock again)
+    if (!base || t - checkedAt > 1000) { checkedAt = t; const c = now(), est = base ? base.sec + (t - baseAt) / 1000 : 0; if (!base || c.day !== base.day || Math.abs(c.sec - est) > 1.5) { base = c; baseAt = t; } }
+    return { day: base.day, sec: base.sec + (t + ahead - baseAt) / 1000 };
   }
 
   // every vehicle on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
@@ -224,20 +227,28 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
   };
+  // (set by glide for each round: how far ahead of now the round looks, and how many seconds back from there a
+  // vehicle new in view starts gliding; see glide)
+  let roundAhead = 0, roundBack = 0.25, pendingAt = -1e9;
   function vehicles(view) {
-    const { day, sec } = clock();
+    const { day, sec } = clock(roundAhead);
     const tnow = performance.now(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
     // terminus stand one behind the other, see queue())
     const claimed = new Set();
-    pending = [];
+    // the trips in view still waiting for their real time: what the next reading asks for. Gathered once a second
+    // (each costs up to four looks along its course), kept in between
+    const gather = tnow - pendingAt >= 900;
+    if (gather) { pending = []; pendingAt = tnow; }
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
       if (p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
       const add = (q) => {
         const [x, y, hx, hy] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
-        out.push({ ...q, pi, x, y, under: underAt(p, q.along) });
+        // (q is made for this call: filled in, not copied)
+        q.pi = pi; q.x = x; q.y = y; q.under = underAt(p, q.along);
+        out.push(q);
         heads.push(hx, hy);
       };
       // trips of today, and of yesterday still running after midnight
@@ -261,11 +272,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
               const e = Math.max(0, el0);
               let kw = 0; while (kw < p.o.length - 2 && p.o[kw + 1] <= e) kw++;
               const [px, py] = shapeAt(p, alongAt(p, e));
-              pending.push({ key, pi, k: kw, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j });
-              add({ j, k: kw, along: alongAt(p, e), day: d, key, live: false, rt: false, t0: p.starts[j] - (t - sec), late: 0 });
+              if (gather) pending.push({ key, pi, k: kw, x: px, y: py, t0: p.starts[j] - (t - sec), late: 0, live: false, j });
+              add({ j, k: kw, along: alongAt(p, e), back: alongAt(p, Math.max(0, e - roundBack)), day: d, key, live: false, rt: false, t0: p.starts[j] - (t - sec), late: 0 });
               continue;
             }
-            if (el0 < -LAYOVER || el0 > p.span) continue;
+            if (!gather || el0 < -LAYOVER || el0 > p.span) continue;
             let k0 = 0; while (k0 < p.o.length - 2 && p.o[k0 + 1] <= el0) k0++;
             // in view by the timetable now, or up to a quarter of an hour ago (a late vehicle is still back there)
             const seen = [0, 300, 600, 900].some((back) => {
@@ -309,7 +320,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
               // vehicle, not a second one beside it)
               if (wanted.has(nk) && followed !== key && t >= dep - LAYOVER) continue;
               claimed.add(nk);
-              add({ j, k: p.o.length - 2, along: p.cum[p.cum.length - 1], day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
+              add({ j, k: p.o.length - 2, along: p.cum[p.cum.length - 1], back: p.cum[p.cum.length - 1], day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
               continue;
             }
             continue;
@@ -326,7 +337,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (claimed.has(key)) continue;   // (a turning vehicle is drawn as the trip it arrived on until it leaves)
           // (the card shows its times as the reading has them, at once; only the drawn place moves over gradually)
           const said = known?.sec || 0;
-          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + said, late: said, wl: known?.wl, tgt: known?.last });
+          add({ j, k, along, back: alongAt(p, Math.max(0, el - roundBack)), day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + said, late: said, wl: known?.wl, tgt: known?.last });
         }
       }
     }
@@ -393,6 +404,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // after next counts a minute further: the timetable's times are whole minutes): a trip whose own row is gone (it is past that stop) cannot take the next
       // vehicle's row and be drawn a second time beside it
       const pairs = [];
+      // (the rows by stop, and each row's destination in words, worked out once: looked up for every asked trip and
+      // its next two stops, a pass over all rows each time took 10 to 20 ms on a phone, often in the middle of a pinch)
+      const atStop = new Map(), rowWords = new Map();
+      for (const r of rows) (atStop.get(r[0]) || atStop.set(r[0], []).get(r[0])).push(r);
+      const wordsOf = (r) => { let w = rowWords.get(r); if (!w) rowWords.set(r, (w = words(r[5]))); return w; };
       for (const q of asked) {
         const p = P[q.pi], goal = words(T.stops[p.s[p.s.length - 1]][0]);
         // (the other way: the rows that name the stop this course starts from)
@@ -400,10 +416,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         for (const k1 of [q.k + 1, q.k + 2]) {
           if (k1 >= p.s.length) break;
           const planned = midnight + q.t0 - (q.late || 0) + p.o[k1];
-          const here = rows.filter((r) => r[0] === p.s[k1] && (r[1] === p.line || r[1] === RT_NAME[p.line]));
-          const own = here.filter((r) => words(r[5]).some((w) => goal.includes(w)));
+          const here = (atStop.get(p.s[k1]) || []).filter((r) => r[1] === p.line || r[1] === RT_NAME[p.line]);
+          const own = here.filter((r) => wordsOf(r).some((w) => goal.includes(w)));
           // (rows of another direction never at the last stop: a stop lists departures, there those back the other way)
-          for (const r of own.length ? own : k1 === p.s.length - 1 ? [] : here.filter((r) => !words(r[5]).some((w) => from.includes(w)))) {
+          for (const r of own.length ? own : k1 === p.s.length - 1 ? [] : here.filter((r) => !wordsOf(r).some((w) => from.includes(w)))) {
             const d = Math.abs(r[2] - planned);
             if (d < 240) pairs.push({ q, r, k1, planned, d: d + (k1 - q.k - 1) * 60 });
           }
@@ -498,27 +514,37 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // its line from where it is drawn to where the round has it, so it is drawn up to a quarter second behind the clock
   // (the real times are known to half a minute): never back, never past a stop. A view that leaves the box of the
   // last round (a jump, a fast swipe) gets its round at once
-  const ROUND = 250, lastDrawn = new Map();   // (per vehicle where it was drawn last)
+  // While the map moves (a pinch, a swipe) a round lasts a second instead: each round is one block of work in one
+  // frame, on a phone 5 to 15 ms, and four of them a second made zooming stutter. Such a round looks as far ahead as
+  // it is longer (three quarters of a second), so at its end each vehicle is where a short round would have it: the
+  // same pace before, during and after, never ahead of the clock. Its box reaches a quarter of the view further out
+  // on every side, so zooming out stays inside it
+  const ROUND = 250, MOVING_ROUND = 1000, lastDrawn = new Map();   // (per vehicle where it was drawn last)
   let fromAt = 0, lastFrame = 0;
-  let round = [], roundAt = -1e9, roundBox = [0, 0, 0, 0];
+  let round = [], roundAt = -1e9, roundLen = ROUND, roundBox = [0, 0, 0, 0];
   function glide(t) {
     const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
     const left = w < roundBox[0] || s < roundBox[1] || e > roundBox[2] || n > roundBox[3];
-    if (left || t - roundAt >= ROUND) {
+    if (left || t - roundAt >= roundLen) {
       const was = new Map(round.map((q) => [q.key, q.along]));
-      const pad = 0.004;
-      roundBox = [w - pad, s - pad, e + pad, n + pad];
+      const moving = map.isMoving(), len = moving ? MOVING_ROUND : ROUND;
+      const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
+      roundBox = [w - px, s - py, e + px, n + py];
+      roundAhead = len - ROUND; roundBack = len / 1000;
       round = vehicles(roundBox);
       for (const q of round) {
-        // (new in view, or set to another place: there at once, as before)
+        // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
+        // so it glides on from the start instead of standing a round)
         const from = was.get(q.key);
-        q.to = q.along; q.from = from != null && Math.abs(q.to - from) < 60 ? from : q.to;
+        q.to = q.along;
+        q.from = from != null ? (Math.abs(q.to - from) < 60 ? from : q.to) : q.back != null && q.back <= q.to && q.to - q.back < 60 ? q.back : q.to;
       }
       // (the rounds keep an even beat, whenever the frame comes that works one through)
-      roundAt = left || t - roundAt >= 2 * ROUND ? t : roundAt + ROUND;
+      roundAt = left || t - roundAt >= 2 * roundLen ? t : roundAt + roundLen;
+      roundLen = len;
       fromAt = lastFrame;   // from where it was drawn at the last frame to its new place at the end of this round
     }
-    const f = Math.min(1, Math.max(0, (t - fromAt) / Math.max(1, roundAt + ROUND - fromAt)));
+    const f = Math.min(1, Math.max(0, (t - fromAt) / Math.max(1, roundAt + roundLen - fromAt)));
     lastFrame = t;
     for (const q of round) {
       if (q.from !== q.to) q.along = q.from + (q.to - q.from) * f;
@@ -527,7 +553,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const was = lastDrawn.get(q.key);
       if (was && was.pi === q.pi && q.along < was.along && was.along - q.along < 60) q.along = was.along;
       if (q.from !== q.to || q.along !== q.to) { const at = shapeAt(P[q.pi], q.along); q.x = at[0]; q.y = at[1]; }
-      lastDrawn.set(q.key, { pi: q.pi, along: q.along, t });
+      if (was) { was.pi = q.pi; was.along = q.along; was.t = t; } else lastDrawn.set(q.key, { pi: q.pi, along: q.along, t });
     }
     if (lastDrawn.size > 2000) for (const [k, v] of lastDrawn) if (t - v.t > 60000) lastDrawn.delete(k);
     return round;
@@ -613,6 +639,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   };
   map.addLayer(solidLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+  // (the outlines in tunnels exist only close up: further out the map skips that layer, and the state it sets up
+  // again after every custom layer)
+  map.setLayerZoomRange("vehicles-top", MODELS_FROM, 24);
   map.addLayer(badgeLayer);
 
   // the models: every part of a vehicle a box on its own piece of track (a gap between, the joints), with its faces
@@ -872,58 +901,86 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // newcomer, so two vehicles passing each other do not make badges flicker
   const fade = new Map();
   let fadeAt = performance.now();
+  // (kept from frame to frame, nothing made new in a frame: the corners in one array that grows when needed, the
+  // corner order of the quads once per size in their own index buffer, the free spots worked out again at most every
+  // 150 ms while the map moves, and on every frame when it stands)
+  const byKey = new Map(), keep = new Set(), placed = new Map();
+  let bv = new Float32Array(64 * 28), bidx = null, bidxCap = 0, keepAt = -1e9, keepZ = -1;
+  const RANK = { metro: 0, rail: 1, tram: 2, bus: 3 };
+  function declutter(z) {
+    keep.clear();
+    if (z >= 15.5) { for (const q of live) keep.add(q.key); return; }
+    // far out: a new badge only where it does not cover another one (screen boxes, in a 40 px grid). One already
+    // shown stays shown when another drives over it: otherwise, with everything moving, badges would come and go
+    // all the time
+    const vis = (q) => (fade.get(q.key)?.a || 0) > 0.5 ? 0 : 1;
+    const list = live.slice().sort((a, b) => vis(a) - vis(b) || RANK[P[a.pi].kind] - RANK[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
+    placed.clear();
+    const W = 30, H = 17;
+    for (const q of list) {
+      const s = map.project([q.x, q.y]), gx = Math.floor(s.x / 40), gy = Math.floor(s.y / 40);
+      let hit = false;
+      if (vis(q)) for (let ox = -1; ox <= 1 && !hit; ox++) for (let oy = -1; oy <= 1 && !hit; oy++)
+        for (const o of placed.get(gx + ox + ":" + (gy + oy)) || []) if (Math.abs(o[0] - s.x) < W && Math.abs(o[1] - s.y) < H) { hit = true; break; }
+      if (hit) continue;
+      const k = gx + ":" + gy; (placed.get(k) || placed.set(k, []).get(k)).push([s.x, s.y]);
+      keep.add(q.key);
+    }
+  }
   function drawBadges(matrix, z) {
     if (!atlasTex) buildAtlas();
     const now = performance.now(), dt = Math.min(0.25, (now - fadeAt) / 1000); fadeAt = now;
     const scale = z < 14 ? 0.42 : z < 15.5 ? 0.48 : 0.52, lift = z >= MODELS_FROM ? 20 : 0;
-    const rank = { metro: 0, rail: 1, tram: 2, bus: 3 };
-    const vis = (q) => (fade.get(q.key)?.a || 0) > 0.5 ? 0 : 1;
-    const list = live.slice().sort((a, b) => vis(a) - vis(b) || rank[P[a.pi].kind] - rank[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
-    // far out: a new badge only where it does not cover another one (screen boxes, in a 40 px grid). One already
-    // shown stays shown when another drives over it: otherwise, with everything moving, badges would come and go
-    // all the time
-    const placed = new Map(), W = 30, H = 17, keep = new Set();
-    for (const q of list) {
-      if (z < 15.5) {
-        const s = map.project([q.x, q.y]), gx = Math.floor(s.x / 40), gy = Math.floor(s.y / 40);
-        let hit = false;
-        if (vis(q)) for (let ox = -1; ox <= 1 && !hit; ox++) for (let oy = -1; oy <= 1 && !hit; oy++)
-          for (const o of placed.get(gx + ox + ":" + (gy + oy)) || []) if (Math.abs(o[0] - s.x) < W && Math.abs(o[1] - s.y) < H) { hit = true; break; }
-        if (hit) continue;
-        const k = gx + ":" + gy; (placed.get(k) || placed.set(k, []).get(k)).push([s.x, s.y]);
-      }
-      keep.add(q.key);
-    }
-    const byKey = new Map(live.map((q) => [q.key, q]));
-    for (const q of live) if (!fade.has(q.key)) fade.set(q.key, { a: 0, q });
-    shown = [];
+    if (!map.isMoving() || now - keepAt >= 150 || (z >= 15.5) !== (keepZ >= 15.5)) { declutter(z); keepAt = now; keepZ = z; }
+    byKey.clear();
+    for (const q of live) { byKey.set(q.key, q); if (!fade.has(q.key)) fade.set(q.key, { a: 0, q }); }
+    shown.length = 0;
+    let fading = false;
     for (const [key, f] of fade) {
       const q = byKey.get(key);
       if (q) f.q = q;
       const target = q && keep.has(key) ? 1 : 0;
       f.a += Math.max(-dt * 4, Math.min(dt * 4, target - f.a));
       if (f.a <= 0.01 && !q) { fade.delete(key); continue; }
-      if (f.a > 0.01) shown.push(f);
+      if (f.a > 0.01) { shown.push(f); if (f.a < 0.99) fading = true; }
     }
-    if (shown.some((f) => f.a < 0.99 && f.a > 0.01)) map.triggerRepaint();
-    const v = new Float32Array(shown.length * 4 * 7), ix = new Uint32Array(shown.length * 6);
-    shown.forEach((f, n) => {
-      const q = f.q, p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
-      const m = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0);
+    if (fading) map.triggerRepaint();
+    const count = shown.length;
+    if (bv.length < count * 28) bv = new Float32Array(Math.max(count * 28, bv.length * 2));
+    const v = bv, ox = origin[0], oy = origin[1];
+    for (let n = 0; n < count; n++) {
+      const f = shown[n], q = f.q, p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
+      // (the map's own Mercator x and y of the place, without making an object for it)
+      const mx = (180 + q.x) / 360 - ox, my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - oy;
       const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = (q.under ? 0.6 : 1) * f.a;
       const u0 = at.x / atlasW, u1 = (at.x + at.w) / atlasW, v0 = at.y / atlasH, v1 = (at.y + ATLAS_H) / atlasH;
-      [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]
-        .forEach(([ox, oy, u, w], i) => v.set([m.x - origin[0], m.y - origin[1], ox, oy, u, w, alpha], (n * 4 + i) * 7));
-      ix.set([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3], n * 6);
-    });
+      let i = n * 28;
+      // four corners: top left, top right, bottom right, bottom left (x, y, offset x, offset y, u, v, alpha)
+      v[i] = mx; v[i + 1] = my; v[i + 2] = -hw; v[i + 3] = -hh - lift; v[i + 4] = u0; v[i + 5] = v0; v[i + 6] = alpha; i += 7;
+      v[i] = mx; v[i + 1] = my; v[i + 2] = hw; v[i + 3] = -hh - lift; v[i + 4] = u1; v[i + 5] = v0; v[i + 6] = alpha; i += 7;
+      v[i] = mx; v[i + 1] = my; v[i + 2] = hw; v[i + 3] = hh - lift; v[i + 4] = u1; v[i + 5] = v1; v[i + 6] = alpha; i += 7;
+      v[i] = mx; v[i + 1] = my; v[i + 2] = -hw; v[i + 3] = hh - lift; v[i + 4] = u0; v[i + 5] = v1; v[i + 6] = alpha;
+    }
     gl.useProgram(progTag.p);
     gl.uniformMatrix4fv(progTag.u.u_matrix, false, matrix);
     gl.uniform2f(progTag.u.u_px, 2 * devicePixelRatio / gl.drawingBufferWidth, 2 * devicePixelRatio / gl.drawingBufferHeight);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(progTag.u.u_tex, 0);
-    upload(v, ix);
+    if (!count) return;
+    gl.bindVertexArray?.(null);
+    gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v.subarray(0, count * 28), gl.DYNAMIC_DRAW);
+    // (the same six corners per quad for any set of badges: uploaded only when more badges than ever before show)
+    if (!bidx) bidx = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bidx);
+    if (count > bidxCap) {
+      bidxCap = Math.max(256, count * 2);
+      const ix = new Uint32Array(bidxCap * 6);
+      for (let n = 0; n < bidxCap; n++) { const a = n * 4, j = n * 6; ix[j] = a; ix[j + 1] = a + 1; ix[j + 2] = a + 2; ix[j + 3] = a; ix[j + 4] = a + 2; ix[j + 5] = a + 3; }
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    }
     attrib(progTag, "a_pos", 2, 7, 0); attrib(progTag, "a_off", 2, 7, 2); attrib(progTag, "a_uv", 2, 7, 4); attrib(progTag, "a_alpha", 1, 7, 6);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawElements(gl.TRIANGLES, shown.length * 6, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_INT, 0);
   }
 
   /* ---------- a tap: the trip's stops ahead with their times ---------- */
