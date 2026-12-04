@@ -1767,8 +1767,13 @@ function openSharedTrip(o) {
 // a note while riding: under the next stop's sign at the top, where the eyes are, not over the vehicle
 function flashUnderSign(text) {
   flash(text);
-  const s = riding?.sign?.getBoundingClientRect(), n = $("notice");
-  if (s) { n.classList.add("under-sign"); n.style.top = Math.round(s.bottom + 8) + "px"; }
+  const sign = riding?.sign, n = $("notice");
+  if (!sign) return;
+  n.classList.add("under-sign");
+  // (the sign grows when the next stop's name comes in: the note moves down with it)
+  const put = () => { if (!n.classList.contains("under-sign") || n.hidden) { seen.disconnect(); return; } n.style.top = Math.round(sign.getBoundingClientRect().bottom + 8) + "px"; };
+  const seen = new ResizeObserver(put);
+  seen.observe(sign); put();
 }
 $("home").addEventListener("click", () => { setOrbit(false); if (player.pos) map.flyTo({ ...HOME, center: player.pos, duration: reduceMotion ? 0 : 1600 }); else $("locate").click(); });
 const needle = $("needle");
