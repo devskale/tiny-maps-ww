@@ -117,8 +117,10 @@ export function translatePage(root = document.body) {
   for (const n of todo) {
     const m = n.data.match(/^(\s*[.,]?\s*)([\s\S]*?)(\s*[.,]?\s*)$/);
     if (!m || !m[2]) continue;
-    const key = m[2].replace(/\s+/g, " ");
-    if (has(key)) n.data = m[1] + t(key) + m[3];
+    const key = m[2].replace(/\s+/g, " "), whole = (m[2] + m[3]).trim().replace(/\s+/g, " ");
+    // a sentence kept with its full stop ("... verboten.") is looked up with it, the stop stays the translation's
+    if (whole !== key && has(whole)) n.data = m[1] + t(whole) + m[3].replace(/^\s*[.,]/, "");
+    else if (has(key)) n.data = m[1] + t(key) + m[3];
     else if (placeName(key) !== key) n.data = m[1] + placeName(key) + m[3];
   }
   for (const el of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
