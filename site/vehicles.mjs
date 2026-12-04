@@ -1300,7 +1300,7 @@ void main() {
       c = texture(u_sign, at).rgb * led;
     } else c = vec3(0.04, 0.035, 0.03);
     emit = 1.0;
-  else if (m == 12) {
+  } else if (m == 12) {
     // a lamp: white ahead, red at the back, off where a cab is coupled to the next unit (flags 1: turned round, 2: coupled)
     c = mod(v_t.x, 2.0) > 0.5 ? vec3(0.95, 0.1, 0.08) : vec3(1.0, 0.97, 0.88); emit = 1.0;
     if (mod(floor(v_t.x / 2.0), 2.0) > 0.5) { c = vec3(0.2, 0.21, 0.22); emit = 0.0; gloss = 0.8; }
@@ -1518,7 +1518,10 @@ function body(G, o) {
       return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f];
     };
     for (const it of nose.items || []) {
-      const [s0, s1, z0, z1, m, out = 0.015, both = true] = it;
+      const [s0, s1, z0, z1, m, o0 = 0.015, both = true] = it;
+      // (at least 4 cm proud of the face, the display 7 cm, on the glass: less, and from zoom 16.6 the depth buffer
+      // would let the face shimmer through)
+      const out = m === MT.SIGN ? Math.max(o0, 0.07) : Math.max(o0, 0.04);
       for (const mir of both && s0 > 0 ? [1, -1] : [1]) {
         const c = (s, z) => { const [a] = faceAt(s, z); return [a + end * out, s * mir, z]; };
         // (the display's picture: u across as you look at it, from its left)
@@ -1738,9 +1741,14 @@ function busBody(G, len, o) {
     doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: 2.55, side: -1, m: MT.DOORL, depth: 0.06 })),
     front: o.front ? busFront(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
   });
+  // the mirrors on their arms, reaching forward over the front corners (detail)
+  if (o.front && o.mirrors !== false) for (const side of [1, -1]) {
+    bar(G, [len - 0.3, side * (hw - 0.08), H - 0.22], [len + 0.34, side * (hw + 0.04), H - 0.5], 0.05, MT.DARK);
+    box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), H - 0.95, H - 0.5, MT.DARK, "");
+  }
   // the wheels in their arches
   for (const a of o.wheels) for (const side of [1, -1]) {
-    const s = side * (hw + 0.004), n = [0, side, 0];
+    const s = side * (hw + 0.02), n = [0, side, 0];
     quad(G, [[a - 0.72, s, 0.3], [a + 0.72, s, 0.3], [a + 0.72, s, 1.04], [a - 0.72, s, 1.04]], MT.ARCH, [[-1, -0.55], [1, -0.55], [1, 1], [-1, 1]], null, [n, n, n, n]);
     wheel(G, a, 0.5, side * (hw - 0.3), side * (hw - 0.03), 0.5, 12);
   }
