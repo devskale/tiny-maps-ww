@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204053150";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204053150";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204053150";
-const V = "20261204053150"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204053631";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204053631";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204053631";
+const V = "20261204053631"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "62288e3ba59f";
+const DV = "558062702580";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -281,7 +281,7 @@ function layers({ radar = false } = {}) {
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
     { id: "kueste", type: "line", source: "outline", layout: { "line-join": "round" }, paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 3] } });
-  // above ground, close up, the U-Bahn is track: a bed of ballast in a tint of its colour, sleepers and two rails
+  // above ground, close up, the U-Bahn is track: a bed of grey ballast, sleepers and two rails
   // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
   const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
   L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
@@ -289,11 +289,12 @@ function layers({ radar = false } = {}) {
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
   if (!radar) L.push(
     { id: "ubahn-bett", type: "line", source: "ubahn", minzoom: 16, filter: OG, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": ["get", "colour"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .45], "line-width": M(3.4) } },
-    { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, filter: OG, layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": "#6E6259", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, .9], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
-    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: OG, layout: { "line-join": "round" },
-      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, 1], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
+      paint: { "line-color": "#A9A69F", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, .9], "line-width": M(3.4) } },
+    // the sleepers and rails run on through the tunnels too, fainter there (over the line's colour)
+    { id: "ubahn-schwellen", type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, .9, .3]], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
+    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, layout: { "line-join": "round" },
+      paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .45]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },

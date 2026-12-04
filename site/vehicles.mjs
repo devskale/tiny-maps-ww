@@ -63,6 +63,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // exactly on the tunnels from OpenStreetMap, so gaps under 150 m are closed and stretches under 80 m dropped: a
   // train is either underground or not, and does not flicker between the two
   for (const p of P) {
+    // on OpenStreetMap's own line: its tunnels as its own ways are tagged (not another line's crossing beneath it)
+    if (p.m) { p.under = (p.u || []).map(([a, b]) => [p.cum[a] - 5, p.cum[b] + 5]); continue; }
     if (!TUNNEL_KIND[p.kind]) continue;
     const runs = [];
     p.g.forEach((pt, i) => {

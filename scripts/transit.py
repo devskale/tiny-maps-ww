@@ -513,6 +513,10 @@ def main():
     if os.path.exists(osm_path):
         els = json.load(open(osm_path))["elements"]
         ways = {e["id"]: e for e in els if e["type"] == "way"}
+        # the points of track and road that lie underground (a way in a tunnel, by its own tag): a line's own tunnels,
+        # not another line's crossing beneath it
+        under_nodes = {n for w in ways.values() if (w.get("tags") or {}).get("tunnel") not in (None, "no")
+                       or (w.get("tags") or {}).get("location") == "underground" for n in w.get("nodes") or []}
         for r in (e for e in els if e["type"] == "relation"):
             ref = (r.get("tags") or {}).get("ref")
             if not ref:
@@ -557,7 +561,7 @@ def main():
                         seq.reverse()
                     out += seq; loop_from = None
             if len(out) > 1:
-                osm_lines.setdefault(ref, []).append([xy for _, xy in out])
+                osm_lines.setdefault(ref, []).append(([xy for _, xy in out], [n in under_nodes for n, _ in out]))
         print("OpenStreetMap routes:", sum(len(v) for v in osm_lines.values()), "lines for", len(osm_lines), "line names", flush=True)
 
     def along_fit(line, pts):
@@ -593,6 +597,28 @@ def main():
 
     osm_used = [0]
 
+    def under_runs(pts, line, flags):
+        """Which of a line's points lie underground, as runs [first, last] of point numbers: each point as the
+        nearest point of OpenStreetMap's line it was made from."""
+        cell, grid = 0.0003, {}
+        for (x, y), f in zip(line, flags):
+            grid.setdefault((int(x / cell), int(y / cell)), []).append((x, y, f))
+        runs = []
+        for i, (x, y) in enumerate(pts):
+            cx, cy, best = int(x / cell), int(y / cell), None
+            for gx in (cx - 1, cx, cx + 1):
+                for gy in (cy - 1, cy, cy + 1):
+                    for ox, oy, f in grid.get((gx, gy), []):
+                        d = (ox - x) ** 2 + (oy - y) ** 2
+                        if best is None or d < best[0]:
+                            best = (d, f)
+            if best and best[1]:
+                if runs and runs[-1][1] == i - 1:
+                    runs[-1][1] = i
+                else:
+                    runs.append([i, i])
+        return runs
+
     def enc_line(pts):
         """A line compact: whole tenths of a metre (micro-degrees), the first point as it is, every other as the step
         from the one before, all in one flat list (the page turns it back, see wienTransit)."""
@@ -612,8 +638,8 @@ def main():
         cands = osm_lines.get(routes[p["r"]][0], [])
         if cands:
             pts = [(stops[i][1], stops[i][2]) for i in p["s"]]
-            scored = sorted(((along_fit(c, pts), c) for c in cands), key=lambda x: x[0][0])
-            (mean, near, osm_proj), best_line = scored[0]
+            scored = sorted(((along_fit(c[0], pts), c) for c in cands), key=lambda x: x[0][0])
+            (mean, near, osm_proj), (best_line, best_flags) = scored[0]
             # every stop along it; at a terminus where OpenStreetMap's route ends a little before the stop (it maps
             # the platform's end, not the stop's point) up to 300 m off: the train ends there
             far = [i for i, (x, y) in enumerate(pts) if osm_proj and
@@ -628,8 +654,9 @@ def main():
                 # the line reaches on to such a terminus, along the track's own direction
                 if far:
                     best_line = ([pts[0]] if 0 in far else []) + list(best_line) + ([pts[-1]] if len(pts) - 1 in far else [])
+                    best_flags = ([best_flags[0]] if 0 in far else []) + list(best_flags) + ([best_flags[-1]] if len(pts) - 1 in far else [])
                     osm_proj = along_fit(best_line, pts)[2]
-                osm = best_line
+                osm, osm_flags = best_line, best_flags
                 line = osm
                 osm_used[0] += 1
         bus = str(routes[p["r"]][1]) == "3"
@@ -753,7 +780,7 @@ def main():
                 offs = [0] + [o + early for o in offs[1:]]
                 p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
-                             "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}),
+                             "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}), **({"u": under_runs(keep, osm, osm_flags)} if osm and any(osm_flags) else {}),
                              "t": sorted(set(p["trips"]))})
     print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
