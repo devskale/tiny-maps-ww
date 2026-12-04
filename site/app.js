@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204082751";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204082751";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204082751";
-const V = "20261204082751"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204083057";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204083057";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204083057";
+const V = "20261204083057"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "fe0f9f7f0ff5";
@@ -2121,47 +2121,6 @@ map.once("idle", maybeVehicles);
   }
 }
 let ubahnTracks = null;
-// the U-Bahn above ground as points every 3 m on a grid of about 22 by 33 m (for the houses it runs through)
-const ubTrackPts = new Map(), UTC = 0.0003;
-// houses the U-Bahn runs through above ground (a station hall across the track, a building over it): see-through,
-// so the track and its trains are not walled in; found among the tiles' houses on screen
-const trackHouses = [];
-function scanTrackHouses() {
-  if (!ubTrackPts.size || map.getZoom() < 14.5 || !map.getLayer("haus-3d")) return;
-  const found = new Set(trackHouses);
-  const inside = (x, y, ring) => {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-    }
-    return c;
-  };
-  for (const f of map.querySourceFeatures("omt", { sourceLayer: "building" })) {
-    if (typeof f.id !== "number" || found.has(f.id)) continue;
-    const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
-    for (const poly of polys) {
-      const ring = poly[0];
-      let w = 180, e = -180, s2 = 90, n = -90;
-      for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s2 = Math.min(s2, y); n = Math.max(n, y); }
-      let hit = false;
-      for (let cx = Math.floor(w / UTC); cx <= Math.floor(e / UTC) && !hit; cx++)
-        for (let cy = Math.floor(s2 / UTC); cy <= Math.floor(n / UTC) && !hit; cy++)
-          for (const [x, y] of ubTrackPts.get(cx + ":" + cy) || []) if (x >= w && x <= e && y >= s2 && y <= n && inside(x, y, ring)) { hit = true; break; }
-      if (hit) { found.add(f.id); break; }
-    }
-  }
-  if (found.size === trackHouses.length) return;
-  trackHouses.splice(0, trackHouses.length, ...found);
-  if (!bkmActive) map.setFilter("haus-3d", houseFilter());
-  const see = ["match", ["id"], trackHouses, true, false];
-  if (map.getLayer("haus-durch")) map.setFilter("haus-durch", see);
-  else map.addLayer({ id: "haus-durch", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 14.5, filter: see,
-    paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
-             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.3 } }, "haus-3d");
-}
-// (not used: drawn see-through, a station's hall over the track looked broken; the U-Bahn under it shows as an outline)
-// onViewIdle(scanTrackHouses);
 // the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
 const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;
 const along3 = (g, fn) => {
@@ -2256,10 +2215,6 @@ async function ubahnFromTracks(T) {
     }
     map.getSource("bim")?.setData({ type: "FeatureCollection", features: rails });
   }
-  ubTrackPts.clear();
-  for (const f of features) if (f.properties.og) along3(f.geometry.coordinates, (x, y) => {
-    const k = Math.floor(x / UTC) + ":" + Math.floor(y / UTC); (ubTrackPts.get(k) || ubTrackPts.set(k, []).get(k)).push([x, y]);
-  });
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
 }
@@ -3947,10 +3902,8 @@ async function loadChurches() {
   bkmShown = ""; bkmUpdate();   // the city's model leaves out the new churches' place
 }
 // the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
-// (and those the U-Bahn runs through above ground: drawn see-through on their own, see scanTrackHouses)
 const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
-  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : []),
-  ...(trackHouses.length ? [["match", ["id"], trackHouses, false, true]] : [])];
+  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : [])];
 onViewIdle(loadChurches);
 
 /* ---------- after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */

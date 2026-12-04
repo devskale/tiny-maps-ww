@@ -665,50 +665,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!seen.length) return true;
     return seen.length === 6 && EDGES.some(([i, side]) => seen.every((n) => n[i] * side > 1.6));
   };
-  // the ramps up to the viaducts: where a U-Bahn line climbs from the ground to a viaduct (or comes down), under each
-  // track a sloping embankment with its bed on top and two rails on it. Its points every 2 m with their height and
-  // direction, worked out once; the same stretch of another course in the same direction is left out
-  let rampStrips = null;
-  function buildRampStrips() {
-    rampStrips = [];
-    const seen = new Set();
-    for (const p of P) {
-      if (!p.lift || p.kind !== "metro") continue;
-      const total = p.cum[p.cum.length - 1];
-      let strip = [];
-      const flush = () => { if (strip.length > 1) rampStrips.push(strip); strip = []; };
-      for (let a = 0; a <= total; a += 2) {
-        const h = rawLift(p, a);
-        const [x, y, dx, dy] = shapeAt(p, a);
-        if (h < 0.05 || underAt(p, a) || viaductAt(x, y)) { if (strip.length && h >= 0.05 && viaductAt(x, y)) strip.push({ x, y, h, dx, dy }); flush(); continue; }
-        const ex = dx * kx, ny = dy * ky, l = Math.hypot(ex, ny) || 1;
-        const key = Math.round(x * kx / 3) + ":" + Math.round(y * ky / 3) + ":" + Math.round(Math.atan2(ny, ex) / (Math.PI / 4));
-        if (seen.has(key)) { flush(); continue; }
-        seen.add(key);
-        // (from the ground: the first point of a strip starts at the ground, so it meets the street)
-        if (!strip.length && a > 0) { const [px, py] = shapeAt(p, a - 2); strip.push({ x: px, y: py, h: Math.max(0, rawLift(p, a - 2)), dx: ex / l, dy: ny / l }); }
-        strip.push({ x, y, h, dx: ex / l, dy: ny / l });
-      }
-      flush();
-    }
-  }
-  function buildRamps() {
-    return;   // (off for now: being redone with the U6, see scripts/viaducts.py)
-    if (!lifted() || !vgrid.size) return;
-    if (!rampStrips) buildRampStrips();
-    const mp = (lon, lat, z) => { const c = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], z); return [c.x - origin[0], c.y - origin[1], c.z]; };
-    const at = (q, side, z) => mp(q.x + (-q.dy * side) / kx, q.y + (q.dx * side) / ky, z);
-    const BED = [0.55, 0.54, 0.51], WALL = [0.8, 0.75, 0.64], RAIL = [0.22, 0.24, 0.27], none = [0, 0, 0];
-    for (const st of rampStrips) for (let i = 0; i + 1 < st.length; i++) {
-      const a = st[i], b = st[i + 1], len = Math.hypot((b.x - a.x) * kx, (b.y - a.y) * ky);
-      if (len < 0.1 || len > 6) continue;
-      // the bed on top (4.2 m: one track's half of the embankment), its two side walls down to the ground
-      face(solid, [at(a, 2.1, a.h), at(b, 2.1, b.h), at(b, -2.1, b.h), at(a, -2.1, a.h)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 4.2, BED, none, 1.0);
-      for (const side of [2.1, -2.1]) face(solid, [at(a, side, 0), at(b, side, 0), at(b, side, b.h), at(a, side, a.h)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 1, WALL, none, side > 0 ? 0.92 : 0.78);
-      // the two rails
-      for (const r of [0.72, -0.72]) face(solid, [at(a, r + 0.06, a.h + 0.14), at(b, r + 0.06, b.h + 0.14), at(b, r - 0.06, b.h + 0.14), at(a, r - 0.06, a.h + 0.14)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 0.12, RAIL, none, 1.0);
-    }
-  }
   function buildModels(matrix) {
     solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
     signFrame++;
@@ -1031,32 +987,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         else { if (last) last[0].push(pt); out.push([last ? [last[0][last[0].length - 2], pt] : [pt], up, high]); }
       });
       return out.filter(([g]) => g.length > 1);
-    },
-    // the ramps up to the viaducts, from the trains' own height along their lines: where a line climbs from the
-    // ground to a viaduct (or comes down), an embankment under it with its track bed on top, in steps of 5 m
-    // (once for all lines; the same stretch of another course is left out)
-    ramps() {
-      const out = [], seen = new Set();
-      const ring = (x0, y0, x1, y1, w) => {
-        const dx = (x1 - x0) * kx, dy = (y1 - y0) * ky, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * (w / 2), ny = (dx / l) * (w / 2);
-        return [[x0 + nx / kx, y0 + ny / ky], [x1 + nx / kx, y1 + ny / ky], [x1 - nx / kx, y1 - ny / ky], [x0 - nx / kx, y0 - ny / ky], [x0 + nx / kx, y0 + ny / ky]];
-      };
-      for (const p of P) {
-        if (!p.lift) continue;
-        const total = p.cum[p.cum.length - 1];
-        for (let a = 0; a < total - 1; a += 5) {
-          const b = Math.min(total, a + 5), h = liftAt(p, (a + b) / 2);
-          if (h < 0.3 || underAt(p, a) || underAt(p, b)) continue;
-          const [x0, y0] = shapeAt(p, a), [x1, y1] = shapeAt(p, b);
-          if (viaductAt((x0 + x1) / 2, (y0 + y1) / 2)) continue;   // on the viaduct itself: its own blocks
-          const key = Math.round(((x0 + x1) / 2) * kx / 4) + ":" + Math.round(((y0 + y1) / 2) * ky / 4);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          out.push({ type: "Feature", properties: { h: Math.max(0.1, h - 0.3), b: 0, k: 5 }, geometry: { type: "Polygon", coordinates: [ring(x0, y0, x1, y1, 8)] } });
-          out.push({ type: "Feature", properties: { h, b: Math.max(0, h - 0.3), k: 1 }, geometry: { type: "Polygon", coordinates: [ring(x0, y0, x1, y1, 6.4)] } });
-        }
-      }
-      return out;
     },
     show(v) { on = v; map.triggerRepaint(); },
     nextAt,
