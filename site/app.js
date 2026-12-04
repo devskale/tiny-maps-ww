@@ -411,6 +411,24 @@ function style({ radar = false } = {}) {
 
 /* ---------- main map ---------- */
 const hashParams = () => new URLSearchParams(location.hash.slice(1));
+// the part after # as one readable string: commas and slashes plain, a key without a value (polar, mitfahren) bare,
+// everything else encoded, so a name with "&", "#" or "+" in it ("H&M") stays one value. Every writer of the hash
+// goes through here (MapLibre's own too, see below: it used to decode the whole hash and split such a name)
+const FLAGS = ["polar", "mitfahren", "fahrersicht"];
+let shareFor = null;   // the share menu's link and the button it opened from (see share())
+function hashString(p) {
+  return p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/%3A/gi, ":")
+    .replace(new RegExp(`(^|&)(${FLAGS.join("|")})=(?=&|$)`, "g"), "$1$2");
+}
+// "16.36531,48.21043" from a link: [lon, lat], or null
+function lonLat(s) {
+  const [x, y] = String(s || "").split(",").map(Number);
+  return s && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90 ? [x, y] : null;
+}
+function writeHash(p) {
+  const h = hashString(p);
+  history.replaceState(history.state, "", h ? "#" + h : location.pathname + location.search);
+}
 const hadHash = hashParams().has("map");
 const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
 const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD;
@@ -432,6 +450,16 @@ try {
 } catch (err) {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
   throw err;
+}
+// MapLibre writes #map=... after every move and decodes the rest of the hash on the way: it keeps its number, the
+// rest is written by writeHash's rules
+if (map._hash && typeof map._hash.getHashString === "function") {
+  const own = map._hash.getHashString.bind(map._hash);
+  map._hash.getHashString = (mercator) => {
+    const at = own(mercator).match(/(?:#|&)map=([^&]*)/)?.[1];
+    const p = hashParams(); if (at) p.set("map", at);
+    return "#" + hashString(p);
+  };
 }
 if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, warnCams, routeCams, setPos: (p) => { player.pos = p; } };
@@ -783,8 +811,7 @@ function poiFilter(i) {
 function writeShowToLink() {
   const p = hashParams();
   if (shown && shown.size) p.set("show", [...shown].join(",")); else p.delete("show");
-  const h = decodeURIComponent(p.toString());
-  history.replaceState(history.state, "", h ? "#" + h : location.pathname);
+  writeHash(p);
 }
 map.on("moveend", () => { if (shown) setTimeout(writeShowToLink, 0); });
 function applyFilters() {
@@ -1166,11 +1193,12 @@ wpEl.addEventListener("click", (e) => { e.stopPropagation(); clearWaypoint(); })
 function linkParam(key, value) {
   const p = hashParams();
   if (value == null || value === "") p.delete(key); else p.set(key, value);
-  history.replaceState(history.state, "", "#" + p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/(^|&)polar=(?=&|$)/, "$1polar"));
+  writeHash(p);
 }
 function clearWaypoint() {
   waypoint = null;
   linkParam("ziel"); linkParam("zn");
+  $("tripShare").hidden = true; if (shareFor?.btn === $("tripShare")) closeShare();
   $("goalInput").value = "";
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
@@ -1183,6 +1211,7 @@ function clearWaypoint() {
 }
 async function setWaypoint(pos, name) {
   waypoint = { pos, name };
+  $("tripShare").hidden = false;
   linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
   wpEl.querySelector(".wp-name").textContent = name || "";
   wpEl.querySelector(".wp-label").textContent = "";
@@ -1471,7 +1500,7 @@ $("north").addEventListener("click", () => {
 const polarSound = () => { if (!voice.on) return null; const c = (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)()); c.resume?.(); return c; };
 // #polar in the link opens it as well; while it is open the link carries it, so it can be shared
 function openPolarView(tapped) {
-  const setHash = (on) => { const p = hashParams(); if (on) p.set("polar", ""); else p.delete("polar"); history.replaceState(history.state, "", "#" + decodeURIComponent(p.toString()).replace(/polar=(&|$)/, "polar$1")); };
+  const setHash = (on) => { const p = hashParams(); if (on) p.set("polar", ""); else p.delete("polar"); writeHash(p); };
   import(`./polar.mjs?v=${V}`).then((m) => m.openPolar({ maplibregl, data: `/data/welt/polar.json?v=${DV}`, css: `/polar.css?v=${V}`,
     countries: fetchWorld("laender.json", "countries"), cities: fetchWorld("staedte.json", "cities"),
     label: (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en), title: tr("Die Erde ist flach"), close: tr("Schließen"),
@@ -1488,24 +1517,251 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 // a goal in the link (after a reload or from a shared link): the same route again
 {
   const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
+  const start = lonLat(h.get("start")), sn = h.get("sn");
   if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
     if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
     if (name) $("goalInput").value = name;
+    // the start the link names (quietly: the route is asked for once, by setWaypoint)
+    if (start) { startPick = { pos: start, name: sn || tr("Punkt auf der Karte") }; startMarker.setLngLat(start).addTo(map); setStartField(startPick.name); }
     setWaypoint([x, y], name || null);
   });
 }
-$("share").addEventListener("click", async () => {
-  writeShowToLink();
-  // the place's name goes into the address too (?at=), since link previews never see what follows the #
-  const u = new URL(location.href), here = cardPlace?.name || $("bezirk").textContent.trim();
-  if (here && here !== CITY.name) u.searchParams.set("at", here.slice(0, 60)); else u.searchParams.delete("at");
-  u.searchParams.delete("fresh");
-  const url = u.toString(), btn = $("share");
-  try {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: here && here !== CITY.name ? `${here}, ${tr("Karte")}` : document.title, url });
-    else { await navigator.clipboard.writeText(url); btn.dataset.done = "true"; setTimeout(() => delete btn.dataset.done, 1600); }
-  } catch { /* the person closed the share sheet */ }
+/* ---------- sharing: one link for what is open, made from this page's own address (maps.nenaj.at, world.nenaj.at,
+   the portable app on localhost alike), no request to the server, nothing about the person in it. The kinds:
+   view      #map=...&show=...                        (and the route, if one is shown)
+   place     #map=...&ort=lon,lat&name=Café+Central   (a station's card the same: its departures come with it)
+   route     #map=...&start=lon,lat&sn=...&ziel=lon,lat&zn=...&mit=oeffi&bf=1   (never your own position as start)
+   vehicle   #map=...&linie=U6&nach=Siebenhirten&bei=lon,lat&fahrt=7140213
+   ride      the same and &mitfahren (&fahrersicht)
+   bei is the stop the vehicle was heading for, so a link opened tomorrow still finds the next U6 towards
+   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint. The cities' pages are files
+   without the Worker, so their link preview is the city's own; on "/" (Austria, the world), which the Worker
+   serves anyway, ?at= puts the name into the preview as well. ---------- */
+const coarsePointer = matchMedia("(pointer: coarse)");
+const r5 = (n) => (+n).toFixed(5);
+function shareKind() {
+  if (riding) return "ride";
+  const kind = $("card").hidden ? "" : $("card").dataset.kind;
+  if (kind === "fahrzeug" && shownVehicle) return "vehicle";
+  if (kind && cardPlace) return "place";
+  if (waypoint) return "route";
+  return "view";
+}
+function shareLink(kind) {
+  const path = location.pathname.replace(/\/index\.html$/, "/"), u = new URL(path, location.origin);
+  // (only what chooses the page: ?city= picks the map where no host does, as on localhost; not ?lang, ?test, ?fresh,
+  // ?source: the person who opens it gets their own language)
+  const q = new URLSearchParams(location.search);
+  for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
+  const now = hashParams(), p = new URLSearchParams();
+  if (now.get("map")) p.set("map", now.get("map"));
+  if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
+  let title = document.title, text = "", at = "";
+  if (kind === "place") {
+    const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
+    p.set("ort", `${r5(x)},${r5(y)}`);
+    if (name) p.set("name", name);
+    // (a card can stay open while the map moves on: the link then looks at the place)
+    if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
+    title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
+  } else if (kind === "route") {
+    p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
+    const goal = waypoint.name || $("goalInput").value.trim();
+    if (goal) p.set("zn", goal);
+    if (tripMode !== "auto") p.set("mit", tripMode);
+    if (access) p.set("bf", "1");
+    if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
+    title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+  } else if (kind === "vehicle" || kind === "ride") {
+    const v = shownVehicle, key = riding?.key ?? v.key, k = vehicles?.state(key)?.k ?? v.k;
+    // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
+    const stop = v.stops[Math.min(v.stops.length - 1, Math.max(0, k + 1))];
+    p.set("map", `16.5/${r5(stop.pos[1])}/${r5(stop.pos[0])}/0/50`);
+    p.set("linie", v.line); p.set("nach", v.towards); p.set("bei", `${r5(stop.pos[0])},${r5(stop.pos[1])}`); p.set("fahrt", String(key));
+    const what = `${v.line} ${tr("Richtung {to}", { to: v.towards })}`;
+    if (kind === "ride") {
+      p.set("mitfahren", "");
+      if (riding?.ego) p.set("fahrersicht", "");
+      title = text = tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: v.line, to: v.towards, stop: stop.name });
+    } else title = text = what;
+    at = what;
+  } else {
+    // the view: as the address has it, with the route if one is shown
+    for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k)) p.set(k, now.get(k));
+    const here = $("bezirk").textContent.trim() || CITY.name;
+    text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
+  }
+  if (path === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  u.hash = hashString(p);
+  return { url: u.href, title, text };
+}
+// on a phone the system's own share sheet, with the title and text in the page's language; anywhere else (and where
+// the phone has none) the menu: the link, copy it, a QR code to go on on the phone
+function share(kind, btn) {
+  if (!$("shareMenu").hidden && shareFor?.btn === btn) { closeShare(); return; }
+  const s = shareLink(kind);
+  if (navigator.share && coarsePointer.matches) {
+    // (called in the tap itself, as Safari wants; closed by the person: nothing more)
+    navigator.share({ title: s.title, text: s.text, url: s.url }).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
+    return;
+  }
+  openShare(s, btn);
+}
+function openShare(s, btn) {
+  closeShare();
+  shareFor = { ...s, btn };
+  const menu = $("shareMenu");
+  $("shareTitle").textContent = s.text || s.title;
+  $("shareUrl").value = s.url; $("shareUrl").title = s.url;
+  setCopied(false);
+  $("shareMore").hidden = !navigator.share;
+  // the QR code only on a computer: from the desk to the phone (drawn here, see qr.mjs)
+  const code = !coarsePointer.matches && innerWidth > 640;
+  $("shareQr").hidden = true;
+  if (code) import(`./qr.mjs?v=${V}`).then(({ qr, qrPath }) => {
+    if (shareFor?.url !== s.url) return;
+    const m = qr(s.url); if (!m) return;
+    const svg = $("shareQrCode");
+    svg.setAttribute("viewBox", `-2 -2 ${m.length + 4} ${m.length + 4}`);
+    svg.querySelector("path").setAttribute("d", qrPath(m));
+    $("shareQr").hidden = false;
+    placeShare();
+  }).catch(() => {});
+  menu.hidden = false;
+  btn?.setAttribute("aria-expanded", "true");
+  placeShare();
+  $("shareCopy").focus({ preventScroll: true });
+}
+function closeShare() {
+  if ($("shareMenu").hidden) return;
+  $("shareMenu").hidden = true;
+  shareFor?.btn?.setAttribute("aria-expanded", "false");
+  shareFor = null;
+}
+// beside what it belongs to: right of a card or the route panel when there is room, else left of it; under the
+// buttons on the right. On a phone a sheet from below (app.css)
+function placeShare() {
+  const menu = $("shareMenu"), btn = shareFor?.btn;
+  menu.style.left = menu.style.top = "";
+  if (menu.hidden || !btn || innerWidth <= 640) return;
+  const owner = btn.closest(".card, .trip") || btn, o = owner.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight, gap = 10;
+  let left = o.right + gap, top = owner === btn ? b.top : o.top;
+  if (left + w > innerWidth - 12) left = o.left - gap - w;
+  if (left < 12) { left = Math.min(innerWidth - 12 - w, Math.max(12, b.right - w)); top = b.bottom + gap; }
+  menu.style.left = Math.round(left) + "px";
+  menu.style.top = Math.round(Math.max(12, Math.min(innerHeight - 12 - h, top))) + "px";
+}
+addEventListener("resize", placeShare);
+function setCopied(on) {
+  const b = $("shareCopy");
+  b.dataset.done = on ? "true" : "";
+  b.querySelector("span").textContent = tr(on ? "Link kopiert" : "Link kopieren");
+  clearTimeout(setCopied.t);
+  if (on) setCopied.t = setTimeout(() => setCopied(false), 2000);
+}
+$("shareCopy").addEventListener("click", async () => {
+  if (!shareFor) return;
+  const url = shareFor.url, field = $("shareUrl");
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch {}
+  // (no clipboard here, as on a page without https: the old way, else the link stays marked in its field)
+  if (!ok) { field.focus(); field.select(); try { ok = document.execCommand("copy"); } catch {} }
+  if (ok) setCopied(true); else field.select();
 });
+$("shareUrl").addEventListener("focus", (e) => e.target.select());
+$("shareMore").addEventListener("click", () => {
+  if (!shareFor) return;
+  navigator.share?.({ title: shareFor.title, text: shareFor.text, url: shareFor.url }).catch(() => {});
+  closeShare();
+});
+$("shareClose").addEventListener("click", closeShare);
+document.addEventListener("pointerdown", (e) => {
+  if ($("shareMenu").hidden || e.target.closest("#shareMenu") || (shareFor?.btn && shareFor.btn.contains(e.target))) return;
+  closeShare();
+}, true);
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("shareMenu").hidden) return;
+  e.stopImmediatePropagation(); const btn = shareFor?.btn; closeShare(); btn?.focus();
+}, true);
+$("share").addEventListener("click", () => share(shareKind(), $("share")));
+$("cardShare").addEventListener("click", () => share(riding ? "ride" : $("card").dataset.kind === "fahrzeug" ? "vehicle" : "place", $("cardShare")));
+$("tripShare").addEventListener("click", () => { if (waypoint) share("route", $("tripShare")); });
+
+/* ---------- a shared link opened: the place's card, the vehicle followed or ridden ---------- */
+// (the link's own keys leave the address once read: a reload shows the view, as after any card)
+{
+  const h = hashParams(), ort = lonLat(h.get("ort")), bei = lonLat(h.get("bei")), line = h.get("linie");
+  const trip = bei && line ? { line, to: h.get("nach") || "", bei, hint: Number(h.get("fahrt")), ride: h.has("mitfahren"), ego: h.has("fahrersicht") } : null;
+  const place = !trip && ort ? { pos: ort, name: h.get("name") || "" } : null;
+  if (trip || place) {
+    for (const k of ["ort", "name", "linie", "nach", "bei", "fahrt", "mitfahren", "fahrersicht"]) h.delete(k);
+    writeHash(h);
+    map.once("idle", () => (trip ? openSharedTrip(trip) : openSharedPlace(place)));
+  }
+}
+// the place by where it is and its name, once its part of the map has loaded; gone from the map since: a card for
+// the spot itself, with the route there
+function openSharedPlace({ pos, name }) {
+  const until = Date.now() + 12000, seq = goSeq;
+  const look = () => {
+    if (seq !== goSeq || !$("card").hidden) return;   // (something else opened meanwhile)
+    let best = null, bd = 40;
+    for (const f of FEATS) {
+      const [x, y] = f.geometry.coordinates, d = dist(x, y, pos[0], pos[1]);
+      if (d >= bd) continue;
+      const fn = f.properties.name || CATS[f.properties.c]?.label;
+      if (fn === name || d < 5) { best = f; bd = d; }
+    }
+    // the world outside Austria: the blips of the map's own tiles, at that point
+    if (!best && map.loaded()) { const f = blipAt(map.project(pos)); if (f && (!name || f.properties.name === name)) best = f; }
+    if (best) { openCard(best); return; }
+    if (Date.now() < until) { setTimeout(look, 400); return; }
+    showAddress({ pos, name: name || tr("Punkt auf der Karte") });
+  };
+  look();
+}
+// that trip if it is still on its way; else the next vehicle of the line in that direction at the stop, said in one
+// line; none within the hour: said so, the map stays at the stop
+function openSharedTrip(o) {
+  const until = Date.now() + 20000, seq = goSeq;
+  const waitForVehicles = () => {
+    if (seq !== goSeq) return;
+    if (!vehicles) { if (vehOn() && Date.now() < until) setTimeout(waitForVehicles, 300); return; }
+    let key = null, other = false, leaves = 0;
+    if (vehicles.isTrip?.(o.hint, o.line, o.to) && vehicles.where(o.hint)) key = o.hint;
+    else {
+      const hit = vehicles.nextAt(o.line, o.to, o.bei);
+      if (hit) { key = hit.key; other = true; leaves = hit.leaves || 0; }
+    }
+    if (new URLSearchParams(location.search).has("test")) window.__shared = { ...o, key, other };
+    if (key == null) { flash(tr("Gerade fährt keine {line} Richtung {to}.", { line: o.line, to: o.to })); return; }
+    vehicles.want(key);
+    const at = vehicles.where(key);
+    if (at) map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 16.4) });
+    const go = ++goSeq, stop = Date.now() + 15000 + Math.max(0, Math.min(900, leaves - 120)) * 1000;
+    const tryOpen = () => {
+      if (go !== goSeq) return;
+      if (vehicles.open(key)) {
+        if (o.ride && vehicles.ride) {
+          startRide(shownVehicle);
+          if (o.ego) setEgo(true);
+          if (other) flashUnderSign(tr("Die geteilte Fahrt ist vorbei. Du fährst in der nächsten mit."));
+        } else followVehicle(key);
+        return;
+      }
+      if (Date.now() < stop) setTimeout(tryOpen, 300);
+    };
+    tryOpen();
+  };
+  waitForVehicles();
+}
+// a note while riding: under the next stop's sign at the top, where the eyes are, not over the vehicle
+function flashUnderSign(text) {
+  flash(text);
+  const s = riding?.sign?.getBoundingClientRect(), n = $("notice");
+  if (s) { n.classList.add("under-sign"); n.style.top = Math.round(s.bottom + 8) + "px"; }
+}
 $("home").addEventListener("click", () => { setOrbit(false); if (player.pos) map.flyTo({ ...HOME, center: player.pos, duration: reduceMotion ? 0 : 1600 }); else $("locate").click(); });
 const needle = $("needle");
 map.on("rotate", () => { needle.style.transform = `rotate(${-map.getBearing()}deg)`; });
@@ -1698,6 +1954,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
+  if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
   $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
@@ -2790,6 +3047,7 @@ if (!("geolocation" in navigator)) locBtn.hidden = true;
 function inside(p) { if (!BOUNDS) return true; const [[w, s], [e, n]] = BOUNDS; return p[0] > w && p[0] < e && p[1] > s && p[1] < n; }
 function flash(text, href, linkText) {
   const n = $("notice"); n.replaceChildren(document.createTextNode(text));
+  n.classList.remove("under-sign"); n.style.top = "";
   if (href) { const a = document.createElement("a"); a.href = href; a.textContent = linkText || tr("Öffnen"); a.className = "notice-link"; n.append(" ", a); }
   n.hidden = false;
   clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : 5200);
@@ -3136,15 +3394,21 @@ const startMarker = new maplibregl.Marker({ element: startMarkerEl, draggable: t
 startMarker.on("dragend", () => { const ll = startMarker.getLngLat(); setStart([ll.lng, ll.lat], "Punkt auf der Karte"); });
 function setStartField(text) { $("startInput").value = text; }
 function setGoalField(text) { if (document.activeElement !== $("goalInput")) $("goalInput").value = text; }
+// a start chosen on the map or by name is in the link like the goal (start=, sn=); your own position never is
+function startToLink() {
+  linkParam("start", startPick ? `${(+startPick.pos[0]).toFixed(5)},${(+startPick.pos[1]).toFixed(5)}` : null);
+  linkParam("sn", startPick?.name || null);
+}
 function setStart(pos, name) {
   startPick = { pos, name };
+  startToLink();
   startMarker.setLngLat(pos).addTo(map);
   setStartField(name);
   $("tripAsk").hidden = true;
   if (waypoint) updateRoute(); else openPlanner("goal");
 }
 function useMyPosition() {
-  startPick = null; startMarker.remove();
+  startPick = null; startMarker.remove(); startToLink();
   if (player.pos) { setStartField("Mein Standort"); $("tripAsk").hidden = true; if (waypoint) updateRoute(); }
   else $("locate").click();
 }
@@ -3735,7 +3999,7 @@ $("ctxStart").addEventListener("click", () => {
   closeCtx();
   const at = ctxAt, found = ctxFound;
   setStart(at, found?.name || tr("Punkt auf der Karte"));
-  if (!found) ctxLookup?.then((a) => { if (a && startPick?.pos === at) { startPick.name = a.name; setStartField(a.name); } });
+  if (!found) ctxLookup?.then((a) => { if (a && startPick?.pos === at) { startPick.name = a.name; setStartField(a.name); startToLink(); } });
 });
 $("ctxGoal").addEventListener("click", () => {
   closeCtx();
@@ -4783,7 +5047,7 @@ if (WORLD) {
     if (COMPARE.on) p.set("vgl", "1"); else p.delete("vgl");
     for (const m of cmpTags) m.remove();
     cmpTags = [];
-    history.replaceState(history.state, "", "#" + decodeURIComponent(p.toString()));
+    writeHash(p);
     ensureLayers();
     // the poles beyond the tiles take the background colour: sea around an island, land when Antarctica is part of it
     map.setPaintProperty("bg", "background-color", picked.size && !picked.has("ATA") ? "#2E91B0" : C.land);

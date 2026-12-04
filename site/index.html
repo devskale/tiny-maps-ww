@@ -70,7 +70,7 @@
     <button id="plan" type="button" aria-label="Route planen" title="Route planen">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="5" r="2.4" fill="currentColor"/><path d="M7 14h4.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
-    <button id="share" type="button" aria-label="Link zu dieser Ansicht kopieren" title="Link zu dieser Ansicht kopieren">
+    <button id="share" type="button" aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <button id="locate" type="button" aria-label="Meinen Standort verwenden" title="Meinen Standort verwenden">
@@ -136,6 +136,7 @@
     <header class="card-head">
       <img id="cardIcon" alt="">
       <div class="card-title"><h2 id="cardName"></h2><p id="cardKind"></p></div>
+      <button id="cardShare" class="card-share" type="button" aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="cardClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
     <div class="card-lines" id="cardLines" hidden></div>
@@ -171,6 +172,7 @@
       </span>
       <button id="access" class="trip-access" type="button" aria-pressed="false" hidden aria-label="Barrierefrei" title="Barrierefrei: ohne Stufen, Aufzüge statt Treppen, Niederflur-Fahrzeuge"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="11" cy="3.2" r="1.7" fill="currentColor"/><path d="M10.5 6.5v5h4.2l2 4.5M10.5 9h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 9.4a4.6 4.6 0 1 0 6.3 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>Barrierefrei</span></button>
       <span class="trip-dist" id="tripDist"></span>
+      <button id="tripShare" class="trip-share" type="button" hidden aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="trip-ask" id="tripAsk" hidden>
       <span>Woher?</span>
@@ -195,6 +197,16 @@
     </button>
     <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button>
   </div>
+
+  <section class="share-menu" id="shareMenu" hidden role="dialog" aria-labelledby="shareTitle">
+    <header class="share-head"><h2 id="shareTitle" dir="auto"></h2>
+      <button id="shareClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    </header>
+    <input id="shareUrl" class="share-url" type="text" readonly dir="ltr" aria-labelledby="shareTitle">
+    <button id="shareCopy" class="share-copy" type="button"><svg class="i-link" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-done" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span aria-live="polite">Link kopieren</span></button>
+    <div class="share-qr" id="shareQr" hidden><svg id="shareQrCode" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0A121E" d=""/></svg><p>Mit dem Handy scannen</p></div>
+    <button id="shareMore" class="share-more" type="button" hidden>Andere Apps</button>
+  </section>
 
   <section class="nav-top" id="navTop" hidden aria-live="polite">
     <div class="nav-turn"><svg id="navGlyph" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="navIn"></span></div>
