@@ -748,6 +748,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (Math.abs(sec) < 1800) lateness.set(key, { ...lateness.get(key), sec, at: Date.now(), plan: false });
       map.triggerRepaint();
     },
+    // the driver's view of a vehicle: just ahead of its front, at the height of a driver's eyes (on a viaduct up on
+    // it), looking along the line 30 m ahead
+    ride(key) {
+      for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
+      const q = live.find((x) => x.key === key);
+      if (!q) return null;
+      const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
+      const front = q.along + (B.parts * B.len + (B.parts - 1) * gap) / 2;
+      const [x, y] = shapeAt(p, front + 0.8), [ax, ay] = shapeAt(p, front + 30);
+      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
+               bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
+    },
     state(key) {
       for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
       const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };

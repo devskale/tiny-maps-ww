@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204055518";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204055518";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204055518";
-const V = "20261204055518"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204060152";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204060152";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204060152";
+const V = "20261204060152"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8c2edff73cb2";
@@ -357,7 +357,7 @@ try {
     container: "map", style: style(),
     // the start: all Austria as an island, fitted to the screen, then a flight down into the city
     ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } } : HOME),
-    maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 19, maxPitch: 62,
+    maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 21, maxPitch: 62,
     hash: "map", attributionControl: false, fadeDuration: 200,
     // sharp enough on any phone, without drawing 3x3 pixels per point
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
@@ -1575,6 +1575,8 @@ async function openCard(f) {
   }
 }
 function closeCard() {
+  if (riding) stopRide();
+  $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
@@ -2198,6 +2200,9 @@ function showVehicle(v) {
   };
   draw(vehicles?.state(v.key) || { k: v.k, t0: v.t0, live: v.live });
   $("cardDeps").hidden = false;
+  $("cardRide").hidden = !vehicles?.ride;
+  $("cardRide").textContent = tr("Mitfahren");
+  $("cardRide").onclick = () => (riding ? stopRide() : startRide(v.key));
   card.hidden = false;
   placeCard();
   renderSave();
@@ -2225,6 +2230,45 @@ function showVehicle(v) {
       map.getLayer("vehicles-badges") ? "vehicles-badges" : undefined);
   }
 }
+
+/* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
+   map is touched, Escape is pressed or the card is closed ---------- */
+let riding = null;
+function startRide(key) {
+  if (riding || !vehicles?.ride) return;
+  riding = { key, sky: map.getSky?.(), lost: 0, raf: 0 };
+  map.setMaxZoom(24); map.setMaxPitch(85);
+  map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
+  document.body.classList.add("riding");
+  $("cardRide").textContent = tr("Aussteigen");
+  const step = () => {
+    if (!riding) return;
+    const at = vehicles.ride(riding.key);
+    if (at) {
+      riding.lost = 0;
+      // in a tunnel there is nothing to see from the cab (the houses above it): from above and behind instead
+      if (at.under) map.jumpTo({ center: [at.lng, at.lat], zoom: 18.4, pitch: 58, bearing: at.bearing });
+      else try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, at.bearing, 84)); } catch {}
+    } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
+    riding.raf = requestAnimationFrame(step);
+  };
+  riding.raf = requestAnimationFrame(step);
+}
+function stopRide() {
+  if (!riding) return;
+  cancelAnimationFrame(riding.raf);
+  const sky = riding.sky;
+  riding = null;
+  document.body.classList.remove("riding");
+  $("cardRide").textContent = tr("Mitfahren");
+  // back above the vehicle, as before
+  map.jumpTo({ pitch: Math.min(map.getPitch(), 60), zoom: Math.min(map.getZoom(), 19) });
+  map.setMaxPitch(62); map.setMaxZoom(21);
+  if (sky !== undefined) try { map.setSky(sky); } catch {}
+}
+// a touch, a drag, a turn or the wheel takes the camera back (the camera's own moves have no original event)
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (riding && e.originalEvent) stopRide(); });
+addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
