@@ -150,6 +150,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     turnOf.delete(arrKey);
     return null;
   };
+  const rawLift = (p, d) => {
+    if (!p.lift) return 0;
+    const f = Math.max(0, Math.min(p.lift.length - 1, d / 10)), i = Math.floor(f), j = Math.min(i + 1, p.lift.length - 1);
+    return p.lift[i] + (p.lift[j] - p.lift[i]) * (f - i);
+  };
   const liftAt = (p, d) => {
     if (!p.lift || !lifted()) return 0;   // (up on the viaducts only in the detailed view, see the settings)
     const f = Math.max(0, Math.min(p.lift.length - 1, d / 10)), i = Math.floor(f), j = Math.min(i + 1, p.lift.length - 1);
@@ -633,9 +638,53 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!seen.length) return true;
     return seen.length === 6 && EDGES.some(([i, side]) => seen.every((n) => n[i] * side > 1.6));
   };
+  // the ramps up to the viaducts: where a U-Bahn line climbs from the ground to a viaduct (or comes down), under each
+  // track a sloping embankment with its bed on top and two rails on it. Its points every 2 m with their height and
+  // direction, worked out once; the same stretch of another course in the same direction is left out
+  let rampStrips = null;
+  function buildRampStrips() {
+    rampStrips = [];
+    const seen = new Set();
+    for (const p of P) {
+      if (!p.lift || p.kind !== "metro") continue;
+      const total = p.cum[p.cum.length - 1];
+      let strip = [];
+      const flush = () => { if (strip.length > 1) rampStrips.push(strip); strip = []; };
+      for (let a = 0; a <= total; a += 2) {
+        const h = rawLift(p, a);
+        const [x, y, dx, dy] = shapeAt(p, a);
+        if (h < 0.05 || underAt(p, a) || viaductAt(x, y)) { if (strip.length && h >= 0.05 && viaductAt(x, y)) strip.push({ x, y, h, dx, dy }); flush(); continue; }
+        const ex = dx * kx, ny = dy * ky, l = Math.hypot(ex, ny) || 1;
+        const key = Math.round(x * kx / 3) + ":" + Math.round(y * ky / 3) + ":" + Math.round(Math.atan2(ny, ex) / (Math.PI / 4));
+        if (seen.has(key)) { flush(); continue; }
+        seen.add(key);
+        // (from the ground: the first point of a strip starts at the ground, so it meets the street)
+        if (!strip.length && a > 0) { const [px, py] = shapeAt(p, a - 2); strip.push({ x: px, y: py, h: Math.max(0, rawLift(p, a - 2)), dx: ex / l, dy: ny / l }); }
+        strip.push({ x, y, h, dx: ex / l, dy: ny / l });
+      }
+      flush();
+    }
+  }
+  function buildRamps() {
+    if (!lifted() || !vgrid.size) return;
+    if (!rampStrips) buildRampStrips();
+    const mp = (lon, lat, z) => { const c = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], z); return [c.x - origin[0], c.y - origin[1], c.z]; };
+    const at = (q, side, z) => mp(q.x + (-q.dy * side) / kx, q.y + (q.dx * side) / ky, z);
+    const BED = [0.55, 0.54, 0.51], WALL = [0.8, 0.75, 0.64], RAIL = [0.22, 0.24, 0.27], none = [0, 0, 0];
+    for (const st of rampStrips) for (let i = 0; i + 1 < st.length; i++) {
+      const a = st[i], b = st[i + 1], len = Math.hypot((b.x - a.x) * kx, (b.y - a.y) * ky);
+      if (len < 0.1 || len > 6) continue;
+      // the bed on top (4.2 m: one track's half of the embankment), its two side walls down to the ground
+      face(solid, [at(a, 2.1, a.h), at(b, 2.1, b.h), at(b, -2.1, b.h), at(a, -2.1, a.h)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 4.2, BED, none, 1.0);
+      for (const side of [2.1, -2.1]) face(solid, [at(a, side, 0), at(b, side, 0), at(b, side, b.h), at(a, side, a.h)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 1, WALL, none, side > 0 ? 0.92 : 0.78);
+      // the two rails
+      for (const r of [0.72, -0.72]) face(solid, [at(a, r + 0.06, a.h + 0.14), at(b, r + 0.06, b.h + 0.14), at(b, r - 0.06, b.h + 0.14), at(a, r - 0.06, a.h + 0.14)], [[0, 0], [1, 0], [1, 1], [0, 1]], 9, 0, len, 0.12, RAIL, none, 1.0);
+    }
+  }
   function buildModels(matrix) {
     solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
     signFrame++;
+    buildRamps();
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
@@ -656,13 +705,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const ux = dx / chord, uy = dy / chord;
         // the body its full length, centred between the axles and turned with them
         const l = B.len, bx = (fx + ax) / 2 - (ux * l / 2) / kx, by = (fy + ay) / 2 - (uy * l / 2) / ky;
-        const lift = under ? 0 : liftAt(p, mid);   // on a viaduct: up on its deck
+        // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
+        // at its front (level parts at their own heights would show steps)
+        const liftB = under ? 0 : liftAt(p, mid - B.len / 2), liftF = under ? 0 : liftAt(p, mid + B.len / 2), lift = (liftB + liftF) / 2;
         // the part's back on the map once, its other points by the metre from there, east, north and up (over a
         // part's length the map is flat to well under a millimetre; every corner on its own was some 350 a train)
         const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
         const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
         // a point of this part: a metres from its back along it, s metres to its left, z up
-        const pt = (a, s, z) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + lift) * sz];
+        const pt = (a, s, z) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + (liftF - liftB) * (a / l)) * sz];
         // (and on a cab, which slot of the destination displays it shows: 512 x (slot + 1))
         const cabPart = !under && (k === 0 || (k === B.parts - 1 && (p.kind === "metro" || p.kind === "rail")));
         const flags = (k === 0 ? 2 : 0) + (k === B.parts - 1 ? 4 : 0) + ((p.kind === "tram" || p.kind === "rail") && k % 2 === 1 ? 8 : 0) + 16 * KIND_I[p.kind] + 64 * k
@@ -1045,6 +1096,7 @@ void main() {
   float f = v_face.x, u = v_uv.x, h = v_uv.y, flags = mod(v_face.y, 512.0), len = v_face.z, wid = v_face.w;
   float sgn = floor(v_face.y / 512.0) - 1.0;   // the destination display's slot (-1: none)
   vec3 body = v_body;
+  if (f > 8.5 && f < 9.5 && u_ghost < 0.5) { o = vec4(v_body * v_shade, 1.0); return; }   // a plain face (the ramps)
   if (u_ghost > 0.5) {
     // in a tunnel: the part's outline in its line's colour over a faint fill, as if seen through the ground
     float L = v_stripe.x, W = v_stripe.y;

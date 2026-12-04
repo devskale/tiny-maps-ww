@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204080139";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204080139";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204080139";
-const V = "20261204080139"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204080700";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204080700";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204080700";
+const V = "20261204080700"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "7b1b458a1396";
@@ -582,11 +582,10 @@ async function viaUpdate() {
   const show = () => {
     if (seq !== viaSeq) return;
     const ready = want.filter((k) => Array.isArray(viaCells.get(k)));
-    viaRamps ??= vehicles?.ramps?.() || null;   // (the ramps once the trains' lines are there)
-    const key = ready.join(",") + (viaRamps ? "|ramps" : "");
+    const key = ready.join(",");
     if (key === viaShown) return;
     viaShown = key;
-    map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)).concat(viaRamps || []) });
+    map.getSource("viadukt").setData({ type: "FeatureCollection", features: ready.flatMap((k) => viaCells.get(k)) });
   };
   const decode = (pack) => (pack.p || []).map(([base, top, ring, kind]) => { const f = bkmDecode({ p: [[top, base, ring]] })[0]; f.properties.k = kind || 0; return f; });
   Promise.all(want.map((k) => loadCell(viaCells, k, `/data/wien/viaducts/${k}.json?v=${DV}`, decode))).then(show);
