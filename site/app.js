@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204042436";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204042436";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204042436";
-const V = "20261204042436"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204043059";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204043059";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204043059";
+const V = "20261204043059"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -1988,8 +1988,8 @@ async function vehicleLive(v, next) {
   if (!best) return;
   const late = best.real ? Math.round((Date.parse(best.real) - Date.parse(best.planned)) / 60000) : null;
   // a vehicle drawn by the timetable is moved to where it really is
+  // (where it is drawn comes from the readings, measured against the map's own timetable; this is only the line under the title)
   const lateSec = best.real ? Math.round((Date.parse(best.real) - Date.parse(best.planned)) / 1000) : null;
-  if (lateSec != null && !v.live && v.key != null) vehicles?.lateBy(v.key, lateSec);
   const bits = [];
   if (late !== null) bits.push(late >= 2 ? tr("{n} min später", { n: late }) : late <= -2 ? tr("{n} min früher", { n: -late }) : tr("pünktlich"));
   if (best.cooling) bits.push(tr("klimatisiert"));
