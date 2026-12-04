@@ -432,6 +432,42 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let on = true, gl = null, progTag = null, progBox = null, buf = null, idx = null, nextFrame = 0;
   // the vehicles on the street are drawn after the buildings, tested against their depth, so a house hides a tram
   // behind it; the outlines in tunnels come on top of the city, as if seen through it, and the badges on top of all
+  // The timetable, the readings and the queues at the stops are worked through four times a second (vehicles(), the
+  // costly part: every line in view and every trip on it). For the frames in between each vehicle moves evenly along
+  // its line from where it is drawn to where the round has it, so it is drawn up to a quarter second behind the clock
+  // (the real times are known to half a minute): never back, never past a stop. A view that leaves the box of the
+  // last round (a jump, a fast swipe) gets its round at once
+  const ROUND = 250, lastDrawn = new Map();   // (per vehicle where it was drawn last)
+  let round = [], roundAt = -1e9, roundBox = [0, 0, 0, 0];
+  function glide(t) {
+    const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
+    const left = w < roundBox[0] || s < roundBox[1] || e > roundBox[2] || n > roundBox[3];
+    if (left || t - roundAt >= ROUND) {
+      const was = new Map(round.map((q) => [q.key, q.along]));
+      const pad = 0.004;
+      roundBox = [w - pad, s - pad, e + pad, n + pad];
+      round = vehicles(roundBox);
+      for (const q of round) {
+        // (new in view, or set to another place: there at once, as before)
+        const from = was.get(q.key);
+        q.to = q.along; q.from = from != null && Math.abs(q.to - from) < 60 ? from : q.to;
+      }
+      // (the rounds keep an even beat, whenever the frame comes that works one through)
+      roundAt = left || t - roundAt >= 2 * ROUND ? t : roundAt + ROUND;
+    }
+    const f = Math.min(1, (t - roundAt) / ROUND);
+    for (const q of round) {
+      if (q.from !== q.to) q.along = q.from + (q.to - q.from) * f;
+      // never backwards: a vehicle is never drawn behind where it was drawn last on the same course (it stands a
+      // moment instead); only a place more than 60 m back (another place altogether) is taken as it is
+      const was = lastDrawn.get(q.key);
+      if (was && was.pi === q.pi && q.along < was.along && was.along - q.along < 60) q.along = was.along;
+      if (q.from !== q.to || q.along !== q.to) { const at = shapeAt(P[q.pi], q.along); q.x = at[0]; q.y = at[1]; }
+      lastDrawn.set(q.key, { pi: q.pi, along: q.along, t });
+    }
+    if (lastDrawn.size > 2000) for (const [k, v] of lastDrawn) if (t - v.t > 60000) lastDrawn.delete(k);
+    return round;
+  }
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
     onAdd(_, g) {
@@ -444,8 +480,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const z = map.getZoom();
       built = false;
       if (!on || z < 13 || paused?.()) { live = []; return; }
-      const b = map.getBounds(), pad = 0.004;
-      live = vehicles([b.getWest() - pad, b.getSouth() - pad, b.getEast() + pad, b.getNorth() + pad]);
+      live = glide(performance.now());
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "solid");
     },
   };
@@ -559,10 +594,29 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     s.seen = signFrame;
     return s.slot;
   }
-  function buildModels() {
+  // wholly out of the picture: its middle and both ends, on the ground and at roof height, all behind the camera
+  // or all beyond the same edge of the screen by more than a third of it. Tilted, the view's box reaches far beyond
+  // the screen, and most of the vehicles in it are never seen (37 in the box over the Ring at zoom 17, 3 to 5 on
+  // screen): those get no model. (m: the frame's matrix, see matrixOf)
+  const EDGES = [[0, 1], [0, -1], [1, 1], [1, -1]];
+  const outOfSight = (q, m) => {
+    const p = P[q.pi], B = BODY[p.kind] || BODY.bus, half = B.parts * B.len / 2 + 2, seen = [];
+    for (const d of [0, half, -half]) {
+      const at = d ? shapeAt(p, q.along + d) : [q.x, q.y], c = maplibregl.MercatorCoordinate.fromLngLat([at[0], at[1]], 0);
+      const x = c.x - origin[0], y = c.y - origin[1], top = (B.h + 1 + (q.under ? 0 : liftAt(p, q.along + d))) * c.meterInMercatorCoordinateUnits();
+      for (const z of [0, top]) {
+        const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+        if (w > 0) seen.push([(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w]);
+      }
+    }
+    if (!seen.length) return true;
+    return seen.length === 6 && EDGES.some(([i, side]) => seen.every((n) => n[i] * side > 1.6));
+  };
+  function buildModels(matrix) {
     solid.n = solid.m = ghost.n = ghost.m = xray.n = xray.m = 0;
     signFrame++;
     for (const q of live) {
+      if (outOfSight(q, matrix)) continue;
       const p = P[q.pi], B = BODY[p.kind] || BODY.bus, gap = p.kind === "metro" ? 0.9 : 0.35;
       // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
       const half = (B.parts * B.len + (B.parts - 1) * gap) / 2;
@@ -638,7 +692,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
   }
   function drawModels(matrix, which) {
-    if (!built) { buildModels(); built = true; }
+    if (!built) { buildModels(matrix); built = true; }
     gl.useProgram(progBox.p);
     gl.uniformMatrix4fv(progBox.u.u_matrix, false, matrix);
     if (signCanvas) {
