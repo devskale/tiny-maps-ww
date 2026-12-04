@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204081449";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204081449";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204081449";
-const V = "20261204081449"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204081753";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204081753";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204081753";
+const V = "20261204081753"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "7b1b458a1396";
@@ -512,6 +512,7 @@ function nearCells(pad = 0) {
   return out.length > 64 ? out.sort((a, b) => d(a) - d(b)).slice(0, 64) : out;
 }
 let bkmActive = false;
+const bkmIn = new Map();   // the cells now in the map's source, with their parts' ids
 function bkmUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = bkmOn && z >= 14.5 && inWien([c.lng, c.lat]);
   bkmActive = on;
@@ -532,16 +533,25 @@ function bkmUpdate() {
   const want = nearCells(1);
   if (want.length > 64) return;
   const seq = ++bkmSeq;
+  // only what changed goes to the map: the cells come and go as a whole (by their parts' ids), instead of all the
+  // parts in view sent again at every move (tens of thousands, a stutter each time)
   const show = () => {
     if (seq !== bkmSeq) return;
     const ready = want.filter((k) => Array.isArray(bkmCells.get(k)));
     const key = ready.join(",");
     if (key === bkmShown) return;
+    const src = map.getSource("bkm");
+    if (bkmShown === "" && bkmIn.size) { src.setData({ type: "FeatureCollection", features: [] }); bkmIn.clear(); }   // (all again: the churches changed)
     bkmShown = key;
-    map.getSource("bkm").setData({ type: "FeatureCollection", features: ready.flatMap((k) => bkmCells.get(k)).filter((f) => !inChurch(f)) });
-    if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && Array.isArray(bkmCells.get(k))) bkmCells.delete(k);
+    const add = [], remove = [];
+    for (const [k, ids] of bkmIn) if (!ready.includes(k)) { remove.push(...ids); bkmIn.delete(k); }
+    for (const k of ready) if (!bkmIn.has(k)) { const fs = bkmCells.get(k).filter((f) => !inChurch(f)); add.push(...fs); bkmIn.set(k, fs.map((f) => f.id)); }
+    if (add.length || remove.length) src.updateData({ add, remove });
+    if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && !bkmIn.has(k) && Array.isArray(bkmCells.get(k))) bkmCells.delete(k);
   };
-  Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, bkmDecode))).then(show);
+  // (each part an id from its cell and its place in it)
+  const withIds = (k) => (pack) => { const [x, y] = k.split("_").map(Number), base = ((x - 1500) * 1000 + (y - 4700)) * 100000; return bkmDecode(pack).map((f, i) => ((f.id = base + i), f)); };
+  Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, withIds(k)))).then(show);
   show();
 }
 map.on("moveend", bkmUpdate);
