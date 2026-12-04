@@ -31,6 +31,6 @@
     { "pattern": "world.nenaj.at", "custom_domain": true }
   ],
   // the pace of the live readings, in seconds (see paced() in worker.js); LIVE_EVERY 0 stops them for every open page
-  "vars": { "LIVE_EVERY": "180", "LIVE_FRESH": "30" },
+  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25" },
   "workers_dev": false
 }
