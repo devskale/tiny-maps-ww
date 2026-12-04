@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204044110";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204044110";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204044110";
-const V = "20261204044110"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204044411";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204044411";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204044411";
+const V = "20261204044411"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -2812,11 +2812,83 @@ function openFind() {
 function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
-// "/" opens it on a keyboard, as on many sites
+/* ---------- the keyboard: W A S D or the arrows move the map (held, it keeps going), Q and E turn it, R and F tilt it;
+   the buttons have a key each ("/" searches, as on many sites), set anew in the settings ---------- */
+const KEY_ACTIONS = [
+  ["search", "/", "Suchen", () => openFind()],
+  ["plan", "p", "Route planen", () => $("plan").click()],
+  ["locate", "l", "Meinen Standort verwenden", () => $("locate").click()],
+  ["north", "n", "Nach Norden drehen", () => $("north").click()],
+  ["mode", "h", "3D-Häuser", () => $("mode").click()],
+  ["orbit", "o", "Kreisen", () => $("orbit").click()],
+  ["zin", "+", "Näher", () => map.zoomIn()],
+  ["zout", "-", "Weiter weg", () => map.zoomOut()],
+  ["settings", ",", "Einstellungen", () => $("settingsBtn").click()],
+];
+const KMOVE = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+const KTURN = { q: -1, e: 1 }, KTILT = { r: 1, f: -1 };
+const fixedKey = (k) => k in KMOVE || k in KTURN || k in KTILT || k === "escape";
+function keyBinds() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("tv-keys") || "{}"); } catch {}
+  return Object.fromEntries(KEY_ACTIONS.map(([id, def]) => [id, typeof saved[id] === "string" && !fixedKey(saved[id]) ? saved[id] : def]));
+}
+const keyName = (k) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k);
+const held = new Set();
+let keyRaf = 0, keyAt = 0, keyCapture = null;
+function keyLoop(t) {
+  const dt = Math.min(0.05, (t - keyAt) / 1000); keyAt = t;
+  let dx = 0, dy = 0, turn = 0, tilt = 0;
+  for (const k of held) { if (KMOVE[k]) { dx += KMOVE[k][0]; dy += KMOVE[k][1]; } turn += KTURN[k] || 0; tilt += KTILT[k] || 0; }
+  if (dx || dy) map.panBy([dx * 700 * dt, dy * 700 * dt], { duration: 0 });
+  if (turn) map.setBearing(map.getBearing() + turn * 70 * dt);
+  if (tilt) map.setPitch(Math.max(0, Math.min(map.getMaxPitch(), map.getPitch() + tilt * 45 * dt)));
+  keyRaf = held.size ? requestAnimationFrame(keyLoop) : 0;
+}
+map.keyboard.disable();   // the map's own keys would move it twice
 addEventListener("keydown", (e) => {
-  if (e.key !== "/" || e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey) return;
-  e.preventDefault(); openFind();
+  if (keyCapture || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  const k = e.key.toLowerCase(), key = k === "=" ? "+" : k === "_" ? "-" : k;
+  if (k in KMOVE || k in KTURN || k in KTILT) {
+    e.preventDefault(); held.add(k);
+    if (!keyRaf) { keyAt = performance.now(); keyRaf = requestAnimationFrame(keyLoop); }
+    return;
+  }
+  const binds = keyBinds(), act = KEY_ACTIONS.find(([id]) => binds[id] === key);
+  if (act) { e.preventDefault(); act[3](); }
 });
+addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+addEventListener("blur", () => held.clear());
+// the keys in the settings: a click on one, then the new key (Escape keeps the old one); the moving keys stay
+function renderKeys() {
+  const list = $("keyList"), binds = keyBinds();
+  if (!list) return;
+  list.replaceChildren(...KEY_ACTIONS.map(([id, , label]) => {
+    const row = document.createElement("div"); row.className = "key-row";
+    const b = document.createElement("button"); b.type = "button"; b.className = "key-cap"; b.textContent = keyName(binds[id]);
+    b.addEventListener("click", () => {
+      keyCapture = id; b.textContent = tr("Taste drücken"); b.classList.add("is-waiting");
+      const take = (e) => {
+        if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+        e.preventDefault(); e.stopPropagation();
+        removeEventListener("keydown", take, true);
+        const k = e.key.toLowerCase();
+        if (k !== "escape" && !fixedKey(k)) {
+          const saved = keyBinds();
+          for (const other of Object.keys(saved)) if (saved[other] === k) saved[other] = KEY_ACTIONS.find(([i]) => i === other)[1] === k ? "" : KEY_ACTIONS.find(([i]) => i === other)[1];
+          saved[id] = k;
+          try { localStorage.setItem("tv-keys", JSON.stringify(saved)); } catch {}
+        }
+        keyCapture = null; renderKeys();
+      };
+      addEventListener("keydown", take, true);
+    });
+    row.append(Object.assign(document.createElement("span"), { textContent: tr(label) }), b);
+    return row;
+  }));
+}
+$("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("tv-keys"); } catch {} renderKeys(); });
+renderKeys();
 function found(it) {
   closeFind();
   // the world is its own address (world.nenaj.at), not a city to fly into

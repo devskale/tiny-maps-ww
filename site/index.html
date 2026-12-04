@@ -32,7 +32,7 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261204040709">
+<link rel="stylesheet" href="/app.css?v=20261204044411">
 </head>
 <body>
 <div id="app">
@@ -116,6 +116,12 @@
     <label class="set-row"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
     <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
     <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
+    <div class="set-keys" id="setKeys">
+      <h3 class="set-sub">Tastatur</h3>
+      <p class="set-note">Karte verschieben mit W A S D oder den Pfeiltasten, drehen mit Q und E, kippen mit R und F.</p>
+      <div class="key-list" id="keyList"></div>
+      <button class="key-reset" id="keyReset" type="button">Standard</button>
+    </div>
   </section>
 
   <div class="radar" aria-hidden="true">
@@ -227,6 +233,6 @@
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
 </div>
-<script type="module" src="/boot.js?v=20261204040709"></script>
+<script type="module" src="/boot.js?v=20261204044411"></script>
 </body>
 </html>

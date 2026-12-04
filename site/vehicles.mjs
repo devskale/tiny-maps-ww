@@ -186,8 +186,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (known) {
             // a new lateness moves nothing with a jump: it glides there (never backwards; over 400 m off it is set)
             const dt = (tnow - (known.t ?? tnow)) / 1000, pace = known.last != null && dt > 0 ? Math.max(0, (along - known.last) / dt) : 8;
+            // behind where it should be: a little faster than its pace; ahead of it (it turned out later than
+            // thought): on at a third of its pace instead of standing in the street, until its place catches up
             known.cur = known.cur == null || dt > 2 || Math.abs(along - known.cur) > 400 ? along
-              : known.cur + Math.max(0, Math.min(Math.min(17, pace + 4) * dt, along - known.cur));
+              : along >= known.cur ? known.cur + Math.min(Math.min(17, pace + 4) * dt, along - known.cur)
+              : known.cur + pace * 0.33 * dt;
             known.t = tnow; known.last = along; along = known.cur;
           }
           add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl });
