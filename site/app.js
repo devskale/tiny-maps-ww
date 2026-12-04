@@ -1,9 +1,9 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204040709";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204040709";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204040709";
-const V = "20261204040709"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261204041022";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204041022";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204041022";
+const V = "20261204041022"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "6fc8b86a4809";
@@ -1027,12 +1027,34 @@ async function setWaypoint(pos, name) {
   await graphReady().catch(() => {});
   updateRoute();
 }
+// a route as drawn: where many short straight pieces turn (a roundabout, a tight bend, which the map data draws as a
+// polygon) the corners are cut round, twice; long straights and single sharp turns keep their corners. Only the
+// drawing: directions and navigation use the route as it is
+function rounded(line) {
+  const kx = 111320 * Math.cos(48 * Math.PI / 180), ky = 110540;
+  let pts = line;
+  for (let it = 0; it < 2; it++) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+      const ux = (b[0] - a[0]) * kx, uy = (b[1] - a[1]) * ky, vx = (c[0] - b[0]) * kx, vy = (c[1] - b[1]) * ky;
+      const la = Math.hypot(ux, uy), lb = Math.hypot(vx, vy);
+      const turn = la && lb ? Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (la * lb)))) * 180 / Math.PI : 0;
+      if (la > 0.5 && lb > 0.5 && la < 35 && lb < 35 && turn > 6 && turn < 120)
+        out.push([a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75], [b[0] + (c[0] - b[0]) * 0.25, b[1] + (c[1] - b[1]) * 0.25]);
+      else out.push(b);
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
 function setRoute(r) {
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
-    { type: "Feature", geometry: { type: "LineString", coordinates: r.line }, properties: { mode } },
-    ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } })),
+    { type: "Feature", geometry: { type: "LineString", coordinates: rounded(r.line) }, properties: { mode } },
+    ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: rounded(w) }, properties: { mode: "fuss" } })),
   ] } : empty;
   map.getSource("route")?.setData(fc);
   radar?.getSource("route")?.setData(fc);
@@ -1957,16 +1979,20 @@ async function vehicleLive(v, next) {
   }
   if (!best) return;
   const late = best.real ? Math.round((Date.parse(best.real) - Date.parse(best.planned)) / 60000) : null;
+  // a vehicle drawn by the timetable is moved to where it really is
+  const lateSec = best.real ? Math.round((Date.parse(best.real) - Date.parse(best.planned)) / 1000) : null;
+  if (lateSec != null && !v.live && v.key != null) vehicles?.lateBy(v.key, lateSec);
   const bits = [];
   if (late !== null) bits.push(late >= 2 ? tr("{n} min später", { n: late }) : late <= -2 ? tr("{n} min früher", { n: -late }) : tr("pünktlich"));
   if (best.cooling) bits.push(tr("klimatisiert"));
   if (best.lowFloor) bits.push(tr("Niederflur"));
   if (best.ramp) bits.push(tr("Rampe"));
   if (best.jam) bits.push(tr("im Stau"));
-  if (!bits.length) return;
+  if (!bits.length) return lateSec;
   const st = $("cardStatus");
   st.hidden = false; st.dataset.open = String(late === null || late < 2);
   st.replaceChildren(...bits.map((b, i) => Object.assign(document.createElement("span"), { className: "chip" + (i === 0 && late !== null ? (late >= 2 ? " is-late" : " is-ok") : ""), textContent: b })));
+  return lateSec;
 }
 // a tapped vehicle: its line and direction, the stops still ahead with their times by the timetable, its course on the map
 function showVehicle(v) {
@@ -1989,21 +2015,24 @@ function showVehicle(v) {
   // stop still ahead, the time on the right; at the end of the line it says so. It runs on with the vehicle: every
   // few seconds the stop it passed, its times (a live vehicle's from its real place) and whether it is live
   const offs = v.stops.map((x) => x.sec - v.t0);
-  let shown = "", asked = -1;
+  let shown = "", asked = -1, liveLate = 0;
   const draw = (st) => {
     $("cardKind").hidden = false;
     $("cardKind").textContent = [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
     // a stop twice in a row (the last one's two platforms at a loop) is shown once
-    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
+    // the times as the vehicle really runs; when it runs late, the timetable's time beside them, struck through
+    const lateSec = st.late || (st.live && liveLate) || 0;
+    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 60 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
     const ahead = stops.filter((x) => !x.past), behind = stops.filter((x) => x.past).slice(-2);
-    const sig = [st.live, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
+    const sig = [st.live, lateSec, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
     if (sig !== shown) {
       shown = sig;
       const row = (x, cls) => {
         const r = document.createElement("div"); r.className = "stop " + cls;
         r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
           Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
-          Object.assign(document.createElement("span"), { className: "stop-time", textContent: hhmm(x.sec) }));
+          Object.assign(document.createElement("span"), { className: "stop-time" + (x.plan != null ? (x.sec > x.plan ? " is-late" : " is-early") : ""), textContent: hhmm(x.sec) }));
+        if (x.plan != null && hhmm(x.plan) !== hhmm(x.sec)) r.lastChild.prepend(Object.assign(document.createElement("s"), { className: "stop-plan", textContent: hhmm(x.plan) }));
         return r;
       };
       const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
@@ -2013,7 +2042,7 @@ function showVehicle(v) {
       $("cardDeps").replaceChildren(...notes, list);
     }
     // the Wiener Linien's word on it (late, air-conditioned, low-floor), asked again at each next stop
-    if (ahead[0] && st.k !== asked) { asked = st.k; vehicleLive({ ...v, live: st.live }, ahead[0]); }
+    if (ahead[0] && st.k !== asked) { asked = st.k; vehicleLive({ ...v, live: st.live }, st.late ? { ...ahead[0], sec: ahead[0].sec - st.late } : ahead[0]).then((sec) => { if (sec != null) { liveLate = sec; shown = ""; } }); }
   };
   draw({ k: v.k, t0: v.t0, live: v.live });
   $("cardDeps").hidden = false;

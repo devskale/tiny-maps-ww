@@ -104,6 +104,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const replaced = new Map();
   // a vehicle that got a new key (see the fade below): an open card follows it under the new one
   const renamed = new Map();
+  // how late timetable trips run, in seconds, as the Wiener Linien said for a tapped one (kept half an hour)
+  const lateness = new Map();
   // where the timetable has a trip after some seconds on its way. The times are departures: a vehicle reaches each
   // stop a little before and stands there (a bus or tram 15 s, the U-Bahn 25, a train 40, at most a third of the
   // stretch before it), and drives the stretch in the time left; at the last stop it just arrives
@@ -148,13 +150,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
         const bit = 1 << d;
         let lo = 0, hi = p.starts.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span) lo = mid + 1; else hi = mid; }
+        // (a trip may run up to half an hour late, see lateness)
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span - 1800) lo = mid + 1; else hi = mid; }
         for (let j = lo; j < p.starts.length && p.starts[j] <= t; j++) {
           if (!(p.t[j][1] & bit)) continue;
-          const el = t - p.starts[j];
+          const key = tripKey(pi, j, d);
+          // as late as the Wiener Linien say it runs, once that is known (a tapped vehicle): where it really is
+          const late = lateness.get(key)?.sec || 0;
+          const el = t - p.starts[j] - late;
+          if (el < 0 || el > p.span) continue;
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           const along = alongAt(p, el);
-          const key = tripKey(pi, j, d);
           if (active.has(replaced.get(key)?.group)) continue;
           if (covered && along >= seg.a0 - 5 && along <= seg.a1 + 5) {
             // the stop ahead lists this trip by its timetable time (no real time for it): it is there, by the timetable
@@ -162,7 +168,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             const listed = seg.plan?.[Math.min(k + 1, p.o.length - 1) - seg.i0]?.some((e) => Math.abs(e - due) < 150);
             if (!listed) { replaced.set(key, { until: Date.now() + (p.span - el + 60) * 1000, group: seg.group }); continue; }
           }
-          add({ j, k, along, day: d, key, live: false, t0: p.starts[j] - (t - sec) });
+          add({ j, k, along, day: d, key, live: false, t0: p.starts[j] - (t - sec) + late, late });
         }
       }
       // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
@@ -674,9 +680,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)
     follow(key) { followed = key; },
+    // a timetable trip runs this many seconds late (from the Wiener Linien, for a tapped vehicle): drawn where it is
+    lateBy(key, sec) {
+      for (const [k, v] of lateness) if (v.at < Date.now() - 1800000) lateness.delete(k);
+      if (Math.abs(sec) >= 30 && Math.abs(sec) < 1800) lateness.set(key, { sec, at: Date.now() }); else lateness.delete(key);
+      map.triggerRepaint();
+    },
     state(key) {
       for (let n = 0; n < 8 && renamed.has(key); n++) key = renamed.get(key);
-      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live };
+      const q = live.find((x) => x.key === key); return q && { k: q.k, t0: q.t0, live: q.live, late: q.late || 0 };
     },
   };
 }
