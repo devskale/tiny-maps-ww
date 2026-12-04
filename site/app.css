@@ -66,7 +66,8 @@ html[data-city="welt"] .poster { background: #110B2B; }
 @media (max-width: 640px) {
   /* above the home bar, and the spinner clear of the screen's round corner */
   .intro-logo { left: 18px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .intro-tip { left: 18px; right: 18px; bottom: calc(50px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
+  /* room on the right for the spinner, so a long last line breaks before it */
+  .intro-tip { left: 18px; right: 66px; bottom: calc(50px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
   .intro-spin { right: 30px; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 6px); width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .intro-spin span { animation-duration: 3s; } }
