@@ -328,7 +328,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .ctx-copy { width: 18px; height: 18px; color: var(--dim); }
 .ctx-addr:hover .ctx-copy { color: var(--fg); }
 .ctx-addr:disabled .ctx-copy { visibility: hidden; }
-.ctx-done { position: absolute; right: 8px; top: 50%; translate: 0 -50%; padding: 5px 8px; background: var(--route); color: #fff; font: 700 14px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; visibility: hidden; }
+.ctx-done { position: absolute; inset-inline-end: 8px; top: 50%; translate: 0 -50%; padding: 5px 8px; background: var(--route); color: #fff; font: 700 14px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; visibility: hidden; }
 .ctx-addr[data-done="true"] .ctx-done { visibility: visible; }
 .start-mark { cursor: grab; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #fff, 0 2px 6px rgb(10 18 30 / .5); }
 .trip-dist { flex: none; font: 600 17px/1.1 var(--font-ui); letter-spacing: .04em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
