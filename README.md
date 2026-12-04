@@ -40,12 +40,15 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 <img src="docs/img/live.webp" alt="Trams on the Ring in 3D, one of them tapped: its line, where it is going, two minutes late, air-conditioned and low-floor, and the stops ahead with their times" width="100%">
 
 - **Every tram, bus and U-Bahn train in view, where it really is.** Each one runs as a 3D model on its line's real
-  course, timed by the Wiener Linien's real-time data. The U-Bahn has a track for each direction, and underground
-  you see it as an outline through the city.
+  course, timed by the Wiener Linien's real-time data, with its line and destination on the display above the
+  windscreen. The U-Bahn has a track for each direction and crosses the Gürtel on its arches; underground you see
+  it as an outline through the city.
 - **Tap a vehicle** for its line, where it is going and how late it runs, whether it is air-conditioned or
   low-floor, and every stop ahead with the time it gets there. When it runs late, the timetable's time stands
   struck through beside the real one.
-- **Ride along.** One tap puts the camera in the driver's seat, and you go down the line with it.
+- **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
+  (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
+  you to the vehicle on its way there.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
   of a building at its real height.
 
