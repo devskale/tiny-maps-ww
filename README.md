@@ -33,16 +33,32 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) and [tiny-voca](https://github.com/n4ze3m/tiny-voca),
   small speech models that run inside the browser.
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
-  brush script as you move.
+  brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
+
+## Vienna's public transport, live
+
+<img src="docs/img/live.webp" alt="Trams on the Ring in 3D, one of them tapped: its line, where it is going, two minutes late, air-conditioned and low-floor, and the stops ahead with their times" width="100%">
+
+- **Every tram, bus and U-Bahn train in view, where it really is.** Each one runs as a 3D model on its line's real
+  course, timed by the Wiener Linien's real-time data. The U-Bahn has a track for each direction, and underground
+  you see it as an outline through the city.
+- **Tap a vehicle** for its line, where it is going and how late it runs, whether it is air-conditioned or
+  low-floor, and every stop ahead with the time it gets there. When it runs late, the timetable's time stands
+  struck through beside the real one.
+- **Ride along.** One tap puts the camera in the driver's seat, and you go down the line with it.
+- **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
+  of a building at its real height.
 
 ## Made for the phone
 
-<img src="docs/img/phones.webp" alt="Three phones: the Schottentor station card with live departures, a search for losteria listing every branch nearest first, and the globe" width="100%">
+<img src="docs/img/phones.webp" alt="Three phones: the Schottentor station card with live departures, a search listing every branch of a chain, nearest first, and the globe" width="100%">
 
 - **Live departures** at every station in Vienna, grouped into U-Bahn, tram and bus.
 - **Search by name or address.** Capitals, accents and apostrophes don't matter, chains list every branch with
   distance and address, and Enter takes the nearest.
 - **An app on your home screen** for every city, starting full screen like a native app.
+- **Your places at hand.** Mark a place as home, work or a favourite; it stays on your device. Bike stations show
+  how many bikes and e-bikes are there.
 - **Works offline.** After the first visit the page, its code, the places and every map tile you have looked at stay
   on the device. Once you show your position, it quietly keeps what matters there: the streets around you down to
   street level, in Austria every place nearby with its hours and address, and your country at overview zooms. The
@@ -156,7 +172,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The files in `site/data/`
   derived from it are under the ODbL as well.
-- Vienna's districts: Stadt Wien, CC BY 4.0. Departures and trips: Wiener Linien open data, CC BY 4.0.
+- Vienna's districts and its building model (Baukörpermodell): Stadt Wien, CC BY 4.0. Departures, trips and the
+  live vehicles: Wiener Linien open data, CC BY 4.0.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search: Photon (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
