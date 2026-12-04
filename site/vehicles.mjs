@@ -251,7 +251,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           }
           // one model: a vehicle is a timetable trip and how late it runs. A reading only changes that number, so no
           // reading can take a vehicle away; it leaves the map at the end of its own (late) trip and nowhere else
-          const late = known?.sec || 0;
+          // how late it runs, as drawn: a new reading changes it gradually (later by at most 0.6 s each second, earlier
+          // by at most 0.5), so a vehicle then runs at between 0.4 and 1.5 times its pace for a while; never
+          // backwards, never racing (over five minutes off, a different reading altogether: taken at once)
+          let late = 0;
+          if (known) {
+            const want = known.sec || 0, dt = Math.max(0, (tnow - (known.t ?? tnow)) / 1000);
+            if (known.eff == null || Math.abs(want - known.eff) > 300) known.eff = want;
+            else known.eff += Math.max(-0.5 * dt, Math.min(0.6 * dt, want - known.eff));
+            known.t = tnow;
+            late = known.eff;
+          }
           const run = t - p.starts[j];
           if (run - late > p.span) {
             // arrived at its last stop. Where its line turns (the next trip leaves from the same place) it waits and
@@ -271,19 +281,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const el = run - late;
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
-          let along = known?.held ? p.at[k] : alongAt(p, el);
-          if (known) {
-            // a new lateness moves nothing with a jump: it glides to its real place (over 400 m off it is set there).
-            // Behind it: a little faster than its pace; ahead of it (it turned out later than thought): back to it,
-            // quickly, rather than waiting or creeping on at a made-up pace
-            const dt = (tnow - (known.t ?? tnow)) / 1000, pace = known.last != null && dt > 0 ? Math.max(0, (along - known.last) / dt) : 8;
-            known.cur = known.cur == null || dt > 2 || Math.abs(along - known.cur) > 400 ? along
-              : along >= known.cur ? known.cur + Math.min(Math.min(17, pace + 4) * dt, along - known.cur)
-              : known.cur - Math.min(20 * dt, known.cur - along);
-            known.t = tnow; known.last = along; along = known.cur;
-          }
+          // (one held at a stop, its lateness growing with the time, slows down as that comes in; it is not put
+          // back to the stop it last reached, which would be a jump back)
+          const along = alongAt(p, el);
+          if (known) known.last = along;
           if (claimed.has(key)) continue;   // (a turning vehicle is drawn as the trip it arrived on until it leaves)
-          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + late, late, wl: known?.wl, tgt: known?.last });
+          // (the card shows its times as the reading has them, at once; only the drawn place moves over gradually)
+          const said = known?.sec || 0;
+          add({ j, k, along, day: d, key, live: false, rt: !!known && !known.plan, t0: p.starts[j] - (t - sec) + said, late: said, wl: known?.wl, tgt: known?.last });
         }
       }
       // the vehicles the countdowns show: each glides to where its next arrival puts it (one behind catches up a little
@@ -403,13 +408,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
   // puts them on the same spot, the street has them one behind the other. The one further back waits behind the
   // one in front, moved back along its own course
+  const queued = new Map();   // per vehicle: how far it stands back behind the one in front, and since when
   function queue(list) {
     const lenOf = (q) => { const B = BODY[P[q.pi].kind] || BODY.bus; return B.parts * B.len; };
     const info = list.map((q) => {
       const p = P[q.pi], L = lenOf(q), [mx, my, dx, dy] = shapeAt(p, q.along);
       return { q, L, x: mx * kx, y: my * ky, dx, dy };
     });
-    const cell = 60, grid = new Map();
+    const cell = 60, grid = new Map(), want = new Map();
     info.forEach((a, i) => { const k = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
     for (const [key, idx] of grid) {
       const [gx, gy] = key.split(":").map(Number);
@@ -423,13 +429,27 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const need = (a.L + b.L) / 2 + 3;
         if (side > 3.5 || Math.abs(along) >= need) continue;
         const back = along >= 0 ? a : b, by = need - Math.abs(along);
-        back.q.along -= by;
-        const [nx, ny] = shapeAt(P[back.q.pi], back.q.along);
-        back.q.x = nx; back.q.y = ny;
-        const [mx, my] = shapeAt(P[back.q.pi], back.q.along);
-        back.x = mx * kx; back.y = my * ky;
+        want.set(back.q.key, Math.max(want.get(back.q.key) || 0, by));
       }
     }
+    // the one behind moves back and up again gradually (at most 5 m a second), not with a jump of a car's length
+    // when the one in front leaves
+    const now = performance.now();
+    for (const a of info) {
+      const k = a.q.key, goal = want.get(k) || 0, was = queued.get(k);
+      if (!was && !goal) continue;
+      // (it falls back only by holding still: the gap grows at most by how far its own place moved on, so it never
+      // runs backwards; it closes up at most 5 m a second)
+      const dt = was ? Math.min(1, (now - was.t) / 1000) : 1, from = was ? was.off : 0;
+      const room = was ? Math.max(0, a.q.along - was.raw) : 0;
+      const off = from + Math.max(-5 * dt, Math.min(room, goal - from));
+      if (off < 0.05 && !goal) { queued.delete(k); continue; }
+      queued.set(k, { off, t: now, raw: a.q.along });
+      a.q.along -= off;
+      const [nx, ny] = shapeAt(P[a.q.pi], a.q.along);
+      a.q.x = nx; a.q.y = ny;
+    }
+    if (queued.size > 500) for (const [k, v] of queued) if (now - v.t > 60000) queued.delete(k);
     return list;
   }
 
@@ -474,10 +494,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // same far out as close up): about 30 a second, or every frame the screen shows (60 fps, chosen in the
       // settings); to save power (chosen, or reduced motion asked for in the system) only as often as they move a
       // pixel. Nothing while none is in view. Each frame redraws the whole map, so this is the cost
-      if ((live.length || pending.length) && fpsMode === "60" && !calm.matches) map.triggerRepaint();
-      else if ((live.length || pending.length) && !nextFrame) {
-        let every = 33;
-        if (fpsMode === "eco" || calm.matches) {
+      if ((live.length || pending.length) && !nextFrame) {
+        // (60 fps at most: a screen running faster, 120 or 144 Hz, would otherwise redraw the whole map as often)
+        let every = fpsMode === "60" ? 16 : 33;
+        if (fpsMode === "eco" || (calm.matches && fpsMode !== "60")) {
           const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
           every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
           if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
@@ -682,13 +702,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const rank = { metro: 0, rail: 1, tram: 2, bus: 3 };
     const vis = (q) => (fade.get(q.key)?.a || 0) > 0.5 ? 0 : 1;
     const list = live.slice().sort((a, b) => vis(a) - vis(b) || rank[P[a.pi].kind] - rank[P[b.pi].kind] || a.pi - b.pi || a.j - b.j);
-    // far out: a badge only where it does not cover another one (screen boxes, in a 40 px grid)
+    // far out: a new badge only where it does not cover another one (screen boxes, in a 40 px grid). One already
+    // shown stays shown when another drives over it: otherwise, with everything moving, badges would come and go
+    // all the time
     const placed = new Map(), W = 30, H = 17, keep = new Set();
     for (const q of list) {
       if (z < 15.5) {
         const s = map.project([q.x, q.y]), gx = Math.floor(s.x / 40), gy = Math.floor(s.y / 40);
         let hit = false;
-        for (let ox = -1; ox <= 1 && !hit; ox++) for (let oy = -1; oy <= 1 && !hit; oy++)
+        if (vis(q)) for (let ox = -1; ox <= 1 && !hit; ox++) for (let oy = -1; oy <= 1 && !hit; oy++)
           for (const o of placed.get(gx + ox + ":" + (gy + oy)) || []) if (Math.abs(o[0] - s.x) < W && Math.abs(o[1] - s.y) < H) { hit = true; break; }
         if (hit) continue;
         const k = gx + ":" + gy; (placed.get(k) || placed.set(k, []).get(k)).push([s.x, s.y]);
@@ -768,7 +790,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__liveSeg = () => [...liveSeg].map(([pi, sg]) => ({ line: P[pi].line, pi, a0: Math.round(sg.a0), a1: Math.round(sg.a1), items: sg.items.map((it) => ({ i: it.i, rem: Math.round(it.e - Date.now() / 1000), key: it.key, cur: Math.round(it.cur) })) }));
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1] }));
   map.triggerRepaint();
   return {
     hit,
