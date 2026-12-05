@@ -133,46 +133,6 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
     onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
 }
 
-/* the edges smoothed (FXAA, after Timothy Lottes): for the driver's view, where the street runs off nearly flat to the
-   horizon and every house edge and kerb is a long thin slant that crawls from pixel to pixel as the camera moves.
-   One copy of the screen and nine samples a pixel; the map's own multisampling (antialias) is no way out, as it
-   would blend the roof lids' key colour at their edges (see ROOF) and cost a resolve at every copy */
-const EDGES = `#version 300 es
-precision highp float;
-uniform sampler2D src; uniform vec2 px;
-in vec2 uv; out vec4 o;
-float L(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-void main() {
-  vec3 m = texture(src, uv).rgb;
-  float lm = L(m), a = L(texture(src, uv + vec2(-1, -1) * px).rgb), b = L(texture(src, uv + vec2(1, -1) * px).rgb),
-        c = L(texture(src, uv + vec2(-1, 1) * px).rgb), d = L(texture(src, uv + vec2(1, 1) * px).rgb);
-  float lo = min(lm, min(min(a, b), min(c, d))), hi = max(lm, max(max(a, b), max(c, d)));
-  // (flat parts as they are: only where the contrast is an edge)
-  if (hi - lo < max(0.0312, hi * 0.125)) { o = vec4(m, 1.0); return; }
-  // (a, b the lower corners, c, d the upper ones: the direction along the edge)
-  vec2 dir = vec2((a + b) - (c + d), (a + c) - (b + d));
-  float reduce = max((a + b + c + d) * 0.03125, 1.0 / 128.0);
-  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * px;
-  vec3 A = 0.5 * (texture(src, uv - dir / 6.0).rgb + texture(src, uv + dir / 6.0).rgb);
-  vec3 B = A * 0.5 + 0.25 * (texture(src, uv - dir * 0.5).rgb + texture(src, uv + dir * 0.5).rgb);
-  float lb = L(B);
-  o = vec4(lb < lo || lb > hi ? A : B, 1.0);
-}`;
-export function makeEdges(map, { id = "pov-edges", on = () => true } = {}) {
-  let prog;
-  const st = {};
-  return { id, type: "custom", renderingMode: "2d",
-    onAdd(_, gl) { prog = program(gl, EDGES); },
-    render(gl) {
-      if (!on()) return;
-      const [w, h] = grab(gl, st, false);
-      quad(gl, prog);
-      gl.uniform2f(prog.u.px, 1 / w, 1 / h);
-      done(gl);
-    },
-    onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
-}
-
 /* the roofs: every roof lid is drawn in a key colour that carries its height (red and blue equal, green = height).
    Here each such pixel finds the point on the ground straight below it (the view's own matrix, solved for the lid's
    height) and takes the painted photo from there: the lids wear the real roofs, also when the map is tilted */
@@ -380,9 +340,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     }
     // the passes sit right under the route, the labels and the vehicles, also after the city's model came in
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
-    // (and the driver's view's edge smoothing after them, when it is there: the roof pass must see the lids' key unblended)
-    const tail = ["mini-roof", "mini-lens", ...(map.getLayer("pov-edges") ? ["pov-edges"] : [])];
-    if (rc > tail.length && tail.some((id, i) => order[rc - tail.length + i] !== id)) for (const id of tail) map.moveLayer(id, "route-casing");
+    if (rc > 1 && (order[rc - 1] !== "mini-lens" || order[rc - 2] !== "mini-roof")) { map.moveLayer("mini-roof", "route-casing"); map.moveLayer("mini-lens", "route-casing"); }
   }
   // houses and the city's model arrive later (on demand): they get the same treatment
   const onStyle = () => {
