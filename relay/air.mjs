@@ -480,7 +480,10 @@ export function createRelay(opts = {}) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors(req), "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     // a guard against a script asking in a loop: at most 10 questions a second from one address
-    const ip = (env("AIR_TRUST_PROXY") === "1" && req.headers.get("X-Forwarded-For")?.split(",")[0].trim()) || info?.remoteAddr?.hostname || "?";
+    // (behind a Cloudflare Tunnel every request comes from 127.0.0.1: AIR_TRUST_PROXY=1 takes the visitor's address
+    // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
+    const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
+    const ip = proxied || info?.remoteAddr?.hostname || "?";
     const sec = Math.floor(Date.now() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();
