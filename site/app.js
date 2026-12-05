@@ -5999,12 +5999,17 @@ let mini = null;
 async function applyLook() {
   const want = lookMini();
   $("orthoCredit").hidden = !want;
+  // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
+  // City of Vienna's with its photo; while navigating a compact line above the bar, see app.css look-mini)
+  $("miniCredit").hidden = !want;
+  if (!want) { $("miniCreditWien").hidden = true; document.body.classList.remove("mini-wien"); }
   document.body.classList.toggle("look-mini", want);
   if (!want && !mini) return;
   if (!mini) {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
-    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio() });
+    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
+      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); } });
   }
   const go = () => { mini.set(lookMini()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)

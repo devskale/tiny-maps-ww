@@ -213,7 +213,7 @@ function done(gl) {
   gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
-export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1 } = {}) {
+export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onWien = () => {} } = {}) {
   const low = () => tier() === "eco";
   let on = false, paint, roof;
   const st1 = {};
@@ -359,6 +359,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     if (!on || !map.getLayer("ortho")) return;
     const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
     map.setLayerZoomRange("ortho", NEAR, wien ? WIEN_FROM + 0.4 : 24);
+    // (whether the City of Vienna's photo is on the screen: its credit shows with it, see app.js)
+    const b = map.getBounds();
+    onWien(map.getZoom() >= WIEN_FROM && b.getEast() > WB[0] && b.getWest() < WB[2] && b.getNorth() > WB[1] && b.getSouth() < WB[3]);
     syncHouses();
   };
 
@@ -389,6 +392,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     map.off("styledata", onStyle); map.off("moveend", onMove);
     for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
+    onWien(false);
   }
   return {
     // (on again while on: its passes are put back where a lost WebGL context took them, see add)
