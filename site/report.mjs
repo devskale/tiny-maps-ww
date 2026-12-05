@@ -13,7 +13,7 @@
 // The OSM API the notes go to. GO-LIVE: "https://api.openstreetmap.org" (already in the pages' connect-src).
 // During development the test server: notes made there are not on the real map.
 const LIVE_API = "https://api.openstreetmap.org";
-export const API = "https://master.apis.dev.openstreetmap.org";
+export const API = "https://api.openstreetmap.org";
 // where a created note is shown (the test server shows its own); element and editor links always go to the real map
 const NOTE_WEB = API === LIVE_API ? "https://www.openstreetmap.org" : API;
 const OSM_WEB = "https://www.openstreetmap.org";
