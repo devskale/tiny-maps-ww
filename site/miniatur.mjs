@@ -347,7 +347,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     }
     // the passes sit right under the route, the labels and the vehicles, also after the city's model came in
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
-    if (rc > 1 && (order[rc - 1] !== "mini-lens" || order[rc - 2] !== "mini-roof")) { map.moveLayer("mini-roof", "route-casing"); map.moveLayer("mini-lens", "route-casing"); }
+    // (not while a lost WebGL context has taken the passes away, until app.js puts them back)
+    if (rc > 1 && map.getLayer("mini-roof") && map.getLayer("mini-lens") && (order[rc - 1] !== "mini-lens" || order[rc - 2] !== "mini-roof")) { map.moveLayer("mini-roof", "route-casing"); map.moveLayer("mini-lens", "route-casing"); }
   }
   // houses and the city's model arrive later (on demand): they get the same treatment
   const onStyle = () => {

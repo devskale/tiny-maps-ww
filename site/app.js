@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261205150707";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205150707";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205150707";
-const V = "20261205150707"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261205201534";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205201534";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205201534";
+const V = "20261205201534"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "5ce5902f63b6";
+const DV = "97d782e76c12";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -5964,13 +5964,15 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
   let lost = [];
   const note = () => {
     let order;
-    try { order = map.getLayersOrder(); } catch { return; }   // (the style already gone: noted before, see below)
-    lost = order.flatMap((id, i) => {
+    try { order = map.getLayersOrder(); } catch { return; }
+    const found = order.flatMap((id, i) => {
       const l = map.getLayer(id);
       if (l?.type !== "custom" || !l.implementation) return [];
       return [{ impl: l.implementation, next: order.slice(i + 1).find((n) => map.getLayer(n)?.type !== "custom"),
                 min: l.minzoom, max: l.maxzoom, vis: map.getLayoutProperty(id, "visibility") }];
     });
+    // (MapLibre's own event comes after it let the style go, with none left: what was noted before stays)
+    if (found.length) lost = found;
   };
   // (on the canvas' parent, while the event goes down to the canvas: before MapLibre's own handler takes the style away)
   map.getCanvasContainer().addEventListener("webglcontextlost", note, true);
