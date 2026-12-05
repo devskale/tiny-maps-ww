@@ -182,15 +182,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
   // the clock: the city's time once a second, in between counted on, so the movement is smooth
   let base = null, baseAt = 0, checkedAt = 0;
+  // (?test: the time the clock and the gliding go by, window.__vehFreezeAt when set: a browser test steps it by a
+  // frame's length and sees every frame as one at that pace would have it)
+  const testNow = () => (TEST && window.__vehFreezeAt ? window.__vehFreezeAt : performance.now());
   // (ahead: the time that many milliseconds from now, see glide)
   function clock(ahead = 0) {
-    // (?test: window.__vehFreezeAt stops the clock there, so a browser test can look at a vehicle standing still)
-    const t = TEST && window.__vehFreezeAt ? window.__vehFreezeAt : performance.now();
+    // (?test: window.__vehFreezeAt stops the clock there, so a browser test can look at a vehicle standing still, or
+    // step it frame by frame: the city's clock is not asked again meanwhile, see testNow)
+    const t = testNow();
     // (set again only when the city's clock and the counted one differ by more than a second and a half: re-basing on
     // its whole seconds every second made every vehicle stand a quarter second and then lurch)
     // (checked once a second, counted from the last check: from the last re-basing, every call after the first
     // second asked the city's clock again)
-    if (!base || t - checkedAt > 1000) { checkedAt = t; const c = now(), est = base ? base.sec + (t - baseAt) / 1000 : 0; if (!base || c.day !== base.day || Math.abs(c.sec - est) > 1.5) { base = c; baseAt = t; } }
+    if (!base || (t - checkedAt > 1000 && !(TEST && window.__vehFreezeAt))) { checkedAt = t; const c = now(), est = base ? base.sec + (t - baseAt) / 1000 : 0; if (!base || c.day !== base.day || Math.abs(c.sec - est) > 1.5) { base = c; baseAt = t; } }
     return { day: base.day, sec: base.sec + (t + ahead - baseAt) / 1000 };
   }
 
@@ -632,7 +636,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const z = map.getZoom();
       built = false;
       if (!on || z < 13 || paused?.()) { live = []; return; }
-      live = glide(performance.now());
+      live = glide(testNow());
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "solid");
     },
   };
@@ -805,6 +809,36 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     a[o + 21] = p.c[0]; a[o + 22] = p.c[1]; a[o + 23] = p.c[2];
     instN[mi] = n + 1;
   }
+  // where each part of a vehicle stands, its middle at a distance along its course: per part its back on the map (bx,
+  // by), which way it points (ux, uy) and the distance along at its middle (for the heights on a ramp). Kept from call
+  // to call, nothing made new in a frame
+  const poses = [];
+  function placeParts(p, V, along) {
+    // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
+    let front = along + V.total / 2;
+    for (let k = 0; k < V.parts.length; k++) {
+      const part = V.parts[k], l = part.len, mid = front - l / 2;
+      // each part runs on two axles (bogies) on the track, part.axle of its length in from its ends (a bus: its
+      // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
+      // alike, as a real one does
+      const axle = l * (0.5 - part.axle);
+      const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift);
+      const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
+      const ux = dx / chord, uy = dy / chord;
+      // the body its full length, centred between the axles and turned with them
+      const cx = (fx + ax) / 2 - (ux * part.shift) / kx, cy = (fy + ay) / 2 - (uy * part.shift) / ky;
+      const o = poses[k] ||= {};
+      o.bx = cx - (ux * l / 2) / kx; o.by = cy - (uy * l / 2) / ky; o.ux = ux; o.uy = uy; o.mid = mid;
+      front -= l + part.gap;
+    }
+    return poses;
+  }
+  // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
+  if (TEST) {
+    window.__vehParts = (pi, key, along) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap })); };
+    window.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
+    window.__vehShape = (pi, d) => shapeAt(P[pi], d);
+  }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
     instN.fill(0);
@@ -818,20 +852,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], V = typeOf(q.pi, q.key);
       // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
       const under = q.under, outline = [0, 0, 0];
-      // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
-      let front = q.along + V.total / 2;
+      placeParts(p, V, q.along);
       for (let k = 0; k < V.parts.length; k++) {
-        const part = V.parts[k], l = part.len, mid = front - l / 2;
-        // each part runs on two axles (bogies) on the track, part.axle of its length in from its ends (a bus: its
-        // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
-        // alike, as a real one does
-        const axle = l * (0.5 - part.axle);
-        const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift);
-        const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
-        const ux = dx / chord, uy = dy / chord;
-        // the body its full length, centred between the axles and turned with them
-        const cx = (fx + ax) / 2 - (ux * part.shift) / kx, cy = (fy + ay) / 2 - (uy * part.shift) / ky;
-        const bx = cx - (ux * l / 2) / kx, by = cy - (uy * l / 2) / ky;
+        const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
         // at its front (level parts at their own heights would show steps)
         const liftB = under ? 0 : liftAt(p, mid - l / 2), liftF = under ? 0 : liftAt(p, mid + l / 2);
@@ -839,7 +862,6 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // part's length the map is flat to well under a millimetre)
         const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
         const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
-        front -= l + part.gap;
         if (under) {
           // in a tunnel: the flat outline only
           const pt = (a, s) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, 0.05 * sz], hw = V.w / 2;
