@@ -4,6 +4,12 @@ The announcements (turns, ride-along stops, speed cameras) were German and Engli
 Vienna after those two are Turkish, Bosnian/Croatian/Serbian and Polish. This is how voices for them were picked, how
 they run, and how well they do.
 
+In short: one engine (Piper-format VITS models, run by our own `tts/vits.mjs` on ONNX Runtime Web), three voices of
+16 MB each. In the page, end to end (whisper large-v3-turbo listening to what the page played during a drive through
+Vienna): Polish heard 98 to 100 % of its own words, Croatian/Bosnian/Serbian 75 to 79 %, Turkish 72 to 77 %; left and
+right came through in Polish 33 of 33, BCS 35 to 38 of 38, Turkish 32 of 34 (after saying "sağ tarafa" instead of
+"sağa"). Whole-sentence WER with the German street names in it: pl 0.14, BCS 0.40 to 0.44, tr 0.50 and more.
+
 ## What a voice has to meet
 
 - Runs in the page, on the phone: WebAssembly or WebGPU, no server, no cloud API.
@@ -23,7 +29,7 @@ they run, and how well they do.
 | eSpeak NG | all | GPL-3.0 | formant synthesis | 18 MB | GPL runtime and robotic; used only at build time for phonemes |
 | Coqui VITS `hr/cv/vits` | hr | MPL-2.0 | BSD-3-Clause, Common Voice data (CC0) | 64 MB | tested: not intelligible (below) |
 | StyleTTS2 76M Serbian (adlinga) | sr | MIT / Apache-2.0 | Apache-2.0, data CC BY 4.0 | 300 MB plus a PL-BERT and an iSTFT vocoder to port | too large, too much new runtime |
-| pocket-tts fine-tunes (Kyutai) | tr, pl | MIT | CC BY 4.0, gated | about 100 M parameters | too large for a phone download |
+| pocket-tts fine-tunes (Kyutai base, gated) | tr, pl | MIT | CC BY 4.0 (Turkish fine-tune) | about 100 M parameters | too large for a phone download |
 | F5-TTS, Orpheus, Qwen3-TTS fine-tunes | tr, pl, sr | varies | varies | 300 MB to several GB | far too large |
 
 Piper itself is not used. Its ONNX files take phoneme ids; `site/tts/vits.mjs` makes them in the browser, in the
@@ -79,21 +85,22 @@ ours = `site/tts/vits.mjs` (lexicon, letter rules, German names with German soun
 |---|---|---|---|---|---|
 | tr antalia, eSpeak, default noise (0.667 / 0.8) | 0.36 | 0.14 | 0.15 | 0.38 | 0.10 |
 | tr antalia, ours, noise 0.5 / 0.333 | 0.26 | 0.06 | 0.19 | 0.42 | 0.06 |
-| **tr shipped** (noise 0.4 / 0.5, length 1.15, clearer wording) | **0.11** | **0.04** | 0.12 | 0.38 | 0.06 |
+| **tr shipped** (noise 0.4 / 0.5, length 1.15, clearer wording; before the name fix and the last two wording changes) | **0.11** | **0.04** | 0.12 | 0.38 | 0.06 |
 | pl gosia, eSpeak | 0.014 | 0.007 | 0.50 | 0.92 | 0.12 |
 | pl mc_speech, eSpeak | 0.014 | 0.007 | 0.46 | 0.88 | 0.11 |
 | pl darkman, eSpeak | 0.076 | 0.024 | 0.50 | 0.92 | 0.12 |
 | pl gosia, ours, full / fp16 / int8 weights | 0.000 / 0.011 / 0.011 | 0.000 / 0.000 / 0.000 | 0.42 / 0.54 / 0.50 | 0.85 / 0.88 / 0.77 | 0.12 |
-| **pl shipped** | **0.010** | **0.003** | 0.54 | 0.85 | 0.06 |
+| **pl shipped** (before the name fix) | **0.010** | **0.003** | 0.54 | 0.85 | 0.06 |
 | sr Marko, eSpeak (Cyrillic text) | 0.14 | 0.025 | 0.35 | 0.65 | 0.12 |
 | sr Marko, ours, full / int8 | 0.13 / 0.12 | 0.024 / 0.034 | 0.19 / 0.15 | 0.69 / 0.62 | 0.06 |
 | hr Marko, eSpeak | 0.19 | 0.039 | 0.42 | 0.73 | 0.10 |
 | hr Marko, ours | 0.13 | 0.023 | 0.31 | 0.65 | 0.07 |
-| **hr shipped** | **0.25** | **0.047** | 0.31 | 0.73 | 0.07 |
+| **hr shipped** (before the name fix) | **0.25** | **0.047** | 0.31 | 0.73 | 0.07 |
 | bs Marko, ours, int8 | 0.14 | 0.039 | 0.23 | 0.58 | 0.06 |
 | hr Coqui Common Voice (characters) | 1.00 | 0.52 | 0.12 | 0.08 | 0.13 |
 
-What the numbers say:
+The bench sentences are short and clean; the end-to-end test in the page (below) is the harder and more honest
+measure. What the numbers say:
 
 - **Polish** is near perfect. **Croatian, Bosnian and Serbian** are understandable: whisper's misses are single sounds
   ("skrenite" heard as "strenite", "ograničenje" as "obraničenje"); the two Croatian runs of the same files (0.13 and
@@ -135,7 +142,7 @@ Measured in Chromium against the local server (`local/serve.mjs`), voice in its 
   load took 55 to 57 s; after that the files come from the service worker.
 - **Speaking**, same throttling, files loaded: a short sentence ("Teraz skręć w lewo.") is ready in 0.7 to 1.1 s, a
   long one takes half its own length to make (RTF 0.5). It runs in the worker, so the map does not stop meanwhile.
-- **First word after the tap** on Los, files cached, unthrottled PC: 2.0 to 2.5 s (this includes asking for the
+- **First word after the tap** on Los, a fresh browser loading every file from the local server, unthrottled PC: 2.0 to 2.5 s (this includes asking for the
   route; German 1.5 s, English 1.9 s in the same run).
 
 ## In the browser, end to end
@@ -148,6 +155,8 @@ sentence's words other than the German street and stop names that whisper wrote 
 | | announcements | WER | CER | own words heard |
 |---|---|---|---|---|
 | tr | 31 + 2 stops | 0.50 | 0.24 | 0.77 |
+| tr, final (sağ tarafa / sol tarafa) | 28 | (0.69, see below) | 0.33 | 0.72 |
+| pl, final | 28 | 0.14 | 0.04 | 1.00 |
 | pl | 27 + 2 stops | 0.15 | 0.04 | 0.98 |
 | hr | 32 + 1 stop | 0.44 | 0.13 | 0.75 |
 | bs | 32 + 2 stops | 0.44 | 0.13 | 0.75 |
@@ -155,6 +164,11 @@ sentence's words other than the German street and stop names that whisper wrote 
 | sr-Latn | 32 + 2 stops | 0.44 | 0.13 | 0.75 |
 | de (unchanged voice, same run) | 33 | 0.09 | 0.004 | 0.95 |
 | en (unchanged voice, same run) | 31 | | | |
+
+In the final Turkish run the page says "sol tarafa dönün" where the reference text (what the screen shows) says
+"sola dönün", which counts as two errors each time; the direction words came through 32 of 34 times, against 28 of 38
+with "sağa"/"sola" (heard as "sağ" or "sana"). The other languages: left/right came through in pl 33/33, hr 35/38,
+bs 36/38, sr 38/38, sr-Latn 38/38.
 
 The WER here is higher than in the bench above because almost every navigation sentence has a German street name in
 it (Mariahilfer Straße, Haidmannsgasse, Gerstnerstraße), which whisper writes its own way (Kajzerštrase, Maria Filser
@@ -183,8 +197,8 @@ nl/it/es/fr/pt (check each card and its base model, many are fine-tuned from les
 
 - **The BCS voice's training data is not named.** Its author publishes it under MIT, fine-tuned from a CC BY 4.0
   Slovenian voice, and says nothing about the Serbian recordings. It is in its own commit ("One voice for Croatian,
-  Bosnian and Serbian") so it can be dropped; without it hr, bs, sr and sr-Latn keep their interface and have no
-  announcements, as before.
+  Bosnian and Serbian"); `git revert` of it applies cleanly and leaves hr, bs, sr and sr-Latn with their interface
+  and without announcements, as before.
 - Turkish is understandable but not clean (some short words, "dönel kavşakta", "bisikletten inin").
 - The ride-along was tested at night: one or two stops per run.
 - Seen while testing, not from this change: a "continue" step with a U-turn makes "Keep {dir}" with an empty
