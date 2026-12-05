@@ -4139,8 +4139,8 @@ function setupStreetNames() {
   const cls = ["get", "class"], major = ["motorway", "trunk", "primary", "secondary"];
   const vis = namesOn() ? "visible" : "none";
   const rim = (fill, halo) => ({ "text-color": fill, "text-halo-color": halo, "text-halo-width": 1.6, "text-halo-blur": 0.4 });
-  // (no padding, a bend of up to 45 degrees and an anchor every 160 px: among the blips of a busy centre a name needs
-  // every chance at a free stretch of street)
+  // (no padding, a bend of up to 45 degrees and an anchor every 160 px at first: among the blips of a busy centre a
+  // name needs every chance at a free stretch of street)
   const along = { "symbol-placement": "line", "text-letter-spacing": 0.08, "text-max-angle": 45, "text-padding": 0,
     "text-pitch-alignment": "map", "text-rotation-alignment": "map" };
   // under the hit layer for the readout, so above the route and (in Miniatur) above its painted passes, which sit
@@ -4173,7 +4173,9 @@ function setupStreetNames() {
       ["match", cls, major, true, false],
       ["all", [">=", ["zoom"], 15], ["any", ["match", cls, ["tertiary", "minor"], true, false],
         ["all", ["==", cls, "path"], ["==", ["get", "subclass"], "pedestrian"]]]]]],
-    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"], "symbol-spacing": 160,
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"],
+              // (closer in, a street is long enough that one name per 400 px will do: steeply tilted it repeats less)
+              "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 16, 160, 18, 400],
               "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 10.5, 15, ["match", cls, major, 12, 11], 17, ["match", cls, major, 14, 13], 19, ["match", cls, major, 16, 15]],
               "symbol-sort-key": ["match", cls, ["motorway", "trunk"], 0, "primary", 1, "secondary", 2, "tertiary", 3, 4] },
     paint: rim("#F5F8FC", C.ink) }, before);
