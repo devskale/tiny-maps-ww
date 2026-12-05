@@ -722,7 +722,8 @@ function roofBlips() {
     if (!src?.updateData || map.getZoom() < 15 || map.getPitch() < 8) return;
     const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), no = b.getNorth();
     const cell = 0.0005, grid = new Map(), todo = [];
-    for (const f of FEATS) {
+    // (the saved places' hearts as well: they stand on the same roofs)
+    for (const f of [...FEATS, ...FAV_FEATS]) {
       if (f.properties.h !== undefined) continue;
       const [x, y] = f.geometry.coordinates;
       if (x < w || x > e || y < so || y > no) continue;
@@ -758,12 +759,15 @@ function roofBlips() {
     }
     // the tiles in view are all there once the map is idle: a place in none of their buildings stands outside
     const update = [];
+    let favRoof = false;
     for (const f of todo) {
       const h = Math.round(roof.get(f) || 0);
       f.properties.h = h;
+      if (f.id === undefined) { favRoof ||= h > 0; continue; }
       if (h) update.push({ id: f.id, addOrUpdateProperties: [{ key: "h", value: h }] });
     }
     if (update.length) src.updateData({ update });
+    if (favRoof) map.getSource("favs")?.setData(favData());
   }, 250);
 }
 map.on("idle", roofBlips);
@@ -909,6 +913,7 @@ map.on("load", async () => {
                 "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
   }
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
+  setupFavs();   // the saved places over the blips (see "the saved places on the map")
   // place names from the map tiles, for the readout outside the city districts we know
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
@@ -977,7 +982,8 @@ function buildLegend() {
   };
   const all = row(null, tr("Alle"), 0, null);
   all.className = "list-all";
-  list.append(all);
+  list.append(all, favLegend());
+  renderFavList();
   const cityLinks = () => {
     const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
     const ORDER = ["welt", "oesterreich", "wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "villach", "wels", "stpoelten", "bregenz", "eisenstadt"];
@@ -1084,6 +1090,13 @@ map.on("mousemove", (e) => {
     if (st) {
       setHover(-1); map.getCanvas().style.cursor = "";
       tip.replaceChildren(document.createTextNode(st.properties.name), Object.assign(document.createElement("small"), { textContent: st.properties.t }));
+      tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
+      return;
+    }
+    const fav = favAt(point);
+    if (fav) {
+      setHover(-1); map.getCanvas().style.cursor = "pointer";
+      tip.replaceChildren(document.createTextNode(fav.properties.name), Object.assign(document.createElement("small"), { textContent: tr(fav.properties.kind === "star" ? "Favorit" : "Gespeichert") }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
     }
@@ -1390,6 +1403,9 @@ map.on("click", (e) => {
   if (vehicles?.hit(e.point)) return;
   // (an aircraft too, over the blips: it may fly right over an airport)
   if (air?.hit(e.point)) return;
+  // a saved place's heart sits over the blips, so it comes first
+  const fav = favAt(e.point);
+  if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
   if (f) openCard(f);
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
@@ -2064,7 +2080,7 @@ function closeCard() {
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
   $("cardRide").hidden = true;
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -2141,6 +2157,12 @@ function setupRadarBlips() {
       radar.addLayer({ id: "pois-" + i, type: "symbol", source: "pois", minzoom: LEVELS[i], filter: poiFilter(i),
         layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": .5, "symbol-sort-key": SORT_KEY, "icon-padding": 0 } });
     }
+    favImages(radar).then(() => {
+      if (radar.getSource("favs")) return;
+      radar.addSource("favs", { type: "geojson", data: favData() });
+      radar.addLayer({ id: "favs", type: "symbol", source: "favs", layout: { visibility: favsOn() ? "visible" : "none", "icon-image": ["concat", "fav-", ["get", "kind"]],
+        "icon-size": .56, "icon-allow-overlap": true, "symbol-sort-key": ["get", "r"] } });
+    });
   };
   if (radar.isStyleLoaded()) go(); else radar.once("load", go);
 }
@@ -3649,7 +3671,7 @@ function dimForTrip(on) {
   map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
   for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
-  for (const id of [...POI_LAYERS, "pois-hover"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
+  for (const id of [...POI_LAYERS, "pois-hover", "favs"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
   if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
@@ -3856,22 +3878,42 @@ $("startHere").addEventListener("click", useMyPosition);
 $("askHere").addEventListener("click", useMyPosition);
 $("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
 
-/* ---------- saved places: home, work and any place marked, kept only in this browser (localStorage), never sent ---------- */
-const SAVE_KINDS = { home: "Zuhause", work: "Arbeit", star: "Merken" };
+/* ---------- saved places: home, work and the favourites (the hearts), kept only in this browser (localStorage
+   "tv-saved"), never sent. One list per address: maps.nenaj.at (Austria and every city) has its own, world.nenaj.at
+   (the world and the capitals) its own, as a browser keeps each site's storage apart. A link can carry the list from
+   one to the other, or to another device (see the end of this part); nothing leaves the device unless the person
+   shares that link. A favourite is kind "star" (it was "Merken" before the heart), so lists saved earlier load as
+   they are ---------- */
+const SAVE_KINDS = { home: "Zuhause", work: "Arbeit", star: "Favorit" };
+const SAVE_MAX = 200;
 function savedList() {
   try {
     const l = JSON.parse(localStorage.getItem("tv-saved") || "[]");
-    return Array.isArray(l) ? l.filter((x) => x && SAVE_KINDS[x.kind] && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite)).slice(0, 200) : [];
+    return Array.isArray(l) ? l.filter((x) => x && SAVE_KINDS[x.kind] && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite))
+      .map((x) => ({ kind: x.kind, name: typeof x.name === "string" ? x.name.slice(0, 120) : "", pos: x.pos, ...(typeof x.k === "string" ? { k: x.k } : {}) })).slice(0, SAVE_MAX) : [];
   } catch { return []; }
 }
+function savedWrite(l) {
+  try { localStorage.setItem("tv-saved", JSON.stringify(l)); } catch {}
+  // the browser is asked once to keep this site's storage for good: without it a browser may clear it when the disk
+  // runs full, and Safari clears it after seven days without a visit (not in the app on the home screen)
+  if (l.length && !savedWrite.asked) { savedWrite.asked = true; navigator.storage?.persist?.().catch(() => {}); }
+  favsChanged();
+}
 const samePlace = (a, b) => Math.abs(a[0] - b[0]) < 0.00005 && Math.abs(a[1] - b[1]) < 0.00005;
-const SAVE_GLYPH = {
-  home: '<path d="M6.8 12.4 12 7.8l5.2 4.6V18h-3.7v-3.5h-3V18H6.8z" fill="#fff"/>',
-  work: '<rect x="6.3" y="10" width="11.4" height="7.6" rx="1.2" fill="#fff"/><path d="M9.7 10V8.5c0-.6.4-1 1-1h2.6c.6 0 1 .4 1 1V10" fill="none" stroke="#fff" stroke-width="1.6"/>',
-  star: '<path d="m12 6.6 1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff"/>',
+// the pictures, in the blips' own language: the shape with a dark outline, here filled in the pink that means
+// "yours" (the player, the route), with a white rim between, so a saved place reads as one you put there yourself
+const HEART = "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5z";
+const FAV_SHAPE = {
+  star: `<path d="${HEART}"/>`,
+  home: '<path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  work: '<path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" fill="none"/><rect x="2" y="7" width="20" height="13" rx="2"/>',
 };
-const savedIcon = (kind) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="#FF3F9B" stroke="#0A121E" stroke-width="1.6"/>${SAVE_GLYPH[kind]}</svg>`);
-// as suggestions: home and work first, then the marked places nearest first; typing "zu" or a part of the name finds them
+const FAV_INNER = { star: "", home: '<path d="M10 21v-5.5h4V21" fill="#fff"/>', work: '<path d="M2.5 12.5h19" stroke="#fff" stroke-width="1.6"/>' };
+const favSvg = (kind) => `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(4 4)" stroke-linecap="round" stroke-linejoin="round">`
+  + `<g fill="none" stroke="${C.ink}" stroke-width="6.4">${FAV_SHAPE[kind]}</g><g fill="#FF3F9B" stroke="#fff" stroke-width="2.6">${FAV_SHAPE[kind]}</g>${FAV_INNER[kind]}</g></svg>`;
+const savedIcon = (kind) => svgUrl(favSvg(kind));
+// as suggestions: home and work first, then the favourites nearest first; typing "zu" or a part of the name finds them
 function savedMatches(q) {
   const n = norm(q), ref = player.pos || [map.getCenter().lng, map.getCenter().lat], order = { home: 0, work: 1, star: 2 };
   return savedList()
@@ -3879,17 +3921,21 @@ function savedMatches(q) {
     .map((x) => ({ x, d: dist(ref[0], ref[1], x.pos[0], x.pos[1]) }))
     .sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d)
     .map(({ x, d }) => ({ name: x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind]), sub: [fmtDist(d), x.kind === "star" ? "" : x.name].filter(Boolean).join(", "),
-      pos: x.pos, icon: savedIcon(x.kind), real: x.name }));
+      pos: x.pos, icon: savedIcon(x.kind), real: x.name, saved: x }));
 }
-// on a place's card: three buttons, each saves it (home and work once each, marks as many as you like) or takes it back
+// on a place's card: the heart in its head, and below two buttons that make it home or work (once each)
 function renderSave() {
-  const box = $("cardSave");
-  if (!cardPlace || $("card").dataset.kind === "fahrzeug" || $("card").dataset.kind === "flugzeug") { box.hidden = true; return; }
-  const l = savedList();
-  box.replaceChildren(...Object.keys(SAVE_KINDS).map((kind) => {
+  const box = $("cardSave"), fav = $("cardFav");
+  if (!cardPlace || $("card").dataset.kind === "fahrzeug" || $("card").dataset.kind === "flugzeug") { box.hidden = true; fav.hidden = true; return; }
+  const l = savedList(), has = (kind) => l.some((x) => x.kind === kind && samePlace(x.pos, cardPlace.pos));
+  const on = has("star");
+  fav.hidden = false;
+  fav.setAttribute("aria-pressed", String(on));
+  fav.title = tr(on ? "Aus den Favoriten nehmen" : "Als Favorit speichern");
+  box.replaceChildren(...["home", "work"].map((kind) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "save-btn";
-    b.setAttribute("aria-pressed", String(l.some((x) => x.kind === kind && samePlace(x.pos, cardPlace.pos))));
+    b.setAttribute("aria-pressed", String(has(kind)));
     b.append(Object.assign(document.createElement("img"), { src: savedIcon(kind), alt: "" }), document.createTextNode(tr(SAVE_KINDS[kind])));
     b.addEventListener("click", () => toggleSave(kind));
     return b;
@@ -3903,11 +3949,247 @@ function toggleSave(kind) {
   if (on) l = l.filter((x) => !(x.kind === kind && samePlace(x.pos, cardPlace.pos)));
   else {
     if (kind !== "star") l = l.filter((x) => x.kind !== kind);
-    l.push({ kind, name: cardPlace.real || cardPlace.name, pos: cardPlace.pos.map((v) => +(+v).toFixed(6)) });
+    // (the list has room for 200: one more is refused with a word, never dropped later without one)
+    if (l.length >= SAVE_MAX) { flash(tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) })); return; }
+    // the place's kind goes with it, so its card opens as before also where the blip comes from the map tiles (the world)
+    const k = $("card").dataset.kind, x = { kind, name: (cardPlace.real || cardPlace.name || "").slice(0, 120), pos: cardPlace.pos.map((v) => +(+v).toFixed(6)) };
+    if (CATS.some((c) => c.key === k)) x.k = k;
+    l.push(x);
   }
-  try { localStorage.setItem("tv-saved", JSON.stringify(l)); } catch {}
-  renderSave();
+  savedWrite(l);
   flash(tr(on ? "Nicht mehr gespeichert" : "Gespeichert, nur auf diesem Gerät"));
+}
+$("cardFav").addEventListener("click", () => toggleSave("star"));
+
+/* ---------- the saved places on the map: a heart (home and work their own pictures) at every zoom, over the other
+   blips (they take the spot: the place's own blip under it steps aside), with the name from street level on. A setting
+   hides them ("tv-favs"). One small source, so 200 of them cost nothing per frame ---------- */
+const favsOn = () => localStorage.getItem("tv-favs") !== "off";
+let FAV_FEATS = [];
+function favFeatures() {
+  // one picture per spot: home over work over a heart
+  const rank = { home: 0, work: 1, star: 2 }, out = [];
+  for (const x of savedList().sort((a, b) => rank[a.kind] - rank[b.kind])) {
+    if (out.some((f) => samePlace(f.geometry.coordinates, x.pos))) continue;
+    const old = FAV_FEATS.find((f) => samePlace(f.geometry.coordinates, x.pos));
+    out.push({ type: "Feature", geometry: { type: "Point", coordinates: x.pos.slice() },
+      properties: { kind: x.kind, r: rank[x.kind], name: x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind]), ...(old?.properties.h !== undefined ? { h: old.properties.h } : {}) } });
+  }
+  return (FAV_FEATS = out);
+}
+const favData = () => ({ type: "FeatureCollection", features: FAV_FEATS });
+function favImages(m) {
+  return Promise.all(Object.keys(SAVE_KINDS).map((kind) => new Promise((done) => {
+    if (m.hasImage("fav-" + kind)) return done();
+    const img = new Image(64, 64);
+    img.onload = () => { try { if (!m.hasImage("fav-" + kind)) m.addImage("fav-" + kind, img, { pixelRatio: 2 }); } catch (err) { console.warn(err); } done(); };
+    img.onerror = () => done();
+    img.src = savedIcon(kind);
+  })));
+}
+// (called once the blips are on the map: see map.on("load"))
+async function setupFavs() {
+  await favImages(map);
+  favFeatures();
+  map.addSource("favs", { type: "geojson", data: favData() });
+  map.addLayer({ id: "favs", type: "symbol", source: "favs", layout: {
+    visibility: favsOn() ? "visible" : "none",
+    "icon-image": ["concat", "fav-", ["get", "kind"]],
+    // a little larger than a blip, more so far out, where they stand among the many
+    "icon-size": ["interpolate", ["linear"], ["zoom"], 5, .5, 10, .74, 13, .84, 16, .94],
+    "icon-allow-overlap": true, "symbol-sort-key": ["get", "r"],
+    "text-field": ["step", ["zoom"], "", 15, ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-max-width": 9,
+    "text-offset": [0, 1.35], "text-anchor": "top", "text-optional": true,
+    // on its building's roof in 3D, like the blips (see roofBlips)
+    "symbol-height-offset": ["coalesce", ["get", "h"], 0] },
+    paint: { "text-color": "#FFFFFF", "text-halo-color": C.ink, "text-halo-width": 1.5 } }, map.getLayer("player-shadow") ? "player-shadow" : undefined);
+}
+// far out the cities are pins over the map (see cityMarks), drawn over a heart in the middle of town: the hearts in
+// a city show as a count on its name
+function favCityCounts() {
+  const l = favsOn() ? savedList() : [];
+  for (const [el] of cityMarks) {
+    const c = CITIES[el.dataset.slug], name = el.querySelector(".city-name"), b = c?.bounds;
+    const n = b ? l.filter((x) => x.pos[0] > b[0][0] && x.pos[0] < b[1][0] && x.pos[1] > b[0][1] && x.pos[1] < b[1][1]).length : 0;
+    let tag = name.querySelector(".city-fav");
+    if (!n) { tag?.remove(); continue; }
+    if (!tag) {
+      tag = Object.assign(document.createElement("span"), { className: "city-fav" });
+      tag.append(Object.assign(document.createElement("img"), { src: savedIcon("star"), alt: tr("Favoriten") }), document.createElement("b"));
+      name.append(tag);
+    }
+    tag.querySelector("b").textContent = fmt(n);
+  }
+}
+favCityCounts();
+function favsChanged() {
+  favCityCounts();
+  favFeatures();
+  map.getSource("favs")?.setData(favData());
+  radar?.getSource("favs")?.setData(favData());
+  if (cardPlace && !$("card").hidden) renderSave();
+  renderFavList();
+}
+function favAt(point) {
+  if (!map.getLayer("favs") || !favsOn()) return null;
+  return map.queryRenderedFeatures(point, { layers: ["favs"] })[0] || null;
+}
+// a tap on one: the place's card as for any blip. The place's own blip when this part of the map has it (with its
+// hours and departures), else a card from what was saved; when its blip comes in later (the flight from the list), the
+// card fills in
+let favOpening = null;
+function openFav(x) {
+  const tok = favOpening = {};
+  const find = () => {
+    let best = null, bd = 40;
+    for (const f of FEATS) {
+      const [fx, fy] = f.geometry.coordinates, d = dist(fx, fy, x.pos[0], x.pos[1]);
+      if (d >= bd) continue;
+      if (d < 5 || (f.properties.name || CATS[f.properties.c]?.label) === x.name) { best = f; bd = d; }
+    }
+    return best;
+  };
+  const hit = find();
+  if (hit) { openCard(hit); return; }
+  const c = x.k ? CATS.findIndex((k) => k.key === x.k) : -1;
+  if (c >= 0) openCard({ geometry: { type: "Point", coordinates: x.pos.slice() }, properties: { c, k: x.k, d: -1, i: -1, name: x.name } });
+  else showAddress({ pos: x.pos.slice(), name: x.name || tr(SAVE_KINDS[x.kind]), real: x.name });
+  const t0 = Date.now();
+  const again = () => {
+    if (favOpening !== tok || $("card").hidden || !cardPlace || !samePlace(cardPlace.pos, x.pos)) return;
+    const f = find();
+    if (f) { openCard(f); return; }
+    if (Date.now() - t0 < 10000) setTimeout(again, 500);
+  };
+  setTimeout(again, 500);
+}
+{
+  const set = $("setFavs");
+  set.checked = favsOn();
+  set.addEventListener("change", (e) => {
+    localStorage.setItem("tv-favs", e.target.checked ? "on" : "off");
+    favCityCounts();
+    for (const m of [map, radar]) if (m?.getLayer("favs")) m.setLayoutProperty("favs", "visibility", e.target.checked ? "visible" : "none");
+  });
+}
+
+/* ---------- the saved places in the legend: "Favoriten" under "Alle", with their number; open, it lists them (home
+   and work first, then the nearest), a tap flies there and opens the card. Under the list the two ways to take them
+   along: a link (to another device, or the other address) ---------- */
+let favListOpen = false;
+function favLegend() {
+  const li = document.createElement("li"); li.className = "fav-group";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "kind fav-head"; b.id = "favHead";
+  b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "favList");
+  b.append(Object.assign(document.createElement("img"), { src: savedIcon("star"), alt: "" }),
+    Object.assign(document.createElement("span"), { className: "label", textContent: tr("Favoriten") }),
+    Object.assign(document.createElement("span"), { className: "n", id: "favCount" }));
+  b.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>');
+  b.addEventListener("click", () => { favListOpen = !favListOpen; renderFavList(); });
+  const ul = Object.assign(document.createElement("ul"), { className: "fav-list", id: "favList", hidden: true });
+  li.append(b, ul);
+  return li;
+}
+function renderFavList() {
+  const head = $("favHead"), ul = $("favList");
+  if (!head || !ul) return;
+  const l = savedList();
+  $("favCount").textContent = fmt(l.length);
+  head.setAttribute("aria-expanded", String(favListOpen));
+  ul.hidden = !favListOpen;
+  if (!favListOpen) return;
+  const c = map.getCenter(), order = { home: 0, work: 1, star: 2 };
+  const rows = l.map((x) => ({ x, d: dist(c.lng, c.lat, x.pos[0], x.pos[1]) })).sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d).map(({ x, d }) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const name = x.kind === "star" ? x.name || tr("Favorit") : tr(SAVE_KINDS[x.kind]);
+    b.type = "button"; b.className = "fav-item"; b.title = x.kind === "star" ? name : `${name}: ${x.name}`;
+    b.append(Object.assign(document.createElement("img"), { src: savedIcon(x.kind), alt: "" }),
+      Object.assign(document.createElement("span"), { className: "label", textContent: name, dir: "auto" }),
+      Object.assign(document.createElement("span"), { className: "n", textContent: fmtDist(d) }));
+    b.addEventListener("click", () => {
+      map.flyTo({ center: x.pos, zoom: Math.max(map.getZoom(), 16.5), duration: reduceMotion ? 0 : 1400, essential: true });
+      // a phone has no room for the legend and the card at once
+      if (innerWidth < 900 && legend.dataset.open === "true") $("legendToggle").click();
+      openFav(x);
+    });
+    li.append(b); return li;
+  });
+  const note = (t) => Object.assign(document.createElement("li"), { className: "fav-note", textContent: t });
+  if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz."))); return; }
+  const acts = document.createElement("li"); acts.className = "fav-acts";
+  const btn = (t, fn) => { const x = Object.assign(document.createElement("button"), { type: "button", textContent: t }); x.addEventListener("click", () => fn(x)); return x; };
+  const other = ON_MAPS ? HOME_OF.world : HOME_OF.maps;
+  // (the shareable link carries the hearts only, so it is offered once there is one)
+  if (l.some((x) => x.kind === "star")) acts.append(btn(tr("Link zum Mitnehmen"), shareFavs));
+  acts.append(
+    btn(tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen"), () => { location.href = `${other}/#favoriten=${favPack(true)}`; }));
+  ul.replaceChildren(...rows, note(tr(ON_MAPS ? "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste." : "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.")), acts);
+}
+map.on("moveend", () => { if (favListOpen) renderFavList(); });
+
+/* ---------- taking them along: the list packed into the link's # (never sent to the server, a browser keeps the part
+   after # to itself), opened on another device or the other address it asks before anything is added ---------- */
+// (roles: home and work go along only to this person's own other address, never into a link that may be passed on)
+function favPack(roles = false) {
+  const KIND = { home: 0, work: 1, star: 2 };
+  const s = JSON.stringify(savedList().filter((x) => roles || x.kind === "star").map((x) => [KIND[x.kind], x.pos[0], x.pos[1], x.name, ...(x.k ? [x.k] : [])]));
+  let bin = ""; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function favUnpack(t) {
+  try {
+    const bin = atob(t.replace(/-/g, "+").replace(/_/g, "/")), bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    const a = JSON.parse(new TextDecoder().decode(bytes)), KIND = ["home", "work", "star"];
+    if (!Array.isArray(a)) return [];
+    return a.slice(0, SAVE_MAX).filter((r) => Array.isArray(r) && Number.isInteger(r[0]) && KIND[r[0]] && Number.isFinite(r[1]) && Number.isFinite(r[2]) && Math.abs(r[1]) <= 180 && Math.abs(r[2]) <= 90)
+      .map((r) => ({ kind: KIND[r[0]], pos: [+(+r[1]).toFixed(6), +(+r[2]).toFixed(6)], name: typeof r[3] === "string" ? r[3].slice(0, 120) : "", ...(typeof r[4] === "string" && /^[a-z]{1,20}$/.test(r[4]) ? { k: r[4] } : {}) }));
+  } catch { return []; }
+}
+function shareFavs(btn) {
+  const n = savedList().filter((x) => x.kind === "star").length, u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin);
+  const q = new URLSearchParams(location.search);
+  if (q.has("city")) u.searchParams.set("city", q.get("city"));
+  u.hash = "favoriten=" + favPack();
+  const s = { url: u.href, title: tr("Meine Favoriten"), text: tr("Favoriten zum Übernehmen: {n}", { n: fmt(n) }) };
+  if (navigator.share && coarsePointer.matches) {
+    navigator.share(s).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
+    return;
+  }
+  openShare(s, btn);
+}
+// a link with favourites opened: they are added only after a yes (home and work only where this device has none yet)
+{
+  const h = hashParams(), packed = h.get("favoriten");
+  if (packed != null) {
+    h.delete("favoriten"); writeHash(h);
+    const incoming = favUnpack(packed);
+    if (incoming.length) map.once("idle", () => {
+      const n = $("notice");
+      clearTimeout(flash.t);
+      n.classList.remove("under-sign"); n.style.top = "";
+      const acts = Object.assign(document.createElement("span"), { className: "notice-acts" });
+      const yes = Object.assign(document.createElement("button"), { type: "button", className: "notice-yes", textContent: tr("Übernehmen") });
+      const no = Object.assign(document.createElement("button"), { type: "button", className: "notice-no", textContent: tr("Abbrechen") });
+      acts.append(yes, no);
+      n.replaceChildren(document.createTextNode(tr("Favoriten aus dem Link: {n}. Übernehmen? Sie bleiben nur auf diesem Gerät.", { n: fmt(incoming.length) })), acts);
+      n.hidden = false;
+      no.addEventListener("click", () => { n.hidden = true; });
+      yes.addEventListener("click", () => {
+        const l = savedList();
+        let added = 0, full = false;
+        for (const x of incoming) {
+          if (l.some((y) => y.kind === x.kind && samePlace(y.pos, x.pos))) continue;
+          if (x.kind !== "star" && l.some((y) => y.kind === x.kind)) continue;
+          if (l.length >= SAVE_MAX) { full = true; break; }
+          l.push(x); added++;
+        }
+        savedWrite(l);
+        flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(added) }) + (full ? " " + tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) }) : ""));
+      });
+      yes.focus({ preventScroll: true });
+    });
+  }
 }
 
 // suggestions while typing come only from what this page already has: places, stops, cities
@@ -4133,7 +4415,9 @@ function found(it) {
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
-  if (it.f) openCard(it.f);
+  // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
+  if (it.saved) openFav(it.saved);
+  else if (it.f) openCard(it.f);
   else showAddress(it);
 }
 // an address: its name, where it is, and a route there
@@ -5764,10 +6048,12 @@ if (WORLD) map.once("load", () => {
 // the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)
 const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","id","it","ja","ko","nl","pl","pt","pt-BR","ru","sv","tr","uk","ur","vi","zh-CN","zh-TW"].includes(LANG)
   ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
-const fetchWorld = (file, kind) => Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+// (each file asked for once, however many parts of the page want it)
+const WORLD_FILES = new Map();
+const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
-});
+})).get(file);
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
    A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
@@ -5983,6 +6269,9 @@ if (WORLD) {
     // (moved countries carry no cities: the ones under them belong to somewhere else)
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
+    // the tiles' place names too, kept above the sea but under the route and the player
+    // (from the bottom up, so the stand-ins end on top and are still placed first)
+    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id, "route-casing"); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
     if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
@@ -6144,6 +6433,99 @@ if (WORLD) {
   map.on("moveend", place);
   document.addEventListener("island", place);
 }
+
+/* ---------- the world: the smaller places from the map tiles' own names, more of them the closer you come ----------
+   Far out only countries and the tags above. Then, lighter and smaller than a tag: regional cities from zoom 5, towns
+   from 8, villages from 11 (a phone, showing less ground, half a step earlier), until the blips take over at 15.
+   Where names would crowd, the bigger kind wins, within a kind the capital, then the tiles' rank (the most people
+   nearby); every name keeps a margin of free space round it, so a dense region thins out and an empty one still
+   reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
+   stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
+const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
+if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
+  const early = innerWidth <= 640 ? 0.5 : 0;
+  // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
+  // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
+  const shaped = !["ar", "fa", "ur", "he", "hi", "bn", "si", "ta", "th"].includes(LANG);
+  const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
+  // a city that wears a tag (every capital, the big cities, Austria's Landeshauptstädte) gets no second name from the
+  // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's, so: the same
+  // name within about 30 km of a tag. (London in Ontario and Birmingham in Alabama keep theirs.) The name first, a
+  // match the map looks up by hash, so only a namesake is ever tested against the squares
+  const named = (key, list) => ["match", ["coalesce", ["get", key], ""], [...new Set(list.filter(Boolean))], true, false];
+  const near = ["within", { type: "MultiPolygon", coordinates: [...cities.map((c) => c.at), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.start)]
+    .map(([x, y]) => { const dy = 0.27, dx = dy / Math.max(0.2, Math.cos(y * Math.PI / 180)); return [[[x - dx, y - dy], [x + dx, y - dy], [x + dx, y + dy], [x - dx, y + dy], [x - dx, y - dy]]]; }) }];
+  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
+    ["all", ["any", named("name_en", cities.map((c) => c.en)), named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])], near]];
+  const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]]];
+  const is = (cls) => ["==", ["get", "class"], cls];
+  // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
+  // around), from 11 the order within a small square of the map. Those listed come a tier early, so an empty region
+  // gets its names from far out, while a busy one is already full of bigger names
+  const listed = (cls) => ["all", is(cls), ["<=", ["coalesce", ["get", "rank"], 99], 10]];
+  // capitals of a state or province first, then the tiles' rank (1 the biggest), a town after the cities
+  const prio = ["+", ["coalesce", ["get", "rank"], 30], ["match", ["to-number", ["get", "capital"], 0], 3, -40, 4, -30, 5, -20, 6, -10, 0], ["match", ["get", "class"], "city", 0, 15]];
+  const ink = { "text-color": "#F5F8FC", "text-halo-color": "#0A121E", "text-halo-width": 1.6, "text-halo-blur": 0.4 };
+  const text = (font, size, pad) => ({ "text-field": nm, "text-font": [font], "text-size": size, "text-padding": pad, "text-max-width": 8,
+    "text-line-height": 1.1, "symbol-sort-key": prio });
+  // a small white dot with a dark ring marks a regional city while the map is still too coarse to show it
+  map.addImage("w-punkt", (() => { const c = document.createElement("canvas"); c.width = c.height = 14; const g = c.getContext("2d");
+    g.beginPath(); g.arc(7, 7, 5, 0, 7); g.fillStyle = "#F5F8FC"; g.fill(); g.lineWidth = 2.4; g.strokeStyle = "#0A121E"; g.stroke(); return g.getImageData(0, 0, 14, 14); })(), { pixelRatio: 2 });
+  // the stand-ins: one empty box per tag and country name on screen, placed first and never drawn
+  map.on("styleimagemissing", (e) => { const m = /^ob-(\d+)-(\d+)$/.exec(e.id); if (m) map.addImage(e.id, { width: +m[1], height: +m[2], data: new Uint8Array(+m[1] * +m[2] * 4) }); });
+  map.addSource("w-frei", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const layers = [
+    { id: "w-ort-frei", source: "w-frei", layout: { "icon-image": ["get", "img"], "icon-offset": ["get", "off"], "icon-allow-overlap": true, "icon-padding": 0 },
+      paint: { "icon-opacity": 0 } },
+    { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind(is("city"), listed("town")),
+      layout: { ...text("Noto Sans Bold", ["match", ["get", "class"], "city", 13, 12], ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
+                "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
+    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 14, 12), paint: ink },
+    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: ["all", kind(is("town"), listed("village")),
+      // below zoom 11 only the first two of their square (Java, the Ganges plain and the Po valley stay readable)
+      ["any", ["<=", ["coalesce", ["get", "rank"], 99], 12], [">=", ["zoom"], 11]]],
+      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-color": "#E6ECF3" } },
+    { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#DCE4EE" } },
+    // before that, the first village of its square only where it stays far from every other name: the taiga, the
+    // outback and the desert get their villages early, a busy region does not
+    { id: "w-ort-dorf-fern", minzoom: 9.5 - early, maxzoom: 11 - early, filter: kind(["all", is("village"), ["<=", ["coalesce", ["get", "rank"], 99], 11]]),
+      layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#DCE4EE" } },
+  ];
+  // under the route, the player and every blip layer (blips win a spot, whichever was added first), the stand-ins
+  // above the names so they are placed first
+  for (const [i, l] of layers.entries()) {
+    map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
+    if (l.filter) BASE_FILTER[l.id] = l.filter;
+  }
+  // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
+  let last = "";
+  const frei = () => {
+    const at = map.getCanvas().getBoundingClientRect(), feats = [], keys = [];
+    for (const el of document.querySelectorAll(".city-mark, .map-county")) {
+      if (!el.isConnected || el.hidden || el.style.opacity === "0" || el.classList.contains("cmp-city") || el.classList.contains("cmp-tag")) continue;
+      const a = el.getBoundingClientRect(); if (!a.width) continue;
+      const n = el.querySelector(".city-name")?.getBoundingClientRect();
+      const b = n ? { l: Math.min(a.left, n.left), r: Math.max(a.right, n.right), t: Math.min(a.top, n.top), b: Math.max(a.bottom, n.bottom) } : { l: a.left, r: a.right, t: a.top, b: a.bottom };
+      // anchored at the pin (or the name's middle), the box's own middle as offset: both stay put while zooming
+      const x = a.left + a.width / 2 - at.left, y = a.top + a.height / 2 - at.top;
+      // (with 8 px of air all round, so a name does not touch a pin)
+      const w = Math.ceil((b.r - b.l + 16) / 4) * 4, h = Math.ceil((b.b - b.t + 16) / 4) * 4;
+      // (in steps of 4 px, like the size: a marker moved by a fraction of a pixel is no change)
+      const off = [Math.round(((b.l + b.r) / 2 - at.left - x) / 4) * 4, Math.round(((b.t + b.b) / 2 - at.top - y) / 4) * 4];
+      const ll = map.unproject([x, y]);
+      feats.push({ type: "Feature", properties: { img: `ob-${w}-${h}`, off }, geometry: { type: "Point", coordinates: [ll.lng, ll.lat] } });
+      keys.push(`${el.textContent}|${w}|${h}|${off}`);
+    }
+    const key = keys.sort().join(";");
+    if (key === last) return;
+    last = key;
+    map.getSource("w-frei")?.setData({ type: "FeatureCollection", features: feats });
+  };
+  // (after the country names have taken their places: they listen to the same event and were there first)
+  document.addEventListener("labels", frei);
+  frei();
+});
 
 // width of a label in the HUD type, measured once per text and size
 const textCanvas = document.createElement("canvas").getContext("2d"), textCache = new Map();
