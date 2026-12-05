@@ -606,6 +606,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // two coming to the ends of their courses at the same place (two lines ending in one loop, where the curve
     // turns them apart): one behind the other by how far each still has to go (term -2)
     const bothEnd = (a, b) => {
+      // (trams and trains only: buses ending at one place stand at their own stops, and this held one in the street
+      // behind another standing at its stop in Oslo)
+      if (a.p.kind === "bus" || b.p.kind === "bus") return false;
       const ta = totalOf(a.p), tb = totalOf(b.p);
       if (a.p === b.p || a.ref < ta - 200 || b.ref < tb - 200) return false;
       const ea = a.p.g[a.p.g.length - 1], eb = b.p.g[b.p.g.length - 1];
@@ -616,7 +619,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (bAhead) ahead(a, b, Math.abs(d), -2); else ahead(b, a, Math.abs(d), -2);
       return true;
     };
-    const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2);
+    // (the U-Bahn keeps to its own tracks: never in the way of a tram or bus, nor they in its, where a course of it
+    // is not mapped as underground or up on a viaduct)
+    const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2) && (a.p.kind === "metro") === (b.p.kind === "metro");
     // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
     // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
     // one behind braked and sped up by turns
