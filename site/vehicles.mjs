@@ -591,14 +591,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (left || t - roundAt >= roundLen) {
       const was = new Map(round.map((q) => [q.key, q.along]));
       const moving = map.isMoving();
+      // (the rounds keep an even beat, whenever the frame comes that works one through)
+      const beat = left || t - roundAt >= 2 * roundLen ? t : roundAt + roundLen;
       let len = moving ? MOVING_ROUND : ROUND, ahead = len - ROUND;
       // (never a time before the last round's: a jump out of the box in the middle of a long round, the map not
       // moving, would have looked up to 0.75 s back; that round lasts as much longer instead)
-      if (t + ahead < targetAt) { ahead = targetAt - t; len = ahead + ROUND; }
-      targetAt = t + ahead;
+      if (beat + ahead < targetAt) { ahead = targetAt - beat; len = ahead + ROUND; }
+      // the round's goal is the clock at its own beat, not at the frame that works it through (up to a frame later):
+      // every round then covers the same stretch of time in the same time, and a vehicle keeps an even pace. With
+      // the frame's moment the goal moved on by up to a frame's worth while the end stayed on the beat, and the
+      // speed stepped by a few percent four times a second (seen as a shiver in the driver's view)
+      targetAt = beat + ahead;
       const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
       roundBox = [w - px, s - py, e + px, n + py];
-      roundAhead = ahead; roundBack = len / 1000;
+      roundAhead = targetAt - t; roundBack = len / 1000;
       round = vehicles(roundBox, left);
       for (const q of round) {
         // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
@@ -607,8 +613,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         q.to = q.along;
         q.from = from != null ? (Math.abs(q.to - from) < 60 ? from : q.to) : q.back != null && q.back <= q.to && q.to - q.back < 60 ? q.back : q.to;
       }
-      // (the rounds keep an even beat, whenever the frame comes that works one through)
-      roundAt = left || t - roundAt >= 2 * roundLen ? t : roundAt + roundLen;
+      roundAt = beat;
       roundLen = len;
       fromAt = lastFrame;   // from where it was drawn at the last frame to its new place at the end of this round
     }
