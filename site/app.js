@@ -3299,8 +3299,11 @@ function startRide(v) {
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
-      else if (riding.ego && !at.under) try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([at.lng, at.lat], at.alt, riding.bear, 84)); } catch {}
-      else {
+      else if (riding.ego && !at.under) {
+        const c = egoSmooth(riding, at, now);
+        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear, 84)); } catch {}
+      } else {
+        riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
         const pad = cardPad();
         map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
@@ -3321,6 +3324,35 @@ async function egoEdges() {
     povEdges ??= mod.makeEdges(map, { on: () => !!riding?.ego && map.getPitch() > 70 });
   }
   if (!map.getLayer(povEdges.id)) map.addLayer(povEdges, map.getLayer("route-casing") ? "route-casing" : undefined);
+}
+/* the driver's view rides on a smoothed path. The vehicle's place is read from its last drawn frame and shown in the
+   next, so every unevenly timed frame moves the camera a bit too far or too short. From high above nobody sees that;
+   at a driver's eyes, with the street right in front, it read as a shiver (with vehicles.mjs's uneven rounds). An alpha-beta
+   filter (place and speed, in metres) follows it at an even pace without falling behind; it never strays more than
+   half a metre from the vehicle's own place (the cab is just behind), and starts afresh after a jump (another trip,
+   back from looking around) */
+function egoSmooth(r, at, now) {
+  const kx = 111320 * Math.cos(at.lat * Math.PI / 180), ky = 110540, s = r.cam;
+  if (!s || now - s.t > 300 || Math.hypot((at.lng - s.lng) * kx, (at.lat - s.lat) * ky) > 30) {
+    r.cam = { lng: at.lng, lat: at.lat, alt: at.alt, vx: 0, vy: 0, va: 0, t: now, fresh: true };
+    return r.cam;
+  }
+  const dt = (now - s.t) / 1000;
+  if (dt <= 0) return s;
+  s.t = now;
+  const zx = (at.lng - s.lng) * kx, zy = (at.lat - s.lat) * ky, za = at.alt - s.alt;
+  // (the second frame gives the speed to start from)
+  if (s.fresh) { s.fresh = false; s.vx = zx / dt; s.vy = zy / dt; s.va = za / dt; s.lng = at.lng; s.lat = at.lat; s.alt = at.alt; return s; }
+  // (a time constant of 0.12 s: what is left after the even gliding is a frame or two of uneven timing)
+  const a = 1 - Math.exp(-dt / 0.12), b = (a * a) / (2 - a);
+  const px = s.vx * dt, py = s.vy * dt, pa = s.va * dt, rx = zx - px, ry = zy - py, ra = za - pa;
+  let x = px + a * rx, y = py + a * ry;
+  s.vx += (b / dt) * rx; s.vy += (b / dt) * ry; s.va += (b / dt) * ra;
+  s.alt += pa + a * ra;
+  const off = Math.hypot(x - zx, y - zy);
+  if (off > 0.5) { x = zx + ((x - zx) * 0.5) / off; y = zy + ((y - zy) * 0.5) / off; }
+  s.lng += x / kx; s.lat += y / ky;
+  return s;
 }
 function setEgo(on) {
   if (!riding || !!riding.ego === on) return;
