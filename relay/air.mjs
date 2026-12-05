@@ -334,7 +334,8 @@ export function createRelay(opts = {}) {
     };
     const rows = async (L, side) => Promise.all(order(L).map(async ({ x, st, time }) => {
       const a = store.get(x.hex);
-      const rt = a?.cs ? await route(a) : x.cs ? routeCache.get(x.cs)?.route : null;
+      // (what is known now: a board never waits for route files; those are fetched in the background, see track())
+      const rt = x.cs ? routeCache.get(x.cs)?.route : null;
       // (once known, kept: a reading where the route does not fit for a moment does not take it off the board)
       const other = (side === "arr" ? (rt?.to?.icao === ap.icao ? rt.from : null) : (rt?.from?.icao === ap.icao ? rt.to : null)) || x[side];
       x[side] = other;
