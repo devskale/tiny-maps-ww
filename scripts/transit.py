@@ -13,7 +13,9 @@ Writes site/data/<slug>/transit2.json (transit.json was the form before compact 
               t: [[first departure seconds, weekday mask], ...]}]
   foot:     [[stop, stop, seconds], ...] transfers on foot between nearby stops
 Trips are grouped into patterns (same route, same stops); a pattern keeps the median running time between stops.
-The weekday mask comes from one ordinary week (WEEK_MONDAY, pick one without public holidays): bit 0 Monday.
+The weekday mask comes from one ordinary week (WEEK_MONDAY, pick one without public holidays): bit 0 Monday. The
+seven days may also begin on another day (each date sets its own weekday's bit): a city matched to its operator's
+real time is best built from today on, as some feeds give a trip another id or course from one week to the next.
 For a city whose real time is matched to the timetable in the browser (feeds.json, rt kind other than "wl") it also
 writes site/data/<slug>/rt-index.json, loaded only when its vehicles are shown:
   sid:  [GTFS stop_id, ...] every stop id once;  pre: the prefix all trip ids share (cut off below)
@@ -94,13 +96,13 @@ def main():
         if "calendar.txt" in z.namelist():
             for r in rows(z, "calendar.txt"):
                 m = 0
-                for i, d in enumerate(week):
+                for d in week:
                     ds = d.strftime("%Y%m%d")
                     if r["start_date"] <= ds <= r["end_date"] and r[d.strftime("%A").lower()] == "1":
-                        m |= 1 << i
+                        m |= 1 << d.weekday()
                 mask[r["service_id"]] = m
         if "calendar_dates.txt" in z.namelist():
-            days = {d.strftime("%Y%m%d"): i for i, d in enumerate(week)}
+            days = {d.strftime("%Y%m%d"): d.weekday() for d in week}
             for r in rows(z, "calendar_dates.txt"):
                 i = days.get(r["date"])
                 if i is None:
