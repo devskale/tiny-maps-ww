@@ -3305,23 +3305,49 @@ function startRide(v) {
       const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
+      const to = rideGlide(riding, at, dt);
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
       else if (riding.ego && !at.under) {
-        const c = egoSmooth(riding, at, now);
+        const c = egoSmooth(riding, to, now);
         try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
         const pad = cardPad();
-        map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
+        map.jumpTo({ center: [to.lng, to.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
+}
+/* a jump of the ridden vehicle is no cut of the camera. A reading that moves it a long way at once (the first one
+   after it ran by the timetable, one over five minutes off), or a frame in which it is not drawn and its place comes
+   from the timetable, moved the picture by metres to hundreds of metres in one frame, and back. The camera keeps
+   where it was and glides over to the vehicle in about a second (a critically damped spring on the gap: no
+   overshoot, starting and ending gently). Driving, braking and pulling away pass straight through: only a step of
+   more than 3 m beyond where the vehicle's last speed would have taken it counts as a jump. In the cab a jump of
+   more than 30 m is a cut (gliding there would fly the seat through the houses), and so is one of over 3 km */
+function rideGlide(r, at, dt) {
+  const kx = 111320 * Math.cos(at.lat * Math.PI / 180), ky = 110540, g = r.glide;
+  if (!g || dt <= 0) { if (!g) r.glide = { lng: at.lng, lat: at.lat, vx: 0, vy: 0, ox: 0, oy: 0, wx: 0, wy: 0 }; return at; }
+  const mx = (at.lng - g.lng) * kx, my = (at.lat - g.lat) * ky, jx = mx - g.vx * dt, jy = my - g.vy * dt, j = Math.hypot(jx, jy);
+  g.lng = at.lng; g.lat = at.lat;
+  if (j > 3) {
+    // (its speed stays the one from before the jump)
+    if (j > (r.ego && !at.under ? 30 : 3000)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
+    g.ox -= jx; g.oy -= jy;
+  } else { g.vx = mx / dt; g.vy = my / dt; }
+  if (!g.ox && !g.oy) return at;
+  // (the spring's exact step: x' = (x + (w + x/T) t) e^(-t/T), w' = (w - (w + x/T) t/T) e^(-t/T))
+  const T = 0.3, e = Math.exp(-dt / T), cx = g.wx + g.ox / T, cy = g.wy + g.oy / T;
+  g.ox = (g.ox + cx * dt) * e; g.oy = (g.oy + cy * dt) * e;
+  g.wx = (g.wx - (cx * dt) / T) * e; g.wy = (g.wy - (cy * dt) / T) * e;
+  if (Math.hypot(g.ox, g.oy) < 0.01 && Math.hypot(g.wx, g.wy) < 0.05) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
+  return { ...at, lng: at.lng + g.ox / kx, lat: at.lat + g.oy / ky };
 }
 /* the driver's view rides on a smoothed path. The vehicle's place is read from its last drawn frame and shown in the
    next, so every unevenly timed frame moves the camera a bit too far or too short. From high above nobody sees that;

@@ -281,13 +281,20 @@ function tflFeed(F, T, gids) {
       }
       return null;
     };
+    // a trip whose own bus was seen in the last ten minutes belongs to that bus. A reading without it (the stops asked
+    // were others, or ones it has passed) left the trip free, and the next bus of its line, minutes behind, took it:
+    // the trip was told it runs that much later, and its vehicle jumped hundreds of metres back or left the map (a
+    // ride along on it with it). A bus known as one trip stays that trip too (also while that trip is out of view)
+    const owned = new Set(), OWN = 600000;
+    for (const x of byVeh.values()) if (now - x.at < OWN) owned.add(x.key);
     const out = [], taken = new Set(), done = new Set(), pairs = [];
     for (const [v, preds] of veh) {
       preds.sort((p, q) => p.t - q.t);
       const mine = byVeh.get(v), a = mine && byKey.get(mine.key);
       const m = a && !taken.has(a.key) && onTrip(a, preds);
       if (m) { taken.add(a.key); done.add(v); mine.at = Date.now(); out.push({ key: a.key, ...m }); continue; }
-      for (const b of asked) { const n = b.line === preds[0].line && onTrip(b, preds); if (n && Math.abs(n.sec) < 1200) pairs.push({ v, a: b, m: n, d: Math.abs(n.sec) }); }
+      if (mine && now - mine.at < OWN) continue;
+      for (const b of asked) { if (owned.has(b.key)) continue; const n = b.line === preds[0].line && onTrip(b, preds); if (n && Math.abs(n.sec) < 1200) pairs.push({ v, a: b, m: n, d: Math.abs(n.sec) }); }
     }
     pairs.sort((p, q) => p.d - q.d);
     for (const { v, a, m } of pairs) {
