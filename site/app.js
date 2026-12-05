@@ -1655,12 +1655,14 @@ function roofZoom(center, zoom, pitch, bearing) {
   return Math.min(zoom, z);
 }
 {
-  const before = map.transformCameraUpdate;
-  map.transformCameraUpdate = (s) => {
+  // (MapLibre 6 takes it through setTransformCameraUpdate; one set before stays in front of this one)
+  const before = map._camera?.transformCameraUpdate ?? map.transformCameraUpdate;
+  const clamp = (s) => {
     const a = (before && before(s)) || {};
     const zoom = a.zoom ?? s.zoom, z = roofZoom(a.center ?? s.center, zoom, a.pitch ?? s.pitch, a.bearing ?? s.bearing);
     return z < zoom - 1e-6 ? { ...a, zoom: z } : a;
   };
+  if (map.setTransformCameraUpdate) map.setTransformCameraUpdate(clamp); else map.transformCameraUpdate = clamp;
 }
 // (a view that arrives too low, from a link or after the houses came in, goes up once they are known)
 onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoom(), map.getPitch(), map.getBearing()); if (z < map.getZoom() - 0.01) map.jumpTo({ zoom: z }); });
