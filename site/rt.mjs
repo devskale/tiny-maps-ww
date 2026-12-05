@@ -230,28 +230,42 @@ function hfpFeed(F, idx, trips) {
   };
 }
 
-// London: TfL's predictions for the lines in view, every bus of them with its expected time at each stop ahead (one
-// request a reading for up to rt.perCall lines, far under the 50 a minute TfL allows without a key; more lines in
-// view take turns, those not asked for longest first). A prediction names the bus (vehicleId), not the timetable's
-// trip: a bus is paired with the trip of its line whose time at that stop is nearest, and stays that trip
+// London: TfL's predictions at the stops ahead of the buses in view. TfL answers one stop a request (about 12 KB,
+// every bus of every line on its way there in the next half hour); a line's own answer is all of London, some 200 KB
+// of text per line. So: the stops that the most trips in view reach within their next three stops, at most rt.perCall
+// requests a reading (8 every 45 s: about 11 a minute, under the 50 TfL allows without a key), the stops not asked
+// for longest first. A prediction names the bus (vehicleId), not the timetable's trip: a bus is paired with the trip
+// of its line whose time at that stop is nearest, and stays that trip
 function tflFeed(F, T, gids) {
-  const rt = F.rt, byVeh = new Map(), per = rt.perCall || 15, askedAt = new Map();
+  const rt = F.rt, byVeh = new Map(), per = rt.perCall || 8, askedAt = new Map();
   return async (asked) => {
-    // (the trips come nearest first, then those known longest ago: their lines in that order, the least recently
-    // asked first)
-    const order = [...new Set(asked.map((a) => a.line))];
-    order.sort((p, q) => (askedAt.get(p) || 0) - (askedAt.get(q) || 0));
-    const ask = order.slice(0, per);
+    const want = new Map();
+    for (const a of asked) {
+      const gs = gids[a.pi];
+      for (let ki = a.k + 1; ki < gs.length && ki <= a.k + 3; ki++) (want.get(gs[ki]) || want.set(gs[ki], new Set()).get(gs[ki])).add(a.key);
+    }
+    // (greedy: each next stop the one that reaches most trips not reached yet; of equals, the one asked longest ago)
+    const ask = [], covered = new Set();
+    while (ask.length < per && want.size) {
+      let best = null, bn = 0;
+      for (const [stop, keys] of want) {
+        let n = 0; for (const k of keys) if (!covered.has(k)) n++;
+        if (n > bn || (n === bn && n && (askedAt.get(stop) || 0) < (askedAt.get(best) || 0))) { bn = n; best = stop; }
+      }
+      if (!best) break;
+      for (const k of want.get(best)) covered.add(k);
+      want.delete(best); ask.push(best);
+    }
     if (!ask.length) return [];
     let rows;
     try {
-      const r = await fetch(rt.url.replace("{ids}", ask.map((l) => encodeURIComponent(l.toLowerCase())).join(",")));
-      if (!r.ok) throw new Error("upstream " + r.status);
-      rows = await r.json();
+      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))))).flat();
     } catch { return null; }
     const now = Date.now();
-    for (const l of ask) askedAt.set(l, now);
-    const lines = new Set(ask), veh = new Map();
+    for (const stop of ask) askedAt.set(stop, now);
+    if (askedAt.size > 3000) askedAt.clear();
+    const lines = new Set(asked.map((a) => a.line)), veh = new Map();
     for (const r of rows) {
       if (!r?.vehicleId || !lines.has(r.lineName)) continue;
       const t = Date.parse(r.expectedArrival) / 1000;
