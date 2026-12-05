@@ -3748,6 +3748,42 @@ if (!WORLD) map.on("moveend", () => {
   if (c && c.slug !== shownPlace?.slug) enterCity(c, false);
 });
 
+/* ---------- the world page follows where the view is: a capital with live Öffis (/london), an Austrian city (/wien),
+   Austria (/) or the world (/welt) names the legend, the tab and the address, so a reload or a shared link opens the
+   page for that place. (The Öffis already follow the view, see the vehicles' city below, and so does Miniatur.) A new
+   place counts once the middle of the view has stayed in it for a second, at a zoom where it means something: no
+   flapping at a border, and a flight that only passes over a city changes nothing ---------- */
+function worldPlace() {
+  const z = map.getZoom(), c = map.getCenter(), p = [c.lng, c.lat];
+  const inB = (b) => b && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1];
+  if (z >= 9) {
+    for (const [slug, F] of Object.entries(FEEDS)) if (F.page === "world" && inB(F.bounds)) return { slug, name: placeName(F.name), path: `/${slug}` };
+    for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
+  }
+  if (z >= 6 && inAustria(p)) return { slug: "oesterreich", name: CITIES.oesterreich.name, path: "/" };
+  return { slug: "welt", name: CITY.name, path: "/welt" };
+}
+// (Austria's border once it is loaded on the world page, else the box around it)
+const inAustria = (p) => (AT_AREA ? inRing(p, AT_AREA.coordinates[0]) : p[0] > AT_BOX[0][0] && p[0] < AT_BOX[1][0] && p[1] > AT_BOX[0][1] && p[1] < AT_BOX[1][1]);
+let worldHere = WORLD ? (FOCUS?.slug || "welt") : null;
+if (WORLD) {
+  let timer = 0, pending = null;
+  const apply = (pl) => {
+    worldHere = pl.slug;
+    document.title = `${pl.name}, ${tr("Karte")}`;
+    document.querySelector(".legend-title").textContent = pl.name;
+    for (const a of document.querySelectorAll(".city-link.is-live")) a.dataset.here = a.getAttribute("href") === pl.path ? "1" : "";
+    if (location.pathname !== pl.path) history.replaceState(history.state, "", pl.path + location.search + location.hash);
+  };
+  map.on("moveend", () => {
+    const pl = worldPlace();
+    if (pl.slug === worldHere) { clearTimeout(timer); pending = null; return; }
+    if (pending === pl.slug) return;
+    pending = pl.slug; clearTimeout(timer);
+    timer = setTimeout(() => { pending = null; const now = worldPlace(); if (now.slug === pl.slug && now.slug !== worldHere) apply(now); }, 1000);
+  });
+}
+
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
 // a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
 for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()], [$("settings"), () => $("settingsClose").click()]]) {
@@ -5994,7 +6030,10 @@ function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
   // (the voices of tts/vits.mjs take the language from their address: the worker calls load() without arguments)
-  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${WORLD ? "&de=0" : ""}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${WORLD ? "&de=0" : ""}`, location.href).href).then((e) => {
+  // (?de=0 outside Austria: no German voice for the names there. On the world page that is where the navigation
+  // starts, as the world page reaches Austria too)
+  const here = player.pos || [map.getCenter().lng, map.getCenter().lat], de0 = WORLD && !inAustria(here) ? "&de=0" : "";
+  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${de0}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${de0}`, location.href).href).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
     playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
