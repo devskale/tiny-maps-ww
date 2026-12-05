@@ -165,6 +165,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .city-mark[data-side="left"] .city-name { left: auto; right: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .city-mark[data-side="right"] .city-name { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .city-mark[data-side="below"] .city-name { bottom: auto; top: calc(100% + 7px); }
+/* the favourites in a city, counted on its name (far out the pin covers their hearts) */
+.city-fav { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; vertical-align: top; letter-spacing: .02em; }
+.city-fav img { width: 1em; height: 1em; margin: -1px 0; }
 
 /* where each ride starts: the line and its departure */
 .ride-badge { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 2px 6px rgb(10 18 30 / .35); pointer-events: none; }

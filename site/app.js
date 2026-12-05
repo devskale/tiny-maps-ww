@@ -3931,7 +3931,26 @@ async function setupFavs() {
     "symbol-height-offset": ["coalesce", ["get", "h"], 0] },
     paint: { "text-color": "#FFFFFF", "text-halo-color": C.ink, "text-halo-width": 1.5 } }, map.getLayer("player-shadow") ? "player-shadow" : undefined);
 }
+// far out the cities are pins over the map (see cityMarks), drawn over a heart in the middle of town: the hearts in
+// a city show as a count on its name
+function favCityCounts() {
+  const l = favsOn() ? savedList() : [];
+  for (const [el] of cityMarks) {
+    const c = CITIES[el.dataset.slug], name = el.querySelector(".city-name"), b = c?.bounds;
+    const n = b ? l.filter((x) => x.pos[0] > b[0][0] && x.pos[0] < b[1][0] && x.pos[1] > b[0][1] && x.pos[1] < b[1][1]).length : 0;
+    let tag = name.querySelector(".city-fav");
+    if (!n) { tag?.remove(); continue; }
+    if (!tag) {
+      tag = Object.assign(document.createElement("span"), { className: "city-fav" });
+      tag.append(Object.assign(document.createElement("img"), { src: savedIcon("star"), alt: tr("Favoriten") }), document.createElement("b"));
+      name.append(tag);
+    }
+    tag.querySelector("b").textContent = fmt(n);
+  }
+}
+favCityCounts();
 function favsChanged() {
+  favCityCounts();
   favFeatures();
   map.getSource("favs")?.setData(favData());
   radar?.getSource("favs")?.setData(favData());
@@ -3976,6 +3995,7 @@ function openFav(x) {
   set.checked = favsOn();
   set.addEventListener("change", (e) => {
     localStorage.setItem("tv-favs", e.target.checked ? "on" : "off");
+    favCityCounts();
     for (const m of [map, radar]) if (m?.getLayer("favs")) m.setLayoutProperty("favs", "visibility", e.target.checked ? "visible" : "none");
   });
 }
