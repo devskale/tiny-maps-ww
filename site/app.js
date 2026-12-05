@@ -6125,9 +6125,10 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
     { id: "w-ort-dorf-fern", minzoom: 9.5 - early, maxzoom: 11 - early, filter: kind(["all", is("village"), ["<=", ["coalesce", ["get", "rank"], 99], 11]]),
       layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#DCE4EE" } },
   ];
-  // under every blip layer (those are added later, on top), the stand-ins above the names so they are placed first
+  // under the route, the player and every blip layer (blips win a spot, whichever was added first), the stand-ins
+  // above the names so they are placed first
   for (const [i, l] of layers.entries()) {
-    map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : undefined);
+    map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
     if (l.filter) BASE_FILTER[l.id] = l.filter;
   }
   // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
