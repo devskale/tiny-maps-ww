@@ -397,7 +397,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen };
   }
-  if (TEST) window.__aircraft = () => [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, st: p.st, pose: p.pose, hdg: p.hdg }));
+  // (?test: every aircraft, and where those drawn are on screen)
+  if (TEST) window.__aircraft = () => {
+    const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, at = new Map(drawn.map((d) => [d.p.hex, [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]]));
+    return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs, screen: at.get(p.hex) || null }));
+  };
   return {
     hit, get,
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
