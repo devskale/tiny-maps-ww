@@ -12,6 +12,9 @@ a { display: block; padding: 14px; background: #FF3D8F; color: #0A121E; font: 70
 a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 /* scripts whose letters join or carry marks: no spacing between them (move.js sets lang and dir) */
 :is(:lang(ar), :lang(fa), :lang(ur), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(si), :lang(th)) :is(h1, a) { letter-spacing: 0; }
+/* (Urdu's Nastaliq letters reach far above and below the line; Japanese breaks between phrases, not inside one) */
+:lang(ur) :is(h1, p, a) { line-height: 1.9; }
+:lang(ja) :is(h1, p, a) { word-break: auto-phrase; }
 /* (shown at once only in an installed app, see move.js; elsewhere only if the hand-over has not happened after a few
    seconds, so a browser that cannot run move.js still has the link) */
 main { animation: appear 0s 3s both; }
