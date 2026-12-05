@@ -95,7 +95,9 @@ export default {
     // here: their start script sends a visit on this address to the same page, see site/boot.js)
     if (url.hostname.split(".")[0] === "world" && !url.pathname.startsWith("/api/")) {
       if (["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) return Response.redirect("https://maps.nenaj.at" + url.pathname, 301);
-      return movePage(request, url, env);
+      // (a page's path has no file ending: the files the page itself loads, move.js and its own, are served as they are)
+      if (!/\.[a-z0-9]+$/i.test(url.pathname)) return movePage(request, url, env);
+      return env.ASSETS.fetch(request);
     }
     if (url.pathname === "/api/departures") return departures(url, ctx);
     if (url.pathname === "/api/trip") return trip(url, ctx);
@@ -184,7 +186,7 @@ async function movePage(request, url, env) {
   return out;
 }
 // (written into site/_headers for /move too, by scripts/pages.py)
-const MOVE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const MOVE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 // The page carries its stylesheet inline: allow exactly that block by its hash. The nonce lets the bot check
 // script Cloudflare adds to every page of the zone run, instead of filling the console with a blocked-script error.

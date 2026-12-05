@@ -22,9 +22,10 @@ const q = new URLSearchParams(location.search);
 // capital's page sent it here (site/boot.js)
 const from = (q.get("von") || location.pathname).replace(/\/+$/, "").toLowerCase();
 const again = q.has("nochmal");
-q.delete("von"); q.delete("nochmal");
 const path = PATHS.includes(from) ? from : "/welt";
-const search = q.toString() ? "?" + q : "";
+// (the rest of the query as it was written: ?lang=en, ?test)
+const rest = location.search.slice(1).split("&").filter((x) => x && !/^(von|nochmal)(=|$)/.test(x));
+const search = rest.length ? "?" + rest.join("&") : "";
 const hash = location.hash.slice(1);
 const target = (extra) => MAPS + path + search + ((hash || extra) ? "#" + [hash, extra].filter(Boolean).join("&") : "");
 
