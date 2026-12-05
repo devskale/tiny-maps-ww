@@ -383,7 +383,8 @@ export async function navStarted(goal, after) {
   const st = (await stations()).find((x) => d2(x.pos, goal.pos) < 30);
   if (st) startWatch(st, null); else stopWatch();
 }
-export function navStopped() { stopWatch(); closeList(); }
+// (ended by hand: a stop kept behind a charger goes too, from the link as well)
+export function navStopped() { stopWatch(); closeList(); if (watch.after) { watch.after = null; C.linkAfter(null); } }
 // arrived at the navigation's goal: the destination kept behind a charger stop, if there is one (it comes next)
 export function arrived() {
   const next = watch.after;
