@@ -29,14 +29,16 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 const PAINT = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line;
+uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
-vec3 T(vec2 d) { return texture(src, uv + d * px * r).rgb; }
+float R;   // (the brush here: r far off, growing to rn at the bottom of the screen, see hz)
+vec3 T(vec2 d) { return texture(src, uv + d * px * R).rgb; }
 float band(float h, float lo, float hi) { float x = mod(h - lo + 360.0, 360.0); x = x > 180.0 + (hi - lo) * 0.5 ? x - 360.0 : x;
   return clamp(min(x + 12.0, hi - lo + 12.0 - x) / 12.0, 0.0, 1.0); }
 void main() {
+  R = mix(r, max(r, rn), clamp((hz - uv.y) / hz, 0.0, 1.0));
   vec3 c = texture(src, uv).rgb;
   vec3 a = T(vec2(1, 0)), b = T(vec2(-1, 0)), d = T(vec2(0, 1)), e = T(vec2(0, -1));
   vec3 f = c, g = c, h = c, k = c;
@@ -211,7 +213,7 @@ function program(gl, fs) {
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -264,10 +266,16 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       // (the driver's view: pitch past the map's usual 62)
       const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
-      // stay unseen. Not in the driver's view: there the zoom belongs to the camera's height, most of the ground lies far
-      // off and small on the screen, and samples that many pixels apart made it crawl as the camera moved; the edge
-      // line is lighter there too (on ground seen that flat every kerb and shadow is an edge)
-      gl.uniform1f(paint.u.r, 1.5 * pr * Math.max(1, 2 ** ((z - 18) * (1 - pov))));
+      // stay unseen. In the driver's view only towards the bottom of the screen, where the ground is near and large:
+      // further up it lies far off and small, and samples that many pixels apart made it crawl as the camera moved
+      // (from the horizon, hz, down to the bottom edge it grows to the full size). The edge line is lighter there too
+      // (on ground seen that flat every kerb and shadow is an edge)
+      const big = 1.5 * pr * Math.max(1, 2 ** (z - 18));
+      gl.uniform1f(paint.u.r, big + (1.5 * pr - big) * pov);
+      gl.uniform1f(paint.u.rn, big);
+      // (the horizon's height on the screen, from below: MapLibre's field of view is 36.87 degrees)
+      const tilt = Math.min(89, map.getPitch());
+      gl.uniform1f(paint.u.hz, Math.min(1, 0.5 + 0.5 * Math.tan(((90 - tilt) * Math.PI) / 180) / Math.tan((18.435 * Math.PI) / 180)));
       gl.uniform1f(paint.u.line, 0.4 - 0.25 * pov);
       gl.uniform1f(paint.u.dk, 1 - 0.5 * Math.min(1, Math.max(0, (z - 17.5) / 1.5)));
       // far out (all Austria) the photo is a patchwork of flights: there the map keeps its own picture; red rock is no roof
