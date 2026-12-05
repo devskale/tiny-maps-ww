@@ -815,7 +815,46 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // by), which way it points (ux, uy) and the distance along at its middle (for the heights on a ramp). Kept from call
   // to call, nothing made new in a frame
   const poses = [];
+  // A bus's course is its street's axis from OpenStreetMap: a corner there is a few points 2 to 5 m apart, each a
+  // kink of 10 to 30 degrees, and on a straight stretch the points zigzag a little. Followed as it is, a model turns
+  // in small jolts at every kink. Its models follow the course smoothed instead: every metre along it the course's
+  // point there, averaged with its neighbours up to 6 m ahead and behind (weighted as a bell, 2.5 m wide; at the ends
+  // over fewer, so a terminus stays where it is). Each smoothed point belongs to the same distance along the course
+  // as before, so a bus still stands at its stop (in a corner the smoothed line runs up to half a metre inside the
+  // drawn one). In metres from the course's first point, made when a model first needs it
+  const SM_K = 6, SM_W = Array.from({ length: SM_K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * 2.5 * 2.5)));
+  let smoothN = 0;
+  function smoothOf(p) {
+    if (p.sm) return p.sm;
+    // (kept for at most 300 courses at a time, about 50 KB each)
+    if (++smoothN > 300) { for (const q of P) q.sm = null; smoothN = 1; }
+    const total = p.cum[p.cum.length - 1], n = Math.max(2, Math.floor(total) + 1), x0 = p.g[0][0], y0 = p.g[0][1];
+    const rx = new Float32Array(n), ry = new Float32Array(n);
+    for (let i = 0, seg = 1; i < n; i++) {
+      const d = Math.min(i, total);
+      while (seg < p.cum.length - 1 && p.cum[seg] < d) seg++;
+      const a = p.g[seg - 1], b = p.g[seg], u = (d - p.cum[seg - 1]) / Math.max(1e-6, p.cum[seg] - p.cum[seg - 1]);
+      rx[i] = (a[0] + (b[0] - a[0]) * u - x0) * kx; ry[i] = (a[1] + (b[1] - a[1]) * u - y0) * ky;
+    }
+    const x = new Float32Array(n), y = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = Math.min(SM_K, i, n - 1 - i);
+      let sx = rx[i] * SM_W[0], sy = ry[i] * SM_W[0], sw = SM_W[0];
+      for (let j = 1; j <= k; j++) { sx += (rx[i - j] + rx[i + j]) * SM_W[j]; sy += (ry[i - j] + ry[i + j]) * SM_W[j]; sw += 2 * SM_W[j]; }
+      x[i] = sx / sw; y[i] = sy / sw;
+    }
+    return (p.sm = { x, y, n, x0, y0 });
+  }
+  // a point on a bus's smoothed course d metres along it, in metres (before its start and past its end straight on,
+  // as trackAt), into out
+  function smoothAt(S, d, out) {
+    const i = Math.max(0, Math.min(S.n - 2, Math.floor(d))), u = d - i;
+    out[0] = S.x[i] + (S.x[i + 1] - S.x[i]) * u; out[1] = S.y[i] + (S.y[i + 1] - S.y[i]) * u;
+    return out;
+  }
+  const A_ = [0, 0], B_ = [0, 0];
   function placeParts(p, V, along) {
+    if (p.kind === "bus") return placeBus(p, V, along);
     // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
     let front = along + V.total / 2;
     for (let k = 0; k < V.parts.length; k++) {
@@ -835,11 +874,38 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     return poses;
   }
+  // a bus: as placeParts, on its smoothed course
+  function placeBus(p, V, along) {
+    const S = smoothOf(p);
+    let front = along + V.total / 2;
+    for (let k = 0; k < V.parts.length; k++) {
+      const part = V.parts[k], l = part.len, mid = front - l / 2, axle = l * (0.5 - part.axle);
+      const [fx, fy] = smoothAt(S, mid + axle + part.shift, A_), [ax, ay] = smoothAt(S, mid - axle + part.shift, B_);
+      const chord = Math.hypot(fx - ax, fy - ay) || 1, ux = (fx - ax) / chord, uy = (fy - ay) / chord;
+      const o = poses[k] ||= {};
+      o.ux = ux; o.uy = uy; o.mid = mid;
+      o.bx = S.x0 + ((fx + ax) / 2 - ux * (part.shift + l / 2)) / kx; o.by = S.y0 + ((fy + ay) / 2 - uy * (part.shift + l / 2)) / ky;
+      front -= l + part.gap;
+    }
+    return poses;
+  }
   // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
   if (TEST) {
     window.__vehParts = (pi, key, along) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap })); };
     window.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
     window.__vehShape = (pi, d) => shapeAt(P[pi], d);
+    // how far a point is from a course as drawn, in metres
+    window.__vehOff = (pi, x, y) => {
+      let best = Infinity;
+      for (let i = 1; i < P[pi].g.length; i++) {
+        const [ax, ay] = P[pi].g[i - 1], [bx, by] = P[pi].g[i], dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
+        best = Math.min(best, Math.hypot((ax - x) * kx + dx * t, (ay - y) * ky + dy * t));
+      }
+      return best;
+    };
+    // the smoothed course of a bus against the drawn one: the largest distance between them, in metres
+    window.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (x - S.x0) * kx, S.y[i] - (y - S.y0) * ky)); } return m; };
   }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
