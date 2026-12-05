@@ -1693,7 +1693,7 @@ function placeShare() {
   const menu = $("shareMenu"), btn = shareFor?.btn;
   menu.style.left = menu.style.top = "";
   if (menu.hidden || !btn || innerWidth <= 640) return;
-  const owner = btn.closest(".card, .trip") || btn, o = owner.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  const owner = btn.closest(".card, .trip, .nav-bottom") || btn, o = owner.getBoundingClientRect(), b = btn.getBoundingClientRect();
   const w = menu.offsetWidth, h = menu.offsetHeight, gap = 10;
   // (right of it, left of it, under it, over it; with room for none, over it at the button)
   const side = owner === btn ? b.top : o.top, across = Math.min(innerWidth - 12 - w, Math.max(12, b.right - w));
@@ -4244,7 +4244,7 @@ function navNote(kind) {
   $("navNoteText").textContent = kind === "denied" ? tr("Erlaube ihn für diese Seite in den Einstellungen des Browsers und versuch es noch einmal.")
     : tr("Seit {n} s keine Position. Unter freiem Himmel geht es schneller.", { n: Math.round((performance.now() - nav.gpsStart) / 1000) });
   $("navNote").hidden = false; $("navTop").hidden = true;
-  $("navNoteRetry").focus({ preventScroll: true });
+  $("navNoteRetry").focus({ preventScroll: true, focusVisible: false });
 }
 function navWatch() {
   if (nav.watch) navigator.geolocation.clearWatch(nav.watch);
@@ -4375,7 +4375,7 @@ function openTake({ resume = false, other = null, title = goalName(), how = [mod
   $("navTakeClose").textContent = tr(other ? "Weiterfahren" : "Nur die Route ansehen");
   box.hidden = false;
   document.body.classList.add("taking");
-  $("navTakeGo").focus({ preventScroll: true });
+  $("navTakeGo").focus({ preventScroll: true, focusVisible: false });
 }
 function closeTake() { $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
 $("navTakeGo").addEventListener("click", () => {
