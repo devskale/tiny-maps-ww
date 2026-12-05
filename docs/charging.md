@@ -91,9 +91,11 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
 - 1,235 OSM stations in Austria carry `ref:EU:EVSE` themselves.
 - In Wien, Stadt Wien's list adds Wien Energie's ids: each goes to the nearest OSM charger within 50 m that is Wien
   Energie's or names no operator. **634 of 1,117 records matched (57 %); of the 493 street chargers (`AT*VNA`) 418
-  (85 %)**; of OSM's 652 Wien Energie stations in Wien, 525 (81 %) got an id. Most unmatched records are `AT*VIE`
-  chargers in garages and housing estates that OSM does not have (e.g. "Buwog Nordbahnhof II", "APCOA
-  Welthandelsplatz"). Distances: 326 locations within 10 m, 479 within 25 m, 552 within 50 m.
+  (85 %)** (scripts/charging.py prints this on every build). Most unmatched records are `AT*VIE` chargers in garages
+  and housing estates that OSM does not have (e.g. "Buwog Nordbahnhof II", "APCOA Welthandelsplatz").
+- Counted the other way, in the committed `laden.json` (Wien's bounding box, public chargers the planner lists):
+  **554 of 833 (67 %) carry an EVSE id; of Wien Energie's 636, 522 (82 %)**. All Austria: 1,717 of 5,938 (29 %),
+  only from `ref:EU:EVSE` outside Wien. This is a proxy measured against Stadt Wien's list, not against live data.
 - Hohenbergstraße 58: OSM node 7293443954 (Wien Energie, capacity 2, `socket:type2=2`, 11 kW) gets
   `AT*VNA*E1120570008`, 3 m apart. Stadt Wien has one record there, so the two points are one EVSE id at station level;
   whether E-Control's per-point ids extend it (`...0008*1`) is not known without a key. The client takes an id and
@@ -117,6 +119,9 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
   tap routes there (`/api/route` only on that tap). Without live status the list is by distance and says that the
   status is unknown.
 - **Navigation**: the same list from a button at the bottom; a charger can become a stop (the destination is kept and
-  becomes the next goal when you arrive at the charger) or the new destination. With live status the chosen
+  becomes the next goal when you arrive at the charger) or the new destination. The goal changes only once the
+  route to the charger is there; without one the drive goes on to the old goal ("keine Route gefunden"). The kept
+  destination is in the link (`weiter`, `wn`), so a reload on the way keeps it; it is dropped when the drive ends by
+  hand, when another goal is set or when a drive starts that does not go to a charger. With live status the chosen
   charger is asked again every 60 s on the way (only that one); if it has no free point any more, a plain warning
   offers the next free one.
