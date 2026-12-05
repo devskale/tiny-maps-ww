@@ -371,7 +371,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // a view somewhere else (a jump, a search): read at once, not after the pause
   map.on("moveend", () => {
     const b = map.getBounds();
-    if (!want || b.getWest() < want[0] || b.getEast() > want[2] || b.getSouth() < want[1] || b.getNorth() > want[3]) schedule(150);
+    // (or no reading under way at all: zoomed in from too far out, the readings had stopped)
+    if (!want || b.getWest() < want[0] || b.getEast() > want[2] || b.getSouth() < want[1] || b.getNorth() > want[3] || (!pollTimer && !busy)) schedule(150);
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { schedule(0); map.triggerRepaint(); } });
   schedule(0);
