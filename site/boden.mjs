@@ -27,7 +27,6 @@
 
 // a width in metres as a line width in pixels at every zoom (as app.js's M: 1.2 px a metre at zoom 16)
 const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, typeof m === "number" ? m * 0.6 : ["*", m, 0.6], 24, typeof m === "number" ? m * 307.2 : ["*", m, 307.2]];
-const STOREY = 4;           // the Altbau's storey (and the cell every facade picture is drawn in), metres
 const EG = 4;               // the ground floor band, metres
 const LID = 0.5;            // the plain lid on top of a patterned house, metres
 const FACADES_FROM = 17, FACADES_OFF = 16.8;   // (a little lower going out, so a zoom around 17 does not lay out the houses again and again)
@@ -39,7 +38,7 @@ const PAL = {
   // the game map: light streets on lavender blocks, as from above; markings white
   spiel: {
     asphalt: { motorway: "#BDB8A6", trunk: "#C2BDA9", primary: "#C6C1AE", secondary: "#C3C6CB", tertiary: "#C6C9CE", minor: "#CBCED3", service: "#CDD0D4" },
-    mark: "#FFFFFF", kerb: "#EEF0F2", walk: "#DCDFE4", walkEdge: "#CDD1D8", bike: "#C99A92", gravel: "#D9CDAA", gravelDot: "#BBAE8A",
+    mark: "#FFFFFF", kerb: "#EEF0F2", walk: "#DCDFE4", bike: "#C99A92", gravel: "#D9CDAA", gravelDot: "#BBAE8A",
     platform: "#D3D6DB", cobble: "#BFC2C8", cobbleJoint: "#A2A7AF", cobbleHi: "#CED1D6", grass: "#8AAE94", grassDark: "#7FA48A", grassLight: "#95B79E",
     zebra: "#FFFFFF", ballast: "#A3A19C", sleeper: "#C9C6BE", sleeperWood: "#8B7A68", rail: "#5E6570", railHead: "#C6CCD3", tramGroove: "#4C535C",
     // the houses: nearly one lavender as the map's, the windows a deeper blue-grey, stucco lighter
@@ -56,7 +55,7 @@ const PAL = {
   // Miniatur: the paint box of miniatur.mjs; the streets clean asphalt in a warm grey, the plaster in Viennese tones
   mini: {
     asphalt: { motorway: "#7A7773", trunk: "#7B7874", primary: "#7C7976", secondary: "#7F7C7B", tertiary: "#817E7D", minor: "#84817F", service: "#878482" },
-    mark: "#F4EFE2", kerb: "#D6CFC1", walk: "#B9B1A3", walkEdge: "#A9A193", bike: "#B5675A", gravel: "#D9C9A0", gravelDot: "#BCA97E",
+    mark: "#F4EFE2", kerb: "#D6CFC1", walk: "#B9B1A3", bike: "#B5675A", gravel: "#D9C9A0", gravelDot: "#BCA97E",
     platform: "#B4AC9F", cobble: "#9C9387", cobbleJoint: "#7C746A", cobbleHi: "#B0A79A", grass: "#8DB255", grassDark: "#7BA048", grassLight: "#9CC060",
     zebra: "#F4EFE2", ballast: "#8E8A84", sleeper: "#B5AEA2", sleeperWood: "#6B4F3A", rail: "#45474D", railHead: "#C3C7CC", tramGroove: "#34373C",
     houses: {
