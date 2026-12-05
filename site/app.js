@@ -2734,6 +2734,8 @@ async function capitalVehicles(slug) {
     paused: () => nav.on,
     feed: rt.feedFor(F, T, idx, `?v=${V}`),
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
+    // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
+    city: slug,
     paceEvery: F.rt.every * 1000, paceFresh: F.rt.fresh * 1000, paceMin: Math.min(30000, F.rt.every * 1000),
     onTap: showVehicle,
     fps: localStorage.getItem("tv-fps") || "30",
