@@ -4,7 +4,14 @@
 let engine = null, chain = Promise.resolve();
 self.onmessage = ({ data }) => {
   if (data.type === 'load') {
-    import(data.url).then((m) => m.load()).then((e) => { engine = e; self.postMessage({ type: 'ready' }); })
+    // (only a voice module of this site, under /tts/: the address comes in a message, never code from elsewhere)
+    let url = null;
+    try { url = new URL(data.url, self.location.href); } catch {}
+    if (!url || url.origin !== self.location.origin || !url.pathname.startsWith('/tts/')) {
+      self.postMessage({ type: 'error', message: 'not a voice of this site' });
+      return;
+    }
+    import(url.href).then((m) => m.load()).then((e) => { engine = e; self.postMessage({ type: 'ready' }); })
       .catch((err) => self.postMessage({ type: 'error', message: String(err?.message || err) }));
     return;
   }

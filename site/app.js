@@ -45,6 +45,7 @@ if (RTL) document.body.dir = "auto";
   }
 }
 document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
+document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
@@ -5758,21 +5759,26 @@ function loadVoice() {
 // the voice runs in a worker (tts/worker.mjs), so making a sentence never holds up the map; where a worker cannot
 // load it (an old browser), on the page as before
 function voiceEngine(url) {
-  const here = () => import(url).then((m) => m.load());
-  let w;
-  try { w = new Worker(`/tts/worker.mjs?v=${DV}`, { type: "module" }); } catch { return here(); }
-  const waiting = new Map();
-  let n = 0;
-  return new Promise((ok, fail) => {
+  let w = null;
+  const engine = new Promise((ok, fail) => {
+    const here = () => import(url).then((m) => m.load()).then(ok, fail);
+    try { w = new Worker(`/tts/worker.mjs?v=${DV}`, { type: "module" }); } catch { here(); return; }
+    const waiting = new Map();
+    let n = 0;
     w.onmessage = ({ data }) => {
       // (a sentence that never comes back, the worker gone, is given up after 20 s, so the queue goes on)
       if (data.type === "ready") ok({ synthesize: (text, speaker = 0) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
-      else if (data.type === "error") { w.terminate(); here().then(ok, fail); }
+      else if (data.type === "error") { w.terminate(); w = null; here(); }
       else if (data.type === "audio") { const [res, rej] = waiting.get(data.id) || []; waiting.delete(data.id); data.error ? rej?.(new Error(data.error)) : res?.({ audio: data.audio, rate: data.rate }); }
     };
-    w.onerror = () => { w.terminate(); here().then(ok, fail); };
+    w.onerror = () => { w.terminate(); w = null; here(); };
     w.postMessage({ type: "load", url });
   });
+  // (a voice that has not come in two minutes, the model about 37 MB on a slow line or its download stalled, is given
+  // up: the button says so, a tap on it tries again, see loadVoice)
+  let t = 0;
+  const late = new Promise((_, no) => { t = setTimeout(() => { w?.terminate(); no(new Error("voice timeout")); }, 120000); });
+  return Promise.race([engine, late]).finally(() => clearTimeout(t));
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
@@ -5849,7 +5855,8 @@ function setVoice(on) {
   $("setVoice").checked = on;
   if (!on) stopVoice();
 }
-$("navVoice").addEventListener("click", () => setVoice(!voice.on));
+// (the voice did not load: the button says "try again", and a tap does that instead of switching it off)
+$("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").dataset.state === "error") { loadVoice(); return; } setVoice(!voice.on); });
 
 /* ---------- settings: language, voice, the cue before a turn, step-free routes. The two sound choices stay in this
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */

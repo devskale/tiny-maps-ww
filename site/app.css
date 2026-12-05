@@ -344,6 +344,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-voice[aria-pressed="false"] { color: var(--dim); }
 .nav-voice { position: relative; }
 .nav-voice[data-state="loading"]::after { content: attr(data-loading); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+/* the voice did not load: "try again" over the button (from its right edge: it sits at the screen's), a tap tries again */
+.nav-voice[aria-pressed="true"][data-state="error"]::after { content: attr(data-error); position: absolute; bottom: calc(100% + 6px); right: 0; padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.nav-voice[aria-pressed="true"][data-state="error"] .wave { opacity: .35; }
 .nav-end { margin-left: 0; flex: none; padding: 14px 14px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .ride-recenter[hidden], .nav-recenter[hidden] { display: none; }
 .nav-recenter { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; padding: 12px 18px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgb(10 18 30 / .4); }
