@@ -578,7 +578,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
       const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, since0: st?.turned ? st.since : null,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
@@ -599,7 +599,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky);
       if (on && d < -need) return false;   // (b leaves from behind a: it follows it, see below)
       ahead(a, b, d, on ? -1 : ends);
-      if (!b.st && a.st && d < need) b.floor = Math.max(b.floor, b.ref + need - d);
+      // (several new ones there at once: one ahead of the other)
+      if (!b.st && a.st && d < need) { b.floor = Math.max(b.floor, b.ref + need - d + a.stack); a.stack += b.L + b.gap; }
       return true;
     };
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
@@ -617,21 +618,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let d;
         if (a.p === b.p) d = b.ref - a.ref;
         else {
+          // (two that followed one another last round keep doing so with some slack: at the edge of these limits, in
+          // a curve, the one in front came and went from round to round, and the one behind braked and sped up)
+          const was = a.st?.lead === b.q.key || b.st?.lead === a.q.key, side = was ? 5 : 3.5;
           if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
           let pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
           if (!pr) continue;
-          if (pr.lat > 3.5) {
+          if (pr.lat > side) {
             // (two courses that meet ahead, from two stops side by side: their fronts are on the same track)
             const fb = shapeAt(b.p, b.ref + b.L / 2), pf = projectOn(a.p, fb[0], fb[1], a.ref - 250, a.ref + 250);
-            if (pf && pf.lat <= 3.5) pr = { s: pf.s - b.L / 2, lat: pf.lat };
+            if (pf && pf.lat <= side) pr = { s: pf.s - b.L / 2, lat: pf.lat };
             else {
               const fa = shapeAt(a.p, a.ref + a.L / 2), pa = projectOn(b.p, fa[0], fa[1], b.ref - 250, b.ref + 250);
-              if (!pa || pa.lat > 3.5) continue;
+              if (!pa || pa.lat > side) continue;
               pr = { s: a.ref + (b.ref - (pa.s - a.L / 2)), lat: pa.lat };
             }
           }
           const h = shapeAt(a.p, pr.s);
-          if (h[2] * b.dx + h[3] * b.dy <= 0.7) continue;
+          if (h[2] * b.dx + h[3] * b.dy <= (was ? 0.3 : 0.7)) continue;
           d = pr.s - a.ref;
         }
         const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
@@ -707,7 +711,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (a.sol !== a.raw) {
         const at = shapeAt(a.p, a.sol);
         q.along = a.sol; q.x = at[0]; q.y = at[1]; q.under = underAt(a.p, a.sol);
-        q.back = Math.min(q.back, a.sol);
+        // (put ahead of its place at a terminus: it appears there, standing)
+        q.back = a.sol > a.raw ? a.sol : Math.min(q.back, a.sol);
       }
     }
     if (spaced.size > 600) for (const [k, v] of spaced) { const d = Math.abs(sec - (v.sec ?? -1e9)); if (!(Math.min(d, 86400 - d) <= 120)) spaced.delete(k); }
