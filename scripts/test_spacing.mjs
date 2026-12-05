@@ -96,7 +96,7 @@ function simulate(secs) {
     const boxes = [], grid = new Map();
     list.forEach((v, vi) => {
       if (!S.seen.has(v.key)) { S.seen.add(v.key); R.vehicles++; }
-      const parts = window.__vehParts(v.pi, v.key, v.along);
+      const parts = window.__vehParts(v.pi, v.key, v.along, v.side);
       for (const p of parts) {
         const bx = (p.bx - S.c[0]) * kx, by = (p.by - S.c[1]) * ky, hl = p.len / 2 - 0.15, hw = p.w / 2 - 0.15;
         const b = { vi, x: bx + p.ux * p.len / 2, y: by + p.uy * p.len / 2, ux: p.ux, uy: p.uy, hl, hw };
@@ -141,7 +141,7 @@ function simulate(secs) {
     for (const v of list) {
       now.add(v.key);
       const pr = S.prev.get(v.key);
-      const held = v.raw != null && v.along < v.raw - 0.5;
+      const held = v.raw != null && (v.to ?? v.along) < v.raw - 0.5;   // (by the round's own place: drawn, a vehicle glides up to it)
       if (pr && pr.pi === v.pi && pr.n === S.n - 1) {
         const d = v.along - pr.along, sp = d / dt;
         if (d < -0.01) { R.back++; R.backMax = Math.max(R.backMax, -d); }
