@@ -501,6 +501,8 @@ body.taking .trip { display: none !important; }
    above the bar (basemap.at asks for "Datenquelle: basemap.at" wherever its photo shows; the City's from zoom 18.6) */
 body.look-mini .nav-bottom::before { content: "\00A9\FE0E" " OpenStreetMap \00B7" " Datenquelle: basemap.at"; position: absolute; left: 12px; bottom: calc(100% + 4px); padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 body.look-mini.mini-wien .nav-bottom::before { content: "\00A9\FE0E" " OpenStreetMap \00B7" " Datenquelle: basemap.at, Stadt Wien"; }
+/* (while the voice button shows its note, loading or failed, the credit steps a line up, clear of it) */
+body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria-pressed="true"][data-state="error"])::before { bottom: calc(100% + 28px); }
 /* the same on a phone while a sheet (a place, a trip, the settings) hides the footer: under the title, at the top */
 .mini-compact { display: none; position: absolute; left: var(--edge-l); top: calc(var(--top) + 44px); z-index: 3; padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 .mini-compact .wien { display: none; }
