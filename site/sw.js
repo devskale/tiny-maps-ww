@@ -3,16 +3,20 @@
 //   from the device when the server is slow or out of reach
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
+// - the Miniatur look's aerial photos (basemap.at and the City of Vienna, both on mapsneu.wien.gv.at): the same, in a
+//   cache of their own (the most recent 3000, JPEGs of 15 to 20 KB: about 50 to 60 MB), so a view seen before and
+//   zooming back out come from the device. Only readable answers are kept (CORS, as the map asks for them: an opaque
+//   one could not be drawn and would count as megabytes against the quota)
 // - /api/ (routes, departures, search): always live, never kept here
 const VERSION = "20261204032002";
 const DATA_VERSION = "bee677bc2d43";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
-const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1";
-const MAX_TILES = 2000;
+const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
+const MAX_TILES = 2000, MAX_ORTHO = 3000;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== TILES) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== TILES && k !== ORTHO) await caches.delete(k);
   await self.clients.claim();
 })()));
 
@@ -37,23 +41,24 @@ async function page(req, e) {
 
 // versioned files and tiles: from the device when there; else from the network, handed over at once and kept in
 // the background (a failed write, such as a full quota on iOS, never fails the request)
-async function kept(req, name, limit, e) {
+// (readable: only answers that can be read are kept, see ORTHO)
+async function kept(req, name, limit, e, readable = false) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === "opaque") {
+  if (readable ? res.ok && res.type !== "opaque" : res.ok || res.type === "opaque") {
     const copy = res.clone();
-    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each
-    e.waitUntil(cache.put(req, copy).then(() => (limit && ++puts % 50 === 0 ? trim(cache, limit) : null)).catch(() => {}));
+    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each (counted per cache)
+    e.waitUntil(cache.put(req, copy).then(() => (limit && (puts[name] = (puts[name] || 0) + 1) % 50 === 0 ? trim(cache, name, limit) : null)).catch(() => {}));
   }
   return res;
 }
-let trimming = false, puts = 0;
-async function trim(cache, limit) {
-  if (trimming) return;
-  trimming = true;
-  try { const keys = await cache.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - limit))) await cache.delete(k); } finally { trimming = false; }
+const trimming = new Set(), puts = {};
+async function trim(cache, name, limit) {
+  if (trimming.has(name)) return;
+  trimming.add(name);
+  try { const keys = await cache.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - limit))) await cache.delete(k); } finally { trimming.delete(name); }
 }
 
 // the description of the tile set (which addresses the tiles have): served from the device, refreshed behind it,
@@ -87,4 +92,6 @@ self.addEventListener("fetch", (e) => {
     if (/\/\d+\/\d+\/\d+\.pbf$/.test(url.pathname)) return e.respondWith(kept(req, TILES, MAX_TILES, e));
     if (url.pathname === "/planet") return e.respondWith(described(req, e));
   }
+  if (url.hostname === "mapsneu.wien.gv.at" && /^\/(basemap\/bmaporthofoto30cm|wmts\/lb\/farbe)\/.*\/\d+\/\d+\/\d+\.jpe?g$/.test(url.pathname))
+    return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
 });
