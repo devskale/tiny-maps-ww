@@ -30,7 +30,10 @@ export function openPhoto({ map, makeLens, miniLens, tr, credits, onClose }) {
 
   // the blips step aside for the picture
   const hidden = [];
-  for (const l of map.getStyle().layers) if (HIDE(l.id) && (map.getLayoutProperty(l.id, "visibility") || "visible") === "visible") { map.setLayoutProperty(l.id, "visibility", "none"); hidden.push(l.id); }
+  // (custom layers too, as the traffic lights: getStyle leaves those out)
+  for (const id of map.getLayersOrder?.() || map.getStyle().layers.map((l) => l.id)) {
+    if (HIDE(id) && (map.getLayoutProperty(id, "visibility") || "visible") === "visible") { map.setLayoutProperty(id, "visibility", "none"); hidden.push(id); }
+  }
 
   document.body.classList.add("photo-mode");
   box.hidden = false; done.hidden = true; hint.classList.remove("gone");
