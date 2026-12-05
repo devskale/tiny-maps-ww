@@ -1,4 +1,4 @@
-Voices for Turkish and Polish (site/tts/tr, site/tts/pl)
+Voices for Turkish, Polish and Croatian, Bosnian and Serbian (site/tts/tr, site/tts/pl, site/tts/sh)
 
 Each is a VITS model in the Piper file format (ONNX). Here the weights are stored as 8-bit integers with one scale per
 output channel (scripts/voice_shrink.py) and the noise settings are lowered; nothing else is changed. They are run by
@@ -25,3 +25,9 @@ Polish: pl_PL-gosia-medium from rhasspy/piper-voices
   https://www.openslr.org/109/
   piper-voices repository: MIT.
 
+Croatian, Bosnian and Serbian (one voice for all three): sr_Marko_medium by phantom9623
+  https://huggingface.co/phantom9623/piper-serbian-tts
+  Licence of the weights as published: MIT.
+  Fine-tuned from the Slovenian voice sl_SI-artur-medium by ppisljar (https://huggingface.co/ppisljar/piper_si_artur),
+  trained on the ARTUR studio TTS data, CC BY 4.0 (https://huggingface.co/datasets/ppisljar/artur_studio_tts).
+  The Serbian recordings it was fine-tuned on are not named by its author (see docs/voices.md).

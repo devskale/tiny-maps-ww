@@ -29,7 +29,7 @@ export const LANG = (() => {
 export const LOCALE = LANG === "de" ? "de-AT" : LANG === "en" ? "en-GB" : LANG;
 export const RTL = ["ar", "he", "fa", "ur"].includes(LANG);
 // spoken announcements: German (tiny-voca-de), English (tiny-voca), and the voices of tts/vits.mjs
-export const HAS_VOICE = ["de", "en", "tr", "pl"].includes(LANG);
+export const HAS_VOICE = ["de", "en", "tr", "pl", "hr", "bs", "sr", "sr-Latn"].includes(LANG);
 // the name field of the map tiles for this language (OpenMapTiles name:xx), with Latin and local names after it
 export const NAME_KEYS = { "zh-CN": ["name:zh", "name:zh-Hans"], "zh-TW": ["name:zh-Hant", "name:zh"], "pt-BR": ["name:pt"], "es-MX": ["name:es"], no: ["name:no", "name:nb"] }[LANG]
   || [`name:${LANG}`];
