@@ -848,6 +848,7 @@ function applyFilters() {
     const k = b.dataset.key;
     b.setAttribute("aria-pressed", String(k ? (shown ? shown.has(k) : !DIETS.has(k)) : !shown));
   }
+  chargeBlips();
 }
 
 const AT_COUNTS = {};
@@ -1282,7 +1283,9 @@ function rounded(line) {
   }
   return pts;
 }
+let routeLine = null;   // the route on screen, for the chargers on the way
 function setRoute(r) {
+  routeLine = r?.line || null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -1309,6 +1312,7 @@ async function updateRoute() {
   $("tripLegs").hidden = true;
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
+  $("tripCharge").hidden = WORLD || tripMode !== "auto";
   if (!origin()) { askStart(); return; }
   $("tripAsk").hidden = true;
   $("navGo").hidden = true;
@@ -1998,6 +2002,7 @@ function plainCardHead() {
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
+  chargeMod?.cardOff();
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
 }
 async function openCard(f) {
@@ -2006,7 +2011,7 @@ async function openCard(f) {
   card.dataset.kind = cat.key;
   // at a police station quick taps are for the wanted level, not for zooming in
   if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
-  cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
+  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
   $("cardIcon").src = svgUrl(iconSvg(cat));
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
@@ -2020,6 +2025,8 @@ async function openCard(f) {
   if (cat.key === "citybike") showBikes(cardPlace);
   // an airport: its arrivals and departures, as the aircraft relay saw them
   if (cat.key === "flughafen") showAirBoard(cardPlace);
+  // a charger: its plugs and power, and how many points are free when there is a live reading (site/charging.mjs)
+  if (cat.key === "laden") charging().then((m) => m.showCard(me, f.properties.name)).catch(() => {});
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -2028,7 +2035,7 @@ async function openCard(f) {
     if (det) DET.set(f.properties.d, det);
     if (cardPlace !== place) return; // another card opened meanwhile
   }
-  if (!det || cardPlace.name !== (f.properties.name || cat.label)) return;
+  if (!det || cardPlace !== me) return;
   const [hours, addr, web, phone, cuisine, , lines, diva] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
@@ -2133,6 +2140,56 @@ function setupRadarBlips() {
     }
   };
   if (radar.isStyleLoaded()) go(); else radar.once("load", go);
+}
+
+/* ---------- charging stations (site/charging.mjs, docs/charging.md): the charger card, "Freie Ladestation in der Nähe"
+   in the planner (car) and while driving, as a stop or the new destination. The live status needs a shared reading
+   (a relay outside Cloudflare, see the doc), whose address goes here (and into the pages' connect-src); local/serve.mjs
+   or a test may name one on the page (data-charge). Empty: no live status, nothing is asked, the status says unknown */
+const CHARGE_ONLINE = "";
+const chargeBase = () => document.documentElement.dataset.charge || CHARGE_ONLINE;
+let chargeMod = null;
+function charging() {
+  return import(`./charging.mjs?v=${V}`).then((m) => {
+    m.setup({ map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
+      cardPlace: () => cardPlace, here: () => player.pos || origin(), center: () => map.getCenter().toArray(), goal: () => waypoint,
+      route: () => (nav.on ? (nav.route ? { line: nav.route.line, done: nav.done || 0 } : null) : routeLine ? { line: routeLine, done: 0 } : null),
+      navOn: () => nav.on, setGoal: (pos, name) => setWaypoint(pos, name), navGoal: navNewGoal,
+      linkAfter: (a) => { linkParam("weiter", a ? fmtCoord(a.pos) : null); linkParam("wn", a?.name || null); },
+      say: (de, en) => { if (nav.on) speak(LANG !== "de" ? vt(en) : de, true); } });
+    chargeMod = m;
+    return m;
+  });
+}
+// a destination kept behind a charger stop, from the link (a reload on the way to the charger)
+const afterFromLink = () => { const h = hashParams(), p = lonLat(h.get("weiter")); return p ? { pos: p, name: h.get("wn") || "" } : null; };
+// navigating: another destination (a charger), the route planned again from here without a word
+function navNewGoal(pos, name) {
+  waypoint = { pos, name };
+  wpEl.querySelector(".wp-name").textContent = name || "";
+  wpMarker.setLngLat(pos);
+  $("goalInput").value = name || "";
+  navSave();
+  if (player.pos && nav.reroute !== "busy") reroute(true);
+}
+function chargeBlips() {
+  if (!chargeBase() || WORLD) return;
+  const on = !!shown?.has("laden");
+  if (on || chargeMod) charging().then((m) => m.showBlips(on)).catch(() => {});
+}
+map.on("moveend", chargeBlips);
+{
+  const bolt = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z" fill="#9BE67A"/></svg>';
+  const t = document.createElement("button");
+  t.type = "button"; t.id = "tripCharge"; t.className = "trip-charge"; t.hidden = true;
+  t.innerHTML = bolt; t.append(tr("Freie Ladestation in der Nähe"));
+  t.addEventListener("click", () => charging().then((m) => m.openList()));
+  $("navGo").before(t);
+  const n = document.createElement("button");
+  n.type = "button"; n.id = "navCharge"; n.className = "nav-charge"; n.hidden = true; n.innerHTML = bolt;
+  n.setAttribute("aria-label", tr("Freie Ladestation in der Nähe")); n.title = tr("Freie Ladestation in der Nähe");
+  n.addEventListener("click", () => charging().then((m) => (m.listOpen() ? m.closeList() : m.openList(waypoint ? "route" : "me"))));
+  $("navEnd").before(n);
 }
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
@@ -4268,7 +4325,14 @@ function navUpdate() {
   showSpeed(done);
   if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
-  if (left < 25 && d < 60) { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
+  if (left < 25 && d < 60) {
+    const next = chargeMod?.arrived();
+    if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    else { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    stopNav();
+    if (next) setWaypoint(next.pos, next.name);
+    return;
+  }
   // the next move: the first one ahead of where you are. A street that only changes its name, or "carry on
   // straight", is no move: it is neither shown nor read out
   nav.moves ??= nav.steps.filter((m) => m.type !== "depart" && m.type !== "new name" && !(m.type === "continue" && (!m.mod || m.mod === "straight")))
@@ -4571,6 +4635,8 @@ async function startNav() {
   // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
+  $("navCharge").hidden = nav.profile !== "car" || WORLD;
+  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {});
   navTopState("search");
   navWatch();
   // where this page already knows your position (the button, the GPS getting ready): the route at once from there
@@ -4582,6 +4648,7 @@ async function startNav() {
 function stopNav() {
   if (!nav.on) return;
   nav.on = false;
+  chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
