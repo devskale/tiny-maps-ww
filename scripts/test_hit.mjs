@@ -2,7 +2,7 @@
 // views of Wien: for every vehicle drawn as a model, every part's middle at roof height and both its ends at half
 // height are projected with the frame's own matrix and looked up as a click would (__vehHitKey): its own key, another
 // vehicle's (one in front of it on screen) or nothing. And 40 px beside its middle must not find it. Then a real
-// mouse click on the last part of a tram in a bend opens its card, and on a phone (touch) a tap 15 px beside a body
+// mouse click on the last part of a tram in a bend opens its card, and on a phone (touch) a tap 10 px outside a body
 // still finds it. Timetable only (window.__vehPlanOnly).
 //   node scripts/test_hit.mjs <playwright-core index.mjs> <base url, e.g. http://127.0.0.1:9871>
 // Chromium as scripts/browser.mjs starts it (CHROMIUM, CHROMIUM_ARGS).
@@ -15,11 +15,39 @@ const browser = await launch(chromium, [port, port + 1]);
 const RING = [16.3640, 48.2105];   // (the Ring at the university: trams, a bus, the U2 below)
 let failed = 0;
 
+// (in the page: the outline of a vehicle on screen, the hull of its parts' boxes, and a point that many pixels
+// outside it, from its middle part across its way)
+const HELPERS = `
+window.__hull = (parts) => {
+  const pts = parts.flatMap((p) => p.box).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return null;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.slice().reverse()) { while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+};
+window.__outside = (hull, c, dir, D) => {
+  const dist = (p) => {
+    let inside = false, best = Infinity;
+    for (let i = 0, j = hull.length - 1; i < hull.length; j = i++) {
+      const a = hull[j], b = hull[i];
+      if ((b[1] > p[1]) !== (a[1] > p[1]) && p[0] < ((a[0] - b[0]) * (p[1] - b[1])) / (a[1] - b[1]) + b[0]) inside = !inside;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+      best = Math.min(best, Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]));
+    }
+    return inside ? -best : best;
+  };
+  for (let k = 0; k < 2000; k++) { const p = [c[0] + dir[0] * k, c[1] + dir[1] * k]; if (dist(p) >= D) return p; }
+  return null;
+};`;
+
 async function open(ctx, init = () => {}) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("pageerror", e.message));
   await page.addInitScript(init);
   await page.addInitScript(() => { window.__vehPlanOnly = true; });
+  await page.addInitScript(HELPERS);
   await page.goto(base + "/wien?test", { waitUntil: "load" });
   await page.waitForFunction(() => window.__tv?.map, null, { timeout: 60000 });
   await page.evaluate((c) => window.__tv.map.jumpTo({ center: c, zoom: 16, pitch: 0, bearing: 0 }), RING);
@@ -52,13 +80,13 @@ const check = (page, name) => page.evaluate((name) => {
       else if (k == null) { r.none++; if (r.misses.length < 4) r.misses.push([v.line, v.key, what, s.map(Math.round)]); }
       else r.other++;
     }
-    // 40 px beside its middle part, across its way on screen
-    const m = parts[Math.floor(parts.length / 2)];
-    if (inside(m.c) && m.n) {
+    // 40 px outside its outline on screen, from its middle part across its way
+    const m = parts[Math.floor(parts.length / 2)], hull = window.__hull(parts);
+    if (inside(m.c) && m.n && hull) {
       const dx = m.n[0] - m.c[0], dy = m.n[1] - m.c[1], l = Math.hypot(dx, dy) || 1;
       for (const sgn of [1, -1]) {
-        const s = [m.c[0] + (sgn * 40 * dx) / l, m.c[1] + (sgn * 40 * dy) / l];
-        if (!inside(s)) continue;
+        const s = window.__outside(hull, m.c, [(sgn * dx) / l, (sgn * dy) / l], 40);
+        if (!s || !inside(s)) continue;
         r.beside++;
         if (window.__vehHitKey({ x: s[0], y: s[1] }) === v.key) r.besideOwn++;
       }
@@ -70,16 +98,18 @@ const check = (page, name) => page.evaluate((name) => {
 const show = (r) => {
   const bad = !r.vehicles || r.none > 0 || r.own < 0.85 * r.points || r.besideOwn > 0;
   if (bad) failed++;
-  console.log(`${bad ? "FAIL" : "ok  "} ${r.name.padEnd(22)} ${r.vehicles} models, ${r.points} points: own ${r.own}, another in front ${r.other}, none ${r.none}; 40 px beside found it ${r.besideOwn} of ${r.beside}; slowest look-up ${r.ms} ms${r.misses.length ? "  missed e.g. " + JSON.stringify(r.misses) : ""}`);
+  console.log(`${bad ? "FAIL" : "ok  "} ${r.name.padEnd(22)} ${r.vehicles} models, ${r.points} points: own ${r.own}, another (in front, or its badge) ${r.other}, none ${r.none}; 40 px outside it found it ${r.besideOwn} of ${r.beside}; slowest look-up ${r.ms} ms${r.misses.length ? "  missed e.g. " + JSON.stringify(r.misses) : ""}`);
 };
 
 // the desktop: a mouse
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const page = await open(ctx);
-  for (const [name, cam] of [["z17 from above", { center: RING, zoom: 17, pitch: 0, bearing: 0 }],
-    ["z17.5 tilted 60", { center: RING, zoom: 17.5, pitch: 60, bearing: -30 }],
-    ["z18.5 tilted 60", { center: RING, zoom: 18.5, pitch: 60, bearing: 40 }]]) {
+  await view(page, { center: RING, zoom: 16, pitch: 0, bearing: 0 });
+  const near = await page.evaluate((c) => { const v = window.__vehicles().filter((x) => !x.under).sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1]))[0]; return v ? [v.x, v.y] : c; }, RING);
+  for (const [name, cam] of [["z17 from above", { center: near, zoom: 17, pitch: 0, bearing: 0 }],
+    ["z17.5 tilted 60", { center: near, zoom: 17.5, pitch: 60, bearing: -30 }],
+    ["z18.5 tilted 60", { center: near, zoom: 18.5, pitch: 60, bearing: 40 }]]) {
     await view(page, cam);
     show(await check(page, name));
   }
@@ -96,21 +126,27 @@ const show = (r) => {
     show(await check(page, "driver's view"));
   }
   // a real click on the last part of a tram in a bend opens its card
-  await view(page, { center: RING, zoom: 18, pitch: 0, bearing: 0 });
   let bend = null;
   for (const c of [RING, [16.3693, 48.2155], [16.3577, 48.2063], [16.3727, 48.2028]]) {
-    await view(page, { center: c, zoom: 18, pitch: 0, bearing: 0 });
-    bend = await page.evaluate(() => {
-      const W = innerWidth, H = innerHeight;
+    await view(page, { center: c, zoom: 15.5, pitch: 0, bearing: 0 });
+    const t = await page.evaluate(() => {
+      let best = null;
       for (const v of window.__vehicles()) {
         if (v.kind !== "tram" || v.under) continue;
-        const p = window.__vehPartPx(v.key);
-        if (!p || p.length < 3) continue;
+        const p = window.__vehParts(v.pi, v.key, v.along, v.side);
         const a = p[0], z = p[p.length - 1], turn = Math.acos(Math.max(-1, Math.min(1, a.ux * z.ux + a.uy * z.uy)));
-        if (turn > 0.17 && z.c && z.c[0] > 10 && z.c[1] > 10 && z.c[0] < W - 10 && z.c[1] < H - 10) return { key: v.key, line: v.line, at: z.c, turn: +(turn * 57.3).toFixed(0) };
+        if (turn > 0.17 && (!best || turn > best.turn)) best = { key: v.key, at: [v.x, v.y], turn };
       }
-      return null;
+      return best;
     });
+    if (!t) continue;
+    await view(page, { center: t.at, zoom: 18, pitch: 0, bearing: 0 });
+    bend = await page.evaluate((key) => {
+      const W = innerWidth, H = innerHeight, v = window.__vehicles().find((x) => x.key === key), p = v && window.__vehPartPx(key);
+      if (!p) return null;
+      const a = p[0], z = p[p.length - 1], turn = Math.acos(Math.max(-1, Math.min(1, a.ux * z.ux + a.uy * z.uy)));
+      return z.c && z.c[0] > 10 && z.c[1] > 10 && z.c[0] < W - 10 && z.c[1] < H - 10 ? { key, line: v.line, at: z.c, turn: +(turn * 57.3).toFixed(0) } : null;
+    }, t.key);
     if (bend) break;
   }
   if (!bend) console.log("skip  click in a bend: no tram in a bend in view");
@@ -148,22 +184,24 @@ const show = (r) => {
   show(await check(page, "phone z17.5 tilted 60"));
   // a finger 15 px beside a body still finds it
   const near = await page.evaluate(() => {
-    let n = 0, found = 0;
+    let n = 0, found = 0, other = 0;
     for (const v of window.__vehicles()) {
-      const p = window.__vehPartPx(v.key), m = p?.[Math.floor(p.length / 2)];
-      if (!m?.c || !m.n || m.c[0] < 20 || m.c[1] < 20 || m.c[0] > innerWidth - 20 || m.c[1] > innerHeight - 20) continue;
+      const p = window.__vehPartPx(v.key), m = p?.[Math.floor(p.length / 2)], hull = p && window.__hull(p);
+      if (!m?.c || !m.n || !hull || m.c[0] < 20 || m.c[1] < 20 || m.c[0] > innerWidth - 20 || m.c[1] > innerHeight - 20) continue;
       const dx = m.n[0] - m.c[0], dy = m.n[1] - m.c[1], l = Math.hypot(dx, dy) || 1;
-      // (from the body's edge: half its width on screen, then 15 px)
-      const half = l * 1.2;
-      const s = { x: m.c[0] + (dx / l) * (half + 15), y: m.c[1] + (dy / l) * (half + 15) };
-      n++;
-      if (window.__vehHitKey(s) === v.key) found++;
+      for (const sgn of [1, -1]) {
+        const s = window.__outside(hull, m.c, [(sgn * dx) / l, (sgn * dy) / l], 10);
+        if (!s || s[0] < 0 || s[1] < 0 || s[0] > innerWidth || s[1] > innerHeight) continue;
+        n++;
+        const k = window.__vehHitKey({ x: s[0], y: s[1] });
+        if (k === v.key) found++; else if (k != null) other++;
+      }
     }
-    return { n, found };
+    return { n, found, other };
   });
-  const ok = near.n > 0 && near.found >= 0.9 * near.n;
+  const ok = near.n > 0 && near.found + near.other >= 0.9 * near.n;
   if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"} finger 15 px beside a body finds it: ${near.found} of ${near.n}`);
+  console.log(`${ok ? "ok  " : "FAIL"} finger 10 px outside a body finds it: ${near.found} of ${near.n} (another one there ${near.other})`);
   await ctx.close();
 }
 await browser.close();

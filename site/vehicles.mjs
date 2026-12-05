@@ -1608,15 +1608,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (w <= 1e-9) return null;
       return [((M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w + 1) * W / 2, (1 - (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w) * H / 2];
     };
-    // the badges, as they are drawn: a fixed size in pixels, lifted 20 px above the place
-    let best = null, bd = coarse ? 22 : 14;
+    // the badges, as they are drawn on top of everything: a fixed size in pixels (see drawBadges), lifted 20 px above
+    // the place; a finger 4 px around it
+    let best = null, bd = Infinity;
+    const scale = 0.52, grace = coarse ? 4 : 1;
     for (const f of shown) {
       if (f.a < 0.5 || !live.includes(f.q)) continue;
-      const q = f.q, mx = (180 + q.x) / 360 - hitO[0], my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - hitO[1];
+      const q = f.q, at = atlas.get(P[q.pi].line + "|" + P[q.pi].hex);
+      const mx = (180 + q.x) / 360 - hitO[0], my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - hitO[1];
       const s = toPx(mx, my, 0);
-      if (!s) continue;
-      const d = Math.hypot(s[0] - point.x, s[1] - 20 - point.y);
-      if (d < bd) { bd = d; best = q; }
+      if (!s || !at) continue;
+      const dx = Math.abs(s[0] - point.x), dy = Math.abs(s[1] - 20 - point.y);
+      if (dx <= (at.w * scale) / 2 + grace && dy <= (ATLAS_H * scale) / 2 + grace && dx + dy < bd) { bd = dx + dy; best = q; }
     }
     if (best) return best;
     // the ray: from the near plane to the far one, in the frame's coordinates (t from 0 to 1)
@@ -1679,7 +1682,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (?test: the key of the vehicle a click there would open, or null)
   if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
   // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
-  // (c), near its back and front at half height (b, f) and a metre to its left at roof height (n); null off screen)
+  // (c), near its back and front at half height (b, f), a metre to its left at roof height (n) and the eight corners
+  // of the box a tap is tested against (box); null off screen)
   if (TEST) window.__vehPartPx = (key) => {
     const q = live.find((x) => x.key === key);
     if (!q || !hitM) return null;
@@ -1698,7 +1702,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
       const at = (a, s, z) => toPx(ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + slope * a) * sz);
       const roof = q.under ? 0.2 : Math.min(V.h, 3), half = q.under ? 0.1 : 1.5;
-      return { c: at(l / 2, 0, roof), b: at(0.4, 0, half), f: at(l - 0.4, 0, half), n: at(l / 2, 1, roof), ux, uy, len: l };
+      const top = q.under ? 0.3 : V.h, box = [];
+      for (const a of [0, l]) for (const s of [-V.w / 2, V.w / 2]) for (const z of [0, top]) box.push(at(a, s, z));
+      return { c: at(l / 2, 0, roof), b: at(0.4, 0, half), f: at(l - 0.4, 0, half), n: at(l / 2, 1, roof), ux, uy, len: l, box };
     });
   };
 
