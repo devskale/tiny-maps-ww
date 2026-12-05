@@ -1699,6 +1699,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // (?test: the key of the vehicle a click there would open, or null)
   if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
+  // (?test: where the camera is in the last frame, [lng, lat, metres up])
+  if (TEST) window.__vehCamera = () => {
+    const inv = hitM && invert4(hitM);
+    if (!inv || Math.abs(inv[11]) < 1e-30) return null;
+    const c = new maplibregl.MercatorCoordinate(inv[8] / inv[11] + hitO[0], inv[9] / inv[11] + hitO[1], 0), ll = c.toLngLat();
+    return [ll.lng, ll.lat, inv[10] / inv[11] / c.meterInMercatorCoordinateUnits()];
+  };
   // (?test: why: what a click there finds and how, and how far along the ray that vehicle's own box is (own))
   if (TEST) window.__vehHitWhy = (pt, key) => { const k = pick(pt)?.key ?? null, why = pickWhy; pick(pt, key); return { key: k, ...why, own: pickWhy?.t ?? null }; };
   // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
