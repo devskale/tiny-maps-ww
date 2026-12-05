@@ -55,7 +55,7 @@ void main() {
   float sat = dd / (mx + 1e-5), v = mx;
   // which pot: greens (but a dark shadow with a green tinge stays a shadow), red and brown roofs, copper patina, the rest by brightness
   float patina = band(hue, 160.0, 200.0) * smoothstep(0.15, 0.3, sat) * smoothstep(0.28, 0.45, v);
-  float green = band(hue, 60.0, 165.0) * smoothstep(0.10, 0.22, sat - 0.9 * clamp(0.34 - v, 0.0, 1.0)) * (1.0 - patina);
+  float green = band(hue, 60.0, 165.0) * smoothstep(0.10, 0.22, sat - 0.9 * city * clamp(0.34 - v, 0.0, 1.0)) * (1.0 - patina);
   float roof = (hue < 38.0 || hue > 345.0 ? 1.0 : 0.0) * smoothstep(0.14, 0.30, sat) * city;
   float neutral = clamp(1.0 - green - roof - patina, 0.0, 1.0);
   float vv = clamp(v * 1.1 + 0.1, 0.0, 1.0);
@@ -276,6 +276,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     if (!on) return;
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
     keep("bg", "paint", "background-color", "#6E8F55");
+    // (the sea outside Austria is an opaque fill: MapLibre draws those before everything else, so the paint pass would
+    // take it in too and turn it green; just under full opacity it is drawn in order, after the paint)
+    keep("aussen", "paint", "fill-opacity", 0.999);
     keep("wasser", "paint", "fill-color", PAL.see);
     keep("wasser", "paint", "fill-opacity", 0.5);
     keep("bach", "paint", "line-color", PAL.see);
