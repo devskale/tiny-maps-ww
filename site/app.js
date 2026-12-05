@@ -2749,7 +2749,7 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); egoSharp(!!riding?.ego); });
   }
 }
 
@@ -3361,9 +3361,25 @@ function egoSmooth(r, at, now) {
   s.lng += x / kx; s.lat += y / ky;
   return s;
 }
+/* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
+   kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
+   Miniatur's roof key colours at every lid's edge into colours no lid has; drawn finer, each pixel stays one colour
+   and the scaling down averages them. 1.5x the pixels' side (2x crawled no less and cost twice as much again), none
+   when saving power, and never more than about 8 million pixels */
+let egoRatio = 0;
+function egoSharp(on) {
+  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
+  if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
+  const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
+  const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
+  if (r <= base * 1.05) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
+  if (!egoRatio) egoRatio = base;
+  if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
+}
 function setEgo(on) {
   if (!riding || !!riding.ego === on) return;
   riding.ego = on;
+  egoSharp(on);
   $("cardEgo").textContent = tr(on ? "Von oben" : "Fahrersicht");
   // in the cab the camera stays at the driver's seat: dragging turns the head (see "looking around from the cab"),
   // nothing moves or zooms the camera away from the vehicle; "Von oben" or getting off gives the map back
