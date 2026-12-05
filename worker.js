@@ -153,7 +153,7 @@ async function pageCsp(html) {
   const js = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   const script = js ? ` 'sha256-${b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(js[1])))}'` : "";
   const nonce = b64(crypto.getRandomValues(new Uint8Array(16)));
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${script} 'nonce-${nonce}' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob:; style-src 'self'${style}; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${script} 'nonce-${nonce}' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob: https://mapsneu.wien.gv.at; style-src 'self'${style}; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 
 // Public transport trips from the Wiener Linien / VOR open routing service, trimmed to what the map draws.

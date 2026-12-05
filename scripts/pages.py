@@ -143,7 +143,7 @@ for slug, F in feeds.items():
 src_js = " ".join(f"'sha256-{x}'" for x in sorted(hashes["js"]))
 src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
-       "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob:; style-src 'self' " + src_css + "; font-src 'self'; "
+       "connect-src 'self' https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob: https://mapsneu.wien.gv.at; style-src 'self' " + src_css + "; font-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 hp = os.path.join(ROOT, "_headers")
 hd = open(hp).read()

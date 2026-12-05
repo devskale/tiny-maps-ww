@@ -109,6 +109,14 @@
     </header>
     <label class="set-row"><span>Sprache</span><select id="langSelect"></select></label>
     <label class="set-row"><span>Schriftgröße</span><select id="setText"><option value="m">Normal</option><option value="l">Groß</option><option value="xl">Sehr groß</option></select></label>
+    <fieldset class="set-look" id="rowLook" aria-describedby="noteLook">
+      <legend>Kartenstil</legend>
+      <div class="look-pick">
+        <label><input type="radio" name="look" value="spiel"><img src="/icons/look-spiel.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Spiel</span></label>
+        <label><input type="radio" name="look" value="mini"><img src="/icons/look-mini.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Miniatur</span></label>
+      </div>
+      <p class="set-note" id="noteLook">Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.</p>
+    </fieldset>
     <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
     <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
     <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
@@ -263,6 +271,7 @@
     Kartendaten <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>,
     <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>,
     <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.
+    <span id="orthoCredit" hidden>Orthofoto <a href="https://basemap.at/" target="_blank" rel="noopener">basemap.at</a>, in Wien <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>.</span>
     <span id="pixelLink"><a href="/pixel/">Innere Stadt in Pixeln (Probe)</a>.</span>
     Suche <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon (komoot)</a>, <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.
     Adressen in Österreich <a href="https://www.bev.gv.at/Services/Produkte/Adressregister.html" target="_blank" rel="noopener">&copy;&#xFE0E; Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, Koordinaten umgerechnet und ausgewählt.

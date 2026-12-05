@@ -2735,7 +2735,7 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); });
   }
 }
 
@@ -5829,6 +5829,31 @@ const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.con
 // a phone that does not say what network it is on (iOS) may be on mobile data: no unasked tiles for offline use there
 // (Android says so itself: "cellular")
 const metered = () => saveData() || navigator.connection?.type === "cellular" || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
+
+/* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
+   city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
+   To save power ("Sparsam", or data saving) the model loses its tilt-shift blur and takes the cheaper brush ---------- */
+const lookMini = () => !WORLD && !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+let mini = null;
+async function applyLook() {
+  const want = lookMini();
+  $("orthoCredit").hidden = !want;
+  if (!want && !mini) return;
+  if (!mini) {
+    const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
+    if (!mod) return;
+    mini ??= mod.startMiniatur(map, { low: () => localStorage.getItem("tv-fps") === "eco" || saveData(), pixelRatio: () => map.getPixelRatio() });
+  }
+  const go = () => mini.set(lookMini());
+  if (map.isStyleLoaded()) go(); else map.once("load", go);
+}
+if (!WORLD) {
+  for (const r of document.querySelectorAll('input[name="look"]')) {
+    r.checked = r.value === (lookMini() ? "mini" : "spiel");
+    r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+  }
+  applyLook();
+} else if ($("rowLook")) $("rowLook").hidden = true;
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
 const bgKey = "tv-bg-bytes";

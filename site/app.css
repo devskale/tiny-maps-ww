@@ -652,6 +652,18 @@ noscript .notice { z-index: 9; }
 .set-row select { max-width: 60%; padding: 6px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 15px/1.2 var(--font-ui); }
 .set-row select option { color: #0A121E; }
 .set-note { margin: -4px 0 6px; font: 500 13px/1.4 var(--font-ui); letter-spacing: .01em; color: var(--fg-dim, rgb(255 255 255 / .7)); }
+/* the map's look: two pictures to pick from, the chosen one framed in the route's pink */
+.set-look { margin: 0; padding: 10px 0 8px; border: 0; border-top: 1px solid var(--hud-line); min-width: 0; }
+.set-look[hidden] { display: none; }
+.set-look legend { float: left; width: 100%; padding: 0 0 10px; font: 600 16px/1.2 var(--font-ui); letter-spacing: .02em; }
+.look-pick { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.look-pick label { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 6px; background: rgb(255 255 255 / .06); cursor: pointer; font: 600 15px/1.2 var(--font-ui); }
+.look-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.look-pick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; background: rgb(255 255 255 / .08); }
+.look-pick span { padding: 0 4px 3px; }
+.look-pick label:has(input:checked) { background: rgb(255 63 155 / .16); box-shadow: inset 0 0 0 2px var(--route); }
+.look-pick label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
+.set-look .set-note { margin: 8px 0 0; }
 /* the knob is painted into the track (not a box of its own), so at any zoom it sits exactly in the middle: a box of
    its own snaps to whole pixels apart from the track and looks a pixel off at 125 or 133 % */
 .switch { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; cursor: pointer;
