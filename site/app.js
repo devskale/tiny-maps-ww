@@ -4126,8 +4126,8 @@ function openFav(x) {
    streets and squares along their line (the big roads from 13.5, the rest from street level), the parks in their
    middle, rivers, canals and the big lakes along the water. The map's own type (Noto Sans Bold, light with a dark rim, the names'
    spacing), in upper and lower case like the place names; capitals stay the tags'. They lie under the blips, the
-   saved places and the vehicles, which win every spot: a name that does not fit is left out. Flat on the ground and
-   turning with the street, so in the driver view they read like road markings. Not on the radar (no glyphs there) */
+   saved places and the vehicles, which win every spot: a name that does not fit is left out. Turning with the street
+   and standing up to the eye, so they still read in the driver view. Not on the radar (no glyphs there) */
 const namesOn = () => localStorage.getItem("tv-names") === "on";
 const NAME_LAYERS = ["sn-fluss", "sn-see", "sn-park", "sn-strasse"];
 function setupStreetNames() {
@@ -4142,7 +4142,9 @@ function setupStreetNames() {
   // (no padding, a bend of up to 45 degrees and an anchor every 160 px at first: among the blips of a busy centre a
   // name needs every chance at a free stretch of street)
   const along = { "symbol-placement": "line", "text-letter-spacing": 0.08, "text-max-angle": 45, "text-padding": 0,
-    "text-pitch-alignment": "map", "text-rotation-alignment": "map" };
+    // turning with the street but standing up to the eye: lying flat, a name smears into a grey band at the driver
+    // view's grazing angle; this way it reads like a street sign along the road
+    "text-pitch-alignment": "viewport", "text-rotation-alignment": "map" };
   // under the hit layer for the readout, so above the route and (in Miniatur) above its painted passes, which sit
   // right under the route; blips, saved places and vehicles come later and stay on top
   const before = map.getLayer("names") ? "names" : undefined;
