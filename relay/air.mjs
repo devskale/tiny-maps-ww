@@ -425,6 +425,15 @@ export function createRelay(opts = {}) {
     }
     return new Response(data, { status, headers });
   }
+  // the height of the ground under an aircraft, in metres, as far as the relay knows it: the nearest airport's within
+  // 40 km (the map is flat; a plane on approach is drawn at its height above the field), else sea level
+  function groundOf(a) {
+    if (a.geo && Math.abs(a.geo.lat - a.lat) < 0.05 && Math.abs(a.geo.lon - a.lon) < 0.07) return a.geo.m;
+    let best = null, bd = 40000;
+    for (const ap of near(a, 40)) { const d = dist(a.lat, a.lon, ap.lat, ap.lon); if (d < bd) { bd = d; best = ap; } }
+    a.geo = { lat: a.lat, lon: a.lon, m: best ? Math.round(best.ft * FT) : 0 };
+    return a.geo.m;
+  }
   function regionsFor(w, s, e, n) {
     return REGIONS.filter((g) => !(g.box[2] < w || g.box[0] > e || g.box[3] < s || g.box[1] > n));
   }
@@ -447,7 +456,7 @@ export function createRelay(opts = {}) {
     const src = [...new Set(list.map((a) => a.src))];
     return { now: Math.round(now * 1000) / 1000, src, ac: list.slice(0, 800).map((a) => [a.hex, a.cs, a.t, a.r,
       Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt, a.gs == null ? null : Math.round(a.gs),
-      a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round((now - a.pt) * 10) / 10, a.cls, a.st || ""]) };
+      a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round((now - a.pt) * 10) / 10, a.cls, a.st || "", groundOf(a)]) };
   }
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
@@ -483,7 +492,8 @@ export function createRelay(opts = {}) {
       if (!a) return reply(req, { hex: null }, 5);
       const [rt, al] = await Promise.all([a.cs ? route(a) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3)) : null]);
       const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city };
-      return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "", src: a.src }, 10);
+      return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
+        at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src }, 10);
     }
     if (path === "/health") {
       const wanted = [...wantedAt].filter(([, t]) => Date.now() - t < 60000).map(([id]) => id);

@@ -4,6 +4,7 @@
 //   deno run -A local/serve.mjs            (needs the built pages: python3 scripts/pages.py)
 //   the portable app is this file compiled with Deno, see .github/workflows/portable.yml
 import worker from "../worker.js";
+import { createRelay } from "../relay/air.mjs";
 
 const SITE = new URL("../site/", import.meta.url);
 const PORT = Number(Deno.env.get("PORT")) || 8787;
@@ -87,13 +88,18 @@ const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughO
 // because every visitor shares one daily limit; here you are the only one, so by default every 30 s for the trips
 // already known and 10 s for vehicles new in view. LIVE_EVERY and LIVE_FRESH change it (the launcher sets them)
 const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH: Deno.env.get("LIVE_FRESH") || "10" };
+// The aircraft over the map: the same relay as online (relay/air.mjs), here inside this program under /air on both
+// addresses. It reads the open ADS-B data only while a map looks at aircraft, at most once a second. AIR=off leaves
+// it out (no aircraft, no setting); AIR_REPLAY=file plays a recorded reading instead of asking the internet
+const AIR = Deno.env.get("AIR") !== "off" ? createRelay({ origins: "", always: "", base: "/air" }) : null;
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
-  return Deno.serve({ port, hostname: "127.0.0.1", onListen() {} }, async (request) => {
+  return Deno.serve({ port, hostname: "127.0.0.1", onListen() {} }, async (request, info) => {
     // only this computer by its own name: a web page that points another name at 127.0.0.1 (DNS rebinding) is refused
     if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(request.headers.get("host") || "")) return new Response("not here", { status: 403 });
     const url = new URL(request.url);
+    if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     let res;
     try { res = await worker.fetch(new Request(url, { method: request.method, headers: request.headers }), ENV, ctx); } catch (err) {
@@ -110,7 +116,7 @@ function serve(port, sub) {
     }
     // the map pages learn both local addresses, so the links between Austria and the world stay on this computer
     if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
-      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"`);
+      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}`);
       const out = new Response(html, res);
       // no https here, so no HSTS
       out.headers.delete("Strict-Transport-Security");
