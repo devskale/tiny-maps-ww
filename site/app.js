@@ -6145,7 +6145,8 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
       const b = n ? { l: Math.min(a.left, n.left), r: Math.max(a.right, n.right), t: Math.min(a.top, n.top), b: Math.max(a.bottom, n.bottom) } : { l: a.left, r: a.right, t: a.top, b: a.bottom };
       // anchored at the pin (or the name's middle), the box's own middle as offset: both stay put while zooming
       const x = a.left + a.width / 2 - at.left, y = a.top + a.height / 2 - at.top;
-      const w = Math.ceil((b.r - b.l + 6) / 4) * 4, h = Math.ceil((b.b - b.t + 6) / 4) * 4;
+      // (with 8 px of air all round, so a name does not touch a pin)
+      const w = Math.ceil((b.r - b.l + 16) / 4) * 4, h = Math.ceil((b.b - b.t + 16) / 4) * 4;
       // (in steps of 4 px, like the size: a marker moved by a fraction of a pixel is no change)
       const off = [Math.round(((b.l + b.r) / 2 - at.left - x) / 4) * 4, Math.round(((b.t + b.b) / 2 - at.top - y) / 4) * 4];
       const ll = map.unproject([x, y]);
