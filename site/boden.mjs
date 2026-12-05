@@ -382,9 +382,22 @@ function gravel(P, seed) {
   g.fillStyle = "rgba(0,0,0,0.06)"; g.fillRect(0, 0, N, 3); g.fillRect(0, N - 3, N, 3);
   return { data: g.getImageData(0, 0, N, N), pixelRatio: 1 };
 }
-// granite setts (Granitwürfel), the master: 3.18 m square at 256 pixels, stones of about 12 cm in rows
+// a pedestrian street across its 9 m: granite slabs (as on the Graben and the Kärntner Straße) in staggered rows,
+// large enough to stay calm seen flat; 256 pixels across, 9 m along
+function slabs(P) {
+  const H = 256, W = 256, c = canvas(W, H), g = c.getContext("2d"), s = H / 9, rand = rng(13);
+  g.fillStyle = P.cobbleJoint; g.fillRect(0, 0, W, H);
+  const rowH = 0.6 * s, len = 0.9 * s;
+  for (let j = 0, y = 0; y < H; j++, y += rowH) for (let x = -((j * 0.37) % 1) * len; x < W; x += len) {
+    const k = rand();
+    g.fillStyle = k < 0.4 ? P.cobble : k < 0.75 ? shade(P.cobble, 1.04) : P.cobbleHi;
+    g.fillRect(Math.round(x) + 1, Math.round(y) + 1, Math.round(len) - 1, Math.round(rowH) - 1);
+  }
+  return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
+}
+// granite setts (Granitwürfel), the master: 3.18 m square at 256 pixels, stones of about 18 cm in rows
 function setts(P) {
-  const S = 256, c = canvas(S, S), g = c.getContext("2d"), rand = rng(11), st = S / 3.18 * 0.125;
+  const S = 256, c = canvas(S, S), g = c.getContext("2d"), rand = rng(11), st = S / 3.18 * 0.18;
   g.fillStyle = P.cobbleJoint; g.fillRect(0, 0, S, S);
   const rows = Math.round(S / st), cols = rows, h = S / rows, w = S / cols;
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols + 1; i++) {
@@ -556,15 +569,11 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
   function groundImages() {
     const P = PAL[curLook];
     images();
-    // the plain paths: the pavement's colour, the cycle path's red, a sett picture across a pedestrian street
+    // the plain paths: the pavement's colour, the cycle path's red
     const plain = (col) => { const c = canvas(4, 16), g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 4, 16); g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, 4, 1); g.fillRect(0, 15, 4, 1); return { data: g.getImageData(0, 0, 4, 16), pixelRatio: 1 }; };
     setImage("weg-geh", plain(P.walk));
     setImage("weg-rad", plain(P.bike));
-    if (!masters.has(curLook + "-setts")) masters.set(curLook + "-setts", setts(P));
-    { const c = canvas(128, 128), g = c.getContext("2d"); g.drawImage(masters.get(curLook + "-setts"), 0, 0, 256 * (9 / 3.18) / 2, 256 * (9 / 3.18) / 2);
-      // (9 m across: the master cell repeated to fill it)
-      const k = 128 / (9 / 3.18); for (let x = 0; x < 128; x += k) for (let y = 0; y < 128; y += k) g.drawImage(masters.get(curLook + "-setts"), x, y, k, k);
-      setImage("str-pflaster", { data: g.getImageData(0, 0, 128, 128), pixelRatio: 1 }); }
+    setImage("str-pflaster", slabs(P));
   }
   // the rails' colours per look: Wiener Linien grooved rails in the street, ÖBB concrete sleepers on ballast
   // (wooden ones on narrow gauge and sidings); Miniatur as a model railway
@@ -768,6 +777,14 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       facadesOn = false;
       updateFacades();
       crossings();
+    },
+    // all of it put away, the map as before (apply brings it back)
+    off() {
+      if (!on) return;
+      if (facadesOn) { facades(false); facadesOn = false; }
+      removeAll(); oldStreets(false);
+      map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
+      on = false; curLook = null;
     },
     get facades() { return facadesOn; },
     get level() { return z0; },
