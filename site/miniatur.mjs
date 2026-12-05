@@ -30,16 +30,21 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 const PAINT = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz;
+uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz; uniform float mip;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
 float R;   // (the brush here: r far off, growing to rn at the bottom of the screen, see hz)
-vec3 T(vec2 d) { return texture(src, uv + d * px * R).rgb; }
+// the brush's samples. A wide brush that picks single pixels so far apart lays copies of the photo's spots side by
+// side, a mosaic as if blurred out for privacy (the driver's view, at the bottom of the screen): there it reads the
+// screen's smaller copies instead, each pixel already the mean of its neighbourhood (mip: whether they are there)
+float ML;
+vec3 T(vec2 d) { return textureLod(src, uv + d * px * R, ML).rgb; }
 float band(float h, float lo, float hi) { float x = mod(h - lo + 360.0, 360.0); x = x > 180.0 + (hi - lo) * 0.5 ? x - 360.0 : x;
   return clamp(min(x + 12.0, hi - lo + 12.0 - x) / 12.0, 0.0, 1.0); }
 void main() {
   R = mix(r, max(r, rn), clamp((hz - uv.y) / hz, 0.0, 1.0));
+  ML = mip * max(0.0, log2(R) - 1.0);
   vec3 c = texture(src, uv).rgb;
   vec3 a = T(vec2(1, 0)), b = T(vec2(-1, 0)), d = T(vec2(0, 1)), e = T(vec2(0, -1));
   vec3 f = c, g = c, h = c, k = c;
@@ -193,7 +198,7 @@ function program(gl, fs) {
   // (the shaders go with the program: deleted with it in onRemove)
   gl.deleteShader(v); gl.deleteShader(f);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz", "mip"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -243,12 +248,13 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     onAdd(_, gl) { paint = program(gl, PAINT); forget(st1); forget(st3); },
     render(gl) {
       if (map.getZoom() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
-      const [w, h] = grab(gl, st1, false);
+      // (the driver's view: pitch past the map's usual 62; there the brush reads the screen's smaller copies, see T)
+      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14)), mips = pov > 0 && !low();
+      const [w, h] = grab(gl, st1, mips);
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
+      gl.uniform1f(paint.u.mip, mips ? 1 : 0);
       const z = map.getZoom(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
-      // (the driver's view: pitch past the map's usual 62)
-      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
       // stay unseen. In the driver's view only towards the bottom of the screen, where the ground is near and large:
       // further up it lies far off and small, and samples that many pixels apart made it crawl as the camera moved
