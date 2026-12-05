@@ -102,8 +102,9 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
   }
   const layer = {
     id, type: "custom", renderingMode: "3d",
+    // (added again after the WebGL context was lost, see app.js: everything made anew, the lights uploaded again)
     onAdd(_, g) {
-      gl = g;
+      gl = g; stale = true; count = 0;
       prog = program(gl, VS, FS);
       buf = gl.createBuffer(); idx = gl.createBuffer();
       tex = gl.createTexture();
@@ -161,6 +162,12 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
     },
+    onRemove() {
+      if (prog) gl.deleteProgram(prog.p);
+      for (const b of [buf, idx]) if (b) gl.deleteBuffer(b);
+      if (tex) gl.deleteTexture(tex);
+      prog = buf = idx = tex = null; count = 0;
+    },
   };
   map.addLayer(layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   // (below its zoom the map skips the layer altogether)
@@ -190,7 +197,10 @@ void main() { o = texture(u_tex, v_uv) * u_alpha * v_fade; if (o.a < 0.01) disca
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  // (the shaders go with the program: deleted with it in onRemove)
+  gl.deleteShader(v); gl.deleteShader(f);
   const a = {}, u = {};
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); }
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }

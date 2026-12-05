@@ -114,7 +114,8 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
   let prog;
   const st = {}, p = { focus: null, band: null, strength: 1, force: false };
   return { id, type: "custom", renderingMode: "2d", p,
-    onAdd(_, gl) { prog = program(gl, LENS); },
+    // (added again after the WebGL context was lost: the old texture is void, a new one is made on first use)
+    onAdd(_, gl) { prog = program(gl, LENS); forget(st); },
     render(gl) {
       if ((low() && !p.force) || p.strength <= 0) return;
       const t = Math.min(1, map.getPitch() / 60), pr = Math.min(3, pixelRatio()), s = p.strength;
@@ -131,8 +132,10 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
       gl.uniform1f(prog.u.taps, p.force ? 8 : taps());
       done(gl);
     },
-    onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
+    onRemove(_, gl) { gl.deleteProgram(prog.p); if (st.tex) gl.deleteTexture(st.tex); forget(st); } };
 }
+// a grabbed screen's texture let go of (deleted before, or void with a lost context): the next grab makes a new one
+const forget = (st) => { st.tex = null; st.w = 0; st.h = 0; st.mips = null; };
 
 /* the roofs: every roof lid is drawn in a key colour that carries its height (red and blue equal, green = height).
    Here each such pixel finds the point on the ground straight below it (the view's own matrix, solved for the lid's
@@ -171,8 +174,10 @@ void main() {
 function program(gl, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("miniatur shader", gl.getShaderInfoLog(s)); return s; };
-  const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const p = gl.createProgram(), v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  // (the shaders go with the program: deleted with it in onRemove)
+  gl.deleteShader(v); gl.deleteShader(f);
   const u = {};
   for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
@@ -217,7 +222,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const shown = (id) => map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") === "visible";
   const roofsOn = () => map.getZoom() >= 13.6 && Object.keys(HOUSES).some((id) => shown(id + "-dach"));
   const paintLayer = { id: "mini-paint", type: "custom", renderingMode: "2d",
-    onAdd(_, gl) { paint = program(gl, PAINT); },
+    // (added again after the WebGL context was lost: the old textures are void, new ones are made on first use)
+    onAdd(_, gl) { paint = program(gl, PAINT); forget(st1); forget(st3); },
     render(gl) {
       if (map.getZoom() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
       const [w, h] = grab(gl, st1, false);
@@ -247,9 +253,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       // the painted ground, for the roofs to take theirs from
       if (roofsOn()) { grab(gl, st3, false); gl.bindTexture(gl.TEXTURE_2D, null); }
     },
-    onRemove(_, gl) { for (const s of [st1, st3]) { if (s.tex) gl.deleteTexture(s.tex); s.tex = null; s.w = 0; } } };
+    onRemove(_, gl) { gl.deleteProgram(paint.p); for (const s of [st1, st3]) { if (s.tex) gl.deleteTexture(s.tex); forget(s); } } };
   const roofLayer = { id: "mini-roof", type: "custom", renderingMode: "2d",
-    onAdd(_, gl) { roof = program(gl, ROOF); },
+    onAdd(_, gl) { roof = program(gl, ROOF); forget(st4); },
     render(gl, o) {
       if (!roofsOn() || !st3.tex) return;
       grab(gl, st4, false);
@@ -266,7 +272,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     },
-    onRemove(_, gl) { if (st4.tex) gl.deleteTexture(st4.tex); st4.tex = null; st4.w = 0; } };
+    onRemove(_, gl) { gl.deleteProgram(roof.p); if (st4.tex) gl.deleteTexture(st4.tex); forget(st4); } };
   const lensLayer = makeLens(map, { id: "mini-lens", low, taps: () => (tier() === "60" ? 8 : 4), pixelRatio, blur: false });
 
   /* the map's own layers, as the model shows them; what they were is kept to switch back */
@@ -356,6 +362,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     syncHouses();
   };
 
+  // (also after a lost WebGL context: the map keeps the photo layers and the lids, only the passes are gone; each
+  // layer is added only where it is missing, the listeners never twice)
   function add() {
     if (!map.getSource("ortho")) {
       map.addSource("ortho", { type: "raster", tiles: [BASEMAP], tileSize: 256, maxzoom: 19, bounds: AT, attribution: "" });
@@ -363,16 +371,18 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       map.addSource("ortho-wien", { type: "raster", tiles: [WIEN], tileSize: 256, minzoom: 15, maxzoom: 21, bounds: WB, attribution: "" });
     }
     const before = map.getLayer("block") ? "block" : undefined;
+    const put = (layer, at) => { if (!map.getLayer(layer.id)) map.addLayer(layer, at); };
     // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
-    map.addLayer({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
-    map.addLayer({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
-    map.addLayer({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
-    map.addLayer(paintLayer, before);
+    put({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
+    put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
+    put({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
+    put(paintLayer, before);
     const top = map.getLayer("route-casing") ? "route-casing" : undefined;
-    map.addLayer(roofLayer, top);
-    map.addLayer(lensLayer, top);
+    put(roofLayer, top);
+    put(lensLayer, top);
     restyle();
     onMove();
+    map.off("styledata", onStyle); map.off("moveend", onMove);
     map.on("styledata", onStyle); map.on("moveend", onMove);
   }
   function remove() {
@@ -381,7 +391,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     restore();
   }
   return {
-    set(v) { if (v === on) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
+    // (on again while on: its passes are put back where a lost WebGL context took them, see add)
+    set(v) { if (v === on && !(v && !map.getLayer("mini-paint"))) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
     // whether the look has this property of the map in hand (kept to give back when it is switched off): then others
     // leave it alone, and a value given here is what it comes back to (app.js dimForTrip, the U-Bahn during a trip)

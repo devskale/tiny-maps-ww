@@ -5954,6 +5954,42 @@ const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.con
 // (Android says so itself: "cellular")
 const metered = () => saveData() || navigator.connection?.type === "cellular" || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
 
+/* ---------- a lost WebGL context (the GPU reset, a phone that took it back from a tab in the background): MapLibre
+   builds its own layers again from a copy of the style, but not the layers that draw themselves (custom layers: the
+   Öffis, the aircraft, the traffic lights and speed cameras, Miniatur's passes, the photo lens). Each is noted the
+   moment the context goes, before MapLibre lets the style go (or when it restarts its workers, the same way), and put
+   back in its place, with its zoom range and visibility, once the new style has loaded; each makes its GL objects
+   anew in onAdd ---------- */
+{
+  let lost = [];
+  const note = () => {
+    let order;
+    try { order = map.getLayersOrder(); } catch { return; }   // (the style already gone: noted before, see below)
+    lost = order.flatMap((id, i) => {
+      const l = map.getLayer(id);
+      if (l?.type !== "custom" || !l.implementation) return [];
+      return [{ impl: l.implementation, next: order.slice(i + 1).find((n) => map.getLayer(n)?.type !== "custom"),
+                min: l.minzoom, max: l.maxzoom, vis: map.getLayoutProperty(id, "visibility") }];
+    });
+  };
+  // (on the canvas' parent, while the event goes down to the canvas: before MapLibre's own handler takes the style away)
+  map.getCanvasContainer().addEventListener("webglcontextlost", note, true);
+  map.on("webglcontextlost", note);
+  const put = () => {
+    for (const { impl, next, min, max, vis } of lost) {
+      if (map.getLayer(impl.id)) continue;
+      try {
+        map.addLayer(impl, next && map.getLayer(next) ? next : undefined);
+        if (min != null || max != null) map.setLayerZoomRange(impl.id, min ?? 0, max ?? 24);
+        if (vis === "none") map.setLayoutProperty(impl.id, "visibility", "none");
+      } catch (e) { console.warn("layer after a lost WebGL context", impl.id, e); }
+    }
+    lost = [];
+    map.triggerRepaint();
+  };
+  map.on("webglcontextrestored", () => { if (lost.length) map.once("style.load", put); });
+}
+
 /* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
    city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
    The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the

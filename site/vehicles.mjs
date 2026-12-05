@@ -637,12 +637,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
+    // (added again after the WebGL context was lost, see app.js: what was made in the old one is void, made anew)
     onAdd(_, g) {
+      if (gl) dropGl(false);
       gl = g;
       progTag = program(gl, TAG_VS, TAG_FS);
       progBox = program(gl, BOX_VS, BOX_FS);
       buf = gl.createBuffer(); idx = gl.createBuffer();
     },
+    onRemove() { dropGl(true); },
     render(g, o) {
       const z = map.getZoom();
       built = false;
@@ -1018,11 +1021,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     eye[0] = inv[8] / w; eye[1] = inv[9] / w; eye[2] = inv[10] / w;
   }
   const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
+  let carVb = null, carIb = null;
+  // every GL object of the vehicles: deleted when the layer leaves the map, or only forgotten when the context they
+  // were made in is lost (then made anew as they are needed: the programs in onAdd, the rest on first use)
+  function dropGl(del) {
+    if (del && gl) {
+      for (const p of [progTag, progBox, progCar]) if (p) gl.deleteProgram(p.p);
+      for (const b of [buf, idx, instBuf, carVb, carIb]) if (b) gl.deleteBuffer(b);
+      if (vao) gl.deleteVertexArray(vao);
+      for (const t of [signTex, atlasTex]) if (t) gl.deleteTexture(t);
+    }
+    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = null;
+    signDirty = true;
+  }
   function setupCars() {
     progCar ||= program(gl, CAR_VS, CAR_FS);
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    const vb = (carVb = gl.createBuffer()), ib = (carIb = gl.createBuffer());
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
     for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 3, 6]]) {
       const loc = progCar.a[name];
@@ -2162,7 +2178,10 @@ function geometry() {
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  // (the shaders go with the program: deleted with it, see dropGl)
+  gl.deleteShader(v); gl.deleteShader(f);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn(gl.getProgramInfoLog(p));
   const a = {}, u = {};
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); }
