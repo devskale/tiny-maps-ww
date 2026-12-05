@@ -123,7 +123,13 @@ for slug, c in cities.items():
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # the capitals with live public transport: the world page, opening on the city (data-focus), with its own title,
-# address and description (English, as the world page)
+# address and description (English, as the world page), and its own preview picture (described here for those who
+# cannot see it)
+OG_ALT = {
+    "helsinki": "Helsinki from the air in 3D, its green and white trams on the streets of the centre",
+    "oslo": "Oslo from the air in 3D, its blue trams on the streets of the centre",
+    "london": "Central London from the air in 3D, its red double-decker buses on the streets",
+}
 for slug, F in feeds.items():
     if F.get("page") != "world" or not world_page:
         continue
@@ -136,6 +142,13 @@ for slug, F in feeds.items():
     h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{F["desc"]}">', h)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{F["desc"]}">', h)
     h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    # its own link preview (scripts/og.mjs: the city from the air with its vehicles), else the world's
+    og = os.path.join(ROOT, f"og-{slug}.jpg")
+    if os.path.exists(og):
+        h, n = re.subn(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", f"https://maps.nenaj.at/og-{slug}.jpg?v={int(os.path.getmtime(og))}", h)
+        assert n == 2 and slug in OG_ALT, slug   # og:image and twitter:image
+        h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', lambda m: f'<meta property="og:image:alt" content="{OG_ALT[slug]}">', h)
+        h = re.sub(r'(<meta name="twitter:image" content="[^"]*">)', lambda m: m.group(1) + f'\n<meta name="twitter:image:alt" content="{OG_ALT[slug]}">', h)
     assert f'data-focus="{slug}"' in h and f"{name}, Map" in h and url in h, slug
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
@@ -155,6 +168,10 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " 
 _move = open(os.path.join(ROOT, "move.js")).read()
 _missing = [s for s, F in feeds.items() if F.get("page") == "world" and f'"/{s}"' not in _move]
 assert not _missing, f"site/move.js PATHS lacks {_missing}"
+# and it speaks every language of the map (its own small table, TEXT)
+_langs = re.findall(r'\["([A-Za-z-]+)", "', re.search(r"export const LANGS = \[([\s\S]*?)\]\];", open(os.path.join(ROOT, "i18n.js")).read()).group(1) + '"]')
+_missing = [l for l in _langs if not re.search(rf'^  "?{re.escape(l)}"?: \[', _move, re.M)]
+assert len(_langs) > 50 and not _missing, f"site/move.js TEXT lacks {_missing}"
 MOVE_CSP = re.search(r'const MOVE_CSP = "([^"]+)"', open(os.path.join(ROOT, "..", "worker.js")).read()).group(1)
 os.makedirs(os.path.join(ROOT, "p", "world.nenaj.at"), exist_ok=True)
 open(os.path.join(ROOT, "p", "world.nenaj.at", "index.html"), "w").write(open(os.path.join(ROOT, "move.html")).read())
