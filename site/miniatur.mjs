@@ -57,11 +57,11 @@ void main() {
   float green = band(hue, 60.0, 165.0) * smoothstep(0.10, 0.22, sat - 0.6 * clamp(0.3 - v, 0.0, 1.0)) * (1.0 - patina);
   float roof = (hue < 38.0 || hue > 345.0 ? 1.0 : 0.0) * smoothstep(0.14, 0.30, sat);
   float neutral = clamp(1.0 - green - roof - patina, 0.0, 1.0);
-  float vv = clamp(v * 1.15 + 0.06, 0.0, 1.0);
+  float vv = clamp(v * 1.1 + 0.1, 0.0, 1.0);
   vec3 tGreen = mix(${vec3(PAL.tanne)}, ${vec3(PAL.rasen)}, smoothstep(0.22, 0.55, vv)) * (0.8 + 0.4 * smoothstep(0.5, 0.8, vv));
   vec3 tRoof = mix(${vec3(PAL.alt)}, ${vec3(PAL.terra)}, smoothstep(0.30, 0.62, vv));
   vec3 mid = mix(${vec3(PAL.schiefer)}, ${vec3(PAL.grau)}, smoothstep(-0.02, 0.04, avg.r - avg.b));
-  vec3 tNeu = vv < 0.45 ? mix(${vec3(PAL.schatten)} * 1.05, mid, smoothstep(0.12, 0.45, vv))
+  vec3 tNeu = vv < 0.45 ? mix(${vec3(PAL.schatten)} * 1.3, mid, smoothstep(0.1, 0.42, vv))
                         : mix(mid, mix(${vec3(PAL.sand)}, ${vec3(PAL.licht)}, smoothstep(0.8, 0.95, vv)), smoothstep(0.45, 0.78, vv));
   vec3 target = (green * tGreen + roof * tRoof + patina * ${vec3(PAL.patina)} + neutral * tNeu) / (green + roof + patina + neutral + 1e-5);
   vec3 col = target * pow(detail, 0.9);
@@ -141,13 +141,77 @@ function done(gl) {
   gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
+// the roof lids' colours, each the photo's colour at its house rounded to one of these (the paint box's roof pots)
+const ROOFS = [PAL.terra, PAL.alt, PAL.schiefer, "#A9A39A", PAL.sand, PAL.patina, "#7FA05A", "#59626E"];
+function roofOf(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn + 1e-5, s = d / (mx + 1e-5), v = mx / 255;
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  if (s > 0.2 && (h < 38 || h > 340)) return v > 0.5 ? 0 : 1;      // tiles: bright terracotta, old dark brick
+  if (s > 0.18 && h >= 150 && h < 205 && v > 0.35) return 5;       // copper patina
+  if (s > 0.2 && h >= 60 && h < 150) return 6;                     // a green roof, or trees over a low house
+  if (v > 0.72) return 4;                                          // light gravel and new flat roofs
+  if (v > 0.5) return r >= b ? 3 : 2;
+  return v > 0.3 ? 2 : 7;                                          // tin and slate, dark slate
+}
+
 export function startMiniatur(map, { low = () => false, pixelRatio = () => devicePixelRatio || 1 } = {}) {
   let on = false, paint, lens;
   const st1 = {}, st2 = {};
+  /* the photo as it lies on the screen, small, read back once the map rests: every house in view takes its roof
+     colour from there (feature state), so the lids agree with the photo they cover */
+  const sample = { want: false, fbo: null, tex: null, sw: 0, sh: 0, px: null };
+  function readBack(gl, w, h) {
+    const sw = Math.max(1, Math.round(w / 4)), sh = Math.max(1, Math.round(h / 4));
+    if (!sample.fbo) { sample.fbo = gl.createFramebuffer(); sample.tex = gl.createTexture(); }
+    gl.bindTexture(gl.TEXTURE_2D, sample.tex);
+    if (sample.sw !== sw || sample.sh !== sh) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); sample.sw = sw; sample.sh = sh; sample.px = new Uint8Array(sw * sh * 4); }
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sample.fbo);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sample.tex, 0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, sw, sh, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sample.fbo);
+    gl.readPixels(0, 0, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, sample.px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    setTimeout(colourRoofs, 0);
+  }
+  function colourRoofs() {
+    if (!on || !sample.px) return;
+    const cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight, { sw, sh, px } = sample;
+    const at = (x, y) => { const i = ((sh - 1 - Math.min(sh - 1, Math.max(0, Math.round(y)))) * sw + Math.min(sw - 1, Math.max(0, Math.round(x)))) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+    for (const [source, sourceLayer] of [["omt", "building"], ["bkm", undefined]]) {
+      if (!map.getSource(source)) continue;
+      const seen = new Set();
+      for (const f of map.querySourceFeatures(source, sourceLayer ? { sourceLayer } : {})) {
+        if (f.id == null || seen.has(f.id)) continue;
+        seen.add(f.id);
+        const g = f.geometry, ring = g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null;
+        if (!ring || ring.length < 3) continue;
+        let x = 0, y = 0;
+        for (let i = 0; i < ring.length - 1; i++) { x += ring[i][0]; y += ring[i][1]; }
+        const p = map.project([x / (ring.length - 1), y / (ring.length - 1)]);
+        if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
+        const sx = (p.x / W) * sw, sy = (p.y / H) * sh;
+        let r = 0, gg = 0, b = 0;
+        for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = at(sx + dx, sy + dy); r += c[0]; gg += c[1]; b += c[2]; }
+        const k = roofOf(r / 5, gg / 5, b / 5), key = source + f.id;
+        if (given.get(key) === k) continue;
+        given.set(key, k);
+        map.setFeatureState({ source, ...(sourceLayer ? { sourceLayer } : {}), id: f.id }, { r: k });
+      }
+    }
+  }
+  // once per rest: the map turns idle again after the lids changed colour, and that must not read again
+  const given = new Map();
+  let fresh = true;
+  const onIdle = () => { if (on && fresh && map.getZoom() >= 14) { fresh = false; sample.want = true; map.triggerRepaint(); } };
+  const onMoved = () => { fresh = true; if (given.size > 60000) given.clear(); };
   const paintLayer = { id: "mini-paint", type: "custom", renderingMode: "2d",
     onAdd(_, gl) { paint = program(gl, PAINT); },
     render(gl) {
       const [w, h] = grab(gl, st1, false);
+      if (sample.want) { sample.want = false; readBack(gl, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, st1.tex); }
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
       // the brush grows with the screen's density, so the picture looks the same on a phone
@@ -165,7 +229,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
       quad(gl, lens);
       const t = Math.min(1, map.getPitch() / 60), pr = Math.min(2, pixelRatio());
       gl.uniform2f(lens.u.px, 1 / w, 1 / h);
-      gl.uniform1f(lens.u.lod, (0.9 + 2.3 * t) + Math.log2(pr));
+      gl.uniform1f(lens.u.lod, (1.0 + 3.0 * t) + Math.log2(pr));
       gl.uniform1f(lens.u.band, 0.3 - 0.16 * t);
       gl.uniform1f(lens.u.focus, 0.5 - 0.04 * t);
       gl.uniform1f(lens.u.taps, 8);
@@ -198,7 +262,8 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
   // have no ids: neighbours mostly differ)
   const pick = (h) => ["%", ["floor", ["*", h, 3.7]], 5];
   const walls = (h) => ["match", pick(h), 0, PAL.gelb, 1, "#EFE3C8", 2, PAL.sand, 3, "#F4ECDD", "#EAD3A2"];
-  const roofs = (h) => ["match", pick(h), 0, PAL.terra, 1, PAL.schiefer, 2, PAL.alt, 3, "#B4553A", "#7E8A93"];
+  // (until the photo under it is read: a quiet slate)
+  const roofs = () => ["match", ["coalesce", ["feature-state", "r"], -1], ...ROOFS.flatMap((c, i) => [i, c]), "#7E8A93"];
   const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"] };
   function restyle() {
     if (!on) return;
@@ -220,7 +285,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
         const l = map.getLayer(id);
         map.addLayer({ id: cap, type: "fill-extrusion", source: l.source, ...(l.sourceLayer ? { "source-layer": l.sourceLayer } : {}), minzoom: l.minzoom,
           ...(map.getFilter(id) ? { filter: map.getFilter(id) } : {}),
-          paint: { "fill-extrusion-color": roofs(h), "fill-extrusion-height": ["+", h, 0.25], "fill-extrusion-base": ["max", 0, ["-", h, 1.4]],
+          paint: { "fill-extrusion-color": roofs(), "fill-extrusion-height": ["+", h, 0.25], "fill-extrusion-base": ["max", 0, ["-", h, 1.4]],
                    "fill-extrusion-vertical-gradient": false } }, map.getStyle().layers[map.getStyle().layers.findIndex((x) => x.id === id) + 1]?.id);
       }
     }
@@ -256,6 +321,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
   // in Wien the City's photo takes over close up, so basemap.at's tiles are not fetched under it as well
   const onMove = () => {
     if (!on || !map.getLayer("ortho")) return;
+    onMoved();
     const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
     map.setLayerZoomRange("ortho", 0, wien ? WIEN_FROM + 0.4 : 24);
     syncHouses();
@@ -273,10 +339,10 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
     map.addLayer(lensLayer, map.getLayer("route-casing") ? "route-casing" : undefined);
     restyle();
     onMove();
-    map.on("pitch", onPitch); map.on("styledata", onStyle); map.on("moveend", onMove);
+    map.on("pitch", onPitch); map.on("styledata", onStyle); map.on("moveend", onMove); map.on("idle", onIdle);
   }
   function remove() {
-    map.off("pitch", onPitch); map.off("styledata", onStyle); map.off("moveend", onMove);
+    map.off("pitch", onPitch); map.off("styledata", onStyle); map.off("moveend", onMove); map.off("idle", onIdle);
     for (const id of ["mini-lens", "mini-paint", "ortho-wien", "ortho", "haus-3d-dach", "haus-wien-dach"]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
     shownOp = -1;
