@@ -1558,7 +1558,8 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
     if (navi) {
       let here = null;
       try { here = sessionStorage.getItem("tv-nav-here"); } catch {}
-      openTake({ resume: here === `${r5(x)},${r5(y)}`, other: navElsewhere() });
+      const resume = here === `${r5(x)},${r5(y)}`;
+      openTake({ resume, other: resume ? null : navElsewhere() });
     }
   });
 }
@@ -1859,7 +1860,7 @@ function pinToFrame(dx, dy, pad) {
 }
 // The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
 function syncRadar() {
-  if (!radar) return;
+  if (!radar || document.body.classList.contains("navigating")) return;
   const bearing = map.getBearing();
   const here = player.pos || [map.getCenter().lng, map.getCenter().lat];
   radar.jumpTo({ center: here, zoom: Math.max(12, Math.min(18, map.getZoom() + 0.6)), bearing });
@@ -4141,7 +4142,7 @@ function navFrame(ts) {
   glide.prevTs = ts;
   const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
-  const dt = glide.t ? Math.min(0.1, (ts - glide.t) / 1000) : 0;
+  const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
   if (!stepGlide(dt, performance.now())) return;
   const p = glide.pos;
@@ -4187,20 +4188,19 @@ function onFix(pos) {
   const acc = Number.isFinite(c.accuracy) ? c.accuracy : 30, prev = nav.fix?.cached ? null : nav.fix;
   nav.lastFix = now;
   trackSpeed(pos);
-  // the speed from the GPS where it gives one, else from the last fix
+  // the speed from the GPS where it gives one, else over the last few seconds of fixes (fix to fix, a walk or a slow
+  // bike read as standing for some fixes and then as a jump)
+  nav.trail = (nav.trail || []).filter((x) => now - x.t < 5000);
+  nav.trail.push({ p, t: now });
+  const old = nav.trail[0], span = (now - old.t) / 1000, moved = dist(old.p[0], old.p[1], p[0], p[1]);
   let v = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null;
-  if (v === null && prev) {
-    const d = dist(prev.p[0], prev.p[1], p[0], p[1]), secs = (now - prev.t) / 1000;
-    v = d < Math.max(6, acc / 2) ? 0 : secs > 0.2 ? Math.min(70, d / secs) : prev.v;
-  }
-  v ??= 0;
+  if (v === null) v = span >= 1.5 ? (moved < Math.max(5, acc / 2) ? 0 : Math.min(70, moved / span)) : prev?.v ?? 0;
   // standing (a red light): fixes within what the GPS wanders around the spot keep the dot there
   if (v < 0.8) {
     if (nav.anchor && dist(nav.anchor[0], nav.anchor[1], p[0], p[1]) < Math.max(6, Math.min(25, acc))) { p = nav.anchor; v = 0; }
     else nav.anchor = p;
   } else nav.anchor = null;
-  const h = Number.isFinite(c.heading) && v > 1.2 ? c.heading
-    : prev && v > 1.2 && dist(prev.p[0], prev.p[1], p[0], p[1]) > 4 ? bearingOf(prev.p, p) : null;
+  const h = Number.isFinite(c.heading) && v > 1.2 ? c.heading : v > 0.5 && moved > 5 ? bearingOf(old.p, p) : null;
   nav.fix = { p, v, h, t: now, acc };
   player.pos = p;
   if (nav.profile === "car" && Number.isFinite(c.speed) && c.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
@@ -4299,7 +4299,7 @@ async function startNav() {
   gpsWarm(false);
   nav.profile = navProfile();
   nav.fps = localStorage.getItem("tv-fps") || "30";
-  Object.assign(nav, { on: true, route: null, fix: null, anchor: null, lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
+  Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
@@ -4330,6 +4330,7 @@ function stopNav() {
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
   document.body.classList.remove("navigating");
+  syncRadar();
   $("navTop").hidden = true; $("navBottom").hidden = true; $("navSpeed").hidden = true;
   if (shareFor?.btn === $("navShare")) closeShare();
   navForget();
@@ -4342,7 +4343,7 @@ $("navShare").addEventListener("click", () => { if (nav.on && waypoint) share("n
 /* ---------- a running navigation in the address (#...&navi), so a reload, a phone that dropped the page while
    locked or a shared link brings it back; and in this browser (localStorage) with a heartbeat, so a second window
    that opens a shared navigation asks before it takes over (the other one stops) ---------- */
-const TAB = Math.random().toString(36).slice(2);
+const TAB = (() => { try { const t = sessionStorage.getItem("tv-tab") || Math.random().toString(36).slice(2); sessionStorage.setItem("tv-tab", t); return t; } catch { return Math.random().toString(36).slice(2); } })();
 const navChannel = "BroadcastChannel" in window ? new BroadcastChannel("tv-nav") : null;
 navChannel?.addEventListener("message", (e) => { if (e.data?.stop === TAB && nav.on) { stopNav(); flash(tr("Die Navigation läuft jetzt in einem anderen Fenster.")); } });
 function navSave() {
@@ -4447,6 +4448,7 @@ $("navRecenter").addEventListener("click", () => {
 document.addEventListener("visibilitychange", async () => {
   if (!nav.on || document.hidden) return;
   navLoop();
+  if (!nav.lastFix || performance.now() - nav.lastFix > 5000) navWatch();
   if (!nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} }
 });
 // (a closed window: no other one asks about it; a reload brings it back from the address)
