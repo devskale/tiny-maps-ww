@@ -2169,7 +2169,7 @@ $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(card
 function report() {
   return import(`./report.mjs?v=${V}`).then((m) => {
     m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
-      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
+      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : WORLD ? "world.nenaj.at" : "maps.nenaj.at" });
     reportMod = m;
     return m;
   });
