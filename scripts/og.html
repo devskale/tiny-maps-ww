@@ -12,9 +12,12 @@ html, body { margin: 0; }
 .w { font: 400 150px/1.32 "Yellowtail", cursive; color: #fff; -webkit-text-stroke: 14px #0A121E; paint-order: stroke fill; text-shadow: 6px 8px 0 rgb(10 18 30 / .35); padding: 0 12px 0 24px; white-space: nowrap; }
 .l { position: absolute; left: 34px; top: 30px; z-index: 1; background: rgb(9 15 26 / .86); color: #F5F8FC; padding: 12px 18px; font-weight: 700; font-size: 34px; letter-spacing: .12em; }
 .l span { display: block; font-weight: 600; font-size: 20px; letter-spacing: .08em; color: #AEBBCD; }
+/* (?mark=: the address, small in the other top corner) */
+.m { position: absolute; right: 34px; top: 30px; z-index: 1; background: rgb(9 15 26 / .86); color: #F5F8FC; padding: 8px 14px 9px; font-weight: 600; font-size: 22px; line-height: 1; letter-spacing: .08em; }
+.m[hidden] { display: none; }
 .icon { width: 512px; height: 512px; }
 </style></head><body>
-<div class="og" id="og"><div class="l"><b id="cap">WIEN</b><span id="sub">KARTE</span></div><div class="t"><div class="k" id="kick">Orte, Routen, 3D</div><div class="w" id="word">Wien</div></div></div>
+<div class="og" id="og"><div class="l"><b id="cap">WIEN</b><span id="sub">KARTE</span></div><div class="m" id="mark" hidden></div><div class="t"><div class="k" id="kick">Orte, Routen, 3D</div><div class="w" id="word">Wien</div></div></div>
 <img class="icon" id="icon" src="/site/favicon.svg">
 <script>
 const q = new URLSearchParams(location.search);
@@ -23,6 +26,7 @@ document.getElementById("cap").textContent = (q.get("name") || "Wien").toUpperCa
 document.getElementById("word").textContent = q.get("name") || "Wien";
 document.getElementById("sub").textContent = q.get("sub") || "KARTE";
 document.getElementById("kick").textContent = q.get("kick") || "Orte, Routen, 3D";
+if (q.get("mark")) Object.assign(document.getElementById("mark"), { textContent: q.get("mark"), hidden: false });
 // shrink a long name until it fits next to the label in the corner
 document.fonts.ready.then(() => {
   const w = document.getElementById("word");
