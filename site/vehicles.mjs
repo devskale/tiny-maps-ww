@@ -10,9 +10,14 @@ const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their bogies, wheels and roof gear from there)
 
-export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, byTimetable = () => false, fps = "30", lifted = () => true }) {
+// (Wien asks its readings with liveFor, rows of departures at stops; a city whose real time the browser fetches from
+// the operator itself (site/rt.mjs) gives feed instead: it answers for the trips in view with how late each runs or
+// where it is. lat: the latitude its metres are measured at; anyLine: its line numbers are not Wien's, so no line
+// gets a Wien vehicle type; paceEvery/paceFresh/paceMin: how often it asks, in ms)
+export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
+  lat = 48.2, anyLine = false, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000 }) {
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
-  const ky = 110540, kx = 111320 * Math.cos(48.2 * R);
+  const ky = 110540, kx = 111320 * Math.cos(lat * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const P = T.patterns.map((p) => {
     const cum = [0];
@@ -20,9 +25,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     let w = 180, s = 90, e = -180, n = -90;
     for (const [x, y] of p.g) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
     const route = T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
-    const c = hexRgb(colour(line, route[2]));
-    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2]), c,
-             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1] };
+    const c = hexRgb(colour(line, route[2], kind));
+    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2], kind), c,
+             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
   const cell = 0.002, grids = {};
@@ -340,11 +345,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
   // (the pace comes from the Worker with every answer, see pace(): known trips every two minutes, new ones after 25 s;
   // planOnly: readings stopped for now, the timetable's vehicles shown, one check every ten minutes)
-  let paceEvery = 120000, paceFresh = 25000, planOnly = false;
+  let paceEvery = pace0, paceFresh = fresh0, planOnly = false;
   const liveEvery = () => {
     const idle = performance.now() - lastInput;
     if (planOnly) return 600000;
-    if (followed && idle < 1800000) return Math.max(30000, paceFresh);
+    if (followed && idle < 1800000) return Math.max(paceMin, paceFresh);
     return idle < 300000 ? paceEvery : idle < 900000 ? Math.max(180000, paceEvery) : Infinity;
   };
   let liveAt = -1e9, liveBusy = false, liveFailAt = 0, liveFails = 0;
@@ -356,7 +361,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
   // (byTimetable: the server's day limit is reached, see app.js: no readings until it is lifted, and the timetable's
   // vehicles stand in at once instead of after three minutes of failed readings)
-  const byPlan = () => !liveFor || planOnly || byTimetable() || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  const byPlan = () => !(liveFor || feed) || planOnly || byTimetable() || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   // (a line under another name in the real-time data: the Badner Bahn is BB in the timetable, WLB there)
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
@@ -367,7 +372,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // asked for without an answer waits for the normal pace
     const fresh = !planOnly && performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
     const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
-    if (!liveFor || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
+    if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
@@ -376,6 +381,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
       const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
       const ask = [...pending.slice().sort(near), ...live.slice().sort((a, b) => age(a) - age(b) || near(a, b))];
+      if (feed) { await fromFeed(ask); return; }
       const stops = new Set(), asked = [];
       for (const q of ask) {
         const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
@@ -441,6 +447,66 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
       if (tried.size > 2000) tried.clear();
     } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
+  }
+
+  // a city's own real time (feed, see site/rt.mjs): every trip in view asked at once, the answer as how late it runs
+  // at a stop (ki: the stop's number on its course, sec: seconds late against this timetable there), or as where it
+  // is (at: [lon, lat], ts: when, in seconds since 1970), turned into how late it runs here
+  async function fromFeed(ask) {
+    const { day, sec } = clock(), midnight = Date.now() / 1000 - sec, b = map.getBounds();
+    const asked = [], byKey = new Map();
+    for (const q of ask) {
+      if (byKey.has(q.key)) continue;
+      const d = q.key % 8, p = P[q.pi];
+      const a = { key: q.key, pi: q.pi, j: q.j, d, k: q.k, along: q.along ?? alongAt(p, Math.max(0, (d === day ? sec : sec + 86400) - p.starts[q.j])),
+                  start: p.starts[q.j], dayStart: midnight - (d === day ? 0 : 86400), line: p.line, x: q.x, y: q.y };
+      asked.push(a); byKey.set(q.key, a);
+    }
+    const got = await feed(asked, { view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], day, midnight });
+    if (!got) { failed(); return; }
+    liveFailAt = liveFails = 0;
+    for (const g of got) {
+      const a = byKey.get(g.key);
+      if (!a) continue;
+      if (g.at) { const r = fromPoint(a, g.at, g.ts); if (r) setLate(a.key, r.sec, r.ki, true); }
+      else if (Number.isFinite(g.sec) && g.ki != null) setLate(a.key, g.sec, g.ki, false);
+    }
+    for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !byKey.has(k)) lateness.delete(k);
+    if (tried.size > 2000) tried.clear();
+  }
+  // how late a trip runs, read now: as a reading at a stop does it in refreshLive (the stop it was read at, the one
+  // before; held when it grows with the time). A position is how late it runs where it is (no stop behind to run from)
+  function setLate(key, sec, ki, here) {
+    const was = lateness.get(key), since = was?.at ? (Date.now() - was.at) / 1000 : 0;
+    const held = since > 20 && was?.sec != null && was.ki === ki && sec - was.sec > since * 0.8 ? (was.held || 0) + 1 : 0;
+    const behind = here || was?.ki == null || was.plan || ki < was.ki ? {} : ki > was.ki ? { k0: was.ki, sec0: was.sec } : { k0: was.k0, sec0: was.sec0 };
+    lateness.set(key, { ...was, sec, ki: here ? null : ki, kn: ki, k0: behind.k0, sec0: behind.sec0, wl: Math.round(sec), at: Date.now(), plan: false, held });
+  }
+  // a GPS point on the trip's course: the nearest pass within 60 m (of several, the one nearest to where it is drawn),
+  // then the time by the timetable at that place; how late it runs is the time since its start minus that
+  function fromPoint(a, [x, y], ts) {
+    const p = P[a.pi];
+    let best = null;
+    for (let i = 1; i < p.g.length; i++) {
+      const [ax, ay] = p.g[i - 1], [bx, by] = p.g[i];
+      const dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
+      const d = Math.hypot((ax - x) * kx + dx * t, (ay - y) * ky + dy * t);
+      if (d > 60) continue;
+      const along = p.cum[i - 1] + (p.cum[i] - p.cum[i - 1]) * t, score = d + Math.abs(along - a.along) / 20;
+      if (!best || score < best.score) best = { along, score };
+    }
+    if (!best) return null;
+    const el = elAt(p, best.along), run = ts - a.dayStart - a.start;
+    let ki = 0; while (ki < p.at.length - 1 && p.at[ki] <= best.along + 1) ki++;
+    return { sec: run - el, ki };
+  }
+  // the timetable's seconds after the start at a distance along the course (alongAt the other way round; at a stop
+  // the moment it leaves)
+  function elAt(p, along) {
+    let k = 0; while (k < p.at.length - 2 && p.at[k + 1] <= along) k++;
+    const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0, span = p.at[k + 1] - p.at[k];
+    return p.o[k] + (span > 0 ? Math.max(0, Math.min(1, (along - p.at[k]) / span)) : 0) * Math.max(1, T - D);
   }
 
   // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
@@ -1120,7 +1186,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); map.triggerRepaint(); });
+  const touched = () => { lastInput = performance.now(); map.triggerRepaint(); };
+  for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, touched);
   // (moved to another part of the map: its vehicles are new in view, asked for 20 s after the last reading, see
   // refreshLive; no reading of its own for every move, each is a request against the day's limit)
   // back in front: draw again (no frames are asked for while the page is hidden)
@@ -1218,6 +1285,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     state(key) {
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
+    },
+    // gone from the map for good (the map moved on to another city with its own timetable)
+    remove() {
+      on = false;
+      for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.off(ev, touched);
+      for (const id of ["vehicles-badges", "vehicles-top", "vehicles"]) if (map.getLayer(id)) map.removeLayer(id);
+      clearTimeout(nextFrame);
     },
   };
 }
@@ -1893,7 +1967,7 @@ function pickType(p, key) {
   if (force && TYPES[force]) return TYPES[force];
   const c = pickCache.get(key);
   if (c && c.line === p.line) return c.T;
-  const list = LINE_TYPES[p.line] || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  const list = (!p.anyLine && LINE_TYPES[p.line]) || KIND_TYPES[p.kind] || KIND_TYPES.bus;
   let h = Math.imul(key | 0, 2654435761) >>> 0;
   h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
   let T = TYPES[list[list.length - 1][0]];
