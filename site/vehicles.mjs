@@ -380,6 +380,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
     if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
+    // (a reading that never comes back, a request or a worker hanging, counts as failed after 30 s: liveBusy must
+    // always clear, or the vehicles would never be read again until a reload)
+    let stuck = 0;
+    const late = new Promise((_, no) => { stuck = setTimeout(() => no(new Error("reading timeout")), 30000); });
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
       // it runs. The trips not known yet first (nearest first, one stop each, the one after it once that found
@@ -387,7 +391,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
       const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
       const ask = [...pending.slice().sort(near), ...live.slice().sort((a, b) => age(a) - age(b) || near(a, b))];
-      if (feed) { await fromFeed(ask); return; }
+      if (feed) { await Promise.race([fromFeed(ask), late]); return; }
       const stops = new Set(), asked = [];
       for (const q of ask) {
         const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
@@ -397,7 +401,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (!lateness.has(q.key)) tried.set(q.key, tries + 1);
       }
       const list = [...stops];
-      const rows = list.length ? await liveFor(list) : [];
+      const rows = list.length ? await Promise.race([liveFor(list), late]) : [];
       if (!rows) { failed(); return; }           // no answer: everything runs on as late as it was
       liveFailAt = liveFails = 0;
       const midnight = Date.now() / 1000 - clock().sec;
@@ -452,7 +456,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const inView = new Set(ask.map((q) => q.key));   // never one that is on the map
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
       if (tried.size > 2000) tried.clear();
-    } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
+    } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { clearTimeout(stuck); liveBusy = false; map.triggerRepaint(); }
   }
 
   // a city's own real time (feed, see site/rt.mjs): every trip in view asked at once, the answer as how late it runs
@@ -1319,7 +1323,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (moved to another part of the map: its vehicles are new in view, asked for 20 s after the last reading, see
   // refreshLive; no reading of its own for every move, each is a request against the day's limit)
   // back in front: draw again (no frames are asked for while the page is hidden)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
+  const visible = () => { if (!document.hidden) map.triggerRepaint(); };
+  document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
@@ -1418,6 +1423,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     remove() {
       on = false;
       for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.off(ev, touched);
+      document.removeEventListener("visibilitychange", visible);
+      // (the city's own real time: its socket or its decoding worker ends with it, see site/rt.mjs)
+      feed?.close?.();
       for (const id of ["vehicles-badges", "vehicles-top", "vehicles"]) if (map.getLayer(id)) map.removeLayer(id);
       clearTimeout(nextFrame);
     },

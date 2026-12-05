@@ -8,15 +8,25 @@
 
 /* ---------- a protobuf reader, enough for GTFS-Realtime ---------- */
 // (varints and length-delimited fields only; a 64-bit varint beyond 2^53 is not needed here)
+// A varint value is read as a signed 64-bit number, its low and high 32 bits apart: a negative int32/int64 (a train
+// 30 s early) comes as 2^64 minus its size, which a plain sum in a double rounds away (2^64 - 30 is 2^64 there, so
+// -30 read as 0, and -2000 as 0 or -4096). The unsigned fields of GTFS-Realtime (times) stay far below 2^63
 function* fields(b, i = 0, end = b.length) {
   while (i < end) {
     let key = 0, s = 0, x;
     do { x = b[i++]; key += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
     const f = Math.floor(key / 8), w = key & 7;
     if (w === 0) {
-      let v = 0; s = 0;
-      do { x = b[i++]; v += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
-      yield [f, w, v];
+      let lo = 0, hi = 0; s = 0;
+      do {
+        x = b[i++];
+        if (s < 28) lo += (x & 0x7f) * 2 ** s;
+        else if (s === 28) { lo += (x & 0x0f) * 2 ** 28; hi += (x & 0x7f) >> 4; }
+        else if (s < 64) hi += (x & 0x7f) * 2 ** (s - 32);
+        s += 7;
+      } while (x >= 0x80);
+      hi %= 2 ** 32;
+      yield [f, w, (hi >= 2 ** 31 ? hi - 2 ** 32 : hi) * 2 ** 32 + lo];
     } else if (w === 2) {
       let n = 0; s = 0;
       do { x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
@@ -24,8 +34,6 @@ function* fields(b, i = 0, end = b.length) {
     } else if (w === 1) { i += 8; } else if (w === 5) { i += 4; } else throw new Error("protobuf wire type " + w);
   }
 }
-// a signed int32/int64 written as a plain varint: negative numbers come as 2^64 minus their size
-const signed = (v) => (v >= 2 ** 63 ? v - 2 ** 64 : v);
 const text = new TextDecoder();
 const str = (b, a, e) => text.decode(b.subarray(a, e));
 
@@ -47,7 +55,7 @@ export function tripUpdates(buf) {
           for (const [k, w4, a4, e4] of fields(b, a3, e3)) {
             if (k === 4 && w4 === 2) stop = str(b, a4, e4);
             // arrival (2) or departure (3): their delay (1)
-            else if ((k === 2 || k === 3) && w4 === 2) for (const [m, w5, v] of fields(b, a4, e4)) if (m === 1 && w5 === 0 && (delay === null || k === 2)) delay = signed(v);
+            else if ((k === 2 || k === 3) && w4 === 2) for (const [m, w5, v] of fields(b, a4, e4)) if (m === 1 && w5 === 0 && (delay === null || k === 2)) delay = v;
           }
           if (stop && delay !== null) stops.push([stop, delay]);
         }
@@ -149,21 +157,26 @@ export function feedFor(F, T, idx, version = "") {
 function tripUpdatesFeed(F, gids, trips, version) {
   const rt = F.rt;
   let byId = new Map(), at = 0, pending = null, worker = null;
+  let closed = false;
+  // (a request or a worker that never answers is given up after 20 s, the request with its body: the reading is up
+  // to 900 KB, a slow phone line needs a while. The vehicles must never wait on a reading for good, see vehicles.mjs)
   const decode = (buf) => new Promise((res, rej) => {
     try { worker ||= new Worker(new URL("./rt-worker.mjs" + version, import.meta.url), { type: "module" }); } catch { worker = null; }
     if (!worker) { try { res(tripUpdates(buf)); } catch (e) { rej(e); } return; }
-    worker.onmessage = (e) => (e.data?.error ? rej(new Error(e.data.error)) : res(e.data));
-    worker.onerror = () => { worker = null; rej(new Error("worker")); };
-    worker.postMessage(buf, [buf]);
+    const w = worker, t = setTimeout(() => { if (worker === w) { w.terminate(); worker = null; } rej(new Error("worker timeout")); }, 20000);
+    w.onmessage = (e) => { clearTimeout(t); e.data?.error ? rej(new Error(e.data.error)) : res(e.data); };
+    w.onerror = () => { clearTimeout(t); if (worker === w) worker = null; rej(new Error("worker")); };
+    w.postMessage(buf, [buf]);
   });
   const read = async () => {
-    const r = await fetch(rt.url, { headers: rt.headers || {} });
+    const r = await fetch(rt.url, { headers: rt.headers || {}, signal: AbortSignal.timeout(20000) });
     if (!r.ok) throw new Error("upstream " + r.status);
     const { trips: list } = await decode(await r.arrayBuffer());
     byId = new Map(list.map(([id, , stops]) => [id, stops]));
     at = Date.now();
   };
-  return async (asked) => {
+  const feed = async (asked) => {
+    if (closed) return null;
     if (Date.now() - at > (rt.every - 5) * 1000) {
       pending ||= read().finally(() => { pending = null; });
       try { await pending; } catch { if (Date.now() - at > 300000) return null; }
@@ -179,6 +192,9 @@ function tripUpdatesFeed(F, gids, trips, version) {
     }
     return unmatched(asked, out, byId.size > 50) ? null : out;
   };
+  // (the map moved on to another city: the decoding worker ends with it)
+  feed.close = () => { closed = true; worker?.terminate(); worker = null; byId = new Map(); };
+  return feed;
 }
 
 // Helsinki: every vehicle's position about once a second (HSL's high-frequency positioning), subscribed only for the
@@ -206,11 +222,13 @@ function hfpFeed(F, idx, trips) {
     }
     return out.sort((p, q) => p[0] - q[0]).slice(0, 36).map(([, c]) => `/hfp/v2/journey/ongoing/vp/+/+/+/+/+/+/+/+/+/${c}/#`);
   };
+  let closed = false;
   const sleep = () => {
     if (Date.now() - lastAsk > 120000) { client?.close(); client = null; clearInterval(idle); idle = 0; }
     else if (Date.now() - lastAsk > 15000) client?.set([]);
   };
-  return async (asked, { view }) => {
+  const feed = async (asked, { view }) => {
+    if (closed) return null;
     lastAsk = Date.now();
     if (!client) { client = mqtt(rt.url, onMessage); lastMsg ||= Date.now(); }
     idle ||= setInterval(sleep, 5000);
@@ -228,6 +246,9 @@ function hfpFeed(F, idx, trips) {
     }
     return unmatched(asked, out, last.size > 50) ? null : out;
   };
+  // (the map moved on to another city: the socket closes now, not two minutes later, and never opens again)
+  feed.close = () => { closed = true; client?.close(); client = null; clearInterval(idle); idle = 0; clearTimeout(off); last.clear(); };
+  return feed;
 }
 
 // London: TfL's predictions at the stops ahead of the buses in view. TfL answers one stop a request (about 12 KB,
@@ -259,7 +280,7 @@ function tflFeed(F, T, gids) {
     if (!ask.length) return [];
     let rows;
     try {
-      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)))
+      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)), { signal: AbortSignal.timeout(10000) })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))))).flat();
     } catch { return null; }
     const now = Date.now();
