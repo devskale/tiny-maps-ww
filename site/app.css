@@ -870,7 +870,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .fav-acts button { padding: 8px 10px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); font: 600 14px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; hyphens: manual; }
 .fav-acts button:hover { background: rgb(255 255 255 / .14); }
 /* a question in the note (favourites from a link): two buttons under it */
-.notice-acts { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 .notice-acts button { padding: 10px 16px; border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .notice-yes { background: var(--route); color: #fff; }
 .notice-no { background: rgb(255 255 255 / .1); color: var(--fg); }

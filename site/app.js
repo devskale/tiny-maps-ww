@@ -4027,17 +4027,20 @@ function renderFavList() {
   const acts = document.createElement("li"); acts.className = "fav-acts";
   const btn = (t, fn) => { const x = Object.assign(document.createElement("button"), { type: "button", textContent: t }); x.addEventListener("click", () => fn(x)); return x; };
   const other = ON_MAPS ? HOME_OF.world : HOME_OF.maps;
-  acts.append(btn(tr("Link zum Mitnehmen"), shareFavs),
-    btn(tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen"), () => { location.href = `${other}/#favoriten=${favPack()}`; }));
+  // (the shareable link carries the hearts only, so it is offered once there is one)
+  if (l.some((x) => x.kind === "star")) acts.append(btn(tr("Link zum Mitnehmen"), shareFavs));
+  acts.append(
+    btn(tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen"), () => { location.href = `${other}/#favoriten=${favPack(true)}`; }));
   ul.replaceChildren(...rows, note(tr(ON_MAPS ? "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste." : "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.")), acts);
 }
 map.on("moveend", () => { if (favListOpen) renderFavList(); });
 
 /* ---------- taking them along: the list packed into the link's # (never sent to the server, a browser keeps the part
    after # to itself), opened on another device or the other address it asks before anything is added ---------- */
-function favPack() {
+// (roles: home and work go along only to this person's own other address, never into a link that may be passed on)
+function favPack(roles = false) {
   const KIND = { home: 0, work: 1, star: 2 };
-  const s = JSON.stringify(savedList().map((x) => [KIND[x.kind], x.pos[0], x.pos[1], x.name, ...(x.k ? [x.k] : [])]));
+  const s = JSON.stringify(savedList().filter((x) => roles || x.kind === "star").map((x) => [KIND[x.kind], x.pos[0], x.pos[1], x.name, ...(x.k ? [x.k] : [])]));
   let bin = ""; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -4046,12 +4049,12 @@ function favUnpack(t) {
     const bin = atob(t.replace(/-/g, "+").replace(/_/g, "/")), bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
     const a = JSON.parse(new TextDecoder().decode(bytes)), KIND = ["home", "work", "star"];
     if (!Array.isArray(a)) return [];
-    return a.slice(0, SAVE_MAX).filter((r) => Array.isArray(r) && KIND[r[0]] && Number.isFinite(r[1]) && Number.isFinite(r[2]) && Math.abs(r[1]) <= 180 && Math.abs(r[2]) <= 90)
+    return a.slice(0, SAVE_MAX).filter((r) => Array.isArray(r) && Number.isInteger(r[0]) && KIND[r[0]] && Number.isFinite(r[1]) && Number.isFinite(r[2]) && Math.abs(r[1]) <= 180 && Math.abs(r[2]) <= 90)
       .map((r) => ({ kind: KIND[r[0]], pos: [+(+r[1]).toFixed(6), +(+r[2]).toFixed(6)], name: typeof r[3] === "string" ? r[3].slice(0, 120) : "", ...(typeof r[4] === "string" && /^[a-z]{1,20}$/.test(r[4]) ? { k: r[4] } : {}) }));
   } catch { return []; }
 }
 function shareFavs(btn) {
-  const n = savedList().length, u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin);
+  const n = savedList().filter((x) => x.kind === "star").length, u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin);
   const q = new URLSearchParams(location.search);
   if (q.has("city")) u.searchParams.set("city", q.get("city"));
   u.hash = "favoriten=" + favPack();
