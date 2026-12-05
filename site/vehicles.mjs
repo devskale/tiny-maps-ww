@@ -693,7 +693,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // (the speed from which it stops within that gap braking BRAKE each round: v²/2A + v dt/2 = gap)
         const rawV = dt > 0 ? Math.max(0, (a.raw - st.raw) / dt) : 0;
         const stop = (g) => BRAKE * (Math.sqrt(dt * dt / 4 + (2 * Math.max(0, g)) / BRAKE) - dt / 2);
-        const vmax = Math.min(a.vfree, rawV + stop(a.raw - prev), stop(cap - prev));
+        // (a slower stretch ahead lowers the most it may go gradually, not at once)
+        const vmax = Math.min(Math.max(a.vfree, (st.v || 0) - BRAKE * dt), rawV + stop(a.raw - prev), stop(cap - prev));
         sol = Math.max(prev, Math.min(a.raw, cap, prev + vmax * dt));
       }
       // held for over three minutes far behind its own place (the one in front stuck, a reading that puts it
@@ -710,7 +711,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (!want && !side) pass = null;
       } else side = 0;
       a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
-      a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
+      a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, v: st && dt > 0 ? (sol - prev) / dt : 0, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
                   side, pass, passAt, passNeed, passT, dbg: TEST ? [a.ld, a.term, a.floor, cap] : null };
       a.mark = 2;
     };

@@ -151,7 +151,7 @@ function simulate(secs) {
           const { v: lim, k } = pace(v.pi, v.along, v.kind), over = sp - (1.5 * lim + 2);
           if (over > 0.5) { R.fast++; R.fastMax = Math.max(R.fastMax, +over.toFixed(2)); }
           const vt = v.to != null && pr.to != null ? (v.to - pr.to) / dt : sp;
-          if (pr.held && pr.vt != null) { const a = (pr.vt - vt) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); if (R.decelEx.length < 6) R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.vt.toFixed(2), +vt.toFixed(2)]); } }
+          if (pr.held && pr.vt != null) { const a = (pr.vt - vt) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.vt.toFixed(2), +vt.toFixed(2)]); R.decelEx.sort((x, y) => (y[6] - y[7]) - (x[6] - x[7])); R.decelEx.length = Math.min(R.decelEx.length, 6); } }
           if (o.jitter && !held && !pr.held && pr.sp != null && sp > 0.5 && pr.sp > 0.5 && pr.k === k) { R.jitterN++; if (Math.abs(sp - pr.sp) > 1) R.jitter++; }
           S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k, to: v.to, vt });
         }
@@ -206,7 +206,7 @@ function report(r) {
   if (!ids.length) console.log("  overlaps: none");
   for (const id of ids) console.log(`  overlap ${id.padEnd(26)} ${String(m.overlap[id]).padStart(6)} pair-steps, ${m.pairs[id]} pairs  e.g. ${JSON.stringify(m.examples[id][0])}`);
   console.log(`  backwards ${m.back} (max ${m.backMax.toFixed(2)} m), too fast ${m.fast} (max +${m.fastMax} m/s), jumps ${m.jumps}, braking > 1.5 m/s² ${m.decel} (max ${m.decelMax}), longest wait ${m.holdMax} s (${m.holdMaxKey}), at a terminus ${m.holdEndMax} s, pulled out > 30 s ${m.sideLong}`);
-  if (m.decelEx.length) console.log(`  braking e.g. [t, line, key, along, to, raw, speed before, after] ${JSON.stringify(m.decelEx)}`);
+  if (m.decelEx.length) console.log(`  hardest braking [t, line, key, along, to, raw, speed before, after] ${JSON.stringify(m.decelEx)}`);
   const f = r.frames, fo = Object.entries(f.overlap).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
   console.log(`  33 ms frames: overlaps ${fo}; backwards ${f.back}; speed steps > 1 m/s ${f.jitter} of ${f.jitterN}`);
   console.log(`  reading puts one on another: ${JSON.stringify(r.late)}`);
