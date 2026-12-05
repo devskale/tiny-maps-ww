@@ -266,7 +266,8 @@ export class GermanTinyVoca {
     return new GermanTinyVoca(session, new Frontend(JSON.parse(inventory)), ort);
   }
   constructor(session, frontend, ort) { Object.assign(this, { session, frontend, ort }); this.rate = 24000; }
-  async synthesize(text, speaker = 0, { speed = 1, pitchShift = 0, pitchRange = 1 } = {}) {
+  // speed 0.9: the announcements a little slower than the model's own pace, easier to follow while driving or riding
+  async synthesize(text, speaker = 0, { speed = 0.9, pitchShift = 0, pitchRange = 1 } = {}) {
     const p = await this.frontend.phonemize(text);
     const o = this.ort, ints = (a) => new o.Tensor('int64', BigInt64Array.from(a.map(BigInt)), [1, a.length]);
     const one = (v) => new o.Tensor('float32', Float32Array.from([v]), [1]);

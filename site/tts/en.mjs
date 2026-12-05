@@ -2,7 +2,9 @@
 // its phonemizer dizione (Apache-2.0, dictionary from CMUdict). One GGUF file of 8 MB holds the model and the
 // phonemizer tables; no ONNX Runtime and no WebAssembly. Same shape as voca.mjs: load(), then synthesize(text).
 const BASE = new URL('./en/', import.meta.url).href;
-const Q = new URL(import.meta.url).search;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
+const Q = new URL(import.meta.url).search;
+// a little slower than the voices' own pace: announcements are heard while driving or riding, often with noise around
+const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
 
 export async function load() {
   const [{ readGGUF, TinyVoca }, { fromGGUF }, bytes] = await Promise.all([
@@ -16,7 +18,7 @@ export async function load() {
   const deLoading = import(TTS + 'voca.mjs' + Q).then((m) => m.load()).then((v) => { de = v; }).catch((err) => console.warn('german voice', err));
   const english = async (text) => {
     const { ids, stress } = phonemizer.phonemize(await germanNames(text, isEnglish));
-    return voca.synthesize(ids, stress, { voice: 'F2' }).audio;
+    return voca.synthesize(ids, stress, { voice: 'F2', speed: SPEED }).audio;
   };
   // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
   await Promise.race([deLoading, new Promise((r) => setTimeout(r, 20000))]);
@@ -34,13 +36,13 @@ export async function load() {
         const pieces = [];
         for (const part of parts) {
           if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
-          const a = part.de ? (await de.synthesize(part.text, 0)).audio : await english(part.text);
+          const a = part.de ? (await de.synthesize(part.text, 0, { speed: SPEED })).audio : await english(part.text);
           pieces.push({ a: trim(a), de: part.de });
         }
         // the German voice is a little louder: both at the loudness of the English parts
         const rms = (a) => Math.sqrt(a.reduce((t, x) => t + x * x, 0) / Math.max(1, a.length));
         const en = pieces.filter((x) => !x.de), target = en.length ? en.reduce((t, x) => t + rms(x.a), 0) / en.length : 0;
-        const gap = new Float32Array(24000 * 0.06), out = [];
+        const gap = new Float32Array(24000 * 0.09), out = [];
         pieces.forEach((x, k) => {
           const g = target && x.de ? target / (rms(x.a) || 1) : 1;
           if (k) out.push(gap);
