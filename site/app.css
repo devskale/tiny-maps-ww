@@ -414,8 +414,8 @@ body.taking .trip { display: none !important; }
 .air-board { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 6px; align-items: center; font: 500 16px/1.2 var(--font-ui); }
 .air-board .line { font-size: 15px; justify-self: start; }
 .air-time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.air-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.air-st { white-space: nowrap; font-weight: 600; text-align: right; }
+.air-place { min-width: 0; }
+.air-st { font-weight: 600; text-align: right; }
 .air-st.is-soon { color: #7CE6A2; font-weight: 700; }
 .air-time.is-past, .air-st.is-past, .air-place.is-none { color: var(--dim); }
 .air-board .is-link { cursor: pointer; }
