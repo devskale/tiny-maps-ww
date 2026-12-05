@@ -4,8 +4,9 @@
 // Every word the announcements use is in a small lexicon made at build time (scripts/voice_lexicon.py, written with
 // eSpeak NG as the voices were trained); anything else goes through the letter rules below, which these three
 // languages, written as they are spoken, allow. Stop, street and place names are German: they come wrapped in
-// U+2068 ... U+2069 (i18n.js voiceText), take their sounds from the German voice's lexicon (the same shards voca.mjs
-// fetches) or the German letter rules, and are said with the nearest sounds of the voice.
+// U+2068 ... U+2069 (i18n.js voiceText) and are said by the German voice itself (mix.mjs, as in English). While it
+// loads they take their sounds from the German voice's lexicon (the same shards voca.mjs fetches) or the German letter
+// rules, said with the nearest sounds of this voice.
 // Same shape as voca.mjs and en.mjs: load(lang), then synthesize(text) gives { audio: Float32Array, rate }.
 const BASE = new URL('./', import.meta.url).href;
 // this file's address says the content version (?v=, /tts/ files are kept a year, so every file is fetched with it) and
