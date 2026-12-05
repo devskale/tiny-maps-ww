@@ -1630,8 +1630,9 @@ function roofHeights() {
   if (bkmActive && map.getSource("bkm")) add(map.querySourceFeatures("bkm"), (p) => p.h);
   if (map.getSource("kirchen")) add(map.querySourceFeatures("kirchen"), (p) => p.h);
 }
-// the zoom at most for a view (center, pitch, bearing as asked): the camera at least 4 m over the roofs within 25 m
-// of the point under it (MapLibre's camera stands 1.5 screen heights from the centre, along the tilt)
+// the zoom at most for a view (center, pitch, bearing as asked): the camera at least 4 m over the roofs within a few
+// metres of the point under it (MapLibre's camera stands 1.5 screen heights from the centre, along the tilt). A tower
+// further off is only seen from close by, not entered: the Stephansdom's spire does not keep the whole square far
 function roofZoom(center, zoom, pitch, bearing) {
   // (a vehicle's camera leads; read safely: the camera moves before those are set up)
   let lead = false;
@@ -1645,7 +1646,7 @@ function roofZoom(center, zoom, pitch, bearing) {
     const dist = k / 2 ** z, alt = dist * Math.cos(p), back = dist * Math.sin(p);
     const gx = center.lng - (Math.sin(b) * back) / kx, gy = center.lat - (Math.cos(b) * back) / ky;
     let h = 0;
-    const r = 25, cx0 = Math.floor((gx - r / kx) / ROOF_CELL), cx1 = Math.floor((gx + r / kx) / ROOF_CELL), cy0 = Math.floor((gy - r / ky) / ROOF_CELL), cy1 = Math.floor((gy + r / ky) / ROOF_CELL);
+    const r = 6, cx0 = Math.floor((gx - r / kx) / ROOF_CELL), cx1 = Math.floor((gx + r / kx) / ROOF_CELL), cy0 = Math.floor((gy - r / ky) / ROOF_CELL), cy1 = Math.floor((gy + r / ky) / ROOF_CELL);
     for (let x = cx0; x <= cx1; x++) for (let y = cy0; y <= cy1; y++) h = Math.max(h, roofGrid.get(x + ":" + y) || 0);
     const need = h + 4;
     if (alt >= need - 0.01) break;
