@@ -136,6 +136,8 @@ export function mqtt(url, onMessage, { onState = () => {} } = {}) {
 // {key, ki, sec} (sec seconds late at stop ki) or {key, at: [lon, lat], ts}; null when the source cannot be reached,
 // and also when it answers but names none of many trips in view: the index no longer fits the operator's timetable
 // (built before its last change), and the map falls back to the timetable as when the source is down (vehicles.mjs)
+// (a request's time limit; a browser without AbortSignal.timeout, Safari before 16, asks without one as before)
+const timeout = (ms) => AbortSignal.timeout?.(ms);
 const unmatched = (asked, out, data) => data && asked.length >= 8 && !out.length;
 export function feedFor(F, T, idx, version = "") {
   const rt = F.rt, gids = idx.p.map((e) => e.s.map((i) => idx.sid[i]));
@@ -158,9 +160,11 @@ function tripUpdatesFeed(F, gids, trips, version) {
   const rt = F.rt;
   let byId = new Map(), at = 0, pending = null, worker = null;
   let closed = false;
-  // (a request or a worker that never answers is given up after 20 s, the request with its body: the reading is up
-  // to 900 KB, a slow phone line needs a while. The vehicles must never wait on a reading for good, see vehicles.mjs)
+  // (a request that never answers is given up after 10 s, with its body; a worker that never answers after 20 s. The
+  // vehicles must never wait on a reading for good, see vehicles.mjs)
   const decode = (buf) => new Promise((res, rej) => {
+    // (the city left while the reading came: no worker started for nobody)
+    if (closed) { rej(new Error("closed")); return; }
     try { worker ||= new Worker(new URL("./rt-worker.mjs" + version, import.meta.url), { type: "module" }); } catch { worker = null; }
     if (!worker) { try { res(tripUpdates(buf)); } catch (e) { rej(e); } return; }
     const w = worker, t = setTimeout(() => { if (worker === w) { w.terminate(); worker = null; } rej(new Error("worker timeout")); }, 20000);
@@ -169,7 +173,7 @@ function tripUpdatesFeed(F, gids, trips, version) {
     w.postMessage(buf, [buf]);
   });
   const read = async () => {
-    const r = await fetch(rt.url, { headers: rt.headers || {}, signal: AbortSignal.timeout(20000) });
+    const r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
     if (!r.ok) throw new Error("upstream " + r.status);
     const { trips: list } = await decode(await r.arrayBuffer());
     byId = new Map(list.map(([id, , stops]) => [id, stops]));
@@ -280,7 +284,7 @@ function tflFeed(F, T, gids) {
     if (!ask.length) return [];
     let rows;
     try {
-      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)), { signal: AbortSignal.timeout(10000) })
+      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)), { signal: timeout(10000) })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))))).flat();
     } catch { return null; }
     const now = Date.now();
