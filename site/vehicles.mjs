@@ -1678,6 +1678,29 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // (?test: the key of the vehicle a click there would open, or null)
   if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
+  // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
+  // (c), near its back and front at half height (b, f) and a metre to its left at roof height (n); null off screen)
+  if (TEST) window.__vehPartPx = (key) => {
+    const q = live.find((x) => x.key === key);
+    if (!q || !hitM) return null;
+    const M = hitM, cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight;
+    const toPx = (X, Y, Z) => {
+      const w = M[3] * X + M[7] * Y + M[11] * Z + M[15];
+      if (w <= 1e-9) return null;
+      return [((M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w + 1) * W / 2, (1 - (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w) * H / 2];
+    };
+    const p = P[q.pi], V = typeOf(q.pi, q.key);
+    placeParts(p, V, q.along, q.side);
+    return V.parts.map((part, k) => {
+      const l = part.len, { bx, by, ux, uy, mid } = poses[k];
+      const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+      const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
+      const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+      const at = (a, s, z) => toPx(ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + slope * a) * sz);
+      const roof = q.under ? 0.2 : Math.min(V.h, 3), half = q.under ? 0.1 : 1.5;
+      return { c: at(l / 2, 0, roof), b: at(0.4, 0, half), f: at(l - 0.4, 0, half), n: at(l / 2, 1, roof), ux, uy, len: l };
+    });
+  };
 
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
