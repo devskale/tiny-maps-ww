@@ -290,11 +290,14 @@ function tirol(S, t) {
 const DRAW = { altbau, gb20, nach, glas, land, tirol };
 const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
 
-/* the facade images: 128 x 128 pixels at a pixel ratio of 0.5 (256 points). At a whole zoom level z a storey of 4 m
-   is 4 * 2^(z - 16) points tall (and a bay of 3.18 m as wide), so the image holds 2^(22 - z) cells a side (the 8 m
-   styles half as many) and the master cell, drawn once at 256 pixels, is scaled down into them: the far levels get
-   the cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls */
-const TEX = 128, RATIO = 0.5;
+/* the facade images, one point a pixel (MapLibre takes no pixel ratio under 1 for patterns): the 4 m styles 128
+   pixels a side, the 8 m styles 256, so at zoom 21 (the driver's view) the image is one cell, a storey of 4 m being
+   4 * 2^(z - 16) points tall (and a bay of 3.18 m as wide). Further out it holds 2^(21 - z) cells a side, and the
+   master cell, drawn once at 256 pixels, is scaled down into them: the far levels get the cell's averaged colours, as
+   a mipmap would, and never a pixel pattern that crawls. (At zoom 22, on very tall screens, a cell is drawn at
+   half its size: the image cannot grow without being laid out again) */
+const TEX = 128, RATIO = 1;
+const sizeOf = (style) => (PERIOD[style] === 8 ? 2 * TEX : TEX);
 function tile(master, n, W = TEX, H = TEX, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -304,7 +307,7 @@ function tile(master, n, W = TEX, H = TEX, cw = W / n, ch = H / n) {
   for (let x = 0; x < W; x += cw) for (let y = 0; y < H; y += ch) g.drawImage(src, x, y, cw, ch);
   return g.getImageData(0, 0, W, H);
 }
-const cellsAt = (z, period) => Math.max(1, 2 ** ((period === 4 ? 22 : 21) - Math.max(15, Math.min(22, z))));
+const cellsAt = (z) => Math.max(1, 2 ** (21 - Math.max(14, Math.min(21, z))));
 
 // every facade image of a look at whole zoom z: name -> ImageData
 const masters = new Map();
@@ -313,12 +316,12 @@ function facadeImages(look, z) {
   for (const [style, tones] of Object.entries(PAL[look].houses)) tones.forEach((t, i) => {
     const key = `${look}-${style}-${i}`;
     if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
-    out.set(`fas-${style}-${i}`, tile(masters.get(key), cellsAt(z, PERIOD[style])));
+    out.set(`fas-${style}-${i}`, tile(masters.get(key), cellsAt(z), sizeOf(style), sizeOf(style)));
     if (style === "altbau") for (const kind of ["laden", "tor"]) {
       const k2 = `${key}-${kind}`;
       if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, t, kind));
       // (two bays by one storey: twice as wide as tall)
-      const n = cellsAt(z, 4);
+      const n = cellsAt(z);
       out.set(`eg-${kind}-${i}`, tile(masters.get(k2), n, TEX * 2, TEX, (TEX * 2) / n, TEX / n));
     }
   });
@@ -426,9 +429,9 @@ function streetImages(P) {
   return out;
 }
 // the pictures of the ground that keep a size in metres (setts, grass): drawn again for each whole zoom level, as the
-// facades; 3.18 m a cell at zoom 22, so the cells are a power of two pixels and tiles join
+// facades; 3.18 m a cell at zoom 21, so the cells are a power of two pixels and tiles join
 function groundFills(look, z) {
-  const out = new Map(), P = PAL[look], n = cellsAt(z, 4);
+  const out = new Map(), P = PAL[look], n = cellsAt(z);
   if (!masters.has(look + "-setts")) masters.set(look + "-setts", setts(P));
   if (!masters.has(look + "-grass")) masters.set(look + "-grass", grass(P));
   out.set("flaeche-pflaster", tile(masters.get(look + "-setts"), n));
