@@ -3825,6 +3825,9 @@ function savedList() {
 }
 function savedWrite(l) {
   try { localStorage.setItem("tv-saved", JSON.stringify(l)); } catch {}
+  // the browser is asked once to keep this site's storage for good: without it a browser may clear it when the disk
+  // runs full, and Safari clears it after seven days without a visit (not in the app on the home screen)
+  if (l.length && !savedWrite.asked) { savedWrite.asked = true; navigator.storage?.persist?.().catch(() => {}); }
   favsChanged();
 }
 const samePlace = (a, b) => Math.abs(a[0] - b[0]) < 0.00005 && Math.abs(a[1] - b[1]) < 0.00005;
