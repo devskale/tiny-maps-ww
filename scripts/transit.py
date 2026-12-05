@@ -2,6 +2,10 @@
 """Cut a GTFS feed down to one city and write the compact timetable the in-browser planner (RAPTOR) reads.
 
 usage: transit.py GTFS_ZIP SLUG WEEK_MONDAY(YYYYMMDD) [GTFS_ZIP ...]
+The city's box comes from site/data/cities.json, or from site/data/feeds.json for a city outside Austria (its feed
+table: which kinds of vehicle to keep, the latitude its metres are measured at). Its OpenStreetMap downloads
+(roads.osm.json, routes.osm.json, the bus matcher's answers) are read from data/<slug>/, or from the folder in
+TRANSIT_DATA when that is set (big downloads live outside the repository).
 Writes site/data/<slug>/transit2.json (transit.json was the form before compact trips):
   stops:    [[name, lon, lat], ...]
   routes:   [[short name, type, colour], ...]
@@ -10,6 +14,15 @@ Writes site/data/<slug>/transit2.json (transit.json was the form before compact 
   foot:     [[stop, stop, seconds], ...] transfers on foot between nearby stops
 Trips are grouped into patterns (same route, same stops); a pattern keeps the median running time between stops.
 The weekday mask comes from one ordinary week (WEEK_MONDAY, pick one without public holidays): bit 0 Monday.
+For a city whose real time is matched to the timetable in the browser (feeds.json, rt kind other than "wl") it also
+writes site/data/<slug>/rt-index.json, loaded only when its vehicles are shown:
+  sid:  [GTFS stop_id, ...] every stop id once;  pre: the prefix all trip ids share (cut off below)
+  p:    per pattern (in the order of transit2.json's patterns)
+        {r: GTFS route_id, d: direction_id, s: [index into sid per stop], t: [first start, then steps, ...],
+         o: [the trip's own GTFS start minus its start here, per trip, in the order of t] (where they differ),
+         i: [trip id without pre, per trip, in the order of t] (only for feeds that name trips)}
+  A trip's start here is its departure at the first stop inside the city (a trip from outside is cut there), after
+  the shift for stretches faster than the vehicle can go; its own GTFS start is what HSL's positions name.
 """
 import csv
 import hashlib
@@ -58,7 +71,16 @@ def main():
     sys.setrecursionlimit(100000)
     zips, slug, monday = [sys.argv[1]] + sys.argv[4:], sys.argv[2], sys.argv[3]
     cities = json.load(open(os.path.join(ROOT, "site", "data", "cities.json")))
-    (w, s), (e, n) = cities[slug]["bounds"]
+    feeds = json.load(open(os.path.join(ROOT, "site", "data", "feeds.json")))
+    feed = feeds.get(slug, {})
+    (w, s), (e, n) = (cities.get(slug) or feed)["bounds"]
+    # the metres per degree of longitude at the city's latitude (Wien keeps the 48.2 it was always built with)
+    LAT = feed.get("lat") or (s + n) / 2
+    DATA = os.environ.get("TRANSIT_DATA") or os.path.join(ROOT, "data", slug)
+    MODES = set(feed["modes"]) if feed.get("modes") else None
+    SKIP_AGENCIES = set(feed.get("excludeAgencies") or ())
+    KIND_RT = (feed.get("rt") or {}).get("kind", "wl")
+    WANT_IDS = KIND_RT != "wl"
     inside = lambda x, y: w <= x <= e and s <= y <= n
     week = [dt.datetime.strptime(monday, "%Y%m%d").date() + dt.timedelta(days=i) for i in range(7)]
     kx = 111320 * math.cos(math.radians((s + n) / 2))
@@ -90,14 +112,20 @@ def main():
             x, y = float(r["stop_lon"]), float(r["stop_lat"])
             gstops[r["stop_id"]] = (r["stop_name"], x, y)
         groutes = {}
+        agencies = {r.get("agency_id", ""): r.get("agency_name", "") for r in rows(z, "agency.txt")} if "agency.txt" in z.namelist() else {}
         for r in rows(z, "routes.txt"):
-            groutes[r["route_id"]] = (r["route_short_name"] or r["route_long_name"][:12], int(r["route_type"]),
+            # the extended route types (HSL's 700 for a bus, 900 for a tram, BODS's 200 for a coach) as the basic ones;
+            # only the kinds the city's feed table keeps (no ferries, coaches or cable cars on the streets)
+            kind = basic_type(int(r["route_type"]))
+            if (MODES is not None and kind not in MODES) or agencies.get(r.get("agency_id", "")) in SKIP_AGENCIES:
+                continue
+            groutes[r["route_id"]] = (r["route_short_name"] or r["route_long_name"][:12], kind,
                                       ("#" + r["route_color"]) if r.get("route_color") else "")
         trips = {}
         for r in rows(z, "trips.txt"):
             m = mask.get(r["service_id"], 0)
-            if m:
-                trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""))
+            if m and r["route_id"] in groutes:
+                trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), r.get("direction_id") or "0")
         print(tag, len(gstops), "stops", len(trips), "trips running in the week", flush=True)
 
         # stream stop_times; a feed lists each trip's stops together
@@ -117,26 +145,40 @@ def main():
             part = seq[a:b + 1]
             if len(part) < 2:
                 return
-            rid, m, shape = trips[tid]
+            rid, m, shape, direction = trips[tid]
             key = (tag + rid, tuple(sid for _, sid, _ in part))
             t0 = part[0][2]
             offs = [t - t0 for _, _, t in part]
-            p = patterns.setdefault(key, {"offs": [], "trips": [], "shape": tag + shape if shape else ""})
+            p = patterns.setdefault(key, {"offs": [], "trips": [], "shape": tag + shape if shape else "", "ids": [], "dir": direction})
             p["offs"].append(offs)
             p["trips"].append((t0, m))
+            # (for the real-time index: the trip's id and its own start, the first stop's departure in the feed)
+            if WANT_IDS:
+                p["ids"].append([t0, tid, seq[0][2]])
             if shape:
                 shapes_needed[shape] = True
 
-        for r in rows(z, "stop_times.txt"):
-            tid = r["trip_id"]
-            if tid != cur:
-                if cur is not None:
-                    flush(cur, seq)
-                cur, seq = tid, []
-            if tid in trips:
-                seq.append((int(r["stop_sequence"]), r["stop_id"], secs(r["departure_time"] or r["arrival_time"])))
-        if cur is not None:
-            flush(cur, seq)
+        # (a feed whose stop_times are not grouped by trip, HSL's: each trip's rows gathered first, then all at once)
+        if feed.get("ungrouped"):
+            acc = {}
+            for r in rows(z, "stop_times.txt"):
+                tid = r["trip_id"]
+                if tid in trips:
+                    acc.setdefault(tid, []).append((int(r["stop_sequence"]), sys.intern(r["stop_id"]), secs(r["departure_time"] or r["arrival_time"])))
+            for tid, seq in acc.items():
+                flush(tid, seq)
+            acc = None
+        else:
+            for r in rows(z, "stop_times.txt"):
+                tid = r["trip_id"]
+                if tid != cur:
+                    if cur is not None:
+                        flush(cur, seq)
+                    cur, seq = tid, []
+                if tid in trips:
+                    seq.append((int(r["stop_sequence"]), r["stop_id"], secs(r["departure_time"] or r["arrival_time"])))
+            if cur is not None:
+                flush(cur, seq)
 
         shapes = {}
         if shapes_needed and "shapes.txt" in z.namelist():
@@ -165,13 +207,13 @@ def main():
                     stops.append([name, round(x, 5), round(y, 5)])
                 si.append(stop_idx[k])
             line = [(x, y) for _, x, y in shapes.get(p["shape"], [])]
-            p.update(done=True, r=route_idx[rid], s=si, line=line)
+            p.update(done=True, r=route_idx[rid], s=si, line=line, key_sids=sids, route_id=rid[len(tag):])
 
     # buses keep to the street: the feed's course lies a few metres beside it in places, so each point of a bus line
     # moves onto the nearest street axis from OpenStreetMap when one is within 9 m (data/<slug>/roads.osm.json, the
     # street download of fetch_city.py); further away it stays, so nothing jumps onto a street nearby
     road_grid, RC = {}, 0.0003
-    roads_path = os.path.join(ROOT, "data", slug, "roads.osm.json")
+    roads_path = os.path.join(DATA, "roads.osm.json")
     if os.path.exists(roads_path):
         for w in json.load(open(roads_path)).get("elements", []):
             g, t = w.get("geometry") or [], w.get("tags", {})
@@ -182,7 +224,7 @@ def main():
                 for gx in range(int(min(seg[0], seg[2]) / RC), int(max(seg[0], seg[2]) / RC) + 1):
                     for gy in range(int(min(seg[1], seg[3]) / RC), int(max(seg[1], seg[3]) / RC) + 1):
                         road_grid.setdefault((gx, gy), []).append(seg)
-    skx, sky = 111320 * math.cos(math.radians(48.2)), 110540
+    skx, sky = 111320 * math.cos(math.radians(LAT)), 110540
 
     # the street network itself, for stretches the feed draws as one straight line across the blocks: such a stretch
     # is driven again on the streets (shortest way, one-way streets kept, a bus lane against one counts)
@@ -406,7 +448,7 @@ def main():
     # data) follows the feed's course on the streets a bus may take (bus lanes, one-way streets, the carriageway of
     # its own direction, roundabouts, bus station drives). Asked once per course and kept in data/<slug>/busmatch.json;
     # it asks only when run with MATCH=1, else the kept answers serve and an unknown course takes the older way
-    cache_path = os.path.join(ROOT, "data", slug, "busmatch.json")
+    cache_path = os.path.join(DATA, "busmatch.json")
     match_cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
     asked = [0]
 
@@ -565,7 +607,7 @@ def main():
     # OpenStreetMap's own line of every route and direction (scripts/fetch_routes.py): its ways in order make one line,
     # through roundabouts (a way that loops is left where the next way leaves it). A trip whose stops all lie along such
     # a line, in their order, takes that line: the bus on its carriageway, the tram and the U-Bahn on their track
-    osm_path = os.path.join(ROOT, "data", slug, "routes.osm.json")
+    osm_path = os.path.join(DATA, "routes.osm.json")
     osm_lines = {}
     if os.path.exists(osm_path):
         els = json.load(open(osm_path))["elements"]
@@ -823,7 +865,7 @@ def main():
         return out
 
     routes_fixed = [0]
-    out_patterns = []
+    out_patterns, rt_index = [], []
     for p in patterns.values():
         offs = [int(statistics.median(col)) for col in zip(*p["offs"])]
         line = p["line"] or [(stops[i][1], stops[i][2]) for i in p["s"]]
@@ -890,7 +932,7 @@ def main():
         # where each stop sits on the shape: its projection onto the nearest stretch of the line (not the nearest
         # corner), searched forward from the stop before and not much further than the way there, so a loop's way
         # back is not taken. The stops become corners of the line themselves, so simplifying it cannot move them
-        kx, ky = 111320 * math.cos(math.radians(48.2)), 110540
+        kx, ky = 111320 * math.cos(math.radians(LAT)), 110540
         seg_len = [math.hypot((line[k + 1][0] - line[k][0]) * kx, (line[k + 1][1] - line[k][1]) * ky) for k in range(len(line) - 1)]
         cum = [0.0]
         for d in seg_len:
@@ -1012,12 +1054,15 @@ def main():
                 early = int(math.ceil(deficit))
                 offs = [0] + [o + early for o in offs[1:]]
                 p["trips"] = [(t[0] - early,) + tuple(t[1:]) for t in p["trips"]]
+                for t in p["ids"]:
+                    t[0] -= early
         runs = []
         if osm and any(osm_flags):
             keep, gi2, runs = under_runs(keep, gi2, osm, osm_flags)
         out_patterns.append({"r": p["r"], "s": p["s"], "o": offs,
                              "g": enc_line(keep), "gi": gi2, **({"m": 1} if osm else {}), **({"u": runs} if runs else {}),
                              "t": enc_trips(p["trips"])})
+        rt_index.append(p)
     print("trips on OpenStreetMap's own lines:", osm_used[0], "of", len(out_patterns))
     print("bus stretches driven on the streets instead of straight across:", routes_fixed[0])
     if asked[0]:
@@ -1044,6 +1089,60 @@ def main():
     json.dump(out, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print(slug, len(stops), "stops", len(routes), "routes", len(out_patterns), "patterns",
           sum(len(t) - 1 for p in out_patterns for t in p["t"]), "trips", len(foot), "footpaths", os.path.getsize(path) // 1024, "KB")
+    if KIND_RT != "wl":
+        write_rt_index(slug, rt_index, KIND_RT.startswith("gtfsrt"), KIND_RT == "hfp")
+
+
+def basic_type(t):
+    """A GTFS route type, extended ones (Google's list: 100-117 rail, 200 coach, 400-405 urban rail, 700-716 bus,
+    800 trolleybus, 900-906 tram, 1000 water, 1300 aerial, 1400 funicular) as the basic kind: 0 tram, 1 metro,
+    2 rail, 3 bus (a trolleybus too), else what it was (dropped unless the feed table asks for it)."""
+    if t < 100:
+        return 3 if t == 11 else t
+    if 100 <= t < 200:
+        return 2
+    if 400 <= t < 500:
+        return 1
+    if 700 <= t <= 800:
+        return 3
+    if 900 <= t < 1000:
+        return 0
+    return t   # (200 a coach, 1000 a ferry, 1300 a cable car ...)
+
+
+def write_rt_index(slug, pats, with_ids, with_starts):
+    """The real-time index (see the module's doc): which trip is which in the operator's own words."""
+    sid, sidx, out = [], {}, []
+    all_ids = [t[1] for p in pats for t in p["ids"]]
+    pre = os.path.commonprefix(all_ids) if with_ids and len(all_ids) > 1 else ""
+    for p in pats:
+        s = []
+        for g in p["key_sids"]:
+            if g not in sidx:
+                sidx[g] = len(sid)
+                sid.append(g)
+            s.append(sidx[g])
+        # one entry per trip and start here (the same trip on several days of the week: once)
+        seen, ts = set(), []
+        for t0, tid, own in sorted(p["ids"]):
+            if (t0, tid) in seen:
+                continue
+            seen.add((t0, tid))
+            ts.append((t0, tid, own))
+        e = {"r": p["route_id"], "d": int(p["dir"] or 0), "s": s}
+        if with_ids or with_starts:
+            starts = [t[0] for t in ts]
+            e["t"] = [starts[0]] + [b - a for a, b in zip(starts, starts[1:])] if starts else []
+        if with_starts:
+            own = [t[2] - t[0] for t in ts]
+            if any(own):
+                e["o"] = own
+        if with_ids:
+            e["i"] = [t[1][len(pre):] for t in ts]
+        out.append(e)
+    path = os.path.join(ROOT, "site", "data", slug, "rt-index.json")
+    json.dump({"sid": sid, "pre": pre, "p": out}, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
+    print("rt-index", len(sid), "stop ids", sum(len(e.get("t", [])) for e in out), "trips", os.path.getsize(path) // 1024, "KB")
 
 
 if __name__ == "__main__":

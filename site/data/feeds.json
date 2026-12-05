@@ -1,0 +1,151 @@
+{
+ "wien": {
+  "name": "Wien",
+  "tz": "Europe/Vienna",
+  "lat": 48.2,
+  "gtfs": "https://www.wienerlinien.at/ogd_realtime/doku/ogd/gtfs/gtfs.zip",
+  "licence": "CC BY 4.0",
+  "credit": "Wiener Linien Open Data",
+  "creditUrl": "https://www.wienerlinien.at/open-data",
+  "rt": {
+   "kind": "wl",
+   "via": "worker"
+  }
+ },
+ "helsinki": {
+  "name": "Helsinki",
+  "tz": "Europe/Helsinki",
+  "page": "world",
+  "start": [
+   24.9414,
+   60.1699
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    24.62,
+    60.13
+   ],
+   [
+    25.2,
+    60.29
+   ]
+  ],
+  "gtfs": "https://infopalvelut.storage.hsldev.com/gtfs/hsl.zip",
+  "modes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "licence": "CC BY 4.0",
+  "credit": "©︎ HSL 2026, CC BY 4.0",
+  "creditUrl": "https://www.hsl.fi/en/hsl/open-data",
+  "colours": {
+   "bus": "#007AC9",
+   "tram": "#00985F",
+   "metro": "#FF6319",
+   "rail": "#8C4799"
+  },
+  "rt": {
+   "kind": "hfp",
+   "via": "direct",
+   "url": "wss://mqtt.hsl.fi:443/",
+   "every": 2,
+   "fresh": 2
+  },
+  "ungrouped": true,
+  "desc": "Helsinki as a 3D map with a video game look: trams, the metro, local trains and buses move where they really are, live from HSL's open data. Places, routes and the whole world around it. A map from OpenStreetMap."
+ },
+ "oslo": {
+  "name": "Oslo",
+  "tz": "Europe/Oslo",
+  "page": "world",
+  "start": [
+   10.7512,
+   59.9114
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    10.55,
+    59.84
+   ],
+   [
+    10.95,
+    60.0
+   ]
+  ],
+  "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_rut-aggregated-gtfs.zip",
+  "modes": [
+   0,
+   1,
+   3
+  ],
+  "licence": "NLOD",
+  "credit": "Entur, NLOD",
+  "creditUrl": "https://developer.entur.org/",
+  "colours": {
+   "bus": "#E60000",
+   "tram": "#0B91EF",
+   "metro": "#EC700C"
+  },
+  "rt": {
+   "kind": "gtfsrt-tu",
+   "via": "direct",
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT",
+   "headers": {
+    "ET-Client-Name": "nenaj-tinymaps"
+   },
+   "every": 60,
+   "fresh": 30
+  },
+  "desc": "Oslo as a 3D map with a video game look: the T-bane, trams and buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap."
+ },
+ "london": {
+  "name": "London",
+  "tz": "Europe/London",
+  "page": "world",
+  "start": [
+   -0.1278,
+   51.5074
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -0.25,
+    51.46
+   ],
+   [
+    0.03,
+    51.56
+   ]
+  ],
+  "gtfs": "https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/london/",
+  "modes": [
+   3
+  ],
+  "osmRoutes": true,
+  "licence": "TfL transport data licence (OGL 2.0 based); OGL v3.0",
+  "credit": "Powered by TfL Open Data",
+  "creditUrl": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service",
+  "creditMore": "Contains OS data ©︎ Crown copyright and database rights 2016 and Geomni UK Map data ©︎ and database rights 2019",
+  "credit2": "Bus Open Data Service, OGL v3.0",
+  "credit2Url": "https://www.bus-data.dft.gov.uk/",
+  "colours": {
+   "bus": "#DC241F"
+  },
+  "rt": {
+   "kind": "tfl",
+   "via": "direct",
+   "url": "https://api.tfl.gov.uk/StopPoint/{ids}/Arrivals",
+   "every": 30,
+   "fresh": 15,
+   "perCall": 20
+  },
+  "excludeAgencies": [
+   "Replacement Service"
+  ],
+  "desc": "Central London as a 3D map with a video game look: the buses move by TfL's live arrival predictions. Places, routes and the whole world around it. A map from OpenStreetMap."
+ }
+}
