@@ -1127,7 +1127,9 @@ map.on("mousemove", (e) => {
       if (f.properties.i === hoverI && !tip.hidden) { showTip(f, point); return; }
       tip.hidden = true;
       tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f.properties.i); showTip(f, point); } }, 140);
-    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : ""; setHover(-1); tip.hidden = true; }
+    // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page,
+    // whose own pointer rule for the city names sets it back on every move)
+    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && vehicles?.pick?.(point) ? "pointer" : ""; setHover(-1); tip.hidden = true; }
   });
 });
 map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });

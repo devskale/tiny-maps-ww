@@ -832,6 +832,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const z = map.getZoom();
       if (!on || z < 13 || paused?.()) return;
       drawBadges(matrixOf(o), z);
+      // (this frame's matrix, as drawn, for a tap: see pick)
+      hitM = matrix64; hitO = origin.slice();
       refreshLive();
       // the next frame while vehicles are in view, at every zoom and also while nobody touches the map (they move the
       // same far out as close up): about 30 a second, or every frame the screen shows (60 fps, chosen in the
@@ -871,13 +873,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // positions relative to the middle of the view: the GPU works in single precision, which over whole-world
   // coordinates rounds to a few metres and makes everything shiver while the map moves. The offset of the middle is
   // folded into the matrix here, in double precision, and the vertices stay small numbers
-  let origin = [0, 0];
+  let origin = [0, 0], matrix64 = null;
   const matrixOf = (o) => {
     const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
     const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0);
     origin = [c.x, c.y];
     const out = new Float64Array(M);
     for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
+    matrix64 = out;
     return new Float32Array(out);
   };
   map.addLayer(solidLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
@@ -1562,18 +1565,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [T.stops[s][1], T.stops[s][2]] }));
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0 });
   }
-  // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
-  // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
-  // its body from front to back, with a finger's width around it
-  function hit(point) {
+  // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
+  // badge, or from zoom 15 the line from its front to its back along the track, within a finger's width
+  function pickFlat(point, coarse) {
     const z = map.getZoom();
-    if (!on || z < 13) return false;
-    const reach = matchMedia("(pointer: coarse)").matches ? 26 : 16, lift = z >= MODELS_FROM ? 20 : 0;
+    const reach = coarse ? 26 : 16;
     let best = null, bd = reach;
     for (const q of z < 15.5 ? shown.filter((f) => f.a > 0.5 && live.includes(f.q)).map((f) => f.q) : live) {
       const p = P[q.pi], f = map.project([q.x, q.y]);
       // the badge
-      let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
+      let d = Math.hypot(f.x - point.x, f.y - point.y);
       // the body: the line from its front to its back along the track (its place is its middle)
       if (z >= 15) {
         const half = pickType(p, q.key).total / 2, [ax, ay] = trackAt(p, q.along + half), [bx, by] = trackAt(p, q.along - half);
@@ -1583,9 +1584,100 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
       if (d < bd) { bd = d; best = q; }
     }
-    if (best) tap(best);
-    return !!best;
+    return best;
   }
+  // Close up a tap counts anywhere on a model as it is drawn: its badge first (lifted above it), then the ray through
+  // the tapped pixel against every part of every vehicle, each as the box it is drawn in (its length, width and
+  // height, turned and tilted with it, up on a viaduct, a bus in its lane and pulled out); the nearest box hit wins,
+  // so a vehicle behind another is not taken through it. Missed by a hair: the same once more with every box a
+  // little larger (4 px, a finger 12 px, and never under 44 px across), so a small or far one stays easy to tap.
+  // By the matrix of the last frame drawn (its inverse turns the pixel into the ray), so it works the same tilted,
+  // in the driver's view and on a phone's sharper canvas
+  let hitM = null, hitO = [0, 0];
+  function pick(point) {
+    const z = map.getZoom();
+    if (!on || z < 13 || paused?.() || !live.length) return null;
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    if (z < MODELS_FROM || !hitM) return pickFlat(point, coarse);
+    const M = hitM, inv = invert4(M);
+    if (!inv) return pickFlat(point, coarse);
+    const cv = map.getCanvas(), W = cv.clientWidth || 1, H = cv.clientHeight || 1;
+    // a point of the frame on screen, in CSS pixels (null: behind the camera)
+    const toPx = (X, Y, Z) => {
+      const w = M[3] * X + M[7] * Y + M[11] * Z + M[15];
+      if (w <= 1e-9) return null;
+      return [((M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w + 1) * W / 2, (1 - (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w) * H / 2];
+    };
+    // the badges, as they are drawn: a fixed size in pixels, lifted 20 px above the place
+    let best = null, bd = coarse ? 22 : 14;
+    for (const f of shown) {
+      if (f.a < 0.5 || !live.includes(f.q)) continue;
+      const q = f.q, mx = (180 + q.x) / 360 - hitO[0], my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - hitO[1];
+      const s = toPx(mx, my, 0);
+      if (!s) continue;
+      const d = Math.hypot(s[0] - point.x, s[1] - 20 - point.y);
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best) return best;
+    // the ray: from the near plane to the far one, in the frame's coordinates (t from 0 to 1)
+    const nx = (2 * point.x) / W - 1, ny = 1 - (2 * point.y) / H;
+    const un = (nz) => {
+      const w = inv[3] * nx + inv[7] * ny + inv[11] * nz + inv[15];
+      return [(inv[0] * nx + inv[4] * ny + inv[8] * nz + inv[12]) / w, (inv[1] * nx + inv[5] * ny + inv[9] * nz + inv[13]) / w, (inv[2] * nx + inv[6] * ny + inv[10] * nz + inv[14]) / w];
+    };
+    const r0 = un(-1), r1 = un(1), rd = [r1[0] - r0[0], r1[1] - r0[1], r1[2] - r0[2]], rl2 = rd[0] * rd[0] + rd[1] * rd[1] + rd[2] * rd[2];
+    if (!(rl2 > 0)) return pickFlat(point, coarse);
+    const slopPx = coarse ? 12 : 4;
+    for (const grow of [false, true]) {
+      let bt = Infinity;
+      for (const q of live) {
+        const p = P[q.pi], V = typeOf(q.pi, q.key);
+        const c = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), u = c.meterInMercatorCoordinateUnits();
+        const cx = c.x - hitO[0], cy = c.y - hitO[1], cz = ((q.under ? 0 : liftAt(p, q.along)) + V.h / 2) * u;
+        // (its size on screen at its middle, in pixels a metre, for the larger boxes)
+        let pad = 0;
+        if (grow) {
+          const s0 = toPx(cx, cy, cz), s1 = toPx(cx + u, cy, cz), s2 = toPx(cx, cy - u, cz);
+          if (!s0 || !s1 || !s2) continue;
+          const pxm = Math.max(Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), Math.hypot(s2[0] - s0[0], s2[1] - s0[1]), 1e-6);
+          pad = Math.max(slopPx, 22 - (V.w / 2) * pxm) / pxm;
+        }
+        // (far from the ray: not looked at more closely)
+        const vx = cx - r0[0], vy = cy - r0[1], vz = cz - r0[2], t = (vx * rd[0] + vy * rd[1] + vz * rd[2]) / rl2;
+        const ex = vx - rd[0] * t, ey = vy - rd[1] * t, ez = vz - rd[2] * t;
+        if (Math.sqrt(ex * ex + ey * ey + ez * ez) / u > V.total / 2 + V.h + pad + 25) continue;
+        placeParts(p, V, q.along, q.side);
+        for (let k = 0; k < V.parts.length; k++) {
+          const l = V.parts[k].len, { bx, by, ux, uy, mid } = poses[k];
+          const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+          const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
+          const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+          // the ray in the part's own frame (as CAR_VS places it): a along it from its back, s to its left, z up
+          // from its floor (a ramp's tilt taken out)
+          const e0 = (r0[0] - ox) / sx, n0 = (r0[1] - oy) / sy, h0 = r0[2] / sz, de = rd[0] / sx, dn = rd[1] / sy, dh = rd[2] / sz;
+          const a0 = e0 * ux + n0 * uy, s0 = -e0 * uy + n0 * ux, da = de * ux + dn * uy, ds = -de * uy + dn * ux;
+          const z0 = h0 - liftB - slope * a0, dz = dh - slope * da, top = q.under ? 0.3 : V.h;
+          let t0 = 0, t1 = 1;
+          for (const [o, d, lo, hi] of [[a0, da, -pad, l + pad], [s0, ds, -V.w / 2 - pad, V.w / 2 + pad], [z0, dz, -pad, top + pad]]) {
+            if (Math.abs(d) < 1e-12) { if (o < lo || o > hi) { t0 = 2; break; } continue; }
+            const ta = (lo - o) / d, tb = (hi - o) / d;
+            t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+            if (t0 > t1) break;
+          }
+          if (t0 <= t1 && t0 < bt) { bt = t0; best = q; }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  function hit(point) {
+    const q = pick(point);
+    if (q) tap(q);
+    return !!q;
+  }
+  // (?test: the key of the vehicle a click there would open, or null)
+  if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
 
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1622,6 +1714,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   return {
     hit,
+    // the vehicle under a point on screen, without opening it (for the pointer over the map)
+    pick,
     // a pattern's course cut where it goes into a tunnel and comes out: [[points, above ground], ...]
     // (a third value: up on a viaduct or a ramp, where the track is drawn up there, not on the ground)
     pieces(i) {
