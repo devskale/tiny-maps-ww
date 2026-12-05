@@ -7,74 +7,36 @@ const Q = new URL(import.meta.url).search;
 const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
 
 export async function load() {
-  const [{ readGGUF, TinyVoca, useWasm }, { fromGGUF }, bytes] = await Promise.all([
+  const [{ readGGUF, TinyVoca, useWasm }, { fromGGUF }, bytes, mix] = await Promise.all([
     import(BASE + 'tiny-voca.js' + Q), import(BASE + 'dizione/engine.js' + Q),
     fetch(BASE + 'tiny-voca-en.gguf' + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }),
+    import(TTS + 'mix.mjs' + Q),
   ]);
   const file = readGGUF(bytes), voca = new TinyVoca(file), phonemizer = await fromGGUF(file);
   await useWasm(BASE + 'matmul.wasm' + Q);
   const isEnglish = (w) => phonemizer.isWord(w);
-  // the German voice says the German names (loaded alongside; without it the names get the mapped sounds below)
-  let de = null;
-  const deLoading = import(TTS + 'voca.mjs' + Q).then((m) => m.load()).then((v) => { de = v; }).catch((err) => console.warn('german voice', err));
+  // the German voice says the German names (mix.mjs, loaded alongside; without it the names get the mapped sounds below)
+  const german = mix.germanVoice(Q);
   const english = async (text) => {
     const { ids, stress } = phonemizer.phonemize(await germanNames(text, isEnglish));
     return voca.synthesize(ids, stress, { voice: 'F2', speed: SPEED }).audio;
   };
   // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
-  await Promise.race([deLoading, new Promise((r) => setTimeout(r, 20000))]);
+  await mix.waitFor(german.loading, 20000);
   return {
     rate: 24000,
-    ready: deLoading,
+    ready: german.loading,
     // F2: the female voice, like the German one
     async synthesize(text) {
-      let audio;
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
-      if (!de && germanWords(text, isEnglish).length) await Promise.race([deLoading, new Promise((r) => setTimeout(r, 8000))]);
-      const parts = de ? germanSpans(text, isEnglish) : null;
-      if (!parts || parts.length === 1 && !parts[0].de) { audio = remembered('all:' + text); if (!audio) remember('all:' + text, audio = await english(text)); }
-      else {
-        const pieces = [];
-        for (const part of parts) {
-          if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
-          // the same piece again ("Next stop:", a stop's name) comes from memory: only what is new is made
-          const key = (part.de ? 'de:' : 'en:') + part.text.trim();
-          let a = remembered(key);
-          if (!a) { a = trim(part.de ? (await de.synthesize(part.text, 0, { speed: SPEED })).audio : await english(part.text)); remember(key, a); }
-          pieces.push({ a, de: part.de });
-        }
-        // the German voice is a little louder: both at the loudness of the English parts
-        const rms = (a) => Math.sqrt(a.reduce((t, x) => t + x * x, 0) / Math.max(1, a.length));
-        const en = pieces.filter((x) => !x.de), target = en.length ? en.reduce((t, x) => t + rms(x.a), 0) / en.length : 0;
-        // a short breath before a German name (a quarter of a second), a shorter one after it
-        const before = new Float32Array(24000 * 0.25), after = new Float32Array(24000 * 0.14), out = [];
-        pieces.forEach((x, k) => {
-          const g = target && x.de ? target / (rms(x.a) || 1) : 1;
-          if (k) out.push(x.de ? before : after);
-          out.push(g === 1 ? x.a : Float32Array.from(x.a, (v) => v * g));
-        });
-        audio = new Float32Array(out.reduce((t, a) => t + a.length, 0));
-        let at = 0; for (const a of out) { audio.set(a, at); at += a.length; }
-      }
-      let peak = 0; for (const s of audio) peak = Math.max(peak, Math.abs(s));
-      if (peak > 0.99) for (let i = 0; i < audio.length; i++) audio[i] *= 0.99 / peak;
-      return { audio, rate: 24000 };
+      if (!german.de && germanWords(text, isEnglish).length) await mix.waitFor(german.loading, 8000);
+      const parts = german.de ? germanSpans(text, isEnglish) : null;
+      let audio;
+      if (!parts || parts.length === 1 && !parts[0].de) { audio = mix.remembered('all:' + text); if (!audio) mix.remember('all:' + text, audio = await english(text)); }
+      else audio = await mix.mixed(parts, { rate: 24000, local: english, de: german.de, tag: 'en' });
+      return { audio: mix.limit(audio), rate: 24000 };
     },
   };
-}
-
-// the last 60 pieces made, newest last
-const memory = new Map();
-function remembered(key) { const a = memory.get(key); if (a) { memory.delete(key); memory.set(key, a); } return a; }
-function remember(key, a) { memory.set(key, a); if (memory.size > 60) memory.delete(memory.keys().next().value); }
-
-// silence at both ends cut to 30 ms, so the pieces of one sentence follow each other closely
-function trim(a, floor = 0.012) {
-  let i = 0, j = a.length - 1;
-  while (i < j && Math.abs(a[i]) < floor) i++;
-  while (j > i && Math.abs(a[j]) < floor) j--;
-  const pad = 720;
-  return a.subarray(Math.max(0, i - pad), Math.min(a.length, j + pad));
 }
 
 // ------------------------------------------------------------------ German names in English sentences
@@ -86,7 +48,7 @@ const TTS = new URL('./', import.meta.url).href;
 const fnv = (w) => { let h = 0x811c9dc5; for (const c of w) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 const shards = new Map();
 const shard = (n) => shards.get(n) ?? shards.set(n, fetch(TTS + `lex/${n}.json` + Q).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))).get(n);
-async function german(w) {
+async function germanSounds(w) {
   const hit = (await shard(fnv(w) % 256))[w];
   if (hit) return hit;
   const lower = w.toLowerCase();
@@ -161,7 +123,7 @@ function germanSpans(text, isEnglish) {
 async function germanNames(text, isEnglish) {
   const found = germanWords(text, isEnglish);
   if (!found.length) return text;
-  const sounds = await Promise.all(found.map(([, w]) => german(w)));
+  const sounds = await Promise.all(found.map(([, w]) => germanSounds(w)));
   let out = '', at = 0;
   found.forEach(([index, w], k) => {
     const phones = sounds[k] ? englishSounds(sounds[k]) : [];
