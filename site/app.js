@@ -4176,8 +4176,8 @@ function setupStreetNames() {
       ["all", [">=", ["zoom"], 15], ["any", ["match", cls, ["tertiary", "minor"], true, false],
         ["all", ["==", cls, "path"], ["==", ["get", "subclass"], "pedestrian"]]]]]],
     layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"],
-              // (closer in, a street is long enough that one name per 400 px will do: steeply tilted it repeats less)
-              "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 16, 160, 18, 400],
+              // (past 17 a street is long enough that one name per 400 px will do: steeply tilted it repeats less)
+              "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 17, 160, 18.5, 400],
               "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 10.5, 15, ["match", cls, major, 12, 11], 17, ["match", cls, major, 14, 13], 19, ["match", cls, major, 16, 15]],
               "symbol-sort-key": ["match", cls, ["motorway", "trunk"], 0, "primary", 1, "secondary", 2, "tertiary", 3, 4] },
     paint: rim("#F5F8FC", C.ink) }, before);
