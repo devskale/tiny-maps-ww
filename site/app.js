@@ -2663,10 +2663,12 @@ async function maybeVehicles() {
   const [T, mod] = await Promise.all([wienTransit(),
     import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   vehLoading = false;
-  if (!T || !mod || vehicles || vehCity !== "wien") { if (!vehicles && vehCity === "wien") vehCity = null; return; }
+  // (switched off in the settings while it loaded: nothing starts, and switching on again loads it anew)
+  if (!T || !mod || vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   [T.tunnels, T.viaducts] = await Promise.all([fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
     !VIADUCTS ? null : fetch(`/data/wien/viaducts.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+  if (vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
     now: viennaClock,
@@ -2711,7 +2713,7 @@ async function capitalVehicles(slug) {
   const [T, idx, mod, rt, tunnels] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
     import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null), F.tunnels ? get("tunnels") : null]);
   vehLoading = false;
-  if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug) { if (vehCity === slug && !vehicles) vehCity = null; return; }
+  if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug || !vehOn()) { if (vehCity === slug && !vehicles) vehCity = null; return; }
   T.tunnels = tunnels;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   vehicles = mod.startVehicles(map, maplibregl, T, {
@@ -3755,8 +3757,14 @@ function setTransitBadges(rides) {
 }
 function dimForTrip(on) {
   if (!map.getLayer("ubahn")) return;
-  map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
-  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
+  // (with Miniatur on, the U-Bahn's line and tracks are its own: it fades and hides them close up. Then they are not
+  // set here; coming back from a trip only tells Miniatur what they are once the look is switched off, see owns())
+  const set = (id, kind, prop, v) => {
+    if (!map.getLayer(id) || (mini?.on && mini.owns(id, kind, prop, on ? undefined : v))) return;
+    if (kind === "paint") map.setPaintProperty(id, prop, v); else map.setLayoutProperty(id, prop, v);
+  };
+  set("ubahn", "paint", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
+  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) set(id, "layout", "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
   for (const id of [...POI_LAYERS, "pois-hover", "favs"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);

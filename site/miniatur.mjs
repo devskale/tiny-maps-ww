@@ -383,6 +383,14 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   return {
     set(v) { if (v === on) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    // whether the look has this property of the map in hand (kept to give back when it is switched off): then others
+    // leave it alone, and a value given here is what it comes back to (app.js dimForTrip, the U-Bahn during a trip)
+    owns(id, kind, prop, original) {
+      const k = `${id}|${kind}|${prop}`;
+      if (!on || !kept.has(k)) return false;
+      if (original !== undefined) kept.set(k, original);
+      return true;
+    },
     lens: lensLayer.p,
     // (the power setting changed: the passes follow it in the next frame)
     refresh() { if (on) map.triggerRepaint(); },
