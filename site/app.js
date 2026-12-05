@@ -6109,15 +6109,17 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
     { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind(is("city"), listed("town")),
       layout: { ...text("Noto Sans Bold", ["match", ["get", "class"], "city", 13, 12], ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
                 "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
-    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 13, 12), paint: ink },
-    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: kind(is("town"), listed("village")),
-      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-opacity": 0.95 } },
+    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 14, 12), paint: ink },
+    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: ["all", kind(is("town"), listed("village")),
+      // up to zoom 10 only the first two of their square (Java, the Ganges plain and the Po valley stay readable)
+      ["any", ["<=", ["coalesce", ["get", "rank"], 99], 12], [">=", ["zoom"], 10]]],
+      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-color": "#E6ECF3" } },
     { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
-      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#E8EEF5" } },
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#DCE4EE" } },
     // before that, the first village of its square only where it stays far from every other name: the taiga, the
     // outback and the desert get their villages early, a busy region does not
     { id: "w-ort-dorf-fern", minzoom: 9.5 - early, maxzoom: 11 - early, filter: kind(["all", is("village"), ["<=", ["coalesce", ["get", "rank"], 99], 11]]),
-      layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#E8EEF5" } },
+      layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#DCE4EE" } },
   ];
   // under every blip layer (those are added later, on top), the stand-ins above the names so they are placed first
   for (const [i, l] of layers.entries()) {
