@@ -5,22 +5,25 @@
    (stucco window surrounds, tall box windows, a banded ground floor with shops or a gate), the Gemeindebau of the
    1920s and of the post-war years, glass offices, plain houses out in the country and, in the west, Tyrolean ones with
    a wooden balcony and gable.
-   All of it is drawn once on canvases here and given to MapLibre as a handful of images (patterns), shared by every
-   street and house; nothing per building. Both looks have their own colours: the game map's (lavender, light), and
-   Miniatur's (warm plaster, model railway), where the clean streets also cover the cars on the aerial photo.
+   The streets, pavements, kerbs, markings and zebra crossings are lines at their width in metres (the markings
+   dashed in their real lengths): sharp at any distance, nothing to keep in memory. The surfaces with a grain (setts,
+   slabs, gravel, grass) and the facades are drawn once on canvases here and given to MapLibre as a handful of
+   images (patterns), shared by every street and house; nothing per building. Both looks have their own colours: the
+   game map's (lavender, light), and Miniatur's (warm plaster, model railway), where the clean streets also cover the
+   cars on the aerial photo.
 
    How MapLibre draws patterns sets a few rules (worked out on the map, see the Bogen page):
-   - a line pattern is stretched across the line's width and keeps its proportions along it, so a street's picture
-     is its cross-section (lanes, markings) at its real width in metres;
    - a fill or wall pattern keeps one size in pixels for the whole map at one whole zoom level (the size it has at
      floor(zoom)), on near and far tiles alike. So the facade and ground pictures are drawn again for each whole zoom
      level, at their size in metres there, into the same images (updateImage, no new layout): a storey is always 4 m.
      They always repeat in whole storeys from the ground (the pattern starts at a fixed place on every tile, and
      storeys of a power of two pixels keep it in step across tiles);
+   - every tile keeps its own copy of the patterns it uses: a far set of small pictures to zoom 19, a near one from 20;
    - a wall pattern covers the roof too: the wall ends half a metre under the top and a plain lid closes it (the game
      look here, Miniatur its own key-coloured lid, see miniatur.mjs);
-   - the ground floor is a band of its own (a second extrusion from the ground to 4 m), the upper storeys start there.
-   The power setting "Sparsam" (or data saving) draws the streets at their width in plain colours and no facades. */
+   - the ground floor is a band of its own (a second extrusion from the ground to 4 m), the upper storeys start there;
+   - a line pattern is stretched across the line's width (the pedestrian streets' slabs, the gravel paths).
+   The power setting "Sparsam" (or data saving) keeps the streets and their markings, in plain colours, and no facades. */
 
 // a width in metres as a line width in pixels at every zoom (as app.js's M: 1.2 px a metre at zoom 16)
 const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, typeof m === "number" ? m * 0.6 : ["*", m, 0.6], 24, typeof m === "number" ? m * 307.2 : ["*", m, 307.2]];
@@ -301,15 +304,19 @@ function tirol(S, t) {
 const DRAW = { altbau, gb20, nach, glas, land, tirol };
 const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
 
-/* the facade images, one point a pixel (MapLibre takes no pixel ratio under 1 for patterns): the 4 m styles 128
-   pixels a side, the 8 m styles 256, so at zoom 21 (the driver's view) the image is one cell, a storey of 4 m being
-   4 * 2^(z - 16) points tall (and a bay of 3.18 m as wide). Further out it holds 2^(21 - z) cells a side, and the
-   master cell, drawn once at 256 pixels, is scaled down into them: the far levels get the cell's averaged colours, as
-   a mipmap would, and never a pixel pattern that crawls. (At zoom 22, on very tall screens, a cell is drawn at
-   half its size: the image cannot grow without being laid out again) */
-const TEX = 128, RATIO = 1;
-const sizeOf = (style) => (PERIOD[style] === 8 ? 2 * TEX : TEX);
-function tile(master, n, W = TEX, H = TEX, cw = W / n, ch = H / n) {
+/* the facade images, one point a pixel (MapLibre takes no pixel ratio under 1 for patterns). Two sets, each laid out
+   once: near (zoom 20 and closer, the driver's view) 128 pixels a side for the 4 m styles and 256 for the 8 m ones,
+   so at zoom 21 the image is one cell, a storey of 4 m being 4 * 2^(z - 16) points tall (and a bay of 3.18 m as
+   wide); far (to zoom 19) a quarter of that, one cell at 19. Within a set the image holds 2^(21 - z) (2^(19 - z))
+   cells a side, and the master cell, drawn once at 256 pixels, is scaled down into them: the far levels get the
+   cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls. Every tile keeps its own copy
+   of the patterns it uses, so the far set keeps the overview's memory small. (At zoom 22, on very tall screens, a
+   cell is drawn at half its size: the image cannot grow without being laid out again) */
+const RATIO = 1, NEAR = 20;
+const nearAt = (z) => z >= NEAR;
+const band = (z) => (nearAt(z) ? "" : "-f");
+const sizeOf = (style, z) => (nearAt(z) ? 128 : 32) * (PERIOD[style] === 8 ? 2 : 1);
+function tile(master, n, W, H, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   // (scaled in halves: one big step down skips pixels)
@@ -318,7 +325,7 @@ function tile(master, n, W = TEX, H = TEX, cw = W / n, ch = H / n) {
   for (let x = 0; x < W; x += cw) for (let y = 0; y < H; y += ch) g.drawImage(src, x, y, cw, ch);
   return g.getImageData(0, 0, W, H);
 }
-const cellsAt = (z) => Math.max(1, 2 ** (21 - Math.max(14, Math.min(21, z))));
+const cellsAt = (z) => (nearAt(z) ? Math.max(1, 2 ** (21 - Math.min(21, z))) : 2 ** (19 - Math.max(14, Math.min(19, z))));
 
 // every facade image of a look at whole zoom z: name -> ImageData
 const masters = new Map();
@@ -327,51 +334,20 @@ function facadeImages(look, z) {
   for (const [style, tones] of Object.entries(PAL[look].houses)) tones.forEach((t, i) => {
     const key = `${look}-${style}-${i}`;
     if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
-    out.set(`fas-${style}-${i}`, tile(masters.get(key), cellsAt(z), sizeOf(style), sizeOf(style)));
+    out.set(`fas-${style}-${i}${band(z)}`, tile(masters.get(key), cellsAt(z), sizeOf(style, z), sizeOf(style, z)));
     if (style === "altbau") for (const kind of ["laden", "tor"]) {
       const k2 = `${key}-${kind}`;
       if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, t, kind));
       // (two bays by one storey: twice as wide as tall)
-      const n = cellsAt(z);
-      out.set(`eg-${kind}-${i}`, tile(masters.get(k2), n, TEX * 2, TEX, (TEX * 2) / n, TEX / n));
+      const n = cellsAt(z), S = sizeOf("altbau", z);
+      out.set(`eg-${kind}-${i}${band(z)}`, tile(masters.get(k2), n, S * 2, S, (S * 2) / n, S / n));
     }
   });
   return out;
 }
 
 /* ---------- the ground's pictures ---------- */
-// a street's cross-section: H pixels across its width w (metres), as long as one round of its dashes (period, metres).
-// lines: [position from the left edge, width, dash on, dash off] (metres; no dash: solid)
-function street(P, cls, w, period, lines, seed) {
-  const H = 128, W = Math.max(8, Math.round((H * period) / w)), c = canvas(W, H), g = c.getContext("2d"), s = H / w;
-  g.fillStyle = P.asphalt[cls]; g.fillRect(0, 0, W, H);
-  // a few soft patches of newer and older asphalt, large and faint (nothing fine enough to crawl seen flat), drawn
-  // three times so the picture joins its own ends
-  const rand = rng(seed);
-  for (let k = 0; k < 5; k++) {
-    const x = rand() * W, y = rand() * H, rx = (3 + rand() * 5) * s, ry = (0.4 + rand() * 0.8) * s, light = rand() < 0.5;
-    g.fillStyle = light ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.022)";
-    for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
-  }
-  for (const [pos, lw, on, off] of lines) {
-    g.fillStyle = P.mark;
-    const y = pos * s, h = Math.max(1.2, lw * s);
-    if (!on) g.fillRect(0, y - h / 2, W, h);
-    else g.fillRect(0, y - h / 2, (on / (on + off)) * W, h);
-  }
-  return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
-}
-// the pavement either side, from the street's edge out: w the carriageway, 2.6 m of pavement each side, the granite
-// kerb (22 cm) along the street; along it all the same (4 pixels long)
-const WALK = 2.6;
-function pavement(P, w) {
-  const H = 128, W = 4, c = canvas(W, H), g = c.getContext("2d"), all = w + 2 * WALK, s = H / all;
-  g.fillStyle = P.walk; g.fillRect(0, 0, W, H);
-  g.fillStyle = P.walkEdge; g.fillRect(0, 0, W, 0.25 * s); g.fillRect(0, H - 0.25 * s, W, 0.25 * s);
-  g.fillStyle = P.kerb;
-  g.fillRect(0, (WALK - 0.24) * s, W, 0.24 * s); g.fillRect(0, H - WALK * s, W, 0.24 * s);
-  return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
-}
+const WALK = 2.6;   // the pavement either side, metres
 // gravel (the Viennese parks' sandy paths), across a path's width, a fine but soft grain
 function gravel(P, seed) {
   const N = 64, c = canvas(N, N), g = c.getContext("2d"), rand = rng(seed);
@@ -419,47 +395,16 @@ function grass(P) {
   return c;
 }
 
-/* the streets' cross-sections (Austrian markings: in town a dashed centre line of 3 m strokes and 6 m gaps on the
-   bigger streets and none on the small ones; out in the country 6 m and 12 m, with edge lines; motorways lanes and
-   a hard shoulder). [class, oneway, carriageway width in metres] */
+/* the streets: the carriageway's width in metres per class, two-way and one-way */
 const WIDTH = { motorway: [22, 11], trunk: [14, 8], primary: [10, 7.5], secondary: [8.5, 6.5], tertiary: [7.5, 6], minor: [6.5, 5.5], service: [4, 3.6], busway: [6.5, 6] };
-function streetImages(P) {
-  const out = new Map();
-  const add = (name, cls, w, period, lines, seed) => out.set(name, street(P, cls, w, period, lines, seed));
-  const [mw2, mw1] = WIDTH.motorway, [tr2, tr1] = WIDTH.trunk, [pr2, pr1] = WIDTH.primary, [se2, se1] = WIDTH.secondary, [te2, te1] = WIDTH.tertiary;
-  add("str-motorway-1", "motorway", mw1, 18, [[0.6, 0.25], [4.35, 0.15, 6, 12], [8.1, 0.25]], 1);
-  add("str-motorway-2", "motorway", mw2, 18, [[0.6, 0.25], [4.35, 0.15, 6, 12], [10.85, 0.15], [11.15, 0.15], [17.65, 0.15, 6, 12], [21.4, 0.25]], 2);
-  add("str-trunk-1", "trunk", tr1, 18, [[0.45, 0.2], [tr1 / 2, 0.15, 6, 12], [tr1 - 0.45, 0.2]], 3);
-  add("str-trunk-2", "trunk", tr2, 18, [[0.45, 0.2], [tr2 / 4 + 0.2, 0.15, 6, 12], [tr2 / 2, 0.15], [tr2 * 3 / 4 - 0.2, 0.15, 6, 12], [tr2 - 0.45, 0.2]], 4);
-  // in town
-  add("str-primary-1", "primary", pr1, 9, [[pr1 / 2, 0.12, 3, 6]], 5);
-  add("str-primary-2", "primary", pr2, 9, [[pr2 / 2, 0.12, 3, 6]], 6);
-  add("str-secondary-2", "secondary", se2, 9, [[se2 / 2, 0.12, 3, 6]], 7);
-  add("str-tertiary-2", "tertiary", te2, 9, [[te2 / 2, 0.12, 3, 6]], 8);
-  add("str-secondary-1", "secondary", se1, se1, [], 9);
-  add("str-tertiary-1", "tertiary", te1, te1, [], 10);
-  add("str-minor", "minor", 6, 6, [], 11);
-  add("str-service", "service", 4, 4, [], 12);
-  // out in the country: edge lines and longer dashes
-  add("str-primary-2-land", "primary", pr2, 18, [[0.35, 0.15], [pr2 / 2, 0.15, 6, 12], [pr2 - 0.35, 0.15]], 13);
-  add("str-primary-1-land", "primary", pr1, 18, [[0.35, 0.15], [pr1 / 2, 0.15, 6, 12], [pr1 - 0.35, 0.15]], 14);
-  add("str-secondary-2-land", "secondary", se2, 18, [[0.3, 0.12], [se2 / 2, 0.12, 6, 12], [se2 - 0.3, 0.12]], 15);
-  add("str-tertiary-2-land", "tertiary", te2, 18, [[0.3, 0.12], [te2 / 2, 0.12, 6, 12], [te2 - 0.3, 0.12]], 16);
-  for (const cls of ["trunk", "primary", "secondary", "tertiary", "minor"]) for (const dir of [1, 2]) {
-    const w = WIDTH[cls][dir === 2 ? 0 : 1];
-    out.set(`geh-${cls}-${dir}`, pavement(P, w));
-  }
-  out.set("weg-kies", gravel(P, 3));
-  return out;
-}
 // the pictures of the ground that keep a size in metres (setts, grass): drawn again for each whole zoom level, as the
-// facades; 3.18 m a cell at zoom 21, so the cells are a power of two pixels and tiles join
+// facades, in the same two sets; 3.18 m a cell at zoom 21 (19), so the cells are a power of two pixels and tiles join
 function groundFills(look, z) {
-  const out = new Map(), P = PAL[look], n = cellsAt(z);
+  const out = new Map(), P = PAL[look], n = cellsAt(z), S = sizeOf("altbau", z);
   if (!masters.has(look + "-setts")) masters.set(look + "-setts", setts(P));
   if (!masters.has(look + "-grass")) masters.set(look + "-grass", grass(P));
-  out.set("flaeche-pflaster", tile(masters.get(look + "-setts"), n));
-  out.set("flaeche-gras", tile(masters.get(look + "-grass"), n));
+  out.set("flaeche-pflaster" + band(z), tile(masters.get(look + "-setts"), n, S, S));
+  out.set("flaeche-gras" + band(z), tile(masters.get(look + "-grass"), n, S, S));
   return out;
 }
 
@@ -474,17 +419,12 @@ const rampFilter = ["all", ["match", ["get", "class"], ROAD_CLASSES, true, false
 const walkFilter = ["all", ["match", ["get", "class"], ["trunk", "primary", "secondary", "tertiary", "minor"], true, false], notTunnel, ["!=", ["get", "brunnel"], "bridge"], inTown];
 const RANKS = ["service", "minor", "busway", "tertiary", "secondary", "primary", "trunk", "motorway"];
 const sortKey = ["match", ["get", "class"], ...RANKS.flatMap((c, i) => [c, i]), 0];
-function roadPattern(zone) {
-  const dir = ["case", oneway, "1", "2"], town = townZone(zone);
-  return ["match", ["get", "class"],
-    "motorway", ["concat", "str-motorway-", dir],
-    "trunk", ["concat", "str-trunk-", dir],
-    "primary", ["case", town, ["concat", "str-primary-", dir], ["concat", "str-primary-", dir, "-land"]],
-    "secondary", ["case", oneway, "str-secondary-1", town, "str-secondary-2", "str-secondary-2-land"],
-    "tertiary", ["case", oneway, "str-tertiary-1", town, "str-tertiary-2", "str-tertiary-2-land"],
-    "service", "str-service",
-    "str-minor"];
-}
+// the markings: Austrian, white. In town a dashed centre line of 3 m strokes and 6 m gaps on the bigger streets
+// (none on the small ones, none on a one-way street but the big ones' lane line); out in the country 6 m and 12 m
+// with edge lines. Drawn as lines (dashes in units of the line's width), not as pictures: sharp at any distance and
+// nothing for the tiles to keep
+const centred = ["any", ["match", ["get", "class"], ["primary", "trunk", "motorway"], true, false], ["all", ["match", ["get", "class"], ["secondary", "tertiary"], true, false], ["!", oneway]]];
+const marked = ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary"], true, false];
 const fade = (z) => ["interpolate", ["linear"], ["zoom"], z, 0, z + 0.6, 1];
 
 export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}) {
@@ -498,17 +438,20 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     const data = img.data || img, pr = img.pixelRatio || RATIO;
     if (map.hasImage(name)) map.updateImage(name, data); else map.addImage(name, data, { pixelRatio: pr });
   }
-  function images() {
-    const P = PAL[curLook];
-    for (const [n, img] of streetImages(P)) setImage(n, img);
-  }
-  // the pictures that hold metres at a whole zoom level, drawn again when it changes
+  // the pictures that hold metres at a whole zoom level, drawn again when it changes; between the far and the near
+  // set the layers take the other set's names (laid out again, once, at zoom 20)
   function zoomImages(force) {
     const z = Math.floor(map.getZoom());
     if (!force && z === z0) return;
+    const swap = z0 >= 0 && band(z) !== band(z0);
     z0 = z;
     for (const [n, d] of groundFills(curLook, z)) setImage(n, { data: d, pixelRatio: RATIO });
     if (facadesOn) for (const [n, d] of facadeImages(curLook, z)) setImage(n, { data: d, pixelRatio: RATIO });
+    if (swap && !force) {
+      for (const id of ["boden-gras", "boden-wiese"]) if (map.getLayer(id)) map.setPaintProperty(id, "fill-pattern", "flaeche-gras" + band(z0));
+      if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty("boden-platz", "fill-pattern", "flaeche-pflaster" + band(z0));
+      if (facadesOn) facades(true);
+    }
   }
 
   const put = (layer, before) => { if (!map.getLayer(layer.id)) { map.addLayer(layer, before); added.add(layer.id); } };
@@ -519,13 +462,13 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     const L = [];
     // grass with a grain (the game look; Miniatur has the photo's own)
     if (!mini && !eco) {
-      L.push({ id: "boden-gras", type: "fill", source: "omt", "source-layer": "park", minzoom: GROUND_FROM, paint: { "fill-pattern": "flaeche-gras", "fill-opacity": fade(GROUND_FROM) } });
-      L.push({ id: "boden-wiese", type: "fill", source: "omt", "source-layer": "landcover", minzoom: GROUND_FROM, filter: ["==", ["get", "class"], "grass"], paint: { "fill-pattern": "flaeche-gras", "fill-opacity": fade(GROUND_FROM) } });
+      L.push({ id: "boden-gras", type: "fill", source: "omt", "source-layer": "park", minzoom: GROUND_FROM, paint: { "fill-pattern": "flaeche-gras" + band(z0), "fill-opacity": fade(GROUND_FROM) } });
+      L.push({ id: "boden-wiese", type: "fill", source: "omt", "source-layer": "landcover", minzoom: GROUND_FROM, filter: ["==", ["get", "class"], "grass"], paint: { "fill-pattern": "flaeche-gras" + band(z0), "fill-opacity": fade(GROUND_FROM) } });
     }
     // squares and pedestrian areas: granite setts; platforms concrete
     L.push({ id: "boden-platz", type: "fill", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM,
       filter: ["all", ["==", ["geometry-type"], "Polygon"], ["match", ["get", "subclass"], ["pedestrian", "platform"], true, false], notTunnel, ["!=", ["get", "indoor"], 1]],
-      paint: { ...(eco ? { "fill-color": ["match", ["get", "subclass"], "platform", P.platform, P.cobble] } : { "fill-pattern": "flaeche-pflaster" }),
+      paint: { ...(eco ? { "fill-color": ["match", ["get", "subclass"], "platform", P.platform, P.cobble] } : { "fill-pattern": "flaeche-pflaster" + band(z0) }),
                "fill-opacity": fade(GROUND_FROM) } });
     // paths: paved ones as the pavement, gravel in the parks and on tracks, cycle paths red; pedestrian streets setts
     const pathW = ["match", ["get", "subclass"], "pedestrian", 9, "cycleway", 2, "steps", 2, "platform", 3, 2.2];
@@ -537,20 +480,28 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
         ...(eco ? { "line-color": ["case", ["==", ["get", "surface"], "unpaved"], P.gravel, ["==", ["get", "class"], "track"], P.gravel, ["==", ["get", "subclass"], "cycleway"], P.bike, P.walk] }
           : { "line-pattern": ["case", ["==", ["get", "subclass"], "pedestrian"], "str-pflaster", ["==", ["get", "surface"], "unpaved"], "weg-kies", ["==", ["get", "class"], "track"], "weg-kies",
                 ["==", ["get", "subclass"], "cycleway"], "weg-rad", "weg-geh"] }) } });
-    // the pavements (in towns), the kerb at the street's edge
+    // the pavements (in towns), and the granite kerb along the street's edge (a line either side of a gap as wide as
+    // the street)
     L.push({ id: "boden-gehsteig", type: "line", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM, filter: walkFilter,
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-width": M(["+", carriageway, 2 * WALK]), "line-opacity": fade(GROUND_FROM),
-        ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 1, 20, 6] } : {}),
-        ...(eco ? { "line-color": P.walk } : { "line-pattern": ["concat", "geh-", ["get", "class"], "-", ["case", oneway, "1", "2"]] }) } });
+      paint: { "line-color": P.walk, "line-width": M(["+", carriageway, 2 * WALK]), "line-opacity": fade(GROUND_FROM),
+        ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 1, 20, 6] } : {}) } });
+    L.push({ id: "boden-randstein", type: "line", source: "omt", "source-layer": "transportation", minzoom: 16.5, filter: walkFilter,
+      layout: { "line-join": "round" },
+      paint: { "line-color": P.kerb, "line-width": M(0.24), "line-gap-width": M(carriageway), "line-opacity": fade(16.5) } });
     // the streets (bigger classes over smaller ones where they meet), ramps first
     for (const [id, filter] of [["boden-rampe", rampFilter], ["boden-strasse", roadFilter]]) {
       L.push({ id, type: "line", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM, filter,
         layout: { "line-cap": "round", "line-join": "round", "line-sort-key": sortKey },
-        paint: { "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
-          ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}),
-          ...(eco ? { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor] } : { "line-pattern": roadPattern(zone) }) } });
+        paint: { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor], "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
+          ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}) } });
     }
+    // the markings: in town the centre line in 3 m strokes; out in the country 6 m strokes and the edge lines
+    const mark = (id, filter, paint) => L.push({ id, type: "line", source: "omt", "source-layer": "transportation", minzoom: 16.5,
+      filter: ["all", roadFilter, filter], layout: { "line-join": "round" }, paint: { "line-color": P.mark, "line-opacity": fade(16.5), ...paint } });
+    mark("boden-mitte", ["all", centred, inTown], { "line-width": M(0.12), "line-dasharray": [25, 50] });
+    mark("boden-mitte-land", ["all", centred, ["!", inTown]], { "line-width": M(0.15), "line-dasharray": [40, 80] });
+    mark("boden-randlinie", ["all", marked, ["!", inTown]], { "line-width": M(0.15), "line-gap-width": M(["-", carriageway, 0.7]) });
     // zebra crossings (see crossings below): white bars of 50 cm with gaps of 50 cm, 4 m wide
     if (!map.getSource("boden-zebra")) map.addSource("boden-zebra", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     L.push({ id: "boden-zebra", type: "line", source: "boden-zebra", minzoom: 16.5, layout: { "line-cap": "butt" },
@@ -568,7 +519,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
   }
   function groundImages() {
     const P = PAL[curLook];
-    images();
+    setImage("weg-kies", gravel(P, 3));
     // the plain paths: the pavement's colour, the cycle path's red
     const plain = (col) => { const c = canvas(4, 16), g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 4, 16); g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, 4, 1); g.fillRect(0, 15, 4, 1); return { data: g.getImageData(0, 0, 4, 16), pixelRatio: 1 }; };
     setImage("weg-geh", plain(P.walk));
@@ -623,12 +574,13 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       }
       const { style, tone, d10 } = styleOf(x.h, curLook, zone);
       const top = lidBase(x);
-      map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
+      map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone], band(z0)]);
       map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], top]);
       if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", top);
       // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
-      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden-", "eg-tor-"], ["to-string", tone]],
-        ["concat", "fas-", style, "-", ["to-string", tone]]];
+      const b = band(z0);
+      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden-", "eg-tor-"], ["to-string", tone], b],
+        ["concat", "fas-", style, "-", ["to-string", tone], b]];
       const order = map.getLayersOrder();
       if (!map.getLayer(eg)) {
         const L = map.getLayer(x.id);
@@ -751,7 +703,6 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     const zn = here();
     if (zn !== zone) {
       zone = zn;
-      if (!lowPower()) for (const id of ["boden-rampe", "boden-strasse"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-pattern", roadPattern(zone));
       if (facadesOn) facades(true);
     }
     updateFacades(); crossings();
@@ -795,7 +746,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
 // for the Bogen page and the tests: the pictures as canvases (the street sections, the facade cells, the fills)
 export function swatches(look) {
   const P = PAL[look], out = {};
-  for (const [n, img] of streetImages(P)) { const c = canvas(img.data.width, img.data.height); c.getContext("2d").putImageData(img.data, 0, 0); out[n] = c; }
+  for (const [n, img] of [["weg-kies", gravel(P, 3)], ["str-pflaster", slabs(P)]]) { const c = canvas(img.data.width, img.data.height); c.getContext("2d").putImageData(img.data, 0, 0); out[n] = c; }
   for (const [style, tones] of Object.entries(P.houses)) tones.forEach((t, i) => {
     out[`fas-${style}-${i}`] = DRAW[style](256, t);
     if (style === "altbau") for (const kind of ["laden", "tor"]) out[`eg-${kind}-${i}`] = altbauEG(512, 256, t, kind);
