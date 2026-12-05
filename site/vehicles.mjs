@@ -578,7 +578,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
       const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
@@ -603,6 +603,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!b.st && a.st && d < need) { b.floor = Math.max(b.floor, b.ref + need - d + a.stack); a.stack += b.L + b.gap; }
       return true;
     };
+    const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2);
+    // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
+    // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
+    // one behind braked and sped up by turns
+    const byKey = new Map();
+    for (const a of info) byKey.set(a.q.key, a);
+    for (const a of info) {
+      const b = a.st?.lead != null && a.st.term < 0 ? byKey.get(a.st.lead) : null;
+      if (!b || !level(a, b)) continue;
+      let d = b.ref - a.ref;
+      if (a.p !== b.p) { const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250); if (!pr || pr.lat > 6) continue; d = pr.s - a.ref; }
+      if (d > 0 && d < (a.L + b.L) / 2 + Math.max(a.gap, b.gap) + 200) ahead(a, b, d);
+    }
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
     // U6's viaduct is not in its way)
     for (let i = 0; i < n; i++) {
@@ -610,7 +623,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (let ox = -2; ox <= 2; ox++) for (let oy = -2; oy <= 2; oy++) for (const j of grid.get((a.gx + ox) * 1e6 + a.gy + oy) || []) {
         if (j <= i) continue;
         const b = info[j];
-        if (a.q.under !== b.q.under || Math.abs(a.lift - b.lift) > 2) continue;
+        if (!level(a, b)) continue;
         if (terminus(a, b) | terminus(b, a)) continue;
         // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
         // course that parts from this one), going the same way there (in a curve the two may point apart where
@@ -697,7 +710,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (!want && !side) pass = null;
       } else side = 0;
       a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
-      a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null,
+      a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
                   side, pass, passAt, passNeed, passT, dbg: TEST ? [a.ld, a.term, a.floor, cap] : null };
       a.mark = 2;
     };
