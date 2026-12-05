@@ -52,7 +52,7 @@ async function open(ctx, init = () => {}) {
   await page.waitForFunction(() => window.__tv?.map, null, { timeout: 60000 });
   await page.evaluate((c) => window.__tv.map.jumpTo({ center: c, zoom: 16, pitch: 0, bearing: 0 }), RING);
   await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 });
-  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; window.__vehFreezeAt = performance.now() + 1000; });
+  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; });
   return page;
 }
 // a frame drawn with the clock still (the models, the badges and the matrix a click goes by)

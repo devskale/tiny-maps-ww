@@ -45,8 +45,9 @@ for (const [name, path, centre] of places) {
   }
   await page.evaluate(([c]) => window.__tv.map.jumpTo({ center: c, zoom: 16, pitch: 0, bearing: 0 }), [centre]);
   await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 });
-  // (Monday 7:30, the morning's dense service)
-  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 }; window.__vehFreezeAt = performance.now() + 1000; });
+  // (Monday 7:30, the morning's dense service; the drawing clock on whole milliseconds, so every step of 250 ms is a
+  // round: on fractions a step came out a hair short now and then, and a round was skipped)
+  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; });
   const t0 = Date.now();
   const r = { name };
   r.main = await run(page, { seconds: minutes * 60, step, warm: 20 });

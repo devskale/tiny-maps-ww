@@ -696,7 +696,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const st = a.st, prev = st ? st.sol : Math.max(a.floor, Math.min(a.raw, cap)), dt = a.dt;
       // a bus passes one that stands: pulled out first (a second and a half), then on past it, then back in
       let pass = st?.pass ?? null, passAt = st?.passAt ?? 0, passNeed = st?.passNeed ?? 0, passT = st?.passT ?? 0, side = st?.side || 0;
-      if (b && a.p.kind === "bus" && a.term < 0 && (pass === b.q.key || (b.st && sec - b.st.moved > 20 && a.raw - at > 40))) {
+      // (only with room past it: not into a queue, where it would wait pulled out beside the one it passes)
+      if (b && a.p.kind === "bus" && a.term < 0 && (pass === b.q.key || (b.st && sec - b.st.moved > 20 && a.raw - at > 40 && !(b.lead && b.ld < 2 * need + 15)))) {
         if (pass !== b.q.key) { pass = b.q.key; passT = sec; }
         passAt = at; passNeed = need;
         if (Math.abs(side) >= 2.9) cap = Infinity;
