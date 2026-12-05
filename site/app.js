@@ -1714,7 +1714,8 @@ function openShare(s, btn) {
   setCopied(false);
   $("shareMore").hidden = !navigator.share;
   // the QR code only on a computer: from the desk to the phone (drawn here, see qr.mjs)
-  const code = !coarsePointer.matches && innerWidth > 640;
+  // (not for the favourites' link: their sheet has a code made for a long list, see renderFavTakeQr)
+  const code = !s.noQr && !coarsePointer.matches && innerWidth > 640;
   $("shareQr").hidden = true;
   if (code) import(`./qr.mjs?v=${V}`).then(({ qr, qrArt }) => {
     if (shareFor?.url !== s.url) return;
@@ -2059,7 +2060,7 @@ async function openCard(f) {
   }
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
-  if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText).join(", "); }
+  if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
   if (lines) {
@@ -4066,11 +4067,11 @@ map.on("moveend", () => { if (favListOpen) renderFavList(); });
    list is packed on this device (favpack.mjs) and goes nowhere unless the person sends it: a QR code or a link carries
    it in the part after #, which a browser keeps to itself. Home and work go along only when the switch says so (off
    each time the sheet opens); to this person's own other address they always do ---------- */
-// The largest QR code a phone reads reliably off another screen: version 22 (105 modules). Measured by drawing the
+// The largest QR code a phone reads reliably off another screen: version 21 (101 modules). Measured by drawing the
 // code as this sheet does (342 px wide on a phone), then as a camera sees it (turned 2 to 7 degrees, 340 to 520 px
-// across, blurred, with noise, as a JPEG) and reading it back with zbar: version 22 read every time, 23 and up began
-// to fail. That is about 50 favourites with names of Vienna's length
-const QR_MAX = 22;
+// across, blurred, with noise, as a JPEG; five tries each) and reading it back with zbar: up to version 21 every try
+// was read, from 22 on the smallest view began to fail. That is 44 to 48 favourites with names of usual length
+const QR_MAX = 21;
 const favMods = () => Promise.all([import(`./favpack.mjs?v=${V}`), import(`./qr.mjs?v=${V}`)]).then(([p, q]) => ({ ...p, ...q }));
 const ftk = { mods: null, roles: false, view: "main", btn: null, link: null, gen: 0 };
 const takeList = () => savedList().filter((x) => ftk.roles || x.kind === "star");
@@ -4150,6 +4151,7 @@ function renderFavTake() {
   if (s.hidden) return;
   const gen = ++ftk.gen, all = savedList(), l = takeList(), empty = !l.length;
   ftk.link = null;
+  s.classList.toggle("is-qr", ftk.view === "qr" && !empty);
   if (ftk.view === "qr" && !empty) { renderFavTakeQr(gen, l); return; }
   const lead = el("p", "take-lead", all.length ? tr("Favoriten: {n}. Sie sind nur auf diesem Gerät gespeichert. So kommen sie auf ein anderes Handy oder in eine Datei.", { n: fmt(all.length) })
     : tr("Noch keine Favoriten auf diesem Gerät. Eine gesicherte Liste kannst du hier laden."));
@@ -4217,10 +4219,10 @@ async function renderFavTakeQr(gen, l) {
 // the link: the system's share sheet on a phone, else the share menu (with its QR code on a computer)
 function shareFavs() {
   if (!ftk.link) return;
-  const s = { url: ftk.link.url, title: tr("Meine Favoriten"), text: tr("Favoriten zum Übernehmen: {n}", { n: fmt(ftk.link.n) }) }, btn = ftk.btn;
+  const s = { url: ftk.link.url, title: tr("Meine Favoriten"), text: tr("Favoriten zum Übernehmen: {n}", { n: fmt(ftk.link.n) }), noQr: true }, btn = ftk.btn;
   closeFavTake();
   if (navigator.share && coarsePointer.matches) {
-    navigator.share(s).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
+    navigator.share({ url: s.url, title: s.title, text: s.text }).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
     return;
   }
   openShare(s, btn);
