@@ -147,7 +147,7 @@ function simulate(secs) {
       now.add(v.key);
       const pr = S.prev.get(v.key);
       // (held back behind another: its round's place short of its own, and the one in front the reason)
-      const held = v.capped ?? (v.raw != null && (v.to ?? v.along) < v.raw - 0.5);
+      const held = v.capped ?? (v.raw != null && (v.glideTo ?? v.along) < v.raw - 0.5);
       if (pr && pr.pi === v.pi && pr.n === S.n - 1) {
         const d = v.along - pr.along, sp = d / dt;
         if (d < -0.01) { R.back++; R.backMax = Math.max(R.backMax, -d); }
@@ -155,12 +155,12 @@ function simulate(secs) {
         else {
           const { v: lim, k } = pace(v.pi, v.along, v.kind), over = sp - (1.5 * lim + 2);
           if (over > 0.5) { R.fast++; R.fastMax = Math.max(R.fastMax, +over.toFixed(2)); }
-          const vt = v.to != null && pr.to != null ? (v.to - pr.to) / dt : sp;
-          if (pr.held && pr.vt != null) { const a = (pr.vt - vt) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.vt.toFixed(2), +vt.toFixed(2)]); R.decelEx.sort((x, y) => (y[6] - y[7]) - (x[6] - x[7])); R.decelEx.length = Math.min(R.decelEx.length, 6); } }
+          const vt = v.glideTo != null && pr.to != null ? (v.glideTo - pr.to) / dt : sp;
+          if (pr.held && pr.vt != null) { const a = (pr.vt - vt) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.glideTo ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.vt.toFixed(2), +vt.toFixed(2)]); R.decelEx.sort((x, y) => (y[6] - y[7]) - (x[6] - x[7])); R.decelEx.length = Math.min(R.decelEx.length, 6); } }
           if (o.jitter && !held && !pr.held && pr.sp != null && sp > 0.5 && pr.sp > 0.5 && pr.k === k) { R.jitterN++; if (Math.abs(sp - pr.sp) > 1) R.jitter++; }
-          S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k, to: v.to, vt });
+          S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k, to: v.glideTo, vt });
         }
-        if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.to });
+        if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.glideTo });
       } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.to });
       // (waiting at its terminus or in the queue before it, its own place within 200 m of the end of its course: apart)
       if (held) {
