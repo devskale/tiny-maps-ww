@@ -28,7 +28,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 const PAINT = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount;
+uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
@@ -54,8 +54,8 @@ void main() {
   float sat = dd / (mx + 1e-5), v = mx;
   // which pot: greens (but a dark shadow with a green tinge stays a shadow), red and brown roofs, copper patina, the rest by brightness
   float patina = band(hue, 160.0, 200.0) * smoothstep(0.15, 0.3, sat) * smoothstep(0.28, 0.45, v);
-  float green = band(hue, 60.0, 165.0) * smoothstep(0.10, 0.22, sat - 0.6 * clamp(0.3 - v, 0.0, 1.0)) * (1.0 - patina);
-  float roof = (hue < 38.0 || hue > 345.0 ? 1.0 : 0.0) * smoothstep(0.14, 0.30, sat);
+  float green = band(hue, 60.0, 165.0) * smoothstep(0.10, 0.22, sat - 0.9 * clamp(0.34 - v, 0.0, 1.0)) * (1.0 - patina);
+  float roof = (hue < 38.0 || hue > 345.0 ? 1.0 : 0.0) * smoothstep(0.14, 0.30, sat) * city;
   float neutral = clamp(1.0 - green - roof - patina, 0.0, 1.0);
   float vv = clamp(v * 1.1 + 0.1, 0.0, 1.0);
   vec3 tGreen = mix(${vec3(PAL.tanne)}, ${vec3(PAL.rasen)}, smoothstep(0.22, 0.55, vv)) * (0.8 + 0.4 * smoothstep(0.5, 0.8, vv));
@@ -64,7 +64,7 @@ void main() {
   vec3 tNeu = vv < 0.45 ? mix(${vec3(PAL.schatten)} * 1.45, mid, smoothstep(0.1, 0.42, vv))
                         : mix(mid, mix(${vec3(PAL.sand)}, ${vec3(PAL.licht)}, smoothstep(0.8, 0.95, vv)), smoothstep(0.45, 0.78, vv));
   vec3 target = (green * tGreen + roof * tRoof + patina * ${vec3(PAL.patina)} + neutral * tNeu) / (green + roof + patina + neutral + 1e-5);
-  vec3 col = target * pow(detail, 0.9);
+  vec3 col = target * pow(detail, 0.9 * dk);
   col = mix(col, s * 1.15, 0.17);
   col = mix(col, ${vec3(PAL.schatten)} * 0.6, smoothstep(0.10, 0.32, edge) * 0.4);
   o = vec4(mix(c, clamp(col, 0.0, 1.0), amount), 1.0);
@@ -135,7 +135,7 @@ function program(gl, fs) {
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -238,14 +238,19 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
   const paintLayer = { id: "mini-paint", type: "custom", renderingMode: "2d",
     onAdd(_, gl) { paint = program(gl, PAINT); },
     render(gl) {
+      if (map.getZoom() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
       const [w, h] = grab(gl, st1, false);
       if (sample.want) { sample.want = false; readBack(gl, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, st1.tex); }
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
-      // the brush grows with the screen's density, so the picture looks the same on a phone
-      gl.uniform1f(paint.u.r, 1.5 * Math.min(2, pixelRatio()));
+      const z = map.getZoom(), pr = Math.min(2, pixelRatio());
+      // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks stay unseen
+      gl.uniform1f(paint.u.r, 1.5 * pr * Math.max(1, 2 ** (z - 18)));
+      gl.uniform1f(paint.u.dk, 1 - 0.5 * Math.min(1, Math.max(0, (z - 17.5) / 1.5)));
+      // far out (all Austria) the photo is a patchwork of flights: there the map keeps its own picture; red rock is no roof
+      gl.uniform1f(paint.u.city, Math.min(1, Math.max(0, (z - 11.5) / 2)));
       gl.uniform1f(paint.u.cheap, low() ? 1 : 0);
-      gl.uniform1f(paint.u.amount, 1);
+      gl.uniform1f(paint.u.amount, Math.min(1, Math.max(0, (z - 8) / 1.5)));
       done(gl);
       // the painted ground, for the roofs to take theirs from
       if (roofsOn()) { grab(gl, st3, false); gl.bindTexture(gl.TEXTURE_2D, null); }
@@ -382,7 +387,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
       map.addSource("ortho-wien", { type: "raster", tiles: [WIEN], tileSize: 256, minzoom: 15, maxzoom: 21, bounds: WB, attribution: "" });
     }
     const before = map.getLayer("block") ? "block" : undefined;
-    map.addLayer({ id: "ortho", type: "raster", source: "ortho", paint: { "raster-fade-duration": 150, "raster-resampling": "linear" } }, before);
+    map.addLayer({ id: "ortho", type: "raster", source: "ortho", minzoom: 7.9, paint: { "raster-fade-duration": 150, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
     map.addLayer({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 150 } }, before);
     map.addLayer(paintLayer, before);
     const top = map.getLayer("route-casing") ? "route-casing" : undefined;
