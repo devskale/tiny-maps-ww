@@ -4144,11 +4144,11 @@ map.on("moveend", () => { if (favListOpen) renderFavList(); });
    list is packed on this device (favpack.mjs) and goes nowhere unless the person sends it: a QR code or a link carries
    it in the part after #, which a browser keeps to itself. Home and work go along only when the switch says so (off
    each time the sheet opens); to this person's own other address they always do ---------- */
-// The largest QR code a phone reads reliably off another screen: version 21 (101 modules). Measured by drawing the
-// code as this sheet does (342 px wide on a phone), then as a camera sees it (turned 2 to 7 degrees, 340 to 520 px
-// across, blurred, with noise, as a JPEG; five tries each) and reading it back with zbar: up to version 21 every try
-// was read, from 22 on the smallest view began to fail. That is 44 to 48 favourites with names of usual length
-const QR_MAX = 21;
+// The largest QR code a phone reads reliably off another screen: version 20 (97 modules). Measured on screenshots of
+// this sheet (phone and computer), then as a camera sees them (turned 2 to 7 degrees, 340 to 520 px across, blurred,
+// with noise, as a JPEG; ten tries each) and read back with zbar: version 20 was read in 58 of 60 tries, 21 in 53,
+// with the misses in the far view. That is about 40 to 45 favourites with names of usual length
+const QR_MAX = 20;
 const favMods = () => Promise.all([import(`./favpack.mjs?v=${V}`), import(`./qr.mjs?v=${V}`)]).then(([p, q]) => ({ ...p, ...q }));
 const ftk = { mods: null, roles: false, view: "main", btn: null, link: null, gen: 0 };
 const takeList = () => savedList().filter((x) => ftk.roles || x.kind === "star");
