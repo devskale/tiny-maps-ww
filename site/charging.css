@@ -27,8 +27,8 @@
 .charge-meta { margin: 8px 0 0; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }
 
 /* the list: a sheet of its own, above the planner and above the navigation's bottom bar */
-/* (on a computer at the right, beside the planner and the card, so the route stays in view) */
-.charge-sheet { position: absolute; right: calc(var(--edge-r) + 52px); top: var(--top); z-index: 9; width: min(400px, calc(100% - 24px)); max-height: calc(100% - var(--top) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: rgb(9 15 26); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); font-family: var(--font-ui); }
+/* (on a computer in the planner's own place and size: it stands in for the planner until closed, the route stays in view) */
+.charge-sheet { position: absolute; left: 50%; transform: translateX(-50%); top: var(--top); z-index: 9; width: min(480px, calc(100% - 140px)); max-height: calc(100% - var(--top) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: rgb(9 15 26); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); font-family: var(--font-ui); }
 .charge-sheet[hidden], .charge-warn[hidden] { display: none; }
 .navigating .charge-sheet { top: calc(var(--top) + 120px); max-height: calc(100% - var(--top) - 260px); }
 .charge-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

@@ -1252,6 +1252,9 @@ function clearWaypoint() {
   syncRadar();
 }
 async function setWaypoint(pos, name) {
+  // (another goal than the link's: a destination kept behind a charger stop no longer applies)
+  const was = lonLat(hashParams().get("ziel"));
+  if (!was || dist(was[0], was[1], pos[0], pos[1]) > 30) { linkParam("weiter"); linkParam("wn"); }
   waypoint = { pos, name };
   $("tripShare").hidden = false;
   linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
@@ -2163,14 +2166,24 @@ function charging() {
 }
 // a destination kept behind a charger stop, from the link (a reload on the way to the charger)
 const afterFromLink = () => { const h = hashParams(), p = lonLat(h.get("weiter")); return p ? { pos: p, name: h.get("wn") || "" } : null; };
-// navigating: another destination (a charger), the route planned again from here without a word
-function navNewGoal(pos, name) {
+// navigating: another destination (a charger). The goal changes only once there is a route to it: without one (no
+// connection, the day's limit) the drive goes on to the old goal and says so. Resolves true when it changed
+async function navNewGoal(pos, name) {
+  const old = waypoint, use = () => {
+    wpEl.querySelector(".wp-name").textContent = name || "";
+    wpMarker.setLngLat(pos);
+    $("goalInput").value = name || "";
+    navSave();
+  };
   waypoint = { pos, name };
-  wpEl.querySelector(".wp-name").textContent = name || "";
-  wpMarker.setLngLat(pos);
-  $("goalInput").value = name || "";
-  navSave();
-  if (player.pos && nav.reroute !== "busy") reroute(true);
+  if (!player.pos) { use(); return true; }   // (no position yet: the route is planned to it once there is one)
+  nav.reroute = "busy"; nav.lastReroute = Date.now();
+  const ok = await navRoute();
+  if (!nav.on) return false;
+  nav.reroute = null;
+  if (!ok) { waypoint = old; flash(tr("keine Route gefunden")); navUpdate(); return false; }
+  use(); voice.said.clear(); navUpdate();
+  return true;
 }
 function chargeBlips() {
   if (!chargeBase() || WORLD) return;

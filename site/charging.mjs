@@ -312,13 +312,14 @@ function renderSheet(got, loading) {
   let shown = pick.list;
   if (got) {
     const free = pick.list.filter((c) => freeCount(c.s) > 0);
-    shown = free.length ? free : pick.list.slice(0, 3);
+    shown = free.length ? free : pick.list.some((c) => fresh(c.s)) ? pick.list.slice(0, 3) : pick.list;
   }
   shown = shown.slice(0, 8);
   list.replaceChildren(...(shown.length ? shown.map((c, i) => listRow(c, i)) : [el("li", "charge-empty", C.tr("Keine Ladestation gefunden. Andere Filter?"))]));
   note.textContent = !C.live ? ["Ob sie gerade frei sind, ist unbekannt.", "Live-Daten der Betreiber gibt es hier noch nicht.", "Nach Entfernung sortiert."].map((x) => C.tr(x)).join(" ")
     : loading ? C.tr("Stand wird geladen")
     : !got ? C.tr("Die Live-Daten sind gerade nicht erreichbar.") + " " + C.tr("Nach Entfernung sortiert.")
+    : !pick.list.some((c) => fresh(c.s)) ? C.tr("Ob sie gerade frei sind, ist unbekannt.") + " " + C.tr("Nach Entfernung sortiert.")
     : pick.list.some((c) => freeCount(c.s) > 0) ? C.tr("Nur Stationen mit einem freien Punkt jetzt. Stand {t}.", { t: timeText(Math.min(...pick.list.filter((c) => c.s).map((c) => c.s.at))) }) + " Datenquelle: E-Control"
     : C.tr("Gerade ist hier keine Station als frei gemeldet. Die nächsten:");
 }
@@ -357,13 +358,15 @@ function listRow(c, i) {
 }
 // to this charger: in the planner as the destination; navigating, as a stop (the destination is kept and comes next)
 // or as the new destination
-function go(c, how) {
+async function go(c, how) {
   closeList();
   const st = c.st, keep = how === "stop" ? (watch.after || C.goal()) : null;
   if (!C.navOn()) { stopWatch(); C.setGoal(st.pos, title(st)); return; }
-  watch.after = keep ? { pos: keep.pos.slice(), name: keep.name } : null;
-  C.linkAfter(watch.after);
-  C.navGoal(st.pos, title(st));
+  const after = keep ? { pos: keep.pos.slice(), name: keep.name } : null;
+  // (only once the route to it is there: else the drive goes on as before, kept stop and all)
+  if (!(await C.navGoal(st.pos, title(st)))) return;
+  watch.after = after;
+  C.linkAfter(after);
   startWatch(st, c.s);
 }
 
@@ -381,7 +384,9 @@ export async function navStarted(goal, after) {
   if (after) watch.after = after;
   if (watch.st && d2(watch.st.pos, goal.pos) < 30) return;
   const st = (await stations()).find((x) => d2(x.pos, goal.pos) < 30);
-  if (st) startWatch(st, null); else stopWatch();
+  if (st) startWatch(st, null);
+  // (not to a charger: a destination kept from an earlier stop does not belong to this drive)
+  else { stopWatch(); if (watch.after) { watch.after = null; C.linkAfter(null); } }
 }
 // (ended by hand: a stop kept behind a charger goes too, from the link as well)
 export function navStopped() { stopWatch(); closeList(); if (watch.after) { watch.after = null; C.linkAfter(null); } }
@@ -422,7 +427,7 @@ function showWarn(st, s, next) {
   const acts = el("div", "charge-acts");
   if (next) {
     const to = el("button", "charge-stop", C.tr("Dorthin")); to.type = "button";
-    to.addEventListener("click", () => { hideWarn(); C.navGoal(next.st.pos, title(next.st)); startWatch(next.st, next.s); });
+    to.addEventListener("click", async () => { hideWarn(); if (await C.navGoal(next.st.pos, title(next.st))) startWatch(next.st, next.s); });
     acts.append(to);
   }
   const keep = el("button", "charge-goal", C.tr("Weiterfahren")); keep.type = "button";
