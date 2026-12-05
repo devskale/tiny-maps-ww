@@ -653,7 +653,7 @@ noscript .notice { z-index: 9; }
 .set-row select option { color: #0A121E; }
 .set-note { margin: -4px 0 6px; font: 500 13px/1.4 var(--font-ui); letter-spacing: .01em; color: var(--fg-dim, rgb(255 255 255 / .7)); }
 /* the map's look: two pictures to pick from, the chosen one framed in the route's pink */
-.set-look { margin: 0; padding: 10px 0 8px; border: 0; border-top: 1px solid var(--hud-line); min-width: 0; }
+.set-look { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--hud-line); min-width: 0; }
 .set-look[hidden] { display: none; }
 .set-look legend { float: left; width: 100%; padding: 0 0 10px; font: 600 16px/1.2 var(--font-ui); letter-spacing: .02em; }
 .look-pick { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -984,6 +984,6 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .photo-done img { max-width: 100%; max-height: calc(100% - 96px); min-height: 0; border-radius: 6px; box-shadow: 0 8px 30px rgb(0 0 0 / .5); }
 .photo-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(366px, 100%); }
 .photo-acts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
-.photo-acts .photo-save { background: var(--route); color: #fff; }
+.photo-acts .photo-save { background: var(--route); color: var(--ink); }
 .photo-acts svg { width: 18px; height: 18px; }
 .photo :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
