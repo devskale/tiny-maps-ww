@@ -113,6 +113,7 @@
     <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
     <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
     <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
+    <label class="set-row" id="rowAircraft" hidden><span>Flugzeuge auf der Karte</span><input type="checkbox" id="setAircraft" class="switch"></label>
     <label class="set-row" id="rowFps"><span>Bewegung der Öffis</span><select id="setFps"><option value="eco">Sparsam</option><option value="30">Flüssig</option><option value="60">60 fps</option></select></label>
     <label class="set-row" id="rowBauten"><span>Detaillierte Gebäude in Wien</span><input type="checkbox" id="setBauten" class="switch" aria-describedby="noteBauten"></label>
     <p class="set-note" id="noteBauten"><span>Das Baukörpermodell der Stadt Wien: jeder Gebäudeteil mit seiner echten Höhe. Lädt beim Heranzoomen mehr Daten.</span> <span>Dazu die Bögen der U-Bahn am Gürtel, mit den Zügen darauf.</span></p>
@@ -144,6 +145,7 @@
     <div class="card-lines" id="cardLines" hidden></div>
     <p class="card-status" id="cardStatus" hidden></p>
     <div class="card-deps" id="cardDeps" hidden></div>
+    <div class="card-air" id="cardAir" hidden></div>
     <div class="card-hours" id="cardHours" hidden></div>
     <p class="card-row" id="cardCuisine" hidden></p>
     <p class="card-row" id="cardAddr" hidden></p>
@@ -260,6 +262,7 @@
     Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
     Sprachansagen <a href="https://github.com/marselnenaj/tiny-voca-de" target="_blank" rel="noopener">tiny-voca-de</a>, <a href="https://github.com/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a>, <a href="https://huggingface.co/ozgurguler/piper-tr-antalia-medium" target="_blank" rel="noopener">Antalia</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium" target="_blank" rel="noopener">gosia</a> (CC0), <a href="https://huggingface.co/phantom9623/piper-serbian-tts" target="_blank" rel="noopener">Marko</a> (MIT).
+    <span id="airCredit" hidden>Flugzeuge <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>), Flugstrecken <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">standing data</a> (CC0).</span>
     Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
     <span id="euCredit"><b>Öffis in Europa</b>: Helsinki <a href="https://www.hsl.fi/en/hsl/open-data" target="_blank" rel="noopener">&copy;&#xFE0E; HSL 2026, CC BY 4.0</a>. Oslo <a href="https://developer.entur.org/" target="_blank" rel="noopener">Entur, NLOD</a>. London <a href="https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service" target="_blank" rel="noopener">Powered by TfL Open Data</a>, contains OS data &copy;&#xFE0E; Crown copyright and database rights 2016 and Geomni UK Map data &copy;&#xFE0E; and database rights 2019, <a href="https://www.bus-data.dft.gov.uk/" target="_blank" rel="noopener">Bus Open Data Service, OGL v3.0</a>.</span>
     <span id="districtCredit">Bezirke, Baustellen und Baukörpermodell <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>

@@ -1381,6 +1381,8 @@ map.on("click", (e) => {
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
   if (vehicles?.hit(e.point)) return;
+  // (an aircraft too, over the blips: it may fly right over an airport)
+  if (air?.hit(e.point)) return;
   if (f) openCard(f);
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
@@ -1608,6 +1610,8 @@ function shareKind() {
   if (riding) return "ride";
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
   if (kind === "fahrzeug" && shownVehicle) return "vehicle";
+  // (an aircraft's card: its place is gone by the time a link is opened, so the view instead)
+  if (kind === "flugzeug") return "view";
   if (kind && cardPlace) return "place";
   if (waypoint) return "route";
   return "view";
@@ -1994,7 +1998,7 @@ function plainCardHead() {
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
-  $("cardRide").hidden = true; $("cardEgo").hidden = true;
+  $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
 }
 async function openCard(f) {
   plainCardHead();
@@ -2007,13 +2011,15 @@ async function openCard(f) {
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
   $("cardKind").hidden = !f.properties.name;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
-  clearInterval(depTimer);
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardAir"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
   card.hidden = false;
   placeCard();
   renderSave();
   document.body.classList.add("card-open");
   if (cat.key === "citybike") showBikes(cardPlace);
+  // an airport: its arrivals and departures, as the aircraft relay saw them
+  if (cat.key === "flughafen") showAirBoard(cardPlace);
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -2048,7 +2054,7 @@ function closeCard() {
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
   $("cardRide").hidden = true;
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -2131,6 +2137,13 @@ function setupRadarBlips() {
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
 let depTimer = 0;
+// The aircraft relay's address (see the aircraft further down). On your own computer local/serve.mjs names it on the
+// page (data-air); online the relay runs outside Cloudflare, and its address goes here (and into the pages'
+// connect-src, see docs/aircraft.md). Empty: no aircraft, no setting, nothing is asked
+const AIR_ONLINE = "";
+const AIR_BASE = document.documentElement.dataset.air || AIR_ONLINE;
+let air = null, airLoading = false, airTimer = 0;
+const airOn = () => localStorage.getItem("tv-air") !== "off";
 const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
 function lineColour(name) {
   if (/^U\d$/.test(name) && ALL_LINE_COLOURS[name]) return ALL_LINE_COLOURS[name];   // the Wiener Linien's own U-Bahn colours
@@ -2587,9 +2600,170 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); nav.fps = sel.value; });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; });
   }
 }
+
+/* ---------- aircraft over the map (site/aircraft.mjs), from the aircraft relay (relay/air.mjs, docs/aircraft.md) ---------- */
+// (all Austria and the cities from zoom 6, the whole country in view; the world from far out, thinned by the relay)
+const AIR_MIN = WORLD ? 2 : 6;
+async function maybeAircraft() {
+  if (air || airLoading || !AIR_BASE || !airOn() || map.getZoom() < AIR_MIN) return;
+  airLoading = true;
+  const mod = await import(`./aircraft.mjs?v=${V}`).catch(() => null);
+  airLoading = false;
+  if (!mod || air) return;
+  air = mod.startAircraft(map, maplibregl, { base: AIR_BASE, fps: localStorage.getItem("tv-fps") || "30", paused: () => nav.on, onTap: showAircraft, minZoom: AIR_MIN });
+}
+map.on("moveend", maybeAircraft);
+map.once("idle", maybeAircraft);
+if (AIR_BASE) {
+  $("rowAircraft").hidden = false;
+  $("airCredit").hidden = false;
+  $("setAircraft").checked = airOn();
+  $("setAircraft").addEventListener("change", (e) => { localStorage.setItem("tv-air", e.target.checked ? "on" : "off"); if (air) air.show(e.target.checked); else maybeAircraft(); });
+}
+const airJson = (path) => fetch(AIR_BASE + path, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const airPlace = (p) => (p ? (p.city || p.name || p.icao) + (p.iata ? ` (${p.iata})` : "") : "");
+// who reads the positions, linked as their terms ask (adsb.fi: cite it with a link; adsb.lol: ODbL), and where the
+// routes come from
+function airCredit(src) {
+  const p = el("p", "air-credit", tr("Daten") + ": ");
+  const links = { "adsb.fi": "https://adsb.fi", "adsb.lol": "https://adsb.lol" };
+  const parts = (src?.length ? src : ["adsb.fi"]).filter((s) => links[s]).map((s) => Object.assign(el("a", "", s === "adsb.lol" ? "adsb.lol (ODbL)" : s), { href: links[s], target: "_blank", rel: "noopener" }));
+  parts.push(Object.assign(el("a", "", "standing data (CC0)"), { href: "https://github.com/vradarserver/standing-data", target: "_blank", rel: "noopener" }));
+  parts.forEach((a, i) => { if (i) p.append(", "); p.append(a); });
+  return p;
+}
+// an aircraft's card: its callsign as the badge, the airline, type and registration, landing or taking off nearby,
+// where from and where to (when the route fits where it flies), its height, speed, climb and course, every second
+function showAircraft(hex) {
+  const a = air?.get(hex);
+  if (!a) return;
+  closeCard();
+  const card = $("card");
+  card.dataset.kind = "flugzeug";
+  cardPlace = { pos: [a.lon, a.lat], name: a.label };
+  $("cardIcon").hidden = true;
+  // (no link to share: by the time it is opened the aircraft is elsewhere)
+  $("cardShare").hidden = true;
+  const head = card.querySelector(".card-head"), big = badge(a.label, a.colour);
+  big.classList.add("card-badge");
+  head.insertBefore(big, head.querySelector(".card-title"));
+  $("cardName").textContent = a.label;
+  $("cardKind").hidden = !(a.t || a.r);
+  $("cardKind").textContent = [a.t, a.r].filter(Boolean).join(" · ");
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  $("cardRoute").hidden = true;
+  const box = $("cardAir"), route = el("div", "air-route"), vals = el("dl", "air-vals"), credit = el("div");
+  route.hidden = true;
+  const tile = (label) => { const d = el("div", "air-val"), dt = el("dt", "", label), dd = el("dd"); d.append(dt, dd); vals.append(d); return { dt, dd }; };
+  const T = { h: tile(tr("Höhe")), v: tile(tr("Tempo")), c: tile(tr("Steigt")), k: tile(tr("Kurs")) };
+  const put = (t, big, small) => { t.dd.replaceChildren(document.createTextNode(big), ...(small ? [" ", el("small", "", small)] : [])); };
+  box.replaceChildren(route, vals, credit);
+  box.hidden = false;
+  let info = null, infoAt = 0, chips = "";
+  const status = (s) => {
+    // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
+    const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
+    const bits = [];
+    if (m && city) bits.push([tr(m[1] === "L" ? "Landet in {place}" : "Startet in {place}", { place: placeName(city) }), " is-ok"]);
+    bits.push([s.age > 20000 ? tr("Nicht mehr im Empfang") : tr("Live-Position"), s.age > 20000 ? " is-late" : ""]);
+    const sig = bits.map((b) => b.join()).join("|");
+    if (sig === chips) return;
+    chips = sig;
+    const st = $("cardStatus");
+    st.hidden = false; st.dataset.open = "true";
+    st.replaceChildren(...bits.map(([t, c]) => el("span", "chip" + c, t)));
+  };
+  const draw = async () => {
+    const s = air?.get(hex);
+    if (!s || card.dataset.kind !== "flugzeug" || cardPlace?.name !== a.label) { if (!s) status({ age: 1e9 }); return; }
+    cardPlace.pos = [s.lon, s.lat];
+    if (s.ground) put(T.h, tr("Am Boden"));
+    else if (s.alt != null) put(T.h, fmt(Math.round(s.alt * 0.3048)) + " m", fmt(s.alt) + " ft");
+    if (s.gs != null) put(T.v, fmt(Math.round(s.gs * 1.852)) + " km/h", fmt(s.gs) + " kn");
+    const vr = s.vr ?? 0;
+    T.c.dt.textContent = tr(vr < -50 ? "Sinkt" : "Steigt");
+    put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.abs(vr)) + " ft/min");
+    if (s.trk != null) put(T.k, Math.round(s.trk) + "°");
+    status(s);
+    // the flight's details (airline, route, the airport it lands at or leaves): now and then again
+    if (Date.now() - infoAt > 30000) {
+      infoAt = Date.now();
+      const j = await airJson(`/flight?hex=${hex}`);
+      if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
+      info = j; chips = "";
+      // (the relay still looking its route or airline up: asked again in five seconds)
+      if (j.cs && !j.airline && !j.route) infoAt = Date.now() - 25000;
+      if (j.airline?.name) $("cardName").textContent = j.airline.name;
+      const kind = [j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t, j.r].filter(Boolean);
+      if (kind.length) { $("cardKind").hidden = false; $("cardKind").textContent = kind.join(" · "); }
+      route.hidden = !j.route;
+      if (j.route) {
+        const row = (p, label) => [el("span", "air-dot"), el("span", "air-name", airPlace(p)), el("span", "air-lab", label)];
+        route.style.setProperty("--lc", a.colour);
+        route.replaceChildren(...row(j.route.from, tr("Von")), ...row(j.route.to, tr("Nach")));
+      }
+      credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
+      status(s);
+    }
+  };
+  draw();
+  clearInterval(airTimer);
+  airTimer = setInterval(draw, 1000);
+  card.hidden = false;
+  placeCard();
+  document.body.classList.add("card-open");
+}
+// an airport's card: its arrivals and departures as the relay saw them come down and go up (no timetable: the
+// times are estimates, the callsign not always the flight number), every ten seconds for ten minutes
+async function showAirBoard(place) {
+  if (!AIR_BASE || !airOn()) return;
+  const box = $("cardAir");
+  let tz = "Europe/Vienna";
+  const time = (sec) => new Date(sec * 1000).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  const load = async () => {
+    const j = await airJson(`/board?lat=${place.pos[1].toFixed(5)}&lon=${place.pos[0].toFixed(5)}`);
+    if (cardPlace !== place) return;
+    if (!j) { box.replaceChildren(el("div", "dep-none", tr("Flugdaten gerade nicht abrufbar."))); box.hidden = false; return; }
+    if (!j.apt) { box.hidden = true; return; }
+    tz = j.apt.tz || tz;
+    const now = j.now, kids = [];
+    for (const [rows, head, none] of [[j.arr, "Ankünfte", "Herkunft offen"], [j.dep, "Abflüge", "Ziel offen"]]) {
+      if (!rows.length) continue;
+      kids.push(el("div", "deps-head", tr(head)));
+      const grid = el("div", "air-board");
+      for (const r of rows) {
+        const past = r.st === "landed" || (r.st === "departed" && now - r.time > 600);
+        const st = r.st === "approach" ? tr("in {n} min", { n: Math.max(1, Math.round((r.time - now) / 60)) })
+          : r.st === "taxi" ? tr("rollt") : r.st === "landed" ? tr("gelandet")
+          : now - r.time <= 600 ? tr("vor {n} min", { n: Math.max(1, Math.round((now - r.time) / 60)) }) : tr("gestartet");
+        const cells = [el("span", "air-time" + (past ? " is-past" : ""), time(r.time)),
+          badge(r.cs || r.hex.toUpperCase(), null), el("span", "air-place" + (r.place ? "" : " is-none"), r.place ? airPlace(r.place) : tr(none)),
+          el("span", "air-st" + (past ? " is-past" : r.st === "taxi" ? "" : " is-soon"), st)];
+        cells[1].style.background = AIRLINE_BADGE(r.cs);
+        // one still in the air or on the field: a tap goes to it and opens its card
+        if (air?.get(r.hex)) for (const c of cells) { c.classList.add("is-link"); c.addEventListener("click", () => { const s = air.get(r.hex); if (!s) return; map.easeTo({ center: [s.lon, s.lat], zoom: Math.max(map.getZoom(), 11), duration: reduceMotion ? 0 : 900 }); showAircraft(r.hex); }); }
+        grid.append(...cells);
+      }
+      kids.push(grid);
+    }
+    if (!kids.length) kids.push(el("div", "dep-none", tr("Gerade keine Flüge in der Nähe.")));
+    kids.push(el("p", "air-note", tr("Aus den Positionen der Flugzeuge berechnet, kein Flugplan: Zeiten sind geschätzt, Rufzeichen sind nicht immer die Flugnummer.")));
+    kids.push(airCredit(air?.sources()));
+    box.replaceChildren(...kids);
+    box.hidden = false;
+  };
+  await load();
+  if (cardPlace !== place) return;
+  clearInterval(airTimer);
+  const until = Date.now() + 600000;
+  airTimer = setInterval(() => { if (Date.now() > until || cardPlace !== place) { clearInterval(airTimer); return; } if (!document.hidden) load(); }, 10000);
+}
+// a badge's colour for a callsign on the board (the same as over the map, see aircraft.mjs)
+const AIRLINE_BADGE = (cs) => (air?.colour?.(cs)) || "#556479";
 let ubahnTracks = null;
 // the tracks drawn so far, on a grid of about 7 by 11 m, and the stretches of a line that are not near one of them
 const trackGrid = new Set(), TG = 0.0001, TKX = 111320 * Math.cos(48.2 * Math.PI / 180), TKY = 110540;
@@ -3640,7 +3814,7 @@ function savedMatches(q) {
 // on a place's card: three buttons, each saves it (home and work once each, marks as many as you like) or takes it back
 function renderSave() {
   const box = $("cardSave");
-  if (!cardPlace || $("card").dataset.kind === "fahrzeug") { box.hidden = true; return; }
+  if (!cardPlace || $("card").dataset.kind === "fahrzeug" || $("card").dataset.kind === "flugzeug") { box.hidden = true; return; }
   const l = savedList();
   box.replaceChildren(...Object.keys(SAVE_KINDS).map((kind) => {
     const b = document.createElement("button");

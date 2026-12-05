@@ -214,7 +214,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* on a computer: a vehicle's or a station's card at the right edge beside the buttons, so the map in the middle stays
    free; any card can be moved */
 @media (min-width: 641px) {
-  .card[data-kind="fahrzeug"], .card[data-kind="ubahn"], .card[data-kind="tram"], .card[data-kind="bahnhof"], .card[data-kind="fernbahnhof"], .card[data-kind="bus"] { left: auto; right: calc(var(--edge-r) + 52px); top: var(--top); transform: none; }
+  .card[data-kind="fahrzeug"], .card[data-kind="ubahn"], .card[data-kind="tram"], .card[data-kind="bahnhof"], .card[data-kind="fernbahnhof"], .card[data-kind="bus"], .card[data-kind="flugzeug"], .card[data-kind="flughafen"] { left: auto; right: calc(var(--edge-r) + 52px); top: var(--top); transform: none; }
   .card.placed { right: auto; transform: none; }
 }
 @media (min-width: 641px) and (pointer: fine) {
@@ -413,6 +413,31 @@ body.taking .trip { display: none !important; }
 .dep-to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dep-min { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dep-none { color: var(--dim); font: 500 15px/1.3 var(--font-ui); }
+/* aircraft: an airport's arrivals and departures (time, callsign, from or to, how it stands), an aircraft's card */
+.card-air { margin-top: 10px; }
+.card-air .deps-head + .air-board { margin-bottom: 12px; }
+.air-board { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 6px; align-items: center; font: 500 16px/1.2 var(--font-ui); }
+.air-board .line { font-size: 15px; justify-self: start; }
+.air-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.air-place { min-width: 0; }
+.air-st { font-weight: 600; text-align: right; }
+.air-st.is-soon { color: #7CE6A2; font-weight: 700; }
+.air-time.is-past, .air-st.is-past, .air-place.is-none { color: var(--dim); }
+.air-board .is-link { cursor: pointer; }
+.air-note { margin: 4px 0 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
+.air-credit { margin: 8px 0 0; color: var(--dim); font: 500 13px/1.3 var(--font-ui); letter-spacing: .02em; }
+.air-credit a { color: inherit; }
+.air-route { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; align-items: center; font: 500 16px/1.2 var(--font-ui); }
+.air-dot { width: 12px; height: 12px; margin-left: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--lc, #6B7A90); }
+.air-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.air-route .air-name:nth-child(5) { font-weight: 700; }
+.air-lab { color: var(--dim); font-weight: 600; }
+.air-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.air-route:not([hidden]) + .air-vals { margin-top: 12px; }
+.air-val { padding: 8px; background: rgb(255 255 255 / .06); }
+.air-val dt { font: 700 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.air-val dd { margin: 4px 0 0; font: 700 20px/1.1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.air-val small { font-size: 15px; font-weight: 500; color: var(--dim); }
 .live-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; background: rgb(242 163 27 / .14); }
 .live-note[data-kind="lift"] { background: rgb(255 138 138 / .14); }
 .live-note .line { min-width: 0; padding: 3px 5px; font-size: 13px; }
@@ -692,7 +717,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 }
 
 /* a vehicle's card: live facts as small chips, its course as a line with a dot per stop */
-.card[data-kind="fahrzeug"] .card-status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; text-transform: none; letter-spacing: .02em; }
+.card[data-kind="fahrzeug"] .card-status, .card[data-kind="flugzeug"] .card-status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; text-transform: none; letter-spacing: .02em; }
 /* a place's card: save it as home, as work, or mark it; the pressed ones in the route colour */
 .card-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .save-btn { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border: 0; background: rgb(255 255 255 / .08); color: var(--dim); font: 600 15px/1 var(--font-ui); letter-spacing: .03em; }
