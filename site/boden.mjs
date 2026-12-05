@@ -95,7 +95,8 @@ const inTown = ["any", ["<", ["distance", WIEN], 12000], ["<", ["distance", TOWN
 
 // a house's style and tone (an expression over its height h and its id)
 function styleOf(h, look) {
-  const id = ["%", ["abs", ["to-number", ["id"], 0]], 1000], d10 = ["%", id, 10];
+  // (the tiles' ids end in a 0: the digits above it)
+  const id = ["%", ["floor", ["/", ["abs", ["to-number", ["id"], 0]], 10]], 1000], d10 = ["%", id, 10];
   const style = ["case",
     [">=", h, 45], "glas",
     ["==", ["distance", GUERTEL], 0], ["case", ["all", ["==", d10, 0], [">=", h, 12], ["<", h, 30]], "nach", "altbau"],
@@ -289,11 +290,11 @@ function tirol(S, t) {
 const DRAW = { altbau, gb20, nach, glas, land, tirol };
 const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
 
-/* the facade images: 128 x 128 pixels at a pixel ratio of 2 (256 points). At a whole zoom level z a storey of 4 m
+/* the facade images: 128 x 128 pixels at a pixel ratio of 0.5 (256 points). At a whole zoom level z a storey of 4 m
    is 4 * 2^(z - 16) points tall (and a bay of 3.18 m as wide), so the image holds 2^(22 - z) cells a side (the 8 m
    styles half as many) and the master cell, drawn once at 256 pixels, is scaled down into them: the far levels get
    the cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls */
-const TEX = 128, RATIO = 2;
+const TEX = 128, RATIO = 0.5;
 function tile(master, n, W = TEX, H = TEX, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -333,9 +334,9 @@ function street(P, cls, w, period, lines, seed) {
   // a few soft patches of newer and older asphalt, large and faint (nothing fine enough to crawl seen flat), drawn
   // three times so the picture joins its own ends
   const rand = rng(seed);
-  for (let k = 0; k < 7; k++) {
-    const x = rand() * W, y = rand() * H, rx = (1 + rand() * 2.5) * s, ry = (0.4 + rand() * 1.2) * s, light = rand() < 0.5;
-    g.fillStyle = light ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.03)";
+  for (let k = 0; k < 5; k++) {
+    const x = rand() * W, y = rand() * H, rx = (3 + rand() * 5) * s, ry = (0.4 + rand() * 0.8) * s, light = rand() < 0.5;
+    g.fillStyle = light ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.022)";
     for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
   }
   for (const [pos, lw, on, off] of lines) {
