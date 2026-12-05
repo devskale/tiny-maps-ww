@@ -55,6 +55,13 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
         const l = grid.get(gx + ":" + gy); if (l) for (const p of l) near.push(p);
       }
     near.sort((a, b2) => a[0] - b2[0]);
+    // (in the driver's view the nearest first: there a near one is large and a far one small, and a far one that came
+    // first in the list took the room of the light right ahead)
+    if (lo !== hi) {
+      const depth = (p) => m[3] * (p[1] - ox) + m[7] * (p[2] - oy) + m[15];
+      for (const p of near) p[3] = depth(p);
+      near.sort((a, b2) => a[3] - b2[3] || a[0] - b2[0]);
+    }
     taken.clear();
     let n = 0;
     for (const [, px, py] of near) {
