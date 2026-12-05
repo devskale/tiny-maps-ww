@@ -5691,15 +5691,18 @@ function maybeLandmarks() {
       // (with the vehicles' models: before them, both tested against the houses' depth)
       beforeId: () => (map.getLayer("vehicles") ? "vehicles" : map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id),
       // a model ready: the tiles' houses and the building model's parts it stands in for step aside
-      onReady: () => { if (map.getLayer("haus-3d") && !bkmActive) map.setFilter("haus-3d", houseFilter()); bkmShown = ""; bkmUpdate(); },
+      // (a model just loaded; without one, only more of the tiles' houses found under the models)
+      onReady: (lm) => { if (map.getLayer("haus-3d") && !bkmActive) map.setFilter("haus-3d", houseFilter()); if (lm) { bkmShown = ""; bkmUpdate(); } },
       onTap: landmarkCard,
+      tiles: { source: "omt", layer: "building" },
     });
   }).catch(() => {}).finally(() => { lmLoading = false; });
 }
 onViewIdle(maybeLandmarks);
-// a landmark's card: the places' own entry of that name close by when there is one, else its name and address
+// a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
+// after it), else its name and address
 function landmarkCard(lm) {
-  const near = FEATS.find((f) => f.properties.name === lm.name && dist(f.geometry.coordinates[0], f.geometry.coordinates[1], lm.at[0], lm.at[1]) < 250);
+  const near = FEATS.find((f) => f.properties.name === lm.name && f.properties.k === (lm.kind || "sehenswert") && dist(f.geometry.coordinates[0], f.geometry.coordinates[1], lm.at[0], lm.at[1]) < 250);
   if (near) return openCard(near);
   const c = Math.max(0, CATS.findIndex((x) => x.key === (lm.kind || "sehenswert"))), key = "lm:" + lm.id;
   if (lm.addr) DET.set(key, [null, lm.addr]);

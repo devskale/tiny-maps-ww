@@ -190,6 +190,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0.
+- The 3D landmarks (Parlament, Rathaus, Hofburg, Bundeskanzleramt) are built from that building model and OpenStreetMap
+  plus published facts, no third-party 3D model: see [docs/landmarks.md](docs/landmarks.md).
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.

@@ -10,6 +10,24 @@ from landmarks import (Q_PROTO, BRONZE, COPPER, DARK, FACADE, GLASS, GOLD, MARBL
                        ring_dist, roof_dome, roof_flat, roof_gabled_rect, roof_inset, roof_mansard, roof_pyramid, _figure)
 
 
+def clip_u(F, ring, ucut):
+    """the part of a ring with u <= ucut in the frame (Sutherland-Hodgman)."""
+    out = []
+    n = len(ring)
+    for i in range(n):
+        a, b = ring[i - 1], ring[i]
+        ua, ub = F.uv(*a)[0], F.uv(*b)[0]
+        if ub <= ucut:
+            if ua > ucut:
+                t = (ucut - ua) / (ub - ua)
+                out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            out.append(b)
+        elif ua <= ucut:
+            t = (ucut - ua) / (ub - ua)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
 def outline_anchor(typ, i):
     def f(data):
         e = data.by[(typ, i)]
@@ -96,6 +114,10 @@ def parlament(L):
     front_u = max(u for u, v in cu)
     M, N = L.far, L.near
 
+    # the portico's roof slab: the walls behind it end where it begins
+    slab = [p for p in parts if p[1] > 15 and abs(area2(p[2][0])) > 100]
+    pu_cut = bbox_uv(F, slab[0][2][0])[0] if slab else front_u - 9
+
     # the walls: every part of the building model with its own height
     seen = []
     portico = None
@@ -125,6 +147,10 @@ def parlament(L):
             continue
         if a > 400 and h > 23.5 and abs(v) > 30:
             continue                                     # (the Nationalrat's oval light: glass in the roof below)
+        if u > pu_cut:
+            continue                                     # (beams in the portico: its entablature stands for them)
+        if len(rl) == 1 and bbox_uv(F, rl[0])[1] > pu_cut:
+            rl = [ccw(clip_u(F, rl[0], pu_cut))]          # (the middle block reaches into the portico)
         M.prism(rl, b, h, FACADE if h > 9 else STONE, ROOF, bottom=b > 0.3)
 
     # the Säulenhalle's roof: a long gable over the middle block, glass over the hall (41 m behind the portico)
@@ -145,6 +171,10 @@ def parlament(L):
     prh = (v1 - v0) / 2 * math.tan(math.radians(15))
     pediment(M, F, u1 + 0.3, u1 + 0.3 - u0, v0 - 0.2, v1 + 0.2, ph, prh)
     colh = ent0 - H_PODIUM
+    # the hall's front wall behind the columns, plain, with its bronze portal
+    M.quad((*F.p(u0 + 0.04, v0), H_PODIUM), (*F.p(u0 + 0.04, v1), H_PODIUM), (*F.p(u0 + 0.04, v1), ent0), (*F.p(u0 + 0.04, v0), ent0), STONE)
+    vm0 = (v0 + v1) / 2
+    M.quad((*F.p(u0 + 0.08, vm0 - 2.4), H_PODIUM), (*F.p(u0 + 0.08, vm0 + 2.4), H_PODIUM), (*F.p(u0 + 0.08, vm0 + 2.4), H_PODIUM + 7.5), (*F.p(u0 + 0.08, vm0 - 2.4), H_PODIUM + 7.5), BRONZE)
     for (x, y) in cols:
         L.put(("col", round(colh, 1)), lambda: proto_column(colh, 0.86), x, y, H_PODIUM, 0)
         L.lo.cyl(x, y, H_PODIUM, ent0, 0.85, 0.75, MARBLE, 6, False)   # (far out: plain shafts)
@@ -284,7 +314,7 @@ def parlament(L):
         L.put(("flag", 18), lambda: proto_flag(18), *d.node(nid, L.P), 0, F.turn(90))
 
     L.cut = cut
-    L.hide_inside(outline)
+    L.hide_inside(cut)   # (the outline, and the ramps, podium and fountain: any block the tiles draw there)
     L.height = 27
 
 
@@ -325,12 +355,21 @@ def part_roof(M, rings, wall_top, rh, shape, mat, gable=FACADE):
         roof_inset(M, rings, wall_top, rh, mat)
 
 
-def composite(L, outline, body, roof=ROOF, body_roof="hipped", body_pitch=45, skip=(), body_shape="hipped"):
+def composite(L, outline, body, roof=ROOF, body_roof="hipped", body_pitch=45, skip=(), body_shape="hipped", roofed=False):
     """a building from its OpenStreetMap parts (their heights and roof shapes), with heights from Stadt Wien's
-    building model where a part has none; outside the parts either the outline as one body with a roof (body:
+    building model where a part has none (roofed: a part without a roof shape gets body_roof, its height counting
+    to the ridge); outside the parts either the outline as one body with a roof (body:
     (eaves, ridge)) or, body None, the building model's own parts. Returns the parts drawn [(rings, top, tags)]."""
     d, M = L.d, L.far
-    bk = L.bkm_parts(outline, pad=1.0, r=0.006)
+    # (churches keep their own models, scripts/churches.py: nothing of this one is drawn inside them)
+    churches = []
+    for el in d.els:
+        t = el.get("tags", {})
+        if t.get("building") in ("church", "chapel", "cathedral") or t.get("amenity") == "place_of_worship" and "building" in t:
+            o, _ = d.rings(el["type"], el["id"], L.P)
+            churches += o
+    in_church = lambda c: any(inside(c, r) for r in churches)  # noqa: E731
+    bk = [b for b in L.bkm_parts(outline, pad=1.0, r=0.006) if not in_church(centroid(b[2][0]))]
     parts = []
     for el in d.els:
         t = el.get("tags", {})
@@ -343,7 +382,7 @@ def composite(L, outline, body, roof=ROOF, body_roof="hipped", body_pitch=45, sk
         if len(rr[0]) < 3:
             continue
         c = centroid(rr[0])
-        if not any(inside(c, r) for r in outline):
+        if not any(inside(c, r) for r in outline) or in_church(c):
             continue
         parts.append((rr, t))
     drawn = []
@@ -355,7 +394,7 @@ def composite(L, outline, body, roof=ROOF, body_roof="hipped", body_pitch=45, sk
         if h is None:
             continue
         mh = num(t.get("min_height"), 0)
-        shape = t.get("roof:shape", "flat" if num(t.get("height")) else body_roof)
+        shape = t.get("roof:shape", body_roof if roofed or not num(t.get("height")) else "flat")
         rh = num(t.get("roof:height"))
         if rh is None:
             rh = 0 if shape == "flat" else min(0.35 * (h - mh), 9)
@@ -445,7 +484,7 @@ HOFBURG = ("relation", 3898175)
 
 def hofburg(L):
     outline = rel_rings(L, *HOFBURG)
-    composite(L, outline, body=None, roof=ROOF)
+    composite(L, outline, body=None, roof=ROOF, roofed=True)
     L.cut = [outline[0]]
     L.height = 50
 
@@ -463,18 +502,6 @@ def bundeskanzleramt(L):
     L.height = 24
 
 
-# -------------------------------------------------------------------------------------------------------- Justizpalast
-# Alexander Wielemans, 1875-1881, neo-Renaissance: 31.5 m (OpenStreetMap), the eaves from the building model.
-JUSTIZ = ("relation", 11132)
-
-
-def justizpalast(L):
-    outline = rel_rings(L, *JUSTIZ)
-    composite(L, outline, body=(median_bkm(L, outline), 31.5), roof=ROOF)
-    L.cut = [outline[0]]
-    L.height = 32
-
-
 PAL_PARLAMENT = {
     "stone": "#DDD9D0", "facade": "#DDD9D0", "roof": "#8E98A4", "copper": "#6FA58E", "glass": "#88A4B8",
     "bronze": "#55625A", "gold": "#D9B455", "marble": "#EFECE4", "water": "#449FB9", "plinth": "#B8B2A6",
@@ -490,8 +517,7 @@ def pal(p):
 
 PAL_RATHAUS = dict(PAL_PARLAMENT, stone="#D3CDBF", facade="#D3CDBF", tile="#646A72", trim="#E0DACB", bronze="#5B6A62")
 PAL_HOFBURG = dict(PAL_PARLAMENT, stone="#E3DCCB", facade="#E3DCCB", roof="#7F8A94", copper="#6FA58E", trim="#EEE8DA")
-PAL_BKA = dict(PAL_PARLAMENT, stone="#E6DDC6", facade="#E6DDC6", copper="#6EBE9F", trim="#F1EBDB")
-PAL_JUSTIZ = dict(PAL_PARLAMENT, stone="#D8CFBE", facade="#D8CFBE", roof="#7E8892")
+PAL_BKA = dict(PAL_PARLAMENT, stone="#E6DDC6", facade="#E6DDC6", copper="#7DAA94", trim="#F1EBDB")
 
 LANDMARKS = [
     {"id": "parlament", "name": "Parlament", "anchor": outline_anchor(*PARL), "build": parlament,
@@ -507,7 +533,4 @@ LANDMARKS = [
     {"id": "bundeskanzleramt", "name": "Bundeskanzleramt", "anchor": outline_anchor(*BKA), "build": bundeskanzleramt,
      "pal": pal(PAL_BKA), "addr": "Ballhausplatz 2, 1010 Wien",
      "win": {"bay": 3.8, "w": 1.5, "plinth": 4.6, "rows": [[1.4, 3.6], [5.6, 8.8], [10.2, 13.2], [14.8, 17.2]], "style": 0}},
-    {"id": "justizpalast", "name": "Justizpalast", "anchor": outline_anchor(*JUSTIZ), "build": justizpalast,
-     "pal": pal(PAL_JUSTIZ), "addr": "Schmerlingplatz 10-11, 1010 Wien",
-     "win": {"bay": 4.0, "w": 1.6, "plinth": 5.0, "rows": [[1.6, 4.0], [6.4, 10.4], [12.0, 15.2], [17.0, 20.0], [22.0, 24.5]], "style": 1}},
 ]

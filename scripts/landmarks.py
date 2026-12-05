@@ -300,29 +300,63 @@ def roof_flat(M, rings, z, m):
     M.cap(rings, z, m)
 
 
+def simplify(r, tol):
+    """a closed ring with its corners thinned (Douglas-Peucker, tol metres): small notches go, the shape stays."""
+    if len(r) < 5:
+        return r
+    # (split at the corner furthest from the first)
+    far = max(range(len(r)), key=lambda i: (r[i][0] - r[0][0]) ** 2 + (r[i][1] - r[0][1]) ** 2)
+
+    def dp(pts):
+        if len(pts) < 3:
+            return pts
+        i, dm = 0, 0
+        for k in range(1, len(pts) - 1):
+            dd = seg_dist(pts[k], pts[0], pts[-1])
+            if dd > dm:
+                i, dm = k, dd
+        if dm <= tol:
+            return [pts[0], pts[-1]]
+        return dp(pts[:i + 1])[:-1] + dp(pts[i:])
+
+    out = dp(r[:far + 1])[:-1] + dp(r[far:] + [r[0]])[:-1]
+    return out if len(out) >= 3 and abs(area2(out)) > 0.5 * abs(area2(r)) else r
+
+
 def roof_inset(M, rings, z, rh, m, pitch=40, cap=None):
     """a hipped roof for any footprint (courtyards too): the eaves stepped in, up to a flat ridge where the step no
-    longer fits. Falls back to a lower roof, and to a flat one."""
+    longer fits. Where the outline's small notches get in the way, a smoother outline (the roof then overhangs the
+    walls a little, over a flat cap); then a lower roof, and a flat one."""
     run = rh / math.tan(math.radians(pitch))
-    for f in (1, 0.7, 0.5, 0.35, 0.25):
-        o = offset_ok(rings, run * f)
-        if o:
-            top = z + rh * f
-            for r0, r1 in zip(rings, o):
-                M.band(r0, r1, z, top, m)
-            M.cap(o, top, m if cap is None else cap)
-            return o, top
+    for tol in (0, 0.8, 1.6, 3.0):
+        rr = rings if tol == 0 else [ccw(simplify(r, tol), k == 0) for k, r in enumerate(rings)]
+        if tol and any(not simple(r) for r in rr):
+            continue
+        for f in (1, 0.7, 0.5, 0.35):
+            o = offset_ok(rr, run * f)
+            if o:
+                if tol:
+                    M.cap(rings, z, m if cap is None else cap)
+                top = z + rh * f
+                for r0, r1 in zip(rr, o):
+                    M.band(r0, r1, z, top, m)
+                M.cap(o, top, m if cap is None else cap)
+                return o, top
     M.cap(rings, z, m)
     return rings, z
 
 
 def roof_mansard(M, rings, z, rh, m, upper=None):
-    o = offset_ok(rings, min(1.2, rh * 0.25))
-    if not o:
-        return roof_inset(M, rings, z, rh, m)
-    for r0, r1 in zip(rings, o):
-        M.band(r0, r1, z, z + rh * 0.7, m)
-    return roof_inset(M, o, z + rh * 0.7, rh * 0.3, upper if upper is not None else m, pitch=25)
+    for tol in (0, 0.8, 1.6, 3.0):
+        rr = rings if tol == 0 else [ccw(simplify(r, tol), k == 0) for k, r in enumerate(rings)]
+        o = offset_ok(rr, min(1.2, rh * 0.25)) if all(simple(r) for r in rr) else None
+        if o:
+            if tol:
+                M.cap(rings, z, m)
+            for r0, r1 in zip(rr, o):
+                M.band(r0, r1, z, z + rh * 0.7, m)
+            return roof_inset(M, o, z + rh * 0.7, rh * 0.3, upper if upper is not None else m, pitch=25)
+    return roof_inset(M, rings, z, rh, m)
 
 
 def roof_pyramid(M, r, z, rh, m, apex=None):

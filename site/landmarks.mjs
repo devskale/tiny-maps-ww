@@ -61,12 +61,13 @@ void main() {
   // MapLibre's fill-extrusion light: dimmer away from the light, walls a shade darker than roofs, darker low down
   float cv = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float d = clamp(dot(N, u_light), 0.0, 1.0);
-  d = mix(0.5, max(1.5 - cv, 1.0), d);
+  // (the shaded side a little lighter than the map's: light stone would turn muddy at its half)
+  d = mix(0.6, max(1.5 - cv, 1.0), d);
   if (wall) d *= mix(0.84, 0.96, clamp(v_p.z / 40.0, 0.0, 1.0));
   o = vec4(clamp((c + 0.03) * d, 0.0, 1.0), 1.0);
 }`;
 
-export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady, onTap }) {
+export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady, onTap, tiles }) {
   const items = [];          // the index's entries, each with its model once loaded
   let gl = null, prog = null, on = true, frameM = null;
   const R = Math.PI / 180;
@@ -105,6 +106,29 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     } catch { e.state = 0; }
   }
   map.on("moveend", look);
+
+  // the map tiles' houses under a model, found by their shape (the ids in the index cover the OpenStreetMap ways; a
+  // house the tiles number otherwise, a multipolygon, is found here): looked for once the tiles of a new view are in
+  const extra = new Set();
+  let scanned = "";
+  function scan() {
+    const ready = items.filter((e) => e.state === 2 && inView(e, 0.2));
+    const key = ready.map((e) => e.id).join() + "|" + map.getZoom().toFixed(1) + map.getCenter().toArray().map((v) => v.toFixed(3)).join();
+    if (!ready.length || key === scanned || !tiles || !map.getSource(tiles.source)) return;
+    scanned = key;
+    let added = false;
+    for (const f of map.querySourceFeatures(tiles.source, { sourceLayer: tiles.layer })) {
+      if (f.id == null || extra.has(f.id)) continue;
+      const g = f.geometry, r = g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null;
+      if (!r || r.length < 4) continue;
+      let x = 0, y = 0;
+      for (let i = 0; i < r.length - 1; i++) { x += r[i][0]; y += r[i][1]; }
+      x /= r.length - 1; y /= r.length - 1;
+      for (const e of ready) if (x > e.box[0] && x < e.box[2] && y > e.box[1] && y < e.box[3] && inRing([x, y], e.cut[0])) { extra.add(f.id); added = true; break; }
+    }
+    if (added) onReady?.(null);
+  }
+  map.on("idle", scan);
 
   // the file: a JSON header, then int16 corners (east, north, up in 1/q m, material) and their triangles; the shapes
   // drawn many times are copied into the close-up mesh here, once
@@ -221,7 +245,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
   return {
     hit,
     // the map tiles' buildings and the building model's parts the loaded models stand in for
-    hide: () => items.filter((e) => e.state === 2).flatMap((e) => e.hide),
+    hide: () => [...items.filter((e) => e.state === 2).flatMap((e) => e.hide), ...extra],
     covers(f) {
       const r = f.geometry?.coordinates?.[0];
       if (!r) return false;
@@ -235,7 +259,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       return false;
     },
     show(v) { on = v; map.triggerRepaint(); },
-    remove() { map.off("moveend", look); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); },
+    remove() { map.off("moveend", look); map.off("idle", scan); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); },
   };
 }
 
