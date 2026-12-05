@@ -36,8 +36,9 @@ for (const c of [...Object.values(cities), ...capitals].filter((x) => !process.e
   await m.close();
   await text(c);
 }
-// a capital: one load (its live feed is asked once), the vehicles of the city centre counted, and a close view taken
-// over each of the three busiest spots
+// a capital: one load (its live feed is asked once), the clock stopped there (a ?test hook of vehicles.mjs, so every
+// vehicle stays where it is while the close views load), and a close view over each of the three busiest spots, turned
+// so the leading vehicle shows its side
 async function capital(c) {
   const m = await b.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true });
   await m.goto(`${pageBase}/${c.slug}?test#map=14.2/${c.start[1]}/${c.start[0]}/0/0`, { waitUntil: "load" });
@@ -45,19 +46,31 @@ async function capital(c) {
   await m.addStyleTag({ content: HIDE });
   await m.waitForTimeout(3000);
   const spots = await m.evaluate((show) => {
+    window.__vehFreezeAt = performance.now();
     const vs = window.__vehicles().filter((v) => v.kind === show && !v.under);
-    const kx = Math.cos((vs[0]?.y || 0) * Math.PI / 180), near = (a, b) => Math.hypot((a.x - b.x) * kx, a.y - b.y) < 0.0022;
-    const ranked = vs.map((v) => ({ v, n: vs.filter((w) => near(v, w)).length })).sort((a, b) => b.n - a.n), picked = [];
-    for (const r of ranked) if (picked.length < 3 && !picked.some((p) => Math.hypot((p.x - r.v.x) * kx, p.y - r.v.y) < 0.006)) {
-      const around = vs.filter((w) => near(r.v, w));
-      picked.push({ x: around.reduce((s, w) => s + w.x, 0) / around.length, y: around.reduce((s, w) => s + w.y, 0) / around.length, n: r.n });
+    const kx = Math.cos((vs[0]?.y || 0) * Math.PI / 180), dist = (a, b) => Math.hypot((a.x - b.x) * kx, a.y - b.y);
+    const ranked = vs.map((v) => ({ v, n: vs.filter((w) => dist(v, w) < 0.0011).length })).sort((a, b) => b.n - a.n), picked = [];
+    for (const r of ranked) if (picked.length < 3 && !picked.some((p) => dist(p, r.v) < 0.003)) {
+      const around = vs.filter((w) => dist(r.v, w) < 0.0011);
+      picked.push({ x: around.reduce((s, w) => s + w.x, 0) / around.length, y: around.reduce((s, w) => s + w.y, 0) / around.length, n: r.n,
+        heading: Math.atan2(r.v.hd[0], r.v.hd[1]) * 180 / Math.PI, line: r.v.line });
     }
     return { all: window.__vehicles().length, shown: vs.length, picked };
   }, c.show);
   console.log(c.slug, JSON.stringify(spots));
   for (const [i, s] of spots.picked.entries()) {
-    // (a little left of and below the middle: the name sits bottom right, and nearer is larger in the tilted view)
-    await m.evaluate(([x, y, z]) => window.__tv.map.easeTo({ center: [x, y], zoom: z, pitch: 58, bearing: -28, offset: [-130, 40], duration: 0 }), [s.x, s.y, Number(process.env.OG_ZOOM) || 16.9]);
+    await m.evaluate(([x, y, z, bearing]) => window.__tv.map.jumpTo({ center: [x, y], zoom: z, pitch: 56, bearing }), [s.x, s.y, Number(process.env.OG_ZOOM) || 18, ((s.heading - 60 + 540) % 360) - 180]);
+    await m.waitForTimeout(1500);
+    // then by where its vehicles are drawn: their middle a little left of and below the centre (the name sits bottom
+    // right, and nearer is larger in the tilted view)
+    console.log(c.slug, i + 1, await m.evaluate((show) => {
+      const map = window.__tv.map;
+      const pts = window.__vehicles().filter((v) => v.kind === show && !v.under).map((v) => map.project([v.x, v.y])).filter((p) => p.x > -100 && p.x < 1300 && p.y > 60 && p.y < 700);
+      if (!pts.length) return "none in view";
+      const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+      map.panBy([cx - 500, cy - 360], { duration: 0 });
+      return `${pts.length} in view, moved by ${Math.round(cx - 500)},${Math.round(cy - 360)}`;
+    }, c.show));
     await m.waitForTimeout(9000);
     await m.screenshot({ path: `${out}/shot-${c.slug}-${i + 1}.png` });
   }
