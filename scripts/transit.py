@@ -107,6 +107,23 @@ def main():
                     continue
                 m = mask.get(r["service_id"], 0)
                 mask[r["service_id"]] = m | (1 << i) if r["exception_type"] == "1" else m & ~(1 << i)
+        # for the real-time index also the trips of the week before and the two after: a feed may give the same
+        # trip another id on another date (Ruter's trams do), and the index must know today's
+        around = {}
+        if KIND_RT.startswith("gtfsrt"):
+            win = [week[0] + dt.timedelta(days=i) for i in range(-7, 21)]
+            if "calendar.txt" in z.namelist():
+                for r in rows(z, "calendar.txt"):
+                    for i, d in enumerate(win):
+                        ds = d.strftime("%Y%m%d")
+                        if r["start_date"] <= ds <= r["end_date"] and r[d.strftime("%A").lower()] == "1":
+                            around.setdefault(r["service_id"], set()).add(i)
+            if "calendar_dates.txt" in z.namelist():
+                wdays = {d.strftime("%Y%m%d"): i for i, d in enumerate(win)}
+                for r in rows(z, "calendar_dates.txt"):
+                    i = wdays.get(r["date"])
+                    if i is not None:
+                        (around.setdefault(r["service_id"], set()).add if r["exception_type"] == "1" else around.setdefault(r["service_id"], set()).discard)(i)
         gstops = {}
         for r in rows(z, "stops.txt"):
             x, y = float(r["stop_lon"]), float(r["stop_lat"])
@@ -124,13 +141,13 @@ def main():
         trips = {}
         for r in rows(z, "trips.txt"):
             m = mask.get(r["service_id"], 0)
-            if m and r["route_id"] in groutes:
+            if (m or around.get(r["service_id"])) and r["route_id"] in groutes:
                 trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), r.get("direction_id") or "0")
         print(tag, len(gstops), "stops", len(trips), "trips running in the week", flush=True)
 
         # stream stop_times; a feed lists each trip's stops together
         cur, seq = None, []
-        shapes_needed = {}
+        shapes_needed, extra = {}, {}
 
         def flush(tid, seq):
             if tid not in trips or len(seq) < 2:
@@ -148,6 +165,10 @@ def main():
             rid, m, shape, direction = trips[tid]
             key = (tag + rid, tuple(sid for _, sid, _ in part))
             t0 = part[0][2]
+            # (a trip only of the weeks around: its id for the index, if its pattern runs this week too)
+            if not m:
+                extra.setdefault(key, []).append([t0, tid, seq[0][2]])
+                return
             offs = [t - t0 for _, _, t in part]
             p = patterns.setdefault(key, {"offs": [], "trips": [], "shape": tag + shape if shape else "", "ids": [], "dir": direction})
             p["offs"].append(offs)
@@ -180,6 +201,9 @@ def main():
             if cur is not None:
                 flush(cur, seq)
 
+        for key, ids in extra.items():
+            if key in patterns:
+                patterns[key]["ids"] += ids
         shapes = {}
         if shapes_needed and "shapes.txt" in z.namelist():
             for r in rows(z, "shapes.txt"):

@@ -125,7 +125,10 @@ export function mqtt(url, onMessage, { onState = () => {} } = {}) {
 // F: the city's row of site/data/feeds.json; T: its timetable (transit2.json, lines decoded); idx: its real-time index
 // (rt-index.json, see scripts/transit.py): per pattern the operator's route and direction, its stops' ids and its
 // trips' own ids and starts. The answer to asked trips ({key, pi, k, start, dayStart, line, along}) is a list of
-// {key, ki, sec} (sec seconds late at stop ki) or {key, at: [lon, lat], ts}; null when the source cannot be reached.
+// {key, ki, sec} (sec seconds late at stop ki) or {key, at: [lon, lat], ts}; null when the source cannot be reached,
+// and also when it answers but names none of many trips in view: the index no longer fits the operator's timetable
+// (built before its last change), and the map falls back to the timetable as when the source is down (vehicles.mjs)
+const unmatched = (asked, out, data) => data && asked.length >= 8 && !out.length;
 export function feedFor(F, T, idx, version = "") {
   const rt = F.rt, gids = idx.p.map((e) => e.s.map((i) => idx.sid[i]));
   // each pattern's trips by their start here: the trip's own start (seconds) and its ids
@@ -174,7 +177,7 @@ function tripUpdatesFeed(F, gids, trips, version) {
       const delay = new Map(stops), gs = gids[a.pi];
       for (let ki = Math.min(a.k + 1, gs.length - 1); ki < gs.length; ki++) if (delay.has(gs[ki])) { out.push({ key: a.key, ki, sec: delay.get(gs[ki]) }); break; }
     }
-    return out;
+    return unmatched(asked, out, byId.size > 50) ? null : out;
   };
 }
 
@@ -223,7 +226,7 @@ function hfpFeed(F, idx, trips) {
       const v = last.get(`${e.r}|${e.d + 1}|${hhmm(x.own)}|${day.format(new Date((a.dayStart + 43200) * 1000))}`);
       if (v && Date.now() - v.t < 60000) out.push({ key: a.key, at: [v.x, v.y], ts: v.ts });
     }
-    return out;
+    return unmatched(asked, out, last.size > 50) ? null : out;
   };
 }
 
@@ -280,6 +283,6 @@ function tflFeed(F, T, gids) {
       out.push({ key: a.key, ...m });
     }
     for (const [v, x] of byVeh) if (Date.now() - x.at > 1800000) byVeh.delete(v);
-    return out;
+    return unmatched(asked, out, veh.size > 10) ? null : out;
   };
 }
