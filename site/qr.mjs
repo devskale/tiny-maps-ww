@@ -1,8 +1,8 @@
-// A QR code for a link, drawn on this page (no service is asked): byte mode, error correction level M (or L), versions
-// 1 to 40 (up to 2,331 bytes at M). A link may end in a run of digits written in numeric mode (3.3 bits a digit instead
-// of 8): qr(text, { digits }) codes text and then the digits, read back by a scanner as one string. After the method
-// of ISO/IEC 18004 as Project Nayuki explains it. qr(text) gives the rows of dark (true) and light modules; qrPath(rows)
-// one SVG path of the dark ones, one unit per module.
+// A QR code for a link, drawn on this page (no service is asked): byte mode, error correction level M (or L),
+// versions 1 to 40 (up to 2,331 bytes at M; qr() stops at 25 unless asked for more). A link may end in a run of digits
+// written in numeric mode (3.3 bits a digit instead of 8): qr(text, { digits }) codes the text and then the digits,
+// read back by a scanner as one string. After the method of ISO/IEC 18004 as Project Nayuki explains it. qr(text)
+// gives the rows of dark (true) and light modules; qrPath(rows) one SVG path of the dark ones, one unit per module.
 const ECC_M = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
 const BLOCKS_M = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
 const ECC_L = [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
@@ -47,7 +47,7 @@ function remainder(data, div) {
   return r;
 }
 
-export function qr(text, { digits = "", ecc = "M", max = 40 } = {}) {
+export function qr(text, { digits = "", ecc = "M", max = 25 } = {}) {
   const bytes = [...new TextEncoder().encode(text)], [ECC, BLOCKS, levelBits] = LEVEL[ecc];
   const v = qrVersion(text, { digits, ecc, max });
   if (!v) return null;
