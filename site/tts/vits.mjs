@@ -358,12 +358,51 @@ async function phonemes(text, lang, variant, voice, lex) {
     let s = '';
     for (const p of pieces) s += /^[,.!?;:…]$/.test(p) ? p + (/[,;:]/.test(p) ? ' ' : '') : (s && !s.endsWith(' ') ? ' ' : '') + p;
     s = s.trim();
-    if (!/[.!?]$/.test(s)) s += '.';
+    // a piece before a name ends open ("Następny przystanek:"), a whole sentence with its full stop
+    if (!/[.!?:,;]$/.test(s)) s += '.';
     out.push(s);
   }
   return out;
 }
 export { normalize, phonemes };
+
+// ------------------------------------------------------------------ German names by the German voice
+// The sentence in pieces for mix.mjs: the German names and the words around them. The page marks the names it puts
+// into a sentence (U+2068 ... U+2069, i18n.js voiceText); a text without marks is searched: a word this voice's lexicon
+// does not have that is capitalised and in the German lexicon, or has ä, ö, ü or ß, is German, and German words next to
+// each other (spaces, hyphens, a slash) are one name. A suffix after an apostrophe (Turkish "Westbahnhof'a") stays with
+// this voice; a comma right after the name is said with it, as the English voice does.
+const inGermanLexicon = async (w) => !!((await shard(fnv(w) % 256))[w] || (await shard(fnv(w.toLowerCase()) % 256))[w.toLowerCase()]);
+export async function germanParts(text, lex, lower) {
+  const spans = [];
+  if (text.includes('⁨')) {
+    for (const m of text.matchAll(/⁨([^⁩]*)⁩/g)) spans.push([m.index, m.index + m[0].length, m[1]]);
+  } else {
+    const words = [];
+    for (const m of text.matchAll(/\p{L}+/gu)) {
+      const w = m[0];
+      if (/['’]$/.test(text.slice(0, m.index))) continue;   // the suffix of "Westbahnhof'a"
+      if (lex[lower(w)] || !(/[äöüß]/i.test(w) || (w[0] !== lower(w[0]) && w.length > 2 && await inGermanLexicon(w)))) continue;
+      words.push([m.index, m.index + w.length]);
+    }
+    for (const [a, b] of words) {
+      const last = spans[spans.length - 1];
+      if (last && /^[\s\-/]+$/.test(text.slice(last[1], a))) last[1] = b; else spans.push([a, b]);
+    }
+    for (const sp of spans) sp[2] = text.slice(sp[0], sp[1]);
+  }
+  const parts = [];
+  let at = 0;
+  for (const [a, b, name] of spans) {
+    if (a > at) parts.push({ text: text.slice(at, a), de: false });
+    const comma = text[b] === ',' ? 1 : 0;
+    parts.push({ text: name.replace(/\s*\/\s*/g, ', ') + (comma ? ',' : ''), de: true });
+    // a full stop after the name: the German voice ends its sentence itself
+    at = b + comma + (/^[.!?]\s*/.exec(text.slice(b + comma))?.[0].length ?? 0);
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), de: false });
+  return parts;
+}
 
 export async function load(lang = ARGS.get('lang')) {
   const voice = VOICE[lang];
@@ -374,8 +413,10 @@ export async function load(lang = ARGS.get('lang')) {
   ort.env.wasm.wasmPaths = { mjs: BASE + 'ort-wasm-simd-threaded.mjs' + Q, wasm: BASE + 'ort-wasm-simd-threaded.wasm' + Q };
   ort.env.wasm.numThreads = 1;
   const get = (f) => fetch(dir + f + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r; });
-  const [cfg, lex, model] = await Promise.all([get('voice.json').then((r) => r.json()), get('lex.json').then((r) => r.json()),
-    get('voice.onnx').then((r) => r.arrayBuffer())]);
+  const [cfg, lex, model, mix] = await Promise.all([get('voice.json').then((r) => r.json()), get('lex.json').then((r) => r.json()),
+    get('voice.onnx').then((r) => r.arrayBuffer()), import(BASE + 'mix.mjs' + Q)]);
+  // the German voice for the names (mix.mjs), loading alongside; until it is there the names get this voice's sounds
+  const german = mix.germanVoice(Q);
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
   const ids = (s) => {
     const m = cfg.phoneme_id_map, out = [...m['^'], ...m['_']];
@@ -383,26 +424,39 @@ export async function load(lang = ARGS.get('lang')) {
     return [...out, ...m['$']];
   };
   const rate = cfg.audio.sample_rate, inf = cfg.inference;
+  const lower = (w) => (lang === 'tr' ? w.toLocaleLowerCase('tr') : w.toLowerCase());
+  // this voice's samples for a piece of text (numbers already words); names in it, if any, with the mapped sounds
+  const own = async (plain) => {
+    const chunks = [];
+    for (const s of await phonemes(plain, lang, variant, voice, lex)) {
+      const x = ids(s);
+      const out = await session.run({
+        input: new ort.Tensor('int64', BigInt64Array.from(x.map(BigInt)), [1, x.length]),
+        input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(x.length)]), [1]),
+        scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale, inf.length_scale, inf.noise_w]), [3]),
+      });
+      if (chunks.length) chunks.push(new Float32Array(Math.round(rate * 0.2)));
+      chunks.push(out.output.data);
+    }
+    const audio = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0; for (const c of chunks) { audio.set(c, at); at += c.length; }
+    return audio;
+  };
+  // ready ("Stimme lädt" until then) once the German voice is there too, or after 20 s without it, as English
+  await mix.waitFor(german.loading, 20000);
   return {
     rate,
+    ready: german.loading,
     async synthesize(text) {
       const plain = normalize(voice === 'sh' ? latin(text) : text, voice, variant);
-      const chunks = [];
-      for (const s of await phonemes(plain, lang, variant, voice, lex)) {
-        const x = ids(s);
-        const out = await session.run({
-          input: new ort.Tensor('int64', BigInt64Array.from(x.map(BigInt)), [1, x.length]),
-          input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(x.length)]), [1]),
-          scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale, inf.length_scale, inf.noise_w]), [3]),
-        });
-        if (chunks.length) chunks.push(new Float32Array(Math.round(rate * 0.2)));
-        chunks.push(out.output.data);
-      }
-      const audio = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-      let at = 0; for (const c of chunks) { audio.set(c, at); at += c.length; }
-      let peak = 0; for (const s of audio) peak = Math.max(peak, Math.abs(s));
-      if (peak > 0.99) for (let i = 0; i < audio.length; i++) audio[i] *= 0.99 / peak;
-      return { audio, rate };
+      const parts = await germanParts(plain, lex, lower);
+      const names = parts.some((p) => p.de);
+      // still loading after all (slow connection): a sentence with a German name waits a little more for it
+      if (names && !german.de) await mix.waitFor(german.loading, 8000);
+      let audio;
+      if (!names || !german.de) { audio = mix.remembered('all:' + voice + plain); if (!audio) mix.remember('all:' + voice + plain, audio = await own(plain)); }
+      else audio = await mix.mixed(parts, { rate, local: own, de: german.de, tag: voice });
+      return { audio: mix.limit(audio), rate };
     },
   };
 }
