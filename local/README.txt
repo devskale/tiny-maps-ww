@@ -33,6 +33,10 @@ What still needs the internet / Was weiterhin Internet braucht
   The map tiles (OpenFreeMap), live departures (Wiener Linien), routes (FOSSGIS) and the address search
   (Photon, Nominatim) come from these open services, as on maps.nenaj.at. Everything else runs here.
   Kartenkacheln, Abfahrten, Routen und Adresssuche kommen wie online von diesen offenen Diensten.
+  The Miniatur look (settings) loads aerial photos from basemap.at and the City of Vienna (mapsneu.wien.gv.at),
+  only while it is chosen.
+  Der Kartenstil Miniatur (Einstellungen) lädt Luftbilder von basemap.at und der Stadt Wien (mapsneu.wien.gv.at),
+  nur solange er gewählt ist.
 
 Transit updates / Öffis aktualisieren
   How often the live times in Vienna are read, in seconds: for the vehicles already on the map, and for new ones.

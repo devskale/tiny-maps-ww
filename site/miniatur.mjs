@@ -325,7 +325,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const onMove = () => {
     if (!on || !map.getLayer("ortho")) return;
     const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
-    map.setLayerZoomRange("ortho", 0, wien ? WIEN_FROM + 0.4 : 24);
+    map.setLayerZoomRange("ortho", 7.9, wien ? WIEN_FROM + 0.4 : 24);
     syncHouses();
   };
 
