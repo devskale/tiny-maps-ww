@@ -25,3 +25,6 @@ Noch einmal bestätigen, und das war es schon.
 Die Karte liegt jetzt auf deinem Startbildschirm.
 Sie öffnet sich wie jede andere App, merkt sich, was du schon gesehen hast, und bleibt von selbst aktuell.
 Das klappt übrigens auch mit der Weltkarte. Kostenlos und ohne Konto.
+# charging stations on the way (site/charging.mjs)
+Du hast die Ladestation erreicht.
+Die Ladestation ist jetzt besetzt.
