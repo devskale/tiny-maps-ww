@@ -2152,7 +2152,7 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
    costs more than in Wien
    - Helsinki (HSL): the trams green below, white above, as the Artic and the Variotram (a Flexity's shape); the metro
      orange; the local trains white with purple; the buses HSL blue with a white roof
-   - Oslo (Ruter): the trams blue with a light grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
+   - Oslo (Ruter): the trams blue with a blue-grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
      silver as Wien's (the MX3000 is too)
    - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too) */
 // (their destination displays' light: Wien's amber LEDs by default, London's white blinds)
@@ -2165,7 +2165,7 @@ const LIVERY = {
     bus: { types: [["BUS12P", 0.8], ["BUSGP", 0.2]], c1: "#007AC9", c2: "#F0F1EE", c3: "#007AC9" },
   },
   oslo: {
-    tram: { types: [["FLEX", 1]], c1: "#1F5FAD", c2: "#D5D9DD", c3: "#1F5FAD" },
+    tram: { types: [["FLEX", 1]], c1: "#2A6BC2", c2: "#B3C3D8", c3: "#2A6BC2" },
     bus: { types: [["BUS12P", 0.65], ["BUSGP", 0.35]], c1: "#E60000", c2: "#D3D5D7", c3: "#E60000" },
   },
   london: { bus: { types: [["DD", 1]], c1: "#E1251B", c2: "#C81E17", c3: "#E1251B" } },
