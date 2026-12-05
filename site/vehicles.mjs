@@ -234,7 +234,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (fresh: gathered now whatever the time, for a round that starts because the view left the box: a jump, a search)
   function vehicles(view, fresh = false) {
     const { day, sec } = clock(roundAhead);
-    const tnow = performance.now(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
+    const tnow = testNow(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
     // terminus stand one behind the other, see queue())
     const claimed = new Set();
@@ -368,7 +368,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
   // (byTimetable: the server's day limit is reached, see app.js: no readings until it is lifted, and the timetable's
   // vehicles stand in at once instead of after three minutes of failed readings)
-  const byPlan = () => !(liveFor || feed) || planOnly || byTimetable() || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  // (?test: window.__vehPlanOnly, the timetable's vehicles only and no readings at all, the same on every run)
+  const byPlan = () => !(liveFor || feed) || planOnly || byTimetable() || (TEST && !!window.__vehPlanOnly) || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   // (a line under another name in the real-time data: the Badner Bahn is BB in the timetable, WLB there)
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
@@ -379,7 +380,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // asked for without an answer waits for the normal pace
     const fresh = !planOnly && performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
     const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
-    if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
+    if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13 || (TEST && window.__vehPlanOnly)) return;
     liveBusy = true; liveAt = performance.now();
     // (a reading that never comes back, a request or a worker hanging, counts as failed after 30 s: liveBusy must
     // always clear, or the vehicles would never be read again until a reload)
@@ -554,7 +555,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     // the one behind moves back and up again gradually (at most 5 m a second), not with a jump of a car's length
     // when the one in front leaves
-    const now = performance.now();
+    const now = testNow();
     for (const a of info) {
       const k = a.q.key, goal = want.get(k) || 0, was = queued.get(k);
       if (!was && !goal) continue;
@@ -610,7 +611,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
       roundBox = [w - px, s - py, e + px, n + py];
       roundAhead = targetAt - t; roundBack = len / 1000;
+      const v0 = TEST ? performance.now() : 0;
       round = vehicles(roundBox, left);
+      if (TEST) { const dv = performance.now() - v0; stats.vehMs += dv; stats.vehN++; stats.vehMax = Math.max(stats.vehMax, dv); }
       for (const q of round) {
         // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
         // so it glides on from the start instead of standing a round)
@@ -935,7 +938,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
   if (TEST) {
-    window.__vehParts = (pi, key, along) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap })); };
+    window.__vehParts = (pi, key, along) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap, w: V.w, h: V.h })); };
+    // a trip's lateness as a reading would set it (seconds, at where it is): two trips put on one spot
+    window.__vehLate = (key, sec) => { setLate(key, sec, null, true); map.triggerRepaint(); };
+    // one step of the drawing's clock without a frame: the rounds and the gliding at time t (as testNow), for the
+    // spacing test (scripts/test_spacing.mjs)
+    window.__vehStep = (t) => { window.__vehFreezeAt = t; live = glide(t); return live.length; };
     window.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
     window.__vehShape = (pi, d) => shapeAt(P[pi], d);
     // how far a point is from a course as drawn, in metres
@@ -1010,7 +1018,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     instAll.n = total;
   }
   // (?test: the time spent here, the corners and the draw calls, for the browser tests: window.__vehStats)
-  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0 };
+  // (vehMs, vehN, vehMax: the rounds' own time, vehicles() with its spacing)
+  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0, vehMs: 0, vehN: 0, vehMax: 0 };
   if (TEST) window.__vehStats = stats;
   const SYNC = TEST && new URLSearchParams(location.search).has("vehsync"), px1 = new Uint8Array(4);
   // where the camera is, in the frame's own coordinates (for the light on the bodies): the point the matrix sends to
@@ -1346,7 +1355,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, raw: q.raw, side: q.side || 0 }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();
