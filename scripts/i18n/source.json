@@ -357,5 +357,48 @@
   "{n} changes": "{n} changes",
   "Tip: ": "Tip: ",
   "Language": "Language"
+ },
+ "voice": {
+  "Route started. {time} to go.": "Route started. {time} to go.",
+  "Route started. {time} on foot to go.": "Route started. {time} on foot to go.",
+  "Route started. {time} by bike to go.": "Route started. {time} by bike to go.",
+  "Finding a new route.": "Finding a new route.",
+  "You have arrived.": "You have arrived.",
+  "Get off and push from here.": "Get off and push from here.",
+  "Your destination is in {d}.": "Your destination is in {d}.",
+  "In {d}, {what}{then}.": "In {d}, {what}{then}.",
+  "Now {what}{then}.": "Now {what}{then}.",
+  "{what} onto {street}": "{what} onto {street}",
+  ", then {next}": ", then {next}",
+  ", then you have arrived": ", then you have arrived",
+  "End of the average speed check.": "End of the average speed check.",
+  "{what} in {d}{limit}{over}.": "{what} in {d}{limit}{over}.",
+  "Speed camera": "Speed camera",
+  "Red light camera": "Red light camera",
+  "Average speed check": "Average speed check",
+  ", limit {n}": ", limit {n}",
+  ", over {d}": ", over {d}",
+  "Next stop: {stop}.": "Next stop: {stop}.",
+  " This is the last stop.": " This is the last stop.",
+  " Change for the {line}.": " Change for the {line}.",
+  " Change for the {lines}.": " Change for the {lines}.",
+  "and": "and",
+  "Terminus. Please all get off.": "Terminus. Please all get off.",
+  "{n} metres": {
+   "one": "{n} metre",
+   "other": "{n} metres"
+  },
+  "{n} kilometres": {
+   "one": "{n} kilometre",
+   "other": "{n} kilometres"
+  },
+  "{n} minutes": {
+   "one": "{n} minute",
+   "other": "{n} minutes"
+  },
+  "{n} hours": {
+   "one": "{n} hour",
+   "other": "{n} hours"
+  }
  }
 }

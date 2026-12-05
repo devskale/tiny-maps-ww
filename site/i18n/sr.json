@@ -357,5 +357,52 @@
   "{n} changes": "преседања: {n}",
   "Tip: ": "Савет: ",
   "Language": "Језик"
+ },
+ "voice": {
+  "Route started. {time} to go.": "Рута је покренута. До одредишта {time}.",
+  "Route started. {time} on foot to go.": "Рута је покренута. До одредишта {time} пешке.",
+  "Route started. {time} by bike to go.": "Рута је покренута. До одредишта {time} бициклом.",
+  "Finding a new route.": "Рачунам нову руту.",
+  "You have arrived.": "Стигли сте на одредиште.",
+  "Get off and push from here.": "Одавде сиђите са бицикла и гурајте га.",
+  "Your destination is in {d}.": "Ваше одредиште је за {d}.",
+  "In {d}, {what}{then}.": "За {d} {what}{then}.",
+  "Now {what}{then}.": "Сада {what}{then}.",
+  "{what} onto {street}": "{what} у {street}",
+  ", then {next}": ", затим {next}",
+  ", then you have arrived": ", затим сте на одредишту",
+  "End of the average speed check.": "Крај контроле просечне брзине.",
+  "{what} in {d}{limit}{over}.": "{what} за {d}{limit}{over}.",
+  "Speed camera": "Радар",
+  "Red light camera": "Камера за црвено светло",
+  "Average speed check": "Контрола просечне брзине",
+  ", limit {n}": ", ограничење {n}",
+  ", over {d}": ", на деоници од {d}",
+  "Next stop: {stop}.": "Следећа станица: {stop}.",
+  " This is the last stop.": " Последња станица.",
+  " Change for the {line}.": " Преседање на линију {line}.",
+  " Change for the {lines}.": " Преседање на линије {lines}.",
+  "and": "и",
+  "Terminus. Please all get off.": "Последња станица. Молимо све путнике да изађу.",
+  "{n} metres": {
+   "one": "{n} метар",
+   "few": "{n} метра",
+   "other": "{n} метара"
+  },
+  "{n} kilometres": {
+   "one": "{n} километар",
+   "few": "{n} километра",
+   "other": "{n} километара"
+  },
+  "{n} minutes": {
+   "one": "{n} минута",
+   "few": "{n} минуте",
+   "other": "{n} минута"
+  },
+  "{n} hours": {
+   "one": "{n} сат",
+   "few": "{n} сата",
+   "other": "{n} сати"
+  }
  }
 }

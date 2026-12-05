@@ -1,12 +1,12 @@
-// German is written in the code and English comes from this file; the other 49 languages (the ones Omarchy speaks, and Albanian)
-// come from /i18n/<code>.json, fetched once at start. The language follows ?lang= in the address, else the
-// browser. Nothing is stored.
-export const LANGS = [["de", "Deutsch"], ["en", "English"], ["sq", "Shqip"], ["ar", "العربية"], ["bn", "বাংলা"], ["bg", "Български"], ["ca", "Català"],
+// German is written in the code and English comes from this file; the other 51 languages (the ones Omarchy speaks,
+// Albanian, Bosnian and Serbian in Latin letters) come from /i18n/<code>.json, fetched once at start. The language
+// follows ?lang= in the address, else the browser. Nothing is stored.
+export const LANGS = [["de", "Deutsch"], ["en", "English"], ["sq", "Shqip"], ["ar", "العربية"], ["bn", "বাংলা"], ["bs", "Bosanski"], ["bg", "Български"], ["ca", "Català"],
   ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["hr", "Hrvatski"], ["cs", "Čeština"], ["da", "Dansk"], ["nl", "Nederlands"], ["et", "Eesti"],
   ["fil", "Filipino"], ["fi", "Suomi"], ["fr", "Français"], ["el", "Ελληνικά"], ["he", "עברית"], ["hi", "हिन्दी"], ["hu", "Magyar"],
   ["is", "Íslenska"], ["id", "Bahasa Indonesia"], ["ga", "Gaeilge"], ["it", "Italiano"], ["ja", "日本語"], ["ko", "한국어"], ["lv", "Latviešu"],
   ["lt", "Lietuvių"], ["ms", "Bahasa Melayu"], ["no", "Norsk"], ["fa", "فارسی"], ["pl", "Polski"], ["pt-BR", "Português (Brasil)"],
-  ["pt", "Português (Portugal)"], ["ro", "Română"], ["ru", "Русский"], ["sr", "Српски"], ["si", "සිංහල"], ["sk", "Slovenčina"],
+  ["pt", "Português (Portugal)"], ["ro", "Română"], ["ru", "Русский"], ["sr", "Српски"], ["sr-Latn", "Srpski (latinica)"], ["si", "සිංහල"], ["sk", "Slovenčina"],
   ["sl", "Slovenščina"], ["es-MX", "Español"], ["sw", "Kiswahili"], ["sv", "Svenska"], ["ta", "தமிழ்"], ["th", "ไทย"], ["tr", "Türkçe"],
   ["uk", "Українська"], ["ur", "اردو"], ["uz", "Oʻzbekcha"], ["vi", "Tiếng Việt"]];
 const CODES = new Map(LANGS.map(([c]) => [c.toLowerCase(), c]));
@@ -15,6 +15,7 @@ function match(tag) {
   const t = String(tag || "").toLowerCase().replace("_", "-");
   if (CODES.has(t)) return CODES.get(t);
   if (/^zh-(tw|hk|mo|hant)/.test(t)) return "zh-TW";
+  if (/^sr-(latn|me)/.test(t) || t === "sh") return "sr-Latn";
   const base = t.split("-")[0];
   const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
   return alias[base] || CODES.get(base) || null;
@@ -27,7 +28,8 @@ export const LANG = (() => {
 })();
 export const LOCALE = LANG === "de" ? "de-AT" : LANG === "en" ? "en-GB" : LANG;
 export const RTL = ["ar", "he", "fa", "ur"].includes(LANG);
-export const HAS_VOICE = LANG === "de" || LANG === "en";
+// spoken announcements: German (tiny-voca-de), English (tiny-voca), and the voices of tts/vits.mjs
+export const HAS_VOICE = ["de", "en", "tr", "pl", "hr", "bs", "sr", "sr-Latn"].includes(LANG);
 // the name field of the map tiles for this language (OpenMapTiles name:xx), with Latin and local names after it
 export const NAME_KEYS = { "zh-CN": ["name:zh", "name:zh-Hans"], "zh-TW": ["name:zh-Hant", "name:zh"], "pt-BR": ["name:pt"], "es-MX": ["name:es"], no: ["name:no", "name:nb"] }[LANG]
   || [`name:${LANG}`];
@@ -108,6 +110,21 @@ export const placeName = (name) => (LANG === "de" ? name : T?.places?.[name] ?? 
 export const nav = (s, vars) => fill(T?.nav?.[s] ?? s, vars);
 export const continent = (de, en) => (LANG === "de" ? de : T?.continents?.[de] ?? en);
 export const tipText = (de, en) => (LANG === "de" ? de : T?.tips?.[de] ?? en);
+// the spoken announcements of the other voices, written in English in the code ("Next stop: {stop}."). Stop, street and
+// place names are German: they reach the voice between U+2068 and U+2069, so it can say them with German sounds
+const NAME_VARS = new Set(["stop", "street"]);
+export function voiceText(s, vars) {
+  if (!T?.voice || !vars) return fill(T?.voice?.[s] ?? s, vars);
+  const v = {};
+  for (const k in vars) v[k] = NAME_VARS.has(k) && vars[k] ? `\u2068${vars[k]}\u2069` : vars[k];
+  return fill(T.voice[s] ?? s, v);
+}
+// a number with its unit as said, in the right plural ("200 metrów", "2 kilometry", "1 minuta")
+export function voiceCount(s, n) {
+  const forms = T?.voice?.[s] ?? s;
+  const f = typeof forms === "string" ? forms : forms[new Intl.PluralRules(LOCALE).select(n)] ?? forms.other;
+  return fill(f, { n: n.toLocaleString(LOCALE) });
+}
 
 // the page's own text: every text node and label whose words are in the table
 export function translatePage(root = document.body) {

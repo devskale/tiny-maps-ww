@@ -1,7 +1,7 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
 import * as maplibregl from "./maplibre-gl.mjs?v=20261204195311";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204195311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204195311";
 import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204195311";
 const V = "20261204195311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
@@ -2412,12 +2412,12 @@ function warnCams(done) {
   nav.section = null;
   if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || !inRing(player.pos, AT_RING)) return;
   if (nav.camsFor !== nav.route) { nav.camsFor = nav.route; nav.cams = []; routeCams().then((c) => { if (nav.camsFor === nav.route) nav.cams = c; }); return; }
-  const en = LANG === "en";
+  const en = LANG !== "de";
   for (const c of nav.cams || []) {
     if (c.section && done >= c.at && done < c.end) nav.section = c;
     if (c.section && !c.ended && c.said && done >= c.end) {
       c.ended = true;
-      speak(en ? "End of the average speed check." : "Ende der Abschnittskontrolle.", true, true);
+      speak(en ? vt("End of the average speed check.") : "Ende der Abschnittskontrolle.", true, true);
       flash(tr("Ende der Abschnittskontrolle"));
     }
     const ahead = c.at - done;
@@ -2425,10 +2425,11 @@ function warnCams(done) {
     // two boxes close together (one each way, or a section start) are one warning
     for (const o of nav.cams) if (!o.section && !c.section && o.at >= c.at && o.at - c.at < 150) o.said = true;
     c.said = true;
-    const m = Math.max(50, Math.round(ahead / 50) * 50), lim = c.limit ? (en ? `, limit ${c.limit}` : `, erlaubt sind ${c.limit}`) : "";
-    const what = c.section ? (en ? "Average speed check" : "Abschnittskontrolle") : c.red ? (en ? "Red light camera" : "Rotlichtkamera") : (en ? "Speed camera" : "Radarbox");
+    const m = Math.max(50, Math.round(ahead / 50) * 50), lim = c.limit ? (en ? vt(", limit {n}", { n: c.limit }) : `, erlaubt sind ${c.limit}`) : "";
+    const what = en ? vt(c.section ? "Average speed check" : c.red ? "Red light camera" : "Speed camera") : c.section ? "Abschnittskontrolle" : c.red ? "Rotlichtkamera" : "Radarbox";
     const km = c.section ? Math.round((c.end - c.at) / 100) / 10 : 0;
-    speak(`${what} ${en ? "in" : "in"} ${sayDist(m)}${lim}${c.section ? (en ? `, over ${km} kilometres` : `, auf ${km.toLocaleString("de-AT")} Kilometern`) : ""}.`, true, true);
+    speak(en ? vt("{what} in {d}{limit}{over}.", { what, d: sayDist(m), limit: lim, over: c.section ? vt(", over {d}", { d: LANG === "en" ? `${km} kilometres` : voiceCount("{n} kilometres", km) }) : "" })
+      : `${what} in ${sayDist(m)}${lim}${c.section ? `, auf ${km.toLocaleString("de-AT")} Kilometern` : ""}.`, true, true);
     flash(tr(c.section ? "Abschnittskontrolle in {d}" : c.red ? "Rotlichtkamera in {d}" : "Radarbox in {d}", { d: fmtDist(m) }) + (c.limit ? ` (${c.limit} km/h)` : ""));
   }
 }
@@ -2848,12 +2849,12 @@ function announceStop(v, k) {
   const nameOf = (x) => x?.name || "";
   metroLinesAt().then((m) => {
     if (!riding) return;
-    const say = LANG === "en" ? (t) => t.en : (t) => t.de;
+    const say = LANG === "de" ? (t) => t.de : (t) => t.en;
     if (!next) {
       sign.querySelector("small").textContent = tr("Endstation {stop}", { stop: nameOf(stops[stops.length - 1]) });
       sign.querySelector("b").textContent = tr("Bitte alle aussteigen.");
       sign.querySelector(".ride-text span").textContent = "";
-      speak(say({ de: "Endstation. Bitte alle aussteigen.", en: "Terminus. Please all get off." }), true, true);
+      speak(say({ de: "Endstation. Bitte alle aussteigen.", en: vt("Terminus. Please all get off.") }), true, true);
       return;
     }
     const last = k + 1 === stops.length - 1;
@@ -2864,7 +2865,8 @@ function announceStop(v, k) {
     sign.querySelector(".ride-text span").textContent = change.length ? tr("Umsteigen zu {lines}", { lines: change.join(", ") }) : "";
     speak(say({
       de: `Nächste Haltestelle: ${next.name}.${last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`,
-      en: `Next stop: ${next.name}.${last ? " This is the last stop." : ""}${change.length ? ` Change for the ${list(change, "and")}.` : ""}`,
+      en: vt("Next stop: {stop}.", { stop: next.name }) + (last ? vt(" This is the last stop.") : "")
+        + (change.length ? vt(change.length === 1 ? " Change for the {line}." : " Change for the {lines}.", { line: change[0], lines: list(change, vt("and")) }) : ""),
     }), true, true);
   });
 }
@@ -3996,7 +3998,7 @@ function reroute(quiet) {
   nav.lastReroute = Date.now(); nav.off = 0;
   const again = nav.reroute === "failed";
   nav.reroute = "busy";
-  if (!quiet) { navTopState("reroute"); if (!again) speak(LANG === "en" ? "Finding a new route." : "Route wird neu berechnet.", true); }
+  if (!quiet) { navTopState("reroute"); if (!again) speak(LANG !== "de" ? vt("Finding a new route.") : "Route wird neu berechnet.", true); }
   voice.said.clear();
   navRoute().then((ok) => {
     if (!nav.on) return;
@@ -4020,7 +4022,7 @@ function navUpdate() {
   showSpeed(done);
   if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
-  if (left < 25 && d < 60) { speak(LANG === "en" ? "You have arrived." : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
+  if (left < 25 && d < 60) { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
   // the next move: the first one ahead of where you are. A street that only changes its name, or "carry on
   // straight", is no move: it is neither shown nor read out
   nav.moves ??= nav.steps.filter((m) => m.type !== "depart" && m.type !== "new name" && !(m.type === "continue" && (!m.mod || m.mod === "straight")))
@@ -4036,7 +4038,7 @@ function navUpdate() {
   warnCams(done);
   // by bike, where the way goes on only on foot (a pedestrian zone, steps): once, as you get there
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
-  if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG === "en" ? "Get off and push from here." : "Ab hier bitte absteigen und schieben.");
+  if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG !== "de" ? vt("Get off and push from here.") : "Ab hier bitte absteigen und schieben.");
   delete $("navTop").dataset.state;
   navGlyph(TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight, st.type === "arrive");
   setText("navWhat", sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : ""));
@@ -4238,8 +4240,8 @@ async function navOrigin(p, acc) {
   nav.planning = false;
   if (!nav.on) return;
   if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
-  speak(LANG === "en"
-    ? `Route started. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "on foot " : nav.profile === "bike" ? "by bike " : ""}to go.`
+  speak(LANG !== "de"
+    ? vt(nav.profile === "foot" ? "Route started. {time} on foot to go." : nav.profile === "bike" ? "Route started. {time} by bike to go." : "Route started. {time} to go.", { time: sayTime(nav.route.seconds) })
     : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
   nav.fix ??= { p, v: 0, h: null, t: performance.now(), acc, cached: true };
   snapFix(nav.fix);
@@ -4741,13 +4743,15 @@ async function addressAt(point, lngLat) {
 
 /* ---------- spoken directions, with a speech model running in the page ----------
    German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
-   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
+   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
+   (tts/vits.mjs, see docs/voices.md), their sentences from /i18n/<lang>.json "voice" (voiceText, voiceCount). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
 function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
-  voice.loading = voiceEngine(new URL(LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/voca.mjs?v=${DV}`, location.href).href).then((e) => {
+  // (the voices of tts/vits.mjs take the language from their address: the worker calls load() without arguments)
+  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}`, location.href).href).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
     playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
@@ -4830,10 +4834,12 @@ async function playQueue() {
 }
 const sayDist = (m) => { const km = Math.round(m / 100) / 10; return LANG === "en"
   ? (m >= 950 ? `${km} kilometre${km === 1 ? "" : "s"}` : `${Math.round(m / 10) * 10} metres`)
+  : LANG !== "de" ? (m >= 950 ? voiceCount("{n} kilometres", km) : voiceCount("{n} metres", Math.round(m / 10) * 10))
   : (m >= 950 ? (km === 1 ? "einem Kilometer" : `${km.toLocaleString("de-AT")} Kilometern`) : `${Math.round(m / 10) * 10} Metern`); };
 // a duration as it is said ("eine Stunde zehn Minuten", "1 hour 10 minutes"), not as it is shown ("1 h 10 min")
 const sayTime = (sec) => {
   const all = Math.max(1, Math.round(sec / 60)), h = Math.floor(all / 60), m = all % 60, en = LANG === "en";
+  if (!en && LANG !== "de") return [h && voiceCount("{n} hours", h), (m || !h) && voiceCount("{n} minutes", m)].filter(Boolean).join(" ");
   const part = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
   return [h && part(h, en ? "1 hour" : "eine Stunde", en ? "hours" : "Stunden"), (m || !h) && part(m, en ? "1 minute" : "eine Minute", en ? "minutes" : "Minuten")].filter(Boolean).join(" ");
 };
@@ -4893,22 +4899,23 @@ function announce(next, after) {
   for (const b of bands) if (b >= band) voice.said.add(key(next, b));
   // the destination gets one heads-up (car 200 m, bike 60 m) and then "Du hast dein Ziel erreicht" as you arrive
   if (st.type === "arrive" && (bands.length < 3 || band !== bands[1])) return;
-  const en = LANG === "en", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const en = LANG !== "de", low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
   const now = band === bands[bands.length - 1];
-  const what = (en ? sayEn(st) : say(st)) + (st.name && st.type !== "arrive" ? (en ? ` onto ${st.name}` : ` in ${st.name}`) : "");
+  const move = en ? sayEn(st) : say(st);
+  const what = st.name && st.type !== "arrive" ? (en ? vt("{what} onto {street}", { what: move, street: st.name }) : `${move} in ${st.name}`) : move;
   // two moves close together are one announcement: "Jetzt rechts abbiegen, dann leicht rechts halten"
   const gap = after ? after.metres - next.metres : Infinity;
   const join = gap < (nav.profile === "car" ? 150 : nav.profile === "bike" ? 60 : 30);
   let then = "";
   if (join) {
     const a = after.st;
-    then = a.type === "arrive" ? (en ? ", then you have arrived" : ", dann bist du am Ziel") : (en ? `, then ${low(sayEn(a))}` : `, dann ${low(say(a))}`);
+    then = a.type === "arrive" ? (en ? vt(", then you have arrived") : ", dann bist du am Ziel") : (en ? vt(", then {next}", { next: low(sayEn(a)) }) : `, dann ${low(say(a))}`);
     // the moves after it would come up right away: they are part of this one now
     for (const b of bands) if (b >= gap || now) voice.said.add(key(after, b));
   }
   // the destination is not a move: "In 200 Metern ist dein Ziel", not "In 200 Metern Ziel erreicht"
-  if (st.type === "arrive") speak(en ? `Your destination is in ${sayDist(next.metres)}.` : `In ${sayDist(next.metres)} ist dein Ziel.`, true, true);
-  else speak(en ? (now ? `Now ${low(what)}${then}.` : `In ${sayDist(next.metres)}, ${low(what)}${then}.`)
+  if (st.type === "arrive") speak(en ? vt("Your destination is in {d}.", { d: sayDist(next.metres) }) : `In ${sayDist(next.metres)} ist dein Ziel.`, true, true);
+  else speak(en ? vt(now ? "Now {what}{then}." : "In {d}, {what}{then}.", { what: low(what), then, d: sayDist(next.metres) })
                 : (now ? `Jetzt ${low(what)}${then}.` : `In ${sayDist(next.metres)} ${low(what)}${then}.`), true, true);
 }
 

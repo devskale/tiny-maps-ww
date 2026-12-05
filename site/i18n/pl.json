@@ -357,5 +357,56 @@
   "{n} changes": "przesiadki: {n}",
   "Tip: ": "Wskazówka: ",
   "Language": "Język"
+ },
+ "voice": {
+  "Route started. {time} to go.": "Trasa rozpoczęta. Do celu {time}.",
+  "Route started. {time} on foot to go.": "Trasa rozpoczęta. Do celu {time} pieszo.",
+  "Route started. {time} by bike to go.": "Trasa rozpoczęta. Do celu {time} rowerem.",
+  "Finding a new route.": "Wyznaczam nową trasę.",
+  "You have arrived.": "Jesteś u celu.",
+  "Get off and push from here.": "Od tego miejsca zsiądź z roweru i prowadź go.",
+  "Your destination is in {d}.": "Twój cel jest za {d}.",
+  "In {d}, {what}{then}.": "Za {d} {what}{then}.",
+  "Now {what}{then}.": "Teraz {what}{then}.",
+  "{what} onto {street}": "{what} w {street}",
+  ", then {next}": ", a potem {next}",
+  ", then you have arrived": ", a potem jesteś u celu",
+  "End of the average speed check.": "Koniec odcinkowego pomiaru prędkości.",
+  "{what} in {d}{limit}{over}.": "{what} za {d}{limit}{over}.",
+  "Speed camera": "Fotoradar",
+  "Red light camera": "Kamera na czerwone światło",
+  "Average speed check": "Odcinkowy pomiar prędkości",
+  ", limit {n}": ", limit {n}",
+  ", over {d}": ", odcinek {d}",
+  "Next stop: {stop}.": "Następny przystanek: {stop}.",
+  " This is the last stop.": " Ostatni przystanek.",
+  " Change for the {line}.": " Przesiadka na {line}.",
+  " Change for the {lines}.": " Przesiadka na linie {lines}.",
+  "and": "i",
+  "Terminus. Please all get off.": "Ostatni przystanek. Prosimy wszystkich o opuszczenie pojazdu.",
+  "{n} metres": {
+   "one": "{n} metr",
+   "few": "{n} metry",
+   "many": "{n} metrów",
+   "other": "{n} metra"
+  },
+  "{n} kilometres": {
+   "one": "{n} kilometr",
+   "few": "{n} kilometry",
+   "many": "{n} kilometrów",
+   "other": "{n} kilometra"
+  },
+  "{n} minutes": {
+   "one": "{n} minuta",
+   "few": "{n} minuty",
+   "many": "{n} minut",
+   "other": "{n} minuty"
+  },
+  "{n} hours": {
+   "one": "{n} godzina",
+   "few": "{n} godziny",
+   "many": "{n} godzin",
+   "other": "{n} godziny"
+  }
  }
 }
