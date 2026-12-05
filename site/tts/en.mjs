@@ -2,7 +2,11 @@
 // its phonemizer dizione (Apache-2.0, dictionary from CMUdict). One GGUF file of 8 MB holds the model and the
 // phonemizer tables; no ONNX Runtime and no WebAssembly. Same shape as voca.mjs: load(), then synthesize(text).
 const BASE = new URL('./en/', import.meta.url).href;
-const Q = new URL(import.meta.url).search;
+// ?de=0 (outside Austria): no German voice for the names, the whole sentence in English; the rest of the query is
+// the files' version, so it stays out of their addresses
+const ARGS = new URL(import.meta.url).searchParams, NOMIX = ARGS.get('de') === '0';
+ARGS.delete('de');
+const Q = ARGS.size ? '?' + ARGS : '';
 // a little slower than the voices' own pace: announcements are heard while driving or riding, often with noise around
 const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
 
@@ -16,9 +20,9 @@ export async function load() {
   await useWasm(BASE + 'matmul.wasm' + Q);
   const isEnglish = (w) => phonemizer.isWord(w);
   // the German voice says the German names (mix.mjs, loaded alongside; without it the names get the mapped sounds below)
-  const german = mix.germanVoice(Q);
+  const german = NOMIX ? { de: null, loading: Promise.resolve() } : mix.germanVoice(Q);
   const english = async (text) => {
-    const { ids, stress } = phonemizer.phonemize(await germanNames(text, isEnglish));
+    const { ids, stress } = phonemizer.phonemize(NOMIX ? text : await germanNames(text, isEnglish));
     return voca.synthesize(ids, stress, { voice: 'F2', speed: SPEED }).audio;
   };
   // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
@@ -29,7 +33,7 @@ export async function load() {
     // F2: the female voice, like the German one
     async synthesize(text) {
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
-      if (!german.de && germanWords(text, isEnglish).length) await mix.waitFor(german.loading, 8000);
+      if (!NOMIX && !german.de && germanWords(text, isEnglish).length) await mix.waitFor(german.loading, 8000);
       const parts = german.de ? germanSpans(text, isEnglish) : null;
       let audio;
       if (!parts || parts.length === 1 && !parts[0].de) { audio = mix.remembered('all:' + text); if (!audio) mix.remember('all:' + text, audio = await english(text)); }

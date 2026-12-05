@@ -5751,7 +5751,7 @@ function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
   // (the voices of tts/vits.mjs take the language from their address: the worker calls load() without arguments)
-  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}`, location.href).href).then((e) => {
+  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${WORLD ? "&de=0" : ""}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${WORLD ? "&de=0" : ""}`, location.href).href).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
     playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });

@@ -417,7 +417,9 @@ export async function load(lang = ARGS.get('lang')) {
   const [cfg, lex, model, mix] = await Promise.all([get('voice.json').then((r) => r.json()), get('lex.json').then((r) => r.json()),
     get('voice.onnx').then((r) => r.arrayBuffer()), import(BASE + 'mix.mjs' + Q)]);
   // the German voice for the names (mix.mjs), loading alongside; until it is there the names get this voice's sounds
-  const german = mix.germanVoice(Q);
+  // ?de=0 (outside Austria): the names are not German, this voice says the whole sentence
+  const NOMIX = ARGS.get('de') === '0';
+  const german = NOMIX ? { de: null, loading: Promise.resolve() } : mix.germanVoice(Q);
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
   const ids = (s) => {
     const m = cfg.phoneme_id_map, out = [...m['^'], ...m['_']];
@@ -449,6 +451,7 @@ export async function load(lang = ARGS.get('lang')) {
     rate,
     ready: german.loading,
     async synthesize(text) {
+      if (NOMIX) text = text.replace(/[\u2068\u2069]/g, '');
       const plain = normalize(voice === 'sh' ? latin(text) : text, voice, variant);
       const parts = await germanParts(plain, lex, lower);
       const names = parts.some((p) => p.de);
