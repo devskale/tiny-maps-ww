@@ -29,12 +29,15 @@ in one answer.
 
 Coverage: neither network publishes coverage per city. Around Vienna both see plenty (one reading on 2026-12-05 in 60
 nautical miles round VIE: 39 aircraft from adsb.fi, 38 from adsb.lol, including the aircraft taxiing at VIE, so
-there are feeders on or near the field). For the other capitals coverage was not checked city by city; both networks
-are dense in Central and Western Europe on their live maps.
+there are feeders on or near the field; a live run of the relay held 691 aircraft after 25 s with the Vienna and
+Austria regions read). For the other capitals coverage was **not checked**.
 
 **Chosen:** adsb.fi as the primary source (the only free one with a rate of a request per second), adsb.lol as the
 fallback (taken only when adsb.fi failed three times running or refused, for five minutes, at most 400 requests a day
-by default so the 500 of an address are never reached; with a key more). **Before going public, ask adsb.fi in
+by default so the 500 of an address are never reached; with a key more: `ADSBLOL_KEY` is sent as the `api-auth`
+header, a name not verified against adsb.lol's documentation). At 400 a day the fallback reads a region about every
+3.6 minutes, so during an adsb.fi outage aircraft show for half a minute and then fade until the next reading.
+**Before going public, ask adsb.fi in
 writing** whether a free, ad-free, open-source map site counts as "personal, non-commercial"; if they say no, run on
 adsb.lol with a feeder key (an own receiver on the Pi: then also more data for Vienna) or a paid tier.
 
@@ -52,14 +55,17 @@ that is the source), and "standing data (CC0)" linked to the repository below.
 - airports: `airports/schema-01/{first char}/{first two}.csv` (`Code,Name,ICAO,IATA,Location,CountryISO2,Latitude,Longitude,AltitudeFeet`)
 
 The relay fetches a file only when it sees an airline's callsign (one file at a time, a second apart, kept a day).
-Callsign routes are often wrong (`AUA42B` is listed as `LEBL-LOWW`, but on 2026-12-05 it climbed out of Vienna), so
+Callsign routes are often wrong (`RYR73TJ` is listed as `EGSS-LEBL`, but on 2026-12-05 it came down towards Vienna), so
 a route is shown only when it fits: the aircraft within max(50 nautical miles, a fifth of the leg) of the leg's great
-circle, heading towards the leg's end, and the right way round when it is landing at or taking off from an airport.
+circle, heading towards the leg's end, not climbing over 1,000 ft a minute near the leg's end (nor sinking as fast
+near its start), and the right way round when it is landing at or taking off from an airport.
 adsb.lol's `/api/0/routeset` uses the same data (quota free, at most 100 callsigns a call); not used, our check is
 the same and needs no second service.
 
 `relay/airports.json`: 46 airports (Austria's six, the European capitals' main ones) from the same standing data,
-with their runway numbers and time zones added by hand; German names for the Austrian ones.
+with their runway numbers and time zones added by hand (the Austrian six checked: 11/29 and 16/34, 15/33, 17/35,
+08/26, 08/26, 10/28; the others from memory, a wrong one only weakens the landing check there); German names for the
+Austrian ones.
 
 ### Arrivals and departures
 
@@ -79,7 +85,8 @@ history):
 
 The relay keeps an hour of this per airport. VIE's region can be read all the time (`AIR_ALWAYS=wien`, about a
 request every 2 s, half the budget), so its board has history whenever someone opens it; other airports have
-history from when someone first looked at their region. The card says plainly: worked out from positions, not a
+history from when someone first looked at their region. A board never waits for route files: it shows the routes
+already known, the rest are looked up in the background. The card says plainly: worked out from positions, not a
 timetable, times are estimates, a callsign is not always the flight number.
 
 ## The relay (`relay/air.mjs`)
@@ -115,7 +122,7 @@ existing reverse proxy, proxying to `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1` s
 address). Run it as its own unprivileged user under systemd:
 `deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,127.0.0.1:8790 --allow-env --allow-read=/opt/air relay/air.mjs`
 with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR_ALWAYS=wien`, `Restart=always`,
-about 60 MB of memory. Then on the site: set `AIR_ONLINE` in `site/app.js` to the relay's base URL (standalone it
+memory not measured (it holds a few thousand aircraft at most). Then on the site: set `AIR_ONLINE` in `site/app.js` to the relay's base URL (standalone it
 answers at the root, so `https://air.nenaj.at`; the client asks `<base>?b=...`, `<base>/board` and `<base>/flight`),
 and add that origin to `connect-src` in the three places that write
 the pages' Content Security Policy: the `/*` rule in `site/_headers`, `scripts/pages.py` (the static pages' rules)
@@ -126,8 +133,9 @@ fed to adsb.lol, gives a feeder key with 7,200 requests a day).
 ### On your own computer
 
 `local/serve.mjs` runs the same relay inside the portable app under `/air` on both of its addresses and names it on
-the map pages (`data-air="/air"`), so no CSP change and no CORS are needed there. It reads adsb.fi only while a map
-looks at aircraft (no region is read always). `AIR=off` leaves the aircraft out; `AIR_REPLAY=file` plays a recording.
+the map pages (`data-air="/air"`), so no CSP change and no CORS are needed there. So the portable app now contacts
+adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but only while a map looks at aircraft
+(no region is read always); `deno compile` takes `relay/` in by the import. `AIR=off` leaves the aircraft out; `AIR_REPLAY=file` plays a recording.
 
 ## In the browser (`site/aircraft.mjs`)
 
@@ -142,8 +150,11 @@ looks at aircraft (no region is read always). `AIR=off` leaves the aircraft out;
   fades out over 3 s (smoothstep); any step against the heading is held instead (it stands a moment, it never goes
   back). Over 3 km off: taken at once. The heading turns at most 12 degrees a second, and the turn banks the model.
   Gone from two answers or 30 s without a reading: it fades out.
-- **Height**: altitude minus the height of the ground under it as the relay knows it (the nearest airport's within 40
-  km, else sea level: the map is flat). Drawn true up to 1,000 m, above that 40 % of the rest (a jet at 11 km is drawn
+- **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
+  barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
+  about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
+  relay knows it (the nearest airport's within 40 km, else sea level: the map is flat). The card shows the same
+  height. Drawn true up to 1,000 m, above that 40 % of the rest (a jet at 11 km is drawn
   at 5 km, below the camera of a tilted city view).
 - **Models**: five shapes of a few dozen faces (small high-wing plane with a propeller, regional jet, narrow body,
   wide body, helicopter with its rotor disc), white with a light belly, dark windscreen, grey engines, the airline's
