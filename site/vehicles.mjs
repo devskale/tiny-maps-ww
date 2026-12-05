@@ -611,8 +611,18 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (a.p === b.p) d = b.ref - a.ref;
         else {
           if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
-          const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
-          if (!pr || pr.lat > 3.5) continue;
+          let pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
+          if (!pr) continue;
+          if (pr.lat > 3.5) {
+            // (two courses that meet ahead, from two stops side by side: their fronts are on the same track)
+            const fb = shapeAt(b.p, b.ref + b.L / 2), pf = projectOn(a.p, fb[0], fb[1], a.ref - 250, a.ref + 250);
+            if (pf && pf.lat <= 3.5) pr = { s: pf.s - b.L / 2, lat: pf.lat };
+            else {
+              const fa = shapeAt(a.p, a.ref + a.L / 2), pa = projectOn(b.p, fa[0], fa[1], b.ref - 250, b.ref + 250);
+              if (!pa || pa.lat > 3.5) continue;
+              pr = { s: a.ref + (b.ref - (pa.s - a.L / 2)), lat: pa.lat };
+            }
+          }
           const h = shapeAt(a.p, pr.s);
           if (h[2] * b.dx + h[3] * b.dy <= 0.7) continue;
           d = pr.s - a.ref;
@@ -673,7 +683,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         side = (LEFT ? -1 : 1) * (s + Math.max(-2 * dt, Math.min(2 * dt, want - s)));
         if (!want && !side) pass = null;
       } else side = 0;
-      a.sol = sol;
+      a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
       a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null,
                   side, pass, passAt, passNeed, passT };
       a.mark = 2;
@@ -682,7 +692,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const a of info) {
       const q = a.q;
       spaced.set(q.key, a.state);
-      q.raw = a.raw; q.side = a.state.side;
+      q.raw = a.raw; q.side = a.state.side; q.capped = a.capped;
       // (new in view behind one that moves on in this round: from as far behind where that one is drawn now)
       if (!a.st && a.lead) q.back = Math.min(q.back, a.sol - Math.max(0, a.lead.sol - (a.lead.st ? a.lead.st.sol : a.lead.sol)));
       if (a.sol !== a.raw) {
@@ -1559,7 +1569,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, raw: q.raw, side: q.side || 0, to: q.to }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, raw: q.raw, side: q.side || 0, to: q.to, capped: !!q.capped }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();

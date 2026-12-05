@@ -141,7 +141,8 @@ function simulate(secs) {
     for (const v of list) {
       now.add(v.key);
       const pr = S.prev.get(v.key);
-      const held = v.raw != null && (v.to ?? v.along) < v.raw - 0.5;   // (by the round's own place: drawn, a vehicle glides up to it)
+      // (held back behind another: its round's place short of its own, and the one in front the reason)
+      const held = v.capped ?? (v.raw != null && (v.to ?? v.along) < v.raw - 0.5);
       if (pr && pr.pi === v.pi && pr.n === S.n - 1) {
         const d = v.along - pr.along, sp = d / dt;
         if (d < -0.01) { R.back++; R.backMax = Math.max(R.backMax, -d); }
