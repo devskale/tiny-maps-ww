@@ -3959,7 +3959,15 @@ function snapFix(f) {
 function navGlyph(d, filled) {
   $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
-const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el); return true; };
+// a long name (a street, a goal): smaller until its longest word fits the line, a word is never split
+function fitWords(el) {
+  el.style.fontSize = "";
+  if (!el.clientWidth) return;
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  while (size > 15 && el.scrollWidth > el.clientWidth + 1) { size -= 1; el.style.fontSize = size + "px"; }
+}
+addEventListener("resize", () => { if (nav.on) fitWords($("navStreet")); if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
@@ -4377,6 +4385,7 @@ function openTake({ resume = false, other = null, title = goalName(), how = [mod
   $("navTakeClose").textContent = tr(other ? "Weiterfahren" : "Nur die Route ansehen");
   box.hidden = false;
   document.body.classList.add("taking");
+  fitWords($("navTakeTitle"));
   $("navTakeGo").focus({ preventScroll: true, focusVisible: false });
 }
 function closeTake() { $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
