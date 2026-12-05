@@ -4438,7 +4438,8 @@ addEventListener("hashchange", () => {
 });
 
 // a hand on the map (a finger, the mouse button, the wheel in the last moment): the camera waits, so the map's own
-// gesture runs as it is and is not cut off by the camera's move in the next frame (a wheel zoom was lost that way)
+// gesture runs as it is and is not cut off by the camera's move in the next frame (a wheel zoom was lost that way,
+// also while its easing still runs after the wheel)
 const hands = new Set();
 let handAt = 0;
 {
@@ -4447,7 +4448,7 @@ let handAt = 0;
   addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   box.addEventListener("wheel", () => { handAt = performance.now(); }, { capture: true, passive: true });
 }
-const handsOn = () => hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250;
+const handsOn = () => hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250 || map.isZooming();
 /* ---------- navigation on a phone: you can look around, one tap brings you back. A drag, a turn or a tilt by hand
    lets the camera go (the camera's own moves have no original event); a pinch or the wheel only changes how close it
    follows (a pinch turns a little too, which is not a turn while the fingers zoom) ---------- */
