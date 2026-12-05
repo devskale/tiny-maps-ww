@@ -22,7 +22,7 @@ cities = json.load(open(os.path.join(ROOT, "data", "cities.json")))
 feeds = json.load(open(os.path.join(ROOT, "data", "feeds.json")))
 # the hosts the browser fetches real time from directly (feeds.json, via "direct"): allowed in every page's policy.
 # worker.js (pageCsp) and the "/*" rule of site/_headers list the same ones by hand: checked here
-RT_HOSTS = sorted({"/".join(f["rt"]["url"].split("/")[:3]) for f in feeds.values() if f.get("rt", {}).get("via") == "direct"})
+RT_HOSTS = sorted({f["rt"]["url"].split("/")[0] + "//" + f["rt"]["url"].split("/")[2].split(":")[0] for f in feeds.values() if f.get("rt", {}).get("via") == "direct"})
 for _f in ("../worker.js", "_headers"):
     _missing = [x for x in RT_HOSTS if x not in open(os.path.join(ROOT, _f)).read()]
     assert not _missing, f"{_f} lacks {_missing} in its connect-src"
