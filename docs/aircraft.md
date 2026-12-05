@@ -165,8 +165,22 @@ as `tv-air`; the motion setting ("Bewegung der Öffis") applies to aircraft too.
 
 ## Measured (local, replaying the 2026-12-05 reading, headless Chromium with software GL)
 
-See the report of the branch `worktree-agent-ad03d27ee023373da`; the numbers depend on the machine, compare them with
-each other, not with a phone.
+Frames the map drew per second, over 8 s, the view tilted south of VIE at zoom 11.4 with 13 to 14 aircraft drawn and
+no transit vehicles in view (compare the numbers with each other, not with a phone: software GL tops out near 14
+frames a second at this size, so the 30 and 60 settings could not be told apart here):
+
+| Window | Aircraft | Setting | Frames/s | Aircraft drawing, CPU per frame |
+|---|---|---|---|---|
+| 1440 x 900 | on | 30 | 12.9 to 13.6 | 0.06 to 0.07 ms |
+| 1440 x 900 | on | 60 | 12.5 to 13.6 | 0.05 to 0.11 ms |
+| 1440 x 900 | on | battery saver | 10.5 to 10.7 | 0.05 to 0.07 ms |
+| 1440 x 900 | off | 30 or 60 | 0 (the map stands still) | 0 |
+| 1440 x 900, all Austria (zoom 7, 18 drawn) | on | 30 | 1.3 (paced by pixels moved) | |
+| 480 x 320, zoom 11.4 (8 drawn) | on | 30, 60, battery saver | 5.6 to 5.7 (paced by pixels moved) | 0.05 to 0.09 ms |
+
+The first frame with aircraft takes about 90 ms (the models built, the shaders compiled). Never backwards: every
+aircraft's place sampled 10 times a second for 20 s across eleven readings and their blends (1,791 steps): no step
+against its heading over 0.5 m, no jump; the hold that prevents it acted in 52 to 65 frames.
 
 ## Weak points
 
