@@ -769,11 +769,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const face = (w, px) => `${w} ${px}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
       g.fillStyle = "#0B0A08"; g.fillRect(x, y, SIGN_W, SIGN_H);
       g.fillStyle = SIGN_INK[city] || "#FFB238"; g.textBaseline = "middle"; g.textAlign = "left";
-      g.font = face(700, 25);
+      // (the line number large, the full height of the display, as on the real ones the first thing read from afar;
+      // where it goes smaller beside it)
+      g.font = face(700, 32);
       const lw = g.measureText(p.line).width;
-      g.fillText(p.line, x + 8, y + SIGN_H / 2 + 1);
-      const room = SIGN_W - lw - 28;
-      let px = 22; g.font = face(600, px);
+      g.fillText(p.line, x + 7, y + SIGN_H / 2 + 2);
+      const room = SIGN_W - lw - 30;
+      let px = 21; g.font = face(600, px);
       while (g.measureText(p.dest).width > room && px > 13) g.font = face(600, --px);
       g.textAlign = "center"; g.fillText(p.dest, x + lw + 18 + room / 2, y + SIGN_H / 2 + 1, room);
       signDirty = true;
