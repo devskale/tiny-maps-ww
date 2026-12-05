@@ -1593,6 +1593,77 @@ const viewKey = () => { const c = map.getCenter(); return `${c.lng.toFixed(6)},$
 function onViewIdle(fn) { let last = ""; map.on("idle", () => { const k = viewKey(); if (k === last) return; last = k; fn(); }); }
 onViewIdle(updateWhere);
 
+/* ---------- the camera above the roofs: zoomed in all the way and tilted, the camera came down among the houses
+   (at zoom 21 and a tilt of 60 degrees it stands about 15 m up, under the eaves of a Gründerzeit street, and about
+   30 m looking straight down), and the picture showed a house from inside or the ground through it, in Miniatur a
+   wall of window or a grey plaster box. So the camera keeps 4 m above the tallest house near the spot it stands over:
+   zooming in further stops there, tilting further moves it back. The heights are those of the houses in view (the
+   tiles', Wien's own model, the churches), gathered once a view. Not while a vehicle's camera leads (following one,
+   riding along, the cab): that camera sets its own place ---------- */
+const ROOF_CELL = 0.0002;   // (degrees, about 15 m)
+const roofGrid = new Map();
+let roofGridKey = "";
+function roofHeights() {
+  if (map.getZoom() < 17 || map.getPitch() < 8) return;
+  const c = map.getCenter(), key = `${c.lng.toFixed(4)},${c.lat.toFixed(4)},${Math.round(map.getZoom())},${bkmActive}`;
+  if (key === roofGridKey) return;
+  roofGridKey = key;
+  roofGrid.clear();
+  const add = (fs, heightOf) => {
+    for (const f of fs) {
+      const h = heightOf(f.properties);
+      if (!(h > 0)) continue;
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+      for (const poly of polys) {
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        for (const [x, y] of poly[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        // (a house bigger than a few hundred metres is a site, not a house)
+        if (x1 - x0 > 0.008 || y1 - y0 > 0.005) continue;
+        for (let gx = Math.floor(x0 / ROOF_CELL); gx <= Math.floor(x1 / ROOF_CELL); gx++) for (let gy = Math.floor(y0 / ROOF_CELL); gy <= Math.floor(y1 / ROOF_CELL); gy++) {
+          const k = gx + ":" + gy;
+          if (h > (roofGrid.get(k) || 0)) roofGrid.set(k, h);
+        }
+      }
+    }
+  };
+  add(map.querySourceFeatures("omt", { sourceLayer: "building" }), (p) => (p.hide_3d ? 0 : p.render_height ?? 12));
+  if (bkmActive && map.getSource("bkm")) add(map.querySourceFeatures("bkm"), (p) => p.h);
+  if (map.getSource("kirchen")) add(map.querySourceFeatures("kirchen"), (p) => p.h);
+}
+// the zoom at most for a view (center, pitch, bearing as asked): the camera at least 4 m over the roofs within 25 m
+// of the point under it (MapLibre's camera stands 1.5 screen heights from the centre, along the tilt)
+function roofZoom(center, zoom, pitch, bearing) {
+  // (a vehicle's camera leads; read safely: the camera moves before those are set up)
+  let lead = false;
+  try { lead = !!(following || riding); } catch {}
+  if (lead || !roofGrid.size || pitch < 8 || zoom < 17) return zoom;
+  const lat = center.lat, kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+  const k = (1.5 * map.getCanvasContainer().clientHeight * 40075016.686 * Math.cos((lat * Math.PI) / 180)) / 512;
+  const p = (pitch * Math.PI) / 180, b = (bearing * Math.PI) / 180;
+  let z = zoom;
+  for (let i = 0; i < 3; i++) {
+    const dist = k / 2 ** z, alt = dist * Math.cos(p), back = dist * Math.sin(p);
+    const gx = center.lng - (Math.sin(b) * back) / kx, gy = center.lat - (Math.cos(b) * back) / ky;
+    let h = 0;
+    const r = 25, cx0 = Math.floor((gx - r / kx) / ROOF_CELL), cx1 = Math.floor((gx + r / kx) / ROOF_CELL), cy0 = Math.floor((gy - r / ky) / ROOF_CELL), cy1 = Math.floor((gy + r / ky) / ROOF_CELL);
+    for (let x = cx0; x <= cx1; x++) for (let y = cy0; y <= cy1; y++) h = Math.max(h, roofGrid.get(x + ":" + y) || 0);
+    const need = h + 4;
+    if (alt >= need - 0.01) break;
+    z = Math.log2((k * Math.cos(p)) / need);
+  }
+  return Math.min(zoom, z);
+}
+{
+  const before = map.transformCameraUpdate;
+  map.transformCameraUpdate = (s) => {
+    const a = (before && before(s)) || {};
+    const zoom = a.zoom ?? s.zoom, z = roofZoom(a.center ?? s.center, zoom, a.pitch ?? s.pitch, a.bearing ?? s.bearing);
+    return z < zoom - 1e-6 ? { ...a, zoom: z } : a;
+  };
+}
+// (a view that arrives too low, from a link or after the houses came in, goes up once they are known)
+onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoom(), map.getPitch(), map.getBearing()); if (z < map.getZoom() - 0.01) map.jumpTo({ zoom: z }); });
+
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
 function setBuildings() {
