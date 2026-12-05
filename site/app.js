@@ -4391,6 +4391,7 @@ async function openFavTake(btn) {
 }
 function closeFavTake() {
   if ($("favTake").hidden) return;
+  giStop();
   $("favTake").hidden = true; ftk.gen++;
   ftk.btn?.setAttribute("aria-expanded", "false");
 }
@@ -4409,6 +4410,8 @@ const TAKE_ICON = {
   save: '<path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   load: '<path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   link: '<path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2M13.8 10.2a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  google: '<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  search: '<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   back: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   close: '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" fill="none"/>',
 };
@@ -4427,7 +4430,8 @@ function takeHead(title, back) {
   const head = el("header", "take-head");
   if (back) {
     const b = el("button", "take-icon-btn"); b.type = "button"; b.setAttribute("aria-label", tr("Zurück")); b.title = tr("Zurück");
-    b.append(svgIcon("back")); b.addEventListener("click", () => { ftk.view = "main"; renderFavTake(); });
+    // (back to the main view, or to the one named: from the Google list back to how to get the files)
+    b.append(svgIcon("back")); b.addEventListener("click", () => { giStop(); ftk.view = typeof back === "string" ? back : "main"; renderFavTake(); });
     head.append(b);
   }
   const h = el("h2", "", title); h.id = "favTakeTitle"; h.dir = "auto";
@@ -4452,7 +4456,10 @@ function renderFavTake() {
   const gen = ++ftk.gen, all = savedList(), l = takeList(), empty = !l.length;
   ftk.link = null;
   s.classList.toggle("is-qr", ftk.view === "qr" && !empty);
+  s.classList.toggle("is-google", ftk.view === "google-list");
   if (ftk.view === "qr" && !empty) { renderFavTakeQr(gen, l); return; }
+  if (ftk.view === "google") { renderGoogle(); return; }
+  if (ftk.view === "google-list" && gi.items) { renderGoogleList(); return; }
   const lead = el("p", "take-lead", all.length ? tr("Favoriten: {n}. Sie sind nur auf diesem Gerät gespeichert. So kommen sie auf ein anderes Handy oder in eine Datei.", { n: fmt(all.length) })
     : tr("Noch keine Favoriten auf diesem Gerät. Eine gesicherte Liste kannst du hier laden."));
   const ways = el("div", "take-ways");
@@ -4460,9 +4467,10 @@ function renderFavTake() {
   const saveWay = takeWay("save", tr("Als Datei sichern"), tr("Zum Aufheben, auch für einen Computer."), saveFavFile);
   const loadWay = takeWay("load", tr("Datei laden"), tr("Eine gesicherte Liste hier dazunehmen."), () => $("favFile").click(), empty);
   const linkWay = takeWay("link", tr("Link senden"), tr("Per Nachricht, an dich oder an andere."), shareFavs);
+  const googleWay = takeWay("google", tr("Aus Google Maps laden"), tr("Gespeicherte Orte und Listen aus Google Takeout."), () => { ftk.view = gi.items ? "google-list" : "google"; renderFavTake(); });
   qrWay.disabled = saveWay.disabled = empty;
   linkWay.disabled = true;
-  ways.append(...(empty ? [loadWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, linkWay]));
+  ways.append(...(empty ? [loadWay, googleWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, googleWay, linkWay]));
   s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways);
   placeFavTake();
   // the link is packed now, so the system's share sheet opens in the tap itself (Safari wants that)
@@ -4550,6 +4558,167 @@ $("favFile").addEventListener("change", async (e) => {
   if (!l.length) { flash(tr("In dieser Datei sind keine Favoriten.")); return; }
   askImport(l, "file");
 });
+/* ---------- from Google Maps: the saved places of a Google Takeout export ("Saved Places.json" and the lists' CSV
+   files), read on this device by site/gimport.mjs; nothing is uploaded. First a list to tick, then saved as
+   favourites (hearts), up to SAVE_MAX. Places without a position in the file (most list rows: their link names the
+   place by Google's id only) can be looked up by the map's own address search (/api/geocode: Photon, Nominatim
+   behind it, over the whole world), only when the person asks: one at a time, two seconds apart, so a long list
+   stays well under the search's limit (40 a minute for one address, shared with typing in the search field) and
+   fair to the open services. Only the place's address, or its name where the file has no address, goes there. A
+   busy answer waits and tries again; a place is "not found" only when the search answered with nothing. The Bogen
+   page "Google-Import" of the file tiny vienna shows the views. ---------- */
+const gi = { items: null, run: null };
+const GI_GAP = 2000;
+function giStop() { if (gi.run) gi.run.stop = true; }
+const giSaved = (x) => savedList().some((y) => y.kind === "star" && samePlace(y.pos, x.pos));
+// how to get the files, and the button that picks them
+function renderGoogle() {
+  const s = $("favTake"), steps = el("ol", "gi-steps");
+  const texts = [tr("Bei takeout.google.com nur „Gespeichert“ und „Maps (meine Orte)“ auswählen und exportieren."),
+    tr("Die ZIP-Datei öffnen: deine Listen liegen dort als .csv, die gespeicherten Orte als .json."),
+    tr("Die Dateien hier wählen. Du siehst zuerst alle Orte und hakst ab, was mitkommt.")];
+  texts.forEach((t, i) => {
+    const li = el("li", "gi-step"), p = el("span", "gi-step-t");
+    p.dir = "auto";
+    // (the address stays as it is in every language: it becomes the link)
+    const at = t.indexOf("takeout.google.com");
+    if (at >= 0) {
+      const a = el("a", "", "takeout.google.com"); a.href = "https://takeout.google.com/"; a.target = "_blank"; a.rel = "noopener";
+      p.append(t.slice(0, at), a, t.slice(at + 18));
+    } else p.textContent = t;
+    li.append(el("span", "gi-step-n", tr("Schritt {n}", { n: fmt(i + 1) })), p);
+    steps.append(li);
+  });
+  const pick = el("button", "take-way is-main gi-pick"); pick.type = "button";
+  pick.append(svgIcon("load"), el("span", "take-title", tr("Dateien wählen")));
+  pick.addEventListener("click", () => $("gFile").click());
+  s.replaceChildren(takeHead(tr("Aus Google Maps"), true), steps, pick,
+    el("p", "take-lead gi-note", tr("Die Dateien werden nur auf diesem Gerät gelesen. Nichts davon wird hochgeladen.")));
+  placeFavTake();
+}
+// the places to tick, the lookup for those without a position, and saving
+function renderGoogleList() {
+  const s = $("favTake");
+  if (s.hidden || ftk.view !== "google-list" || !gi.items) return;
+  const items = gi.items, run = gi.run, keep = s.querySelector(".gi-list")?.scrollTop || 0;
+  const withPos = items.filter((x) => x.pos).length, open = items.filter((x) => !x.pos && x.state !== "miss").length;
+  const count = el("div", "gi-count"), ct = el("span", "gi-count-t");
+  ct.append(el("span", "", tr("Orte von Google Maps")), el("span", "", [tr("Mit Position: {n}", { n: fmt(withPos) }), tr("Ohne Position: {n}", { n: fmt(items.length - withPos) })].join(" · ")));
+  count.append(el("b", "", fmt(items.length)), ct);
+  const parts = [takeHead(tr("Aus Google Maps"), "google"), count];
+  if (run) {
+    const box = el("div", "gi-run"); box.setAttribute("role", "status");
+    const now = el("span", "gi-run-now", tr("Suche {i} von {n}: {name}", { i: fmt(run.i), n: fmt(run.n), name: run.cur?.name || "" })); now.dir = "auto";
+    const bar = el("div", "take-bar"), fill = el("span"); fill.style.width = Math.round(100 * Math.max(0, run.i - 1) / Math.max(1, run.n)) + "%"; bar.append(fill);
+    const detail = el("span", "gi-run-detail", run.wait ? tr("Die Adresssuche ist gerade ausgelastet. Es geht gleich weiter.")
+      : [tr("Gefunden: {n}", { n: fmt(run.found) }), tr("Nicht gefunden: {n}", { n: fmt(run.miss) })].join(" · "));
+    const acts = el("div", "gi-run-acts"), skip = el("button", "gi-skip", tr("Überspringen")), stop = el("button", "gi-stop", tr("Anhalten"));
+    skip.type = stop.type = "button";
+    skip.addEventListener("click", () => { run.skip = true; });
+    stop.addEventListener("click", () => { run.stop = true; });
+    acts.append(skip, stop);
+    box.append(now, bar, detail, acts);
+    parts.push(box);
+  } else if (open) {
+    const b = takeWay("search", tr("Ohne Position suchen: {n}", { n: fmt(open) }), tr("Fragt die Adresssuche der Karte, einen Ort nach dem anderen. Nur Name und Adresse gehen dorthin."), giSearch);
+    b.classList.add("gi-search");
+    parts.push(b);
+  }
+  const pickable = items.filter((x) => x.pos && x.state !== "dupe"), sel = pickable.filter((x) => x.on);
+  const all = el("label", "gi-all"), allBox = el("input");
+  allBox.type = "checkbox"; allBox.checked = !!pickable.length && sel.length === pickable.length; allBox.indeterminate = sel.length > 0 && sel.length < pickable.length;
+  allBox.disabled = !pickable.length;
+  allBox.addEventListener("change", () => { for (const x of pickable) x.on = allBox.checked; renderGoogleList(); s.querySelector(".gi-all input")?.focus(); });
+  all.append(allBox, el("span", "gi-all-t", tr("Alle auswählen")), el("span", "gi-all-n", tr("Ausgewählt: {n}", { n: fmt(sel.length) })));
+  const TAG = { dupe: "Schon da", none: "Ohne Position", miss: "Nicht gefunden", busy: "Sucht", wait: "Wartet" };
+  const list = el("ul", "gi-list");
+  list.replaceChildren(...items.map((x, i) => {
+    const li = el("li", "gi-row" + (x.state === "busy" ? " is-now" : "")), box = el("input"), t = el("label", "gi-t");
+    box.type = "checkbox"; box.id = "gi" + i; box.checked = !!x.on && !!x.pos; box.disabled = !x.pos || x.state === "dupe";
+    box.addEventListener("change", () => { x.on = box.checked; renderGoogleList(); $("gi" + i)?.focus(); });
+    t.htmlFor = box.id;
+    const n = el("span", "gi-n", x.name), sub = el("span", "gi-s", [x.found || x.sub, x.list].filter(Boolean).join(" · "));
+    n.dir = sub.dir = "auto";
+    t.append(n, sub);
+    li.append(box, t);
+    const tag = run && x.state === "none" && run.todo.indexOf(x) >= run.i ? "wait" : x.state;
+    if (TAG[tag]) li.append(el("span", "gi-tag" + (tag === "busy" ? " is-now" : ""), tr(TAG[tag])));
+    return li;
+  }));
+  // what fits: SAVE_MAX saved places in all (home and work count too); the last ticked ones are left out
+  const room = Math.max(0, SAVE_MAX - savedList().length), fits = Math.min(sel.length, room), over = sel.length - fits;
+  const foot = el("div", "gi-foot");
+  if (over) foot.append(el("p", "gi-cap", tr("Höchstens {max} gespeicherte Orte: {n} davon passen nicht mehr dazu.", { max: fmt(SAVE_MAX), n: fmt(over) })));
+  const save = el("button", "gi-save", tr("{n} übernehmen", { n: fmt(fits) })); save.type = "button"; save.disabled = !fits;
+  save.addEventListener("click", () => {
+    giStop();
+    const add = sel.slice(0, fits).map((x) => ({ kind: "star", name: x.name.slice(0, 120), pos: x.pos.map((v) => +(+v).toFixed(6)) }));
+    const plan = favPlan(add);
+    savedWrite([...savedList(), ...plan.add]);
+    gi.items = null; ftk.view = "main";
+    const btn = ftk.btn; closeFavTake(); btn?.focus();
+    flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(plan.add.length) })
+      + (over ? " " + tr("Höchstens {max} gespeicherte Orte: {n} davon passen nicht mehr dazu.", { max: fmt(SAVE_MAX), n: fmt(over) }) : ""));
+  });
+  foot.append(save, el("p", "gi-small", tr("Alles bleibt nur auf diesem Gerät.")));
+  s.replaceChildren(...parts, all, list, foot);
+  list.scrollTop = keep;
+  placeFavTake();
+}
+// the files picked: read here, one list of their places
+$("gFile").addEventListener("change", async (e) => {
+  const files = [...(e.target.files || [])].slice(0, 20);
+  e.target.value = "";
+  if (!files.length) return;
+  const m = await import(`./gimport.mjs?v=${V}`).catch(() => null);
+  if (!m) { flash(tr("Gerade nicht verfügbar. Lade die Seite neu.")); return; }
+  const lists = [];
+  for (const f of files) if (f.size < 20e6) lists.push(m.parseFile(f.name, await f.text().catch(() => "")));
+  const items = m.mergePlaces(lists.filter(Boolean));
+  if (!items.length) { flash(tr("In diesen Dateien sind keine Orte von Google Maps.")); return; }
+  giStop();
+  gi.items = items.map((x) => { const dupe = !!x.pos && giSaved(x); return { ...x, state: dupe ? "dupe" : x.pos ? "pos" : "none", on: !!x.pos && !dupe }; });
+  if ($("favTake").hidden) await openFavTake(ftk.btn || $("favTakeBtn"));
+  ftk.view = "google-list";
+  renderFavTake();
+});
+// the lookup, one place after another (see above); Skip and Stop act at once, also while it waits
+const giPause = (ms, run) => new Promise((done) => { const t0 = Date.now(); const tick = () => (run.skip || run.stop || Date.now() - t0 >= ms ? done() : setTimeout(tick, 150)); tick(); });
+async function giSearch() {
+  if (gi.run || !gi.items) return;
+  const todo = gi.items.filter((x) => !x.pos && x.state !== "miss");
+  if (!todo.length) return;
+  const run = gi.run = { todo, n: todo.length, i: 0, found: 0, miss: 0, skip: false, stop: false, wait: false, cur: null };
+  for (const x of todo) {
+    if (run.stop) break;
+    run.i++; run.cur = x; x.state = "busy";
+    renderGoogleList();
+    const b = map.getBounds(), clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    const vb = [clamp(b.getWest(), 180), clamp(b.getSouth(), 85), clamp(b.getEast(), 180), clamp(b.getNorth(), 85)].map((v) => v.toFixed(1)).join(",");
+    let list = null;
+    for (let tries = 0; tries < 4 && !run.stop && !run.skip && !list; tries++) {
+      const r = await api(`/api/geocode?q=${encodeURIComponent(x.q.slice(0, 120))}&vb=${vb}&lang=${LANG === "de" ? "de" : "en"}&scope=world`, 3600000, true).catch(() => null);
+      if (dayLimited()) { run.stop = true; flash(dayLimitText()); break; }
+      if (r?.ok) { list = await r.json().catch(() => []); break; }
+      // busy (this address asked too often, or the services behind are slow): wait, then the same place again
+      run.wait = true; renderGoogleList();
+      await giPause(r?.status === 429 ? 30000 : 8000, run);
+      run.wait = false;
+    }
+    if (run.skip) { run.skip = false; x.state = "none"; }
+    else if (list?.length) {
+      x.pos = list[0].pos; x.found = [list[0].name, list[0].sub].filter(Boolean).join(", ");
+      const dupe = giSaved(x); x.state = dupe ? "dupe" : "found"; x.on = !dupe; run.found++;
+    } else if (list) { x.state = "miss"; run.miss++; }
+    else x.state = "none";
+    renderGoogleList();
+    if (!run.stop) await giPause(GI_GAP, run);
+    run.skip = false;
+  }
+  for (const x of gi.items || []) if (x.state === "busy") x.state = "none";
+  gi.run = null;
+  renderGoogleList();
+}
 document.addEventListener("pointerdown", (e) => {
   if ($("favTake").hidden || e.target.closest("#favTake") || ftk.btn?.contains(e.target)) return;
   closeFavTake();
