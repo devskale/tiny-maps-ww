@@ -88,7 +88,49 @@ function giveBack(mark) {
   }
 }
 
+// the same product in WebAssembly with SIMD (matmul.wasm, built from scripts/wasm/matmul.rs in the map repo): about
+// four times faster than the JavaScript below, which stays for browsers without WebAssembly SIMD. The model's weights
+// are copied into its memory once; inputs and the result go through it on every call.
+let K = null, top = 0;
+const model = new WeakSet(), placed = new WeakMap();
+export async function useWasm(url) {
+  try {
+    const bytes = await fetch(url).then((r) => { if (!r.ok) throw new Error("matmul " + r.status); return r.arrayBuffer(); });
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    K = instance.exports; top = (K.heap() + 15) & ~15;
+  } catch (err) { K = null; console.warn("tiny-voca: plain JavaScript", err); }
+  return !!K;
+}
+function room(end) {
+  const have = K.memory.buffer.byteLength;
+  if (end > have) K.memory.grow(Math.ceil((end - have) / 65536));
+}
+function keep(array, length) {
+  let at = placed.get(array);
+  if (at !== undefined) return at;
+  at = top; top = (top + length * 4 + 15) & ~15; room(top);
+  new Float32Array(K.memory.buffer, at, length).set(array.subarray(0, length));
+  placed.set(array, at);
+  return at;
+}
+function multiplyWasm(x, count, weight, bias, outputs, inputs) {
+  const w = model.has(weight) ? keep(weight, outputs * inputs) : -1, b = model.has(bias) ? keep(bias, outputs) : -1;
+  let s = top;
+  const take = (length) => { const at = s; s = (s + length * 4 + 15) & ~15; return at; };
+  const xp = take(count * inputs), wp = w >= 0 ? w : take(outputs * inputs), bp = b >= 0 ? b : take(outputs), yp = take(count * outputs);
+  room(s);
+  const mem = K.memory.buffer;
+  new Float32Array(mem, xp, count * inputs).set(x.subarray(0, count * inputs));
+  if (w < 0) new Float32Array(mem, wp, outputs * inputs).set(weight.subarray(0, outputs * inputs));
+  if (b < 0) new Float32Array(mem, bp, outputs).set(bias.subarray(0, outputs));
+  K.matmul(xp, count, wp, bp, yp, outputs, inputs);
+  const y = floats(count * outputs);
+  y.set(new Float32Array(mem, yp, count * outputs));
+  return y;
+}
+
 function multiply(x, count, weight, bias, outputs, inputs) {
+  if (K) return multiplyWasm(x, count, weight, bias, outputs, inputs);
   const y = floats(count * outputs), four = new Float64Array(4 * inputs);
   for (let t = 0; t < count; t += 4) {
     const t1 = Math.min(t + 1, count - 1), t2 = Math.min(t + 2, count - 1), t3 = Math.min(t + 3, count - 1);
@@ -357,6 +399,7 @@ export class TinyVoca {
     this.isPause = this.symbols.map((symbol) => PAUSES.includes(symbol));
 
     const tensor = (name) => file.tensors["model/" + name];
+    for (const name in file.tensors) if (name.startsWith("model/")) model.add(file.tensors[name].data);
     const layer = (name) => ({ weight: tensor(name + ".weight").data, bias: tensor(name + ".bias").data, shape: tensor(name + ".weight").shape });
     const stack = (name, layers) => ({
       norm: layer(name + ".norm"),

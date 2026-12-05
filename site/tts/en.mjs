@@ -7,11 +7,12 @@ const Q = new URL(import.meta.url).search;
 const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
 
 export async function load() {
-  const [{ readGGUF, TinyVoca }, { fromGGUF }, bytes] = await Promise.all([
+  const [{ readGGUF, TinyVoca, useWasm }, { fromGGUF }, bytes] = await Promise.all([
     import(BASE + 'tiny-voca.js' + Q), import(BASE + 'dizione/engine.js' + Q),
     fetch(BASE + 'tiny-voca-en.gguf' + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }),
   ]);
   const file = readGGUF(bytes), voca = new TinyVoca(file), phonemizer = await fromGGUF(file);
+  await useWasm(BASE + 'matmul.wasm' + Q);
   const isEnglish = (w) => phonemizer.isWord(w);
   // the German voice says the German names (loaded alongside; without it the names get the mapped sounds below)
   let de = null;
@@ -31,21 +32,25 @@ export async function load() {
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
       if (!de && germanWords(text, isEnglish).length) await Promise.race([deLoading, new Promise((r) => setTimeout(r, 8000))]);
       const parts = de ? germanSpans(text, isEnglish) : null;
-      if (!parts || parts.length === 1 && !parts[0].de) audio = await english(text);
+      if (!parts || parts.length === 1 && !parts[0].de) { audio = remembered('all:' + text); if (!audio) remember('all:' + text, audio = await english(text)); }
       else {
         const pieces = [];
         for (const part of parts) {
           if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
-          const a = part.de ? (await de.synthesize(part.text, 0, { speed: SPEED })).audio : await english(part.text);
-          pieces.push({ a: trim(a), de: part.de });
+          // the same piece again ("Next stop:", a stop's name) comes from memory: only what is new is made
+          const key = (part.de ? 'de:' : 'en:') + part.text.trim();
+          let a = remembered(key);
+          if (!a) { a = trim(part.de ? (await de.synthesize(part.text, 0, { speed: SPEED })).audio : await english(part.text)); remember(key, a); }
+          pieces.push({ a, de: part.de });
         }
         // the German voice is a little louder: both at the loudness of the English parts
         const rms = (a) => Math.sqrt(a.reduce((t, x) => t + x * x, 0) / Math.max(1, a.length));
         const en = pieces.filter((x) => !x.de), target = en.length ? en.reduce((t, x) => t + rms(x.a), 0) / en.length : 0;
-        const gap = new Float32Array(24000 * 0.09), out = [];
+        // a short breath before a German name (a quarter of a second), a shorter one after it
+        const before = new Float32Array(24000 * 0.25), after = new Float32Array(24000 * 0.14), out = [];
         pieces.forEach((x, k) => {
           const g = target && x.de ? target / (rms(x.a) || 1) : 1;
-          if (k) out.push(gap);
+          if (k) out.push(x.de ? before : after);
           out.push(g === 1 ? x.a : Float32Array.from(x.a, (v) => v * g));
         });
         audio = new Float32Array(out.reduce((t, a) => t + a.length, 0));
@@ -57,6 +62,11 @@ export async function load() {
     },
   };
 }
+
+// the last 60 pieces made, newest last
+const memory = new Map();
+function remembered(key) { const a = memory.get(key); if (a) { memory.delete(key); memory.set(key, a); } return a; }
+function remember(key, a) { memory.set(key, a); if (memory.size > 60) memory.delete(memory.keys().next().value); }
 
 // silence at both ends cut to 30 ms, so the pieces of one sentence follow each other closely
 function trim(a, floor = 0.012) {
