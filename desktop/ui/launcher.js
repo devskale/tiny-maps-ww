@@ -28,7 +28,7 @@ let view = null;
 
 function address(port, map) {
   if (map === "vienna") return `http://localhost:${port}/wien`;
-  if (map === "world") return `http://localhost:${port + 1}`;
+  if (map === "world") return `http://localhost:${port}/welt`;
   return `http://localhost:${port}`;
 }
 const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, k) => (k in vars ? String(vars[k]) : all));

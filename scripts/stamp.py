@@ -13,6 +13,7 @@ for top in ("data", "underlay", "sfx", "tts"):
             h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
 data_stamp = h.hexdigest()[:12]
 for name, pats in (("index.html", [r'((?:app|boot|old)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
+                   ("move.html", [r'(move\.(?:js|css)\?v=)[0-9a-z]+']), ("move.js", [r'(favpack\.mjs\?v=)[0-9a-z]+']),
                    ("app.js", [r'((?:icons|i18n)\.js\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
     path = os.path.join(ROOT, name)
     s = open(path).read()

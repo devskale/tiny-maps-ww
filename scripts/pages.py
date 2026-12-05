@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """One HTML page per map (title, link preview, canonical), made from site/index.html (the Wien page).
-Austria at maps.nenaj.at/, each city at maps.nenaj.at/<slug> (same address, so one cache and one app), the world at
-world.nenaj.at/.
+Everything on one address, so one cache, one app, one list of favourites and one set of settings: Austria at
+maps.nenaj.at/, each city at maps.nenaj.at/<slug>, the world at maps.nenaj.at/welt.
 
 The capitals with live public transport (site/data/feeds.json, page "world") are the world page opening on the city:
-world.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages.
+maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages and the world's.
+
+The world's former address, world.nenaj.at, only hands over: the Worker answers it with site/move.html (move.js
+carries the browser's favourites and settings there along), and its policy and Cache-Control are written here too.
 
 Every page goes to site/c/<slug>.html, where the Worker picks it by address. The cities' pages also go to
 site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
@@ -46,8 +49,8 @@ world_page = None
 for slug, c in cities.items():
     h = src.replace('<script type="module" src="/boot.js', BEACON + '<script type="module" src="/boot.js', 1)  # (inlined below)
     name = c["name"]
-    base = "https://world.nenaj.at/" if c.get("mode") == "world" else "https://maps.nenaj.at/"
-    url = base if c.get("mode") else f"{base}{slug}"
+    base = "https://maps.nenaj.at/"
+    url = base if c.get("mode") == "tiles" else f"{base}{slug}"
     h = h.replace('data-city="wien"', f'data-city="{slug}"')
     h = h.replace('<p class="intro-city">Wien</p>', f'<p class="intro-city">{name}</p>')
     h = h.replace('aria-label="Karte von Wien"', f'aria-label="Karte von {name}"')
@@ -79,7 +82,7 @@ for slug, c in cities.items():
     h = h.replace('<meta name="apple-mobile-web-app-title" content="Wien">', f'<meta name="apple-mobile-web-app-title" content="{short}">')
     h = h.replace('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', f'<link rel="apple-touch-icon" href="/icons/{slug}-180.png">')
     h = h.replace('<link rel="manifest" href="/site.webmanifest">', f'<link rel="manifest" href="/m/{slug}.webmanifest">')
-    start = "/" if c.get("mode") else f"/{slug}"
+    start = "/" if c.get("mode") == "tiles" else f"/{slug}"
     man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
            "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
            "background_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "theme_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "lang": "de-AT",
@@ -90,7 +93,7 @@ for slug, c in cities.items():
     os.makedirs(os.path.join(ROOT, "m"), exist_ok=True)
     json.dump(man, open(os.path.join(ROOT, "m", f"{slug}.webmanifest"), "w"), ensure_ascii=False)
     if c.get("mode") == "world":
-        # world.nenaj.at speaks to everyone: an English preview, its own picture
+        # the world speaks to everyone: an English preview, its own picture
         desc = ("The whole world as a map with a video game look: a globe in a dusk sky, every country as an island you can pick, "
                 "capitals and cities, places and routes. A map from OpenStreetMap.")
         h = h.replace(f"{name}, Karte", "World, Map").replace('<p class="intro-sub">Karte</p>', '<p class="intro-sub">Map</p>')
@@ -104,14 +107,15 @@ for slug, c in cities.items():
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     if c.get("mode") == "world":
         world_page = h
-    # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html; /wien/ is sent on
-    # to /wien by Cloudflare). Austria and the world share the address "/" and are told apart by the host: the Worker
+    # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html, the world
+    # site/welt.html; /wien/ is sent on to /wien by Cloudflare). Austria shares the address "/" with the cities'
+    # former addresses (vienna.nenaj.at/ moves on) and the world's (world.nenaj.at/ hands over): the Worker
     # (worker.js) answers that one. (These files are build output, listed in .gitignore.)
-    if not c.get("mode"):
+    if c.get("mode") != "tiles":
         open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
         static.append(f"/{slug}")
-    # Austria and the world also where the rewrite rule looks for them: <host>.nenaj.at/ -> /p/<host>.nenaj.at/
-    if c.get("mode"):
+    # Austria also where a rewrite rule would look for it: maps.nenaj.at/ -> /p/maps.nenaj.at/
+    if c.get("mode") == "tiles":
         os.makedirs(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at"), exist_ok=True)
         open(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at", "index.html"), "w").write(h)
     # the page's own stylesheet and start script, allowed by their hashes (every page has the same two today; all
@@ -123,11 +127,12 @@ for slug, c in cities.items():
 for slug, F in feeds.items():
     if F.get("page") != "world" or not world_page:
         continue
-    name, url = F["name"], f"https://world.nenaj.at/{slug}"
+    name, url = F["name"], f"https://maps.nenaj.at/{slug}"
     h = world_page.replace('data-city="welt"', f'data-city="welt" data-focus="{slug}"', 1)
     h = h.replace("World, Map", f"{name}, Map")
-    h = h.replace('<link rel="canonical" href="https://world.nenaj.at/">', f'<link rel="canonical" href="{url}">')
-    h = h.replace('<meta property="og:url" content="https://world.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    assert '<link rel="canonical" href="https://maps.nenaj.at/welt">' in h and '<meta property="og:url" content="https://maps.nenaj.at/welt">' in h
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/welt">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/welt">', f'<meta property="og:url" content="{url}">')
     h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{F["desc"]}">', h)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{F["desc"]}">', h)
     h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
@@ -145,10 +150,19 @@ src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
        "connect-src 'self' https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob: https://mapsneu.wien.gv.at; style-src 'self' " + src_css + "; font-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+# world.nenaj.at's hand-over page (site/move.html, move.js): every capital's page must keep its path there, and the
+# page has the policy the Worker gives it (MOVE_CSP in worker.js), here for its address as a file, /move
+_move = open(os.path.join(ROOT, "move.js")).read()
+_missing = [s for s, F in feeds.items() if F.get("page") == "world" and f'"/{s}"' not in _move]
+assert not _missing, f"site/move.js PATHS lacks {_missing}"
+MOVE_CSP = re.search(r'const MOVE_CSP = "([^"]+)"', open(os.path.join(ROOT, "..", "worker.js")).read()).group(1)
+os.makedirs(os.path.join(ROOT, "p", "world.nenaj.at"), exist_ok=True)
+open(os.path.join(ROOT, "p", "world.nenaj.at", "index.html"), "w").write(open(os.path.join(ROOT, "move.html")).read())
 hp = os.path.join(ROOT, "_headers")
 hd = open(hp).read()
 block = ("# >>> static pages (scripts/pages.py)\n"
          + "".join(f"{path}\n  ! Content-Security-Policy\n  Content-Security-Policy: {CSP}\n  Cache-Control: no-cache\n" for path in ["/p/*", *static])
+         + f"/move\n  ! Content-Security-Policy\n  Content-Security-Policy: {MOVE_CSP}\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n"
          + "# <<< static pages\n")
 hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
 open(hp, "w").write(hd)

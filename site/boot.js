@@ -1,11 +1,13 @@
 // The loading screen is drawn at once; the heavy 3D map starts by itself about three seconds after the page has
 // loaded (or the moment someone touches the page), so the first paint stays fast and nobody has to tap.
-// The cities' pages are plain files, the same on every address that reaches this site, where the Worker used to answer
-// by address: a city's path on the world's address (world.nenaj.at/wien) shows the world, and on a city's former own
-// address (vienna.nenaj.at/wien) it moves on to maps.nenaj.at. Nothing else starts then (see start).
+// The map pages are plain files, the same on every address that reaches this site, where the Worker used to answer
+// by address: on the world's former address (world.nenaj.at/helsinki, or the portable app's second port) a page goes
+// to the hand-over page that carries this browser's favourites and settings to maps.nenaj.at (site/move.js), and on a
+// city's former own address (vienna.nenaj.at/wien) it moves on to maps.nenaj.at. Nothing else starts then (see start).
 const AWAY = (() => {
-  const host = location.hostname, rest = location.search + location.hash;
-  if (/^world\./.test(host) && document.documentElement.dataset.city !== "welt") return "/" + rest;
+  const host = location.hostname, rest = location.search + location.hash, world = document.documentElement.dataset.world;
+  if (world ? location.origin === world : /^world\./.test(host))
+    return "/move?von=" + encodeURIComponent(location.pathname) + (location.search ? "&" + location.search.slice(1) : "") + location.hash;
   if (/^(vienna|graz|linz|salzburg|innsbruck|klagenfurt|stpoelten|bregenz|eisenstadt|villach|wels)\.nenaj\.at$/.test(host)) return "https://maps.nenaj.at" + location.pathname + rest;
   return null;
 })();

@@ -10,15 +10,16 @@ const DV = "ea3ceee1ffc1";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-// Austria and every city live on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at
-// (run on your own computer, local/serve.mjs names its two addresses on the page instead)
-const HOME_OF = { maps: document.documentElement.dataset.maps || "https://maps.nenaj.at", world: document.documentElement.dataset.world || "https://world.nenaj.at" };
-const ON_MAPS = document.documentElement.dataset.maps ? location.origin === HOME_OF.maps : !location.hostname.startsWith("world.");
-const cityUrl = (c, hash = "") => c.mode === "world" ? `${HOME_OF.world}/${hash}`
-  : (ON_MAPS ? "" : HOME_OF.maps) + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
+// One app on one address, maps.nenaj.at: all Austria (/), every city (/wien, /graz ...), the world (/welt) and the
+// capitals with live Öffis (/helsinki ...), with one list of favourites and one set of settings. The world's former
+// address, world.nenaj.at, only hands over (site/move.js). Austria and its cities change in the page (enterCity); the
+// world is a page of its own on the same address (another map style: a globe).
+// (run on your own computer, local/serve.mjs names its addresses on the page: OLD_WORLD is its second port)
+const OLD_WORLD = document.documentElement.dataset.world || "https://world.nenaj.at";
+const cityUrl = (c, hash = "") => (c.mode === "world" ? "/welt" : c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
 // which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
 // (FEEDS: the cities whose public transport moves on the map, with their timetable and real-time sources,
-// site/data/feeds.json; the capitals among them are the world page opening on the city, world.nenaj.at/helsinki)
+// site/data/feeds.json; the capitals among them are the world page opening on the city, maps.nenaj.at/helsinki)
 const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
   || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
@@ -48,13 +49,12 @@ document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
 document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
-// a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
-// showing Wien): then throw away what is kept here and load fresh, once
+// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/welt
+// showing Austria): then throw away what is kept here and load fresh, once
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-  // a capital's page is a world page: on the Austrian address it moves to the world's (maps.nenaj.at/oslo)
-  if (sub === "maps" && FEEDS[path]?.page === "world") location.replace(`${HOME_OF.world}/${path}${location.search}${location.hash}`);
-  const expected = sub === "world" ? "welt" : sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
+  // (the world and the capitals are world pages: data-city "welt")
+  const expected = sub === "maps" ? (path === "welt" || FEEDS[path]?.page === "world" ? "welt" : CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
     (async () => {
       try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
@@ -63,6 +63,27 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
     })();
   }
 }
+// The move from world.nenaj.at (site/move.js): the settings kept there fill what is not set here yet, before anything
+// reads them (the favourites follow once the map is up, see "the move from world.nenaj.at" below). Only when the visit
+// really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
+// asked about as any favourites link's are.
+const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const MOVED_IN = (() => {
+  const parts = location.hash.slice(1).split("&");
+  if (!parts.includes("umzug")) return false;
+  let ok = false;
+  try { ok = new URL(document.referrer).origin === new URL(OLD_WORLD).origin; } catch {}
+  const set = parts.find((x) => x.startsWith("set="));
+  if (ok && set) {
+    try {
+      const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(set.slice(4).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+      for (const k of SETTING_KEYS) if (typeof o?.[k] === "string" && o[k].length <= 2000 && localStorage.getItem(k) === null) localStorage.setItem(k, o[k]);
+    } catch {}
+  }
+  const rest = parts.filter((x) => !x.startsWith("set=") && (ok || x !== "umzug"));
+  history.replaceState(history.state, "", location.pathname + location.search + (rest.length ? "#" + rest.join("&") : ""));
+  return ok;
+})();
 // the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
@@ -1010,8 +1031,9 @@ function buildLegend() {
     const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)).map((c) => {
       const li = document.createElement("li"), a = document.createElement("a");
       a.className = "kind city-link"; a.href = cityUrl(c);
-      // (the link stays a real link for search engines; on maps.nenaj.at a click flies there instead of loading a page)
-      if (ON_MAPS && c.mode !== "world") a.addEventListener("click", (e) => {
+      // (the link stays a real link for search engines; on Austria's pages a click flies there instead of loading a
+      // page; the world is a page of its own, and from the world every city's link opens its page)
+      if (!WORLD && c.mode !== "world") a.addEventListener("click", (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
         e.preventDefault();
         if (c.mode === "tiles") map.fitBounds([[9.53, 46.37], [17.16, 49.02]], { padding: 40, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 2400 });
@@ -1022,14 +1044,14 @@ function buildLegend() {
       a.append(dot, t); li.append(a); return li;
     });
     list.append(h, ...items);
-    // the capitals whose Öffis move live (feeds.json): each on world.nenaj.at/<city>, its dot in its operator's
+    // the capitals whose Öffis move live (feeds.json): each on maps.nenaj.at/<city>, its dot in its operator's
     // colour, the source's name where the other rows have their counts; on the world page a click flies there
     const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
     if (!live.length) return;
     const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr("Öffis in Europa");
     list.append(lh, ...live.map(([slug, f]) => {
       const li = document.createElement("li"), a = document.createElement("a");
-      a.className = "kind city-link is-live"; a.href = `${HOME_OF.world}/${slug}`;
+      a.className = "kind city-link is-live"; a.href = `/${slug}`;
       if (FOCUS?.slug === slug) a.dataset.here = "1";
       if (WORLD) a.addEventListener("click", (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
@@ -1616,7 +1638,7 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `${HOME_OF.world}/${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/welt${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }
@@ -2183,7 +2205,7 @@ $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(card
 function report() {
   return import(`./report.mjs?v=${V}`).then((m) => {
     m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
-      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : WORLD ? "world.nenaj.at" : "maps.nenaj.at" });
+      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
     reportMod = m;
     return m;
   });
@@ -3668,8 +3690,8 @@ const cityMarks = [];
     const side = { stpoelten: "left", wien: "right", eisenstadt: "below", bregenz: "right", innsbruck: "below" }[c.slug];
     if (side) el.dataset.side = side;
     el.title = tr("{city} mit allen Details öffnen", { city: c.name });
-    // on maps.nenaj.at the map flies into the city on the same page; elsewhere the city's own site opens
-    el.addEventListener("click", (e) => { e.stopPropagation(); if (ON_MAPS) enterCity(c); else location.href = cityUrl(c); });
+    // the map flies into the city on the same page
+    el.addEventListener("click", (e) => { e.stopPropagation(); enterCity(c); });
     marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
   }
   // gone as soon as the first blips (stations, sights) come in, so names and blips never share the screen
@@ -3715,7 +3737,7 @@ function showPlace(c) {
     applyFilters();
   }
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
-  if (ON_MAPS) history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+  history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
@@ -4021,10 +4043,9 @@ $("askHere").addEventListener("click", useMyPosition);
 $("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
 
 /* ---------- saved places: home, work and the favourites (the hearts), kept only in this browser (localStorage
-   "tv-saved"), never sent. One list per address: maps.nenaj.at (Austria and every city) has its own, world.nenaj.at
-   (the world and the capitals) its own, as a browser keeps each site's storage apart. A link can carry the list from
-   one to the other, or to another device (see the end of this part); nothing leaves the device unless the person
-   shares that link. A favourite is kind "star" (it was "Merken" before the heart), so lists saved earlier load as
+   "tv-saved"), never sent. One list for the whole map: Austria, every city, the world and the capitals share one
+   address (the world's former own address handed its list over, site/move.js). A link carries it to another device
+   (see the end of this part); nothing leaves the device unless the person shares that link. A favourite is kind "star" (it was "Merken" before the heart), so lists saved earlier load as
    they are ---------- */
 const SAVE_KINDS = { home: "Zuhause", work: "Arbeit", star: "Favorit" };
 const SAVE_MAX = 200;
@@ -4337,7 +4358,7 @@ function renderFavList() {
   acts.append(take, el("span", "fav-take-hint", tr("QR-Code, Datei oder Link")));
   if (ftk.btn && !$("favTake").hidden) ftk.btn = take;
   if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.")), acts); return; }
-  ul.replaceChildren(...rows, note(tr(ON_MAPS ? "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste." : "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.")), acts);
+  ul.replaceChildren(...rows, note(tr("Gespeichert, nur auf diesem Gerät")), acts);
 }
 map.on("moveend", () => { if (favListOpen) renderFavList(); });
 
@@ -4442,15 +4463,7 @@ function renderFavTake() {
   qrWay.disabled = saveWay.disabled = empty;
   linkWay.disabled = true;
   ways.append(...(empty ? [loadWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, linkWay]));
-  const other = el("button", "take-other"); other.type = "button";
-  other.append(el("span", "take-title", tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen")),
-    el("span", "take-hint", tr(ON_MAPS ? "Die Weltkarte hat eine eigene Liste." : "Die Österreich-Karte hat eine eigene Liste.")));
-  other.disabled = !all.length;
-  other.addEventListener("click", async () => {
-    const { packBytes, toBase64url } = ftk.mods;
-    location.href = `${ON_MAPS ? HOME_OF.world : HOME_OF.maps}/#fav=${toBase64url(await packBytes(savedList()))}`;
-  });
-  s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways, other);
+  s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways);
   placeFavTake();
   // the link is packed now, so the system's share sheet opens in the tap itself (Safari wants that)
   if (!empty) favTakeLink(gen, l).then(() => { if (gen === ftk.gen) linkWay.disabled = false; });
@@ -4613,7 +4626,7 @@ function favUnpack(t) {
 }
 // a link or a scanned QR code opened: #favq= (digits, from a QR code), #fav= (base64url) or #favoriten= (before)
 {
-  const h = hashParams(), key = ["favq", "fav", "favoriten"].find((k) => h.has(k));
+  const h = hashParams(), key = MOVED_IN ? null : ["favq", "fav", "favoriten"].find((k) => h.has(k));
   if (key) {
     const packed = h.get(key), idle = new Promise((done) => map.once("idle", done));
     h.delete(key); writeHash(h);
@@ -4625,6 +4638,22 @@ function favUnpack(t) {
         else if (!l) flash(tr("Die Favoriten in diesem Link lassen sich nicht lesen. Ist er vollständig?"));
       }));
   }
+}
+
+// the move from world.nenaj.at (see MOVED_IN at the start): its favourites are this person's own from the old address,
+// so they are added without a question, as any list is added here: places already saved stay as they are, home and
+// work only where this device has none, up to SAVE_MAX
+if (MOVED_IN) {
+  const h = hashParams(), packed = h.get("fav"), idle = new Promise((done) => map.once("idle", done));
+  h.delete("umzug"); h.delete("fav"); writeHash(h);
+  (packed ? favMods().then((m) => { ftk.mods = m; return m.unpackBytes(m.fromBase64url(packed)); }).catch(() => null) : Promise.resolve([]))
+    .then((l) => idle.then(() => {
+      const plan = favPlan(l || []);
+      if (plan.add.length) savedWrite([...savedList(), ...plan.add]);
+      const said = plan.add.length ? tr("Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}", { n: fmt(plan.add.length) })
+        : tr("Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.");
+      flash(plan.full ? `${said} ${tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) })}` : said);
+    }));
 }
 
 // suggestions while typing come only from what this page already has: places, stops, cities
@@ -4846,7 +4875,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
-  // the world is its own address (world.nenaj.at), not a city to fly into
+  // the world is a page of its own (/welt), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
@@ -5779,7 +5808,7 @@ async function addressAt(point, lngLat) {
   }
   const street = streetAt(onScreen);
   if (map.getZoom() < ADDR_ZOOM_ASK) return street ? addressText(street, "", "") : null;
-  const r = await api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}`, 3600000).catch(() => null);
+  const r = await api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000).catch(() => null);
   const a = r?.ok ? await r.json().catch(() => ({})) : {};
   const cc = (a.cc || "").toUpperCase(), place = POSTCODE_LAST.has(cc) ? [a.place, a.postcode].filter(Boolean).join(" ") : [a.postcode, a.place].filter(Boolean).join(" ");
   if (a.nr && a.street) return addressText(a.street, a.nr, place, cc);

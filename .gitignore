@@ -18,7 +18,8 @@ site/en/
 /site/stpoelten.html
 /site/bregenz.html
 /site/eisenstadt.html
-# (the capitals with live public transport on world.nenaj.at, from scripts/pages.py too)
+# (the world and the capitals with live public transport, from scripts/pages.py too)
+/site/welt.html
 /site/helsinki.html
 /site/oslo.html
 /site/london.html

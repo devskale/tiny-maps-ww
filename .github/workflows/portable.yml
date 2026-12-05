@@ -76,7 +76,9 @@ jobs:
           # (grep -c reads the whole page: grep -q stops at the first match, and curl then fails with a write error)
           curl -sf http://localhost:8787/ | grep -c 'data-city="oesterreich"'
           curl -sf http://localhost:8787/wien | grep -c 'data-city="wien"'
-          curl -sf http://localhost:8788/ | grep -c 'data-city="welt"'
+          curl -sf http://localhost:8787/welt | grep -c 'data-city="welt"'
+          # (one port up only hands over to /welt, as world.nenaj.at does online: site/move.html)
+          curl -sf http://localhost:8788/ | grep -c 'move.js'
           curl -sf -o /dev/null http://localhost:8787/app.css
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/nothing-here)" = 404
 

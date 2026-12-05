@@ -1,6 +1,8 @@
 // Serves the map pages and passes a few open services through (route, trips, departures, address search, the address at a point).
-// One address for Austria and its cities (maps.nenaj.at, maps.nenaj.at/wien ...), one for the world.
-const HOSTS = { maps: "oesterreich", world: "welt" };
+// One address for everything: Austria and its cities (maps.nenaj.at, maps.nenaj.at/wien ...), the world
+// (maps.nenaj.at/welt) and the capitals with live public transport (maps.nenaj.at/helsinki ...). The world's former own
+// address, world.nenaj.at, only hands its visitors over (see movePage).
+const HOSTS = { maps: "oesterreich" };
 const CITY_PATHS = ["wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "stpoelten", "bregenz", "eisenstadt"];
 // the cities' former own addresses (vienna.nenaj.at ...): every page there moves for good to its place on maps.nenaj.at
 const LEGACY = { vienna: "wien", graz: "graz", linz: "linz", salzburg: "salzburg", innsbruck: "innsbruck", klagenfurt: "klagenfurt",
@@ -14,7 +16,7 @@ function legacyTarget(slug, url) {
   if (p.startsWith("/en/places")) return `/en/places/${slug}${p.slice(10) || "/"}`.replace(/\/\/+/g, "/");
   if (["/sitemap.xml", "/robots.txt", "/llms.txt", "/datenschutz", "/impressum", "/privacy", "/legal"].includes(p)) return p;
   const app = p.match(/^\/s\/([a-z]+)\/?$/);
-  if (app) return app[1] === "oesterreich" ? "/" + qs : app[1] === "welt" ? "https://world.nenaj.at/" + qs : `/${app[1]}${qs}`;
+  if (app) return app[1] === "oesterreich" ? "/" + qs : `/${app[1]}${qs}`;
   return `/${slug}${qs}`;
 }
 
@@ -48,6 +50,9 @@ function fromHere(request, url) {
   }
   return false;
 }
+// the world map (maps.nenaj.at/welt and the capitals) asks for the whole planet with scope=world; tabs still open on
+// its former address, world.nenaj.at, ask from there without it
+const worldScope = (url) => url.searchParams.get("scope") === "world" || url.hostname.startsWith("world.");
 const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } });
 
 // Former city sites, now towns on maps.nenaj.at (only the Landeshauptstädte keep a site of their own)
@@ -83,6 +88,14 @@ export default {
       const site = request.headers.get("Sec-Fetch-Site");
       if (site ? site !== "same-origin" : !fromHere(request, url)) return new Response("not here", { status: 403 });
       if (tooMany(request, url.pathname)) return slowDown();
+    }
+    // world.nenaj.at, the world's former address: everything but the interfaces (tabs still open there use them)
+    // hands over to maps.nenaj.at. The page itself carries this browser's favourites and settings along (site/move.js);
+    // sitemap, robots and llms.txt move for good. (The capitals' pages, /helsinki ..., are files that never reach
+    // here: their start script sends a visit on this address to the same page, see site/boot.js)
+    if (url.hostname.split(".")[0] === "world" && !url.pathname.startsWith("/api/")) {
+      if (["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) return Response.redirect("https://maps.nenaj.at" + url.pathname, 301);
+      return movePage(request, url, env);
     }
     if (url.pathname === "/api/departures") return departures(url, ctx);
     if (url.pathname === "/api/trip") return trip(url, ctx);
@@ -121,10 +134,11 @@ export default {
     }
     // /s/<city> was how an installed app switched cities; now every city has its own path on the same address
     const inApp = url.pathname.match(/^\/s\/([a-z]+)\/?$/);
-    if (inApp) return Response.redirect(new URL(inApp[1] === "oesterreich" ? "/" : inApp[1] === "welt" ? "https://world.nenaj.at/" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
+    if (inApp) return Response.redirect(new URL(inApp[1] === "welt" ? "/welt" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
     const cityPath = url.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-    // the world under the Austrian address (an old link, a search that once wrote /welt): its own address
-    if ((cityPath === "welt" || cityPath === "world") && HOSTS[url.hostname.split(".")[0]]) return Response.redirect("https://world.nenaj.at/" + url.search, 301);
+    // the world in English (/world): the one address, /welt (on Cloudflare /welt is a file, site/welt.html, that
+    // never reaches here; the portable app, local/serve.mjs, still asks this for it and gets the file below)
+    if (cityPath === "world") return Response.redirect(new URL("/welt" + url.search, url).href, 301);
     // (on Cloudflare only "/" and /index.html get here: the cities' pages are files there, site/wien.html ..., see
     // wrangler.jsonc; the portable app, local/serve.mjs, still asks this for every page)
     if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
@@ -132,8 +146,8 @@ export default {
       const sub = url.hostname.split(".")[0];
       // a nenaj.at address this Worker does not know: no stand-in page (an installed app would keep it)
       if (!HOSTS[sub] && url.hostname.endsWith(".nenaj.at")) return new Response("Diese Karte gibt es nicht.", { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
-      // maps.nenaj.at/wien: the city; maps.nenaj.at/: all Austria; world.nenaj.at: the world
-      const slug = CITY_PATHS.includes(cityPath) && HOSTS[sub] !== "welt" ? cityPath
+      // maps.nenaj.at/wien: the city; maps.nenaj.at/: all Austria
+      const slug = CITY_PATHS.includes(cityPath) ? cityPath
         : HOSTS[sub] || (/^[a-z]+$/.test(url.searchParams.get("city") || "") ? url.searchParams.get("city") : "oesterreich");
       const page = await env.ASSETS.fetch(new Request(new URL(`/c/${slug}`, url), request));
       if (page.ok) {
@@ -157,6 +171,20 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+// world.nenaj.at's one page (site/move.html with site/move.js): it reads what this browser kept there (favourites,
+// settings) and goes on to the same place on maps.nenaj.at. No-cache, so a later deploy can change it.
+async function movePage(request, url, env) {
+  const res = await env.ASSETS.fetch(new Request(new URL("/move", url), { headers: request.headers }));
+  if (!res.ok) return Response.redirect("https://maps.nenaj.at/welt" + url.search, 302);
+  const out = new Response(res.body, res);
+  out.headers.set("Cache-Control", "no-cache");
+  out.headers.set("Content-Security-Policy", MOVE_CSP);
+  out.headers.set("X-Robots-Tag", "noindex");
+  return out;
+}
+// (written into site/_headers for /move too, by scripts/pages.py)
+const MOVE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 // The page carries its stylesheet inline: allow exactly that block by its hash. The nonce lets the bot check
 // script Cloudflare adds to every page of the zone run, instead of filling the console with a blocked-script error.
@@ -327,7 +355,7 @@ async function carRouteInner(url, ctx) {
   const profile = PROFILES[url.searchParams.get("profile")] ? url.searchParams.get("profile") : "car";
   // start and goal in or around Austria (a route may run abroad, for example to Bratislava or Munich)
   const near = ([x, y]) => x > 7.5 && x < 19.2 && y > 45.4 && y < 50.2;
-  const world = url.hostname.startsWith("world."); // the whole planet only from the world map's own address
+  const world = worldScope(url); // the whole planet only for the world map
   if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
@@ -400,7 +428,7 @@ async function geocode(url, ctx) {
   // vb: west,south,east,north of the city or the view; results near its middle rank first
   const vb = (url.searchParams.get("vb") || "").split(",").map(Number);
   const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(1)).join(",") : "";
-  const world = url.hostname.startsWith("world."); // the whole planet only from the world map's own address
+  const world = worldScope(url); // the whole planet only for the world map
   const typing = url.searchParams.get("ac") === "1";
   const lang = url.searchParams.get("lang") === "en" ? "en" : "de";
   const key = new Request(`https://cache.local/geocode3/${world ? "w/" : ""}${lang}/${box}/${encodeURIComponent(q.toLowerCase())}`);
@@ -472,7 +500,7 @@ async function reverse(url, ctx) {
   const lon = Number(url.searchParams.get("lon")), lat = Number(url.searchParams.get("lat"));
   // the whole planet only from the world map's own address; the Austrian map reaches a little over the border (a
   // route abroad shows the land there)
-  const world = url.hostname.startsWith("world.");
+  const world = worldScope(url);
   const near = lon > 5.5 && lon < 21.2 && lat > 41.5 && lat < 53.5;
   if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 85 || (!world && !near)) return new Response("bad coordinates", { status: 400 });
   // the point asked about and the cache key are the same, to a metre: a cached answer is never one for another spot

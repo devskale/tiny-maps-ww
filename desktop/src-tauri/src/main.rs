@@ -176,7 +176,7 @@ fn update(app: &AppHandle, f: impl FnOnce(&mut View)) {
 fn url(port: u16, map: &str) -> String {
     match map {
         "vienna" => format!("http://localhost:{port}/wien"),
-        "world" => format!("http://localhost:{}", port + 1),
+        "world" => format!("http://localhost:{port}/welt"),
         _ => format!("http://localhost:{port}"),
     }
 }
@@ -600,7 +600,7 @@ fn smoke(app: AppHandle, mode: Smoke) {
     for (name, port, path, mark) in [
         ("Austria", v.port, "/", "data-city=\"oesterreich\""),
         ("Vienna", v.port, "/wien", "data-city=\"wien\""),
-        ("World", v.port + 1, "/", "data-city=\"welt\""),
+        ("World", v.port, "/welt", "data-city=\"welt\""),
     ] {
         match server::get(port, path, Duration::from_secs(20)) {
             Ok((200, body)) if String::from_utf8_lossy(&body).contains(mark) => {
