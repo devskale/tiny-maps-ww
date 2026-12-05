@@ -550,7 +550,9 @@ noscript .notice { z-index: 9; }
   .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
     border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box;
     box-shadow: 0 -10px 0 rgb(9 15 26); }
-  .trip { z-index: 4; max-height: 60%; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* (with the keyboard up the planner sits on top of it: --kb is the keyboard's height, from visualViewport in app.js) */
+  .trip { z-index: 4; max-height: min(60%, calc(100% - var(--kb, 0px) - 64px)); padding-bottom: env(safe-area-inset-bottom, 0px); bottom: var(--kb, 0px); }
+  body.kb-up .trip { padding-bottom: 0; }
   .trip { width: auto; }
   /* the sheet's own close button sits by the bar on top; the x at the goal field is not needed beside it */
   .trip::before { margin: 10px auto 16px; }

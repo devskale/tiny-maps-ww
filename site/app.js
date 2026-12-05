@@ -3832,6 +3832,18 @@ if (WORLD) {
   map.once("idle", follow);
 }
 
+/* ---------- the phone keyboard: browsers lay it over the page instead of shrinking it, so the route planner's fields
+   would sit under it. The keyboard's height goes into --kb (0 without one), the planner stands on top of it ---------- */
+if (window.visualViewport) {
+  const vv = visualViewport, root = document.documentElement;
+  const fit = () => {
+    const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+    const up = kb > 80;
+    root.style.setProperty("--kb", (up ? kb : 0) + "px");
+    document.body.classList.toggle("kb-up", up);
+  };
+  vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+}
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
 // a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
 for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()], [$("settings"), () => $("settingsClose").click()]]) {
