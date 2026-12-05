@@ -104,14 +104,19 @@ export async function showCard(place, blipName) {
   if (!here) here = all.filter((s) => d2(s.pos, place.pos) < 8).sort((a, b) => d2(a.pos, place.pos) - d2(b.pos, place.pos));
   const st = here.find((s) => s.name === (blipName || "")) || here[0];
   if (!st || C.cardPlace() !== place) return;
-  card.st = st; card.place = place;
+  card.st = st; card.place = place; card.named = !!blipName;
   let box = document.getElementById("cardCharge");
   if (!box) {
     box = el("div", "charge-card"); box.id = "cardCharge";
     document.getElementById("cardStatus").after(box);
   }
   card.box = box;
-  if (!blipName) document.getElementById("cardName").textContent = title(st);
+  // a charger without a name: its address as the title, "Ladestation, operator" below it
+  if (!blipName) {
+    document.getElementById("cardName").textContent = title(st);
+    const kind = document.getElementById("cardKind");
+    kind.textContent = [C.tr("Ladestation"), st.op].filter(Boolean).join(", "); kind.hidden = false;
+  }
   document.getElementById("card").classList.add("has-charge");
   renderCard(null, !!C.live);
   if (C.live) { refreshCard(); card.timer = setInterval(refreshCard, EVERY); }
@@ -177,7 +182,7 @@ function renderCard(s, loading) {
   const price = fresh(s) ? priceText(s) : "";
   if (price) parts.push(el("p", "card-row", price));
   if (fresh(s)) parts.push(el("p", "charge-meta", C.tr("Stand {t}.", { t: timeText(s.at) }) + " Datenquelle: E-Control"));
-  const where = [st.op, st.addr].filter(Boolean).join(". ");
+  const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
   if (where) parts.push(el("p", "card-row", where));
   box.replaceChildren(...parts);
 }
