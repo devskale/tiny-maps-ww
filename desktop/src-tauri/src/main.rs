@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod server;
+mod updates;
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -39,11 +40,13 @@ impl Pace {
 struct Settings {
     pace: Pace,
     open_at_start: bool,
+    /// ask the GitHub releases for a newer version at the start and every 6 hours (only in settings.json)
+    auto_update: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { pace: Pace::Live, open_at_start: true }
+        Settings { pace: Pace::Live, open_at_start: true, auto_update: true }
     }
 }
 
@@ -122,6 +125,8 @@ struct View {
     system: String,
     /// the settings could not be saved (no write access to the config folder): they apply until quitting
     unsaved: bool,
+    /// a newer version: there, loading, installing or failed (updates.rs)
+    update: Option<updates::Line>,
     /// counts every change: the window ignores a state older than the one it drew
     seq: u64,
 }
@@ -148,6 +153,10 @@ struct Core {
     /// what the window drew last: (phase, language, every text filled in); the smoke test waits for it
     drawn: Mutex<(String, String, bool)>,
     smoke: bool,
+    /// the newest version found, for "Aktualisieren"
+    pending: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// an update is loading or installing: no start of the map server meanwhile
+    updating: AtomicBool,
 }
 
 fn update(app: &AppHandle, f: impl FnOnce(&mut View)) {
@@ -204,6 +213,10 @@ fn worker(app: AppHandle, jobs: Receiver<Job>) {
         }
         if app.state::<Core>().quitting.load(SeqCst) {
             return;
+        }
+        // (an install replaces the server: the update starts it again itself if the install fails)
+        if app.state::<Core>().updating.load(SeqCst) {
+            continue;
         }
         let Job::Start { prefer, recover } = job;
         start(&app, prefer, recover);
@@ -506,6 +519,12 @@ fn quit(app: AppHandle, core: State<Core>) {
     app.exit(0);
 }
 
+/// "Aktualisieren"
+#[tauri::command]
+fn update_now(app: AppHandle) {
+    updates::start(app);
+}
+
 #[tauri::command]
 fn ui_error(text: String) {
     eprintln!("window: {text}");
@@ -517,7 +536,7 @@ fn drawn(core: State<Core>, phase: String, lang: String, filled: bool) {
     *core.drawn.lock().unwrap() = (phase, lang, filled);
 }
 
-fn say(line: &str) {
+pub(crate) fn say(line: &str) {
     let mut out = std::io::stdout();
     let _ = writeln!(out, "{line}");
     let _ = out.flush();
@@ -538,11 +557,14 @@ fn wait_for(secs: u64, mut ok: impl FnMut() -> bool) -> bool {
 /// from outside twice (it must come back once, then show the error), start again, quit; exit 0 or 1.
 /// TINY_MAPS_SMOKE=hold: the first checks, then keep running (to test that killing the launcher ends the server).
 /// TINY_MAPS_SMOKE=hold-failed: the same up to the error after the second stop, then keep running (for a picture).
+/// TINY_MAPS_SMOKE=update: start, ask the update endpoint and install what it offers as the click would; the new
+/// version starts again with the same variable, finds nothing newer and exits 0 (for the end-to-end test of updates).
 #[derive(Clone, Copy, PartialEq)]
 enum Smoke {
     Full,
     Hold,
     HoldFailed,
+    Update,
 }
 
 fn smoke(app: AppHandle, mode: Smoke) {
@@ -591,6 +613,10 @@ fn smoke(app: AppHandle, mode: Smoke) {
             check(reach.is_err(), format!("listens on 127.0.0.1 only: {}:{} {}", a.ip(), v.port, if reach.is_err() { "refused" } else { "ANSWERS" }));
         }
         _ => say("(no network address to check 127.0.0.1-only against)"),
+    }
+
+    if mode == Smoke::Update {
+        return smoke_update(&app);
     }
 
     let filled = wait_for(30, || {
@@ -651,11 +677,30 @@ fn smoke(app: AppHandle, mode: Smoke) {
     std::process::exit(if ok.get() { 0 } else { 1 });
 }
 
+fn smoke_update(app: &AppHandle) {
+    let core = app.state::<Core>();
+    let this = app.package_info().version.to_string();
+    let Some(newer) = updates::check(app) else {
+        say(&format!("update: nothing newer than {this}"));
+        shutdown(&core);
+        std::process::exit(0);
+    };
+    let shown = wait_for(10, || core.drawn.lock().unwrap().0 == "running");
+    say(&format!("update: {this} found {newer} (window drawn: {shown}), installing"));
+    updates::start(app.clone());
+    // (a success restarts the app before this ends)
+    let failed = wait_for(300, || core.view.lock().unwrap().update.as_ref().is_some_and(|u| u.state == "failed"));
+    say(if failed { "update: FAILED" } else { "update: FAILED, no restart after 5 minutes" });
+    shutdown(&core);
+    std::process::exit(1);
+}
+
 fn main() {
     let smoke_mode = match std::env::var("TINY_MAPS_SMOKE").unwrap_or_default().as_str() {
         "" | "0" => None,
         "hold" => Some(Smoke::Hold),
         "hold-failed" => Some(Smoke::HoldFailed),
+        "update" => Some(Smoke::Update),
         _ => Some(Smoke::Full),
     };
     let lang = system_lang();
@@ -683,6 +728,7 @@ fn main() {
     }
     let app = builder
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             // the smoke test neither reads nor writes the person's settings and never opens a browser
             let settings_file = if smoke_mode.is_some() {
@@ -709,6 +755,7 @@ fn main() {
                 after_run: false,
                 system: String::new(),
                 unsaved: false,
+                update: None,
                 seq: 0,
             };
             app.manage(Core {
@@ -724,19 +771,26 @@ fn main() {
                 recovered_at: Mutex::new(None),
                 drawn: Mutex::new((String::new(), String::new(), false)),
                 smoke: smoke_mode.is_some(),
+                pending: Mutex::new(None),
+                updating: AtomicBool::new(false),
             });
             let handle = app.handle().clone();
             std::thread::spawn(move || worker(handle, inbox));
             let handle = app.handle().clone();
             std::thread::spawn(move || watchdog(handle));
             let _ = jobs.send(Job::Start { prefer: None, recover: false });
+            // (the smoke tests never ask GitHub; TINY_MAPS_SMOKE=update asks once, itself)
+            if smoke_mode.is_none() {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || updates::checks(handle));
+            }
             if let Some(mode) = smoke_mode {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || smoke(handle, mode));
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![view, set_pace, set_open_at_start, open_map, retry, quit, drawn, ui_error])
+        .invoke_handler(tauri::generate_handler![view, set_pace, set_open_at_start, open_map, retry, quit, update_now, drawn, ui_error])
         .build(tauri::generate_context!())
         .expect("tiny maps could not open its window");
     app.run(|app, event| {

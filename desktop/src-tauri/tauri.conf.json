@@ -34,6 +34,7 @@
     "shortDescription": "Austria, Vienna and the world as the map screen of a game, served from your own computer",
     "longDescription": "tiny maps shows Austria, Vienna and the world as the map screen of an open-world game. This app runs the maps on your own computer and opens them in your browser.",
     "license": "MIT",
+    "createUpdaterArtifacts": true,
     "windows": {
       "nsis": {
         "installMode": "currentUser",
@@ -44,6 +45,16 @@
     "macOS": {
       "signingIdentity": "-",
       "minimumSystemVersion": "10.15"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlFMTQxRkQwQTJFRDExMUYKUldRZkVlMmkwQjhVbnBhZEgzUW00MHRpNXdseGdZdmdOZzRpVVlkbFJma1JHZEZsMENSdnFGN3EK",
+      "endpoints": ["https://github.com/marselnenaj/tiny-maps/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }
