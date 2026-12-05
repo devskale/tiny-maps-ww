@@ -6083,10 +6083,11 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
   const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
   // a city that wears a tag (every capital, the big cities, Austria's Landeshauptstädte) gets no second name from the
   // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's
-  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
-    ["in", ["coalesce", ["get", "name_en"], ""], ["literal", [...new Set(cities.map((c) => c.en))]]],
-    ["in", ["coalesce", ["get", "name_de"], ""], ["literal", [...new Set([...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])]]]];
-  const kind = (...when) => ["all", ["any", ...when], ["any", ["!", tagged], [">=", ["zoom"], 11]]];
+  // (a match, which the map looks up by hash, not a list it would walk for every place of every tile)
+  const named = (key, list) => ["match", ["coalesce", ["get", key], ""], [...new Set(list.filter(Boolean))], true, false];
+  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2], named("name_en", cities.map((c) => c.en)),
+    named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])];
+  const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]]];
   const is = (cls) => ["==", ["get", "class"], cls];
   // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
   // around), from 11 the order within a small square of the map. Those listed come a tier early, so an empty region
@@ -6111,8 +6112,8 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
                 "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
     { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 14, 12), paint: ink },
     { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: ["all", kind(is("town"), listed("village")),
-      // up to zoom 10 only the first two of their square (Java, the Ganges plain and the Po valley stay readable)
-      ["any", ["<=", ["coalesce", ["get", "rank"], 99], 12], [">=", ["zoom"], 10]]],
+      // below zoom 11 only the first two of their square (Java, the Ganges plain and the Po valley stay readable)
+      ["any", ["<=", ["coalesce", ["get", "rank"], 99], 12], [">=", ["zoom"], 11]]],
       layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-color": "#E6ECF3" } },
     { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
       layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#DCE4EE" } },
