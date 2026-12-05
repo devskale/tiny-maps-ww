@@ -56,7 +56,8 @@
    "listen": 3
   },
   "ungrouped": true,
-  "desc": "Helsinki as a 3D map with a video game look: trams, the metro, local trains and buses move where they really are, live from HSL's open data. Places, routes and the whole world around it. A map from OpenStreetMap."
+  "desc": "Helsinki as a 3D map with a video game look: trams, the metro, local trains and buses move where they really are, live from HSL's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "tunnels": true
  },
  "oslo": {
   "name": "Oslo",
@@ -101,7 +102,8 @@
    "every": 60,
    "fresh": 30
   },
-  "desc": "Oslo as a 3D map with a video game look: the T-bane, trams and buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap."
+  "desc": "Oslo as a 3D map with a video game look: the T-bane, trams and buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "tunnels": true
  },
  "london": {
   "name": "London",

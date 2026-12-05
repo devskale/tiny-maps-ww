@@ -2536,10 +2536,12 @@ async function capitalVehicles(slug) {
   const F = FEEDS[slug];
   vehLoading = true;
   const get = (name) => fetch(`/data/${slug}/${name}.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [T, idx, mod, rt] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
-    import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null)]);
+  // (and where its metro and trams run underground, where the city has that: F.tunnels, scripts/fetch_tunnels.py)
+  const [T, idx, mod, rt, tunnels] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
+    import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null), F.tunnels ? get("tunnels") : null]);
   vehLoading = false;
   if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug) { if (vehCity === slug && !vehicles) vehCity = null; return; }
+  T.tunnels = tunnels;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   vehicles = mod.startVehicles(map, maplibregl, T, {
     // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
