@@ -137,7 +137,7 @@ html[data-type="plain"] .win * { letter-spacing: 0 !important; text-transform: n
 .quit:hover { background: var(--fill-3); }
 
 /* a newer version (Bogen: "11 Update im Fuß"): the line takes the place of the closing note, so the window does not
-   grow; the one action is the gradient of "Nochmal starten", the progress fills the footer's own top line */
+   grow; the one action is the gradient of "Nochmal starten", the progress is the percentage after the text */
 .foot[data-update] .foot-note { color: var(--fg); font-size: var(--text-sm); line-height: 1.25; }
 /* (the dot beside the first line, outside the text: never alone on a line of its own before a long word) */
 .foot[data-update="available"] .foot-note, .foot[data-update="failed"] .foot-note { position: relative; padding-inline-start: var(--space-4); }
@@ -147,8 +147,8 @@ html[data-type="plain"] .win * { letter-spacing: 0 !important; text-transform: n
 /* (isolated: in a right-to-left line the version and the percentage would otherwise run together as one number) */
 .foot-pct { display: inline-block; unicode-bidi: isolate; margin-inline-start: .35em; color: var(--dim); font-variant-numeric: tabular-nums;
   white-space: nowrap; }
-.foot-bar { position: absolute; inset-inline-start: 0; top: -1px; height: 2px; width: 0;
-  background: linear-gradient(90deg, var(--route), var(--sunset-2)); transition: width .2s linear; }
+/* (no coloured line along the footer's edge: the percentage beside the text is the progress) */
+.foot-bar { display: none; }
 .update { flex: none; max-width: 40%; height: 40px; padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; border: 0;
   background: linear-gradient(100deg, var(--route) 0%, var(--sunset-2) 55%, var(--sunset-3) 100%); color: var(--ink);
   font-family: var(--font-ui); font-weight: 700; font-size: var(--text-sm); line-height: 1; letter-spacing: .1em;
@@ -158,7 +158,6 @@ html[data-type="plain"] .win * { letter-spacing: 0 !important; text-transform: n
 /* (while the new version is written, quitting waits: the app starts again by itself) */
 .foot[data-update="installing"] .quit { opacity: .45; cursor: default; }
 .foot[data-update="installing"] .quit:hover { background: var(--fill-2); }
-@media (prefers-reduced-motion: reduce) { .foot-bar { transition: none; } }
 
 /* state 1, starting: no dot, the spinner, the maps not yet clickable */
 .win[data-phase="starting"] .bar-dot { display: none; }
