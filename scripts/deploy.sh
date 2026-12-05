@@ -9,6 +9,7 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 # right-click on the map names only the street
 [ -f site/data/at/a/index.json ] || { echo "no address files in site/data/at/a: run python3 -I scripts/addresses.py first" >&2; exit 1; }
 python3 -I scripts/build.py "${LUCIDE:-$TMPDIR/lucide/package}" "$@"
+python3 -I scripts/charging.py
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
 node scripts/sprite.mjs

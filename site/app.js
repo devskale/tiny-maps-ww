@@ -852,6 +852,7 @@ function applyFilters() {
     const k = b.dataset.key;
     b.setAttribute("aria-pressed", String(k ? (shown ? shown.has(k) : !DIETS.has(k)) : !shown));
   }
+  chargeBlips();
 }
 
 const AT_COUNTS = {};
@@ -1264,6 +1265,9 @@ function clearWaypoint() {
   syncRadar();
 }
 async function setWaypoint(pos, name) {
+  // (another goal than the link's: a destination kept behind a charger stop no longer applies)
+  const was = lonLat(hashParams().get("ziel"));
+  if (!was || dist(was[0], was[1], pos[0], pos[1]) > 30) { linkParam("weiter"); linkParam("wn"); }
   waypoint = { pos, name };
   $("tripShare").hidden = false;
   linkParam("ziel", `${pos[0].toFixed(5)},${pos[1].toFixed(5)}`); linkParam("zn", name || null);
@@ -1295,7 +1299,9 @@ function rounded(line) {
   }
   return pts;
 }
+let routeLine = null;   // the route on screen, for the chargers on the way
 function setRoute(r) {
+  routeLine = r?.line || null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -1322,6 +1328,7 @@ async function updateRoute() {
   $("tripLegs").hidden = true;
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
+  $("tripCharge").hidden = WORLD || tripMode !== "auto";
   if (!origin()) { askStart(); return; }
   $("tripAsk").hidden = true;
   $("navGo").hidden = true;
@@ -2015,6 +2022,7 @@ function plainCardHead() {
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
+  chargeMod?.cardOff();
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
 }
 async function openCard(f) {
@@ -2023,7 +2031,7 @@ async function openCard(f) {
   card.dataset.kind = cat.key;
   // at a police station quick taps are for the wanted level, not for zooming in
   if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
-  cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
+  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
   $("cardIcon").src = svgUrl(iconSvg(cat));
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
@@ -2037,6 +2045,8 @@ async function openCard(f) {
   if (cat.key === "citybike") showBikes(cardPlace);
   // an airport: its arrivals and departures, as the aircraft relay saw them
   if (cat.key === "flughafen") showAirBoard(cardPlace);
+  // a charger: its plugs and power, and how many points are free when there is a live reading (site/charging.mjs)
+  if (cat.key === "laden") charging().then((m) => m.showCard(me, f.properties.name)).catch(() => {});
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -2045,7 +2055,7 @@ async function openCard(f) {
     if (det) DET.set(f.properties.d, det);
     if (cardPlace !== place) return; // another card opened meanwhile
   }
-  if (!det || cardPlace.name !== (f.properties.name || cat.label)) return;
+  if (!det || cardPlace !== me) return;
   const [hours, addr, web, phone, cuisine, , lines, diva] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
@@ -2157,6 +2167,66 @@ function setupRadarBlips() {
     });
   };
   if (radar.isStyleLoaded()) go(); else radar.once("load", go);
+}
+
+/* ---------- charging stations (site/charging.mjs, docs/charging.md): the charger card, "Freie Ladestation in der Nähe"
+   in the planner (car) and while driving, as a stop or the new destination. The live status needs a shared reading
+   (a relay outside Cloudflare, see the doc), whose address goes here (and into the pages' connect-src); local/serve.mjs
+   or a test may name one on the page (data-charge). Empty: no live status, nothing is asked, the status says unknown */
+const CHARGE_ONLINE = "";
+const chargeBase = () => document.documentElement.dataset.charge || CHARGE_ONLINE;
+let chargeMod = null;
+function charging() {
+  return import(`./charging.mjs?v=${V}`).then((m) => {
+    m.setup({ map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
+      cardPlace: () => cardPlace, here: () => player.pos || origin(), center: () => map.getCenter().toArray(), goal: () => waypoint,
+      route: () => (nav.on ? (nav.route ? { line: nav.route.line, done: nav.done || 0 } : null) : routeLine ? { line: routeLine, done: 0 } : null),
+      navOn: () => nav.on, setGoal: (pos, name) => setWaypoint(pos, name), navGoal: navNewGoal,
+      linkAfter: (a) => { linkParam("weiter", a ? fmtCoord(a.pos) : null); linkParam("wn", a?.name || null); },
+      say: (de, en) => { if (nav.on) speak(LANG !== "de" ? vt(en) : de, true); } });
+    chargeMod = m;
+    return m;
+  });
+}
+// a destination kept behind a charger stop, from the link (a reload on the way to the charger)
+const afterFromLink = () => { const h = hashParams(), p = lonLat(h.get("weiter")); return p ? { pos: p, name: h.get("wn") || "" } : null; };
+// navigating: another destination (a charger). The goal changes only once there is a route to it: without one (no
+// connection, the day's limit) the drive goes on to the old goal and says so. Resolves true when it changed
+async function navNewGoal(pos, name) {
+  const old = waypoint, use = () => {
+    wpEl.querySelector(".wp-name").textContent = name || "";
+    wpMarker.setLngLat(pos);
+    $("goalInput").value = name || "";
+    navSave();
+  };
+  waypoint = { pos, name };
+  if (!player.pos) { use(); return true; }   // (no position yet: the route is planned to it once there is one)
+  nav.reroute = "busy"; nav.lastReroute = Date.now();
+  const ok = await navRoute();
+  if (!nav.on) return false;
+  nav.reroute = null;
+  if (!ok) { waypoint = old; flash(tr("keine Route gefunden")); navUpdate(); return false; }
+  use(); voice.said.clear(); navUpdate();
+  return true;
+}
+function chargeBlips() {
+  if (!chargeBase() || WORLD) return;
+  const on = !!shown?.has("laden");
+  if (on || chargeMod) charging().then((m) => m.showBlips(on)).catch(() => {});
+}
+map.on("moveend", chargeBlips);
+{
+  const bolt = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z" fill="#9BE67A"/></svg>';
+  const t = document.createElement("button");
+  t.type = "button"; t.id = "tripCharge"; t.className = "trip-charge"; t.hidden = true;
+  t.innerHTML = bolt; t.append(tr("Freie Ladestation in der Nähe"));
+  t.addEventListener("click", () => charging().then((m) => m.openList()));
+  $("navGo").before(t);
+  const n = document.createElement("button");
+  n.type = "button"; n.id = "navCharge"; n.className = "nav-charge"; n.hidden = true; n.innerHTML = bolt;
+  n.setAttribute("aria-label", tr("Freie Ladestation in der Nähe")); n.title = tr("Freie Ladestation in der Nähe");
+  n.addEventListener("click", () => charging().then((m) => (m.listOpen() ? m.closeList() : m.openList(waypoint ? "route" : "me"))));
+  $("navEnd").before(n);
 }
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
@@ -2395,9 +2465,10 @@ function maybeSignals() {
     }
     // its size: about 4 m from the foot to the top of the board, from close up at that real size; further out never
     // smaller than a few pixels, so it is still seen
+    // (at most 1.6 times its size, about 58 px: very close in a real 4 m would fill the screen)
     const lightSize = (z) => {
       const mpp = (40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180)) / (512 * 2 ** z);
-      return Math.max(z < 17 ? 0.72 + ((z - 15.3) / 1.7) * 0.3 : 1.02, 4.0 / mpp / 36);
+      return Math.min(1.6, Math.max(z < 17 ? 0.72 + ((z - 15.3) / 1.7) * 0.3 : 1.02, 4.0 / mpp / 36));
     };
     // below the blips, so places stay in front
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
@@ -2444,7 +2515,13 @@ function maybeBlitzer() {
     g.fillStyle = "#FFC233"; g.fill();
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
     const all = [...pts, ...blitzerSections.flatMap(([fx, fy, tx, ty]) => [[fx, fy], [tx, ty]])];
-    mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: (z) => Math.min(1.25, 0.75 + (z - 12.5) * 0.12) });
+    // its size: as before further out; close up it grows like the traffic lights to its real height (a box on a pole,
+    // about 3.5 m), at most about 58 px, so both stand at the same scale side by side
+    const camSize = (z) => {
+      const mpp = (40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180)) / (512 * 2 ** z);
+      return Math.min(1.9, Math.max(Math.min(1.25, 0.75 + (z - 12.5) * 0.12), 3.5 / mpp / 30));
+    };
+    mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: camSize });
   }).catch(() => { blitzerShown = false; });
 }
 map.on("moveend", maybeBlitzer);
@@ -4778,7 +4855,14 @@ function navUpdate() {
   showSpeed(done);
   if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
-  if (left < 25 && d < 60) { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); stopNav(); return; }
+  if (left < 25 && d < 60) {
+    const next = chargeMod?.arrived();
+    if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    else { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    stopNav();
+    if (next) setWaypoint(next.pos, next.name);
+    return;
+  }
   // the next move: the first one ahead of where you are. A street that only changes its name, or "carry on
   // straight", is no move: it is neither shown nor read out
   nav.moves ??= nav.steps.filter((m) => m.type !== "depart" && m.type !== "new name" && !(m.type === "continue" && (!m.mod || m.mod === "straight")))
@@ -5081,6 +5165,8 @@ async function startNav() {
   // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
+  $("navCharge").hidden = nav.profile !== "car" || WORLD;
+  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {});
   navTopState("search");
   navWatch();
   // where this page already knows your position (the button, the GPS getting ready): the route at once from there
@@ -5092,6 +5178,7 @@ async function startNav() {
 function stopNav() {
   if (!nav.on) return;
   nav.on = false;
+  chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
@@ -6194,10 +6281,12 @@ if (WORLD) map.once("load", () => {
 // the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)
 const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","id","it","ja","ko","nl","pl","pt","pt-BR","ru","sv","tr","uk","ur","vi","zh-CN","zh-TW"].includes(LANG)
   ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
-const fetchWorld = (file, kind) => Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+// (each file asked for once, however many parts of the page want it)
+const WORLD_FILES = new Map();
+const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
-});
+})).get(file);
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
    A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
@@ -6413,6 +6502,9 @@ if (WORLD) {
     // (moved countries carry no cities: the ones under them belong to somewhere else)
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
+    // the tiles' place names too, kept above the sea but under the route and the player
+    // (from the bottom up, so the stand-ins end on top and are still placed first)
+    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id, "route-casing"); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
     if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
@@ -6574,6 +6666,99 @@ if (WORLD) {
   map.on("moveend", place);
   document.addEventListener("island", place);
 }
+
+/* ---------- the world: the smaller places from the map tiles' own names, more of them the closer you come ----------
+   Far out only countries and the tags above. Then, lighter and smaller than a tag: regional cities from zoom 5, towns
+   from 8, villages from 11 (a phone, showing less ground, half a step earlier), until the blips take over at 15.
+   Where names would crowd, the bigger kind wins, within a kind the capital, then the tiles' rank (the most people
+   nearby); every name keeps a margin of free space round it, so a dense region thins out and an empty one still
+   reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
+   stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
+const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
+if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
+  const early = innerWidth <= 640 ? 0.5 : 0;
+  // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
+  // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
+  const shaped = !["ar", "fa", "ur", "he", "hi", "bn", "si", "ta", "th"].includes(LANG);
+  const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
+  // a city that wears a tag (every capital, the big cities, Austria's Landeshauptstädte) gets no second name from the
+  // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's, so: the same
+  // name within about 30 km of a tag. (London in Ontario and Birmingham in Alabama keep theirs.) The name first, a
+  // match the map looks up by hash, so only a namesake is ever tested against the squares
+  const named = (key, list) => ["match", ["coalesce", ["get", key], ""], [...new Set(list.filter(Boolean))], true, false];
+  const near = ["within", { type: "MultiPolygon", coordinates: [...cities.map((c) => c.at), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.start)]
+    .map(([x, y]) => { const dy = 0.27, dx = dy / Math.max(0.2, Math.cos(y * Math.PI / 180)); return [[[x - dx, y - dy], [x + dx, y - dy], [x + dx, y + dy], [x - dx, y + dy], [x - dx, y - dy]]]; }) }];
+  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
+    ["all", ["any", named("name_en", cities.map((c) => c.en)), named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])], near]];
+  const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]]];
+  const is = (cls) => ["==", ["get", "class"], cls];
+  // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
+  // around), from 11 the order within a small square of the map. Those listed come a tier early, so an empty region
+  // gets its names from far out, while a busy one is already full of bigger names
+  const listed = (cls) => ["all", is(cls), ["<=", ["coalesce", ["get", "rank"], 99], 10]];
+  // capitals of a state or province first, then the tiles' rank (1 the biggest), a town after the cities
+  const prio = ["+", ["coalesce", ["get", "rank"], 30], ["match", ["to-number", ["get", "capital"], 0], 3, -40, 4, -30, 5, -20, 6, -10, 0], ["match", ["get", "class"], "city", 0, 15]];
+  const ink = { "text-color": "#F5F8FC", "text-halo-color": "#0A121E", "text-halo-width": 1.6, "text-halo-blur": 0.4 };
+  const text = (font, size, pad) => ({ "text-field": nm, "text-font": [font], "text-size": size, "text-padding": pad, "text-max-width": 8,
+    "text-line-height": 1.1, "symbol-sort-key": prio });
+  // a small white dot with a dark ring marks a regional city while the map is still too coarse to show it
+  map.addImage("w-punkt", (() => { const c = document.createElement("canvas"); c.width = c.height = 14; const g = c.getContext("2d");
+    g.beginPath(); g.arc(7, 7, 5, 0, 7); g.fillStyle = "#F5F8FC"; g.fill(); g.lineWidth = 2.4; g.strokeStyle = "#0A121E"; g.stroke(); return g.getImageData(0, 0, 14, 14); })(), { pixelRatio: 2 });
+  // the stand-ins: one empty box per tag and country name on screen, placed first and never drawn
+  map.on("styleimagemissing", (e) => { const m = /^ob-(\d+)-(\d+)$/.exec(e.id); if (m) map.addImage(e.id, { width: +m[1], height: +m[2], data: new Uint8Array(+m[1] * +m[2] * 4) }); });
+  map.addSource("w-frei", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const layers = [
+    { id: "w-ort-frei", source: "w-frei", layout: { "icon-image": ["get", "img"], "icon-offset": ["get", "off"], "icon-allow-overlap": true, "icon-padding": 0 },
+      paint: { "icon-opacity": 0 } },
+    { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind(is("city"), listed("town")),
+      layout: { ...text("Noto Sans Bold", ["match", ["get", "class"], "city", 13, 12], ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
+                "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
+    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 14, 12), paint: ink },
+    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: ["all", kind(is("town"), listed("village")),
+      // below zoom 11 only the first two of their square (Java, the Ganges plain and the Po valley stay readable)
+      ["any", ["<=", ["coalesce", ["get", "rank"], 99], 12], [">=", ["zoom"], 11]]],
+      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-color": "#E6ECF3" } },
+    { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#DCE4EE" } },
+    // before that, the first village of its square only where it stays far from every other name: the taiga, the
+    // outback and the desert get their villages early, a busy region does not
+    { id: "w-ort-dorf-fern", minzoom: 9.5 - early, maxzoom: 11 - early, filter: kind(["all", is("village"), ["<=", ["coalesce", ["get", "rank"], 99], 11]]),
+      layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#DCE4EE" } },
+  ];
+  // under the route, the player and every blip layer (blips win a spot, whichever was added first), the stand-ins
+  // above the names so they are placed first
+  for (const [i, l] of layers.entries()) {
+    map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
+    if (l.filter) BASE_FILTER[l.id] = l.filter;
+  }
+  // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
+  let last = "";
+  const frei = () => {
+    const at = map.getCanvas().getBoundingClientRect(), feats = [], keys = [];
+    for (const el of document.querySelectorAll(".city-mark, .map-county")) {
+      if (!el.isConnected || el.hidden || el.style.opacity === "0" || el.classList.contains("cmp-city") || el.classList.contains("cmp-tag")) continue;
+      const a = el.getBoundingClientRect(); if (!a.width) continue;
+      const n = el.querySelector(".city-name")?.getBoundingClientRect();
+      const b = n ? { l: Math.min(a.left, n.left), r: Math.max(a.right, n.right), t: Math.min(a.top, n.top), b: Math.max(a.bottom, n.bottom) } : { l: a.left, r: a.right, t: a.top, b: a.bottom };
+      // anchored at the pin (or the name's middle), the box's own middle as offset: both stay put while zooming
+      const x = a.left + a.width / 2 - at.left, y = a.top + a.height / 2 - at.top;
+      // (with 8 px of air all round, so a name does not touch a pin)
+      const w = Math.ceil((b.r - b.l + 16) / 4) * 4, h = Math.ceil((b.b - b.t + 16) / 4) * 4;
+      // (in steps of 4 px, like the size: a marker moved by a fraction of a pixel is no change)
+      const off = [Math.round(((b.l + b.r) / 2 - at.left - x) / 4) * 4, Math.round(((b.t + b.b) / 2 - at.top - y) / 4) * 4];
+      const ll = map.unproject([x, y]);
+      feats.push({ type: "Feature", properties: { img: `ob-${w}-${h}`, off }, geometry: { type: "Point", coordinates: [ll.lng, ll.lat] } });
+      keys.push(`${el.textContent}|${w}|${h}|${off}`);
+    }
+    const key = keys.sort().join(";");
+    if (key === last) return;
+    last = key;
+    map.getSource("w-frei")?.setData({ type: "FeatureCollection", features: feats });
+  };
+  // (after the country names have taken their places: they listen to the same event and were there first)
+  document.addEventListener("labels", frei);
+  frei();
+});
 
 // width of a label in the HUD type, measured once per text and size
 const textCanvas = document.createElement("canvas").getContext("2d"), textCache = new Map();
