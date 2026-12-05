@@ -4074,13 +4074,16 @@ function stepGlide(dt, now) {
       glide.off = [glide.pos[0] - q[0], glide.pos[1] - q[1]];
       glide.mode = "route";
     }
+    // behind: a little faster until it is there; far behind (the first fix after a tunnel) it catches up within about
+    // a second, a fast glide instead of a jump; ahead: slower, down to standing, never back
     const total = nav.cum[nav.cum.length - 1], target = Math.min(total, f.s + aheadOf(v, a)), err = target - glide.s;
-    if (err > 80 || err < -60) glide.s = target;
-    else glide.s = Math.min(total, glide.s + Math.max(0, Math.min(vp + err * 1.6, Math.max(2 * vp, vp + 6))) * dt);
+    if (err > 400 || err < -60) glide.s = target;
+    else glide.s = Math.min(total, glide.s + Math.max(0, Math.min(vp + err * 1.6, Math.max(2 * vp, vp + 6, err > 30 ? vp + err / 1.1 : 0))) * dt);
     const r = routeAt(glide.s, glide.i);
     glide.i = r.i;
-    const k = Math.exp(-dt / 0.5);
-    glide.off = [glide.off[0] * k, glide.off[1] * k];
+    // (the step sideways onto the line fades at most 6 m a second)
+    const om = Math.hypot(glide.off[0] * KX, glide.off[1] * KY), keep = om > 0 ? Math.max(0, om - Math.min(om * (1 - Math.exp(-dt / 0.5)), 6 * dt)) / om : 0;
+    glide.off = [glide.off[0] * keep, glide.off[1] * keep];
     glide.pos = [r.p[0] + glide.off[0], r.p[1] + glide.off[1]];
     // the way the road goes just here (a little behind and ahead), so the dot and the camera turn with the bend
     if (v > 0.5) headTo = bearingOf(routeAt(glide.s - 4, glide.i).p, routeAt(glide.s + 12, glide.i).p);
@@ -4089,9 +4092,9 @@ function stepGlide(dt, now) {
     let tx = f.p[0], ty = f.p[1];
     if (f.h != null && v > 0.5) { const d = aheadOf(v, a), r = (f.h * Math.PI) / 180; tx += (Math.sin(r) * d) / KX; ty += (Math.cos(r) * d) / KY; }
     const dx = (tx - glide.pos[0]) * KX, dy = (ty - glide.pos[1]) * KY, d = Math.hypot(dx, dy);
-    if (d > 80) glide.pos = [tx, ty];
+    if (d > 400) glide.pos = [tx, ty];
     else if (d > 0.01) {
-      const step = Math.min(d * (1 - Math.exp(-dt / 0.45)), Math.max(2 * vp, vp + 6) * dt + 0.05);
+      const step = Math.min(d * (1 - Math.exp(-dt / 0.45)), Math.max(2 * vp, vp + 6, d > 30 ? d / 1.1 : 0) * dt + 0.05);
       glide.pos = [glide.pos[0] + (dx / d) * step / KX, glide.pos[1] + (dy / d) * step / KY];
     }
     if (f.h != null && v > 0.5) headTo = f.h;
