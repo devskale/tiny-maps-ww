@@ -53,7 +53,7 @@ for (const [name, path, centre] of places) {
   r.frames = await run(page, { seconds: 20, step: 0.033, warm: 1, jitter: true });
   r.late = await page.evaluate(lateCase);
   r.wall = Math.round((Date.now() - t0) / 1000);
-  r.stats = await page.evaluate(() => { const s = window.__vehStats; return { vehMs: +(s.vehMs / Math.max(1, s.vehN)).toFixed(3), vehMax: +s.vehMax.toFixed(2), rounds: s.vehN }; });
+  r.stats = await page.evaluate(() => { const s = window.__vehStats; return { vehMs: +(s.vehMs / Math.max(1, s.vehN)).toFixed(3), vehMax: +s.vehMax.toFixed(2), rounds: s.vehN, released: s.released, laneMs: window.__vehLaneMs == null ? null : +window.__vehLaneMs.toFixed(1) }; });
   out.places.push(r);
   report(r);
 }
@@ -74,7 +74,7 @@ function simulate(secs) {
     const c = window.__tv.map.getCenter();
     S.c = [c.lng, c.lat]; S.kx = 111320 * Math.cos((c.lat * Math.PI) / 180); S.ky = 110540;
     S.prev = new Map(); S.hold = new Map(); S.sideAt = new Map(); S.pat = new Map(); S.seen = new Set();
-    S.res = { steps: 0, vehicles: 0, overlap: {}, pairs: {}, examples: {}, back: 0, backMax: 0, fast: 0, fastMax: 0, jumps: 0, decel: 0, decelMax: 0, holdMax: 0, holdMaxKey: null, sideLong: 0, jitter: 0, jitterN: 0, maxN: 0 };
+    S.res = { steps: 0, vehicles: 0, overlap: {}, pairs: {}, examples: {}, back: 0, backMax: 0, fast: 0, fastMax: 0, jumps: 0, decel: 0, decelMax: 0, holdMax: 0, holdMaxKey: null, holdEndMax: 0, decelEx: [], sideLong: 0, jitter: 0, jitterN: 0, maxN: 0 };
     S.pairSet = {};
   }
   const R = S.res, kx = S.kx, ky = S.ky, dt = o.step;
@@ -149,13 +149,19 @@ function simulate(secs) {
         else {
           const { v: lim, k } = pace(v.pi, v.along, v.kind), over = sp - (1.5 * lim + 2);
           if (over > 0.5) { R.fast++; R.fastMax = Math.max(R.fastMax, +over.toFixed(2)); }
-          if (pr.held && pr.sp != null) { const a = (pr.sp - sp) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); } }
+          if (pr.held && pr.sp != null) { const a = (pr.sp - sp) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); if (R.decelEx.length < 6) R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.sp.toFixed(2), +sp.toFixed(2)]); } }
           if (o.jitter && !held && !pr.held && pr.sp != null && sp > 0.5 && pr.sp > 0.5 && pr.k === k) { R.jitterN++; if (Math.abs(sp - pr.sp) > 1) R.jitter++; }
           S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k });
         }
         if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held });
       } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held });
-      if (held) { const h = S.hold.get(v.key) ?? S.t; S.hold.set(v.key, h); if (S.t - h > R.holdMax) { R.holdMax = +(S.t - h).toFixed(2); R.holdMaxKey = v.line + " " + v.key; } }
+      // (waiting at its terminus or in the queue before it, its own place within 200 m of the end of its course: apart)
+      if (held) {
+        const h = S.hold.get(v.key) ?? S.t, w = S.t - h, end = v.raw >= v.len - 200;
+        S.hold.set(v.key, h);
+        if (end && w > R.holdEndMax) R.holdEndMax = +w.toFixed(2);
+        if (!end && w > R.holdMax) { R.holdMax = +w.toFixed(2); R.holdMaxKey = v.line + " " + v.key; }
+      }
       else S.hold.delete(v.key);
       if (v.side) { const s = S.sideAt.get(v.key) ?? S.t; S.sideAt.set(v.key, s); if (S.t - s > 30) R.sideLong++; }
       else S.sideAt.delete(v.key);
@@ -197,9 +203,10 @@ function report(r) {
   const ids = Object.keys(m.overlap).sort();
   if (!ids.length) console.log("  overlaps: none");
   for (const id of ids) console.log(`  overlap ${id.padEnd(26)} ${String(m.overlap[id]).padStart(6)} pair-steps, ${m.pairs[id]} pairs  e.g. ${JSON.stringify(m.examples[id][0])}`);
-  console.log(`  backwards ${m.back} (max ${m.backMax.toFixed(2)} m), too fast ${m.fast} (max +${m.fastMax} m/s), jumps ${m.jumps}, braking > 1.5 m/s² ${m.decel} (max ${m.decelMax}), longest wait ${m.holdMax} s (${m.holdMaxKey}), pulled out > 30 s ${m.sideLong}`);
+  console.log(`  backwards ${m.back} (max ${m.backMax.toFixed(2)} m), too fast ${m.fast} (max +${m.fastMax} m/s), jumps ${m.jumps}, braking > 1.5 m/s² ${m.decel} (max ${m.decelMax}), longest wait ${m.holdMax} s (${m.holdMaxKey}), at a terminus ${m.holdEndMax} s, pulled out > 30 s ${m.sideLong}`);
+  if (m.decelEx.length) console.log(`  braking e.g. [t, line, key, along, to, raw, speed before, after] ${JSON.stringify(m.decelEx)}`);
   const f = r.frames, fo = Object.entries(f.overlap).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
   console.log(`  33 ms frames: overlaps ${fo}; backwards ${f.back}; speed steps > 1 m/s ${f.jitter} of ${f.jitterN}`);
   console.log(`  reading puts one on another: ${JSON.stringify(r.late)}`);
-  console.log(`  vehicles() ${r.stats.vehMs} ms a round on average (max ${r.stats.vehMax}, ${r.stats.rounds} rounds)`);
+  console.log(`  vehicles() ${r.stats.vehMs} ms a round on average (max ${r.stats.vehMax}, ${r.stats.rounds} rounds); released after waiting ${r.stats.released ?? "-"}; lane grid ${r.stats.laneMs ?? "-"} ms`);
 }

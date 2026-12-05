@@ -576,19 +576,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // its place at once, behind the one in front if that is taken
       const fresh = !st || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
-      const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: heads[2 * i], dy: heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw,
+      const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
     }
     const ahead = (a, b, d, term = -1) => { if (d < a.ld) { a.lead = b; a.ld = d; a.term = term; } };
-    // at a terminus: a standing at the end of its course, b leaving from there (its course starts within 30 m)
+    // at a terminus: a coming to the end of its course (or standing there), b leaving from there (its course starts
+    // within 30 m)
+    // (one new in view leaving where another stands: it comes in ahead of that one, as the one that leaves first,
+    // and waits there until its time catches up; floor)
     const terminus = (a, b) => {
       const ta = totalOf(a.p);
-      if (a.raw < ta - 1 || b.ref > (a.L + b.L) / 2 + 40) return;
+      if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return;
       const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kx, (e[1] - s0[1]) * ky);
-      if (ends <= 30) ahead(a, b, ta - a.ref + ends + b.ref, ends);
+      if (ends > 30) return;
+      ahead(a, b, ta - a.ref + ends + b.ref, ends);
+      if (!b.st && a.st) b.floor = Math.max(b.floor, (a.L + b.L) / 2 + Math.max(a.gap, b.gap) - ends - (ta - a.ref));
     };
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
     // U6's viaduct is not in its way)
@@ -599,14 +604,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const b = info[j];
         if (a.q.under !== b.q.under || Math.abs(a.lift - b.lift) > 2) continue;
         terminus(a, b); terminus(b, a);
-        if (a.dx * b.dx + a.dy * b.dy <= 0.7) continue;
         // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
-        // course that parts from this one)
+        // course that parts from this one), going the same way there (in a curve the two may point apart where
+        // they are; on the same course that does not matter)
         let d;
         if (a.p === b.p) d = b.ref - a.ref;
         else {
+          if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
           const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
           if (!pr || pr.lat > 3.5) continue;
+          const h = shapeAt(a.p, pr.s);
+          if (h[2] * b.dx + h[3] * b.dy <= 0.7) continue;
           d = pr.s - a.ref;
         }
         const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
@@ -637,7 +645,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
         cap = at - need;
       }
-      const st = a.st, prev = st ? st.sol : Math.min(a.raw, cap), dt = a.dt;
+      const st = a.st, prev = st ? st.sol : Math.max(a.floor, Math.min(a.raw, cap)), dt = a.dt;
       // a bus passes one that stands: pulled out first (a second and a half), then on past it, then back in
       let pass = st?.pass ?? null, passAt = st?.passAt ?? 0, passNeed = st?.passNeed ?? 0, passT = st?.passT ?? 0, side = st?.side || 0;
       if (b && a.p.kind === "bus" && a.term < 0 && (pass === b.q.key || (b.st && sec - b.st.moved > 20 && a.raw - at > 40))) {
@@ -957,12 +965,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // Where a bus course has another one running the other way on the same street axis (within 1.5 m: most courses
   // are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
   // way (London: to the left), eased in and out over 15 m. A grid of every bus course's pieces in 20 m cells, made
-  // once (per piece its pattern and point, every cell it comes within 2 m of)
+  // once (per piece its pattern and point, every cell it comes within 2 m of): in slices of 8 ms while the browser
+  // is idle after the start (all of it 100 ms and more on a phone), the rest at once when a bus model needs it first
   const LEFT = city === "london", LANE = 1.6, LANE_EASE = 15, BC = 20, busCells = new Map();
-  {
+  let lanePi = 0;
+  if (TEST) window.__vehLaneMs = 0;
+  const laneGrid = (until) => {
     const t0 = TEST ? performance.now() : 0;
-    for (let pi = 0; pi < P.length; pi++) {
-      const p = P[pi];
+    for (; lanePi < P.length && performance.now() < until; lanePi++) {
+      const p = P[lanePi], pi = lanePi;
       if (p.kind !== "bus") continue;
       for (let i = 1; i < p.g.length; i++) {
         const ax = p.g[i - 1][0] * kx, ay = p.g[i - 1][1] * ky, bx = p.g[i][0] * kx, by = p.g[i][1] * ky;
@@ -973,10 +984,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           }
       }
     }
-    if (TEST) window.__vehLaneMs = performance.now() - t0;
-  }
+    if (TEST) window.__vehLaneMs += performance.now() - t0;
+  };
+  const later = (f) => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 50));
+  const laneIdle = () => { if (!on || lanePi >= P.length) return; laneGrid(performance.now() + 8); if (lanePi < P.length) later(laneIdle); };
+  later(laneIdle);
   // (x, y in metres east and north, hx, hy the way it runs there)
   const opposed = (p, x, y, hx, hy) => {
+    if (lanePi < P.length) laneGrid(Infinity);
     for (const v of busCells.get(Math.floor(x / BC) * 1e6 + Math.floor(y / BC)) || []) {
       const o = P[Math.floor(v / 1e5)];
       if (o === p) continue;
@@ -1146,6 +1161,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     window.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (S.ox ? S.ox[i] : 0) - (x - S.x0) * kx, S.y[i] - (S.oy ? S.oy[i] : 0) - (y - S.y0) * ky)); } return m; };
     window.__vehLane = (pi) => { const S = smoothOf(P[pi]); let m = 0; if (S.ox) for (let i = 0; i < S.n; i++) m = Math.max(m, Math.hypot(S.ox[i], S.oy[i])); return m; };
     window.__vehCourse = (pi, d) => courseAt(P[pi], d);
+    window.__vehSpaced = (key) => spaced.get(key);
   }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
