@@ -150,12 +150,13 @@ function simulate(secs) {
         else {
           const { v: lim, k } = pace(v.pi, v.along, v.kind), over = sp - (1.5 * lim + 2);
           if (over > 0.5) { R.fast++; R.fastMax = Math.max(R.fastMax, +over.toFixed(2)); }
-          if (pr.held && pr.sp != null) { const a = (pr.sp - sp) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); if (R.decelEx.length < 6) R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.sp.toFixed(2), +sp.toFixed(2)]); } }
+          const vt = v.to != null && pr.to != null ? (v.to - pr.to) / dt : sp;
+          if (pr.held && pr.vt != null) { const a = (pr.vt - vt) / dt; if (a > 1.5 + 0.05) { R.decel++; R.decelMax = Math.max(R.decelMax, +a.toFixed(2)); if (R.decelEx.length < 6) R.decelEx.push([+S.t.toFixed(2), v.line, v.key, +v.along.toFixed(1), +(v.to ?? 0).toFixed(1), +v.raw.toFixed(1), +pr.vt.toFixed(2), +vt.toFixed(2)]); } }
           if (o.jitter && !held && !pr.held && pr.sp != null && sp > 0.5 && pr.sp > 0.5 && pr.k === k) { R.jitterN++; if (Math.abs(sp - pr.sp) > 1) R.jitter++; }
-          S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k });
+          S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k, to: v.to, vt });
         }
-        if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held });
-      } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held });
+        if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.to });
+      } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.to });
       // (waiting at its terminus or in the queue before it, its own place within 200 m of the end of its course: apart)
       if (held) {
         const h = S.hold.get(v.key) ?? S.t, w = S.t - h, end = v.raw >= v.len - 200;

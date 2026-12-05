@@ -585,15 +585,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const ahead = (a, b, d, term = -1) => { if (d < a.ld) { a.lead = b; a.ld = d; a.term = term; } };
     // at a terminus: a coming to the end of its course (or standing there), b leaving from there (its course starts
     // within 30 m)
-    // (one new in view leaving where another stands: it comes in ahead of that one, as the one that leaves first,
-    // and waits there until its time catches up; floor)
+    // Where b's course runs on along a's (a loop, the two sharing its last stretch), b's place on it counts; else how
+    // far apart their middles are (term: kept as that). One new in view leaving where
+    // another stands comes in ahead of that one, as the one that leaves first, and waits there until its time
+    // catches up (floor)
     const terminus = (a, b) => {
       const ta = totalOf(a.p);
-      if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return;
+      if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return false;
       const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kx, (e[1] - s0[1]) * ky);
-      if (ends > 30) return;
-      ahead(a, b, ta - a.ref + ends + b.ref, ends);
-      if (!b.st && a.st) b.floor = Math.max(b.floor, (a.L + b.L) / 2 + Math.max(a.gap, b.gap) - ends - (ta - a.ref));
+      if (ends > 30) return false;
+      const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap), pr = a.p === b.p ? null : projectOn(a.p, b.x, b.y, ta - 250, ta + 250);
+      const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky);
+      if (on && d < -need) return false;   // (b leaves from behind a: it follows it, see below)
+      ahead(a, b, d, on ? -1 : ends);
+      if (!b.st && a.st && d < need) b.floor = Math.max(b.floor, b.ref + need - d);
+      return true;
     };
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
     // U6's viaduct is not in its way)
@@ -603,7 +609,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (j <= i) continue;
         const b = info[j];
         if (a.q.under !== b.q.under || Math.abs(a.lift - b.lift) > 2) continue;
-        terminus(a, b); terminus(b, a);
+        if (terminus(a, b) | terminus(b, a)) continue;
         // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
         // course that parts from this one), going the same way there (in a curve the two may point apart where
         // they are; on the same course that does not matter)
@@ -647,7 +653,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         solve(b);
         need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
         // where the one in front is drawn now, on this one's course
-        if (a.term >= 0) at = totalOf(a.p) + a.term + b.sol;
+        if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kx, (y - a.y) * ky); }
         else if (a.p === b.p) at = b.sol;
         else {
           const [x, y] = shapeAt(b.p, b.sol), pr = projectOn(a.p, x, y, a.ref - 250, a.ref + 300);
@@ -972,8 +978,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // as before, so a bus still stands at its stop (in a corner the smoothed line runs up to half a metre inside the
   // drawn one). In metres from the course's first point, made when a model first needs it
   const SM_K = 6, SM_W = Array.from({ length: SM_K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * 2.5 * 2.5)));
-  // Where a bus course has another one running the other way on the same street axis (within 1.5 m: most courses
-  // are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
+  // Where a bus course has another one running the other way on the same street axis (within 2.6 m, a bus's width:
+  // most courses are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
   // way (London: to the left), eased in and out over 15 m. A grid of every bus course's pieces in 20 m cells, made
   // once (per piece its pattern and point, every cell it comes within 2 m of): in slices of 8 ms while the browser
   // is idle after the start (all of it 100 ms and more on a phone), the rest at once when a bus model needs it first
@@ -1008,7 +1014,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const i = v % 1e5, ax = o.g[i - 1][0] * kx, ay = o.g[i - 1][1] * ky, dx = o.g[i][0] * kx - ax, dy = o.g[i][1] * ky - ay, l = Math.hypot(dx, dy);
       if (l < 1e-6 || (dx * hx + dy * hy) / l > -0.7) continue;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (l * l)));
-      if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < 1.5) return true;
+      if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < 2.6) return true;
     }
     return false;
   };
