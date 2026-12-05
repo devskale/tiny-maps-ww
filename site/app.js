@@ -4288,7 +4288,12 @@ function askImport(incoming, from) {
   const names = plan.add.filter((x) => x.name).map((x) => x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind])), shown = names.slice(0, 3);
   const parts = [...(plan.add.length ? [line(tr("Favoriten übernehmen?"), "notice-title")] : []),
     line(tr({ qr: "Favoriten im QR-Code: {n}", link: "Favoriten im Link: {n}", file: "Favoriten in der Datei: {n}" }[from], { n: fmt(plan.n) }))];
-  if (plan.add.length && plan.add.length < plan.n) parts.push(line(tr("Neu für dieses Gerät: {n}", { n: fmt(plan.add.length) }) + ". " + tr("Schon da: {n}", { n: fmt(plan.dupes + plan.roles) }) + "."));
+  if (plan.add.length && plan.add.length < plan.n) {
+    // (two counts side by side, without punctuation of their own: a full stop is not every language's)
+    const pair = line(null, "notice-line notice-pair");
+    pair.append(el("span", "", tr("Neu für dieses Gerät: {n}", { n: fmt(plan.add.length) })), el("span", "", tr("Schon da: {n}", { n: fmt(plan.dupes + plan.roles) })));
+    parts.push(pair);
+  }
   if (shown.length) {
     const t = names.length > shown.length ? tr("{names} und {n} mehr", { names: shown.join(", "), n: fmt(names.length - shown.length) }) : shown.join(", ");
     const nm = line(t, "notice-line notice-dim"); nm.dir = "auto"; parts.push(nm);

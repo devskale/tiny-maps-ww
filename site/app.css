@@ -928,6 +928,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .notice.notice-ask { max-width: min(calc(100% - 32px), 440px); width: max-content; }
 .notice-title { display: block; margin-bottom: 8px; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }
 .notice-line { display: block; margin-top: 6px; overflow-wrap: normal; hyphens: manual; }
+.notice-pair { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 14px; }
 .notice-dim { font-size: 15px; font-weight: 500; color: var(--dim); }
 .notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .notice-acts button { min-height: 44px; padding: 12px 16px; border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
