@@ -766,6 +766,11 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 
 /* a vehicle's card: live facts as small chips, its course as a line with a dot per stop */
 .card[data-kind="fahrzeug"] .card-status, .card[data-kind="flugzeug"] .card-status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; text-transform: none; letter-spacing: .02em; }
+/* (a tram with an ad on it: one quiet line under the chips, a square in the campaign's colour; see adLine in app.js) */
+.card-ad { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); letter-spacing: .02em; }
+.card-ad[hidden] { display: none; }
+.card-ad i { flex: none; width: 10px; height: 10px; margin-top: 4px; }
+.card-ad .nowrap { white-space: nowrap; }
 /* a place's card: save it as home, as work, or mark it; the pressed ones in the route colour */
 .card-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .save-btn { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border: 0; background: rgb(255 255 255 / .08); color: var(--dim); font: 600 15px/1 var(--font-ui); letter-spacing: .03em; }
@@ -832,6 +837,10 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-ride-row .card-ride { flex: 1; }
 .card-ego { flex: none; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: var(--fg, #fff); font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
 .card-ego[hidden] { display: none; }
+/* the side view's button: a square with the tram drawn from the side, pressed while the side view is on */
+.card-side { display: flex; align-items: center; justify-content: center; width: 44px; padding: 0; }
+.card-side svg { width: 22px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.card-ride-row .card-side[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
 .card-ride-row { margin-top: 12px; }
 /* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */
 .card-ride-row { position: sticky; bottom: -14px; z-index: 1; padding-bottom: 14px; background: var(--hud-solid); box-shadow: 0 -10px 0 var(--hud-solid); }

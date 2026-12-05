@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "คันถัดไปช้ากว่ากำหนด {n} นาที",
   "Fahrersicht": "มุมมองคนขับ",
   "Von oben": "มุมมองจากด้านบน",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "โฆษณาบนรถรางคันนี้: {name} หนึ่งในโปรเจกต์โอเพนซอร์สของฉัน",
+  "Seitenansicht": "มุมมองด้านข้าง",
   "Nächste Haltestelle": "ป้ายถัดไป",
   "Bitte alle aussteigen.": "กรุณาลงจากรถทุกท่าน",
   "Umsteigen zu {lines}": "เปลี่ยนสายไป {lines}",

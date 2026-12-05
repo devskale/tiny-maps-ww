@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "المركبة التالية متأخرة {n} دقيقة عن الموعد.",
   "Fahrersicht": "منظور السائق",
   "Von oben": "من الأعلى",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "إعلان على هذا الترام: {name}، أحد مشاريعي مفتوحة المصدر.",
+  "Seitenansicht": "منظر جانبي",
   "Nächste Haltestelle": "المحطة التالية",
   "Bitte alle aussteigen.": "يرجى من الجميع النزول.",
   "Umsteigen zu {lines}": "التحويل إلى {lines}",

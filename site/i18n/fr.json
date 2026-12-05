@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "Le prochain passe {n} minutes plus tard que prévu.",
   "Fahrersicht": "Vue du conducteur",
   "Von oben": "Vue d’en haut",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Publicité sur ce tram : {name}, un de mes projets open source.",
+  "Seitenansicht": "Vue de côté",
   "Nächste Haltestelle": "Prochain arrêt",
   "Bitte alle aussteigen.": "Tout le monde descend, s’il vous plaît.",
   "Umsteigen zu {lines}": "Correspondance : {lines}",

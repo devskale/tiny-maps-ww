@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "A következő {n} perccel a menetrend után jár.",
   "Fahrersicht": "Vezetőnézet",
   "Von oben": "Felülről",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Reklám ezen a villamoson: {name}, az egyik nyílt forráskódú projektem.",
+  "Seitenansicht": "Oldalnézet",
   "Nächste Haltestelle": "Következő megálló",
   "Bitte alle aussteigen.": "Kérjük, mindenki szálljon le.",
   "Umsteigen zu {lines}": "Átszállás: {lines}",

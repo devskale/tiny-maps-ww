@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "Следващият е с {n} минути по-късно от разписанието.",
   "Fahrersicht": "Изглед на водача",
   "Von oben": "Отгоре",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Реклама на този трамвай: {name}, един от моите проекти с отворен код.",
+  "Seitenansicht": "Страничен изглед",
   "Nächste Haltestelle": "Следваща спирка",
   "Bitte alle aussteigen.": "Моля, всички да слязат.",
   "Umsteigen zu {lines}": "Прекачване за {lines}",

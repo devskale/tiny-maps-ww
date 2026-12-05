@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "下一班比預定晚 {n} 分鐘。",
   "Fahrersicht": "駕駛員視角",
   "Von oben": "俯視",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "這輛電車上的廣告：{name}，我的開源專案之一。",
+  "Seitenansicht": "側面視角",
   "Nächste Haltestelle": "下一站",
   "Bitte alle aussteigen.": "請全體乘客下車。",
   "Umsteigen zu {lines}": "可轉乘 {lines}",

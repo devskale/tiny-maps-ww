@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "Наступний їде на {n} хвилин пізніше розкладу.",
   "Fahrersicht": "Вигляд з кабіни",
   "Von oben": "Згори",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Реклама на цьому трамваї: {name}, один із моїх проєктів з відкритим кодом.",
+  "Seitenansicht": "Вигляд збоку",
   "Nächste Haltestelle": "Наступна зупинка",
   "Bitte alle aussteigen.": "Прохання всім вийти.",
   "Umsteigen zu {lines}": "Пересадка на {lines}",

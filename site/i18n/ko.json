@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "다음 차량은 예정보다 {n}분 늦습니다.",
   "Fahrersicht": "운전석 시점",
   "Von oben": "위에서",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "이 트램의 광고: {name}, 제 오픈 소스 프로젝트 중 하나입니다.",
+  "Seitenansicht": "옆에서 보기",
   "Nächste Haltestelle": "다음 정류장",
   "Bitte alle aussteigen.": "모두 내려 주십시오.",
   "Umsteigen zu {lines}": "{lines} 환승",
