@@ -10,17 +10,55 @@ export async function load() {
     fetch(BASE + 'tiny-voca-en.gguf' + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }),
   ]);
   const file = readGGUF(bytes), voca = new TinyVoca(file), phonemizer = await fromGGUF(file);
+  const isEnglish = (w) => phonemizer.isWord(w);
+  // the German voice says the German names (loaded alongside; without it the names get the mapped sounds below)
+  let de = null;
+  const deLoading = import(TTS + 'voca.mjs' + Q).then((m) => m.load()).then((v) => { de = v; }).catch((err) => console.warn('german voice', err));
+  const english = async (text) => {
+    const { ids, stress } = phonemizer.phonemize(await germanNames(text, isEnglish));
+    return voca.synthesize(ids, stress, { voice: 'F2' }).audio;
+  };
   return {
     rate: 24000,
+    ready: deLoading,
     // F2: the female voice, like the German one
     async synthesize(text) {
-      const { ids, stress } = phonemizer.phonemize(await germanNames(text, (w) => phonemizer.isWord(w)));
-      const { audio } = voca.synthesize(ids, stress, { voice: 'F2' });
+      let audio;
+      const parts = de ? germanSpans(text, isEnglish) : null;
+      if (!parts || parts.length === 1 && !parts[0].de) audio = await english(text);
+      else {
+        const pieces = [];
+        for (const part of parts) {
+          if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
+          const a = part.de ? (await de.synthesize(part.text, 0)).audio : await english(part.text);
+          pieces.push({ a: trim(a), de: part.de });
+        }
+        // the German voice is a little louder: both at the loudness of the English parts
+        const rms = (a) => Math.sqrt(a.reduce((t, x) => t + x * x, 0) / Math.max(1, a.length));
+        const en = pieces.filter((x) => !x.de), target = en.length ? en.reduce((t, x) => t + rms(x.a), 0) / en.length : 0;
+        const gap = new Float32Array(24000 * 0.06), out = [];
+        pieces.forEach((x, k) => {
+          const g = target && x.de ? target / (rms(x.a) || 1) : 1;
+          if (k) out.push(gap);
+          out.push(g === 1 ? x.a : Float32Array.from(x.a, (v) => v * g));
+        });
+        audio = new Float32Array(out.reduce((t, a) => t + a.length, 0));
+        let at = 0; for (const a of out) { audio.set(a, at); at += a.length; }
+      }
       let peak = 0; for (const s of audio) peak = Math.max(peak, Math.abs(s));
       if (peak > 0.99) for (let i = 0; i < audio.length; i++) audio[i] *= 0.99 / peak;
       return { audio, rate: 24000 };
     },
   };
+}
+
+// silence at both ends cut to 30 ms, so the pieces of one sentence follow each other closely
+function trim(a, floor = 0.012) {
+  let i = 0, j = a.length - 1;
+  while (i < j && Math.abs(a[i]) < floor) i++;
+  while (j > i && Math.abs(a[j]) < floor) j--;
+  const pad = 720;
+  return a.subarray(Math.max(0, i - pad), Math.min(a.length, j + pad));
 }
 
 // ------------------------------------------------------------------ German names in English sentences
@@ -74,7 +112,7 @@ export function englishSounds(espeak) {
   return out;
 }
 const WORD = /(?<![\p{L}\p{N}{'’])\p{L}+(?![\p{L}\p{N}'’])/gu;
-async function germanNames(text, isEnglish) {
+function germanWords(text, isEnglish) {
   const found = [];
   for (const m of text.matchAll(WORD)) {
     const w = m[0], lower = w.toLowerCase();
@@ -85,6 +123,27 @@ async function germanNames(text, isEnglish) {
     if (!umlaut && isEnglish(lower) && (first || !capital)) continue;
     found.push([m.index, w]);
   }
+  return found;
+}
+// the text in pieces: German names (runs of German words joined by spaces or hyphens) and the English around them
+function germanSpans(text, isEnglish) {
+  const found = germanWords(text, isEnglish), parts = [];
+  let at = 0;
+  for (let k = 0; k < found.length; k++) {
+    const start = found[k][0];
+    let end = start + found[k][1].length;
+    while (k + 1 < found.length && /^[\s-]+$/.test(text.slice(end, found[k + 1][0]))) { k++; end = found[k][0] + found[k][1].length; }
+    if (start > at) parts.push({ text: text.slice(at, start), de: false });
+    // a comma after the name is said with it: the voice keeps the sentence open instead of ending it
+    const comma = text[end] === ',' ? 1 : 0;
+    parts.push({ text: text.slice(start, end + comma), de: true });
+    at = end + comma;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), de: false });
+  return parts;
+}
+async function germanNames(text, isEnglish) {
+  const found = germanWords(text, isEnglish);
   if (!found.length) return text;
   const sounds = await Promise.all(found.map(([, w]) => german(w)));
   let out = '', at = 0;
