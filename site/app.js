@@ -3518,7 +3518,11 @@ function flash(text, href, linkText) {
   n.classList.remove("under-sign"); n.style.top = "";
   if (href) { const a = document.createElement("a"); a.href = href; a.textContent = linkText || tr("Öffnen"); a.className = "notice-link"; n.append(" ", a); }
   n.hidden = false;
-  clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : 5200);
+  // as long as it takes to read: a short confirmation ("Gespeichert, nur auf diesem Gerät") about 2.5 s, a long note
+  // up to 5.2 s, one with a link 8 s; a tap on it closes it at once
+  const read = Math.min(5200, Math.max(2200, 1200 + text.length * 40));
+  clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : read);
+  n.onclick = (e) => { if (!e.target.closest("a")) { clearTimeout(flash.t); n.hidden = true; } };
 }
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function placeMe(p) {
