@@ -5848,7 +5848,8 @@ async function applyLook() {
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio() });
   }
   const go = () => { mini.set(lookMini()); setBuildings(); };
-  if (map.isStyleLoaded()) go(); else map.once("load", go);
+  // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
+  if (map.getLayer("block")) go(); else map.once("load", go);
 }
 /* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
    small mark and the sources in a corner, shared on a phone or saved on a computer ---------- */
