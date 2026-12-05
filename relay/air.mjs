@@ -398,6 +398,9 @@ export function createRelay(opts = {}) {
         if (xt > Math.max(50 * NM, 0.2 * len) || along > len + 50 * NM) continue;
         const dq = dist(a.lat, a.lon, q.lat, q.lon);
         if (a.trk != null && dq > 30000 && angle(a.trk, bearing(a.lat, a.lon, q.lat, q.lon)) > 90 && !a.ground) continue;
+        // (near the leg's end and climbing, or near its start and coming down: the other way round, not this leg)
+        if (!a.ground && dq < 60000 && (a.vr ?? 0) > 300) continue;
+        if (!a.ground && dist(a.lat, a.lon, p.lat, p.lon) < 60000 && (a.vr ?? 0) < -300 && dq > 60000) continue;
         out = { from: p, to: q };
       }
       // (taken off here but the route ends here, or landing here and it starts here: the wrong way round)
