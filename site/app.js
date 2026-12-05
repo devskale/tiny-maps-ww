@@ -3848,7 +3848,7 @@ function savedMatches(q) {
     .map((x) => ({ x, d: dist(ref[0], ref[1], x.pos[0], x.pos[1]) }))
     .sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d)
     .map(({ x, d }) => ({ name: x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind]), sub: [fmtDist(d), x.kind === "star" ? "" : x.name].filter(Boolean).join(", "),
-      pos: x.pos, icon: savedIcon(x.kind), real: x.name }));
+      pos: x.pos, icon: savedIcon(x.kind), real: x.name, saved: x }));
 }
 // on a place's card: the heart in its head, and below two buttons that make it home or work (once each)
 function renderSave() {
@@ -4319,7 +4319,9 @@ function found(it) {
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
-  if (it.f) openCard(it.f);
+  // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
+  if (it.saved) openFav(it.saved);
+  else if (it.f) openCard(it.f);
   else showAddress(it);
 }
 // an address: its name, where it is, and a route there
