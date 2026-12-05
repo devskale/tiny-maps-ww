@@ -462,6 +462,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
                   start: p.starts[q.j], dayStart: midnight - (d === day ? 0 : 86400), line: p.line, x: q.x, y: q.y };
       asked.push(a); byKey.set(q.key, a);
     }
+    // (each trip not known yet counts as asked once: a new one in view asks sooner only until it was, see refreshLive)
+    for (const q of asked) if (!lateness.has(q.key)) tried.set(q.key, (tried.get(q.key) || 0) + 1);
     const got = await feed(asked, { view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], day, midnight });
     if (!got) { failed(); return; }
     liveFailAt = liveFails = 0;

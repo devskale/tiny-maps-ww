@@ -51,8 +51,9 @@
    "kind": "hfp",
    "via": "direct",
    "url": "wss://mqtt.hsl.fi:443/",
-   "every": 2,
-   "fresh": 2
+   "every": 10,
+   "fresh": 4,
+   "listen": 3
   },
   "ungrouped": true,
   "desc": "Helsinki as a 3D map with a video game look: trams, the metro, local trains and buses move where they really are, live from HSL's open data. Places, routes and the whole world around it. A map from OpenStreetMap."
@@ -138,10 +139,10 @@
   "rt": {
    "kind": "tfl",
    "via": "direct",
-   "url": "https://api.tfl.gov.uk/StopPoint/{ids}/Arrivals",
-   "every": 30,
-   "fresh": 15,
-   "perCall": 20
+   "url": "https://api.tfl.gov.uk/Line/{ids}/Arrivals",
+   "every": 45,
+   "fresh": 20,
+   "perCall": 15
   },
   "excludeAgencies": [
    "Replacement Service"

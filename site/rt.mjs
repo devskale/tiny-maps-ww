@@ -179,10 +179,12 @@ function tripUpdatesFeed(F, gids, trips, version) {
 }
 
 // Helsinki: every vehicle's position about once a second (HSL's high-frequency positioning), subscribed only for the
-// 0.01-degree squares the map shows (at most 36, the nearest to its middle), unsubscribed when nobody asks for a while
+// 0.01-degree squares the map shows (at most 36, the nearest to its middle) and only for rt.listen seconds of each
+// reading (every rt.every seconds): in the busy centre the stream is some 35 KB a second, a phone gets a third of it.
+// Between readings the vehicles run on by their lateness, as everywhere. Closed when nobody asks for two minutes
 function hfpFeed(F, idx, trips) {
   const rt = F.rt, last = new Map();   // "route|dir|HH:MM|day" -> the latest reading of that trip's vehicle
-  let client = null, lastMsg = 0, lastAsk = 0, idle = 0;
+  let client = null, lastMsg = 0, lastAsk = 0, idle = 0, off = 0;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: F.tz, year: "numeric", month: "2-digit", day: "2-digit" });
   const hhmm = (s) => String(Math.floor(s / 3600) % 24).padStart(2, "0") + ":" + String(Math.floor((s % 3600) / 60)).padStart(2, "0");
   const onMessage = (topic, payload) => {
@@ -210,6 +212,8 @@ function hfpFeed(F, idx, trips) {
     if (!client) { client = mqtt(rt.url, onMessage); lastMsg ||= Date.now(); }
     idle ||= setInterval(sleep, 5000);
     client.set(cells(view));
+    clearTimeout(off);
+    off = setTimeout(() => client?.set([]), (rt.listen || 3) * 1000);
     if (!client.up && Date.now() - lastMsg > 30000) return null;
     for (const [k, v] of last) if (Date.now() - v.t > 120000) last.delete(k);
     const out = [];
@@ -223,34 +227,28 @@ function hfpFeed(F, idx, trips) {
   };
 }
 
-// London: TfL's predictions for the stops ahead of the buses in view (at most two requests of rt.perCall stops a
-// reading, far under the 50 a minute TfL allows without a key). A prediction names the bus (vehicleId), not the
-// timetable's trip: a bus is paired with the trip of its line whose time at that stop is nearest, and stays that trip
+// London: TfL's predictions for the lines in view, every bus of them with its expected time at each stop ahead (one
+// request a reading for up to rt.perCall lines, far under the 50 a minute TfL allows without a key; more lines in
+// view take turns, those not asked for longest first). A prediction names the bus (vehicleId), not the timetable's
+// trip: a bus is paired with the trip of its line whose time at that stop is nearest, and stays that trip
 function tflFeed(F, T, gids) {
-  const rt = F.rt, byVeh = new Map(), per = rt.perCall || 20;
+  const rt = F.rt, byVeh = new Map(), per = rt.perCall || 15, askedAt = new Map();
   return async (asked) => {
-    // the stops: those that the most trips in view reach next (each stop's predictions name every bus on its way there)
-    const want = new Map();
-    for (const a of asked) {
-      const gs = gids[a.pi];
-      for (let ki = a.k + 1; ki < gs.length && ki <= a.k + 3; ki++) (want.get(gs[ki]) || want.set(gs[ki], new Set()).get(gs[ki])).add(a.key);
-    }
-    const stops = [], covered = new Set();
-    while (stops.length < per * 2 && want.size) {
-      let best = null, bn = 0;
-      for (const [s, keys] of want) { let n = 0; for (const k of keys) if (!covered.has(k)) n++; if (n > bn) { bn = n; best = s; } }
-      if (!best) break;
-      for (const k of want.get(best)) covered.add(k);
-      want.delete(best); stops.push(best);
-    }
-    if (!stops.length) return [];
-    const parts = [];
-    for (let i = 0; i < stops.length; i += per) parts.push(stops.slice(i, i + per));
+    // (the trips come nearest first, then those known longest ago: their lines in that order, the least recently
+    // asked first)
+    const order = [...new Set(asked.map((a) => a.line))];
+    order.sort((p, q) => (askedAt.get(p) || 0) - (askedAt.get(q) || 0));
+    const ask = order.slice(0, per);
+    if (!ask.length) return [];
     let rows;
     try {
-      rows = (await Promise.all(parts.map((p) => fetch(rt.url.replace("{ids}", p.map(encodeURIComponent).join(","))).then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))))).flat();
+      const r = await fetch(rt.url.replace("{ids}", ask.map((l) => encodeURIComponent(l.toLowerCase())).join(",")));
+      if (!r.ok) throw new Error("upstream " + r.status);
+      rows = await r.json();
     } catch { return null; }
-    const lines = new Set(asked.map((a) => a.line)), veh = new Map();
+    const now = Date.now();
+    for (const l of ask) askedAt.set(l, now);
+    const lines = new Set(ask), veh = new Map();
     for (const r of rows) {
       if (!r?.vehicleId || !lines.has(r.lineName)) continue;
       const t = Date.parse(r.expectedArrival) / 1000;
