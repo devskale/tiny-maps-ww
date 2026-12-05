@@ -3,7 +3,11 @@
 // place on the street, at that place's depth: a house in front hides it, or the part of it the house covers.
 // Lights too close together on screen show one, the same one every frame (fixed order, no flicker while panning).
 
-export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null, ratio = 2 }) {
+// metres: the picture's real height (from its foot to its top). From above it keeps the size sizeOf gives (a few
+// pixels more than real far out, so it is still seen); in the low, steep driver's view (pitch past the map's usual 62)
+// each one takes its real height at its own distance instead, so a light reads as street furniture next to the houses
+// (a light 3.5 m, a house 15 to 25 m), never smaller than a few pixels and never over half the screen
+export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null, ratio = 2, metres = 3.5 }) {
   const R = Math.PI / 180;
   // places once in map units; a grid of 0.01 degrees to take only those near the view
   const cell = 0.01, grid = new Map();
@@ -29,6 +33,11 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
   // 100 ms old, and the last moving frame may have been within the tolerance above (not held back by the 100 ms either,
   // should the next ease start in the same frame)
   map.on("moveend", () => { stale = true; builtAt = -1e9; if (map.getLayer(id)) map.triggerRepaint(); });
+  // (how far towards real size: 0 up to the map's usual tilt, 1 in the driver's view)
+  const povOf = (pitch) => Math.min(1, Math.max(0, (pitch - 62) / 14));
+  // the picture's height on screen in CSS pixels, held between lo and hi (from above both the same, as sizeOf says),
+  // and its real height in the map's units
+  let lo = 0, hi = 0, hz = 0;
   function rebuild(M, z, w, h, moving) {
     const c = map.getCenter();
     ox = mx(c.lng); oy = my(c.lat);
@@ -51,6 +60,11 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       const cx = m[0] * x + m[4] * y + m[12], cy = m[1] * x + m[5] * y + m[13], cwv = m[3] * x + m[7] * y + m[15];
       if (cwv <= 0) continue;
       const sx = (cx / cwv * 0.5 + 0.5) * cw, sy = (0.5 - cy / cwv * 0.5) * ch;
+      // (its height here as the vertex shader works it out, for the room it takes)
+      if (lo !== hi) {
+        const tw = cwv + m[11] * hz, ty = cy + m[9] * hz, real = tw > 0 ? (ty / tw - cy / cwv) * 0.5 * ch : hi;
+        h = Math.min(hi, Math.max(lo, real)); w = h * W / H;
+      }
       if (sx < -w - marginX || sx > cw + w + marginX || sy < -marginY || sy > ch + h + marginY) continue;
       // the box it takes on screen, one pixel apart from the others (looked up in a grid of 32 px cells)
       const bx0 = sx - w / 2 - 1, bx1 = sx + w / 2 + 1, by0 = sy - h - 1, by1 = sy + 1;
@@ -102,6 +116,9 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       if (!cw) measure();
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
       const size = sizeOf ? sizeOf(z) : z < 17 ? 0.8 + (z - 15.3) / 1.7 * 0.35 : Math.min(1.5, 1.15 + (z - 17) / 2 * 0.35);
+      const pov = povOf(map.getPitch());
+      lo = H * size + (H * 0.3 - H * size) * pov; hi = H * size + (ch * 0.5 - H * size) * pov;
+      hz = metres / (40075016.686 * Math.cos(map.getCenter().lat * Math.PI / 180));
       const w = W * size, h = H * size;
       // worked out again when the view changed (moved by half a pixel, zoomed, turned, tilted), while moving at most
       // every 100 ms
@@ -124,7 +141,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       gl.useProgram(prog.p);
       gl.uniformMatrix4fv(prog.u.u_matrix, false, m32);
       gl.uniform2f(prog.u.u_px, 2 / cw, 2 / ch);
-      gl.uniform2f(prog.u.u_wh, w, h);
+      gl.uniform2f(prog.u.u_lim, lo, hi); gl.uniform1f(prog.u.u_hz, hz); gl.uniform1f(prog.u.u_aspect, W / H);
       gl.uniform1f(prog.u.u_alpha, Math.min(1, (z - from) / 0.5));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u.u_tex, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
@@ -143,11 +160,17 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
 }
 
 const VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec2 u_px; uniform vec2 u_wh; in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv;
+uniform mat4 u_matrix; uniform vec2 u_px; uniform vec2 u_lim; uniform float u_hz; uniform float u_aspect;
+in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv;
 void main() {
   vec4 p = u_matrix * vec4(a_pos, 0.0, 1.0);
-  // upright on screen from its foot, the foot's depth for the whole picture (u_wh: its size in CSS pixels)
-  p.xy += a_off * u_wh * u_px * p.w;
+  // its real height on screen here: the foot and a point its height above it, projected (u_hz: that height in the
+  // map's units), held between u_lim (from above both the same: the size from sizeOf, in CSS pixels)
+  vec4 q = u_matrix * vec4(a_pos, u_hz, 1.0);
+  float hp = q.w > 0.0 && p.w > 0.0 ? (q.y / q.w - p.y / p.w) / u_px.y : u_lim.y;
+  hp = clamp(hp, u_lim.x, u_lim.y);
+  // upright on screen from its foot, the foot's depth for the whole picture
+  p.xy += a_off * vec2(hp * u_aspect, hp) * u_px * p.w;
   gl_Position = p; v_uv = a_uv;
 }`;
 const FS = `#version 300 es
