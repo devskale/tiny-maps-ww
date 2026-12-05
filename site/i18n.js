@@ -130,7 +130,7 @@ const EN = {
   "Suche gerade nicht erreichbar.": "Search is not available right now.", "Für die Navigation brauche ich deinen echten Standort.": "Navigation needs your real location.",
   "Keine Route für die Navigation gefunden.": "No route found for navigation.", "Ziel erreicht.": "You have arrived.", "Stimme lädt": "Voice loading",
   "Ankunft {t}": "arrival {t}", "danach {m}": "then {m}", "in": "onto",
-  "Gesucht": "Wanted", "Fahndung abgeschüttelt": "Lost them", "Die Erde ist flach": "The earth is flat", "Fahndungslevel: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
+  "Gesucht": "Wanted", "Hör auf, oder ich ruf die Polizei!": "Stop it, or I'll call the police!", "Ich hab dich gewarnt.": "I warned you.", "Fahndung abgeschüttelt": "Lost them", "Die Erde ist flach": "The earth is flat", "Fahndungslevel: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
   "Fahndungslevel {n} von 6": "Wanted level {n} of 6", "Fahndungslevel {n}": "Wanted level {n}",
   "Sprachansagen gibt es derzeit nur auf Deutsch.": "Voice guidance is only available in German for now.",
   "Länder als Insel": "Countries as an island", "Land suchen": "Find a country", "Nachbarn dazu": "Add neighbours", "Größen vergleichen": "Compare sizes", "Echte Lage": "Real places", "Ganze Welt": "Whole world", "Entfernen": "Remove",

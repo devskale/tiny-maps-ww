@@ -1455,7 +1455,7 @@ map.on("click", (e) => {
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
-  if (f) openCard(f);
+  if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); }
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
   // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
@@ -6597,8 +6597,33 @@ function copTap(at) {
   copTaps.push(now);
   if (copTaps.length >= 5) { copTaps = []; setWanted(1, tr("Gesucht")); }
 }
-// quick taps on a police blip must not zoom the map in
-map.on("dblclick", (e) => { const f = blipAt(e.point); if (f && CATS[f.properties.c]?.key === "polizei") e.preventDefault(); });
+// any other blip tapped again and again, quickly: it answers, and then once more, out loud
+const poked = { key: "", n: 0, t: 0 };
+const pokeKey = (f) => f.geometry.coordinates.map((v) => v.toFixed(5)).join(",");
+function poke(f) {
+  const key = pokeKey(f), now = Date.now();
+  if (key !== poked.key || now - poked.t > 2500) { poked.key = key; poked.n = 0; }
+  poked.t = now; poked.n++;
+  const say = (msg) => { const c = $("cheat"); c.textContent = msg; c.hidden = false; clearTimeout(setWanted.t); setWanted.t = setTimeout(() => { c.hidden = true; }, 2600); };
+  if (poked.n === 5) say(tr("Hör auf, oder ich ruf die Polizei!"));
+  else if (poked.n === 9) { say(tr("Ich hab dich gewarnt.")); wail(); }
+}
+// one pass of the siren, a few seconds, then it fades (the speaker button mutes it, as it does the sirens)
+async function wail() {
+  if (!voice.on) return;
+  try {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    const ctx = (sirenState.ctx ??= new (window.AudioContext || window.webkitAudioContext)());
+    if (!sirenState.master) { sirenState.master = ctx.createGain(); sirenState.master.connect(ctx.destination); }
+    ctx.resume?.();
+    const buf = await sfxBuffer("a"), src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + 0.05;
+    src.buffer = buf; src.connect(g).connect(sirenState.master);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.3); g.gain.setValueAtTime(0.6, t + 3.2); g.gain.linearRampToValueAtTime(0, t + 4.8);
+    src.start(t); src.stop(t + 5);
+  } catch (err) { console.warn("siren", err); }
+}
+// quick taps on a police blip must not zoom the map in (nor on any blip tapped more than twice)
+map.on("dblclick", (e) => { const f = blipAt(e.point); if (f && (CATS[f.properties.c]?.key === "polizei" || (poked.n >= 3 && poked.key === pokeKey(f)))) e.preventDefault(); });
 
 /* ---------- a route that leaves Austria: the land over there shows through a dark veil, like a game area you may not enter ---------- */
 let AT_RING = null;
@@ -6813,6 +6838,8 @@ function radioPlay() {
 // the open police card covers the station on a phone: taps on the card count like taps on the station
 $("card").addEventListener("click", (e) => {
   if ($("card").dataset.kind === "polizei" && !e.target.closest("button, a")) copTap(cardPlace?.pos);
+  // (any other place's card too, once its blip has been tapped quickly a few times: the card is in the way then)
+  else if (cardPlace && !e.target.closest("button, a, input") && poked.n >= 2 && Date.now() - poked.t < 2500 && poked.key === cardPlace.pos.map((v) => v.toFixed(5)).join(",")) poke({ geometry: { coordinates: cardPlace.pos } });
 });
 
 /* ---------- the search area: a circle around where the police last saw you, flashing red and blue on
