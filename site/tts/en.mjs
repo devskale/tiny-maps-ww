@@ -18,12 +18,16 @@ export async function load() {
     const { ids, stress } = phonemizer.phonemize(await germanNames(text, isEnglish));
     return voca.synthesize(ids, stress, { voice: 'F2' }).audio;
   };
+  // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
+  await Promise.race([deLoading, new Promise((r) => setTimeout(r, 20000))]);
   return {
     rate: 24000,
     ready: deLoading,
     // F2: the female voice, like the German one
     async synthesize(text) {
       let audio;
+      // still loading after all (slow connection): a sentence with a German name waits a little more for it
+      if (!de && germanWords(text, isEnglish).length) await Promise.race([deLoading, new Promise((r) => setTimeout(r, 8000))]);
       const parts = de ? germanSpans(text, isEnglish) : null;
       if (!parts || parts.length === 1 && !parts[0].de) audio = await english(text);
       else {
