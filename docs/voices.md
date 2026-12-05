@@ -1,0 +1,193 @@
+# Voices for more languages
+
+The announcements (turns, ride-along stops, speed cameras) were German and English only. The languages most spoken in
+Vienna after those two are Turkish, Bosnian/Croatian/Serbian and Polish. This is how voices for them were picked, how
+they run, and how well they do.
+
+## What a voice has to meet
+
+- Runs in the page, on the phone: WebAssembly or WebGPU, no server, no cloud API.
+- The code that ships stays MIT-compatible. A GPL runtime (piper1-gpl, eSpeak NG) must not be bundled into the site.
+  A model file loaded on its own is fine under a permissive licence (CC0, CC BY, MIT, Apache, BSD), not under a
+  non-commercial one (CC BY-NC).
+- The voice's licence covers the dataset it was trained on and the base model it was fine-tuned from.
+- At most 25 MiB per file (the Cloudflare static asset limit), and as small as the quality allows.
+
+## Engines
+
+| Engine | Languages here | Code licence | Model licence | Size | Verdict |
+|---|---|---|---|---|---|
+| Piper-format VITS (ONNX) | tr, pl, sr | rhasspy/piper (archived) MIT, OHF-Voice/piper1-gpl GPL-3.0; neither is needed to run the ONNX file | per voice, below | 63 MB fp32, 16 MB with 8-bit weights | **chosen**, run by our own code with ONNX Runtime Web (MIT), already in the site for German |
+| Kokoro 82M | none (en, ja, zh, es, fr, hi, it, pt-BR) | Apache-2.0 | Apache-2.0 | 80 MB and up | no tr, pl or BCS |
+| MMS-TTS (Meta) | tr, pl, hr, sr | CC BY-NC 4.0 | CC BY-NC 4.0 | 145 MB | out: non-commercial |
+| eSpeak NG | all | GPL-3.0 | formant synthesis | 18 MB | GPL runtime and robotic; used only at build time for phonemes |
+| Coqui VITS `hr/cv/vits` | hr | MPL-2.0 | BSD-3-Clause, Common Voice data (CC0) | 64 MB | tested: not intelligible (below) |
+| StyleTTS2 76M Serbian (adlinga) | sr | MIT / Apache-2.0 | Apache-2.0, data CC BY 4.0 | 300 MB plus a PL-BERT and an iSTFT vocoder to port | too large, too much new runtime |
+| pocket-tts fine-tunes (Kyutai) | tr, pl | MIT | CC BY 4.0, gated | about 100 M parameters | too large for a phone download |
+| F5-TTS, Orpheus, Qwen3-TTS fine-tunes | tr, pl, sr | varies | varies | 300 MB to several GB | far too large |
+
+Piper itself is not used. Its ONNX files take phoneme ids; `site/tts/vits.mjs` makes them in the browser, in the
+shape the voices were trained on (eSpeak NG's IPA, one symbol per code point, with stress marks). eSpeak NG runs only
+at build time (`scripts/voice_lexicon.py`, from piper-tts) to write a lexicon of every word the announcements use, as
+the German voice's lexicon was made; it is not shipped.
+
+## Voices
+
+| Voice | Dataset and licence | Base model | Verdict |
+|---|---|---|---|
+| tr_TR-dfki-medium | DFKI MaryTTS, CC BY-NC-SA 4.0 | lessac | out: non-commercial |
+| tr_TR-fahrettin-medium, tr_TR-fettah-medium (speaches-ai mirrors) | no licence, no dataset named | ? | out: no licence stated |
+| dcx514ai piper_tts_turkish_high / _xlow | MIT / CC BY 4.0 tag, dataset not named | ? | out: gated download, data not named |
+| 99eren99 piper-turkish-tts | no licence | ? | out |
+| **tr_TR-antalia-medium** (ozgurguler) | **Antalia corpus (Patientdesk.ai), CC BY 4.0**: one professional voice actor, recorded under a commercial agreement that allows redistribution | lj-med_1000 (MIT, LJ Speech, public domain) | **chosen**, attribution required |
+| **pl_PL-gosia-medium** | **OHF-Voice voice-datasets, CC0** | hifi_tts_92 (Hi-Fi TTS reader 92, CC BY 4.0) | **chosen**, female like the German voice |
+| pl_PL-darkman-medium | CC0 | rdh (CC0) | clean, male, a little less clear |
+| pl_PL-mc_speech-medium | MC Speech, CC0 | lessac (Blizzard 2013 lessac licence, not an open licence) | base model not clean |
+| pl_PL-bass-high | Apache-2.0 | lessac | 114 MB, base model not clean |
+| sr_RS-serbski_institut-medium | serbski-institut **dsb** data (Lower Sorbian, not Serbian), CC BY-NC-SA 4.0 | lessac | out: wrong language, non-commercial |
+| **sr_Marko_medium** (phantom9623) | **MIT** as published; the Serbian recordings are **not named** (the checkpoint's own `dataset` field is empty, the MODEL_CARD says "sr (Slovenian, Slovenia)", no discussions) | sl_SI-artur-medium (ARTUR studio data, CC BY 4.0) | **chosen for hr, bs, sr**, the only usable one; its own commit, see "Open" |
+| Coqui hr cv (Phoonnx package) | Common Voice, CC0; model BSD-3-Clause | from scratch | out: WER near 100 % |
+
+No open, licence-clean voice was found for Croatian or Bosnian as such; the Serbian voice reads Croatian and Bosnian
+text (same sounds, Latin letters; Serbian Cyrillic is turned into Latin first). It is ekavian by training but says
+ijekavian words (lijevo, sljedeća) as written.
+
+## How they were compared
+
+Each voice said the announcements as the map words them (11 sentences per language: start, turns, a roundabout
+exit, a new route, arrival, a speed camera, getting off the bike, the last stop, changing lines) and 26 stop and street
+names in the ride-along sentence ("Sljedeća stanica: Stephansplatz."). faster-whisper large-v3-turbo (int8, CPU) wrote
+down what it heard in that language:
+
+- WER and CER of the sentences, numbers written as words on both sides. CER (spaces taken out) is the steadier one:
+  Turkish numbers are one or two words depending on who writes them, and whisper writes "3." for "üçüncü".
+- Names: whisper is primed with the 99 U-Bahn station names and the test names, as a listener who knows Vienna is.
+  "exact" counts a name written right, "close" one whose letters come within 30 % of what whisper wrote (Štefansplatz,
+  Zimmering and Otakring count, a different word does not). Both are rough: whisper writes a name the way its own
+  language spells the sounds.
+- RTF: seconds of computing per second of speech, one thread, on this PC while it was busy with other work.
+- Each clip gets 0.3 s of silence before and after (whisper drops a word that starts at 0 s; an announcement has the
+  silence too). With 11 sentences, one misheard word moves WER by 1 to 3 points: read the numbers as rough.
+
+## Results
+
+eSpeak = the language's own eSpeak NG reading of everything, names included (the baseline, as Piper would say it);
+ours = `site/tts/vits.mjs` (lexicon, letter rules, German names with German sounds); shipped = the 8-bit files in
+`site/tts/` with their settings.
+
+| Voice, front end | WER | CER | names exact | names close | RTF |
+|---|---|---|---|---|---|
+| tr antalia, eSpeak, default noise (0.667 / 0.8) | 0.36 | 0.14 | 0.15 | 0.38 | 0.10 |
+| tr antalia, ours, noise 0.5 / 0.333 | 0.26 | 0.06 | 0.19 | 0.42 | 0.06 |
+| **tr shipped** (noise 0.4 / 0.5, length 1.15, clearer wording) | **0.11** | **0.04** | 0.12 | 0.38 | 0.06 |
+| pl gosia, eSpeak | 0.014 | 0.007 | 0.50 | 0.92 | 0.12 |
+| pl mc_speech, eSpeak | 0.014 | 0.007 | 0.46 | 0.88 | 0.11 |
+| pl darkman, eSpeak | 0.076 | 0.024 | 0.50 | 0.92 | 0.12 |
+| pl gosia, ours, full / fp16 / int8 weights | 0.000 / 0.011 / 0.011 | 0.000 / 0.000 / 0.000 | 0.42 / 0.54 / 0.50 | 0.85 / 0.88 / 0.77 | 0.12 |
+| **pl shipped** | **0.010** | **0.003** | 0.54 | 0.85 | 0.06 |
+| sr Marko, eSpeak (Cyrillic text) | 0.14 | 0.025 | 0.35 | 0.65 | 0.12 |
+| sr Marko, ours, full / int8 | 0.13 / 0.12 | 0.024 / 0.034 | 0.19 / 0.15 | 0.69 / 0.62 | 0.06 |
+| hr Marko, eSpeak | 0.19 | 0.039 | 0.42 | 0.73 | 0.10 |
+| hr Marko, ours | 0.13 | 0.023 | 0.31 | 0.65 | 0.07 |
+| **hr shipped** | **0.25** | **0.047** | 0.31 | 0.73 | 0.07 |
+| bs Marko, ours, int8 | 0.14 | 0.039 | 0.23 | 0.58 | 0.06 |
+| hr Coqui Common Voice (characters) | 1.00 | 0.52 | 0.12 | 0.08 | 0.13 |
+
+What the numbers say:
+
+- **Polish** is near perfect. **Croatian, Bosnian and Serbian** are understandable: whisper's misses are single sounds
+  ("skrenite" heard as "strenite", "ograničenje" as "obraničenje"); the two Croatian runs of the same files (0.13 and
+  0.25 WER) show how much one run varies. **Turkish** is the weakest voice: with the model's own settings a third of
+  the words were misheard; lower noise, 15 % slower speech and wording the voice says clearly (Navigasyon başladı,
+  radar var, Son durağa geldik, Hedefe ... var, each picked from three takes of two or three variants) brought it to
+  about one word in ten.
+- **8-bit weights** (one scale per output channel, turned back into floats when the model loads, so the computation is
+  unchanged) cost nothing measurable against the 63 MB originals or 16-bit floats, at a quarter of the size.
+- **Names.** The new voices say a stop or street name with its German sounds (from the German voice's lexicon,
+  mapped to each voice's nearest sounds: ʃt, ʃp, z, ts, ü as i, final -er as r), as the English voice does. The
+  baseline reads them with the language's own letter rules. By this metric neither wins: Polish 0.77 to 0.88 close
+  against 0.92, Serbian 0.62 to 0.69 against 0.65, Turkish 0.38 to 0.42 against 0.38. A whisper of that language
+  writes "Stefansplac" for a Polish reading and is then counted right, so the metric favours the letter reading. The
+  German sounds were kept because they are what is said on the platform and in the German announcements, and they
+  stay right for names eSpeak's other languages get badly wrong (Schwedenplatz, Spittelau, Josefstädter Straße).
+  Unproven either way; a listener from each language should decide.
+
+## In the page
+
+`site/tts/vits.mjs` loads like the other voices: only when announcements are switched on and a navigation or a ride
+starts, every file with the content version `?v=`, kept by the service worker under `/tts/`.
+
+| Voice | Files | Download |
+|---|---|---|
+| tr | `tts/tr/voice.onnx` 16.2 MB, `voice.json` 2 KB, `lex.json` 3 KB | 16.2 MB, plus ONNX Runtime Web 14.2 MB (shared with German) |
+| pl | `tts/pl/...` 15.9 MB | the same |
+| hr, bs, sr, sr-Latn | `tts/sh/...` 16.2 MB | the same |
+
+A name not in the German lexicon makes the page load `tts/voca.mjs` (20 KB) for the German letter rules. Every one of
+the 1760 stop names of the timetables goes through without an error: abbreviations (St., Pl., Hbf.), numbers and
+slashes ("Hauptstraße/Gatterburggasse" is said with a short pause) are handled; 179 words of them are not in the
+German lexicon and take the letter rules.
+
+Measured in Chromium against the local server (`local/serve.mjs`), voice in its worker (`tts/worker.mjs`):
+
+- **Download** when announcements are first needed: 30.2 to 30.6 MB (voice 15.9 to 16.2 MB, ONNX Runtime Web 14.2 MB,
+  a few lexicon shards). With 4x CPU throttling and a 9 Mbit/s, 40 ms network (a mid-range phone on 4G) the first
+  load took 55 to 57 s; after that the files come from the service worker.
+- **Speaking**, same throttling, files loaded: a short sentence ("Teraz skręć w lewo.") is ready in 0.7 to 1.1 s, a
+  long one takes half its own length to make (RTF 0.5). It runs in the worker, so the map does not stop meanwhile.
+- **First word after the tap** on Los, files cached, unthrottled PC: 2.0 to 2.5 s (this includes asking for the
+  route; German 1.5 s, English 1.9 s in the same run).
+
+## In the browser, end to end
+
+`?lang=tr|pl|hr|bs|sr|sr-Latn`: a drive from the Westbahnhof to the Stiftskirche (a fix every 15 m along the route)
+and a ride on the U3 from the Westbahnhof, every buffer the page played recorded at the AudioBufferSourceNode,
+transcribed without a prompt and compared with the text the page passed to `speak()`. "Own words" is the share of the
+sentence's words other than the German street and stop names that whisper wrote down.
+
+| | announcements | WER | CER | own words heard |
+|---|---|---|---|---|
+| tr | 31 + 2 stops | 0.50 | 0.24 | 0.77 |
+| pl | 27 + 2 stops | 0.15 | 0.04 | 0.98 |
+| hr | 32 + 1 stop | 0.44 | 0.13 | 0.75 |
+| bs | 32 + 2 stops | 0.44 | 0.13 | 0.75 |
+| sr | 32 + 2 stops | 0.40 | 0.12 | 0.79 |
+| sr-Latn | 32 + 2 stops | 0.44 | 0.13 | 0.75 |
+| de (unchanged voice, same run) | 33 | 0.09 | 0.004 | 0.95 |
+| en (unchanged voice, same run) | 31 | | | |
+
+The WER here is higher than in the bench above because almost every navigation sentence has a German street name in
+it (Mariahilfer Straße, Haidmannsgasse, Gerstnerstraße), which whisper writes its own way (Kajzerštrase, Maria Filser
+strase), and because whisper of Turkish and Croatian hears "sağa dönün" and "skrenite" as "sağ dönün" and "skrinite".
+
+## The texts
+
+The spoken sentences are a `voice` section in `site/i18n/<lang>.json` (English keys, as `app.js` writes them):
+`voiceText()` fills them and marks stop and street names (U+2068 ... U+2069) so the voice knows to say them the German
+way; `voiceCount()` picks the plural (pl: 2 kilometry, 5 kilometrów; hr: 2 metra, 5 metara). Numbers become words in
+the voice (`normalize()` in vits.mjs): ordinals before a noun ("3. izlaz" treći izlaz, "3. zjazdem" trzecim), feminine
+before minuta/godzina (jedna minuta, dwie godziny, dvije minute), U-Bahn lines letter by letter ("U4": u četiri).
+
+Bosnian (`bs`) and Serbian in Latin letters (`sr-Latn`) are new interface languages: sr-Latn is the Cyrillic table
+letter for letter, bs is the Croatian table with Bosnian words (voz, hiljada, tačka, link, sačuvaj, pretraživač ...).
+Both were made by rules and want a read by a native speaker.
+
+## More languages with the same engine
+
+Adding a language needs a licence-clean Piper voice, about 30 translated sentences, number words with their plurals,
+letter rules for words outside the lexicon, and a table of German sounds for names: about half a day each. Clean
+candidates: cs_CZ-jirka (CC0), sk_SK-lili (CC0), sl_SI-artur (CC BY 4.0), uk_UA voices, hu_HU, ro_RO-mihai,
+nl/it/es/fr/pt (check each card and its base model, many are fine-tuned from lessac). Not done here.
+
+## Open
+
+- **The BCS voice's training data is not named.** Its author publishes it under MIT, fine-tuned from a CC BY 4.0
+  Slovenian voice, and says nothing about the Serbian recordings. It is in its own commit ("One voice for Croatian,
+  Bosnian and Serbian") so it can be dropped; without it hr, bs, sr and sr-Latn keep their interface and have no
+  announcements, as before.
+- Turkish is understandable but not clean (some short words, "dönel kavşakta", "bisikletten inin").
+- The ride-along was tested at night: one or two stops per run.
+- Seen while testing, not from this change: a "continue" step with a U-turn makes "Keep {dir}" with an empty
+  direction, so every language says "then keep" with nothing after it ("zatim držite se", "ardından doğru devam
+  edin"); and the console shows "Layer vehicles already exists" during a navigation.
+- No listener of these languages has heard it yet. Samples are listed in the report of this change.
