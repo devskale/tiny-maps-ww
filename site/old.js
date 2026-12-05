@@ -9,6 +9,7 @@
     "ar": ["تحتاج هذه الخريطة إلى متصفح حديث. لا يستطيع Opera Mini في وضع التوفير الأقصى رسمها: افتحها في Chrome أو Firefox أو Safari أو Opera.", "كل الأماكن في قائمة"],
     "bg": ["Тази карта изисква актуален браузър. Opera Mini в режим на изключително пестене не може да я покаже: отворете я в Chrome, Firefox, Safari или Opera.", "Всички места като списък"],
     "bn": ["এই মানচিত্রের জন্য একটি হালনাগাদ ব্রাউজার দরকার। Opera Mini-র এক্সট্রিম সাশ্রয় মোড এটি আঁকতে পারে না: Chrome, Firefox, Safari বা Opera-তে খুলুন।", "সব জায়গার তালিকা"],
+    "bs": ["Ova karta treba ažuriran pretraživač. Opera Mini u načinu ekstremne uštede ne može je iscrtati: otvori je u Chromeu, Firefoxu, Safariju ili Operi.", "Sva mjesta kao popis"],
     "ca": ["Aquest mapa necessita un navegador actualitzat. L'Opera Mini en mode d'estalvi extrem no el pot dibuixar: obre'l a Chrome, Firefox, Safari o Opera.", "Tots els llocs en una llista"],
     "cs": ["Tato mapa potřebuje aktuální prohlížeč. Opera Mini v režimu extrémní úspory ji vykreslit nedokáže: otevřete ji v Chrome, Firefoxu, Safari nebo Opeře.", "Všechna místa jako seznam"],
     "da": ["Dette kort kræver en opdateret browser. Opera Mini i ekstrem sparetilstand kan ikke tegne det: åbn det i Chrome, Firefox, Safari eller Opera.", "Alle steder som liste"],
@@ -44,6 +45,7 @@
     "sl": ["Ta zemljevid potrebuje posodobljen brskalnik. Opera Mini v načinu skrajnega varčevanja ga ne more izrisati: odprite ga v Chromu, Firefoxu, Safariju ali Operi.", "Vsi kraji kot seznam"],
     "sq": ["Kjo hartë ka nevojë për një shfletues të përditësuar. Opera Mini në modalitetin e kursimit ekstrem nuk mund ta vizatojë: hape në Chrome, Firefox, Safari ose Opera.", "Të gjitha vendet si listë"],
     "sr": ["Овој мапи треба ажуриран прегледач. Opera Mini у режиму екстремне уштеде не може да је нацрта: отвори је у Chrome-у, Firefox-у, Safari-ју или Opera-и.", "Сва места као листа"],
+    "sr-Latn": ["Ovoj mapi treba ažuriran pregledač. Opera Mini u režimu ekstremne uštede ne može da je nacrta: otvori je u Chrome-u, Firefox-u, Safari-ju ili Opera-i.", "Sva mesta kao lista"],
     "sv": ["Den här kartan behöver en uppdaterad webbläsare. Opera Mini i extremt sparläge kan inte rita den: öppna den i Chrome, Firefox, Safari eller Opera.", "Alla platser som lista"],
     "sw": ["Ramani hii inahitaji kivinjari kilichosasishwa. Opera Mini katika hali ya kubana Extreme haiwezi kuichora: ifungue kwenye Chrome, Firefox, Safari au Opera.", "Maeneo yote kama orodha"],
     "ta": ["இந்த வரைபடத்திற்குப் புதுப்பிக்கப்பட்ட உலாவி தேவை. எக்ஸ்ட்ரீம் சேமிப்பு பயன்முறையில் உள்ள Opera Mini இதை வரைய முடியாது: Chrome, Firefox, Safari அல்லது Opera-வில் திறக்கவும்.", "எல்லா இடங்களும் பட்டியலாக"],
@@ -62,6 +64,7 @@
     for (k in TEXT) if (TEXT.hasOwnProperty(k)) keys.push(k);
     for (var i = 0; i < keys.length; i++) if (keys[i].toLowerCase() === l) return keys[i];
     if (/^zh-(tw|hk|mo|hant)/.test(l)) return "zh-TW";
+    if (/^sr-(latn|me)/.test(l) || l === "sh") return "sr-Latn";
     var base = l.split("-")[0];
     var alias = { zh: "zh-CN", nb: "no", nn: "no", es: "es-MX", tl: "fil", iw: "he", "in": "id" };
     if (alias[base]) return alias[base];
