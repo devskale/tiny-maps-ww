@@ -73,9 +73,9 @@ function simulate(secs) {
   const DWELL = { bus: 15, tram: 15, metro: 25, rail: 40 };
   if (!S.res) {
     const c = window.__tv.map.getCenter();
-    S.c = [c.lng, c.lat]; S.kx = 111320 * Math.cos((c.lat * Math.PI) / 180); S.ky = 110540;
+    S.c = [c.lng, c.lat]; S.cam = { center: S.c, zoom: window.__tv.map.getZoom(), pitch: 0, bearing: 0 }; S.kx = 111320 * Math.cos((c.lat * Math.PI) / 180); S.ky = 110540;
     S.prev = new Map(); S.hold = new Map(); S.sideAt = new Map(); S.pat = new Map(); S.seen = new Set();
-    S.res = { steps: 0, vehicles: 0, overlap: {}, pairs: {}, examples: {}, back: 0, backMax: 0, fast: 0, fastMax: 0, jumps: 0, decel: 0, decelMax: 0, holdMax: 0, holdMaxKey: null, holdEndMax: 0, decelEx: [], sideLong: 0, jitter: 0, jitterN: 0, maxN: 0 };
+    S.res = { steps: 0, vehicles: 0, overlap: {}, pairs: {}, examples: {}, back: 0, backMax: 0, fast: 0, fastMax: 0, jumps: 0, decel: 0, decelMax: 0, holdMax: 0, holdMaxKey: null, holdEndMax: 0, decelEx: [], moved: 0, sideLong: 0, jitter: 0, jitterN: 0, maxN: 0 };
     S.pairSet = {};
   }
   const R = S.res, kx = S.kx, ky = S.ky, dt = o.step;
@@ -87,6 +87,10 @@ function simulate(secs) {
     return { v: (p.at[k + 1] - p.at[k]) / Math.max(1, T - D), k };
   };
   for (let i = 0; i < secs / dt; i++) {
+    // (the map held where it was put: something of the page that moves it, after a quarter of an hour, would make
+    // the rounds a second long and the place another)
+    const m = window.__tv.map;
+    if (m.isMoving() || Math.abs(m.getZoom() - S.cam.zoom) > 0.01 || Math.abs(m.getCenter().lng - S.c[0]) > 1e-6) { m.stop(); m.jumpTo(S.cam); R.moved++; }
     window.__vehClock.sec += dt;
     window.__vehStep(window.__vehFreezeAt + dt * 1000);
     S.t += dt; S.n++;
@@ -206,7 +210,7 @@ function report(r) {
   const ids = Object.keys(m.overlap).sort();
   if (!ids.length) console.log("  overlaps: none");
   for (const id of ids) console.log(`  overlap ${id.padEnd(26)} ${String(m.overlap[id]).padStart(6)} pair-steps, ${m.pairs[id]} pairs  e.g. ${JSON.stringify(m.examples[id][0])}`);
-  console.log(`  backwards ${m.back} (max ${m.backMax.toFixed(2)} m), too fast ${m.fast} (max +${m.fastMax} m/s), jumps ${m.jumps}, braking > 1.5 m/s² ${m.decel} (max ${m.decelMax}), longest wait ${m.holdMax} s (${m.holdMaxKey}), at a terminus ${m.holdEndMax} s, pulled out > 30 s ${m.sideLong}`);
+  console.log(`  backwards ${m.back} (max ${m.backMax.toFixed(2)} m), too fast ${m.fast} (max +${m.fastMax} m/s), jumps ${m.jumps}, braking > 1.5 m/s² ${m.decel} (max ${m.decelMax}), longest wait ${m.holdMax} s (${m.holdMaxKey}), at a terminus ${m.holdEndMax} s, pulled out > 30 s ${m.sideLong}${m.moved ? `, map put back ${m.moved} times` : ""}`);
   if (m.decelEx.length) console.log(`  hardest braking [t, line, key, along, to, raw, speed before, after] ${JSON.stringify(m.decelEx)}`);
   const f = r.frames, fo = Object.entries(f.overlap).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
   console.log(`  33 ms frames: overlaps ${fo}; backwards ${f.back}; speed steps > 1 m/s ${f.jitter} of ${f.jitterN}`);
