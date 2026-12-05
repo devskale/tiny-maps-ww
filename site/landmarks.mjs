@@ -112,7 +112,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     const dv = new DataView(buf);
     const hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), base = 8 + hl;
     const mesh = (m) => ({ v: new Int16Array(buf, base + m.v[0], m.v[1] * 4), i: m.i[2] === 4 ? new Uint32Array(buf, base + m.i[0], m.i[1]) : new Uint16Array(buf, base + m.i[0], m.i[1]) });
-    const far = mesh(H.far), near = mesh(H.near), protos = H.protos.map(mesh);
+    const far = mesh(H.far), near = mesh(H.near), lo = H.lo ? mesh(H.lo) : null, protos = H.protos.map(mesh);
     const inst = new Float32Array(buf, base + H.inst[0], H.inst[1] * 6);
     let nv = near.v.length / 4, ni = near.i.length;
     for (let k = 0; k < H.inst[1]; k++) { const p = protos[inst[k * 6]]; nv += p.v.length / 4; ni += p.i.length; }
@@ -131,7 +131,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       for (let j = 0; j < p.i.length; j++) ix[ai + j] = p.i[j] + at;
       at += p.v.length / 4; ai += p.i.length;
     }
-    return { q: H.q, far, near: { v, i: ix } };
+    return { q: H.q, far, lo, near: { v, i: ix } };
   }
 
   function upload(m) {
@@ -157,7 +157,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
-      for (const e of items) for (const k of ["gFar", "gNear"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
+      for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
       if (prog) gl.deleteProgram(prog.p);
     },
     render(g, o) {
@@ -173,11 +173,11 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       gl.bindVertexArray(null);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true);
-      // the light from the view's upper left, turned with the map as MapLibre turns it (position [1.4, 215, 42])
-      const az = (215 + 90) * R, pol = 42 * R, b = map.getBearing() * R;
+      // the light from the view's upper right, turned with the map as MapLibre turns it (position [1.4, 215, 42],
+      // anchored to the view), in east, north, up
+      const az = (215 + 90) * R, pol = 42 * R, b = -map.getBearing() * R;
       const lx = 1.4 * Math.cos(az) * Math.sin(pol), ly = 1.4 * Math.sin(az) * Math.sin(pol), lz = 1.4 * Math.cos(pol);
-      const rx = Math.cos(b) * lx - Math.sin(b) * ly, ry = Math.sin(b) * lx + Math.cos(b) * ly;
-      gl.uniform3f(prog.u_light, rx, -ry, lz);
+      gl.uniform3f(prog.u_light, Math.cos(b) * lx - Math.sin(b) * ly, -(Math.sin(b) * lx + Math.cos(b) * ly), lz);
       gl.uniform1f(prog.u_sign, SIGN);
       for (const e of show) {
         e.gFar ||= upload(e.model.far);
@@ -189,11 +189,12 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
         gl.uniform3fv(prog.u_pal, e.pal); gl.uniform4fv(prog.u_win, e.winU); gl.uniform4fv(prog.u_rows, e.rowsU);
         draw(e.gFar);
         if (z >= NEAR_FROM) draw(e.gNear ||= upload(e.model.near));
+        else if (e.model.lo?.i.length) draw(e.gLo ||= upload(e.model.lo));
       }
       gl.bindVertexArray(null);
     },
   };
-  const SIGN = -1;
+  const SIGN = 1;
   function draw(m) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); }
   map.addLayer(layer, beforeId?.());
 

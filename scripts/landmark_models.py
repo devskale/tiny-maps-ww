@@ -4,7 +4,7 @@ fountains, statues, flagpoles) or from the published facts named next to it; pos
 but taken from those sources, in each building's own facade frame."""
 import math
 
-from landmarks import (BRONZE, COPPER, DARK, FACADE, GLASS, GOLD, MARBLE, PAVING, PLINTH, RED, ROOF, STONE, TILE, TRIM,
+from landmarks import (Q_PROTO, BRONZE, COPPER, DARK, FACADE, GLASS, GOLD, MARBLE, PAVING, PLINTH, RED, ROOF, STONE, TILE, TRIM,
                        WATER, WHITE, Frame, Mesh, area2, ccw, centroid, clean, inside, offset_ok, polyline_offset,
                        proto_column, proto_flag, proto_pinnacle, proto_quadriga, proto_seated, proto_statue, proto_tamer,
                        ring_dist, roof_dome, roof_flat, roof_gabled_rect, roof_inset, roof_mansard, roof_pyramid, _figure)
@@ -123,9 +123,9 @@ def parlament(L):
         if 10 < a < 60 and h > 24 and abs(v) > 25:
             groups.append((h, c, a))                     # a sculpture group on a chamber block's roof
             continue
-        glass = a > 400 and h > 23.5 and abs(v) > 30     # the Nationalrat's new glass roof (the oval)
-        wall = FACADE if h > 9 else STONE
-        M.prism(rl, b, h, TRIM if glass else wall, GLASS if glass else ROOF, bottom=b > 0.3)
+        if a > 400 and h > 23.5 and abs(v) > 30:
+            continue                                     # (the Nationalrat's oval light: glass in the roof below)
+        M.prism(rl, b, h, FACADE if h > 9 else STONE, ROOF, bottom=b > 0.3)
 
     # the Säulenhalle's roof: a long gable over the middle block, glass over the hall (41 m behind the portico)
     band = max((p for p in parts if abs(area2(p[2][0])) > 2000), key=lambda p: abs(area2(p[2][0])))
@@ -147,9 +147,7 @@ def parlament(L):
     colh = ent0 - H_PODIUM
     for (x, y) in cols:
         L.put(("col", round(colh, 1)), lambda: proto_column(colh, 0.86), x, y, H_PODIUM, 0)
-    # (far out the columns are a dark hall behind a light screen)
-    for k in range(2):
-        pass
+        L.lo.cyl(x, y, H_PODIUM, ent0, 0.85, 0.75, MARBLE, 6, False)   # (far out: plain shafts)
     vm = (v0 + v1) / 2
     L.put("acro", lambda: proto_statue(2.6, MARBLE, 0.6), *F.p(u1 + 0.1, vm), ph + prh, F.turn(), 1.3)
     for vv in (v0 + 0.6, v1 - 0.6):
@@ -158,21 +156,26 @@ def parlament(L):
 
     # the two chamber blocks: temple fronts to the Ring and to the back, chariot groups on their corners, a glass
     # ceiling over the old chamber (the new one's oval is a part of its own above)
+    # (each a low gable from the Ring to the back, a pediment at both ends, glass over the chamber in the middle)
+    roof_at = []
     for h, rl, (a0, a1, c0, c1) in chambers:
         crh = (c1 - c0) / 2 * math.tan(math.radians(12))
-        pediment(M, F, a1 + 0.2, 2.2, c0 + 1.2, c1 - 1.2, h, crh)
-        pediment(M, F, a0 - 0.2, -2.2, c0 + 1.2, c1 - 1.2, h, crh)
-        if not any(abs(F.uv(*g[1])[1] - (c0 + c1) / 2) < 30 and g[2] > 300 for g in groups):
-            M.prism([F.rect(a0 + 9, a1 - 9, c0 + 9, c1 - 9)], h, h + 0.4, TRIM, GLASS)
+        gable_run(M, F, a0, a1, c0, c1, h, crh, [(a0, a0 + 9, ROOF), (a0 + 9, a1 - 9, GLASS), (a1 - 9, a1, ROOF)])
+        for uf, dpt in ((a1, 0.6), (a0, -0.6)):
+            pediment(M, F, uf + (0.3 if dpt > 0 else -0.3), dpt, c0, c1, h, crh)
+        roof_at.append((c0, c1, h, crh))
         L.put(("flag", 8), lambda: proto_flag(8), *F.p(a1 - 1.5, (c0 + c1) / 2), h + crh, F.turn(90))
     for h, c, a in groups:
         u, v = F.uv(*c)
-        base = max((ch[0] for ch in chambers if ch[2][2] - 2 < v < ch[2][3] + 2), default=h - 4)
+        base = h - 4
+        for c0, c1, hh, crh in roof_at:
+            if c0 - 2 < v < c1 + 2:
+                base = hh + crh * (1 - abs(v - (c0 + c1) / 2) / ((c1 - c0) / 2))
         if a > 30:
             # a quadriga, its horses outward to the front or the back
-            s = max(0.8, min(1.3, (h + 0.5 - base) / 4.3))
+            s = max(0.8, min(1.3, (h + 0.8 - base) / 4.3))
             L.put("quadriga", proto_quadriga, *c, base, F.turn(0 if u > 0 else 180), s)
-            M.prism([[(c[0] + dx, c[1] + dy) for dx, dy in ((-2.4, -1.6), (2.4, -1.6), (2.4, 1.6), (-2.4, 1.6))]], base, base + 2.8, BRONZE, BRONZE)
+            L.lo.box(*c, base, 5.0 * s, 3.4 * s, 3.2 * s, BRONZE, math.radians(F.turn()))
         else:
             L.put("group", lambda: proto_statue(2.8, BRONZE, 0.8), *c, base, F.turn(), max(0.8, (h - base) / 3.6))
 
@@ -275,6 +278,8 @@ def parlament(L):
 
     for nid in TAMERS:
         L.put("tamer", proto_tamer, *d.node(nid, L.P), 0, F.turn(), 1.0)
+        L.lo.box(*d.node(nid, L.P), 0, 4.0, 2.2, 3.0, TRIM, F.angle)
+        L.lo.box(*d.node(nid, L.P), 3.0, 3.0, 1.2, 2.6, BRONZE, F.angle)
     for nid in FLAGS:
         L.put(("flag", 18), lambda: proto_flag(18), *d.node(nid, L.P), 0, F.turn(90))
 
@@ -283,8 +288,195 @@ def parlament(L):
     L.height = 27
 
 
+# --------------------------------------------------------------------------------------------- built from the parts
+def num(v, d=None):
+    try:
+        return float(str(v).replace("m", "").replace(",", ".").split(";")[0].strip())
+    except (TypeError, ValueError):
+        return d
+
+
+def roof_material(t, default):
+    c = (t.get("roof:colour") or "").lower()
+    if not c:
+        return default
+    if c in ("green", "lightgreen", "turquoise") or (c.startswith("#") and len(c) == 7 and int(c[3:5], 16) > int(c[1:3], 16) + 20):
+        return COPPER
+    if c in ("gold", "golden"):
+        return GOLD
+    if c in ("black", "darkgrey", "darkgray", "grey", "gray", "brown"):
+        return TILE
+    return default
+
+
+def part_roof(M, rings, wall_top, rh, shape, mat, gable=FACADE):
+    """a roof of OpenStreetMap's roof:shape on a part."""
+    if rh <= 0.3 or shape in ("flat", "", None):
+        M.cap(rings, wall_top, mat)
+    elif shape == "pyramidal" or (shape in ("hipped", "spire", "cone") and len(rings[0]) <= 5 and len(rings) == 1 and shape != "hipped"):
+        roof_pyramid(M, rings[0], wall_top, rh, mat)
+    elif shape in ("dome", "onion", "round"):
+        roof_dome(M, rings[0], wall_top, rh, mat)
+    elif shape == "mansard":
+        roof_mansard(M, rings, wall_top, rh, mat)
+    elif shape == "gabled" and len(rings) == 1 and len(rings[0]) == 4:
+        roof_gabled_rect(M, rings[0], wall_top, rh, mat, gable)
+    else:
+        roof_inset(M, rings, wall_top, rh, mat)
+
+
+def composite(L, outline, body, roof=ROOF, body_roof="hipped", body_pitch=45, skip=(), body_shape="hipped"):
+    """a building from its OpenStreetMap parts (their heights and roof shapes), with heights from Stadt Wien's
+    building model where a part has none; outside the parts either the outline as one body with a roof (body:
+    (eaves, ridge)) or, body None, the building model's own parts. Returns the parts drawn [(rings, top, tags)]."""
+    d, M = L.d, L.far
+    bk = L.bkm_parts(outline, pad=1.0, r=0.006)
+    parts = []
+    for el in d.els:
+        t = el.get("tags", {})
+        if "building:part" not in t or el["id"] in skip:
+            continue
+        o, inn = d.rings(el["type"], el["id"], L.P)
+        if not o:
+            continue
+        rr = [ccw(clean(o[0]))] + [ccw(clean(r), False) for r in inn]
+        if len(rr[0]) < 3:
+            continue
+        c = centroid(rr[0])
+        if not any(inside(c, r) for r in outline):
+            continue
+        parts.append((rr, t))
+    drawn = []
+    for rr, t in parts:
+        h = num(t.get("height"))
+        if h is None:
+            hs = sorted(b[0] for b in bk if inside(centroid(b[2][0]), rr[0]))
+            h = hs[int(len(hs) * 0.8)] if hs else None
+        if h is None:
+            continue
+        mh = num(t.get("min_height"), 0)
+        shape = t.get("roof:shape", "flat" if num(t.get("height")) else body_roof)
+        rh = num(t.get("roof:height"))
+        if rh is None:
+            rh = 0 if shape == "flat" else min(0.35 * (h - mh), 9)
+        top = h - rh
+        M.prism(rr, mh, top, FACADE if top - mh > 8 else STONE, None, bottom=mh > 0.3)
+        part_roof(M, rr, top, rh, shape, roof_material(t, roof))
+        drawn.append((rr, h, t))
+        if shape in ("dome", "onion") and rh > 3:
+            # a lantern and a gilded ball on a dome
+            cx, cy = centroid(rr[0])
+            M.cyl(cx, cy, h - 0.3, h + rh * 0.25, rh * 0.12, rh * 0.1, roof_material(t, roof), 8)
+            M.blob(cx, cy, h + rh * 0.25, 0.5, 0.5, 0.5, GOLD, 6, 3)
+    inparts = lambda c: any(inside(c, p[0][0]) for p in parts)  # noqa: E731
+    if body:
+        eaves, ridge = body
+        M.prism(outline, 0, eaves, FACADE, None)
+        if body_shape == "mansard":
+            roof_mansard(M, outline, eaves, ridge - eaves, roof)
+        else:
+            roof_inset(M, outline, eaves, ridge - eaves, roof, pitch=body_pitch)
+    else:
+        for h, b, rl in bk:
+            rl = [ccw(clean(r), k == 0) for k, r in enumerate(rl)]
+            if len(rl[0]) < 3 or abs(area2(rl[0])) < 2 or inparts(centroid(rl[0])):
+                continue
+            M.prism(rl, b, h, FACADE if h - b > 8 else STONE, roof, bottom=b > 0.3)
+    L.hide_inside(outline)
+    return drawn
+
+
+def rel_rings(L, typ, i):
+    outer, inner = L.d.rings(typ, i, L.P)
+    return [ccw(clean(outer[0]))] + [ccw(clean(r), False) for r in inner]
+
+
+def median_bkm(L, outline, lo=8):
+    hs = sorted(b[0] for b in L.bkm_parts(outline, pad=0) if b[0] > lo and abs(area2(b[2][0])) > 50)
+    return hs[len(hs) // 2] if hs else 20
+
+
+# ------------------------------------------------------------------------------------------------------------- Rathaus
+# Friedrich von Schmidt, 1872-1883, neo-Gothic. Published facts used: the tower on the Rathausplatz 98 m high with the
+# Rathausmann on top (a 3.4 m copper knight, 5.4 m with his standard), four smaller towers beside it, steep slate
+# roofs, seven courtyards. The parts and their heights and roof shapes come from OpenStreetMap, the eaves from the
+# building model.
+RATHAUS = ("relation", 11101)
+
+
+def rathaus(L):
+    outline = rel_rings(L, *RATHAUS)
+    eaves = median_bkm(L, outline)
+    drawn = composite(L, outline, body=(eaves, 37), roof=TILE)
+    # Gothic pinnacles round the tower's stages and on the smaller towers' corners
+    for rr, h, t in drawn:
+        if t.get("building:part") == "tower" or h >= 45:
+            shape = t.get("roof:shape", "flat")
+            top = h - (num(t.get("roof:height"), 0) if shape != "flat" else 0)
+            r = rr[0]
+            if len(r) > 12 or abs(area2(r)) < 6:
+                continue
+            for p in r:
+                L.put(("pin", 6), lambda: proto_pinnacle(6, STONE), *p, top, 0, 1.0 if top < 60 else 1.4)
+                L.lo.cyl(*p, top, top + 4, 0.4, 0.05, STONE, 4, False)
+    rx, ry = L.d.node(4107621471, L.P)
+    tower_top = max(h for rr, h, t in drawn)
+    L.put("rathausmann", proto_rathausmann, rx, ry, tower_top, 0, 1.0)
+    L.lo.cyl(rx, ry, tower_top, tower_top + 4, 0.5, 0.2, BRONZE, 5)
+    L.cut = [outline[0]]
+    L.height = tower_top + 5
+
+
+def proto_rathausmann():
+    """the Rathausmann: a knight in armour with his standard, copper, 3.4 m (5.4 m with the standard)."""
+    M = Mesh(256)
+    _figure(M, 0, 0, 0, 3.4, BRONZE, arm=1.0, robe=False)
+    M.beam((0.3, -0.5, 0.2), (0.3, -0.5, 5.4), 0.1, 0.1, BRONZE)
+    M.quad((0.3, -0.5, 5.2), (1.5, -0.6, 5.2), (1.5, -0.6, 4.4), (0.3, -0.5, 4.4), GOLD)
+    return M
+
+
+# ------------------------------------------------------------------------------------------------------------- Hofburg
+# The imperial palace, today the seat of the Federal President (Präsidentschaftskanzlei in the Leopoldinischer Trakt):
+# its wings from OpenStreetMap's parts (roof shapes, the Michaelertrakt's dome) with their heights from the building
+# model where the map has none; the Neue Burg's curved front on the Heldenplatz is its outline.
+HOFBURG = ("relation", 3898175)
+
+
+def hofburg(L):
+    outline = rel_rings(L, *HOFBURG)
+    composite(L, outline, body=None, roof=ROOF)
+    L.cut = [outline[0]]
+    L.height = 50
+
+
+# ----------------------------------------------------------------------------------------------------- Bundeskanzleramt
+# Ballhausplatz 2, Johann Lucas von Hildebrandt, 1717-1719: OpenStreetMap gives 24 m with a mansard roof of 5 m in
+# green copper.
+BKA = ("relation", 79075)
+
+
+def bundeskanzleramt(L):
+    outline = rel_rings(L, *BKA)
+    composite(L, outline, body=(19, 24), roof=COPPER, body_shape="mansard")
+    L.cut = [outline[0]]
+    L.height = 24
+
+
+# -------------------------------------------------------------------------------------------------------- Justizpalast
+# Alexander Wielemans, 1875-1881, neo-Renaissance: 31.5 m (OpenStreetMap), the eaves from the building model.
+JUSTIZ = ("relation", 11132)
+
+
+def justizpalast(L):
+    outline = rel_rings(L, *JUSTIZ)
+    composite(L, outline, body=(median_bkm(L, outline), 31.5), roof=ROOF)
+    L.cut = [outline[0]]
+    L.height = 32
+
+
 PAL_PARLAMENT = {
-    "stone": "#D6D1C5", "facade": "#D6D1C5", "roof": "#8E98A4", "copper": "#6FA58E", "glass": "#6F95B2",
+    "stone": "#DDD9D0", "facade": "#DDD9D0", "roof": "#8E98A4", "copper": "#6FA58E", "glass": "#88A4B8",
     "bronze": "#55625A", "gold": "#D9B455", "marble": "#EFECE4", "water": "#449FB9", "plinth": "#B8B2A6",
     "paving": "#CCC7BC", "red": "#C8102E", "white": "#F4F4F2", "tile": "#6D6F73", "trim": "#E4DFD3", "dark": "#3E4650",
 }
@@ -296,9 +488,26 @@ def pal(p):
     return [p[k] for k in PAL_KEYS]
 
 
+PAL_RATHAUS = dict(PAL_PARLAMENT, stone="#D3CDBF", facade="#D3CDBF", tile="#646A72", trim="#E0DACB", bronze="#5B6A62")
+PAL_HOFBURG = dict(PAL_PARLAMENT, stone="#E3DCCB", facade="#E3DCCB", roof="#7F8A94", copper="#6FA58E", trim="#EEE8DA")
+PAL_BKA = dict(PAL_PARLAMENT, stone="#E6DDC6", facade="#E6DDC6", copper="#6EBE9F", trim="#F1EBDB")
+PAL_JUSTIZ = dict(PAL_PARLAMENT, stone="#D8CFBE", facade="#D8CFBE", roof="#7E8892")
+
 LANDMARKS = [
     {"id": "parlament", "name": "Parlament", "anchor": outline_anchor(*PARL), "build": parlament,
      "pal": pal(PAL_PARLAMENT), "addr": "Dr.-Karl-Renner-Ring 3, 1010 Wien",
      # windows: a bay every 4.3 m, 1.7 m wide; the rusticated ground floor up to 5.2 m, then the rows of windows
      "win": {"bay": 4.3, "w": 1.7, "plinth": 5.2, "rows": [[1.6, 3.9], [6.4, 11.0], [12.0, 13.9]], "style": 0}},
+    {"id": "rathaus", "name": "Rathaus", "anchor": outline_anchor(*RATHAUS), "build": rathaus,
+     "pal": pal(PAL_RATHAUS), "addr": "Friedrich-Schmidt-Platz 1, 1010 Wien",
+     "win": {"bay": 4.0, "w": 1.8, "plinth": 6.0, "rows": [[2.0, 5.2], [8.0, 13.5], [15.5, 20.0], [22.0, 26.0]], "style": 2}},
+    {"id": "hofburg", "name": "Hofburg", "anchor": outline_anchor(*HOFBURG), "build": hofburg,
+     "pal": pal(PAL_HOFBURG), "addr": "Hofburg, Ballhausplatz 1, 1010 Wien",
+     "win": {"bay": 4.2, "w": 1.6, "plinth": 5.0, "rows": [[1.6, 3.9], [6.2, 10.0], [12.0, 15.0], [17.0, 19.6]], "style": 0}},
+    {"id": "bundeskanzleramt", "name": "Bundeskanzleramt", "anchor": outline_anchor(*BKA), "build": bundeskanzleramt,
+     "pal": pal(PAL_BKA), "addr": "Ballhausplatz 2, 1010 Wien",
+     "win": {"bay": 3.8, "w": 1.5, "plinth": 4.6, "rows": [[1.4, 3.6], [5.6, 8.8], [10.2, 13.2], [14.8, 17.2]], "style": 0}},
+    {"id": "justizpalast", "name": "Justizpalast", "anchor": outline_anchor(*JUSTIZ), "build": justizpalast,
+     "pal": pal(PAL_JUSTIZ), "addr": "Schmerlingplatz 10-11, 1010 Wien",
+     "win": {"bay": 4.0, "w": 1.6, "plinth": 5.0, "rows": [[1.6, 4.0], [6.4, 10.4], [12.0, 15.2], [17.0, 20.0], [22.0, 24.5]], "style": 1}},
 ]

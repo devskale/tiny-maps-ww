@@ -12,9 +12,10 @@ Writes site/data/wien/landmarks.json (the index: where each landmark stands, its
 out of, the map tiles' buildings it stands in for) and site/data/wien/landmarks/<id>.bin (its model):
 
   "TML1", u32 length of a JSON header, the header (padded to 4 bytes), then the arrays it points to:
-  far / near   meshes: vertices as int16 east, north, up in 1/32 m from the landmark's anchor, a material byte and a
-               spare byte (8 bytes); triangles as uint16 or uint32 corner indices. "far" is drawn from city zoom,
-               "near" (columns, statues, balustrades) only close up
+  far / near / lo   meshes: vertices as int16 east, north, up in 1/32 m from the landmark's anchor, a material byte
+               and a spare byte (8 bytes); triangles as uint16 or uint32 corner indices. "far" is drawn from city
+               zoom, "near" (columns, statues, balustrades) only close up, "lo" (simple stand-ins for those) only
+               further out
   protos       small shapes drawn many times (a column, a statue, a quadriga), int16 in 1/256 m
   inst         float32 [proto, east, north, up, turn in degrees, scale] per copy (close up only)
 
@@ -467,16 +468,17 @@ def _horse(M, x, y, z, turn, m, rear=0.0, k=1.0):
 
 
 def proto_quadriga():
-    """Nike in her chariot behind four horses (the Parlament's bronze groups), on a stone base; 4 m high."""
+    """Nike in her chariot behind four horses (the Parlament's bronze groups, larger than life), on a stone base;
+    about 4.3 m high."""
     M = Mesh(Q_PROTO)
-    M.box(0, 0, 0, 5.6, 4.0, 0.8, TRIM)
-    for v in (-1.2, -0.4, 0.4, 1.2):
-        _horse(M, 0.6, v, 0.8, 0, BRONZE, rear=0.25)
-    M.box(-1.6, 0, 1.3, 1.1, 1.5, 0.9, BRONZE)                   # the chariot
-    for v in (-0.85, 0.85):
-        M.beam((-1.6, v, 1.15), (-1.6, v * 1.01, 1.16), 1.0, 1.0, BRONZE)  # wheels (as discs seen edge on)
-    _figure(M, -1.7, 0, 1.55, 2.6, BRONZE, arm=1.0)
-    M.blob(-1.45, -0.45, 4.15, 0.22, 0.22, 0.1, GOLD, 6, 2)      # the wreath held up
+    M.box(0, 0, 0, 5.8, 4.4, 0.7, TRIM)
+    for v in (-1.5, -0.5, 0.5, 1.5):
+        _horse(M, 0.9, v, 0.7, 0, BRONZE, rear=0.3, k=1.35)
+    M.box(-1.7, 0, 1.2, 1.2, 1.7, 1.0, BRONZE)                   # the chariot
+    for v in (-0.95, 0.95):
+        M.box(-1.7, v, 0.7, 1.2, 0.14, 1.2, BRONZE)                  # (its wheels)
+    _figure(M, -1.8, 0, 1.5, 2.8, BRONZE, arm=1.0)
+    M.blob(-1.55, -0.5, 4.3, 0.24, 0.24, 0.1, GOLD, 6, 2)        # the wreath held up
     return M
 
 
@@ -589,7 +591,7 @@ class Landmark:
         self.lon0, self.lat0 = anchor
         self.kx = 111320 * math.cos(math.radians(self.lat0))
         self.ky = 110540
-        self.far, self.near = Mesh(), Mesh()
+        self.far, self.near, self.lo = Mesh(), Mesh(), Mesh()   # (lo: far out only, stand-ins for the details)
         self.protos, self.proto_ix, self.inst = [], {}, []
         self.cut = []         # footprints (local) where other buildings are left out
         self.hide = set()     # OSM ways/relations the map tiles draw here
@@ -677,6 +679,7 @@ def write(L, lm):
 
     head["far"] = mesh(L.far)
     head["near"] = mesh(L.near)
+    head["lo"] = mesh(L.lo)
     head["protos"] = [mesh(p) for p in L.protos]
     ib = b"".join(struct.pack("<6f", *x) for x in L.inst)
     head["inst"] = [push(ib), len(L.inst)]
