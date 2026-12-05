@@ -163,7 +163,19 @@ jobs:
             unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
             config="{\"version\":\"$VERSION\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
           fi
-          npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config "$config"
+          # (macOS: hdiutil on GitHub's runners now and then finds its own scratch disk image still attached and the dmg
+          # step fails, "Searching for mounted interstitial disk image"; the build is fine. Up to two more tries, after
+          # detaching what is left and a pause; everything else fails at once as before)
+          for try in 1 2 3; do
+            if npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config "$config" 2>&1 | tee build.log; then break; fi
+            if [ "$RUNNER_OS" != macOS ] || [ "$try" = 3 ] || ! grep -q "bundle_dmg" build.log; then exit 1; fi
+            echo "::warning::dmg step failed (try $try), detaching leftover images and trying again"
+            # (only the images made by our own dmg step, never the runner's)
+            hdiutil info | awk '/^image-path/ { ours = ($0 ~ /bundle\/(dmg|macos)\//) } ours && /^\/dev\/disk[0-9]+[[:space:]]/ { print $1 }' \
+              | sort -u | while read -r d; do hdiutil detach -force "$d" || true; done
+            rm -f target/release/bundle/dmg/rw.*.dmg
+            sleep 20
+          done
       # the installers, and what updates an installed app with its signature: the setup .exe, the AppImage and the .deb
       # update themselves, macOS gets its .app as .app.tar.gz (out/ goes into the release, upd/ only into latest.json)
       - name: Fixed names
