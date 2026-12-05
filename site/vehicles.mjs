@@ -316,9 +316,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
                 // a watched vehicle (its card open, or asked for from a station): the trip it becomes is drawn at
                 // once, by the timetable until its real time is known, so the card, following and riding go on with it
                 if (!nx.gone && (followed === key || wanted.has(key)) && !wanted.has(nk)) { wanted.add(nk); setTimeout(() => wanted.delete(nk), 600000); }
-                // (its spacing goes on with it: whom it followed and how long it waited, from the start of its new course)
+                // (how long it waited goes on with it; on its new course it comes in as one new in view, where there
+                // is room, see space())
                 const was = spaced.get(key);
-                if (was && !spaced.has(nk)) spaced.set(nk, { ...was, pi: nx.qi, sol: 0, raw: 0, side: 0, pass: null });
+                if (was && !spaced.has(nk)) spaced.set(nk, { turned: true, since: was.since });
                 nx.gone = true; continue;
               }
               // (the next trip was asked for from a station and stands at its first stop already: that is this
@@ -574,10 +575,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const vfree = 1.5 * paceAt(p, raw) + 2;
       // new in view, back after a while, or set somewhere else by a reading (its place by the timetable jumped): to
       // its place at once, behind the one in front if that is taken
-      const fresh = !st || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
+      const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
       const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, lift: q.under ? 0 : rawLift(p, raw), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, since0: st?.turned ? st.since : null,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
@@ -672,13 +673,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       let sol;
       if (!st) sol = prev;
       else {
+        // (the speed from which it stops within that gap braking BRAKE each round: v²/2A + v dt/2 = gap)
         const rawV = dt > 0 ? Math.max(0, (a.raw - st.raw) / dt) : 0;
-        const vmax = Math.min(a.vfree, rawV + Math.sqrt(2 * BRAKE * Math.max(0, a.raw - prev)), Math.sqrt(2 * BRAKE * Math.max(0, cap - prev)));
+        const stop = (g) => BRAKE * (Math.sqrt(dt * dt / 4 + (2 * Math.max(0, g)) / BRAKE) - dt / 2);
+        const vmax = Math.min(a.vfree, rawV + stop(a.raw - prev), stop(cap - prev));
         sol = Math.max(prev, Math.min(a.raw, cap, prev + vmax * dt));
       }
       // held for over three minutes far behind its own place (the one in front stuck, a reading that puts it
       // somewhere else): it goes there (?test: said in the console)
-      let since = sol < a.raw - 0.5 ? (st?.since ?? sec) : null;
+      let since = sol < a.raw - 0.5 ? (st?.since ?? a.since0 ?? sec) : null;
       if (since != null && sec - since > HOLD_MAX && a.raw - sol > 150 && (at == null || a.raw > at + need)) {
         if (TEST) console.info("vehicle released after waiting", P[a.q.pi].line, a.q.key, Math.round(a.raw - sol), "m behind");
         sol = a.raw; since = null; stats.released++;
@@ -691,7 +694,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       } else side = 0;
       a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
       a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null,
-                  side, pass, passAt, passNeed, passT };
+                  side, pass, passAt, passNeed, passT, dbg: TEST ? [a.ld, a.term, a.floor, cap] : null };
       a.mark = 2;
     };
     for (const a of info) solve(a);
@@ -707,7 +710,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         q.back = Math.min(q.back, a.sol);
       }
     }
-    if (spaced.size > 600) for (const [k, v] of spaced) { const d = Math.abs(sec - v.sec); if (Math.min(d, 86400 - d) > 120) spaced.delete(k); }
+    if (spaced.size > 600) for (const [k, v] of spaced) { const d = Math.abs(sec - (v.sec ?? -1e9)); if (!(Math.min(d, 86400 - d) <= 120)) spaced.delete(k); }
     return list;
   }
 
