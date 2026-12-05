@@ -4,6 +4,7 @@
 data/<slug>/*.osm.json (scripts/fetch_city.py, fetch_extra.py, fetch_churches.py) -> site/data/<slug>/
 data/at/*.osm.json (scripts/fetch_austria.py) -> site/data/at/ (all Austria in cells)
 data/wien/districts.ogd.json, wl-haltestellen.csv (Stadt Wien, Wiener Linien) -> Wien's Bezirke and stop numbers
+data/bus/*.osm.json (scripts/fetch_bus.py) -> the bus stops, with the lines that call there
 Lucide icons + own -> site/icons.js
 """
 import json
@@ -65,6 +66,7 @@ CATS = [
     ("fernbahnhof", "Fernbahnhöfe", "F", 0),
     ("bahnhof", "S-Bahn, Bahnhöfe", "S", 0),
     ("tram", "Straßenbahn", "tram-front", 0),
+    ("bus", "Bus", "bus-front", 0),
     ("flughafen", "Flughäfen", "A", 0),
     ("restaurant", "Restaurants", "utensils", 1),
     ("wirtshaus", "Wirtshäuser", "soup", 1),
@@ -176,7 +178,13 @@ def category(t):
         return "waschanlage"
     shop = {"tobacco": "trafik", "hairdresser": "friseur", "tattoo": "tattoo", "supermarket": "supermarkt",
             "bakery": "baeckerei", "clothes": "mode", "books": "buch", "car_repair": "werkstatt", "tyres": "werkstatt"}
-    return shop.get(t.get("shop", ""))
+    # a bus stop last: a tram stop or station the buses share stays what it is
+    return shop.get(t.get("shop", "")) or ("bus" if is_bus(t) else None)
+
+
+def is_bus(t):
+    return t.get("highway") == "bus_stop" or (
+        t.get("public_transport") in ("platform", "stop_position") and "yes" in (t.get("bus"), t.get("trolleybus")))
 
 
 def details(t):
@@ -260,14 +268,170 @@ def rail_kind(c, name, lon, lat):
     return c
 
 
+# ---------- bus stops (scripts/fetch_bus.py): one blip per stop and place, both directions' platforms together ----------
+BUS = os.path.join(ROOT, "data", "bus")
+_BUS_LINES = None
+
+
+def bus_elements(slug):
+    path = os.path.join(BUS, slug + ".osm.json")
+    if not os.path.exists(path):
+        # (said loudly: a build without them would quietly take every bus stop off the map)
+        print(f"WARNING bus: no data/bus/{slug}.osm.json, this build has no bus stops there (scripts/fetch_bus.py)", file=sys.stderr)
+        return []
+    return json.load(open(path))["elements"]
+
+
+def bus_lines():
+    """OSM element ("n123", "w45") -> the bus lines whose route relation has it as a stop or platform."""
+    global _BUS_LINES
+    if _BUS_LINES is None:
+        _BUS_LINES = {}
+        path = os.path.join(BUS, "routes.osm.json")
+        if not os.path.exists(path):
+            print("WARNING bus: no data/bus/routes.osm.json, bus stops without their lines (scripts/fetch_bus.py)", file=sys.stderr)
+        for r in json.load(open(path))["elements"] if os.path.exists(path) else []:
+            refs = [x.strip() for x in (r.get("tags", {}).get("ref") or "").split(";") if 0 < len(x.strip()) <= 8]
+            for m in r.get("members", []):
+                if m["type"] in ("node", "way") and m.get("role", "").startswith(("stop", "platform")):
+                    _BUS_LINES.setdefault(m["type"][0] + str(m["ref"]), set()).update(refs)
+    return _BUS_LINES
+
+
+def metres(lon1, lat1, lon2, lat2):
+    return math.hypot((lon2 - lon1) * 74000, (lat2 - lat1) * 111000)
+
+
+def line_order(ref):
+    m = re.match(r"([A-Za-z]*)(\d*)(.*)", ref)
+    return (m.group(1), int(m.group(2)) if m.group(2) else 0, m.group(3))
+
+
+def bus_stops(elements):
+    """The named bus stops among elements, clustered: the platforms and stop positions with one name within about
+    180 m make one stop, at their middle, with every line that calls at any of them."""
+    lines = bus_lines()
+    seen, groups = set(), {}
+    for e in elements:
+        oid = e["type"][0] + str(e["id"])
+        t = e.get("tags", {})
+        if oid in seen or category(t) != "bus":
+            continue
+        seen.add(oid)
+        name = (t.get("name") or "").strip()
+        lon = e.get("lon", e.get("center", {}).get("lon"))
+        lat = e.get("lat", e.get("center", {}).get("lat"))
+        if not name or lon is None:
+            continue
+        groups.setdefault(norm(name), []).append((name, lon, lat, oid, t.get("public_transport") == "platform"))
+    out = []
+    for pts in groups.values():
+        clusters = []
+        for name, lon, lat, oid, platform in pts:
+            for c in clusters:
+                if metres(c["x"] / c["n"], c["y"] / c["n"], lon, lat) < 180:
+                    break
+            else:
+                c = {"x": 0.0, "y": 0.0, "n": 0, "names": {}, "oid": None, "plat": False, "lines": set()}
+                clusters.append(c)
+            c["x"] += lon
+            c["y"] += lat
+            c["n"] += 1
+            c["names"][name] = c["names"].get(name, 0) + 1
+            if c["oid"] is None or (platform and not c["plat"]):  # the OSM element behind it: a platform if any
+                c["oid"], c["plat"] = oid, platform
+            c["lines"] |= lines.get(oid, set())
+        for c in clusters:
+            out.append({"name": max(c["names"], key=c["names"].get), "lon": c["x"] / c["n"], "lat": c["y"] / c["n"],
+                        "oid": c["oid"], "lines": " ".join(sorted(c["lines"], key=line_order))})
+    out.sort(key=lambda b: (b["lon"], b["lat"]))
+    return out
+
+
+def same_stop(a, b):
+    return a == b or (min(len(a), len(b)) >= 4 and (a in b or b in a))
+
+
+def station_index(stations):
+    """stations: (kind, name, lon, lat, detail row) -> a grid of about 1 km to find the one a bus stop belongs to."""
+    grid = {}
+    for s in stations:
+        grid.setdefault((math.floor(s[2] * 100), math.floor(s[3] * 100)), []).append((norm(s[1]),) + tuple(s))
+    return grid
+
+
+def bus_station(grid, b):
+    """The station a bus stop is part of: a tram stop of the same name within 250 m (outside Wien too), or a U-Bahn or
+    railway station whose departures (Wien's live board) list its buses anyway."""
+    nn, gx, gy = norm(b["name"]), math.floor(b["lon"] * 100), math.floor(b["lat"] * 100)
+    best, bd = None, 250
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for sn, kind, name, lon, lat, row in grid.get((gx + dx, gy + dy), []):
+                if kind != "tram" and not (row and row[7]):
+                    continue
+                d = metres(lon, lat, b["lon"], b["lat"])
+                if d < bd and same_stop(sn, nn):
+                    best, bd = (kind, lon, lat, row), d
+    return best
+
+
+def placed_buses(elements, stations):
+    """The bus stops, each with the station it is part of (b["st"]: kind, lon, lat, detail row) or None. One at a
+    station stands on the station's spot, so it is one blip while both kinds are shown; a tram stop's card lists the
+    buses too."""
+    grid, out, at = station_index(stations), [], {}
+    for b in bus_stops(elements):
+        st = b["st"] = bus_station(grid, b)
+        if st:
+            if (st[1], st[2]) in at:  # (two groups of one name at one station: one blip with all their lines)
+                prev = at[(st[1], st[2])]
+                prev["lines"] = " ".join(sorted(set(prev["lines"].split()) | set(b["lines"].split()), key=line_order))
+                continue
+            at[(st[1], st[2])] = b
+            b["lon"], b["lat"] = st[1], st[2]
+        out.append(b)
+    for b in out:
+        if b["st"] and b["st"][0] == "tram":
+            add_bus_lines(b["st"][3], b)
+    return out
+
+
+def bus_diva(name, lon, lat, stops):
+    """A Wien bus stop's DIVA number only for a stop of its own name: the nearest other stop's board would mislead."""
+    nn, best, bd = norm(name), "", 400
+    for diva, sn, x, y in stops:
+        d = metres(x, y, lon, lat)
+        if d < bd and same_stop(sn, nn):
+            best, bd = diva, d
+    return best
+
+
+def bus_row(b, diva):
+    """A bus stop's detail row: no hours or address, the lines (at index 8, so a card draws them as buses) and the stop
+    number for live departures; none at all when there is neither."""
+    return ["", "", "", "", "", "", "", diva, b["lines"]] if (diva or b["lines"]) else None
+
+
+def add_bus_lines(row, b):
+    """A tram stop the buses share lists their lines too (index 8), so its card shows both."""
+    if not b["lines"] or row is None:
+        return
+    while len(row) < 9:
+        row.append("")
+    have = set(row[8].split())
+    row[8] = " ".join(sorted(have | set(b["lines"].split()), key=line_order))
+
+
 def pois():
     elements = json.load(open(os.path.join(DATA, "pois.osm.json")))["elements"]
     extra = os.path.join(DATA, "extra.osm.json")  # kinds added later (scripts/fetch_extra.py)
     if os.path.exists(extra):
         elements += json.load(open(extra))["elements"]
+    elements += bus_elements(CITY["slug"])
     lines = ubahn_lines()
     stops = wl_stops()
-    pts, seen, det, det_idx = [], set(), [], {}
+    pts, seen, det, det_idx, stations = [], set(), [], {}, []
     for e in elements:
         t = e.get("tags", {})
         lon = e.get("lon", e.get("center", {}).get("lon"))
@@ -277,7 +441,7 @@ def pois():
         name = (t.get("name") or t.get("brand") or "").strip()
         cats = [rail_kind(category(t), name, lon, lat)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]
         for c in cats:
-            if not c:
+            if not c or c == "bus":  # (bus stops come together below)
                 continue
             if c in STATIONS:
                 if not name:
@@ -303,6 +467,16 @@ def pois():
                     det.append(info)
                 d = det_idx[oid]
             pts.append([KEYS.index(c), round(lon, 5), round(lat, 5), name, d])
+            if c in STATIONS:
+                stations.append((c, name, lon, lat, det[d]))
+    for b in placed_buses(elements, stations):
+        st = b["st"]
+        row = bus_row(b, (st[3][7] if st and st[3][7] else bus_diva(b["name"], b["lon"], b["lat"], stops)) if stops else "")
+        d = -1
+        if row:
+            d = len(det)
+            det.append(row)
+        pts.append([KEYS.index("bus"), round(b["lon"], 5), round(b["lat"], 5), b["name"], d])
     counts = {k: 0 for k in KEYS}
     for p in pts:
         counts[KEYS[p[0]]] += 1
@@ -589,7 +763,13 @@ def austria():
     cells, top, seen = {}, {"p": [], "d": []}, set()
     refs = {}  # cell key (or "top") -> one OSM element per point, in the order of its "p"
     counts = {k: 0 for k in KEYS}
+    stations, buses = [], []
+    files.append(os.path.join(BUS, "at.osm.json"))
+    if not os.path.exists(files[-1]):
+        print("WARNING bus: no data/bus/at.osm.json, this build has no bus stops in Austria (scripts/fetch_bus.py)", file=sys.stderr)
     for fname in files:
+        if not os.path.exists(fname):
+            continue
         for e in json.load(open(fname))["elements"]:
             t = e.get("tags", {})
             lon = e.get("lon", e.get("center", {}).get("lon"))
@@ -599,6 +779,9 @@ def austria():
             name = (t.get("name") or t.get("brand") or "").strip()
             for c in [rail_kind(category(t), name, lon, lat)] + [DIETS[k] for k in DIETS if t.get("diet:" + k) in ("yes", "only")]:
                 if not c:
+                    continue
+                if c == "bus":  # (bus stops come together below)
+                    buses.append(e)
                     continue
                 if c in STATIONS:
                     if not name:
@@ -626,6 +809,25 @@ def austria():
                 # the OSM element behind the blip ("n123", "w123", "r123"), for "Stimmt etwas nicht?" in the card
                 refs.setdefault(ck, []).append(e["type"][0] + str(e["id"]))
                 counts[c] += 1
+                if c in STATIONS:
+                    stations.append((c, name, lon, lat, info))
+    # bus stops: one blip per stop and place, at a station of its name on the station's spot (see placed_buses)
+    wien_bus, wien_diva = 0, 0
+    for b in placed_buses(buses, stations):
+        st, lon, lat = b["st"], b["lon"], b["lat"]
+        inw =wien_box[0] < lon < wien_box[2] and wien_box[1] < lat < wien_box[3]
+        diva = (st[3][7] if st and st[3][7] else bus_diva(b["name"], lon, lat, stops)) if (stops and inw) else ""
+        wien_bus, wien_diva = wien_bus + inw, wien_diva + bool(diva)
+        ck = f"{math.floor(lon / CELL)}_{math.floor(lat / CELL)}"
+        bucket = cells.setdefault(ck, {"p": [], "d": []})
+        row, d = bus_row(b, diva), -1
+        if row:
+            d = len(bucket["d"])
+            bucket["d"].append(row)
+        bucket["p"].append([KEYS.index("bus"), round(lon, 5), round(lat, 5), b["name"], d])
+        refs.setdefault(ck, []).append(b["oid"])
+        counts["bus"] += 1
+    print("bus stops", counts["bus"], "in Wien's box", wien_bus, "of them with a stop number", wien_diva)
     # the points in c/, their details (hours, address, lines, station number) apart in d/: the page loads a cell's
     # details only when a card in it opens, so the map itself gets half the data
     for k, v in cells.items():
