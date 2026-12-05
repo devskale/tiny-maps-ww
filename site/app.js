@@ -3965,7 +3965,7 @@ function fitWords(el) {
   el.style.fontSize = "";
   if (!el.clientWidth) return;
   let size = parseFloat(getComputedStyle(el).fontSize);
-  while (size > 15 && el.scrollWidth > el.clientWidth + 1) { size -= 1; el.style.fontSize = size + "px"; }
+  while (size > 15 && el.scrollWidth > el.clientWidth) { size -= 1; el.style.fontSize = size + "px"; }
 }
 addEventListener("resize", () => { if (nav.on) fitWords($("navStreet")); if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
