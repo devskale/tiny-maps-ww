@@ -286,10 +286,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // the big roads stay as soft painted lines from afar; up close the photo's own streets are the streets
     keep("strasse", "paint", "line-opacity", fade(13, 0.35, 15.5));
     keep("haupt", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
-    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 0.35]);
-    // (the U2's purple has red and blue nearly equal: at its edges, blended with the ground, it could pass for a roof
-    // key. A touch bluer it reads the same and never does)
-    keep("ubahn", "paint", "line-color", ["match", ["get", "colour"], "#A862A4", "#A15EB6", ["get", "colour"]]);
+    // the U-Bahn lines from afar only: close up the model shows the city as it is, and the trains ride on top. (A line
+    // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
+    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 13.2, 0.5, 13.6, 0]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
