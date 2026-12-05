@@ -171,6 +171,11 @@ void main() {
   float off = q.w > 0.0 ? smoothstep(0.0, 0.04, max(out2.x, out2.y)) : 1.0;
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = pick < 1.0 ? ${vec3(PAL.terra)} * 0.92 : pick < 2.0 ? ${vec3(PAL.schiefer)} : pick < 3.0 ? mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.45) : ${vec3(PAL.grau)} * 0.95;
+  // (from close above, where the camera stops over a roof, a lid of one tone read as a grey board: it gets the rows
+  // of its tiles, about 32 cm apart, in metres on the map, and a joint every 25 cm, staggered row by row)
+  vec2 mm = p / mz;
+  float row = mm.y / 0.32, jx = mm.x / 0.25 + floor(row) * 0.5;
+  own *= 1.0 - 0.12 * smoothstep(0.8, 0.97, fract(row)) - 0.06 * smoothstep(0.88, 0.98, fract(jx));
   vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
   // seen from below (the driver's view) only the lid's edge shows, never its top: the photo "straight under" an edge
   // is a sliver of the street seen almost flat, and the tone picked by height changes with the light on that face
