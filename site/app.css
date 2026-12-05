@@ -817,6 +817,8 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-ego { flex: none; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: var(--fg, #fff); font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
 .card-ego[hidden] { display: none; }
 .card-ride-row { margin-top: 12px; }
+/* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */
+.card-ride-row { position: sticky; bottom: -14px; z-index: 1; padding-bottom: 14px; background: var(--hud-solid); box-shadow: 0 -10px 0 var(--hud-solid); }
 .card-ride-row .card-ride { margin-top: 0; }
 .card-ride-row:has(> .card-ride[hidden]) { display: none; }
 @media (max-width: 640px) {
