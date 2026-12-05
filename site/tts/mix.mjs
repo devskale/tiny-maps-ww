@@ -22,8 +22,11 @@ const memory = new Map();
 export function remembered(key) { const a = memory.get(key); if (a) { memory.delete(key); memory.set(key, a); } return a; }
 export function remember(key, a) { memory.set(key, a); if (memory.size > 60) memory.delete(memory.keys().next().value); }
 
-// silence at both ends cut to 30 ms, so the pieces of one sentence follow each other closely
+// silence at both ends cut to 30 ms, so the pieces of one sentence follow each other closely. "Silence" is below
+// 0.012, or below 2 % of the piece's peak for a quiet voice (the Croatian one peaks near 0.3): a soft first "s" stays
 export function trim(a, rate = 24000, floor = 0.012) {
+  let peak = 0; for (const x of a) peak = Math.max(peak, Math.abs(x));
+  floor = Math.min(floor, peak * 0.02);
   let i = 0, j = a.length - 1;
   while (i < j && Math.abs(a[i]) < floor) i++;
   while (j > i && Math.abs(a[j]) < floor) j--;
