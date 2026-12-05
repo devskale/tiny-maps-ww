@@ -68,7 +68,7 @@ Vienna Airport has no open API; data.gv.at has no flight data from it; its websi
 (copyright). So the board is worked out from the ADS-B positions, in the relay (a page that just opened has no
 history):
 
-- **landing** ("im Anflug", "in 4 min"): within 30 km, on the line of one of the runways (track within 15 degrees of
+- **landing** ("in 4 min"): within 20 km, on the line of one of the runways (track within 15 degrees of
   a runway direction and of the bearing to the airport), below a 3 degree glide path plus 300 m, coming down; or
   its checked route ends there and it is below 3,500 m and sinking within 50 km. The time is distance over speed.
 - **landed**: it was landing (or in the air close by) and is now on the ground there; or it vanished below 150 m

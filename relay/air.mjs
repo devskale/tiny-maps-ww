@@ -109,7 +109,8 @@ export function stateAt(a, ap, route = null) {
   if (a.trk == null || a.gs == null || a.gs < 50) return null;
   const to = bearing(a.lat, a.lon, ap.lat, ap.lon), vr = a.vr ?? 0;
   const runway = ap.rw.some((n) => angle(a.trk, n * 10 + 3) < 15 || angle(a.trk, n * 10 + 183) < 15);
-  if (d < 30 && runway && angle(a.trk, to) < 15 && h < 300 + 60 * d && (vr < -150 || h < 400)) return "L";
+  // (within 20 km: a light aircraft further out that happens to point at a runway is not landing yet)
+  if (d < 20 && runway && angle(a.trk, to) < 15 && h < 300 + 60 * d && (vr < -150 || h < 400)) return "L";
   // (the route says it ends here and it comes down nearby: also landing, though it may still turn onto the line)
   if (route?.to?.icao === ap.icao && d < 50 && vr < -300 && h < 3500) return "L";
   if (d < 30 && angle(a.trk, (to + 180) % 360) < 40 && vr > 300 && h < 200 + 150 * d && h < 3500) return "D";
@@ -185,7 +186,7 @@ export function createRelay(opts = {}) {
     if (!replayBase) {
       const j = JSON.parse(await Deno.readTextFile(O.replay));
       replayBase = (j.aircraft || j.ac || []).map((a) => ({ ...a }));
-      replayStart = Date.now();
+      replayStart = Date.now() - (Number(opts.replayAt ?? env("AIR_REPLAY_AT", "0")) || 0) * 1000;   // (AIR_REPLAY_AT: start that many seconds in)
     }
     replayN++;
     const dt = ((Date.now() - replayStart) / 1000) % 900, now = Date.now() / 1000;
@@ -327,7 +328,9 @@ export function createRelay(opts = {}) {
     const rows = async (L, side) => Promise.all(order(L).map(async ({ x, st, time }) => {
       const a = store.get(x.hex);
       const rt = a?.cs ? await route(a) : x.cs ? routeCache.get(x.cs)?.route : null;
-      const other = side === "arr" ? (rt?.to?.icao === ap.icao ? rt.from : null) : (rt?.from?.icao === ap.icao ? rt.to : null);
+      // (once known, kept: a reading where the route does not fit for a moment does not take it off the board)
+      const other = (side === "arr" ? (rt?.to?.icao === ap.icao ? rt.from : null) : (rt?.from?.icao === ap.icao ? rt.to : null)) || x[side];
+      x[side] = other;
       return { hex: x.hex, cs: x.cs || "", t: x.t || "", st, time: Math.round(time), est: !!x.est || st === "approach", place: other ? { icao: other.icao, iata: other.iata, city: other.city } : null };
     }));
     return { apt: { icao: ap.icao, iata: ap.iata, name: ap.name, city: ap.city, tz: ap.tz }, tracked: REGIONS.some((g) => Date.now() - (readAt.get(g.id) || 0) < 120000 && dist(g.lat, g.lon, ap.lat, ap.lon) < g.nm * NM),
