@@ -37,7 +37,7 @@ const HOUSE = ["#AEBACB", "#A6B4C7", "#9FAFC4"];   // (app.js's houses, for the 
 const PAL = {
   // the game map: light streets on lavender blocks, as from above; markings white
   spiel: {
-    asphalt: { motorway: "#BDB8A6", trunk: "#C2BDA9", primary: "#C6C1AE", secondary: "#C3C6CB", tertiary: "#C6C9CE", minor: "#CBCED3", service: "#CDD0D4" },
+    asphalt: { motorway: "#B3AF9F", trunk: "#B7B3A3", primary: "#BAB6A6", secondary: "#B7BBC2", tertiary: "#BBBFC5", minor: "#C0C4CA", service: "#C3C6CC" },
     mark: "#FFFFFF", kerb: "#EEF0F2", walk: "#DCDFE4", bike: "#C99A92", gravel: "#D9CDAA", gravelDot: "#BBAE8A",
     platform: "#D3D6DB", cobble: "#BFC2C8", cobbleJoint: "#A2A7AF", cobbleHi: "#CED1D6", grass: "#8AAE94", grassDark: "#7FA48A", grassLight: "#95B79E",
     sockel: "#B3BDCC", zebra: "#FFFFFF", ballast: "#A3A19C", sleeper: "#C9C6BE", sleeperWood: "#8B7A68", rail: "#5E6570", railHead: "#C6CCD3", tramGroove: "#4C535C",
@@ -351,15 +351,41 @@ function facadeImages(look, z) {
 
 /* ---------- the ground's pictures ---------- */
 const WALK = 2.6;   // the pavement either side, metres
-// gravel (the Viennese parks' sandy paths), across a path's width, a fine but soft grain
+// a grain of its own on every pixel, as faint as k (a picture's ImageData, changed in place)
+function grain(img, rand, k) {
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const f = 1 + (rand() - 0.5) * k; d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); }
+  return img;
+}
+// gravel (the Viennese parks' sandy paths), across a path's width: sand with pebbles, a darker edge either side
 function gravel(P, seed) {
   const N = 64, c = canvas(N, N), g = c.getContext("2d"), rand = rng(seed);
   g.fillStyle = P.gravel; g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 220; k++) { g.fillStyle = rand() < 0.5 ? P.gravelDot : shade(P.gravel, 1.06); g.globalAlpha = 0.35; g.fillRect(Math.floor(rand() * N), Math.floor(rand() * N), 1.5, 1.5); }
+  for (let k = 0; k < 520; k++) { const t = rand(); g.fillStyle = t < 0.45 ? P.gravelDot : t < 0.8 ? shade(P.gravel, 1.07) : shade(P.gravelDot, 0.85); g.globalAlpha = 0.45; g.fillRect(Math.floor(rand() * N), Math.floor(rand() * N), 1, 1); }
   g.globalAlpha = 1;
-  // a darker edge either side
-  g.fillStyle = "rgba(0,0,0,0.06)"; g.fillRect(0, 0, N, 3); g.fillRect(0, N - 3, N, 3);
-  return { data: g.getImageData(0, 0, N, N), pixelRatio: 1 };
+  g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, N, 3); g.fillRect(0, N - 3, N, 3);
+  return { data: grain(g.getImageData(0, 0, N, N), rand, 0.06), pixelRatio: 1 };
+}
+// asphalt, across the carriageway (64 pixels) and three widths along: a fine grain, the darker tracks the wheels
+// leave in each half, sealed cracks and a patch or two of newer asphalt, all faint (nothing that crawls seen flat)
+function asphalt(P, base, seed) {
+  const H = 64, W = 192, c = canvas(W, H), g = c.getContext("2d"), rand = rng(seed);
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(0,0,0,0.05)";
+  for (const y of [0.27, 0.73]) g.fillRect(0, (y - 0.07) * H, W, 0.14 * H);
+  for (let k = 0; k < 2; k++) {
+    const x = rand() * W, w = (0.6 + rand()) * H, y = rand() < 0.5 ? 0 : H / 2, light = rand() < 0.5;
+    g.fillStyle = light ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+    for (const dx of [-W, 0, W]) g.fillRect(x + dx, y + 2, w, H / 2 - 4);
+  }
+  g.strokeStyle = "rgba(0,0,0,0.16)"; g.lineWidth = 0.8;
+  for (let k = 0; k < 3; k++) {
+    let x = rand() * W, y = rand() * H;
+    g.beginPath(); g.moveTo(x, y);
+    for (let j = 0; j < 6; j++) { x += (rand() - 0.3) * 10; y += (rand() - 0.5) * 8; g.lineTo(x, y); }
+    g.stroke();
+  }
+  return { data: grain(g.getImageData(0, 0, W, H), rand, 0.07), pixelRatio: 1 };
 }
 // a pedestrian street across its 9 m: granite slabs (as on the Graben and the Kärntner Straße) in staggered rows,
 // large enough to stay calm seen flat; 256 pixels across, 9 m along
@@ -374,26 +400,39 @@ function slabs(P) {
   }
   return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
 }
-// granite setts (Granitwürfel), the master: 3.18 m square at 256 pixels, stones of about 18 cm in rows
+// granite setts (Granitwürfel) laid in segmental arcs (Bogenpflaster), as on Vienna's old squares and streets: the
+// master is 3.18 m square at 256 pixels, two arcs of 1.59 m across, four rows down, stones of about 9 cm with sand
+// in the joints; each row of arcs over the one above, so the scales overlap as laid
 function setts(P) {
-  const S = 256, c = canvas(S, S), g = c.getContext("2d"), rand = rng(11), st = S / 3.18 * 0.18;
+  const S = 256, c = canvas(S, S), g = c.getContext("2d"), rand = rng(11), m = S / 3.18, A = 1.59, Hr = A / 2, st = 0.09;
   g.fillStyle = P.cobbleJoint; g.fillRect(0, 0, S, S);
-  const rows = Math.round(S / st), cols = rows, h = S / rows, w = S / cols;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols + 1; i++) {
-    const off = (j % 2) * w * 0.5, x = i * w - off, k = rand();
-    g.fillStyle = k < 0.33 ? P.cobble : k < 0.66 ? shade(P.cobble, 0.95) : P.cobbleHi;
-    g.fillRect(x + 1, j * h + 1, w - 2, h - 2);
+  const tones = [P.cobble, shade(P.cobble, 0.93), P.cobbleHi, shade(P.cobble, 1.06), shade(P.cobbleHi, 0.95)];
+  for (let j = -1; j <= 5; j++) for (let i = -1; i <= 2; i++) {
+    const cx = (i * A + (j & 1 ? A / 2 : 0)) * m, cy = (j * Hr + Hr) * m;
+    for (let r = A / 2; r > st; r -= st * 1.12) {
+      const n = Math.max(3, Math.round((Math.PI * r) / (st * 1.1)));
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI + (Math.PI * (k + 0.5)) / n;
+        g.save(); g.translate(cx + Math.cos(a) * r * m, cy + Math.sin(a) * r * m); g.rotate(a + Math.PI / 2);
+        g.fillStyle = tones[Math.floor(rand() * tones.length)];
+        g.fillRect((-st / 2) * m * 0.92, (-st / 2) * m * 0.92, st * m * 0.92, st * m * 0.92);
+        g.restore();
+      }
+    }
   }
   return c;
 }
-// grass: the park's colour with blades and patches, soft (3.18 m square at 256 pixels)
+// grass: the park's colour with fine blades in lighter and darker greens and a faint mowing pattern
+// (3.18 m square at 256 pixels)
 function grass(P) {
   const S = 256, c = canvas(S, S), g = c.getContext("2d"), rand = rng(5);
   g.fillStyle = P.grass; g.fillRect(0, 0, S, S);
-  for (let k = 0; k < 18; k++) { g.fillStyle = rand() < 0.5 ? P.grassDark : P.grassLight; g.globalAlpha = 0.25; const x = rand() * S, y = rand() * S, r = 10 + rand() * 30;
+  g.globalAlpha = 0.12;
+  for (let k = 0; k < 14; k++) { g.fillStyle = rand() < 0.5 ? P.grassDark : P.grassLight; const x = rand() * S, y = rand() * S, r = 14 + rand() * 30;
     for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.7, rand(), 0, Math.PI * 2); g.fill(); } }
-  g.globalAlpha = 0.4;
-  for (let k = 0; k < 1400; k++) { g.fillStyle = rand() < 0.5 ? P.grassDark : P.grassLight; g.fillRect(rand() * S, rand() * S, 1.5, 3); }
+  g.globalAlpha = 0.05; g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, S / 2, S);
+  g.globalAlpha = 0.5;
+  for (let k = 0; k < 3200; k++) { g.fillStyle = rand() < 0.5 ? P.grassDark : P.grassLight; g.fillRect(rand() * S, rand() * S, 1, 2 + rand() * 2); }
   g.globalAlpha = 1;
   return c;
 }
@@ -496,7 +535,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     for (const [id, filter] of [["boden-rampe", rampFilter], ["boden-strasse", roadFilter]]) {
       L.push({ id, type: "line", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM, filter,
         layout: { "line-cap": "round", "line-join": "round", "line-sort-key": sortKey },
-        paint: { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor], "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
+        paint: { "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
+          ...(eco ? { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor] }
+            : { "line-pattern": ["match", ["get", "class"], ["motorway", "trunk", "primary"], "belag-haupt", ["secondary", "tertiary"], "belag-strasse", "belag-gasse"] }),
           ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}) } });
     }
     // the markings: in town the centre line in 3 m strokes; out in the country 6 m strokes and the edge lines
@@ -523,6 +564,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   function groundImages() {
     const P = PAL[curLook];
     setImage("weg-kies", gravel(P, 3));
+    setImage("belag-haupt", asphalt(P, P.asphalt.primary, 21));
+    setImage("belag-strasse", asphalt(P, P.asphalt.secondary, 22));
+    setImage("belag-gasse", asphalt(P, P.asphalt.minor, 23));
     // the plain paths: the pavement's colour, the cycle path's red
     const plain = (col) => { const c = canvas(4, 16), g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 4, 16); g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, 4, 1); g.fillRect(0, 15, 4, 1); return { data: g.getImageData(0, 0, 4, 16), pixelRatio: 1 }; };
     setImage("weg-geh", plain(P.walk));
@@ -762,7 +806,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
 // for the Bogen page and the tests: the pictures as canvases (the street sections, the facade cells, the fills)
 export function swatches(look) {
   const P = PAL[look], out = {};
-  for (const [n, img] of [["weg-kies", gravel(P, 3)], ["str-pflaster", slabs(P)]]) { const c = canvas(img.data.width, img.data.height); c.getContext("2d").putImageData(img.data, 0, 0); out[n] = c; }
+  for (const [n, img] of [["weg-kies", gravel(P, 3)], ["str-pflaster", slabs(P)], ["belag-strasse", asphalt(P, P.asphalt.secondary, 22)]]) { const c = canvas(img.data.width, img.data.height); c.getContext("2d").putImageData(img.data, 0, 0); out[n] = c; }
   for (const [style, tones] of Object.entries(P.houses)) tones.forEach((t, i) => {
     out[`fas-${style}-${i}`] = DRAW[style](256, t);
     if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) out[`eg-${kind}`] = altbauEG(512, 256, { ...t, wall: P.sockel }, kind);
