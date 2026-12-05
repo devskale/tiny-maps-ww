@@ -1,10 +1,11 @@
 Voices for Turkish, Polish and Croatian, Bosnian and Serbian (site/tts/tr, site/tts/pl, site/tts/sh)
 
 Each is a VITS model in the Piper file format (ONNX). Here the weights are stored as 8-bit integers with one scale per
-output channel (scripts/voice_shrink.py) and the noise settings are lowered; nothing else is changed. They are run by
-site/tts/vits.mjs (MIT, part of this repository) with ONNX Runtime Web (MIT). Piper itself (MIT up to 1.2, GPL-3.0
-from piper1-gpl on) is not part of the site. The word lexicons (site/tts/*/lex.json) were written by eSpeak NG at
-build time (scripts/voice_lexicon.py); eSpeak NG is not shipped.
+output channel (scripts/voice_shrink.py); the noise settings are lowered and the Turkish voice speaks 15 % slower
+(length 1.15); nothing else is changed. They are run by site/tts/vits.mjs (MIT, part of this repository) with ONNX
+Runtime Web (MIT). Piper itself (rhasspy/piper, MIT, archived; its successor piper1-gpl, GPL-3.0) is not part of the
+site. The word lexicons (site/tts/*/lex.json) were written by eSpeak NG at build time (scripts/voice_lexicon.py);
+eSpeak NG is not shipped.
 
 Turkish: tr_TR-antalia-medium by ozgurguler
   https://huggingface.co/ozgurguler/piper-tr-antalia-medium

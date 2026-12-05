@@ -8,7 +8,10 @@
 // fetches) or the German letter rules, and are said with the nearest sounds of the voice.
 // Same shape as voca.mjs and en.mjs: load(lang), then synthesize(text) gives { audio: Float32Array, rate }.
 const BASE = new URL('./', import.meta.url).href;
-const Q = new URL(import.meta.url).search;   // this file's ?v= (content version): /tts/ files are kept a year
+// this file's address says the content version (?v=, /tts/ files are kept a year, so every file is fetched with it) and
+// the language (&lang=tr): the voice worker (tts/worker.mjs) calls load() without arguments
+const ARGS = new URL(import.meta.url).searchParams;
+const Q = '?v=' + (ARGS.get('v') || '');
 const VOICE = { tr: 'tr', pl: 'pl', hr: 'sh', bs: 'sh', sr: 'sh', 'sr-Latn': 'sh' };
 export const LANGS = Object.keys(VOICE);
 
@@ -359,7 +362,7 @@ async function phonemes(text, lang, variant, voice, lex) {
 }
 export { normalize, phonemes };
 
-export async function load(lang) {
+export async function load(lang = ARGS.get('lang')) {
   const voice = VOICE[lang];
   if (!voice) throw new Error('no voice for ' + lang);
   const variant = lang === 'sr-Latn' ? 'sr' : lang;
