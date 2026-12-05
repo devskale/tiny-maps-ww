@@ -6085,11 +6085,14 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
   const shaped = !["ar", "fa", "ur", "he", "hi", "bn", "si", "ta", "th"].includes(LANG);
   const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
   // a city that wears a tag (every capital, the big cities, Austria's Landeshauptstädte) gets no second name from the
-  // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's
-  // (a match, which the map looks up by hash, not a list it would walk for every place of every tile)
+  // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's, so: the same
+  // name within about 30 km of a tag. (London in Ontario and Birmingham in Alabama keep theirs.) The name first, a
+  // match the map looks up by hash, so only a namesake is ever tested against the squares
   const named = (key, list) => ["match", ["coalesce", ["get", key], ""], [...new Set(list.filter(Boolean))], true, false];
-  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2], named("name_en", cities.map((c) => c.en)),
-    named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])];
+  const near = ["within", { type: "MultiPolygon", coordinates: [...cities.map((c) => c.at), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.start)]
+    .map(([x, y]) => { const dy = 0.27, dx = dy / Math.max(0.2, Math.cos(y * Math.PI / 180)); return [[[x - dx, y - dy], [x + dx, y - dy], [x + dx, y + dy], [x - dx, y + dy], [x - dx, y - dy]]]; }) }];
+  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
+    ["all", ["any", named("name_en", cities.map((c) => c.en)), named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])], near]];
   const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]]];
   const is = (cls) => ["==", ["get", "class"], cls];
   // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
