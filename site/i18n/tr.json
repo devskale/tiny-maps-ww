@@ -359,12 +359,12 @@
   "Language": "Dil"
  },
  "voice": {
-  "Route started. {time} to go.": "Navigasyon başladı. Varışa {time} var.",
-  "Route started. {time} on foot to go.": "Navigasyon başladı. Yürüyerek varışa {time} var.",
-  "Route started. {time} by bike to go.": "Navigasyon başladı. Bisikletle varışa {time} var.",
+  "Route started. {time} to go.": "Navigasyon başladı. Hedefe {time} var.",
+  "Route started. {time} on foot to go.": "Navigasyon başladı. Yürüyerek hedefe {time} var.",
+  "Route started. {time} by bike to go.": "Navigasyon başladı. Bisikletle hedefe {time} var.",
   "Finding a new route.": "Yeni rota hesaplanıyor.",
   "You have arrived.": "Hedefinize ulaştınız.",
-  "Get off and push from here.": "Buradan itibaren bisikletten inin ve yürüyerek itin.",
+  "Get off and push from here.": "Buradan sonra bisikletten inip yürüyün.",
   "Your destination is in {d}.": "Hedefiniz {d} ileride.",
   "In {d}, {what}{then}.": "{d} sonra {what}{then}.",
   "Now {what}{then}.": "Şimdi {what}{then}.",
