@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261205150707";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205150707";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205150707";
-const V = "20261205150707"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261205194604";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205194604";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205194604";
+const V = "20261205194604"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "5ce5902f63b6";
+const DV = "ea3ceee1ffc1";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -484,7 +484,6 @@ function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidde
 
 /* ---------- blips ---------- */
 // when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, then legend order
-// (bus stops, thousands of them, are not in FROM: they come in with the close-up tier)
 const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, ["get", "c"]];
 let CATS = [], GROUPS = [], poiFC = null;
 const IMAGES = new Map();
@@ -495,7 +494,10 @@ const FROM = {
   koscher: 12.4, halal: 12.4, uni: 12.4, apotheke: 15, werkstatt: 15,
   kaffeehaus: 15, bar: 15, club: 15, eis: 15, trafik: 15, polizei: 15, tanke: 15, wirtshaus: 15, kebab: 15, pizza: 15,
   vegan: 15, hotel: 15, bibliothek: 15, kirche: 15, buch: 15, post: 15, restaurant: 15, tram: 15, fastfood: 15,
+  bus: 15,   // (in the tram's layer, so it wins over shops as the tram does, but only from street level: see BUS_FROM)
 };
+// thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
+const BUS_FROM = 15;
 // landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
@@ -839,7 +841,7 @@ function poiFilter(i) {
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
     return ["all", kinds, notPrivatePool, ["!", ["within", AT_AREA]]];
   }
-  if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]]];
+  if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
   // with only a few kinds chosen there is room to show them from any distance, all in the top layer
   if (shown.size <= 3) return i === 0 ? pick : NONE;

@@ -275,7 +275,11 @@ _BUS_LINES = None
 
 def bus_elements(slug):
     path = os.path.join(BUS, slug + ".osm.json")
-    return json.load(open(path))["elements"] if os.path.exists(path) else []
+    if not os.path.exists(path):
+        # (said loudly: a build without them would quietly take every bus stop off the map)
+        print(f"WARNING bus: no data/bus/{slug}.osm.json, this build has no bus stops there (scripts/fetch_bus.py)", file=sys.stderr)
+        return []
+    return json.load(open(path))["elements"]
 
 
 def bus_lines():
@@ -284,6 +288,8 @@ def bus_lines():
     if _BUS_LINES is None:
         _BUS_LINES = {}
         path = os.path.join(BUS, "routes.osm.json")
+        if not os.path.exists(path):
+            print("WARNING bus: no data/bus/routes.osm.json, bus stops without their lines (scripts/fetch_bus.py)", file=sys.stderr)
         for r in json.load(open(path))["elements"] if os.path.exists(path) else []:
             refs = [x.strip() for x in (r.get("tags", {}).get("ref") or "").split(";") if 0 < len(x.strip()) <= 8]
             for m in r.get("members", []):
@@ -759,6 +765,8 @@ def austria():
     counts = {k: 0 for k in KEYS}
     stations, buses = [], []
     files.append(os.path.join(BUS, "at.osm.json"))
+    if not os.path.exists(files[-1]):
+        print("WARNING bus: no data/bus/at.osm.json, this build has no bus stops in Austria (scripts/fetch_bus.py)", file=sys.stderr)
     for fname in files:
         if not os.path.exists(fname):
             continue
