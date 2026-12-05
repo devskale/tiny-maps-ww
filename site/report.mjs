@@ -50,23 +50,24 @@ export function setup(ctx) {
   }, true);
 }
 
-/* ---------- what this device has sent: [time, place key, note id] for the last day ---------- */
+/* ---------- what this device has sent: [time, [place keys], note id] for the last day ---------- */
 function sent() {
   let list = [];
   try { list = JSON.parse(localStorage.getItem(STORE)) || []; } catch {}
   const now = Date.now();
   return Array.isArray(list) ? list.filter((x) => Array.isArray(x) && now - x[0] < DAY) : [];
 }
-function remember(key, id) {
+function remember(keys, id) {
   const list = sent();
-  list.push([Date.now(), key, id]);
+  list.push([Date.now(), keys, id]);
   try { localStorage.setItem(STORE, JSON.stringify(list)); } catch {}
 }
-// the place as this device knows it: its OSM element, else where it is (about 10 m) with its name
-const placeKey = (p, ref) => ref || `${p.pos[0].toFixed(4)},${p.pos[1].toFixed(4)},${p.name || ""}`;
-function blocked(key) {
+// the place as this device knows it: where it is (about 10 m) with its name, and its OSM element once that is known
+// (a note sent before the element came in still counts for the place)
+const placeKeys = (p, ref) => [`${p.pos[0].toFixed(4)},${p.pos[1].toFixed(4)},${p.name || ""}`, ...(ref ? [ref] : [])];
+function blocked(keys) {
   const list = sent(), now = Date.now();
-  const same = list.find((x) => x[1] === key);
+  const same = list.find((x) => Array.isArray(x[1]) && x[1].some((k) => keys.includes(k)));
   if (same) return { kind: "place", id: same[2] };
   const hour = list.filter((x) => now - x[0] < HOUR);
   if (hour.length >= HOURLY) return { kind: "hour", n: hour.length, at: Math.min(...hour.map((x) => x[0])) + HOUR };
@@ -199,7 +200,7 @@ function render() {
   s.root.classList.toggle("is-done", !!cur.done);
   s.edit.href = editUrl(cur.place, cur.ref);
   // what keeps the button from sending, said in the message line
-  const block = cur.done ? null : blocked(placeKey(cur.place, cur.ref));
+  const block = cur.done ? null : blocked(placeKeys(cur.place, cur.ref));
   let say = null, kind = "";
   if (cur.error === "net") { say = [t("Senden hat nicht geklappt"), t("OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.")]; kind = "error"; }
   else if (cur.error === "refused") { say = [t("Senden hat nicht geklappt"), t("OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.")]; kind = "error"; }
@@ -212,7 +213,7 @@ function render() {
   if (say) {
     if (say[0]) s.msg.append(el("b", null, say[0]));
     s.msg.append(document.createTextNode(say[1]));
-    if (block?.kind === "place" && block.id) {
+    if (block?.kind === "place" && Number.isSafeInteger(block.id)) {
       const a = el("a", null, t("Notiz {n} ansehen", { n: block.id }));
       a.href = `${NOTE_WEB}/note/${block.id}`; a.target = "_blank"; a.rel = "noopener";
       s.msg.append(" ", a);
@@ -229,9 +230,10 @@ function render() {
   s.send.classList.toggle("is-off", !ready || s.send.disabled);
   s.send.textContent = t(cur.busy ? "Wird gesendet" : cur.error ? "Nochmal senden" : "Notiz senden");
   if (cur.done) {
-    s.cap.textContent = t("Notiz {n} auf openstreetmap.org", { n: cur.done.id });
+    const id = cur.done.id, at = cur.place.pos;
+    s.cap.textContent = id ? t("Notiz {n} auf openstreetmap.org", { n: id }) : "openstreetmap.org";
     s.body.textContent = cur.done.text;
-    s.view.href = `${NOTE_WEB}/note/${cur.done.id}`;
+    s.view.href = id ? `${NOTE_WEB}/note/${id}` : `${NOTE_WEB}/#map=19/${at[1].toFixed(6)}/${at[0].toFixed(6)}&layers=N`;
   }
   place();
 }
@@ -241,10 +243,12 @@ async function submit() {
   const text = clean(cur.text);
   if (!cur.reason) { sheet.btns[0].focus(); return; }
   if (cur.reason === "other" && !text) { cur.triedOther = true; render(); sheet.area.focus(); return; }
-  const key = placeKey(cur.place, cur.ref);
-  if (blocked(key)) { render(); return; }
   const me = cur;
   me.busy = true; me.error = null; render();
+  // the element's link belongs in the note: wait a moment for it when its area's file is still coming
+  if (!me.refDone) await Promise.race([me.refP, new Promise((ok) => setTimeout(ok, 2000))]);
+  const keys = placeKeys(me.place, me.ref);
+  if (blocked(keys)) { me.busy = false; if (cur === me) render(); return; }
   const note = noteText({ place: me.place, reason: me.reason, text, ref: me.ref, lang: C.lang, host: C.host });
   let res = null;
   try {
@@ -254,10 +258,11 @@ async function submit() {
   let id = null;
   if (res?.ok) { try { id = (await res.json())?.properties?.id ?? null; } catch {} }
   me.busy = false;
+  // a note OSM took counts against the limits even when the sheet was closed meanwhile (or its answer had no number)
+  if (res?.ok) remember(keys, Number.isSafeInteger(id) ? id : null);
   if (cur !== me) return;   // (closed or another place meanwhile)
-  if (!id) { me.error = res && res.status >= 400 && res.status < 500 ? "refused" : "net"; render(); return; }
-  remember(key, id);
-  me.done = { id, text: note };
+  if (!res?.ok) { me.error = res && res.status >= 400 && res.status < 500 ? "refused" : "net"; render(); return; }
+  me.done = { id: Number.isSafeInteger(id) ? id : null, text: note };
   render();
   sheet.view.focus({ preventScroll: true });
 }
@@ -266,7 +271,7 @@ async function submit() {
 // place: { pos, name, kind (category key), kindLabel (in the page's language), kindEn, ref: promise of "n123" or null }
 export async function open(place) {
   sheet ??= build();
-  const me = cur = { place, reason: null, text: "", ref: null, busy: false, done: null, error: null };
+  const me = cur = { place, reason: null, text: "", ref: null, refDone: false, busy: false, done: null, error: null };
   sheet.sub.textContent = [...new Set([place.name, place.kindLabel].filter(Boolean))].join(", ");
   sheet.area.value = "";
   sheet.root.hidden = false;
@@ -274,10 +279,12 @@ export async function open(place) {
   render();
   (sheet.btns.find((b) => b.tabIndex === 0) || sheet.btns[0]).focus({ preventScroll: true });
   // the OSM element comes in when known (a small file per area for Austria; at once for the world's tiles)
-  const ref = await Promise.resolve(place.ref).catch(() => null);
-  if (cur !== me) return;
-  me.ref = typeof ref === "string" && /^[nwr]\d+$/.test(ref) ? ref : null;
-  render();
+  me.refP = Promise.resolve(place.ref).catch(() => null).then((ref) => {
+    me.ref = typeof ref === "string" && /^[nwr]\d+$/.test(ref) ? ref : null;
+    me.refDone = true;
+  });
+  await me.refP;
+  if (cur === me) render();
 }
 export function close() {
   if (!sheet || sheet.root.hidden) return;
@@ -291,11 +298,15 @@ function place() {
   if (!sheet || sheet.root.hidden) return;
   const r = sheet.root;
   r.style.left = r.style.top = "";
+  // (with a larger text size the sheet has a CSS zoom: its size is measured on screen, its own lengths count in zoom)
+  const z = parseFloat(getComputedStyle(r).zoom) || 1;
+  r.style.maxHeight = Math.floor((innerHeight - (innerWidth <= 640 ? 60 : 24)) / z) + "px";
   if (innerWidth <= 640) return;
-  const card = C.card?.(), w = r.offsetWidth, h = r.offsetHeight, gap = 10;
+  const box = r.getBoundingClientRect();
+  const card = C.card?.(), w = box.width, h = box.height, gap = 10;
   const o = card && !card.hidden ? card.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2 - h / 2 };
   const spots = [o.right + gap, o.left - gap - w];
   const left = spots.find((x) => x >= 12 && x + w <= innerWidth - 12) ?? Math.max(12, innerWidth - 12 - w);
-  r.style.left = Math.round(left) + "px";
-  r.style.top = Math.round(Math.max(12, Math.min(innerHeight - 12 - h, o.top))) + "px";
+  r.style.left = Math.round(left / z) + "px";
+  r.style.top = Math.round(Math.max(12, Math.min(innerHeight - 12 - h, o.top)) / z) + "px";
 }

@@ -259,7 +259,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-report[hidden] { display: none; }
 .card-report:hover, .card-report[aria-expanded="true"] { color: var(--fg); }
 .card-report svg { width: 16px; height: 16px; flex: none; }
-@media (max-width: 640px) { .card-report { min-height: 44px; } }
+/* (on a phone the route button stays at the bottom while the card scrolls; under it this keeps clear of the home bar) */
+@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
 
 /* the trip to the waypoint, top centre */
 .trip { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); display: flex; flex-direction: column; width: min(480px, calc(100% - 140px)); background: var(--hud-solid); z-index: 4; }
