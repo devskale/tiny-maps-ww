@@ -310,10 +310,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     }
     kept.clear();
   };
-  // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, tracks
+  // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, the far view's thin tracks.
+  // Close up the tracks stay: the clean streets (site/boden.mjs) cover the photo's, and the rails lie on top of them
+  // in the model railway's colours (boden.mjs gives them those)
   const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste",
-    "weg", "gasse", "gleis", "gleis-schwellen", "schienen", "bim-schiene-1", "bim-schiene1", "ubahn-bett", "ubahn-schwellen",
-    "ubahn-schiene-1", "ubahn-schiene1", "bezirk-grenze"];
+    "weg", "gasse", "gleis", "bezirk-grenze"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // a toy house: plaster walls in a few tones (picked from the height: the tiles' houses carry nothing else, and
   // neighbours mostly differ in height), and a roof lid that wears the photo's roof
@@ -342,6 +343,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // the U-Bahn lines from afar only: close up the model shows the city as it is, and the trains ride on top. (A line
     // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
     keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 13.2, 0.5, 13.6, 0]);
+    // (its track only where it runs above ground: what the game map shows faintly through the ground stays under it)
+    const og = ["==", ["get", "og"], 1];
+    keep("ubahn-bett", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", og, 0.9, 0]]);
+    keep("ubahn-schwellen", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 0.9, 0]]);
+    for (const s of ["-1", "1"]) keep("ubahn-schiene" + s, "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 1, 0]]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));

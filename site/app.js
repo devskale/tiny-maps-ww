@@ -2778,7 +2778,7 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); egoSharp(!!riding?.ego); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); boden?.apply(); egoSharp(!!riding?.ego); });
   }
 }
 
@@ -6361,10 +6361,24 @@ async function applyLook() {
       onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
       outside: WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
-  const go = () => { mini.set(miniWanted()); setBuildings(); };
+  const go = () => { mini.set(miniWanted()); setBuildings(); boden?.apply(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
+/* ---------- ground and facades close up (site/boden.mjs): asphalt with its markings, pavements, zebra crossings,
+   setts and grass from zoom 16, facades on the houses from 17, in the colours of the look; loaded the first time the
+   map comes that close. "Sparsam" (or data saving) keeps the streets at their width in plain colours, no facades */
+let boden = null, bodenLoading = false;
+function maybeBoden() {
+  if (boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
+  bodenLoading = true;
+  import(`./boden.mjs?v=${V}`).then((mod) => {
+    boden = mod.startBoden(map, { look: () => (mini?.on ? "mini" : "spiel"), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30") });
+    boden.apply();
+  }).catch((err) => { console.warn(err); bodenLoading = false; });
+}
+map.on("moveend", maybeBoden);
+map.once("idle", maybeBoden);
 /* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
    small mark and the sources in a corner, shared on a phone or saved on a computer ---------- */
 let photo = null;
