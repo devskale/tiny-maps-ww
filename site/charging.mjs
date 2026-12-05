@@ -361,7 +361,14 @@ function listRow(c, i) {
 async function go(c, how) {
   closeList();
   const st = c.st, keep = how === "stop" ? (watch.after || C.goal()) : null;
-  if (!C.navOn()) { stopWatch(); C.setGoal(st.pos, title(st)); return; }
+  if (!C.navOn()) {
+    stopWatch(); C.setGoal(st.pos, title(st));
+    // (the charger and where you are in view, above the planner: a short way may otherwise lie under the sheet)
+    const here = C.here() || st.pos, phone = innerWidth <= 640;
+    C.map.fitBounds([[Math.min(here[0], st.pos[0]), Math.min(here[1], st.pos[1])], [Math.max(here[0], st.pos[0]), Math.max(here[1], st.pos[1])]],
+      { padding: phone ? { top: 90, bottom: 340, left: 40, right: 70 } : { top: 280, bottom: 80, left: 280, right: 90 }, maxZoom: 16.5, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800 });
+    return;
+  }
   const after = keep ? { pos: keep.pos.slice(), name: keep.name } : null;
   // (only once the route to it is there: else the drive goes on as before, kept stop and all)
   if (!(await C.navGoal(st.pos, title(st)))) return;
