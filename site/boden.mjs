@@ -79,32 +79,43 @@ const PAL = {
 /* ---------- where which kind of house stands. The tiles carry a house's height and nothing of its age or use, so
    the style comes from its height and where it stands: inside the Gürtel (and the Leopoldstadt and Brigittenau)
    the Altbau, the rest of Vienna a mix with the Gemeindebauten, old town centres Altbau, the country plain houses
-   and in the west (Tyrol, Vorarlberg, Salzburg's mountains) Tyrolean ones; tall ones glass ---------- */
-const GUERTEL = { type: "Polygon", coordinates: [[[16.3375, 48.1965], [16.338, 48.205], [16.3395, 48.213], [16.343, 48.2215], [16.35, 48.231], [16.357, 48.236],
+   and in the west (Tyrol, Vorarlberg, Salzburg's mountains) Tyrolean ones; tall ones glass.
+   Where: the zone of the view's middle (MapLibre's "distance" works in a layer's filter but not in a pattern's
+   expression), so the houses are laid out again only when the view moves into another zone ---------- */
+const GUERTEL = [[16.3375, 48.1965], [16.338, 48.205], [16.3395, 48.213], [16.343, 48.2215], [16.35, 48.231], [16.357, 48.236],
   [16.362, 48.2445], [16.374, 48.2475], [16.39, 48.24], [16.405, 48.228], [16.412, 48.221], [16.405, 48.205], [16.408, 48.193], [16.4, 48.188], [16.388, 48.188],
-  [16.375, 48.185], [16.357, 48.18], [16.347, 48.183], [16.338, 48.19], [16.3375, 48.1965]]] };
-const WIEN = { type: "Point", coordinates: [16.3725, 48.2085] };
-const TOWNS = { type: "MultiPoint", coordinates: [[15.4386, 47.0706], [14.2858, 48.3064], [13.045, 47.8], [11.394, 47.268], [14.308, 46.624], [13.847, 46.614], [14.027, 48.157],
+  [16.375, 48.185], [16.357, 48.18], [16.347, 48.183], [16.338, 48.19], [16.3375, 48.1965]];
+const WIEN = [16.3725, 48.2085];
+const TOWNS = [[15.4386, 47.0706], [14.2858, 48.3064], [13.045, 47.8], [11.394, 47.268], [14.308, 46.624], [13.847, 46.614], [14.027, 48.157],
   [15.625, 48.205], [14.419, 48.039], [16.244, 47.813], [15.604, 48.41], [16.233, 48.007], [9.747, 47.503], [9.6, 47.237], [9.744, 47.414], [15.092, 47.382], [16.525, 47.846],
   [11.507, 47.283], [12.17, 47.583], [15.269, 47.411], [16.287, 48.086], [13.798, 47.918], [13.62, 47.711], [13.649, 47.562], [12.796, 47.325], [12.392, 47.446], [12.769, 46.829],
   [13.495, 46.798], [14.504, 48.511], [15.333, 48.228], [16.056, 48.33], [16.333, 48.344], [14.872, 48.123], [11.709, 47.345], [14.844, 46.841], [14.66, 47.172], [13.035, 48.257],
-  [13.49, 48.21], [13.432, 48.456]] };
-const WEST = { type: "Polygon", coordinates: [[[9.4, 46.6], [13.9, 46.6], [13.9, 47.75], [9.4, 47.75], [9.4, 46.6]]] };
-// a few hundred metres around these points counts as in town (pavements, kerbs)
-const inTown = ["any", ["<", ["distance", WIEN], 12000], ["<", ["distance", TOWNS], 2500]];
+  [13.49, 48.21], [13.432, 48.456]];
+const metres = (a, b) => Math.hypot((a[0] - b[0]) * 111320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110540);
+const inRing = ([x, y], r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) o = !o; } return o; };
+// guertel, wien, stadt (an old town centre), west (the Alps from Tyrol to Salzburg's mountains), land
+function zoneAt(p) {
+  if (inRing(p, GUERTEL)) return "guertel";
+  if (metres(p, WIEN) < 9000) return "wien";
+  if (TOWNS.some((t) => metres(p, t) < 900)) return "stadt";
+  if (p[0] < 13.9 && p[1] > 46.6 && p[1] < 47.75) return "west";
+  return "land";
+}
+const townZone = (zone) => zone === "guertel" || zone === "wien" || zone === "stadt";
+// (the pavements: in a layer's filter "distance" works, so each street knows whether it is in a town)
+const inTown = ["any", ["<", ["distance", { type: "Point", coordinates: WIEN }], 12000], ["<", ["distance", { type: "MultiPoint", coordinates: TOWNS }], 2500]];
 
-// a house's style and tone (an expression over its height h and its id)
-function styleOf(h, look) {
+// a house's style and tone (an expression over its height h and its id) in a zone
+function styleOf(h, look, zone) {
   // (the tiles' ids end in a 0: the digits above it)
   const id = ["%", ["floor", ["/", ["abs", ["to-number", ["id"], 0]], 10]], 1000], d10 = ["%", id, 10];
-  const style = ["case",
-    [">=", h, 45], "glas",
-    ["==", ["distance", GUERTEL], 0], ["case", ["all", ["==", d10, 0], [">=", h, 12], ["<", h, 30]], "nach", "altbau"],
-    ["<", ["distance", WIEN], 9000], ["case", [">=", h, 35], "glas", ["<", h, 9], "land", ["<", d10, 4], "altbau", ["<", d10, 7], "gb20", "nach"],
-    ["<", ["distance", TOWNS], 800], ["case", [">=", h, 30], "glas", [">=", h, 7], "altbau", "land"],
-    [">=", h, 30], "glas",
-    [">=", h, 13], "nach",
-    ["==", ["distance", WEST], 0], "tirol", "land"];
+  const style = {
+    guertel: ["case", [">=", h, 45], "glas", ["all", ["==", d10, 0], [">=", h, 12], ["<", h, 30]], "nach", "altbau"],
+    wien: ["case", [">=", h, 35], "glas", ["<", h, 9], "land", ["<", d10, 4], "altbau", ["<", d10, 7], "gb20", "nach"],
+    stadt: ["case", [">=", h, 30], "glas", [">=", h, 7], "altbau", "land"],
+    west: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "tirol"],
+    land: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "land"],
+  }[zone];
   const tones = (s) => PAL[look].houses[s].length;
   // the tone: the id picks one of the style's (Miniatur has four for the Altbau, two for the country)
   const tone = ["match", style, "altbau", ["%", ["floor", ["/", id, 10]], tones("altbau")], "land", ["%", ["floor", ["/", id, 10]], tones("land")], 0];
@@ -450,8 +461,8 @@ const rampFilter = ["all", ["match", ["get", "class"], ROAD_CLASSES, true, false
 const walkFilter = ["all", ["match", ["get", "class"], ["trunk", "primary", "secondary", "tertiary", "minor"], true, false], notTunnel, ["!=", ["get", "brunnel"], "bridge"], inTown];
 const RANKS = ["service", "minor", "busway", "tertiary", "secondary", "primary", "trunk", "motorway"];
 const sortKey = ["match", ["get", "class"], ...RANKS.flatMap((c, i) => [c, i]), 0];
-function roadPattern() {
-  const dir = ["case", oneway, "1", "2"], town = inTown;
+function roadPattern(zone) {
+  const dir = ["case", oneway, "1", "2"], town = townZone(zone);
   return ["match", ["get", "class"],
     "motorway", ["concat", "str-motorway-", dir],
     "trunk", ["concat", "str-trunk-", dir],
@@ -464,7 +475,8 @@ function roadPattern() {
 const fade = (z) => ["interpolate", ["linear"], ["zoom"], z, 0, z + 0.6, 1];
 
 export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}) {
-  let on = false, curLook = null, curTier = null, facadesOn = false, z0 = -1;
+  let on = false, curLook = null, curTier = null, facadesOn = false, z0 = -1, zone = "land";
+  const here = () => { const c = map.getCenter(); return zoneAt([c.lng, c.lat]); };
   const added = new Set();
   const houses = [];   // { id, h, b, filterOf }
   const lowPower = () => tier() === "eco";
@@ -524,7 +536,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
         layout: { "line-cap": "round", "line-join": "round", "line-sort-key": sortKey },
         paint: { "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
           ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}),
-          ...(eco ? { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor] } : { "line-pattern": roadPattern() }) } });
+          ...(eco ? { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor] } : { "line-pattern": roadPattern(zone) }) } });
     }
     // zebra crossings (see crossings below): white bars of 50 cm with gaps of 50 cm, 4 m wide
     if (!map.getSource("boden-zebra")) map.addSource("boden-zebra", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -600,13 +612,13 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
         for (const id of [eg, lid]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
         continue;
       }
-      const { style, tone, d10 } = styleOf(x.h, curLook);
+      const { style, tone, d10 } = styleOf(x.h, curLook, zone);
       const top = lidBase(x);
       map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
       map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], top]);
       if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", top);
       // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
-      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, ["case", ["==", ["distance", GUERTEL], 0], 7, 5]], "eg-laden-", "eg-tor-"], ["to-string", tone]],
+      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden-", "eg-tor-"], ["to-string", tone]],
         ["concat", "fas-", style, "-", ["to-string", tone]]];
       const order = map.getLayersOrder();
       if (!map.getLayer(eg)) {
@@ -724,7 +736,17 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     facades(want);
   }
   const onZoom = () => { if (on) zoomImages(false); };
-  const onMoveEnd = () => { if (!on) return; updateFacades(); crossings(); };
+  const onMoveEnd = () => {
+    if (!on) return;
+    // (into another zone: the streets' markings and the houses' styles of that zone)
+    const zn = here();
+    if (zn !== zone) {
+      zone = zn;
+      if (!lowPower()) for (const id of ["boden-rampe", "boden-strasse"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-pattern", roadPattern(zone));
+      if (facadesOn) facades(true);
+    }
+    updateFacades(); crossings();
+  };
   const onStyle = () => { if (on) { houseList(); if (facadesOn && houses.some((x) => !map.getLayer(x.id + "-eg"))) facades(true); else sync(); } };
 
   return {
@@ -733,7 +755,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       const L = look(), T = tier();
       if (on && L === curLook && T === curTier) { updateFacades(); return; }
       // (the houses given back under the new look's rules: Miniatur, switched on just before, owns their height)
-      curLook = L; curTier = T; z0 = -1;
+      curLook = L; curTier = T; z0 = -1; zone = here();
       if (on) { if (facadesOn) { facades(false); facadesOn = false; } removeAll(); }
       on = true;
       groundImages();
@@ -749,6 +771,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     },
     get facades() { return facadesOn; },
     get level() { return z0; },
+    get zone() { return zone; },
   };
 }
 
