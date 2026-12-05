@@ -1,7 +1,7 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
 import * as maplibregl from "./maplibre-gl.mjs?v=20261204195311";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204195311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, placeName, translatePage } from "./i18n.js?v=20261204195311";
 import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204195311";
 const V = "20261204195311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
@@ -521,9 +521,24 @@ let META = null, nextI = 0, levelOf = () => 3;
 const DREF = new Map();    // feature index -> [cell, row in its details file]
 const CELL_DET = new Map(); // cell -> promise of its details
 const cellDetails = (cell) => CELL_DET.get(cell) || CELL_DET.set(cell, fetch(`/data/at/d/${cell}.json?v=${DV}`).then((r) => r.json()).catch(() => { CELL_DET.delete(cell); return null; })).get(cell);
+// each blip's OpenStreetMap element ("n123", "w123", "r123") lives apart again, in o/ (the same order as the cell's
+// points): fetched only for "Stimmt etwas nicht?" (site/report.mjs)
+const OREF = new Map();     // feature index -> [cell or "top", its row in the cell]
+const CELL_OSM = new Map(); // cell -> promise of its elements
+const cellOsm = (cell) => CELL_OSM.get(cell) || CELL_OSM.set(cell, fetch(`/data/at/o/${cell}.json?v=${DV}`).then((r) => r.json()).catch(() => { CELL_OSM.delete(cell); return null; })).get(cell);
+function osmRefOf(f) {
+  if (f.properties.osm) return Promise.resolve(f.properties.osm);
+  const at = OREF.get(f.properties.i);
+  return at ? cellOsm(at[0]).then((list) => list?.[at[1]] || null) : Promise.resolve(null);
+}
+// a feature of the map tiles (OpenMapTiles, built by Planetiler): its id is the OSM id times 10 plus 1 for a node,
+// 2 for a way, 3 for a relation
+const tileRef = (id) => (Number.isSafeInteger(id) && id > 10 && "nwr"[(id % 10) - 1] ? "nwr"[(id % 10) - 1] + Math.floor(id / 10) : null);
 function addPlaces(pack, cell) {
+  let row = 0;
   for (const [c, lon, lat, name, d] of pack.p) {
     const i = nextI++;
+    OREF.set(i, [cell || "top", row++]);
     if (d >= 0) { if (pack.d) DET.set(i, pack.d[d]); else DREF.set(i, [cell, d]); }
     FEATS.push({ type: "Feature", id: i, geometry: { type: "Point", coordinates: [lon, lat] }, properties: { i, c, d: d >= 0 ? i : -1, k: CATS[c].key, t: levelOf(CATS[c].key), name } });
   }
@@ -1049,7 +1064,7 @@ function blipAt(point) {
   if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
     const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
-    return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
+    return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, osm: tileRef(f.id), name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
   }
   return f || null;
 }
@@ -2013,6 +2028,7 @@ loadLineColours();
 const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
+let reportMod = null;   // site/report.mjs once "Stimmt etwas nicht?" was used
 let goSeq = 0;   // (a vehicle asked for from a station's departures is still waited for: see goToVehicle)
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
@@ -2023,6 +2039,7 @@ function plainCardHead() {
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   chargeMod?.cardOff();
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
+  $("cardReport").hidden = true; reportMod?.close();
 }
 async function openCard(f) {
   plainCardHead();
@@ -2030,7 +2047,8 @@ async function openCard(f) {
   card.dataset.kind = cat.key;
   // at a police station quick taps are for the wanted level, not for zooming in
   if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
-  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
+  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label, report: { kind: cat.key, kindLabel: cat.label, named: !!f.properties.name, ref: () => osmRefOf(f) } };
+  $("cardReport").hidden = false;
   $("cardIcon").src = svgUrl(iconSvg(cat));
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
@@ -2146,6 +2164,22 @@ addEventListener("resize", placeCard);
   });
 }
 $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(cardPlace.pos, cardPlace.name); closeCard(); });
+
+/* ---------- "Stimmt etwas nicht?": an anonymous note to OpenStreetMap about the place (site/report.mjs) ---------- */
+function report() {
+  return import(`./report.mjs?v=${V}`).then((m) => {
+    m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
+      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
+    reportMod = m;
+    return m;
+  });
+}
+$("cardReport").addEventListener("click", () => {
+  const p = cardPlace?.report;
+  if (!p) return;
+  if (reportMod?.isOpen()) { reportMod.close(); return; }
+  report().then((m) => m.open({ pos: cardPlace.pos, name: p.named ? cardPlace.name : "", kind: p.kind, kindLabel: p.kindLabel, kindEn: catEn(p.kind), ref: p.ref() })).catch(() => {});
+});
 
 /* ---------- the radar shows the blips too, as a game radar does ---------- */
 function setupRadarBlips() {

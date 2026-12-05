@@ -124,6 +124,8 @@ export function t(s, vars) {
   return fill(LANG === "de" ? s : T?.ui?.[s] ?? EN[s] ?? s, vars);
 }
 export const catLabel = (key, label) => (LANG === "de" ? label : T?.cats?.[key] ?? CATS[key] ?? label);
+// a kind's English name, for the notes sent to OpenStreetMap (site/report.mjs), whose mappers read English
+export const catEn = (key) => CATS[key] || "";
 export const placeName = (name) => (LANG === "de" ? name : T?.places?.[name] ?? PLACES[name] ?? name);
 // navigation phrases, written in English in the code ("Turn {dir}")
 export const nav = (s, vars) => fill(T?.nav?.[s] ?? s, vars);
