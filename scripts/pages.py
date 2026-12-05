@@ -126,9 +126,9 @@ for slug, c in cities.items():
 # address and description (English, as the world page), and its own preview picture (described here for those who
 # cannot see it)
 OG_ALT = {
-    "helsinki": "Helsinki from the air in 3D, its green and white trams on the streets of the centre",
-    "oslo": "Oslo from the air in 3D, its blue trams on the streets of the centre",
-    "london": "Central London from the air in 3D, its red double-decker buses on the streets",
+    "helsinki": "Helsinki from the air in 3D: a green and white tram between the buildings of the centre",
+    "oslo": "Oslo from the air in 3D: two blue trams in a street of the centre",
+    "london": "Central London from the air in 3D: red double-decker buses on a street between tall buildings",
 }
 for slug, F in feeds.items():
     if F.get("page") != "world" or not world_page:
