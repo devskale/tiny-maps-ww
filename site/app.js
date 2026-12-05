@@ -1207,6 +1207,8 @@ function linkParam(key, value) {
   writeHash(p);
 }
 function clearWaypoint() {
+  // (the goal's own marker clicked while navigating: the navigation ends with it)
+  if (nav.on) stopNav();
   waypoint = null;
   gpsWarm(false);
   linkParam("ziel"); linkParam("zn");
