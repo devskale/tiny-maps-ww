@@ -18,6 +18,8 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== TILES && k !== ORTHO) await caches.delete(k);
   await self.clients.claim();
+  // (the kept tiles and photos back under their caps: see kept, the count of new ones lives only as long as this worker)
+  for (const [name, limit] of [[TILES, MAX_TILES], [ORTHO, MAX_ORTHO]]) await trim(await caches.open(name), name, limit).catch(() => {});
 })()));
 
 // the page: asked from the server first, so a home-screen app opens on the newest version; when the server takes
@@ -49,8 +51,10 @@ async function kept(req, name, limit, e, readable = false) {
   const res = await fetch(req);
   if (readable ? res.ok && res.type !== "opaque" : res.ok || res.type === "opaque") {
     const copy = res.clone();
-    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each (counted per cache)
-    e.waitUntil(cache.put(req, copy).then(() => (limit && (puts[name] = (puts[name] || 0) + 1) % 50 === 0 ? trim(cache, name, limit) : null)).catch(() => {}));
+    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each (counted per cache),
+    // and after the first one: the browser stops an idle service worker within a minute and the count starts again
+    // with the next, so a visit of fewer than fifty new tiles at a time never reached a trim and the cache grew
+    e.waitUntil(cache.put(req, copy).then(() => { if (!limit) return null; const n = (puts[name] = (puts[name] || 0) + 1); return n === 1 || n % 50 === 0 ? trim(cache, name, limit) : null; }).catch(() => {}));
   }
   return res;
 }
