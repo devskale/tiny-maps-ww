@@ -280,6 +280,8 @@
   "Favoriten": "お気に入り",
   "Favoriten auf der Karte": "地図にお気に入りを表示",
   "Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.": "お気に入りはこの端末のこのブラウザにだけ保存されます。サーバーには何も送られません。",
+  "Straßennamen": "通りの名前",
+  "Zeigt beim Heranzoomen die Namen von Straßen, Plätzen, Parks und Gewässern.": "拡大すると、通り、広場、公園、川や湖の名前を表示します。",
   "Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.": "保存できる場所は最大 {n} 件です。先に 1 件外してください。",
   "Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.": "お気に入りはまだありません。場所のカードのハートをタップしてください。",
   "Zur Weltkarte mitnehmen": "世界地図に移す",

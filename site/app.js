@@ -901,6 +901,7 @@ map.on("load", async () => {
   map.on("move", () => { const now = performance.now(); if (now - cellT > 400) { cellT = now; loadCells(); } });
   map.addLayer({ id: "names", type: "line", source: "omt", "source-layer": "transportation_name",
     filter: ["has", "name"], paint: { "line-opacity": 0, "line-width": 14 } });
+  setupStreetNames();   // (the setting "Straßennamen", see there)
   map.addLayer({ id: "haus-3d", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 13,
     filter: ["!=", ["get", "hide_3d"], true],
     paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
@@ -4156,6 +4157,75 @@ function openFav(x) {
     localStorage.setItem("tv-favs", e.target.checked ? "on" : "off");
     favCityCounts();
     for (const m of [map, radar]) if (m?.getLayer("favs")) m.setLayoutProperty("favs", "visibility", e.target.checked ? "visible" : "none");
+  });
+}
+
+/* ---------- street names, a setting ("tv-names", off: the map stays as clean as it was). From the map tiles: the
+   streets and squares along their line (the big roads from 13.5, the rest from street level), the parks in their
+   middle, rivers, canals and the big lakes along the water. The map's own type (Noto Sans Bold, light with a dark rim, the names'
+   spacing), in upper and lower case like the place names; capitals stay the tags'. They lie under the blips, the
+   saved places and the vehicles, which win every spot: a name that does not fit is left out. Turning with the street
+   and standing up to the eye, so they still read in the driver view. Not on the radar (no glyphs there) */
+const namesOn = () => localStorage.getItem("tv-names") === "on";
+const NAME_LAYERS = ["sn-fluss", "sn-see", "sn-park", "sn-strasse"];
+function setupStreetNames() {
+  if (map.getLayer("sn-strasse")) return;
+  // the name as the place names have it: in the page's language where the tiles have it, else the local name in
+  // Latin letters (scripts MapLibre cannot join read Latin), else as it is
+  const shaped = !["ar", "fa", "ur", "he", "hi", "bn", "si", "ta", "th"].includes(LANG);
+  const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
+  const cls = ["get", "class"], major = ["motorway", "trunk", "primary", "secondary"];
+  const vis = namesOn() ? "visible" : "none";
+  const rim = (fill, halo) => ({ "text-color": fill, "text-halo-color": halo, "text-halo-width": 1.6, "text-halo-blur": 0.4 });
+  // (no padding, a bend of up to 45 degrees and an anchor every 160 px at first: among the blips of a busy centre a
+  // name needs every chance at a free stretch of street)
+  const along = { "symbol-placement": "line", "text-letter-spacing": 0.08, "text-max-angle": 45, "text-padding": 0,
+    // turning with the street but standing up to the eye: lying flat, a name smears into a grey band at the driver
+    // view's grazing angle; this way it reads like a street sign along the road
+    "text-pitch-alignment": "viewport", "text-rotation-alignment": "map" };
+  // under the hit layer for the readout, so above the route and (in Miniatur) above its painted passes, which sit
+  // right under the route; blips, saved places and vehicles come later and stay on top
+  const before = map.getLayer("names") ? "names" : undefined;
+  map.addLayer({ id: "sn-fluss", type: "symbol", source: "omt", "source-layer": "waterway", minzoom: 12,
+    filter: ["all", ["match", cls, ["river", "canal"], true, false], ["has", "name"], ["!=", ["get", "brunnel"], "tunnel"]],
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Italic"], "symbol-spacing": 300, "text-max-angle": 30,
+              "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11.5, 15, 12.5, 17, 14, 19, 15] },
+    paint: rim("#CDEFFA", "#06283A") }, before);
+  // the big lakes along their middle line (Wörthersee, Neusiedler See); the tiles' other water names are mostly
+  // fountains and the river's own banks, so those are left out
+  map.addLayer({ id: "sn-see", type: "symbol", source: "omt", "source-layer": "water_name", minzoom: 11,
+    filter: ["all", ["==", ["geometry-type"], "LineString"], ["has", "name"]],
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Italic"], "symbol-spacing": 600,
+              "text-size": ["interpolate", ["linear"], ["zoom"], 11, 12, 15, 14] },
+    paint: rim("#CDEFFA", "#06283A") }, before);
+  // (the tiles' parks are points of interest with a rank: the big, known ones first)
+  map.addLayer({ id: "sn-park", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 15,
+    filter: ["all", ["==", cls, "park"], ["has", "name"]],
+    layout: { visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"], "text-letter-spacing": 0.08, "text-max-width": 8,
+              "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 17, 12, 19, 13], "text-padding": 6,
+              // (beside a park's own blip rather than gone)
+              "text-variable-anchor": ["center", "top", "bottom"], "text-radial-offset": 1.3, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] },
+    paint: rim("#DCF2D6", "#10261A") }, before);
+  // streets, and the squares and pedestrian zones (Stephansplatz, Graben), which come as lines too; not the footways,
+  // steps and passages
+  map.addLayer({ id: "sn-strasse", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13.5,
+    filter: ["all", ["has", "name"], ["any",
+      ["match", cls, major, true, false],
+      ["all", [">=", ["zoom"], 15], ["any", ["match", cls, ["tertiary", "minor"], true, false],
+        ["all", ["==", cls, "path"], ["==", ["get", "subclass"], "pedestrian"]]]]]],
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"],
+              // (past 17 a street is long enough that one name per 400 px will do: steeply tilted it repeats less)
+              "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 17, 160, 18.5, 400],
+              "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 10.5, 15, ["match", cls, major, 12, 11], 17, ["match", cls, major, 14, 13], 19, ["match", cls, major, 16, 15]],
+              "symbol-sort-key": ["match", cls, ["motorway", "trunk"], 0, "primary", 1, "secondary", 2, "tertiary", 3, 4] },
+    paint: rim("#F5F8FC", C.ink) }, before);
+}
+{
+  const set = $("setNames");
+  set.checked = namesOn();
+  set.addEventListener("change", (e) => {
+    localStorage.setItem("tv-names", e.target.checked ? "on" : "off");
+    for (const id of NAME_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
   });
 }
 
