@@ -5684,10 +5684,12 @@ if (WORLD) map.once("load", () => {
 // the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)
 const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","id","it","ja","ko","nl","pl","pt","pt-BR","ru","sv","tr","uk","ur","vi","zh-CN","zh-TW"].includes(LANG)
   ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
-const fetchWorld = (file, kind) => Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+// (each file asked for once, however many parts of the page want it)
+const WORLD_FILES = new Map();
+const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
-});
+})).get(file);
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
    A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
