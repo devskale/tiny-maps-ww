@@ -140,6 +140,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .city-link.is-live .dot::before { width: 10px; height: 10px; background: var(--op, var(--route)); }
 .city-link[data-here="1"] { background: rgb(255 255 255 / .08); }
 .group.is-live { color: var(--fg); }
+.city-link.is-live .n { text-transform: none; }
 
 /* camera, top right */
 .controls { position: absolute; right: var(--edge-r); top: var(--top); display: flex; flex-direction: column; gap: 4px; }
