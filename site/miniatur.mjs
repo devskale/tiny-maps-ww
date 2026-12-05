@@ -61,7 +61,7 @@ void main() {
   vec3 tGreen = mix(${vec3(PAL.tanne)}, ${vec3(PAL.rasen)}, smoothstep(0.22, 0.55, vv)) * (0.8 + 0.4 * smoothstep(0.5, 0.8, vv));
   vec3 tRoof = mix(${vec3(PAL.alt)}, ${vec3(PAL.terra)}, smoothstep(0.30, 0.62, vv));
   vec3 mid = mix(${vec3(PAL.schiefer)}, ${vec3(PAL.grau)}, smoothstep(-0.02, 0.04, avg.r - avg.b));
-  vec3 tNeu = vv < 0.45 ? mix(${vec3(PAL.schatten)} * 1.3, mid, smoothstep(0.1, 0.42, vv))
+  vec3 tNeu = vv < 0.45 ? mix(${vec3(PAL.schatten)} * 1.45, mid, smoothstep(0.1, 0.42, vv))
                         : mix(mid, mix(${vec3(PAL.sand)}, ${vec3(PAL.licht)}, smoothstep(0.8, 0.95, vv)), smoothstep(0.45, 0.78, vv));
   vec3 target = (green * tGreen + roof * tRoof + patina * ${vec3(PAL.patina)} + neutral * tNeu) / (green + roof + patina + neutral + 1e-5);
   vec3 col = target * pow(detail, 0.9);
