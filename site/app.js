@@ -4747,11 +4747,30 @@ const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStor
 function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
-  voice.loading = import(LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/voca.mjs?v=${DV}`).then((m) => m.load()).then((e) => {
+  voice.loading = voiceEngine(new URL(LANG === "en" ? `/tts/en.mjs?v=${DV}` : `/tts/voca.mjs?v=${DV}`, location.href).href).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
     playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
   return voice.loading;
+}
+// the voice runs in a worker (tts/worker.mjs), so making a sentence never holds up the map; where a worker cannot
+// load it (an old browser), on the page as before
+function voiceEngine(url) {
+  const here = () => import(url).then((m) => m.load());
+  let w;
+  try { w = new Worker(`/tts/worker.mjs?v=${DV}`, { type: "module" }); } catch { return here(); }
+  const waiting = new Map();
+  let n = 0;
+  return new Promise((ok, fail) => {
+    w.onmessage = ({ data }) => {
+      // (a sentence that never comes back, the worker gone, is given up after 20 s, so the queue goes on)
+      if (data.type === "ready") ok({ synthesize: (text, speaker = 0) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
+      else if (data.type === "error") { w.terminate(); here().then(ok, fail); }
+      else if (data.type === "audio") { const [res, rej] = waiting.get(data.id) || []; waiting.delete(data.id); data.error ? rej?.(new Error(data.error)) : res?.({ audio: data.audio, rate: data.rate }); }
+    };
+    w.onerror = () => { w.terminate(); here().then(ok, fail); };
+    w.postMessage({ type: "load", url });
+  });
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
