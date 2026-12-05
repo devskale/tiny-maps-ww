@@ -105,3 +105,7 @@ for nid, s in signals.items():
 out = os.path.join(ROOT, "site", "data", "at", "signals.json")
 json.dump([list(p) for p in sorted(pts)], open(out, "w"), separators=(",", ":"))
 print(out, len(pts), "lights", moved, os.path.getsize(out) // 1024, "KB")
+
+# then off the tram tracks (see there)
+import subprocess
+subprocess.run([sys.executable, "-I", os.path.join(ROOT, "scripts", "signals_off_tracks.py")], check=True)
