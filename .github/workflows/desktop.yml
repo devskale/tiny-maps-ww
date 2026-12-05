@@ -11,9 +11,10 @@ name: desktop app
 # (release.yml calls this for every push to main that changes the maps; a release published by hand starts it here);
 # a run started by hand keeps them as workflow artifacts.
 #
-# Updates: the launcher updates itself (desktop/src-tauri/src/updates.rs) from latest.json of the newest release. The
-# build signs each installer that can update an installed app (NSIS setup, the macOS .app as .app.tar.gz, AppImage,
-# .deb) with TAURI_SIGNING_PRIVATE_KEY (a repository secret; release.yml passes it on with secrets: inherit); the job
+# Updates: the launcher updates itself (desktop/src-tauri/src/updates.rs) from latest.json of the newest release. A
+# step after the build signs each installer that can update an installed app (NSIS setup, the macOS .app as
+# .app.tar.gz, AppImage, .deb) with TAURI_SIGNING_PRIVATE_KEY (a repository secret; release.yml passes it on with
+# secrets: inherit; the build itself never sees it); the job
 # updates writes latest.json from the signatures of the installers that passed their test, so a system whose build
 # failed is left out of it and keeps its version, the others update. Without the secret the installers are built as
 # before, without update files.
@@ -43,8 +44,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Fonts for every script, WebKit
@@ -55,7 +56,7 @@ jobs:
           npx playwright-core install --with-deps webkit
       - name: Every language, running, starting and the error
         run: node desktop/check-ui.mjs --engine webkit --out window
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: window-all-languages
@@ -69,8 +70,8 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2 (v2.0.5)
         with:
           deno-version: 2.9.8
       - name: Version
@@ -97,7 +98,7 @@ jobs:
             deno compile -A --no-check --no-config --target "$t" --include site --output "servers/tiny-maps-server-$t$exe" local/serve.mjs
           done
           ls -la servers
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: servers
           path: servers/
@@ -121,8 +122,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: servers
           path: servers
@@ -137,14 +138,18 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file xvfb \
             libfuse2 imagemagick fonts-noto-core
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2 (v2.9.3)
         with:
           workspaces: desktop/src-tauri -> target
           key: ${{ matrix.target }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
+      # The build never sees the updater's key: it runs the build scripts and the code of every dependency. With update
+      # files on, `tauri build` wants a key to sign them (and only then makes the macOS .app.tar.gz), so it gets one
+      # of its own, made here and thrown away after; its signatures are deleted, and the next step signs the same
+      # files with the real key
       - name: Build
         working-directory: desktop/src-tauri
         env:
@@ -152,16 +157,17 @@ jobs:
           NO_STRIP: "true"
           # (the AppImage tool itself, not the app: it runs without mounting)
           APPIMAGE_EXTRACT_AND_RUN: "1"
-          # the updater's signatures (and the key's password); only this step sees them
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # (only whether the key is there, never the key)
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           VERSION: ${{ needs.server.outputs.version }}
         run: |
           config="{\"version\":\"$VERSION\"}"
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+          if [ "$HAS_KEY" != true ]; then
             echo "::warning::no TAURI_SIGNING_PRIVATE_KEY: ${{ matrix.name }} is built without update files, its launchers do not update to $VERSION"
-            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
             config="{\"version\":\"$VERSION\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
+          else
+            npx --yes @tauri-apps/cli@2.13.0 signer generate --ci --force --write-keys "$RUNNER_TEMP/build-only.key" > /dev/null
+            export TAURI_SIGNING_PRIVATE_KEY="$RUNNER_TEMP/build-only.key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
           fi
           # (macOS: hdiutil on GitHub's runners now and then finds its own scratch disk image still attached and the dmg
           # step fails, "Searching for mounted interstitial disk image"; the build is fine. Up to two more tries, after
@@ -175,6 +181,28 @@ jobs:
               | sort -u | while read -r d; do hdiutil detach -force "$d" || true; done
             rm -f target/release/bundle/dmg/rw.*.dmg
             sleep 20
+          done
+          # (the throwaway key's signatures must never reach a release: an updater would reject them)
+          rm -f "$RUNNER_TEMP/build-only.key" "$RUNNER_TEMP/build-only.key.pub"
+          find target/release/bundle -name '*.sig' -print -delete
+      # the update files signed with the real key (a repository secret), and its password: only this step sees them,
+      # and it runs nothing but the signer. The same signature `tauri build` writes (tauri signer sign, the same code),
+      # bound to the version as the build binds it (the updater has requireSignedVersion), next to each file as .sig
+      - name: Sign the update files
+        working-directory: desktop/src-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.server.outputs.version }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "no key: no update files to sign"; exit 0; fi
+          shopt -s nullglob
+          b=target/release/bundle
+          # (what tauri build signs: the NSIS setup, the macOS .app.tar.gz, the .deb and the AppImage)
+          for f in "$b"/nsis/*-setup.exe "$b"/macos/*.app.tar.gz "$b"/deb/*.deb "$b"/appimage/*.AppImage; do
+            npx --yes @tauri-apps/cli@2.13.0 signer sign --app-version "$VERSION" "$f" > /dev/null
+            test -s "$f.sig"
+            echo "signed $f"
           done
       # the installers, and what updates an installed app with its signature: the setup .exe, the AppImage and the .deb
       # update themselves, macOS gets its .app as .app.tar.gz (out/ goes into the release, upd/ only into latest.json)
@@ -348,21 +376,21 @@ jobs:
           fi
           APPIMAGE_EXTRACT_AND_RUN=1 TINY_MAPS_SMOKE=1 xvfb-run -a out/tiny-maps-${{ matrix.name }}.AppImage
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'Linux'
         with:
           name: screens-${{ matrix.name }}
           path: screens/
           retention-days: 14
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-${{ matrix.name }}
           path: out/*
           compression-level: 0
 
       # (after the installer: a signature here means its installer passed the test and goes into the release)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: update-${{ matrix.name }}
           path: upd/*
@@ -378,8 +406,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
           pattern: update-*
@@ -392,7 +420,7 @@ jobs:
           mkdir -p upd
           python3 -I scripts/latest_json.py upd "$VERSION" "$GITHUB_REPOSITORY"
           if [ -f upd/latest.json ]; then cat upd/latest.json; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-latest
           path: upd/latest.json
@@ -405,10 +433,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: installer-*
           merge-multiple: true
-      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-* $(ls latest.json 2>/dev/null) --clobber -R "${{ github.repository }}"
+      # (the tag from the environment, never written into the script itself)
+      - run: gh release upload "$TAG" tiny-maps-* $(ls latest.json 2>/dev/null) --clobber -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
