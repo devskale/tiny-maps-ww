@@ -12,7 +12,6 @@
 .report-form[hidden], .report-done[hidden] { display: none; }
 .report-reasons { display: flex; flex-direction: column; gap: 4px; }
 .report-reason { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); font: 600 16px/1.2 var(--font-ui); letter-spacing: .02em; text-align: start; cursor: pointer; }
-.report-reason:hover { background: rgb(255 255 255 / .12); }
 .report-reason[aria-checked="true"] { background: rgb(255 63 155 / .16); box-shadow: inset 0 0 0 2px var(--hot); }
 .report-dot { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--dim); }
 .report-reason[aria-checked="true"] .report-dot { box-shadow: inset 0 0 0 5px var(--hot); }
@@ -28,20 +27,24 @@
 .report-msg.is-error { background: rgb(255 138 138 / .12); }
 .report-msg.is-hint { padding: 0; background: none; font-size: 15px; color: #FFA23D; }
 .report-msg a, .report-edit { color: #9FD4FF; text-decoration: none; }
-.report-msg a:hover, .report-edit:hover { text-decoration: underline; }
 .report-send { padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.report-send:hover { background: #B566F5; }
 .report-send.is-off { background: rgb(255 255 255 / .08); color: var(--dim); cursor: default; }
 .report-done-text { margin: 0; font: 500 16px/1.35 var(--font-ui); }
 .report-note { margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgb(255 255 255 / .08); }
 .report-note figcaption { font: 600 14px/1.2 var(--font-ui); color: var(--dim); }
 .report-note-text { margin: 0; font: 500 14px/1.4 var(--font-ui); white-space: pre-line; overflow-wrap: anywhere; }
 .report-view { display: flex; align-items: center; justify-content: center; padding: 14px 12px; border: 1px solid rgb(255 255 255 / .25); color: var(--fg); font: 600 15px/1.1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: center; text-decoration: none; }
-.report-view:hover { background: rgb(255 255 255 / .08); }
 .report-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
 .report-edit, .report-cancel { display: inline-flex; align-items: center; min-height: 32px; font: 600 15px/1.1 var(--font-ui); letter-spacing: .02em; }
 .report-cancel { padding: 0 4px; border: 0; background: none; color: var(--dim); cursor: pointer; }
 .report-cancel[hidden] { display: none; }
+/* (hover only where there is a pointer that hovers: a tap on a phone leaves no purple button behind) */
+@media (hover: hover) {
+  .report-reason:hover { background: rgb(255 255 255 / .12); }
+  .report-msg a:hover, .report-edit:hover { text-decoration: underline; }
+  .report-send:not(.is-off):hover { background: #B566F5; }
+  .report-view:hover { background: rgb(255 255 255 / .08); }
+}
 @media (max-width: 640px) {
   .report { left: 0; right: 0; bottom: 0; width: auto; max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)); padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 0 0 100vmax rgb(10 18 30 / .35); }
   .report::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
