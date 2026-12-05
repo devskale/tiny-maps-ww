@@ -2627,6 +2627,8 @@ function showAircraft(hex) {
       const j = await airJson(`/flight?hex=${hex}`);
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
       info = j; chips = "";
+      // (the relay still looking its route or airline up: asked again in five seconds)
+      if (j.cs && !j.airline && !j.route) infoAt = Date.now() - 25000;
       if (j.airline?.name) $("cardName").textContent = j.airline.name;
       const kind = [j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t, j.r].filter(Boolean);
       if (kind.length) { $("cardKind").hidden = false; $("cardKind").textContent = kind.join(" · "); }

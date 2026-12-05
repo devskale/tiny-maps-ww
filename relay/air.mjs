@@ -493,7 +493,9 @@ export function createRelay(opts = {}) {
     if (path === "/flight") {
       const a = store.get((url.searchParams.get("hex") || "").toLowerCase());
       if (!a) return reply(req, { hex: null }, 5);
-      const [rt, al] = await Promise.all([a.cs ? route(a) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3)) : null]);
+      // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
+      const both = Promise.all([a.cs ? route(a) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3)) : null]);
+      const [rt, al] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null]), 2500))]);
       const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city };
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src }, 10);
