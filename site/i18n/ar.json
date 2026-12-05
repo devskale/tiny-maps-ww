@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "لا يمكن الوصول إلى OpenStreetMap الآن. يبقى نصك هنا: حاول مرة أخرى بعد قليل، أو أبلغ عن المشكلة مباشرة على openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "لم يقبل OpenStreetMap الملاحظة الآن. حاول مرة أخرى لاحقًا، أو أبلغ عن المشكلة مباشرة على openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "عند اختيار «شيء آخر»، اكتب من فضلك باختصار ما الخطأ.",
-  "Auf openstreetmap.org melden": "الإبلاغ على openstreetmap.org"
+  "Auf openstreetmap.org melden": "الإبلاغ على openstreetmap.org",
+  "Kartenstil": "نمط الخريطة",
+  "Spiel": "لعبة",
+  "Miniatur": "مجسّم",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "الصورة الجوية من basemap.at، مرسومة كمجسّم. تحمّل بيانات أكثر.",
+  "Orthofoto": "صورة جوية",
+  "in Wien": "في فيينا",
+  "Foto machen": "التقط صورة",
+  "Fotomodus": "وضع التصوير",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "اسحب الشريط إلى حيث تريد الوضوح",
+  "Scharfer Streifen": "الشريط الواضح",
+  "Unschärfe": "التمويه",
+  "Foto wird gerechnet": "جارٍ إعداد الصورة",
+  "Speichern": "حفظ",
+  "Das Foto ging nicht. Versuch es noch einmal.": "لم تنجح الصورة. حاول مرة أخرى."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

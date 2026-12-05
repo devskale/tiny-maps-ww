@@ -100,7 +100,7 @@ export function openPhoto({ map, makeLens, miniLens, tr, credits, onClose }) {
   async function take() {
     const pr0 = map.getPixelRatio(), cv = map.getCanvas();
     const gl = cv.getContext("webgl2"), max = Math.min(gl?.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096, 8192);
-    const k = Math.max(1, Math.min(3, Math.max(2, devicePixelRatio || 1), max / cv.clientWidth, max / cv.clientHeight));
+    const k = Math.max(1, Math.min(3, Math.max(2, (devicePixelRatio || 1) * 1.5), max / cv.clientWidth, max / cv.clientHeight));
     map.setPixelRatio(k);
     try {
       await new Promise((res) => { const t = setTimeout(res, 8000); map.once("idle", () => { clearTimeout(t); res(); }); map.triggerRepaint(); });

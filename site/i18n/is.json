@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Ekki næst í OpenStreetMap núna. Textinn þinn verður hér áfram: reyndu aftur eftir smástund eða tilkynntu þetta beint á openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap tók ekki við athugasemdinni núna. Reyndu aftur síðar eða tilkynntu þetta beint á openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Ef þú velur „Eitthvað annað“ skaltu skrifa stuttlega hvað er rangt.",
-  "Auf openstreetmap.org melden": "Tilkynna á openstreetmap.org"
+  "Auf openstreetmap.org melden": "Tilkynna á openstreetmap.org",
+  "Kartenstil": "Kortastíll",
+  "Spiel": "Leikur",
+  "Miniatur": "Smækkuð mynd",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Loftmyndin frá basemap.at, máluð eins og líkan. Sækir meiri gögn.",
+  "Orthofoto": "Réttmynd",
+  "in Wien": "í Vín",
+  "Foto machen": "Taka mynd",
+  "Fotomodus": "Myndastilling",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Dragðu ræmuna þangað sem á að vera skarpt",
+  "Scharfer Streifen": "Skörp ræma",
+  "Unschärfe": "Móða",
+  "Foto wird gerechnet": "Verið að búa til myndina",
+  "Speichern": "Vista",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Myndin tókst ekki. Reyndu aftur."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

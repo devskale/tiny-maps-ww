@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Az OpenStreetMap most nem érhető el. A szövege itt marad: próbálja újra mindjárt, vagy jelentse közvetlenül az openstreetmap.org oldalon.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "Az OpenStreetMap most nem fogadta el a jegyzetet. Próbálja újra később, vagy jelentse közvetlenül az openstreetmap.org oldalon.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "„Valami más” esetén írja le röviden, mi nem stimmel.",
-  "Auf openstreetmap.org melden": "Jelentés az openstreetmap.org oldalon"
+  "Auf openstreetmap.org melden": "Jelentés az openstreetmap.org oldalon",
+  "Kartenstil": "Térképstílus",
+  "Spiel": "Játék",
+  "Miniatur": "Makett",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "A basemap.at légifotója makettként festve. Több adatot tölt le.",
+  "Orthofoto": "Ortofotó",
+  "in Wien": "Bécsben",
+  "Foto machen": "Fotó készítése",
+  "Fotomodus": "Fotó mód",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Húzd a sávot oda, ahol élesnek kell lennie",
+  "Scharfer Streifen": "Éles sáv",
+  "Unschärfe": "Elmosás",
+  "Foto wird gerechnet": "A fotó készül",
+  "Speichern": "Mentés",
+  "Das Foto ging nicht. Versuch es noch einmal.": "A fotó nem sikerült. Próbáld újra."
  },
  "cats": {
   "sehenswert": "Látnivalók",

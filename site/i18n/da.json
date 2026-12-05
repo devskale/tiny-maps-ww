@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap kan ikke nås lige nu. Din tekst bliver her: prøv igen om lidt, eller meld det direkte på openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap tog ikke imod noten lige nu. Prøv igen senere, eller meld det direkte på openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Ved »Noget andet« må du gerne skrive kort, hvad der er forkert.",
-  "Auf openstreetmap.org melden": "Meld det på openstreetmap.org"
+  "Auf openstreetmap.org melden": "Meld det på openstreetmap.org",
+  "Kartenstil": "Kortstil",
+  "Spiel": "Spil",
+  "Miniatur": "Miniature",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Luftfotoet fra basemap.at, malet som en model. Henter flere data.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "i Wien",
+  "Foto machen": "Tag et foto",
+  "Fotomodus": "Fototilstand",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Træk striben derhen, hvor det skal være skarpt",
+  "Scharfer Streifen": "Skarp stribe",
+  "Unschärfe": "Sløring",
+  "Foto wird gerechnet": "Fotoet laves",
+  "Speichern": "Gem",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoet lykkedes ikke. Prøv igen."
  },
  "cats": {
   "sehenswert": "Seværdigheder",

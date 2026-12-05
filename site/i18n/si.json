@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap දැනට ළඟා විය නොහැක. ඔබේ පෙළ මෙහිම රැඳේ: මඳ වේලාවකින් නැවත උත්සාහ කරන්න, නැතහොත් openstreetmap.org හි සෘජුවම වාර්තා කරන්න.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap මේ මොහොතේ සටහන භාර ගත්තේ නැත. පසුව නැවත උත්සාහ කරන්න, නැතහොත් openstreetmap.org හි සෘජුවම වාර්තා කරන්න.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“වෙනත් දෙයක්” තේරුවොත්, වැරදි දේ කෙටියෙන් ලියන්න.",
-  "Auf openstreetmap.org melden": "openstreetmap.org හි වාර්තා කරන්න"
+  "Auf openstreetmap.org melden": "openstreetmap.org හි වාර්තා කරන්න",
+  "Kartenstil": "සිතියම් විලාසය",
+  "Spiel": "ක්‍රීඩාව",
+  "Miniatur": "කුඩා ආකෘතිය",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at හි ගුවන් ඡායාරූපය, ආකෘතියක් ලෙස තීන්ත ගා ඇත. වැඩි දත්ත පූරණය කරයි.",
+  "Orthofoto": "ඕතෝ ඡායාරූපය",
+  "in Wien": "වියානාහි",
+  "Foto machen": "ඡායාරූපයක් ගන්න",
+  "Fotomodus": "ඡායාරූප ප්‍රකාරය",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "පැහැදිලි විය යුතු තැනට තීරුව අදින්න",
+  "Scharfer Streifen": "පැහැදිලි තීරුව",
+  "Unschärfe": "බොඳ කිරීම",
+  "Foto wird gerechnet": "ඡායාරූපය සාදමින්",
+  "Speichern": "සුරකින්න",
+  "Das Foto ging nicht. Versuch es noch einmal.": "ඡායාරූපය සෑදුණේ නැත. නැවත උත්සාහ කරන්න."
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

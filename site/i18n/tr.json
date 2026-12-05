@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap'e şu an ulaşılamıyor. Metnin burada kalıyor: birazdan tekrar dene ya da doğrudan openstreetmap.org'da bildir.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap notu şu an kabul etmedi. Daha sonra tekrar dene ya da doğrudan openstreetmap.org'da bildir.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“Başka bir şey” seçtiysen, neyin yanlış olduğunu kısaca yaz.",
-  "Auf openstreetmap.org melden": "openstreetmap.org'da bildir"
+  "Auf openstreetmap.org melden": "openstreetmap.org'da bildir",
+  "Kartenstil": "Harita stili",
+  "Spiel": "Oyun",
+  "Miniatur": "Minyatür",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at'in hava fotoğrafı, maket gibi boyanmış. Daha fazla veri yükler.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "Viyana'da",
+  "Foto machen": "Fotoğraf çek",
+  "Fotomodus": "Fotoğraf modu",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Şeridi net olması gereken yere sürükle",
+  "Scharfer Streifen": "Net şerit",
+  "Unschärfe": "Bulanıklık",
+  "Foto wird gerechnet": "Fotoğraf hazırlanıyor",
+  "Speichern": "Kaydet",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoğraf olmadı. Tekrar dene."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

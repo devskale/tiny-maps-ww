@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "現在 OpenStreetMap に接続できません。入力した文章はここに残ります。少し待ってからもう一度試すか、openstreetmap.org で直接報告してください。",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap がメモを受け付けませんでした。しばらくしてからもう一度試すか、openstreetmap.org で直接報告してください。",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "「その他」を選んだ場合は、何が違うのか簡単に書いてください。",
-  "Auf openstreetmap.org melden": "openstreetmap.org で報告"
+  "Auf openstreetmap.org melden": "openstreetmap.org で報告",
+  "Kartenstil": "地図のスタイル",
+  "Spiel": "ゲーム",
+  "Miniatur": "ミニチュア",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at の航空写真を模型のように塗った表示です。データを多く読み込みます。",
+  "Orthofoto": "オルソ写真",
+  "in Wien": "ウィーン",
+  "Foto machen": "写真を撮る",
+  "Fotomodus": "写真モード",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "くっきりさせたい場所に帯をドラッグ",
+  "Scharfer Streifen": "くっきりした帯",
+  "Unschärfe": "ぼかし",
+  "Foto wird gerechnet": "写真を作成中",
+  "Speichern": "保存",
+  "Das Foto ging nicht. Versuch es noch einmal.": "写真を作れませんでした。もう一度お試しください。"
  },
  "cats": {
   "sehenswert": "観光スポット",

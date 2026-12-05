@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap trenutno nije dostupan. Tvoj tekst ostaje ovdje: pokušaj ponovo za koji trenutak ili to prijavi direktno na openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap trenutno nije prihvatio bilješku. Pokušaj ponovo kasnije ili to prijavi direktno na openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Kod „Nešto drugo” molim te ukratko napiši šta nije u redu.",
-  "Auf openstreetmap.org melden": "Prijavi na openstreetmap.org"
+  "Auf openstreetmap.org melden": "Prijavi na openstreetmap.org",
+  "Kartenstil": "Stil karte",
+  "Spiel": "Igra",
+  "Miniatur": "Minijatura",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Snimak iz zraka sa basemap.at, obojen kao maketa. Učitava više podataka.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "u Beču",
+  "Foto machen": "Napravi fotografiju",
+  "Fotomodus": "Foto način",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Povuci traku tamo gdje treba biti oštro",
+  "Scharfer Streifen": "Oštra traka",
+  "Unschärfe": "Zamućenje",
+  "Foto wird gerechnet": "Fotografija se pravi",
+  "Speichern": "Sačuvaj",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotografija nije uspjela. Pokušaj ponovo."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

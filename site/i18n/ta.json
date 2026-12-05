@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "இப்போது OpenStreetMap-ஐ அணுக முடியவில்லை. உங்கள் உரை இங்கேயே இருக்கும்: சிறிது நேரத்தில் மீண்டும் முயலவும் அல்லது நேரடியாக openstreetmap.org இல் தெரிவிக்கவும்.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap இப்போது குறிப்பை ஏற்கவில்லை. பின்னர் மீண்டும் முயலவும் அல்லது நேரடியாக openstreetmap.org இல் தெரிவிக்கவும்.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“வேறு ஏதாவது” என்பதைத் தேர்ந்தெடுத்தால், என்ன தவறு என்று சுருக்கமாக எழுதவும்.",
-  "Auf openstreetmap.org melden": "openstreetmap.org இல் தெரிவி"
+  "Auf openstreetmap.org melden": "openstreetmap.org இல் தெரிவி",
+  "Kartenstil": "வரைபட பாணி",
+  "Spiel": "விளையாட்டு",
+  "Miniatur": "சிறு மாதிரி",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at இன் வான்வழிப் படம், மாதிரி போல வண்ணம் தீட்டப்பட்டது. கூடுதல் தரவை ஏற்றும்.",
+  "Orthofoto": "ஆர்த்தோ படம்",
+  "in Wien": "வியன்னாவில்",
+  "Foto machen": "படம் எடு",
+  "Fotomodus": "படப் பயன்முறை",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "தெளிவாக இருக்க வேண்டிய இடத்திற்குப் பட்டையை இழுக்கவும்",
+  "Scharfer Streifen": "தெளிவான பட்டை",
+  "Unschärfe": "மங்கல்",
+  "Foto wird gerechnet": "படம் உருவாகிறது",
+  "Speichern": "சேமி",
+  "Das Foto ging nicht. Versuch es noch einmal.": "படம் உருவாகவில்லை. மீண்டும் முயலவும்."
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

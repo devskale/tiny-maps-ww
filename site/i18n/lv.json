@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap pašlaik nav sasniedzams. Jūsu teksts paliek šeit: mēģiniet vēlreiz pēc brīža vai ziņojiet tieši vietnē openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap pašlaik nepieņēma piezīmi. Mēģiniet vēlreiz vēlāk vai ziņojiet tieši vietnē openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Ja izvēlaties „Kas cits”, lūdzu, īsi uzrakstiet, kas nav pareizi.",
-  "Auf openstreetmap.org melden": "Ziņot vietnē openstreetmap.org"
+  "Auf openstreetmap.org melden": "Ziņot vietnē openstreetmap.org",
+  "Kartenstil": "Kartes stils",
+  "Spiel": "Spēle",
+  "Miniatur": "Miniatūra",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at aerofoto, nokrāsots kā makets. Ielādē vairāk datu.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "Vīnē",
+  "Foto machen": "Uzņemt foto",
+  "Fotomodus": "Foto režīms",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Velc joslu tur, kur jābūt asam",
+  "Scharfer Streifen": "Asā josla",
+  "Unschärfe": "Izplūdums",
+  "Foto wird gerechnet": "Foto tiek veidots",
+  "Speichern": "Saglabāt",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Foto neizdevās. Mēģini vēlreiz."
  },
  "cats": {
   "sehenswert": "Apskates objekti",

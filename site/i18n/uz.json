@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap bilan hozir bogʻlanib boʻlmayapti. Matningiz shu yerda qoladi: birozdan keyin qayta urinib koʻring yoki toʻgʻridan-toʻgʻri openstreetmap.org saytida xabar bering.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap hozir qaydni qabul qilmadi. Keyinroq qayta urinib koʻring yoki toʻgʻridan-toʻgʻri openstreetmap.org saytida xabar bering.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“Boshqa narsa” tanlansa, nima notoʻgʻriligini qisqacha yozing.",
-  "Auf openstreetmap.org melden": "openstreetmap.org saytida xabar berish"
+  "Auf openstreetmap.org melden": "openstreetmap.org saytida xabar berish",
+  "Kartenstil": "Xarita uslubi",
+  "Spiel": "Oʻyin",
+  "Miniatur": "Miniatyura",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at aerofotosi, maket kabi boʻyalgan. Koʻproq maʼlumot yuklaydi.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "Venada",
+  "Foto machen": "Suratga olish",
+  "Fotomodus": "Surat rejimi",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Tasmani aniq boʻlishi kerak boʻlgan joyga torting",
+  "Scharfer Streifen": "Aniq tasma",
+  "Unschärfe": "Xiralik",
+  "Foto wird gerechnet": "Surat tayyorlanmoqda",
+  "Speichern": "Saqlash",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Surat chiqmadi. Qayta urinib koʻring."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

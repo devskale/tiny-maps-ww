@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap šiuo metu nepasiekiama. Jūsų tekstas lieka čia: netrukus bandykite dar kartą arba praneškite tiesiai svetainėje openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap šiuo metu nepriėmė pastabos. Bandykite vėliau arba praneškite tiesiai svetainėje openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Pasirinkę „Kita“, trumpai parašykite, kas negerai.",
-  "Auf openstreetmap.org melden": "Pranešti svetainėje openstreetmap.org"
+  "Auf openstreetmap.org melden": "Pranešti svetainėje openstreetmap.org",
+  "Kartenstil": "Žemėlapio stilius",
+  "Spiel": "Žaidimas",
+  "Miniatur": "Miniatiūra",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at aerofotonuotrauka, nuspalvinta kaip maketas. Įkelia daugiau duomenų.",
+  "Orthofoto": "Ortofotonuotrauka",
+  "in Wien": "Vienoje",
+  "Foto machen": "Fotografuoti",
+  "Fotomodus": "Nuotraukos režimas",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Nutempk juostą ten, kur turi būti ryšku",
+  "Scharfer Streifen": "Ryški juosta",
+  "Unschärfe": "Suliejimas",
+  "Foto wird gerechnet": "Nuotrauka kuriama",
+  "Speichern": "Išsaugoti",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Nuotrauka nepavyko. Bandyk dar kartą."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

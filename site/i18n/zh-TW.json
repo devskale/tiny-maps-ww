@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "目前無法連線到 OpenStreetMap。你的文字會留在這裡：請稍後再試，或直接到 openstreetmap.org 回報。",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap 目前沒有接受這則註記。請稍後再試，或直接到 openstreetmap.org 回報。",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "選擇「其他問題」時，請簡單寫下哪裡不對。",
-  "Auf openstreetmap.org melden": "到 openstreetmap.org 回報"
+  "Auf openstreetmap.org melden": "到 openstreetmap.org 回報",
+  "Kartenstil": "地圖樣式",
+  "Spiel": "遊戲",
+  "Miniatur": "微縮",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "來自 basemap.at 的空拍照片，畫成模型的樣子。會載入更多資料。",
+  "Orthofoto": "正射影像",
+  "in Wien": "維也納",
+  "Foto machen": "拍照",
+  "Fotomodus": "拍照模式",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "把清晰帶拖到想要清晰的位置",
+  "Scharfer Streifen": "清晰帶",
+  "Unschärfe": "模糊",
+  "Foto wird gerechnet": "正在產生照片",
+  "Speichern": "儲存",
+  "Das Foto ging nicht. Versuch es noch einmal.": "照片沒有產生。請再試一次。"
  },
  "cats": {
   "sehenswert": "景點",

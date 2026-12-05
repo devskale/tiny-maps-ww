@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap sedang tidak dapat dijangkau. Teks Anda tetap di sini, coba lagi sebentar lagi atau laporkan langsung di openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap tidak menerima catatan ini saat ini. Coba lagi nanti atau laporkan langsung di openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Untuk “Lainnya”, tulis singkat apa yang salah.",
-  "Auf openstreetmap.org melden": "Laporkan di openstreetmap.org"
+  "Auf openstreetmap.org melden": "Laporkan di openstreetmap.org",
+  "Kartenstil": "Gaya peta",
+  "Spiel": "Game",
+  "Miniatur": "Miniatur",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Foto udara dari basemap.at, dilukis seperti maket. Memuat lebih banyak data.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "di Wina",
+  "Foto machen": "Ambil foto",
+  "Fotomodus": "Mode foto",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Seret pita ke bagian yang harus tajam",
+  "Scharfer Streifen": "Pita tajam",
+  "Unschärfe": "Buram",
+  "Foto wird gerechnet": "Foto sedang dibuat",
+  "Speichern": "Simpan",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Foto gagal dibuat. Coba lagi."
  },
  "cats": {
   "sehenswert": "Tempat wisata",

@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap pole praegu kättesaadav. Sinu tekst jääb siia: proovi kohe uuesti või teata otse saidil openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap ei võtnud märkust praegu vastu. Proovi hiljem uuesti või teata otse saidil openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Valiku „Midagi muud“ puhul kirjuta palun lühidalt, mis on valesti.",
-  "Auf openstreetmap.org melden": "Teata saidil openstreetmap.org"
+  "Auf openstreetmap.org melden": "Teata saidil openstreetmap.org",
+  "Kartenstil": "Kaardi stiil",
+  "Spiel": "Mäng",
+  "Miniatur": "Miniatuur",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Aerofoto basemap.at-ist, maalitud nagu makett. Laadib rohkem andmeid.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "Viinis",
+  "Foto machen": "Tee foto",
+  "Fotomodus": "Fotorežiim",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Lohista riba sinna, kus peab olema terav",
+  "Scharfer Streifen": "Terav riba",
+  "Unschärfe": "Hägusus",
+  "Foto wird gerechnet": "Fotot tehakse",
+  "Speichern": "Salvesta",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Foto ei õnnestunud. Proovi uuesti."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

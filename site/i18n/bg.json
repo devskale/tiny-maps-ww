@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap в момента не е достъпен. Текстът ти остава тук: опитай отново след малко или съобщи директно в openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap не прие бележката в момента. Опитай отново по-късно или съобщи директно в openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "При „Нещо друго“ моля, напиши накратко какво не е наред.",
-  "Auf openstreetmap.org melden": "Съобщи в openstreetmap.org"
+  "Auf openstreetmap.org melden": "Съобщи в openstreetmap.org",
+  "Kartenstil": "Стил на картата",
+  "Spiel": "Игра",
+  "Miniatur": "Миниатюра",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Въздушната снимка от basemap.at, оцветена като макет. Зарежда повече данни.",
+  "Orthofoto": "Ортофото",
+  "in Wien": "във Виена",
+  "Foto machen": "Направи снимка",
+  "Fotomodus": "Режим снимка",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Плъзни лентата там, където трябва да е рязко",
+  "Scharfer Streifen": "Рязка лента",
+  "Unschärfe": "Размазване",
+  "Foto wird gerechnet": "Снимката се изчислява",
+  "Speichern": "Запази",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Снимката не се получи. Опитай отново."
  },
  "cats": {
   "sehenswert": "Забележителности",

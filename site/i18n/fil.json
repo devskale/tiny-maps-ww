@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Hindi maabot ang OpenStreetMap ngayon. Mananatili rito ang text mo: subukan ulit maya-maya, o i-report ito nang direkta sa openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "Hindi tinanggap ng OpenStreetMap ang note ngayon. Subukan ulit mamaya, o i-report ito nang direkta sa openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Kapag “Iba pa”, pakisulat nang maikli kung ano ang mali.",
-  "Auf openstreetmap.org melden": "I-report sa openstreetmap.org"
+  "Auf openstreetmap.org melden": "I-report sa openstreetmap.org",
+  "Kartenstil": "Istilo ng mapa",
+  "Spiel": "Laro",
+  "Miniatur": "Miniature",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Ang aerial photo mula sa basemap.at, pininturahan na parang modelo. Mas maraming data ang naglo-load.",
+  "Orthofoto": "Orthophoto",
+  "in Wien": "sa Vienna",
+  "Foto machen": "Kumuha ng litrato",
+  "Fotomodus": "Photo mode",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "I-drag ang guhit kung saan dapat malinaw",
+  "Scharfer Streifen": "Malinaw na guhit",
+  "Unschärfe": "Labo",
+  "Foto wird gerechnet": "Ginagawa ang litrato",
+  "Speichern": "I-save",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Hindi nagawa ang litrato. Subukan ulit."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

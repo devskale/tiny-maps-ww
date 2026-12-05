@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap در حال حاضر در دسترس نیست. متن شما همین‌جا می‌ماند؛ کمی بعد دوباره امتحان کنید یا مستقیماً در openstreetmap.org گزارش دهید.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap فعلاً یادداشت را نپذیرفت. بعداً دوباره امتحان کنید یا مستقیماً در openstreetmap.org گزارش دهید.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "برای «مورد دیگر» لطفاً کوتاه بنویسید چه چیزی نادرست است.",
-  "Auf openstreetmap.org melden": "گزارش در openstreetmap.org"
+  "Auf openstreetmap.org melden": "گزارش در openstreetmap.org",
+  "Kartenstil": "سبک نقشه",
+  "Spiel": "بازی",
+  "Miniatur": "مینیاتور",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "عکس هوایی basemap.at، رنگ‌شده مثل ماکت. داده بیشتری بارگیری می‌کند.",
+  "Orthofoto": "ارتوفتو",
+  "in Wien": "در وین",
+  "Foto machen": "عکس بگیر",
+  "Fotomodus": "حالت عکس",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "نوار را به جایی بکش که باید واضح باشد",
+  "Scharfer Streifen": "نوار واضح",
+  "Unschärfe": "محوی",
+  "Foto wird gerechnet": "عکس در حال ساخت است",
+  "Speichern": "ذخیره",
+  "Das Foto ging nicht. Versuch es noch einmal.": "عکس ساخته نشد. دوباره امتحان کن."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

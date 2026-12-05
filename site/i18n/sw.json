@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap haipatikani kwa sasa. Maandishi yako yanabaki hapa: jaribu tena baada ya muda mfupi au ripoti moja kwa moja kwenye openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap haikukubali dokezo kwa sasa. Jaribu tena baadaye au ripoti moja kwa moja kwenye openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Ukichagua “Kingine”, tafadhali andika kwa ufupi tatizo ni nini.",
-  "Auf openstreetmap.org melden": "Ripoti kwenye openstreetmap.org"
+  "Auf openstreetmap.org melden": "Ripoti kwenye openstreetmap.org",
+  "Kartenstil": "Mtindo wa ramani",
+  "Spiel": "Mchezo",
+  "Miniatur": "Kielelezo kidogo",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Picha ya angani kutoka basemap.at, iliyopakwa rangi kama kielelezo. Hupakia data zaidi.",
+  "Orthofoto": "Picha ya orthofoto",
+  "in Wien": "Vienna",
+  "Foto machen": "Piga picha",
+  "Fotomodus": "Hali ya picha",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Buruta ukanda hadi mahali panapopaswa kuwa wazi",
+  "Scharfer Streifen": "Ukanda wazi",
+  "Unschärfe": "Ukungu",
+  "Foto wird gerechnet": "Picha inatengenezwa",
+  "Speichern": "Hifadhi",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Picha haikufaulu. Jaribu tena."
  },
  "cats": {
   "sehenswert": "Vivutio",

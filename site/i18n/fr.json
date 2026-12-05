@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap est injoignable pour le moment. Ton texte reste ici : réessaie dans un instant ou signale-le directement sur openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap n'a pas accepté la note pour le moment. Réessaie plus tard ou signale-le directement sur openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Pour « Autre chose », précise en quelques mots ce qui ne va pas.",
-  "Auf openstreetmap.org melden": "Signaler sur openstreetmap.org"
+  "Auf openstreetmap.org melden": "Signaler sur openstreetmap.org",
+  "Kartenstil": "Style de carte",
+  "Spiel": "Jeu",
+  "Miniatur": "Miniature",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "La photo aérienne de basemap.at, peinte comme une maquette. Charge plus de données.",
+  "Orthofoto": "Orthophoto",
+  "in Wien": "à Vienne",
+  "Foto machen": "Prendre une photo",
+  "Fotomodus": "Mode photo",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Fais glisser la bande là où l'image doit être nette",
+  "Scharfer Streifen": "Bande nette",
+  "Unschärfe": "Flou",
+  "Foto wird gerechnet": "Photo en cours",
+  "Speichern": "Enregistrer",
+  "Das Foto ging nicht. Versuch es noch einmal.": "La photo n'a pas marché. Réessaie."
  },
  "cats": {
   "sehenswert": "À voir",

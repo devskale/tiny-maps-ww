@@ -49,6 +49,8 @@ const EN = {
   "Start: Ort, Adresse oder Mein Standort": "Start: place, address or my location", "Suche": "Search", "Verkehrsmittel": "Mode",
   "Weiter weg": "Farther", "Woher?": "From where?", "Zeit": "Time", "Ziel": "Destination", "Ziel hier": "Destination here",
   "Ziel: Ort oder Adresse": "Destination: place or address", "Zu Fuß": "Walk", "Zu mir": "To me", "Zurück zu mir": "Back to me", "Zurück zum Fahrzeug": "Back to the vehicle", "Öffis": "Transit",
+  // the map's look (Miniatur) and the photo mode
+  "Kartenstil": "Map style", "Spiel": "Game", "Miniatur": "Miniature", "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "The aerial photo from basemap.at, painted like a model. Loads more data.", "Orthofoto": "Orthophoto", "in Wien": "in Vienna", "Foto machen": "Take a photo", "Fotomodus": "Photo mode", "Zieh den Streifen dorthin, wo es scharf sein soll": "Drag the strip to where it should be sharp", "Scharfer Streifen": "Sharp strip", "Unschärfe": "Blur", "Foto wird gerechnet": "Making the photo", "Speichern": "Save", "Das Foto ging nicht. Versuch es noch einmal.": "The photo did not work. Try again.",
   // charging stations (site/charging.mjs)
   "1 Ladepunkt": "1 charging point", "Als Stopp": "As a stop", "Als neues Ziel": "As new destination", "Am Ziel": "At destination",
   "Am Ziel: {goal}": "At the destination: {goal}", "Auf dem Weg": "On the way", "Auf dem Weg nach {goal}": "On the way to {goal}", "Bei mir": "Near me",

@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Hiện không kết nối được với OpenStreetMap. Nội dung của bạn vẫn còn ở đây: hãy thử lại sau giây lát hoặc báo trực tiếp trên openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap chưa nhận ghi chú lúc này. Hãy thử lại sau hoặc báo trực tiếp trên openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Nếu chọn “Vấn đề khác”, hãy viết ngắn gọn điều gì chưa đúng.",
-  "Auf openstreetmap.org melden": "Báo trên openstreetmap.org"
+  "Auf openstreetmap.org melden": "Báo trên openstreetmap.org",
+  "Kartenstil": "Kiểu bản đồ",
+  "Spiel": "Trò chơi",
+  "Miniatur": "Mô hình thu nhỏ",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Ảnh chụp từ trên không của basemap.at, tô màu như mô hình. Tải nhiều dữ liệu hơn.",
+  "Orthofoto": "Ảnh trực giao",
+  "in Wien": "ở Viên",
+  "Foto machen": "Chụp ảnh",
+  "Fotomodus": "Chế độ chụp ảnh",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Kéo dải đến chỗ cần rõ nét",
+  "Scharfer Streifen": "Dải rõ nét",
+  "Unschärfe": "Độ mờ",
+  "Foto wird gerechnet": "Đang tạo ảnh",
+  "Speichern": "Lưu",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Không tạo được ảnh. Hãy thử lại."
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

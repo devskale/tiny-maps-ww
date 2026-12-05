@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "지금은 OpenStreetMap에 연결할 수 없습니다. 작성한 내용은 그대로 남아 있으니 잠시 후 다시 시도하거나 openstreetmap.org에서 직접 신고하세요.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap이 지금 메모를 받지 않았습니다. 나중에 다시 시도하거나 openstreetmap.org에서 직접 신고하세요.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "‘기타’를 선택했다면 무엇이 잘못됐는지 간단히 적어 주세요.",
-  "Auf openstreetmap.org melden": "openstreetmap.org에서 신고하기"
+  "Auf openstreetmap.org melden": "openstreetmap.org에서 신고하기",
+  "Kartenstil": "지도 스타일",
+  "Spiel": "게임",
+  "Miniatur": "미니어처",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at의 항공 사진을 모형처럼 칠한 모습입니다. 데이터를 더 많이 불러옵니다.",
+  "Orthofoto": "정사영상",
+  "in Wien": "빈",
+  "Foto machen": "사진 찍기",
+  "Fotomodus": "사진 모드",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "선명해야 할 곳으로 띠를 끌어 놓으세요",
+  "Scharfer Streifen": "선명한 띠",
+  "Unschärfe": "흐림",
+  "Foto wird gerechnet": "사진을 만드는 중",
+  "Speichern": "저장",
+  "Das Foto ging nicht. Versuch es noch einmal.": "사진을 만들지 못했습니다. 다시 시도하세요."
  },
  "cats": {
   "sehenswert": "명소",

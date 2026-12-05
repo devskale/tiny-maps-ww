@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Το OpenStreetMap δεν είναι διαθέσιμο αυτή τη στιγμή. Το κείμενό σου μένει εδώ: δοκίμασε ξανά σε λίγο ή ανάφερέ το απευθείας στο openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "Το OpenStreetMap δεν δέχτηκε τη σημείωση αυτή τη στιγμή. Δοκίμασε ξανά αργότερα ή ανάφερέ το απευθείας στο openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Στο «Κάτι άλλο» γράψε σύντομα τι δεν είναι σωστό.",
-  "Auf openstreetmap.org melden": "Αναφορά στο openstreetmap.org"
+  "Auf openstreetmap.org melden": "Αναφορά στο openstreetmap.org",
+  "Kartenstil": "Στυλ χάρτη",
+  "Spiel": "Παιχνίδι",
+  "Miniatur": "Μινιατούρα",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Η αεροφωτογραφία του basemap.at, ζωγραφισμένη σαν μακέτα. Φορτώνει περισσότερα δεδομένα.",
+  "Orthofoto": "Ορθοφωτογραφία",
+  "in Wien": "στη Βιέννη",
+  "Foto machen": "Τράβηξε φωτογραφία",
+  "Fotomodus": "Λειτουργία φωτογραφίας",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Σύρε τη λωρίδα εκεί που θέλεις να είναι καθαρά",
+  "Scharfer Streifen": "Καθαρή λωρίδα",
+  "Unschärfe": "Θόλωμα",
+  "Foto wird gerechnet": "Η φωτογραφία ετοιμάζεται",
+  "Speichern": "Αποθήκευση",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Η φωτογραφία δεν βγήκε. Δοκίμασε ξανά."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

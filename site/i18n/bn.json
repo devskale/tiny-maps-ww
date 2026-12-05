@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap এই মুহূর্তে পাওয়া যাচ্ছে না। আপনার লেখা এখানেই থাকবে: একটু পরে আবার চেষ্টা করুন, অথবা সরাসরি openstreetmap.org-এ জানান।",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap এই মুহূর্তে নোটটি গ্রহণ করেনি। পরে আবার চেষ্টা করুন, অথবা সরাসরি openstreetmap.org-এ জানান।",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“অন্য কিছু” বেছে নিলে অনুগ্রহ করে সংক্ষেপে লিখুন কী ভুল আছে।",
-  "Auf openstreetmap.org melden": "openstreetmap.org-এ জানান"
+  "Auf openstreetmap.org melden": "openstreetmap.org-এ জানান",
+  "Kartenstil": "মানচিত্রের ধরন",
+  "Spiel": "গেম",
+  "Miniatur": "মিনিয়েচার",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at-এর আকাশ থেকে তোলা ছবি, মডেলের মতো আঁকা। বেশি ডেটা লোড হয়।",
+  "Orthofoto": "অর্থোফটো",
+  "in Wien": "ভিয়েনায়",
+  "Foto machen": "ছবি তুলুন",
+  "Fotomodus": "ছবি মোড",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "যেখানে স্পষ্ট চান সেখানে পট্টিটি টেনে আনুন",
+  "Scharfer Streifen": "স্পষ্ট পট্টি",
+  "Unschärfe": "ঝাপসা",
+  "Foto wird gerechnet": "ছবি তৈরি হচ্ছে",
+  "Speichern": "সংরক্ষণ",
+  "Das Foto ging nicht. Versuch es noch einmal.": "ছবিটি হয়নি। আবার চেষ্টা করুন।"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

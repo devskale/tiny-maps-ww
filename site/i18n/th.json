@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "ขณะนี้เชื่อมต่อ OpenStreetMap ไม่ได้ ข้อความของคุณยังอยู่ที่นี่ ลองอีกครั้งในอีกสักครู่ หรือแจ้งโดยตรงที่ openstreetmap.org",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap ไม่รับบันทึกในขณะนี้ ลองอีกครั้งภายหลัง หรือแจ้งโดยตรงที่ openstreetmap.org",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "หากเลือก “อื่นๆ” โปรดเขียนสั้นๆ ว่าอะไรไม่ถูกต้อง",
-  "Auf openstreetmap.org melden": "แจ้งที่ openstreetmap.org"
+  "Auf openstreetmap.org melden": "แจ้งที่ openstreetmap.org",
+  "Kartenstil": "รูปแบบแผนที่",
+  "Spiel": "เกม",
+  "Miniatur": "จำลองย่อส่วน",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "ภาพถ่ายทางอากาศจาก basemap.at ระบายสีให้เหมือนโมเดล ใช้ข้อมูลมากขึ้น",
+  "Orthofoto": "ภาพออร์โธ",
+  "in Wien": "ในเวียนนา",
+  "Foto machen": "ถ่ายภาพ",
+  "Fotomodus": "โหมดถ่ายภาพ",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "ลากแถบไปตรงที่ต้องการให้คมชัด",
+  "Scharfer Streifen": "แถบคมชัด",
+  "Unschärfe": "ความเบลอ",
+  "Foto wird gerechnet": "กำลังสร้างภาพ",
+  "Speichern": "บันทึก",
+  "Das Foto ging nicht. Versuch es noch einmal.": "สร้างภาพไม่สำเร็จ ลองอีกครั้ง"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

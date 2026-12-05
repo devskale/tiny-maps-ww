@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap nu poate fi accesat acum. Textul tău rămâne aici: încearcă din nou imediat sau raportează direct pe openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap nu a acceptat nota acum. Încearcă din nou mai târziu sau raportează direct pe openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "La „Altceva” scrie pe scurt ce nu este în regulă.",
-  "Auf openstreetmap.org melden": "Raportează pe openstreetmap.org"
+  "Auf openstreetmap.org melden": "Raportează pe openstreetmap.org",
+  "Kartenstil": "Stilul hărții",
+  "Spiel": "Joc",
+  "Miniatur": "Machetă",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Fotografia aeriană de la basemap.at, pictată ca o machetă. Încarcă mai multe date.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "în Viena",
+  "Foto machen": "Fă o fotografie",
+  "Fotomodus": "Mod foto",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Trage banda acolo unde trebuie să fie clar",
+  "Scharfer Streifen": "Bandă clară",
+  "Unschärfe": "Estompare",
+  "Foto wird gerechnet": "Fotografia se creează",
+  "Speichern": "Salvează",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotografia nu a reușit. Încearcă din nou."
  },
  "cats": {
   "sehenswert": "Obiective turistice",

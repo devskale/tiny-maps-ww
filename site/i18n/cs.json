@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap je teď nedostupný. Tvůj text tu zůstane: zkus to za chvíli znovu, nebo to nahlas přímo na openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap teď poznámku nepřijal. Zkus to později znovu, nebo to nahlas přímo na openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "U „Něco jiného“ prosím krátce napiš, co nesedí.",
-  "Auf openstreetmap.org melden": "Nahlásit na openstreetmap.org"
+  "Auf openstreetmap.org melden": "Nahlásit na openstreetmap.org",
+  "Kartenstil": "Styl mapy",
+  "Spiel": "Hra",
+  "Miniatur": "Miniatura",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Letecký snímek z basemap.at, namalovaný jako model. Načítá více dat.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "ve Vídni",
+  "Foto machen": "Vyfotit",
+  "Fotomodus": "Režim fotky",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Přetáhni pruh tam, kde má být ostro",
+  "Scharfer Streifen": "Ostrý pruh",
+  "Unschärfe": "Rozmazání",
+  "Foto wird gerechnet": "Fotka se vytváří",
+  "Speichern": "Uložit",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotka se nepovedla. Zkus to znovu."
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

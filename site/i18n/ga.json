@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "Níl teacht ar OpenStreetMap faoi láthair. Fanfaidh do théacs anseo: bain triail eile as i gceann nóiméid nó tuairiscigh é go díreach ar openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "Níor ghlac OpenStreetMap leis an nóta díreach anois. Bain triail eile as ar ball nó tuairiscigh é go díreach ar openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Le “Rud éigin eile”, scríobh cúpla focal faoin rud atá mícheart.",
-  "Auf openstreetmap.org melden": "Tuairiscigh ar openstreetmap.org"
+  "Auf openstreetmap.org melden": "Tuairiscigh ar openstreetmap.org",
+  "Kartenstil": "Stíl an léarscáil",
+  "Spiel": "Cluiche",
+  "Miniatur": "Mionsamhail",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "An grianghraf ón aer ó basemap.at, péinteáilte mar mhúnla. Lódálann sé níos mó sonraí.",
+  "Orthofoto": "Ortafótagraf",
+  "in Wien": "i Vín",
+  "Foto machen": "Tóg grianghraf",
+  "Fotomodus": "Mód grianghraif",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Tarraing an stiall go dtí an áit ar cheart di a bheith géar",
+  "Scharfer Streifen": "Stiall ghéar",
+  "Unschärfe": "Doiléire",
+  "Foto wird gerechnet": "Tá an grianghraf á dhéanamh",
+  "Speichern": "Sábháil",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Níor éirigh leis an ngrianghraf. Bain triail eile as."
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

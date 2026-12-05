@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap अभी उपलब्ध नहीं है। आपका टेक्स्ट यहीं रहेगा, थोड़ी देर में फिर से कोशिश करें या सीधे openstreetmap.org पर रिपोर्ट करें।",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap ने अभी नोट स्वीकार नहीं किया। बाद में फिर से कोशिश करें या सीधे openstreetmap.org पर रिपोर्ट करें।",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "“कुछ और” चुनने पर कृपया थोड़े में लिखें कि क्या गलत है।",
-  "Auf openstreetmap.org melden": "openstreetmap.org पर रिपोर्ट करें"
+  "Auf openstreetmap.org melden": "openstreetmap.org पर रिपोर्ट करें",
+  "Kartenstil": "नक्शे की शैली",
+  "Spiel": "गेम",
+  "Miniatur": "मिनिएचर",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "basemap.at की हवाई तस्वीर, मॉडल की तरह रंगी हुई। ज़्यादा डेटा लोड होता है।",
+  "Orthofoto": "ऑर्थोफ़ोटो",
+  "in Wien": "वियना में",
+  "Foto machen": "फ़ोटो लें",
+  "Fotomodus": "फ़ोटो मोड",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "पट्टी को वहाँ खींचें जहाँ साफ़ दिखना चाहिए",
+  "Scharfer Streifen": "साफ़ पट्टी",
+  "Unschärfe": "धुंधलापन",
+  "Foto wird gerechnet": "फ़ोटो बन रही है",
+  "Speichern": "सहेजें",
+  "Das Foto ging nicht. Versuch es noch einmal.": "फ़ोटो नहीं बनी। फिर से कोशिश करें।"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

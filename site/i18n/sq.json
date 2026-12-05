@@ -400,7 +400,21 @@
   "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap nuk arrihet për momentin. Teksti yt mbetet këtu: provo sërish pas pak ose raportoje direkt në openstreetmap.org.",
   "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap nuk e pranoi shënimin tani. Provo sërish më vonë ose raportoje direkt në openstreetmap.org.",
   "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "Te „Diçka tjetër“ të lutem shkruaj shkurt çfarë nuk shkon.",
-  "Auf openstreetmap.org melden": "Raportoje në openstreetmap.org"
+  "Auf openstreetmap.org melden": "Raportoje në openstreetmap.org",
+  "Kartenstil": "Stili i hartës",
+  "Spiel": "Lojë",
+  "Miniatur": "Miniaturë",
+  "Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.": "Fotografia ajrore nga basemap.at, e pikturuar si maketë. Ngarkon më shumë të dhëna.",
+  "Orthofoto": "Ortofoto",
+  "in Wien": "në Vjenë",
+  "Foto machen": "Bëj një foto",
+  "Fotomodus": "Modaliteti i fotos",
+  "Zieh den Streifen dorthin, wo es scharf sein soll": "Tërhiqe shiritin aty ku duhet të jetë i qartë",
+  "Scharfer Streifen": "Shiriti i qartë",
+  "Unschärfe": "Turbullim",
+  "Foto wird gerechnet": "Fotoja po bëhet",
+  "Speichern": "Ruaj",
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoja nuk u bë. Provo përsëri."
  },
  "cats": {
   "sehenswert": "Pamje turistike",
