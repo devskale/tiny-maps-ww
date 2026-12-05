@@ -66,7 +66,7 @@ async function view(page, cam) {
 // every model in view, its parts' points looked up
 const check = (page, name) => page.evaluate((name) => {
   const W = innerWidth, H = innerHeight, inside = (s) => s && s[0] > 2 && s[1] > 2 && s[0] < W - 2 && s[1] < H - 2;
-  const r = { name, vehicles: 0, points: 0, own: 0, other: 0, none: 0, beside: 0, besideOwn: 0, misses: [], ms: 0 };
+  const r = { name, vehicles: 0, points: 0, own: 0, front: 0, badge: 0, wrong: 0, none: 0, beside: 0, besideOwn: 0, misses: [], wrongs: [], ms: 0 };
   for (const v of window.__vehicles()) {
     const parts = window.__vehPartPx(v.key);
     if (!parts || !parts.some((p) => inside(p.c))) continue;
@@ -78,7 +78,13 @@ const check = (page, name) => page.evaluate((name) => {
       r.points++;
       if (k === v.key) r.own++;
       else if (k == null) { r.none++; if (r.misses.length < 4) r.misses.push([v.line, v.key, what, s.map(Math.round)]); }
-      else r.other++;
+      else {
+        // another: its badge (drawn on top of everything), or its box nearer along the ray than this one's
+        const w = window.__vehHitWhy({ x: s[0], y: s[1] }, v.key);
+        if (w.via === "badge") r.badge++;
+        else if (w.own == null || w.t <= w.own + 1e-9) r.front++;
+        else { r.wrong++; if (r.wrongs.length < 4) r.wrongs.push([v.line, what, w]); }
+      }
     }
     // 40 px outside its outline on screen, from its middle part across its way
     const m = parts[Math.floor(parts.length / 2)], hull = window.__hull(parts);
@@ -96,9 +102,9 @@ const check = (page, name) => page.evaluate((name) => {
   return r;
 }, name);
 const show = (r) => {
-  const bad = !r.vehicles || r.none > 0 || r.own < 0.85 * r.points || r.besideOwn > 0;
+  const bad = !r.vehicles || r.none > 0 || r.wrong > 0 || r.besideOwn > 0;
   if (bad) failed++;
-  console.log(`${bad ? "FAIL" : "ok  "} ${r.name.padEnd(22)} ${r.vehicles} models, ${r.points} points: own ${r.own}, another (in front, or its badge) ${r.other}, none ${r.none}; 40 px outside it found it ${r.besideOwn} of ${r.beside}; slowest look-up ${r.ms} ms${r.misses.length ? "  missed e.g. " + JSON.stringify(r.misses) : ""}`);
+  console.log(`${bad ? "FAIL" : "ok  "} ${r.name.padEnd(22)} ${r.vehicles} models, ${r.points} points: own ${r.own}, another in front ${r.front}, another's badge ${r.badge}, wrongly another ${r.wrong}, none ${r.none}; 40 px outside it found it ${r.besideOwn} of ${r.beside}; slowest look-up ${r.ms} ms${r.misses.length ? "  missed e.g. " + JSON.stringify(r.misses) : ""}${r.wrongs.length ? "  wrong e.g. " + JSON.stringify(r.wrongs) : ""}`);
 };
 
 // the desktop: a mouse
@@ -145,8 +151,12 @@ const show = (r) => {
       const W = innerWidth, H = innerHeight, v = window.__vehicles().find((x) => x.key === key), p = v && window.__vehPartPx(key);
       if (!p) return null;
       const a = p[0], z = p[p.length - 1], turn = Math.acos(Math.max(-1, Math.min(1, a.ux * z.ux + a.uy * z.uy)));
-      return z.c && z.c[0] > 10 && z.c[1] > 10 && z.c[0] < W - 10 && z.c[1] < H - 10 ? { key, line: v.line, at: z.c, turn: +(turn * 57.3).toFixed(0) } : null;
+      const ins = (s) => s && s[0] > 10 && s[1] > 10 && s[0] < W - 10 && s[1] < H - 10;
+      const at = [z.c, z.f, z.b].find((s) => ins(s) && window.__vehHitKey({ x: s[0], y: s[1] }) === key);
+      if (!at) return ins(z.c) ? { key, line: v.line, covered: window.__vehHitWhy({ x: z.c[0], y: z.c[1] }, key) } : null;
+      return { key, line: v.line, at, turn: +(turn * 57.3).toFixed(0) };
     }, t.key);
+    if (bend?.covered) { console.log("      (last part of tram " + bend.line + " covered: " + JSON.stringify(bend.covered) + ")"); bend = null; }
     if (bend) break;
   }
   if (!bend) console.log("skip  click in a bend: no tram in a bend in view");

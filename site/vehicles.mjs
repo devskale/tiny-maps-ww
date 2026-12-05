@@ -1593,8 +1593,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // little larger (4 px, a finger 12 px, and never under 44 px across), so a small or far one stays easy to tap.
   // By the matrix of the last frame drawn (its inverse turns the pixel into the ray), so it works the same tilted,
   // in the driver's view and on a phone's sharper canvas
-  let hitM = null, hitO = [0, 0];
-  function pick(point) {
+  // (only: that vehicle's boxes alone, no badges; pickWhy: how the last one was found, its badge or its box and
+  // how far along the ray, for the tests)
+  let hitM = null, hitO = [0, 0], pickWhy = null;
+  function pick(point, only = null) {
+    pickWhy = null;
     const z = map.getZoom();
     if (!on || z < 13 || paused?.() || !live.length) return null;
     const coarse = matchMedia("(pointer: coarse)").matches;
@@ -1612,7 +1615,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // the place; a finger 4 px around it
     let best = null, bd = Infinity;
     const scale = 0.52, grace = coarse ? 4 : 1;
-    for (const f of shown) {
+    for (const f of only == null ? shown : []) {
       if (f.a < 0.5 || !live.includes(f.q)) continue;
       const q = f.q, at = atlas.get(P[q.pi].line + "|" + P[q.pi].hex);
       const mx = (180 + q.x) / 360 - hitO[0], my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - hitO[1];
@@ -1621,7 +1624,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const dx = Math.abs(s[0] - point.x), dy = Math.abs(s[1] - 20 - point.y);
       if (dx <= (at.w * scale) / 2 + grace && dy <= (ATLAS_H * scale) / 2 + grace && dx + dy < bd) { bd = dx + dy; best = q; }
     }
-    if (best) return best;
+    if (best) { pickWhy = { via: "badge" }; return best; }
     // the ray: from the near plane to the far one, in the frame's coordinates (t from 0 to 1)
     const nx = (2 * point.x) / W - 1, ny = 1 - (2 * point.y) / H;
     const un = (nz) => {
@@ -1634,6 +1637,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const grow of [false, true]) {
       let bt = Infinity;
       for (const q of live) {
+        if (only != null && q.key !== only) continue;
         const p = P[q.pi], V = typeOf(q.pi, q.key);
         const c = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), u = c.meterInMercatorCoordinateUnits();
         const cx = c.x - hitO[0], cy = c.y - hitO[1], cz = ((q.under ? 0 : liftAt(p, q.along)) + V.h / 2) * u;
@@ -1670,7 +1674,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           if (t0 <= t1 && t0 < bt) { bt = t0; best = q; }
         }
       }
-      if (best) return best;
+      if (best) { pickWhy = { via: grow ? "grown" : "box", t: bt }; return best; }
     }
     return null;
   }
@@ -1681,6 +1685,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // (?test: the key of the vehicle a click there would open, or null)
   if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
+  // (?test: why: what a click there finds and how, and how far along the ray that vehicle's own box is (own))
+  if (TEST) window.__vehHitWhy = (pt, key) => { const k = pick(pt)?.key ?? null, why = pickWhy; pick(pt, key); return { key: k, ...why, own: pickWhy?.t ?? null }; };
   // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
   // (c), near its back and front at half height (b, f), a metre to its left at roof height (n) and the eight corners
   // of the box a tap is tested against (box); null off screen)
