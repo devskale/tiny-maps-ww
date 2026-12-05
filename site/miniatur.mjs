@@ -134,14 +134,13 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
    height) and takes the painted photo from there: the lids wear the real roofs, also when the map is tilted */
 const ROOF = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform sampler2D ground; uniform mat4 M; uniform float mz; uniform float dbg;
+uniform sampler2D src; uniform sampler2D ground; uniform mat4 M; uniform float mz;
 in vec2 uv; out vec4 o;
 void main() {
   vec3 c = texture(src, uv).rgb;
   float ratio = c.g / max(c.r, 1e-3);
   // (a grey has green as high as red: the key's green stays well under it, so no street or shadow passes for a lid)
   if (abs(c.r - c.b) > 0.002 || c.r < 0.42 || ratio < 0.33 || ratio > 0.86) discard;
-  if (dbg > 0.5) { o = vec4(1.0, 0.0, 0.0, 1.0); return; }
   // (MapLibre adds 0.03 ambient light and then scales all three channels alike: the ratio keeps the height)
   float hm = clamp((ratio * 0.93 - 0.03 - 0.3) / 0.45, 0.0, 1.0) * 300.0;
   float z = hm * mz;
@@ -152,7 +151,14 @@ void main() {
   vec2 p = vec2(ca * B.y - A.y * cb, A.x * cb - ca * B.x) / det;
   vec4 q = M * vec4(p, 0.0, 1.0);
   vec2 g = q.xy / q.w * 0.5 + 0.5;
-  vec3 col = g.x < 0.0 || g.y < 0.0 || g.x > 1.0 || g.y > 1.0 ? ${vec3("#7E8A93")} : texture(ground, g).rgb;
+  // close up and tilted, the ground under a near lid often lies below the screen's edge, where there is no photo to
+  // take: such a lid gets a painted roof of its own, slate or terracotta by its height (neighbours mostly differ),
+  // blended in over the last bit of screen so one lid never shows a seam
+  vec2 out2 = max(-g, g - 1.0);
+  float off = q.w > 0.0 ? smoothstep(-0.04, 0.0, max(out2.x, out2.y)) : 1.0;
+  float pick = mod(floor(hm * 3.7), 4.0);
+  vec3 own = pick < 1.0 ? ${vec3(PAL.terra)} * 0.92 : pick < 2.0 ? ${vec3(PAL.schiefer)} : pick < 3.0 ? mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.45) : ${vec3(PAL.grau)} * 0.95;
+  vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
   // the lid's thin edge (its walls, lit less than its top) a little darker, as an eave
   o = vec4(col * mix(0.8, 1.0, smoothstep(0.72, 0.9, c.r)), 1.0);
 }`;
@@ -163,7 +169,7 @@ function program(gl, fs) {
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "dbg"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -238,7 +244,6 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       for (let i = 0; i < 4; i++) m[12 + i] = M[i] * cx + M[4 + i] * cy + M[12 + i];
       gl.uniformMatrix4fv(roof.u.M, false, new Float32Array(m));
       gl.uniform1f(roof.u.mz, 1 / (40075016.686 * Math.cos((c.lat * Math.PI) / 180)));
-      gl.uniform1f(roof.u.dbg, globalThis.__miniKeyTest ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     },
