@@ -3244,14 +3244,19 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
   }, { passive: true });
   el.addEventListener("touchmove", (e) => {
     if (y0 === null) return;
-    const d = e.touches[0].clientY - y0;
-    // pulled up from its folded state: back to its normal height
-    if (!dragging && d < -24 && el.classList.contains("peek")) { el.classList.remove("peek"); y0 = null; return; }
-    // pulled up: the sheet grows to nearly the whole screen (once), and its content scrolls from there
-    if (!dragging && d < -24 && !el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4) {
-      el.classList.add("expanded"); y0 = null; return;
+    const d = e.touches[0].clientY - y0, sideways = Math.abs(e.touches[0].clientX - x0) > Math.abs(d);
+    // a finger going up: the sheet unfolds (from its title) or grows to nearly the whole screen (once); the gesture
+    // is the sheet's until then, so its content does not scroll away under the finger. Grown already, or nothing to
+    // grow: the content scrolls as usual
+    if (!dragging && d < 0) {
+      const grows = el.classList.contains("peek") || (!el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4);
+      if (sideways || !grows) { if (d < -8 || sideways) y0 = null; return; }
+      e.preventDefault();
+      if (d > -24) return;
+      if (el.classList.contains("peek")) el.classList.remove("peek"); else el.classList.add("expanded");
+      y0 = null; return;
     }
-    if (!dragging && (d < 8 || Math.abs(e.touches[0].clientX - x0) > d)) { if (d < -8) y0 = null; return; }
+    if (!dragging && (d < 8 || sideways)) return;
     dragging = true; dy = Math.max(0, d);
     e.preventDefault();
     el.style.transition = "none"; el.style.translate = `0 ${dy}px`;
