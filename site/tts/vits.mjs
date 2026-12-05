@@ -52,7 +52,8 @@ function cardinal(n, lang, variant, fem = false) {
     if (n < 1e6) { const k = Math.floor(n / 1000), r = n % 1000; return (k > 1 ? cardinal(k, lang) + ' ' : '') + 'bin' + (r ? ' ' + cardinal(r, lang) : ''); }
     return [...String(n)].map((d) => N.ones[+d]).join(' ');
   }
-  const ones = (d) => (fem && N.fem[d] ? (lang === 'sh' && d === 2 && variant === 'sr' ? 'dve' : N.fem[d]) : N.ones[d]);
+  // (Polish keeps "jeden" at the end of a longer number: dwadzieścia jeden minut, but jedna minuta)
+  const ones = (d) => (fem && N.fem[d] && !(lang === 'pl' && d === 1 && n !== 1) ? (lang === 'sh' && d === 2 && variant === 'sr' ? 'dve' : N.fem[d]) : N.ones[d]);
   if (n < 10) return ones(n);
   if (n < 20) return N.teens[n - 10];
   if (n < 100) return N.tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones(n % 10) : '');
@@ -98,6 +99,8 @@ function normalize(text, lang, variant) {
   const parts = text.split(/(⁨[^⁩]*⁩)/);
   return parts.map((p) => {
     if (p.startsWith('⁨')) return p;
+    // Turkish: the voice says "sağa" so short that it is heard as "sağ" or "sana"; "sağ tarafa" comes through every time
+    if (lang === 'tr') p = p.replace(/(?<!\p{L})(sağ|sol)a(?!\p{L})/gu, '$1 tarafa');
     // a line: U1, 13A, N66, S45, D (letters spelled, digits as a number)
     p = p.replace(/(?<![\p{L}\d])([A-ZÇŞÖÜ]{1,3})(\d{0,3})([A-Z]?)(?![\p{L}\d])/gu, (all, a, d, b) => {
       if (!d && a.length > 1 && !b) return all;   // a plain word in capitals stays a word
