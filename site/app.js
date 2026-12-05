@@ -68,20 +68,26 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
 // asked about as any favourites link's are.
 const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+// (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
+// site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
+  const q = location.search.slice(1).split("&").filter((x) => x && !/^von(=|$)/.test(x)), search = q.length ? "?" + q.join("&") : "";
   const parts = location.hash.slice(1).split("&");
-  if (!parts.includes("umzug")) return false;
+  if (!parts.includes("umzug")) {
+    if (search !== location.search) history.replaceState(history.state, "", location.pathname + search + location.hash);
+    return false;
+  }
   let ok = false;
   try { ok = new URL(document.referrer).origin === new URL(OLD_WORLD).origin; } catch {}
-  const set = parts.find((x) => x.startsWith("set="));
+  const set = parts.find((x) => x.startsWith("wset="));
   if (ok && set) {
     try {
-      const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(set.slice(4).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+      const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(set.slice(5).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
       for (const k of SETTING_KEYS) if (typeof o?.[k] === "string" && o[k].length <= 2000 && localStorage.getItem(k) === null) localStorage.setItem(k, o[k]);
     } catch {}
   }
-  const rest = parts.filter((x) => !x.startsWith("set=") && (ok || x !== "umzug"));
-  history.replaceState(history.state, "", location.pathname + location.search + (rest.length ? "#" + rest.join("&") : ""));
+  const rest = parts.filter((x) => !x.startsWith("wset=") && (ok || x !== "umzug"));
+  history.replaceState(history.state, "", location.pathname + search + (rest.length ? "#" + rest.join("&") : ""));
   return ok;
 })();
 // the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
@@ -3775,13 +3781,16 @@ if (WORLD) {
     for (const a of document.querySelectorAll(".city-link.is-live")) a.dataset.here = a.getAttribute("href") === pl.path ? "1" : "";
     if (location.pathname !== pl.path) history.replaceState(history.state, "", pl.path + location.search + location.hash);
   };
-  map.on("moveend", () => {
+  const follow = () => {
     const pl = worldPlace();
     if (pl.slug === worldHere) { clearTimeout(timer); pending = null; return; }
     if (pending === pl.slug) return;
     pending = pl.slug; clearTimeout(timer);
     timer = setTimeout(() => { pending = null; const now = worldPlace(); if (now.slug === pl.slug && now.slug !== worldHere) apply(now); }, 1000);
-  });
+  };
+  map.on("moveend", follow);
+  // (and once the map is up: opened as /welt#map=15/48.2/16.37 it is in Wien from the start)
+  map.once("idle", follow);
 }
 
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
@@ -4729,8 +4738,11 @@ async function giSearch() {
     if (run.stop) break;
     run.i++; run.cur = x; x.state = "busy";
     renderGoogleList();
+    // ranked near the other places of the same Google list (a list "Rom" lies in Rome), else near the view
     const b = map.getBounds(), clamp = (v, m) => Math.max(-m, Math.min(m, v));
-    const vb = [clamp(b.getWest(), 180), clamp(b.getSouth(), 85), clamp(b.getEast(), 180), clamp(b.getNorth(), 85)].map((v) => v.toFixed(1)).join(",");
+    const mates = gi.items.filter((y) => y.pos && y.list === x.list && y.state !== "found"), mid = (i) => mates.map((y) => y.pos[i]).sort((p, q) => p - q)[mates.length >> 1];
+    const box = mates.length ? [mid(0) - 0.3, mid(1) - 0.2, mid(0) + 0.3, mid(1) + 0.2] : [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    const vb = box.map((v, i) => clamp(v, i % 2 ? 85 : 180).toFixed(1)).join(",");
     let list = null;
     for (let tries = 0; tries < 4 && !run.stop && !run.skip && !list; tries++) {
       const r = await api(`/api/geocode?q=${encodeURIComponent(x.q.slice(0, 120))}&vb=${vb}&lang=${LANG === "de" ? "de" : "en"}&scope=world`, 3600000, true).catch(() => null);
@@ -4743,7 +4755,8 @@ async function giSearch() {
     }
     if (run.skip) { run.skip = false; x.state = "none"; }
     else if (list?.length) {
-      x.pos = list[0].pos; x.found = [list[0].name, list[0].sub].filter(Boolean).join(", ");
+      // (what the search found, said as found: the person sees where it is before it is saved)
+      x.pos = list[0].pos; x.found = tr("Gefunden: {n}", { n: [list[0].name, list[0].sub].filter(Boolean).join(", ") });
       const dupe = giSaved(x); x.state = dupe ? "dupe" : "found"; x.on = !dupe; run.found++;
     } else if (list) { x.state = "miss"; run.miss++; }
     else x.state = "none";
@@ -4831,7 +4844,9 @@ function favUnpack(t) {
 }
 // a link or a scanned QR code opened: #favq= (digits, from a QR code), #fav= (base64url) or #favoriten= (before)
 {
-  const h = hashParams(), key = MOVED_IN ? null : ["favq", "fav", "favoriten"].find((k) => h.has(k));
+  // (the move's own favourites, wfav, are added below without a question; only when the move did not come from the
+  // old address are they asked about as a link's are)
+  const h = hashParams(), key = ["favq", "fav", "favoriten", ...(MOVED_IN ? [] : ["wfav"])].find((k) => h.has(k));
   if (key) {
     const packed = h.get(key), idle = new Promise((done) => map.once("idle", done));
     h.delete(key); writeHash(h);
@@ -4849,8 +4864,8 @@ function favUnpack(t) {
 // so they are added without a question, as any list is added here: places already saved stay as they are, home and
 // work only where this device has none, up to SAVE_MAX
 if (MOVED_IN) {
-  const h = hashParams(), packed = h.get("fav"), idle = new Promise((done) => map.once("idle", done));
-  h.delete("umzug"); h.delete("fav"); writeHash(h);
+  const h = hashParams(), packed = h.get("wfav"), idle = new Promise((done) => map.once("idle", done));
+  h.delete("umzug"); h.delete("wfav"); writeHash(h);
   (packed ? favMods().then((m) => { ftk.mods = m; return m.unpackBytes(m.fromBase64url(packed)); }).catch(() => null) : Promise.resolve([]))
     .then((l) => idle.then(() => {
       const plan = favPlan(l || []);

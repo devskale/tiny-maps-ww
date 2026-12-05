@@ -23,10 +23,13 @@ const q = new URLSearchParams(location.search);
 const from = (q.get("von") || location.pathname).replace(/\/+$/, "").toLowerCase();
 const again = q.has("nochmal");
 const path = PATHS.includes(from) ? from : "/welt";
-// (the rest of the query as it was written: ?lang=en, ?test)
+// (the rest of the query as it was written: ?lang=en, ?test). von=world goes along every time: the Worker of before
+// answered maps.nenaj.at/welt with a lasting redirect to world.nenaj.at that browsers keep, so the plain address could
+// send a browser that had it straight back here; with von the address is another one (app.js takes it out again)
 const rest = location.search.slice(1).split("&").filter((x) => x && !/^(von|nochmal)(=|$)/.test(x));
-const search = rest.length ? "?" + rest.join("&") : "";
-const hash = location.hash.slice(1);
+const search = "?" + [...rest, "von=world"].join("&");
+// (the hand-over's own parts only from here: a link that already carries some is not passed on with them)
+const hash = location.hash.slice(1).split("&").filter((x) => x && !/^(umzug|wfav|wset)(=|$)/.test(x)).join("&");
 const target = (extra) => MAPS + path + search + ((hash || extra) ? "#" + [hash, extra].filter(Boolean).join("&") : "");
 
 const de = /^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "");
@@ -48,8 +51,8 @@ async function handOver() {
   const settings = {};
   for (const k of KEEP) { const v = read(k); if (v !== null && v.length <= 2000) settings[k] = v; }
   const parts = [];
-  if (places.length) parts.push("fav=" + toBase64url(await packBytes(places)));
-  if (Object.keys(settings).length) parts.push("set=" + toBase64url(new TextEncoder().encode(JSON.stringify(settings))));
+  if (places.length) parts.push("wfav=" + toBase64url(await packBytes(places)));
+  if (Object.keys(settings).length) parts.push("wset=" + toBase64url(new TextEncoder().encode(JSON.stringify(settings))));
   // the old address's kept copies of the map (page, code, tiles: up to about 150 MB) are no longer needed here
   await Promise.race([new Promise((r) => setTimeout(r, 1500)), (async () => {
     try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}

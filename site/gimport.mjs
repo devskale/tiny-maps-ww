@@ -88,10 +88,13 @@ export function parseCsv(text) {
 function fromCsv(text, list) {
   const rows = parseCsv(text).filter((r) => r.some((c) => c.trim()));
   if (!rows.length) return null;
-  const head = rows[0].map((h) => h.trim().toLowerCase());
+  // the header row: the first of the first five that names a title or a link (a line before it, a list's description,
+  // is skipped)
+  const at = Math.max(0, rows.slice(0, 5).findIndex((r) => r.some((h) => ["title", "titel", "url"].includes(h.trim().toLowerCase()))));
+  const head = rows[at].map((h) => h.trim().toLowerCase());
   const col = (...names) => head.findIndex((h) => names.includes(h));
   let ti = col("title", "titel", "name"), ni = col("note", "notiz", "notes"), ui = col("url", "link", "google maps url");
-  let body = rows.slice(1);
+  let body = rows.slice(at + 1);
   if (ti < 0 && ui < 0) {
     // no header row: the column with Google links is the link, the first other one the title
     ui = rows[0].findIndex((c) => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\./.test(c));
