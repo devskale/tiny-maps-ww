@@ -409,7 +409,8 @@ function setts(P) {
   const tones = [P.cobble, shade(P.cobble, 0.93), P.cobbleHi, shade(P.cobble, 1.06), shade(P.cobbleHi, 0.95)];
   for (let j = -1; j <= 5; j++) for (let i = -1; i <= 2; i++) {
     const cx = (i * A + (j & 1 ? A / 2 : 0)) * m, cy = (j * Hr + Hr) * m;
-    for (let r = A / 2; r > st; r -= st * 1.12) {
+    // (a radius of A / sqrt(2): each row of arcs reaches up over the corners the row above leaves)
+    for (let r = A * 0.7071; r > st; r -= st * 1.12) {
       const n = Math.max(3, Math.round((Math.PI * r) / (st * 1.1)));
       for (let k = 0; k < n; k++) {
         const a = Math.PI + (Math.PI * (k + 0.5)) / n;
