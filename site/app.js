@@ -6086,9 +6086,14 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
   const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
     ["in", ["coalesce", ["get", "name_en"], ""], ["literal", [...new Set(cities.map((c) => c.en))]]],
     ["in", ["coalesce", ["get", "name_de"], ""], ["literal", [...new Set([...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])]]]];
-  const kind = (cls) => ["all", ["==", ["get", "class"], cls], ["any", ["!", tagged], [">=", ["zoom"], 11]]];
-  // capitals of a state or province first, then the tiles' rank (1 the biggest)
-  const prio = ["+", ["coalesce", ["get", "rank"], 30], ["match", ["to-number", ["get", "capital"], 0], 3, -40, 4, -30, 5, -20, 6, -10, 0]];
+  const kind = (...when) => ["all", ["any", ...when], ["any", ["!", tagged], [">=", ["zoom"], 11]]];
+  const is = (cls) => ["==", ["get", "class"], cls];
+  // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
+  // around), from 11 the order within a small square of the map. Those listed come a tier early, so an empty region
+  // gets its names from far out, while a busy one is already full of bigger names
+  const listed = (cls) => ["all", is(cls), ["<=", ["coalesce", ["get", "rank"], 99], 10]];
+  // capitals of a state or province first, then the tiles' rank (1 the biggest), a town after the cities
+  const prio = ["+", ["coalesce", ["get", "rank"], 30], ["match", ["to-number", ["get", "capital"], 0], 3, -40, 4, -30, 5, -20, 6, -10, 0], ["match", ["get", "class"], "city", 0, 15]];
   const ink = { "text-color": "#F5F8FC", "text-halo-color": "#0A121E", "text-halo-width": 1.6, "text-halo-blur": 0.4 };
   const text = (font, size, pad) => ({ "text-field": nm, "text-font": [font], "text-size": size, "text-padding": pad, "text-max-width": 8,
     "text-line-height": 1.1, "symbol-sort-key": prio });
@@ -6101,14 +6106,14 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
   const layers = [
     { id: "w-ort-frei", source: "w-frei", layout: { "icon-image": ["get", "img"], "icon-offset": ["get", "off"], "icon-allow-overlap": true, "icon-padding": 0 },
       paint: { "icon-opacity": 0 } },
-    { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind("city"),
-      layout: { ...text("Noto Sans Bold", 13, ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
+    { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind(is("city"), listed("town")),
+      layout: { ...text("Noto Sans Bold", ["match", ["get", "class"], "city", 13, 12], ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
                 "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
-    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind("city"), layout: text("Noto Sans Bold", 13, 12), paint: ink },
-    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: kind("town"),
+    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 13, 12), paint: ink },
+    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: kind(is("town"), listed("village")),
       layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 18, 11, 10]), paint: { ...ink, "text-opacity": 0.95 } },
-    { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind("village"),
-      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 14, 14, 8]), paint: { ...ink, "text-color": "#E8EEF5" } },
+    { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 24, 13, 12, 14, 8]), paint: { ...ink, "text-color": "#E8EEF5" } },
   ];
   // under every blip layer (those are added later, on top), the stand-ins above the names so they are placed first
   for (const [i, l] of layers.entries()) {
