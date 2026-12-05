@@ -3315,9 +3315,12 @@ function startRide(v) {
         try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
       } else {
         riding.cam = null;
-        // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
-        const pad = cardPad();
-        map.jumpTo({ center: [to.lng, to.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
+        // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
+        // card grows and shrinks as its lines change, a reading's first delay, the stop list: the picture moves up or
+        // down by that over a quarter second, not in one frame)
+        const want = cardPad();
+        riding.padS = riding.padS == null || Math.abs(want - riding.padS) < 0.5 ? want : riding.padS + (want - riding.padS) * Math.min(1, dt * 8);
+        map.jumpTo({ center: [to.lng, to.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
@@ -3330,7 +3333,8 @@ function startRide(v) {
    where it was and glides over to the vehicle in about a second (a critically damped spring on the gap: no
    overshoot, starting and ending gently). Driving, braking and pulling away pass straight through: only a step of
    more than 3 m beyond where the vehicle's last speed would have taken it counts as a jump. In the cab a jump of
-   more than 30 m is a cut (gliding there would fly the seat through the houses), and so is one of over 3 km */
+   more than 30 m is a cut (gliding there would fly the seat through the houses), and from above one of over 500 m
+   (somewhere else altogether: a glide that long would race across the screen) */
 function rideGlide(r, at, dt) {
   const kx = 111320 * Math.cos(at.lat * Math.PI / 180), ky = 110540, g = r.glide;
   if (!g || dt <= 0) { if (!g) r.glide = { lng: at.lng, lat: at.lat, vx: 0, vy: 0, ox: 0, oy: 0, wx: 0, wy: 0 }; return at; }
@@ -3338,7 +3342,7 @@ function rideGlide(r, at, dt) {
   g.lng = at.lng; g.lat = at.lat;
   if (j > 3) {
     // (its speed stays the one from before the jump)
-    if (j > (r.ego && !at.under ? 30 : 3000)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
+    if (j > (r.ego && !at.under ? 30 : 500)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
     g.ox -= jx; g.oy -= jy;
   } else { g.vx = mx / dt; g.vy = my / dt; }
   if (!g.ox && !g.oy) return at;
