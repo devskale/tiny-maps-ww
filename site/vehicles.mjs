@@ -234,9 +234,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (fresh: gathered now whatever the time, for a round that starts because the view left the box: a jump, a search)
   function vehicles(view, fresh = false) {
     const { day, sec } = clock(roundAhead);
-    const tnow = performance.now(), out = [], heads = [];   // (heads: each one's direction of travel, for queue())
+    const tnow = testNow(), out = [], heads = [];   // (heads: each one's direction of travel, for space())
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
-    // terminus stand one behind the other, see queue())
+    // terminus stand one behind the other, see space())
     const claimed = new Set();
     // the trips in view still waiting for their real time: what the next reading asks for. Gathered once a second
     // (each costs up to four looks along its course), kept in between; at once for a view somewhere else
@@ -316,6 +316,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
                 // a watched vehicle (its card open, or asked for from a station): the trip it becomes is drawn at
                 // once, by the timetable until its real time is known, so the card, following and riding go on with it
                 if (!nx.gone && (followed === key || wanted.has(key)) && !wanted.has(nk)) { wanted.add(nk); setTimeout(() => wanted.delete(nk), 600000); }
+                // (how long it waited goes on with it; on its new course it comes in as one new in view, where there
+                // is room, see space())
+                const was = spaced.get(key);
+                if (was && !spaced.has(nk)) spaced.set(nk, { turned: true, since: was.since });
                 nx.gone = true; continue;
               }
               // (the next trip was asked for from a station and stands at its first stop already: that is this
@@ -343,7 +347,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
-    return queue(out, heads);
+    return space(out, heads, sec);
   }
   // how often: every minute while you look at the map (between readings the vehicles run on by the timetable and
   // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
@@ -368,7 +372,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const failed = () => { liveFails++; liveFailAt ||= Date.now(); };
   // (byTimetable: the server's day limit is reached, see app.js: no readings until it is lifted, and the timetable's
   // vehicles stand in at once instead of after three minutes of failed readings)
-  const byPlan = () => !(liveFor || feed) || planOnly || byTimetable() || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
+  // (?test: window.__vehPlanOnly, the timetable's vehicles only and no readings at all, the same on every run)
+  const byPlan = () => !(liveFor || feed) || planOnly || byTimetable() || (TEST && !!window.__vehPlanOnly) || (liveFails >= 3 && Date.now() - liveFailAt > 180000);
   const wanted = new Set();   // trips asked for from a station's departures (drawn even before their real time is known)
   // (a line under another name in the real-time data: the Badner Bahn is BB in the timetable, WLB there)
   const RT_NAME = { BB: "WLB" }, sameLine = (p, line) => p.line === line || RT_NAME[p.line] === line;
@@ -379,7 +384,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // asked for without an answer waits for the normal pace
     const fresh = !planOnly && performance.now() - lastInput < 30000 && pending.some((q) => !tried.has(q.key));
     const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
-    if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
+    if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13 || (TEST && window.__vehPlanOnly)) return;
     liveBusy = true; liveAt = performance.now();
     // (a reading that never comes back, a request or a worker hanging, counts as failed after 30 s: liveBusy must
     // always clear, or the vehicles would never be read again until a reload)
@@ -522,54 +527,229 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return p.o[k] + (span > 0 ? Math.max(0, Math.min(1, (along - p.at[k]) / span)) : 0) * Math.max(1, T - D);
   }
 
-  // vehicles of different lines on the same street, in the same direction (two trams at one stop): the timetable
-  // puts them on the same spot, the street has them one behind the other. The one further back waits behind the
-  // one in front, moved back along its own course
-  const queued = new Map();   // per vehicle: how far it stands back behind the one in front, and since when
-  function queue(list, heads) {
-    // (where each one is and where it heads is known from vehicles(): not looked up on its course again)
-    const info = list.map((q, i) => {
-      return { q, L: pickType(P[q.pi], q.key).total, x: q.x * kx, y: q.y * ky, dx: heads[2 * i], dy: heads[2 * i + 1] };
-    });
-    const cell = 60, grid = new Map(), want = new Map();
-    info.forEach((a, i) => { const k = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
-    for (const [key, idx] of grid) {
-      const [gx, gy] = key.split(":").map(Number);
-      const near = [];
-      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) near.push(...(grid.get(gx + ox + ":" + (gy + oy)) || []));
-      for (const i of idx) for (const j of near) {
+  // vehicles on the same track or street in the same direction (two trams at one stop, a bus behind a tram, trains
+  // waiting at a terminus): the timetable puts them on the same spot, the street has them one behind the other.
+  // Worked out with every round (four times a second) for every vehicle in view, from the one in front backwards:
+  // each keeps its own length and a gap (3 m, the U-Bahn 5) behind the one ahead of it as that is drawn, brakes for
+  // it at 1 m/s², never runs backwards and catches up at most at one and a half times its line's pace and 2 m/s.
+  // Only the drawing: the card's times stay as read, and a vehicle with the street ahead free is where its time
+  // says. A train or tram never passes the one in front; a bus behind one that has stood 20 s (its own place long
+  // past it) pulls out and passes. At a terminus the one leaving goes first and the one arriving stops short behind
+  // it, whatever way the two point. Lines that cross are not spaced (one passes before or after the other)
+  // (spaced, per vehicle: its drawn place along its course at the round's time sec, its place by the timetable then
+  // (raw), since when it waits (since) and since when it stands (moved), the one in front (lead), how far it is
+  // pulled out to pass (side) and whom it passes)
+  const spaced = new Map(), GAP = { metro: 5 }, BRAKE = 1.0, HOLD_MAX = 180;
+  // a point projected onto a course between two distances along it (straight on past its ends): the distance along
+  // it there and how far to the side, in metres
+  function projectOn(p, x, y, lo, hi) {
+    const c = p.cum, n = c.length;
+    let i = 1, j = n - 1;
+    while (i < j) { const m = (i + j) >> 1; if (c[m] < lo) i = m + 1; else j = m; }
+    let s = null, lat = Infinity;
+    for (; i < n && c[i - 1] <= hi; i++) {
+      const a = p.g[i - 1], b = p.g[i], dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l2 = dx * dx + dy * dy;
+      const px = (x - a[0]) * kx, py = (y - a[1]) * ky;
+      const t = Math.min(i === n - 1 ? Infinity : 1, Math.max(i === 1 ? -Infinity : 0, l2 ? (px * dx + py * dy) / l2 : 0));
+      const d = Math.hypot(px - dx * t, py - dy * t);
+      if (d < lat) { lat = d; s = c[i - 1] + Math.sqrt(l2) * t; }
+    }
+    return s == null ? null : { s, lat };
+  }
+  // a line's pace on the stretch at a distance along its course, in m/s (as alongAt drives it)
+  const paceAt = (p, d) => {
+    let lo = 0, hi = p.at.length - 2;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (p.at[m] <= d) lo = m; else hi = m - 1; }
+    const T = p.o[lo + 1] - p.o[lo], D = lo + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
+    return (p.at[lo + 1] - p.at[lo]) / Math.max(1, T - D);
+  };
+  const totalOf = (p) => p.cum[p.cum.length - 1];
+  // (sec: the round's own moment, seconds of the day: the time between two rounds of the timetable, also for a long
+  // round while the map moves)
+  function space(list, heads, sec) {
+    const n = list.length, info = new Array(n), cell = 100, grid = new Map();
+    for (let i = 0; i < n; i++) {
+      const q = list[i], p = P[q.pi], st = spaced.get(q.key), raw = q.along;
+      let dt = st ? sec - st.sec : 0;
+      if (dt < -43200) dt += 86400;   // (past midnight)
+      const vfree = 1.5 * paceAt(p, raw) + 2;
+      // new in view, back after a while, or set somewhere else by a reading (its place by the timetable jumped): to
+      // its place at once, behind the one in front if that is taken
+      const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
+      const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
+      const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
+        gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
+      const k = a.gx * 1e6 + a.gy;
+      (grid.get(k) || grid.set(k, []).get(k)).push(i);
+    }
+    const ahead = (a, b, d, term = -1) => { if (d < a.ld) { a.lead = b; a.ld = d; a.term = term; } };
+    // at a terminus: a coming to the end of its course (or standing there), b leaving from there (its course starts
+    // within 30 m)
+    // Where b's course runs on along a's (a loop, the two sharing its last stretch), b's place on it counts; else how
+    // far apart their middles are (term: kept as that). One new in view leaving where
+    // another stands comes in ahead of that one, as the one that leaves first, and waits there until its time
+    // catches up (floor)
+    const terminus = (a, b) => {
+      const ta = totalOf(a.p);
+      if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return false;
+      const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kx, (e[1] - s0[1]) * ky);
+      if (ends > 30) return false;
+      const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap), pr = a.p === b.p ? null : projectOn(a.p, b.x, b.y, ta - 250, ta + 250);
+      const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky);
+      if (on && d < -need) return false;   // (b leaves from behind a: it follows it, see below)
+      ahead(a, b, d, on ? -1 : ends);
+      // (several new ones there at once: one ahead of the other)
+      if (!b.st && a.st && d < need) { b.floor = Math.max(b.floor, b.ref + need - d + a.stack); a.stack += b.L + b.gap; }
+      return true;
+    };
+    // two coming to the ends of their courses at the same place (two lines ending in one loop, where the curve
+    // turns them apart): one behind the other by how far each still has to go (term -2)
+    const bothEnd = (a, b) => {
+      // (trams and trains only: buses ending at one place stand at their own stops, and this held one in the street
+      // behind another standing at its stop in Oslo)
+      if (a.p.kind === "bus" || b.p.kind === "bus") return false;
+      const ta = totalOf(a.p), tb = totalOf(b.p);
+      if (a.p === b.p || a.ref < ta - 200 || b.ref < tb - 200) return false;
+      const ea = a.p.g[a.p.g.length - 1], eb = b.p.g[b.p.g.length - 1];
+      if (Math.hypot((ea[0] - eb[0]) * kx, (ea[1] - eb[1]) * ky) > 30) return false;
+      const d = (ta - a.ref) - (tb - b.ref);
+      let bAhead = d > 0;
+      if (Math.abs(d) < 0.5) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
+      if (bAhead) ahead(a, b, Math.abs(d), -2); else ahead(b, a, Math.abs(d), -2);
+      return true;
+    };
+    // (the U-Bahn keeps to its own tracks: never in the way of a tram or bus, nor they in its, where a course of it
+    // is not mapped as underground or up on a viaduct)
+    const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2) && (a.p.kind === "metro") === (b.p.kind === "metro");
+    // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
+    // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
+    // one behind braked and sped up by turns
+    const byKey = new Map();
+    for (const a of info) byKey.set(a.q.key, a);
+    for (const a of info) {
+      const b = a.st?.lead != null && a.st.term === -1 ? byKey.get(a.st.lead) : null;
+      if (!b || !level(a, b)) continue;
+      let d = b.ref - a.ref;
+      if (a.p !== b.p) { const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250); if (!pr || pr.lat > 6) continue; d = pr.s - a.ref; }
+      if (d > 0 && d < (a.L + b.L) / 2 + Math.max(a.gap, b.gap) + 200) ahead(a, b, d);
+    }
+    // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
+    // U6's viaduct is not in its way)
+    for (let i = 0; i < n; i++) {
+      const a = info[i];
+      for (let ox = -2; ox <= 2; ox++) for (let oy = -2; oy <= 2; oy++) for (const j of grid.get((a.gx + ox) * 1e6 + a.gy + oy) || []) {
         if (j <= i) continue;
-        const a = info[i], b = info[j];
-        if (a.q.under !== b.q.under || a.dx * b.dx + a.dy * b.dy < 0.7) continue;   // only the same direction meets
-        const rx = b.x - a.x, ry = b.y - a.y, along = rx * a.dx + ry * a.dy, side = Math.abs(rx * a.dy - ry * a.dx);
-        const need = (a.L + b.L) / 2 + 3;
-        if (side > 3.5 || Math.abs(along) >= need) continue;
-        // (who stands behind: the one already standing back stays it, also once the two places by the timetable meet
-        // or cross at the stop)
-        const offA = queued.get(a.q.key)?.off || 0, offB = queued.get(b.q.key)?.off || 0;
-        const back = offA > 0.05 && offA >= offB ? a : offB > 0.05 ? b : along >= 0 ? a : b;
-        const by = back === (along >= 0 ? a : b) ? need - Math.abs(along) : need + Math.abs(along);
-        want.set(back.q.key, Math.max(want.get(back.q.key) || 0, by));
+        const b = info[j];
+        if (!level(a, b)) continue;
+        if (terminus(a, b) | terminus(b, a) || bothEnd(a, b)) continue;
+        // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
+        // course that parts from this one), going the same way there (in a curve the two may point apart where
+        // they are; on the same course that does not matter)
+        let d;
+        if (a.p === b.p) d = b.ref - a.ref;
+        else {
+          // (two that followed one another last round keep doing so with some slack: at the edge of these limits, in
+          // a curve, the one in front came and went from round to round, and the one behind braked and sped up)
+          const was = a.st?.lead === b.q.key || b.st?.lead === a.q.key, side = was ? 5 : 3.5;
+          if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
+          let pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
+          if (!pr) continue;
+          if (pr.lat > side) {
+            // (two courses that meet ahead, from two stops side by side: their fronts are on the same track)
+            const fb = shapeAt(b.p, b.ref + b.L / 2), pf = projectOn(a.p, fb[0], fb[1], a.ref - 250, a.ref + 250);
+            if (pf && pf.lat <= side) pr = { s: pf.s - b.L / 2, lat: pf.lat };
+            else {
+              const fa = shapeAt(a.p, a.ref + a.L / 2), pa = projectOn(b.p, fa[0], fa[1], b.ref - 250, b.ref + 250);
+              if (!pa || pa.lat > side) continue;
+              pr = { s: a.ref + (b.ref - (pa.s - a.L / 2)), lat: pa.lat };
+            }
+          }
+          const h = shapeAt(a.p, pr.s);
+          if (h[2] * b.dx + h[3] * b.dy <= (was ? 0.3 : 0.7)) continue;
+          d = pr.s - a.ref;
+        }
+        const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
+        if (Math.abs(d) > need + 200) continue;
+        // who is in front: as they are drawn, so the order stays; one new in view goes behind one that is drawn
+        // unless it is clearly ahead of it; on the same spot the one that was in front stays in front
+        let bAhead = d > 0;
+        if (!a.st !== !b.st) bAhead = !a.st ? d > -need : d >= need;
+        else if (Math.abs(d) < 0.5) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
+        if (bAhead) ahead(a, b, d); else ahead(b, a, -d);
       }
     }
-    // the one behind moves back and up again gradually (at most 5 m a second), not with a jump of a car's length
-    // when the one in front leaves
-    const now = performance.now();
+    // from the front backwards (a ring of them round a loop: the one closing it has none in front)
+    const solve = (a) => {
+      if (a.mark === 2) return;
+      a.mark = 1;
+      let b = a.lead, cap = Infinity, need = 0, at = null;
+      if (b && b.mark === 1) b = a.lead = null;
+      if (b) {
+        solve(b);
+        need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
+        // where the one in front is drawn now, on this one's course
+        if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kx, (y - a.y) * ky); }
+        else if (a.term === -2) at = a.ref + a.ld + (b.sol - b.ref);
+        else if (a.p === b.p) at = b.sol;
+        else {
+          const [x, y] = shapeAt(b.p, b.sol), pr = projectOn(a.p, x, y, a.ref - 250, a.ref + 300);
+          at = pr && pr.lat < 6 ? pr.s : a.ref + a.ld + (b.sol - b.ref);
+        }
+        cap = at - need;
+      }
+      const st = a.st, prev = st ? st.sol : Math.max(a.floor, Math.min(a.raw, cap)), dt = a.dt;
+      // a bus passes one that stands: pulled out first (a second and a half), then on past it, then back in
+      let pass = st?.pass ?? null, passAt = st?.passAt ?? 0, passNeed = st?.passNeed ?? 0, passT = st?.passT ?? 0, side = st?.side || 0;
+      // (only with room past it: not into a queue, where it would wait pulled out beside the one it passes)
+      if (b && a.p.kind === "bus" && a.term < 0 && (pass === b.q.key || (b.st && sec - b.st.moved > 20 && a.raw - at > 40 && !(b.lead && b.ld < 2 * need + 15)))) {
+        if (pass !== b.q.key) { pass = b.q.key; passT = sec; }
+        passAt = at; passNeed = need;
+        if (Math.abs(side) >= 2.9) cap = Infinity;
+      }
+      let sol;
+      if (!st) sol = prev;
+      else {
+        // (the speed from which it stops within that gap braking BRAKE each round: v²/2A + v dt/2 = gap)
+        const rawV = dt > 0 ? Math.max(0, (a.raw - st.raw) / dt) : 0;
+        const stop = (g) => BRAKE * (Math.sqrt(dt * dt / 4 + (2 * Math.max(0, g)) / BRAKE) - dt / 2);
+        // (a slower stretch ahead lowers the most it may go gradually, not at once)
+        const vmax = Math.min(Math.max(a.vfree, (st.v || 0) - BRAKE * dt), rawV + stop(a.raw - prev), stop(cap - prev));
+        sol = Math.max(prev, Math.min(a.raw, cap, prev + vmax * dt));
+      }
+      // held for over three minutes far behind its own place (the one in front stuck, a reading that puts it
+      // somewhere else): it goes there (?test: said in the console)
+      let since = sol < a.raw - 0.5 ? (st?.since ?? a.since0 ?? sec) : null;
+      if (since != null && sec - since > HOLD_MAX && a.raw - sol > 150 && (at == null || a.raw > at + need)) {
+        if (TEST) console.info("vehicle released after waiting", P[a.q.pi].line, a.q.key, Math.round(a.raw - sol), "m behind");
+        sol = a.raw; since = null; stats.released++;
+      }
+      if (pass != null) {
+        const want = sol < passAt + passNeed + 15 && sec - passT < 40 ? 3 : 0;
+        const s = Math.abs(side);
+        side = (LEFT ? -1 : 1) * (s + Math.max(-2 * dt, Math.min(2 * dt, want - s)));
+        if (!want && !side) pass = null;
+      } else side = 0;
+      a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
+      a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, v: st && dt > 0 ? (sol - prev) / dt : 0, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
+                  side, pass, passAt, passNeed, passT };
+      a.mark = 2;
+    };
+    for (const a of info) solve(a);
     for (const a of info) {
-      const k = a.q.key, goal = want.get(k) || 0, was = queued.get(k);
-      if (!was && !goal) continue;
-      // (it falls back only by holding still: the gap grows at most by how far its own place moved on, so it never
-      // runs backwards; it closes up at most 5 m a second)
-      const dt = was ? Math.min(1, (now - was.t) / 1000) : 1, from = was ? was.off : 0;
-      const room = was ? Math.max(0, a.q.along - was.raw) : goal;   // (not drawn before: straight to its place behind)
-      const off = from + Math.max(-5 * dt, Math.min(room, goal - from));
-      if (off < 0.05 && !goal) { queued.delete(k); continue; }
-      queued.set(k, { off, t: now, raw: a.q.along });
-      a.q.along -= off;
-      const [nx, ny] = shapeAt(P[a.q.pi], a.q.along);
-      a.q.x = nx; a.q.y = ny;
+      const q = a.q;
+      spaced.set(q.key, a.state);
+      q.raw = a.raw; q.side = a.state.side; q.capped = a.capped;
+      // (new in view behind one that moves on in this round: from as far behind where that one is drawn now)
+      if (!a.st && a.lead) q.back = Math.min(q.back, a.sol - Math.max(0, a.lead.sol - (a.lead.st ? a.lead.st.sol : a.lead.sol)));
+      if (a.sol !== a.raw) {
+        const at = shapeAt(a.p, a.sol);
+        q.along = a.sol; q.x = at[0]; q.y = at[1]; q.under = underAt(a.p, a.sol);
+        // (put ahead of its place at a terminus: it appears there, standing)
+        q.back = a.sol > a.raw ? a.sol : Math.min(q.back, a.sol);
+      }
     }
-    if (queued.size > 500) for (const [k, v] of queued) if (now - v.t > 60000) queued.delete(k);
+    if (spaced.size > 600) for (const [k, v] of spaced) { const d = Math.abs(sec - (v.sec ?? -1e9)); if (!(Math.min(d, 86400 - d) <= 120)) spaced.delete(k); }
     return list;
   }
 
@@ -610,7 +790,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const px = moving ? Math.min(0.03, Math.max(0.004, (e - w) / 4)) : 0.004, py = moving ? Math.min(0.03, Math.max(0.004, (n - s) / 4)) : 0.004;
       roundBox = [w - px, s - py, e + px, n + py];
       roundAhead = targetAt - t; roundBack = len / 1000;
+      const v0 = TEST ? performance.now() : 0;
       round = vehicles(roundBox, left);
+      if (TEST) { const dv = performance.now() - v0; stats.vehMs += dv; stats.vehN++; stats.vehMax = Math.max(stats.vehMax, dv); }
       for (const q of round) {
         // (set to another place: there at once, as before; new in view: from where it was a round's length earlier,
         // so it glides on from the start instead of standing a round)
@@ -670,6 +852,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const z = map.getZoom();
       if (!on || z < 13 || paused?.()) return;
       drawBadges(matrixOf(o), z);
+      // (this frame's matrix, as drawn, for a tap: see pick)
+      hitM = matrix64; hitO = origin.slice();
       refreshLive();
       // the next frame while vehicles are in view, at every zoom and also while nobody touches the map (they move the
       // same far out as close up): about 30 a second, or every frame the screen shows (60 fps, chosen in the
@@ -709,13 +893,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // positions relative to the middle of the view: the GPU works in single precision, which over whole-world
   // coordinates rounds to a few metres and makes everything shiver while the map moves. The offset of the middle is
   // folded into the matrix here, in double precision, and the vertices stay small numbers
-  let origin = [0, 0];
+  let origin = [0, 0], matrix64 = null;
   const matrixOf = (o) => {
     const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
     const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0);
     origin = [c.x, c.y];
     const out = new Float64Array(M);
     for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
+    matrix64 = out;
     return new Float32Array(out);
   };
   map.addLayer(solidLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
@@ -798,7 +983,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const outOfSight = (q, m) => {
     const p = P[q.pi], V = typeOf(q.pi, q.key), half = V.total / 2 + 2, seen = [];
     for (const d of [0, half, -half]) {
-      const at = d ? shapeAt(p, q.along + d) : [q.x, q.y], c = maplibregl.MercatorCoordinate.fromLngLat([at[0], at[1]], 0);
+      const at = d || p.kind === "bus" ? courseAt(p, q.along + d) : [q.x, q.y], c = maplibregl.MercatorCoordinate.fromLngLat([at[0], at[1]], 0);
       const x = c.x - origin[0], y = c.y - origin[1], top = (V.h + 3 + (q.under ? 0 : liftAt(p, q.along + d))) * c.meterInMercatorCoordinateUnits();
       for (const z of [0, top]) {
         const w = m[3] * x + m[7] * y + m[11] * z + m[15];
@@ -838,6 +1023,46 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // as before, so a bus still stands at its stop (in a corner the smoothed line runs up to half a metre inside the
   // drawn one). In metres from the course's first point, made when a model first needs it
   const SM_K = 6, SM_W = Array.from({ length: SM_K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * 2.5 * 2.5)));
+  // Where a bus course has another one running the other way on the same street axis (within 2.6 m, a bus's width:
+  // most courses are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
+  // way (London: to the left), eased in and out over 15 m. A grid of every bus course's pieces in 20 m cells, made
+  // once (per piece its pattern and point, every cell it comes within 2 m of): in slices of 8 ms while the browser
+  // is idle after the start (all of it 100 ms and more on a phone), the rest at once when a bus model needs it first
+  const LEFT = city === "london", LANE = 1.6, LANE_EASE = 15, BC = 20, busCells = new Map();
+  let lanePi = 0;
+  if (TEST) window.__vehLaneMs = 0;
+  const laneGrid = (until) => {
+    const t0 = TEST ? performance.now() : 0;
+    for (; lanePi < P.length && performance.now() < until; lanePi++) {
+      const p = P[lanePi], pi = lanePi;
+      if (p.kind !== "bus") continue;
+      for (let i = 1; i < p.g.length; i++) {
+        const ax = p.g[i - 1][0] * kx, ay = p.g[i - 1][1] * ky, bx = p.g[i][0] * kx, by = p.g[i][1] * ky;
+        for (let gx = Math.floor((Math.min(ax, bx) - 2) / BC); gx <= Math.floor((Math.max(ax, bx) + 2) / BC); gx++)
+          for (let gy = Math.floor((Math.min(ay, by) - 2) / BC); gy <= Math.floor((Math.max(ay, by) + 2) / BC); gy++) {
+            const k = gx * 1e6 + gy, c = busCells.get(k);
+            if (c) c.push(pi * 1e5 + i); else busCells.set(k, [pi * 1e5 + i]);
+          }
+      }
+    }
+    if (TEST) window.__vehLaneMs += performance.now() - t0;
+  };
+  const later = (f) => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 50));
+  const laneIdle = () => { if (!on || lanePi >= P.length) return; laneGrid(performance.now() + 8); if (lanePi < P.length) later(laneIdle); };
+  later(laneIdle);
+  // (x, y in metres east and north, hx, hy the way it runs there)
+  const opposed = (p, x, y, hx, hy) => {
+    if (lanePi < P.length) laneGrid(Infinity);
+    for (const v of busCells.get(Math.floor(x / BC) * 1e6 + Math.floor(y / BC)) || []) {
+      const o = P[Math.floor(v / 1e5)];
+      if (o === p) continue;
+      const i = v % 1e5, ax = o.g[i - 1][0] * kx, ay = o.g[i - 1][1] * ky, dx = o.g[i][0] * kx - ax, dy = o.g[i][1] * ky - ay, l = Math.hypot(dx, dy);
+      if (l < 1e-6 || (dx * hx + dy * hy) / l > -0.7) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (l * l)));
+      if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < 2.6) return true;
+    }
+    return false;
+  };
   let smoothN = 0;
   function smoothOf(p) {
     if (p.sm) return p.sm;
@@ -858,7 +1083,33 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (let j = 1; j <= k; j++) { sx += (rx[i - j] + rx[i + j]) * SM_W[j]; sy += (ry[i - j] + ry[i + j]) * SM_W[j]; sw += 2 * SM_W[j]; }
       x[i] = sx / sw; y[i] = sy / sw;
     }
-    return (p.sm = { x, y, n, x0, y0 });
+    // its own lane where a course runs the other way on the same axis: looked at every 2 m, then how far each metre
+    // is from such a stretch (both ways), eased over 15 m
+    let ox = null, oy = null;
+    if (p.kind === "bus") {
+      const far = new Float32Array(n).fill(1e9), X0 = x0 * kx, Y0 = y0 * ky;
+      let any = false;
+      for (let i = 0; i < n; i += 2) {
+        const j = Math.min(n - 1, i + 1), h = Math.max(0, i - 1), hx = rx[j] - rx[h], hy = ry[j] - ry[h], hl = Math.hypot(hx, hy);
+        if (hl > 1e-6 && opposed(p, X0 + rx[i], Y0 + ry[i], hx / hl, hy / hl)) { far[i] = 0; if (i + 1 < n) far[i + 1] = 0; any = true; }
+      }
+      if (any) {
+        for (let i = 1; i < n; i++) far[i] = Math.min(far[i], far[i - 1] + 1);
+        for (let i = n - 2; i >= 0; i--) far[i] = Math.min(far[i], far[i + 1] + 1);
+        ox = new Float32Array(n); oy = new Float32Array(n);
+        const side = LEFT ? -1 : 1;
+        for (let i = 0; i < n; i++) {
+          const f = Math.max(0, 1 - far[i] / LANE_EASE);
+          if (!f) continue;
+          const j = Math.min(n - 1, i + 1), h = Math.max(0, i - 1), hx = x[j] - x[h], hy = y[j] - y[h], hl = Math.hypot(hx, hy) || 1;
+          // (to the right of the way: (hy, -hx))
+          const e = f * f * (3 - 2 * f) * LANE * side;
+          ox[i] = (hy / hl) * e; oy[i] = (-hx / hl) * e;
+        }
+        for (let i = 0; i < n; i++) { x[i] += ox[i]; y[i] += oy[i]; }
+      }
+    }
+    return (p.sm = { x, y, n, x0, y0, ox, oy });
   }
   // a point on a bus's smoothed course d metres along it, in metres (before its start and past its end straight on,
   // as trackAt), into out
@@ -868,8 +1119,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return out;
   }
   const A_ = [0, 0], B_ = [0, 0];
-  function placeParts(p, V, along) {
-    if (p.kind === "bus") return placeBus(p, V, along);
+  // a point on the course a vehicle is drawn on, d metres along it, with its way there: a bus's smoothed one in its
+  // own lane (see smoothOf), else the track (straight on past the ends, as trackAt). For the driver's view, the taps
+  // and what is out of sight, so they all go by the course the models stand on
+  function courseAt(p, d) {
+    if (p.kind !== "bus") return trackAt(p, d);
+    const S = smoothOf(p), total = p.cum[p.cum.length - 1], c = Math.max(0, Math.min(total, d));
+    smoothAt(S, c, A_); smoothAt(S, Math.min(total, c + 1), B_);
+    let hx = B_[0] - A_[0], hy = B_[1] - A_[1];
+    if (c + 1 > total) { smoothAt(S, Math.max(0, c - 1), B_); hx = A_[0] - B_[0]; hy = A_[1] - B_[1]; }
+    const l = Math.hypot(hx, hy) || 1, over = d - c;
+    return [S.x0 + (A_[0] + (hx / l) * over) / kx, S.y0 + (A_[1] + (hy / l) * over) / ky, hx / l, hy / l];
+  }
+  // (side: metres to the left of its way, a bus pulled out to pass one that stands, see space())
+  function placeParts(p, V, along, side = 0) {
+    if (p.kind === "bus") return placeBus(p, V, along, side);
     // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
     let front = along + V.total / 2;
     for (let k = 0; k < V.parts.length; k++) {
@@ -922,7 +1186,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       front -= l + part.gap;
     }
   }
-  function placeBus(p, V, along) {
+  function placeBus(p, V, along, side = 0) {
     const S = smoothOf(p);
     if (V.trails) {
       let s = Math.floor((along - TRAIL_BACK) / TRAIL_STEP) * TRAIL_STEP;
@@ -930,12 +1194,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (s += TRAIL_STEP; s < along; s += TRAIL_STEP) busParts(S, V, s, false);
     }
     busParts(S, V, along, !V.trails);
-    for (let k = 0; k < V.parts.length; k++) { const o = poses[k]; o.bx = S.x0 + o.X / kx; o.by = S.y0 + o.Y / ky; }
+    for (let k = 0; k < V.parts.length; k++) { const o = poses[k]; o.bx = S.x0 + (o.X - o.uy * side) / kx; o.by = S.y0 + (o.Y + o.ux * side) / ky; }
     return poses;
   }
   // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
   if (TEST) {
-    window.__vehParts = (pi, key, along) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap })); };
+    window.__vehParts = (pi, key, along, side = 0) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along, side).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap, w: V.w, h: V.h })); };
+    // a trip's lateness as a reading would set it (seconds, at where it is): two trips put on one spot
+    window.__vehLate = (key, sec) => { setLate(key, sec, null, true); map.triggerRepaint(); };
+    // one step of the drawing's clock without a frame: the rounds and the gliding at time t (as testNow), for the
+    // spacing test (scripts/test_spacing.mjs)
+    window.__vehStep = (t) => { window.__vehFreezeAt = t; live = glide(t); return live.length; };
     window.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
     window.__vehShape = (pi, d) => shapeAt(P[pi], d);
     // how far a point is from a course as drawn, in metres
@@ -949,7 +1218,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return best;
     };
     // the smoothed course of a bus against the drawn one: the largest distance between them, in metres
-    window.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (x - S.x0) * kx, S.y[i] - (y - S.y0) * ky)); } return m; };
+    // (without its own lane's offset, see smoothOf; __vehLane: the largest offset)
+    window.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (S.ox ? S.ox[i] : 0) - (x - S.x0) * kx, S.y[i] - (S.oy ? S.oy[i] : 0) - (y - S.y0) * ky)); } return m; };
+    window.__vehLane = (pi) => { const S = smoothOf(P[pi]); let m = 0; if (S.ox) for (let i = 0; i < S.n; i++) m = Math.max(m, Math.hypot(S.ox[i], S.oy[i])); return m; };
+    window.__vehCourse = (pi, d) => courseAt(P[pi], d);
+    window.__vehSpaced = (key) => spaced.get(key);
   }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
@@ -964,7 +1237,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], V = typeOf(q.pi, q.key);
       // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
       const under = q.under, outline = [0, 0, 0];
-      placeParts(p, V, q.along);
+      placeParts(p, V, q.along, q.side);
       for (let k = 0; k < V.parts.length; k++) {
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
@@ -1010,7 +1283,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     instAll.n = total;
   }
   // (?test: the time spent here, the corners and the draw calls, for the browser tests: window.__vehStats)
-  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0 };
+  // (vehMs, vehN, vehMax: the rounds' own time, vehicles() with its spacing)
+  const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0, vehMs: 0, vehN: 0, vehMax: 0, released: 0 };
   if (TEST) window.__vehStats = stats;
   const SYNC = TEST && new URLSearchParams(location.search).has("vehsync"), px1 = new Uint8Array(4);
   // where the camera is, in the frame's own coordinates (for the light on the bodies): the point the matrix sends to
@@ -1311,18 +1585,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [T.stops[s][1], T.stops[s][2]] }));
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0 });
   }
-  // the dots and models are drawn, not elements: a click finds the nearest one within a finger's width
-  // a tap counts anywhere on a vehicle: on its badge (where it is drawn, lifted above a model close up) or anywhere along
-  // its body from front to back, with a finger's width around it
-  function hit(point) {
+  // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
+  // badge, or from zoom 15 the line from its front to its back along the track, within a finger's width
+  function pickFlat(point, coarse) {
     const z = map.getZoom();
-    if (!on || z < 13) return false;
-    const reach = matchMedia("(pointer: coarse)").matches ? 26 : 16, lift = z >= MODELS_FROM ? 20 : 0;
+    const reach = coarse ? 26 : 16;
     let best = null, bd = reach;
     for (const q of z < 15.5 ? shown.filter((f) => f.a > 0.5 && live.includes(f.q)).map((f) => f.q) : live) {
       const p = P[q.pi], f = map.project([q.x, q.y]);
       // the badge
-      let d = Math.hypot(f.x - point.x, f.y - lift - point.y);
+      let d = Math.hypot(f.x - point.x, f.y - point.y);
       // the body: the line from its front to its back along the track (its place is its middle)
       if (z >= 15) {
         const half = pickType(p, q.key).total / 2, [ax, ay] = trackAt(p, q.along + half), [bx, by] = trackAt(p, q.along - half);
@@ -1332,9 +1604,142 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
       if (d < bd) { bd = d; best = q; }
     }
-    if (best) tap(best);
-    return !!best;
+    return best;
   }
+  // Close up a tap counts anywhere on a model as it is drawn: its badge first (lifted above it), then the ray through
+  // the tapped pixel against every part of every vehicle, each as the box it is drawn in (its length, width and
+  // height, turned and tilted with it, up on a viaduct, a bus in its lane and pulled out); the nearest box hit wins,
+  // so a vehicle behind another is not taken through it. Missed by a hair: the same once more with every box a
+  // little larger (4 px, a finger 12 px, and never under 44 px across), so a small or far one stays easy to tap.
+  // By the matrix of the last frame drawn (its inverse turns the pixel into the ray), so it works the same tilted,
+  // in the driver's view and on a phone's sharper canvas
+  // (only: that vehicle's boxes alone, no badges; pickWhy: how the last one was found, its badge or its box and
+  // how far along the ray, for the tests)
+  let hitM = null, hitO = [0, 0], pickWhy = null;
+  function pick(point, only = null) {
+    pickWhy = null;
+    const z = map.getZoom();
+    if (!on || z < 13 || paused?.() || !live.length) return null;
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    if (z < MODELS_FROM || !hitM) return pickFlat(point, coarse);
+    const M = hitM, inv = invert4(M);
+    if (!inv) return pickFlat(point, coarse);
+    const cv = map.getCanvas(), W = cv.clientWidth || 1, H = cv.clientHeight || 1;
+    // a point of the frame on screen, in CSS pixels (null: behind the camera)
+    const toPx = (X, Y, Z) => {
+      const w = M[3] * X + M[7] * Y + M[11] * Z + M[15];
+      if (w <= 1e-9) return null;
+      return [((M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w + 1) * W / 2, (1 - (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w) * H / 2];
+    };
+    // the badges, as they are drawn on top of everything: a fixed size in pixels (see drawBadges), lifted 20 px above
+    // the place; a finger 4 px around it
+    let best = null, bd = Infinity;
+    const scale = 0.52, grace = coarse ? 4 : 1;
+    for (const f of only == null ? shown : []) {
+      if (f.a < 0.5 || !live.includes(f.q)) continue;
+      const q = f.q, at = atlas.get(P[q.pi].line + "|" + P[q.pi].hex);
+      const mx = (180 + q.x) / 360 - hitO[0], my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - hitO[1];
+      const s = toPx(mx, my, 0);
+      if (!s || !at) continue;
+      const dx = Math.abs(s[0] - point.x), dy = Math.abs(s[1] - 20 - point.y);
+      if (dx <= (at.w * scale) / 2 + grace && dy <= (ATLAS_H * scale) / 2 + grace && dx + dy < bd) { bd = dx + dy; best = q; }
+    }
+    if (best) { pickWhy = { via: "badge" }; return best; }
+    // the ray: from the near plane to the far one, in the frame's coordinates (t from 0 to 1)
+    const nx = (2 * point.x) / W - 1, ny = 1 - (2 * point.y) / H;
+    const un = (nz) => {
+      const w = inv[3] * nx + inv[7] * ny + inv[11] * nz + inv[15];
+      return [(inv[0] * nx + inv[4] * ny + inv[8] * nz + inv[12]) / w, (inv[1] * nx + inv[5] * ny + inv[9] * nz + inv[13]) / w, (inv[2] * nx + inv[6] * ny + inv[10] * nz + inv[14]) / w];
+    };
+    const r0 = un(-1), r1 = un(1), rd = [r1[0] - r0[0], r1[1] - r0[1], r1[2] - r0[2]], rl2 = rd[0] * rd[0] + rd[1] * rd[1] + rd[2] * rd[2];
+    if (!(rl2 > 0)) return pickFlat(point, coarse);
+    const slopPx = coarse ? 12 : 4;
+    for (const grow of [false, true]) {
+      let bt = Infinity;
+      for (const q of live) {
+        if (only != null && q.key !== only) continue;
+        const p = P[q.pi], V = typeOf(q.pi, q.key);
+        const c = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), u = c.meterInMercatorCoordinateUnits();
+        const cx = c.x - hitO[0], cy = c.y - hitO[1], cz = ((q.under ? 0 : liftAt(p, q.along)) + V.h / 2) * u;
+        // (its size on screen at its middle, in pixels a metre, for the larger boxes)
+        let pad = 0;
+        if (grow) {
+          const s0 = toPx(cx, cy, cz), s1 = toPx(cx + u, cy, cz), s2 = toPx(cx, cy - u, cz);
+          if (!s0 || !s1 || !s2) continue;
+          const pxm = Math.max(Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), Math.hypot(s2[0] - s0[0], s2[1] - s0[1]), 1e-6);
+          pad = Math.max(slopPx, 22 - (V.w / 2) * pxm) / pxm;
+        }
+        // (far from the ray: not looked at more closely)
+        const vx = cx - r0[0], vy = cy - r0[1], vz = cz - r0[2], t = (vx * rd[0] + vy * rd[1] + vz * rd[2]) / rl2;
+        const ex = vx - rd[0] * t, ey = vy - rd[1] * t, ez = vz - rd[2] * t;
+        if (Math.sqrt(ex * ex + ey * ey + ez * ez) / u > V.total / 2 + V.h + pad + 25) continue;
+        placeParts(p, V, q.along, q.side);
+        for (let k = 0; k < V.parts.length; k++) {
+          const l = V.parts[k].len, { bx, by, ux, uy, mid } = poses[k];
+          const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+          const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
+          const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+          // the ray in the part's own frame (as CAR_VS places it): a along it from its back, s to its left, z up
+          // from its floor (a ramp's tilt taken out)
+          const e0 = (r0[0] - ox) / sx, n0 = (r0[1] - oy) / sy, h0 = r0[2] / sz, de = rd[0] / sx, dn = rd[1] / sy, dh = rd[2] / sz;
+          const a0 = e0 * ux + n0 * uy, s0 = -e0 * uy + n0 * ux, da = de * ux + dn * uy, ds = -de * uy + dn * ux;
+          const z0 = h0 - liftB - slope * a0, dz = dh - slope * da, top = q.under ? 0.3 : V.h;
+          let t0 = 0, t1 = 1;
+          for (const [o, d, lo, hi] of [[a0, da, -pad, l + pad], [s0, ds, -V.w / 2 - pad, V.w / 2 + pad], [z0, dz, -pad, top + pad]]) {
+            if (Math.abs(d) < 1e-12) { if (o < lo || o > hi) { t0 = 2; break; } continue; }
+            const ta = (lo - o) / d, tb = (hi - o) / d;
+            t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+            if (t0 > t1) break;
+          }
+          if (t0 <= t1 && t0 < bt) { bt = t0; best = q; }
+        }
+      }
+      if (best) { pickWhy = { via: grow ? "grown" : "box", t: bt }; return best; }
+    }
+    return null;
+  }
+  function hit(point) {
+    const q = pick(point);
+    if (q) tap(q);
+    return !!q;
+  }
+  // (?test: the key of the vehicle a click there would open, or null)
+  if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
+  // (?test: where the camera is in the last frame, [lng, lat, metres up])
+  if (TEST) window.__vehCamera = () => {
+    const inv = hitM && invert4(hitM);
+    if (!inv || Math.abs(inv[11]) < 1e-30) return null;
+    const c = new maplibregl.MercatorCoordinate(inv[8] / inv[11] + hitO[0], inv[9] / inv[11] + hitO[1], 0), ll = c.toLngLat();
+    return [ll.lng, ll.lat, inv[10] / inv[11] / c.meterInMercatorCoordinateUnits()];
+  };
+  // (?test: why: what a click there finds and how, and how far along the ray that vehicle's own box is (own))
+  if (TEST) window.__vehHitWhy = (pt, key) => { const k = pick(pt)?.key ?? null, why = pickWhy; pick(pt, key); return { key: k, ...why, own: pickWhy?.t ?? null }; };
+  // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
+  // (c), near its back and front at half height (b, f), a metre to its left at roof height (n) and the eight corners
+  // of the box a tap is tested against (box); null off screen)
+  if (TEST) window.__vehPartPx = (key) => {
+    const q = live.find((x) => x.key === key);
+    if (!q || !hitM) return null;
+    const M = hitM, cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight;
+    const toPx = (X, Y, Z) => {
+      const w = M[3] * X + M[7] * Y + M[11] * Z + M[15];
+      if (w <= 1e-9) return null;
+      return [((M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w + 1) * W / 2, (1 - (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w) * H / 2];
+    };
+    const p = P[q.pi], V = typeOf(q.pi, q.key);
+    placeParts(p, V, q.along, q.side);
+    return V.parts.map((part, k) => {
+      const l = part.len, { bx, by, ux, uy, mid } = poses[k];
+      const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+      const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
+      const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+      const at = (a, s, z) => toPx(ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + slope * a) * sz);
+      const roof = q.under ? 0.2 : Math.min(V.h, 3), half = q.under ? 0.1 : 1.5;
+      const top = q.under ? 0.3 : V.h, box = [];
+      for (const a of [0, l]) for (const s of [-V.w / 2, V.w / 2]) for (const z of [0, top]) box.push(at(a, s, z));
+      return { c: at(l / 2, 0, roof), b: at(0.4, 0, half), f: at(l - 0.4, 0, half), n: at(l / 2, 1, roof), ux, uy, len: l, box };
+    });
+  };
 
   let lastInput = performance.now();
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1346,7 +1751,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, raw: q.raw, side: q.side || 0, to: q.to, capped: !!q.capped }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();
@@ -1371,6 +1776,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   return {
     hit,
+    // the vehicle under a point on screen, without opening it (for the pointer over the map)
+    pick,
     // a pattern's course cut where it goes into a tunnel and comes out: [[points, above ground], ...]
     // (a third value: up on a viaduct or a ramp, where the track is drawn up there, not on the ground)
     pieces(i) {
@@ -1432,7 +1839,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const q = pose(key);
       if (!q) return null;
       const p = P[q.pi], front = q.along + pickType(p, q.key).total / 2;
-      const [x, y] = trackAt(p, front + 0.8), [ax, ay] = trackAt(p, front + 30);
+      // (on the course the model stands on: a bus in its own lane)
+      const [x, y] = courseAt(p, front + 0.8), [ax, ay] = courseAt(p, front + 30);
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
