@@ -603,6 +603,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!b.st && a.st && d < need) { b.floor = Math.max(b.floor, b.ref + need - d + a.stack); a.stack += b.L + b.gap; }
       return true;
     };
+    // two coming to the ends of their courses at the same place (two lines ending in one loop, where the curve
+    // turns them apart): one behind the other by how far each still has to go (term -2)
+    const bothEnd = (a, b) => {
+      const ta = totalOf(a.p), tb = totalOf(b.p);
+      if (a.p === b.p || a.ref < ta - 200 || b.ref < tb - 200) return false;
+      const ea = a.p.g[a.p.g.length - 1], eb = b.p.g[b.p.g.length - 1];
+      if (Math.hypot((ea[0] - eb[0]) * kx, (ea[1] - eb[1]) * ky) > 30) return false;
+      const d = (ta - a.ref) - (tb - b.ref);
+      let bAhead = d > 0;
+      if (Math.abs(d) < 0.5) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
+      if (bAhead) ahead(a, b, Math.abs(d), -2); else ahead(b, a, Math.abs(d), -2);
+      return true;
+    };
     const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2);
     // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
     // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
@@ -610,7 +623,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const byKey = new Map();
     for (const a of info) byKey.set(a.q.key, a);
     for (const a of info) {
-      const b = a.st?.lead != null && a.st.term < 0 ? byKey.get(a.st.lead) : null;
+      const b = a.st?.lead != null && a.st.term === -1 ? byKey.get(a.st.lead) : null;
       if (!b || !level(a, b)) continue;
       let d = b.ref - a.ref;
       if (a.p !== b.p) { const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250); if (!pr || pr.lat > 6) continue; d = pr.s - a.ref; }
@@ -624,7 +637,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (j <= i) continue;
         const b = info[j];
         if (!level(a, b)) continue;
-        if (terminus(a, b) | terminus(b, a)) continue;
+        if (terminus(a, b) | terminus(b, a) || bothEnd(a, b)) continue;
         // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
         // course that parts from this one), going the same way there (in a curve the two may point apart where
         // they are; on the same course that does not matter)
@@ -672,6 +685,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
         // where the one in front is drawn now, on this one's course
         if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kx, (y - a.y) * ky); }
+        else if (a.term === -2) at = a.ref + a.ld + (b.sol - b.ref);
         else if (a.p === b.p) at = b.sol;
         else {
           const [x, y] = shapeAt(b.p, b.sol), pr = projectOn(a.p, x, y, a.ref - 250, a.ref + 300);
