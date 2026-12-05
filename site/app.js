@@ -4153,7 +4153,7 @@ function navFrame(ts) {
   let drew = false;
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
-  if (nav.follow && performance.now() - nav.pinchAt > 250) {
+  if (nav.follow && !handsOn()) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
@@ -4428,6 +4428,17 @@ addEventListener("hashchange", () => {
   if (applyNavLink(h)) openTake({ other: navElsewhere() });
 });
 
+// a hand on the map (a finger, the mouse button, the wheel in the last moment): the camera waits, so the map's own
+// gesture runs as it is and is not cut off by the camera's move in the next frame (a wheel zoom was lost that way)
+const hands = new Set();
+let handAt = 0;
+{
+  const box = map.getCanvasContainer(), up = (e) => { if (hands.delete(e.pointerId)) handAt = performance.now(); };
+  box.addEventListener("pointerdown", (e) => { hands.add(e.pointerId); handAt = performance.now(); }, true);
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  box.addEventListener("wheel", () => { handAt = performance.now(); }, { capture: true, passive: true });
+}
+const handsOn = () => hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250;
 /* ---------- navigation on a phone: you can look around, one tap brings you back. A drag, a turn or a tilt by hand
    lets the camera go (the camera's own moves have no original event); a pinch or the wheel only changes how close it
    follows (a pinch turns a little too, which is not a turn while the fingers zoom) ---------- */
