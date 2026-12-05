@@ -190,6 +190,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // (?test: window.__vehFreezeAt stops the clock there, so a browser test can look at a vehicle standing still, or
     // step it frame by frame: the city's clock is not asked again meanwhile, see testNow)
     const t = testNow();
+    // (?test: window.__vehClock, { day, sec }: the timetable's moment itself, the same on every run)
+    if (TEST && window.__vehClock) return { day: window.__vehClock.day, sec: window.__vehClock.sec + ahead / 1000 };
     // (set again only when the city's clock and the counted one differ by more than a second and a half: re-basing on
     // its whole seconds every second made every vehicle stand a quarter second and then lurch)
     // (checked once a second, counted from the last check: from the last re-basing, every call after the first
