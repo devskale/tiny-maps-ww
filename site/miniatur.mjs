@@ -7,8 +7,8 @@
      bluish, flat patches flatten, edges get a fine line. Only the ground is painted, the map's own lines stay as drawn.
    - "mini-roof", over the houses: houses are toy blocks with light plaster walls and a roof lid, and every lid
      wears the painted photo of the roof straight under it (see ROOF).
-   - "mini-lens", over the houses and under the labels, blips and vehicles: the tilt-shift of a photo of a model, a
-     sharp band in the middle and a blur above and below (stronger the more the map is tilted), with a warm grade.
+   - "mini-lens", over the houses and under the labels, blips and vehicles: the warm grade of a photo of a
+     model; its tilt-shift blur (a sharp band in the middle) runs only in the photo mode, the map itself stays sharp.
    How much of it runs follows the power setting (tier): "60" the full lens, "30" (the default) a lens with half the
    samples, "eco" (or data saving) no lens and a smaller brush. Nothing runs on its own: the passes run only when
    MapLibre draws a frame, so a hidden page costs nothing. */
@@ -107,7 +107,7 @@ void main() {
 /* the lens as a layer of its own: Miniatur has one, and the photo mode puts one over any look. Its settings (p):
    focus and band (parts of the screen's height, from below; null: from the tilt), strength (1: as Miniatur has it)
    and force (on even to save power: the photo mode asks for it) */
-export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, pixelRatio = () => devicePixelRatio || 1 } = {}) {
+export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, pixelRatio = () => devicePixelRatio || 1, blur = true } = {}) {
   let prog;
   const st = {}, p = { focus: null, band: null, strength: 1, force: false };
   return { id, type: "custom", renderingMode: "2d", p,
@@ -119,7 +119,8 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
       const t = Math.min(1, map.getPitch() / 60), pr = Math.min(3, pixelRatio()), s = p.strength;
       gl.uniform2f(prog.u.px, 1 / w, 1 / h);
       // the blur's size in the screen's points, whatever its density
-      gl.uniform1f(prog.u.lod, ((1.0 + 3.0 * t) * s + Math.log2(pr)) * Math.min(1, s * 4));
+      // Miniatur itself stays sharp (blur: false); the photo mode (force) brings the tilt-shift blur
+      gl.uniform1f(prog.u.lod, blur || p.force ? ((1.0 + 3.0 * t) * s + Math.log2(pr)) * Math.min(1, s * 4) : 0);
       gl.uniform1f(prog.u.band, p.band ?? 0.3 - 0.16 * t);
       gl.uniform1f(prog.u.focus, p.focus ?? 0.5 - 0.04 * t);
       gl.uniform1f(prog.u.taps, p.force ? 8 : taps());
@@ -242,7 +243,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     },
     onRemove(_, gl) { if (st4.tex) gl.deleteTexture(st4.tex); st4.tex = null; st4.w = 0; } };
-  const lensLayer = makeLens(map, { id: "mini-lens", low, taps: () => (tier() === "60" ? 8 : 4), pixelRatio });
+  const lensLayer = makeLens(map, { id: "mini-lens", low, taps: () => (tier() === "60" ? 8 : 4), pixelRatio, blur: false });
 
   /* the map's own layers, as the model shows them; what they were is kept to switch back */
   const kept = new Map();
