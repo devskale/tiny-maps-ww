@@ -336,7 +336,7 @@ function listRow(c, i) {
   const btn = el("button", "charge-row"); btn.type = "button";
   const state = stateOf(s), free = freeCount(s);
   const right = fresh(s) ? (free ? C.tr("{free} von {n} frei", { free, n: s.pts.length }) : state === "out" ? C.tr("außer Betrieb") : C.tr("besetzt")) : C.tr("Stand unbekannt");
-  const sub = [distText(c), bestPlug(st), fresh(s) && priceText(s) ? priceText(s) : st.op].filter(Boolean).join(", ");
+  const sub = [distText(c), bestPlug(st), fresh(s) && priceText(s) ? priceText(s) : st.op !== title(st) ? st.op : ""].filter(Boolean).join(", ");
   btn.append(el("span", "charge-name", title(st)), el("span", "charge-state is-" + state, right), el("span", "charge-sub", sub),
     el("span", "charge-go", C.tr(C.navOn() ? "Wählen" : "Hinfahren")));
   btn.addEventListener("click", () => {

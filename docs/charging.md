@@ -84,7 +84,7 @@ E-Control API  <-- one reading a minute, key on the relay --  relay/charge.mjs  
 ## Matching to the OSM charging stations
 
 `scripts/charging.py` writes every `amenity=charging_station` in Austria from OSM to `site/data/at/laden.json` (7,151
-stations, 653 KB, 145 KB gzipped): position (as the blips have it), name, operator, address (`addr:*`, else
+stations, 653 KB, 166 KB gzipped, loaded only when a charger card or the list opens): position (as the blips have it), name, operator, address (`addr:*`, else
 Wien Energie's `object:*` tags), points (capacity), plugs with kW, EVSE ids, OSM id, and a flag for private and
 bike-only ones (the planner skips them). E-Control gives status per EVSE id, so the EVSE id is the key:
 
@@ -109,7 +109,8 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
   E-Control"; asked again every 60 s while the card is open, never while the page is hidden. A reading older than 15
   minutes counts as unknown ("Stand von 13:58, zu alt"). Without live status: "Stand unbekannt" and why.
 - **Blips**: with live status and the charging category picked in the legend, a small dot on the blip from zoom 14
-  (free, occupied, unknown), asked for the view at most once a minute. Without it, no dot (every one would say
+  (free green, occupied amber, out of order red, unknown a grey ring), asked for the view at most once a minute.
+  Without it, no dot (every one would say
   unknown).
 - **Route planner** (car): "Freie Ladestation in der Nähe" near me, at the destination or on the way (detour worked
   out from the distance to the route line, no route request per candidate), filters for minimum power and plug, one
