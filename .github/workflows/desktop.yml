@@ -184,7 +184,7 @@ jobs:
           done
           # (the throwaway key's signatures must never reach a release: an updater would reject them)
           rm -f "$RUNNER_TEMP/build-only.key" "$RUNNER_TEMP/build-only.key.pub"
-          find target/release/bundle -name '*.sig' -print -delete
+          find target/release/bundle -maxdepth 2 -name '*.sig' -print -delete
       # the update files signed with the real key (a repository secret), and its password: only this step sees them,
       # and it runs nothing but the signer. The same signature `tauri build` writes (tauri signer sign, the same code),
       # bound to the version as the build binds it (the updater has requireSignedVersion), next to each file as .sig
