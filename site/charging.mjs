@@ -98,8 +98,11 @@ const card = { st: null, timer: 0, box: null, place: null };
 export async function showCard(place, blipName) {
   cardOff();
   const all = await stations();
-  const here = byPos.get(place.pos[0] + "," + place.pos[1]) || [];
-  const st = here.find((s) => s.name === blipName) || here[0];
+  // (a blip's position comes back from the map a little rounded: the stations within a few metres, the same name first)
+  const r5 = (v) => Math.round(v * 1e5) / 1e5;
+  let here = byPos.get(r5(place.pos[0]) + "," + r5(place.pos[1]));
+  if (!here) here = all.filter((s) => d2(s.pos, place.pos) < 8).sort((a, b) => d2(a.pos, place.pos) - d2(b.pos, place.pos));
+  const st = here.find((s) => s.name === (blipName || "")) || here[0];
   if (!st || C.cardPlace() !== place) return;
   card.st = st; card.place = place;
   let box = document.getElementById("cardCharge");
