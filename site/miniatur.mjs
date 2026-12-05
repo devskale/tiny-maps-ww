@@ -16,6 +16,7 @@
 const BASEMAP = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg";
 const WIEN = "https://mapsneu.wien.gv.at/wmts/lb/farbe/google3857/{z}/{y}/{x}.jpeg";
 const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
+const NEAR = 15;   // below it the same photo at half its resolution (tiles of 512 points): a quarter of the tiles to load
 const WIEN_FROM = 18.6;   // the City's own photo from here (its tiles go to 21, basemap.at's to 19, in Wien 20)
 
 // the paint box (the Bogen page "Miniatur" of the file tiny vienna)
@@ -351,18 +352,21 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const onMove = () => {
     if (!on || !map.getLayer("ortho")) return;
     const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
-    map.setLayerZoomRange("ortho", 7.9, wien ? WIEN_FROM + 0.4 : 24);
+    map.setLayerZoomRange("ortho", NEAR, wien ? WIEN_FROM + 0.4 : 24);
     syncHouses();
   };
 
   function add() {
     if (!map.getSource("ortho")) {
       map.addSource("ortho", { type: "raster", tiles: [BASEMAP], tileSize: 256, maxzoom: 19, bounds: AT, attribution: "" });
+      map.addSource("ortho-far", { type: "raster", tiles: [BASEMAP], tileSize: 512, maxzoom: 19, bounds: AT, attribution: "" });
       map.addSource("ortho-wien", { type: "raster", tiles: [WIEN], tileSize: 256, minzoom: 15, maxzoom: 21, bounds: WB, attribution: "" });
     }
     const before = map.getLayer("block") ? "block" : undefined;
-    map.addLayer({ id: "ortho", type: "raster", source: "ortho", minzoom: 7.9, paint: { "raster-fade-duration": 150, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
-    map.addLayer({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 150 } }, before);
+    // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
+    map.addLayer({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
+    map.addLayer({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
+    map.addLayer({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
     map.addLayer(paintLayer, before);
     const top = map.getLayer("route-casing") ? "route-casing" : undefined;
     map.addLayer(roofLayer, top);
@@ -373,7 +377,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
   }
   return {
