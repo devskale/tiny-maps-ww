@@ -258,10 +258,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer(), ib = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
-    for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 1, 6]]) {
+    for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 1, 6], ["a_o", 3, 7]]) {
       const loc = prog.a[name];
       if (loc == null || loc < 0) continue;
-      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 28, off * 4); gl.vertexAttribDivisor(loc, 0);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 40, off * 4); gl.vertexAttribDivisor(loc, 0);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.ix, gl.STATIC_DRAW);
     instBuf = gl.createBuffer();
@@ -420,7 +420,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 // stretched to the height (i_h). The outline pass pushes every corner out along its normal and paints it in ink
 const PLANE_VS = `#version 300 es
 uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm;
-in vec3 a_p; in vec3 a_n; in float a_m;
+in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o;
 in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h;
 out vec3 v_n; out vec3 v_c; out float v_a; out float v_m; out float v_z; out vec2 v_uv;
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
@@ -437,7 +437,8 @@ void main() {
   }
   mat3 att = ry(-i_att.x) * rx(i_att.y);
   // (the outline about a pixel and a half wide, whatever the model's size)
-  if (u_outline > 0.5 && a_m < 5.5) p += normalize(n) * 1.5 * u_pxm / i_s;
+  // (along the corner's normal averaged over the faces that meet there, so the outline is one closed hull)
+  if (u_outline > 0.5 && a_m < 5.5) p += a_o * 1.5 * u_pxm / i_s;
   p = att * p; n = att * n;
   vec2 f = i_dir, l = vec2(-i_dir.y, i_dir.x);
   vec2 en = f * p.x + l * p.y;
@@ -588,7 +589,23 @@ function geometry() {
   f = start();
   { const n = [0, 0, 1], b = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]; for (let k = 0; k < 4; k++) { const [x0, y0] = b[k], [x1, y1] = b[(k + 1) % 4]; const i = [vert([x0, y0, 0], n, 7), vert([x1, y1, 0], n, 7), vert([x1, y1, 1], n, 7), vert([x0, y0, 1], n, 7)]; ix.push(i[0], i[1], i[2], i[0], i[2], i[3]); } }
   done(f);
-  return { v: new Float32Array(v), ix: new Uint16Array(ix), meshes };
+  // per corner a second normal for the outline: the average of every face's at the same place (in the same model), so
+  // pushing the corners out leaves no cracks between the faces
+  const out = new Float32Array((v.length / 7) * 10);
+  for (const m of meshes) {
+    const ids = new Set(ix.slice(m.first, m.first + m.count)), at = new Map();
+    for (const i of ids) {
+      const k = [0, 1, 2].map((j) => Math.round(v[i * 7 + j] * 100)).join(",");
+      const s = at.get(k) || at.set(k, [0, 0, 0]).get(k);
+      for (let j = 0; j < 3; j++) s[j] += v[i * 7 + 3 + j];
+    }
+    for (const i of ids) {
+      const s = at.get([0, 1, 2].map((j) => Math.round(v[i * 7 + j] * 100)).join(",")), l = Math.hypot(...s) || 1;
+      for (let j = 0; j < 7; j++) out[i * 10 + j] = v[i * 7 + j];
+      for (let j = 0; j < 3; j++) out[i * 10 + 7 + j] = s[j] / l;
+    }
+  }
+  return { v: out, ix: new Uint16Array(ix), meshes };
 }
 
 function program(gl, vs, fs) {
