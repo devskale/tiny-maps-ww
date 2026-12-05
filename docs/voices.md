@@ -110,14 +110,20 @@ measure. What the numbers say:
   about one word in ten.
 - **8-bit weights** (one scale per output channel, turned back into floats when the model loads, so the computation is
   unchanged) cost nothing measurable against the 63 MB originals or 16-bit floats, at a quarter of the size.
-- **Names.** The new voices say a stop or street name with its German sounds (from the German voice's lexicon,
-  mapped to each voice's nearest sounds: ʃt, ʃp, z, ts, ü as i, final -er as r), as the English voice does. The
-  baseline reads them with the language's own letter rules. By this metric neither wins: Polish 0.77 to 0.88 close
-  against 0.92, Serbian 0.62 to 0.69 against 0.65, Turkish 0.38 to 0.42 against 0.38. A whisper of that language
-  writes "Stefansplac" for a Polish reading and is then counted right, so the metric favours the letter reading. The
-  German sounds were kept because they are what is said on the platform and in the German announcements, and they
-  stay right for names eSpeak's other languages get badly wrong (Schwedenplatz, Spittelau, Josefstädter Straße).
-  Unproven either way; a listener from each language should decide.
+- **Names.** Since the owner heard the English voice's mapped German sounds as "funny but not really German", the
+  German voice itself now says the German names inside the other voices' sentences, for English and the new
+  languages alike (`tts/mix.mjs`, shared by `en.mjs` and `vits.mjs`: the German voice loaded alongside, each piece made
+  once and kept, cut to 30 ms of silence, brought to the loudness of the other voice, 0.25 s before a name and 0.14 s
+  after it, speed 0.88). The names are found by the marks the page puts around them; in a text without marks, as
+  capitalised words of the German lexicon that the voice's own lexicon lacks (a Turkish suffix after an apostrophe,
+  "Westbahnhof'a", stays with the Turkish voice). Until the German voice is there (it waits up to 20 s, a sentence with
+  a name 8 s more), the names keep the mapped sounds. The six test names (Stephansplatz, Schwedenplatz, Westbahnhof,
+  Mariahilfer Straße, Praterstern, Hütteldorf) in the ride-along sentence, whisper set to the voice's language, no
+  prompt, written in German spelling: with the German voice Turkish 5/6, Polish 5/6, Croatian 3/6,
+  Bosnian 5/6, Serbian 4/6, Serbian Latin 4/6 (26 of 36); with the mapped sounds before, Turkish 0/6, Polish 2/6,
+  Croatian 0/6.
+  Stephansplatz is the one most often missed: whisper either writes "Stefansplatz" (the right sound) or leaves the
+  name out although the audio has it.
 
 ## In the page
 
@@ -137,15 +143,36 @@ German lexicon and take the letter rules.
 
 Measured in Chromium against the local server (`local/serve.mjs`), voice in its worker (`tts/worker.mjs`):
 
-- **Download** when announcements are first needed: 30.2 to 30.6 MB (voice 15.9 to 16.2 MB, ONNX Runtime Web 14.2 MB,
-  a few lexicon shards). With 4x CPU throttling and a 9 Mbit/s, 40 ms network (a mid-range phone on 4G) the first
+- **Download** when announcements are first needed: 65 MB since the German voice says the names (the voice 15.9 to
+  16.2 MB, the German voice 19 MB and its post-filter 16.5 MB, ONNX Runtime Web 14.2 MB shared by both); 30 MB before. With 4x CPU throttling and a 9 Mbit/s, 40 ms network (a mid-range phone on 4G) the first
   load took 55 to 57 s; after that the files come from the service worker.
 - **Speaking**, same throttling, files loaded: a short sentence ("Teraz skręć w lewo.") is ready in 0.7 to 1.1 s, a
   long one takes half its own length to make (RTF 0.5). It runs in the worker, so the map does not stop meanwhile.
 - **First word after the tap** on Los, a fresh browser loading every file from the local server, unthrottled PC: 2.0 to 2.5 s (this includes asking for the
   route; German 1.5 s, English 1.9 s in the same run).
 
-## In the browser, end to end
+## In the browser, with the German voice for the names
+
+The same drive and ride with the names said by the German voice (`tts/mix.mjs`). "German spelling" counts the street
+and stop names whisper (in the voice's language, no prompt) wrote in German; before, with mapped sounds, in brackets.
+
+| | announcements | WER | own words heard | left/right heard | German names in German spelling | first word |
+|---|---|---|---|---|---|---|
+| tr | 30 + 2 stops | 0.63 | 0.58 | 32/37 | 10/23 (0/23) | 5.3 s |
+| pl | 30 + 2 stops | 0.23 | 0.96 | 37/37 | 7/23 (3/21) | 4.7 s |
+| hr | 32 + 1 stop | 0.43 | 0.66 | 34/38 | 2/24 (0/22) | 3.1 s |
+| bs | 33 + 2 stops | 0.48 | 0.58 | 29/38 | 3/22 (0/22) | 2.7 s |
+| sr | 32 + 2 stops | 0.42 | 0.69 | 37/38 | 3/24 (1/23) | 3.0 s |
+| sr-Latn | 33 (ride did not start) | 0.40 | 0.69 | 37/38 | 3/22 (0/23) | 2.9 s |
+
+What changed: the names come out German far more often (in the six-name test 26 of 36, before 2 of 18), but whisper
+of Croatian and Serbian still writes many of them its own way (Kajzerštrase, Gerstna strasa) or leaves them out. The
+words around a name scored lower than with the mapped sounds: a preposition before the name now ends the other voice's
+piece ("skrenite desno u" is heard as "desnu", "lijevo u" as "lijevov"), and whisper loses words at the switch between
+the two voices. Turkish "own words" is low partly because the reference says "sola" where the voice says "sol tarafa".
+The first word comes later (2.7 to 5.3 s from the local server) because the voice waits for the German voice too.
+
+## In the browser, end to end (mapped sounds for the names, before)
 
 `?lang=tr|pl|hr|bs|sr|sr-Latn`: a drive from the Westbahnhof to the Stiftskirche (a fix every 15 m along the route)
 and a ride on the U3 from the Westbahnhof, every buffer the page played recorded at the AudioBufferSourceNode,
