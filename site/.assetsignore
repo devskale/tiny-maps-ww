@@ -5,3 +5,5 @@ data/*/details.json
 # tool folders never go online
 .claude
 **/.claude
+# the ads as exported from Bogen, packed by scripts/ads_atlas.py into site/ads/<campaign>.png
+ads/src
