@@ -18,6 +18,10 @@ site/en/
 /site/stpoelten.html
 /site/bregenz.html
 /site/eisenstadt.html
+# (the capitals with live public transport on world.nenaj.at, from scripts/pages.py too)
+/site/helsinki.html
+/site/oslo.html
+/site/london.html
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools

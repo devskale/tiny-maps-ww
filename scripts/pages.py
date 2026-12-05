@@ -3,6 +3,9 @@
 Austria at maps.nenaj.at/, each city at maps.nenaj.at/<slug> (same address, so one cache and one app), the world at
 world.nenaj.at/.
 
+The capitals with live public transport (site/data/feeds.json, page "world") are the world page opening on the city:
+world.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages.
+
 Every page goes to site/c/<slug>.html, where the Worker picks it by address. The cities' pages also go to
 site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
 Cache-Control from site/_headers, written here too: they cost nothing against the day's limit of Worker requests and
@@ -16,6 +19,13 @@ LEGAL = all(os.path.exists(os.path.join(ROOT, f)) for f in ("impressum.html", "d
 if not LEGAL:
     src = re.sub(r'\s*<a href="/(?:impressum|datenschutz)">[^<]*</a>,?', "", src)
 cities = json.load(open(os.path.join(ROOT, "data", "cities.json")))
+feeds = json.load(open(os.path.join(ROOT, "data", "feeds.json")))
+# the hosts the browser fetches real time from directly (feeds.json, via "direct"): allowed in every page's policy.
+# worker.js (pageCsp) and the "/*" rule of site/_headers list the same ones by hand: checked here
+RT_HOSTS = sorted({"/".join(f["rt"]["url"].split("/")[:3]) for f in feeds.values() if f.get("rt", {}).get("via") == "direct"})
+for _f in ("../worker.js", "_headers"):
+    _missing = [x for x in RT_HOSTS if x not in open(os.path.join(ROOT, _f)).read()]
+    assert not _missing, f"{_f} lacks {_missing} in its connect-src"
 # Cloudflare Web Analytics (analytics.json): cookieless, described in site/datenschutz.html; empty token = no script
 _tok = json.load(open(os.path.join(ROOT, "..", "analytics.json"))).get("cfBeaconToken", "")
 BEACON = ('<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'' + json.dumps({"token": _tok, "spa": False}) + '\'></script>\n') if _tok else ""
@@ -32,6 +42,7 @@ def minify_css(css):
 CSS = minify_css(open(os.path.join(ROOT, "app.css")).read())
 BOOT = "\n".join(l for l in open(os.path.join(ROOT, "boot.js")).read().split("\n") if not l.lstrip().startswith("//"))
 static, hashes = [], {"css": set(), "js": set()}   # the addresses served as files; the inline blocks' hashes
+world_page = None
 for slug, c in cities.items():
     h = src.replace('<script type="module" src="/boot.js', BEACON + '<script type="module" src="/boot.js', 1)  # (inlined below)
     name = c["name"]
@@ -91,6 +102,8 @@ for slug, c in cities.items():
         # the status bar takes the colour of the night sky at the top of the globe, so it reads as one with the page
         h = h.replace('content="#2E91B0"', 'content="#110B2B"')
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
+    if c.get("mode") == "world":
+        world_page = h
     # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html; /wien/ is sent on
     # to /wien by Cloudflare). Austria and the world share the address "/" and are told apart by the host: the Worker
     # (worker.js) answers that one. (These files are build output, listed in .gitignore.)
@@ -105,13 +118,32 @@ for slug, c in cities.items():
     # of them are listed, so a page that ever differs still runs)
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+# the capitals with live public transport: the world page, opening on the city (data-focus), with its own title,
+# address and description (English, as the world page)
+for slug, F in feeds.items():
+    if F.get("page") != "world" or not world_page:
+        continue
+    name, url = F["name"], f"https://world.nenaj.at/{slug}"
+    h = world_page.replace('data-city="welt"', f'data-city="welt" data-focus="{slug}"', 1)
+    h = h.replace("World, Map", f"{name}, Map")
+    h = h.replace('<link rel="canonical" href="https://world.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://world.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{F["desc"]}">', h)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{F["desc"]}">', h)
+    h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    assert f'data-focus="{slug}"' in h and f"{name}, Map" in h and url in h, slug
+    open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
+    open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
+    static.append(f"/{slug}")
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # headers for the pages served as files, without the Worker (/p/ and the cities): the same security policy as the
 # Worker gives the pages (worker.js, pageCsp), with the inline stylesheet and start script allowed by their hashes.
 # Only the nonce for Cloudflare's own bot check script is missing: a file has no answer of its own per request.
 src_js = " ".join(f"'sha256-{x}'" for x in sorted(hashes["js"]))
 src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
-       "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' " + src_css + "; font-src 'self'; "
+       "connect-src 'self' https://tiles.openfreemap.org https://cloudflareinsights.com " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob:; style-src 'self' " + src_css + "; font-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 hp = os.path.join(ROOT, "_headers")
 hd = open(hp).read()

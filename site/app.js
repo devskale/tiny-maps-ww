@@ -17,13 +17,16 @@ const ON_MAPS = document.documentElement.dataset.maps ? location.origin === HOME
 const cityUrl = (c, hash = "") => c.mode === "world" ? `${HOME_OF.world}/${hash}`
   : (ON_MAPS ? "" : HOME_OF.maps) + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
 // which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
-const CITIES = await fetch(`/data/cities.json?v=${DV}`).then((r) => r.json());
+// (FEEDS: the cities whose public transport moves on the map, with their timetable and real-time sources,
+// site/data/feeds.json; the capitals among them are the world page opening on the city, world.nenaj.at/helsinki)
+const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
   || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
+const FOCUS = FEEDS[document.documentElement.dataset.focus]?.page === "world" && CITY.mode === "world" ? { slug: document.documentElement.dataset.focus, ...FEEDS[document.documentElement.dataset.focus] } : null;
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
 if (LANG !== "de") {
   for (const c of Object.values(CITIES)) c.name = placeName(c.name);
-  document.title = `${CITY.name}, ${tr("Karte")}`;
+  document.title = `${FOCUS ? placeName(FOCUS.name) : CITY.name}, ${tr("Karte")}`;
 }
 translatePage();
 document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
@@ -48,6 +51,8 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // showing Wien): then throw away what is kept here and load fresh, once
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
+  // a capital's page is a world page: on the Austrian address it moves to the world's (maps.nenaj.at/oslo)
+  if (sub === "maps" && FEEDS[path]?.page === "world") location.replace(`${HOME_OF.world}/${path}${location.search}${location.hash}`);
   const expected = sub === "world" ? "welt" : sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
     (async () => {
@@ -64,11 +69,12 @@ const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
 const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .5]];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
-const START = CITY.start;
+const START = FOCUS?.start || CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
 // phones land flat, seen from above (3D houses come with the 3D button): a tilted city with every house is the
 // heaviest picture there is, and a phone should get the map fast
-const HOME = { center: START, zoom: innerWidth < 640 ? CITY.zoom - 1 : CITY.zoom, pitch: FLAT || innerWidth < 640 ? 0 : 56, bearing: FLAT || innerWidth < 640 ? 0 : -22 };
+// (a capital's page opens on the city as a city page does, tilted on a large screen)
+const HOME = { center: START, zoom: innerWidth < 640 ? (FOCUS || CITY).zoom - 1 : (FOCUS || CITY).zoom, pitch: (FLAT && !FOCUS) || innerWidth < 640 ? 0 : 56, bearing: (FLAT && !FOCUS) || innerWidth < 640 ? 0 : -22 };
 const AT_BOX = [[9.53, 46.37], [17.16, 49.02]];
 const fitPad = () => (innerWidth <= 640 ? { top: 70, bottom: 170, left: 14, right: 14 } : { top: 60, bottom: 150, left: 60, right: 60 });
 // one map for all of Austria: every page may roam the whole country, it only starts in its own city
@@ -846,7 +852,7 @@ function applyFilters() {
 
 const AT_COUNTS = {};
 document.querySelector(".legend-title").textContent = CITY.name;
-$("bezirk").textContent = CITY.name;
+$("bezirk").textContent = FOCUS ? placeName(FOCUS.name) : CITY.name;
 map.on("load", async () => {
   const data = await poiData;
   META = data;
@@ -2466,16 +2472,27 @@ function showSpeed(done) {
 
 /* ---------- the Öffis moving over the map, where the timetable has them now (site/vehicles.mjs): loaded once you are
    close enough to a city that has a timetable file, switched off in the settings ---------- */
-let vehicles = null, vehLoading = false;
+let vehicles = null, vehLoading = false, vehCity = null;
 const vehOn = () => localStorage.getItem("tv-veh") !== "off";
-// (on every map: Austria, a city page or the world, as soon as you are close above Wien)
+// the city with moving Öffis under the map's middle: Wien, or one of the capitals of feeds.json (on the world page)
+const transitAt = (p) => (inWien(p) ? "wien" : Object.keys(FEEDS).find((k) => {
+  const b = FEEDS[k].bounds;
+  return FEEDS[k].page === "world" && WORLD && b && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1];
+}) || null);
+// (on every map: Austria, a city page or the world, as soon as you are close above Wien or a capital)
 async function maybeVehicles() {
-  if (vehicles || vehLoading || !vehOn() || map.getZoom() < 12.5 || !inWien(map.getCenter().toArray())) return;
+  if (vehLoading || !vehOn() || map.getZoom() < 12.5) return;
+  const at = transitAt(map.getCenter().toArray());
+  if (!at || at === vehCity) return;
+  // another city's Öffis: the ones before leave the map (their card, a ride along with them end)
+  if (vehicles) { if (riding) stopRide(); if ($("card").dataset.kind === "fahrzeug") closeCard(); vehicles.remove(); vehicles = null; }
+  vehCity = at;
+  if (at !== "wien") return capitalVehicles(at);
   vehLoading = true;
   const [T, mod] = await Promise.all([wienTransit(),
     import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   vehLoading = false;
-  if (!T || !mod || vehicles) return;
+  if (!T || !mod || vehicles || vehCity !== "wien") { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   [T.tunnels, T.viaducts] = await Promise.all([fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
     !VIADUCTS ? null : fetch(`/data/wien/viaducts.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
@@ -2512,6 +2529,31 @@ async function maybeVehicles() {
     lifted: () => viaOn(),
   });
   ubahnFromTracks(T);
+}
+// a capital's Öffis (feeds.json): its timetable (transit2.json), which trip is which in its operator's words
+// (rt-index.json) and the real time the browser fetches from the operator itself (site/rt.mjs), no request of ours
+async function capitalVehicles(slug) {
+  const F = FEEDS[slug];
+  vehLoading = true;
+  const get = (name) => fetch(`/data/${slug}/${name}.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [T, idx, mod, rt] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
+    import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null)]);
+  vehLoading = false;
+  if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug) { if (vehCity === slug && !vehicles) vehCity = null; return; }
+  const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
+  vehicles = mod.startVehicles(map, maplibregl, T, {
+    // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
+    colour: (line, own, kind) => hex(own || F.colours?.[kind] || F.colours?.bus),
+    now: () => cityClock(F.tz),
+    beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
+    paused: () => nav.on,
+    feed: rt.feedFor(F, T, idx, `?v=${V}`),
+    lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
+    paceEvery: F.rt.every * 1000, paceFresh: F.rt.fresh * 1000, paceMin: Math.min(30000, F.rt.every * 1000),
+    onTap: showVehicle,
+    fps: localStorage.getItem("tv-fps") || "30",
+    lifted: () => viaOn(),
+  });
 }
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
@@ -3394,6 +3436,13 @@ function stopsNear(T, p, max) {
     if (d <= max) out.push([i, Math.round((d * 1.3) / 1.25)]);
   }
   return out;
+}
+// the day of the week and the seconds since midnight in a city's own time zone (the capitals' timetables)
+function cityClock(tz) {
+  const fmt = (cityClock[tz] ||= new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
+  const parts = fmt.formatToParts(new Date());
+  const g = (t) => parts.find((x) => x.type === t)?.value;
+  return { day: DAY[g("weekday").slice(0, 2)], sec: (+g("hour") % 24) * 3600 + +g("minute") * 60 + +g("second") };
 }
 function viennaClock() {
   // (one formatter for all calls: making one costs about a millisecond on a phone)
