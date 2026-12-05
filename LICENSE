@@ -22,3 +22,11 @@ SOFTWARE.
 
 This licence covers the code of this repository. Map data, fonts and libraries
 keep their own licences, listed in README.md and in site/licenses/.
+
+The data in site/data/ is not under the MIT licence. What is derived from
+OpenStreetMap is under the Open Database License (ODbL 1.0,
+https://opendatacommons.org/licenses/odbl/), (c) OpenStreetMap contributors.
+The other data there (public transport timetables and real-time indexes, the
+Austrian address register, the City of Vienna's open data and others) stays
+under the licence of its source. Each source and its licence is listed under
+"Credits and licences" in README.md.

@@ -45,6 +45,7 @@ if (RTL) document.body.dir = "auto";
   }
 }
 document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
+document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
@@ -2672,10 +2673,12 @@ async function maybeVehicles() {
   const [T, mod] = await Promise.all([wienTransit(),
     import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   vehLoading = false;
-  if (!T || !mod || vehicles || vehCity !== "wien") { if (!vehicles && vehCity === "wien") vehCity = null; return; }
+  // (switched off in the settings while it loaded: nothing starts, and switching on again loads it anew)
+  if (!T || !mod || vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   [T.tunnels, T.viaducts] = await Promise.all([fetch(`/data/wien/tunnels.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
     !VIADUCTS ? null : fetch(`/data/wien/viaducts.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+  if (vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
     now: viennaClock,
@@ -2720,7 +2723,7 @@ async function capitalVehicles(slug) {
   const [T, idx, mod, rt, tunnels] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
     import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null), F.tunnels ? get("tunnels") : null]);
   vehLoading = false;
-  if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug) { if (vehCity === slug && !vehicles) vehCity = null; return; }
+  if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug || !vehOn()) { if (vehCity === slug && !vehicles) vehCity = null; return; }
   T.tunnels = tunnels;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   vehicles = mod.startVehicles(map, maplibregl, T, {
@@ -3782,8 +3785,14 @@ function setTransitBadges(rides) {
 }
 function dimForTrip(on) {
   if (!map.getLayer("ubahn")) return;
-  map.setPaintProperty("ubahn", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
-  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
+  // (with Miniatur on, the U-Bahn's line and tracks are its own: it fades and hides them close up. Then they are not
+  // set here; coming back from a trip only tells Miniatur what they are once the look is switched off, see owns())
+  const set = (id, kind, prop, v) => {
+    if (!map.getLayer(id) || (mini?.on && mini.owns(id, kind, prop, on ? undefined : v))) return;
+    if (kind === "paint") map.setPaintProperty(id, prop, v); else map.setLayoutProperty(id, prop, v);
+  };
+  set("ubahn", "paint", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
+  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) set(id, "layout", "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
   for (const id of [...POI_LAYERS, "pois-hover", "favs"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
@@ -5778,21 +5787,26 @@ function loadVoice() {
 // the voice runs in a worker (tts/worker.mjs), so making a sentence never holds up the map; where a worker cannot
 // load it (an old browser), on the page as before
 function voiceEngine(url) {
-  const here = () => import(url).then((m) => m.load());
-  let w;
-  try { w = new Worker(`/tts/worker.mjs?v=${DV}`, { type: "module" }); } catch { return here(); }
-  const waiting = new Map();
-  let n = 0;
-  return new Promise((ok, fail) => {
+  let w = null;
+  const engine = new Promise((ok, fail) => {
+    const here = () => import(url).then((m) => m.load()).then(ok, fail);
+    try { w = new Worker(`/tts/worker.mjs?v=${DV}`, { type: "module" }); } catch { here(); return; }
+    const waiting = new Map();
+    let n = 0;
     w.onmessage = ({ data }) => {
       // (a sentence that never comes back, the worker gone, is given up after 20 s, so the queue goes on)
       if (data.type === "ready") ok({ synthesize: (text, speaker = 0) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
-      else if (data.type === "error") { w.terminate(); here().then(ok, fail); }
+      else if (data.type === "error") { w.terminate(); w = null; here(); }
       else if (data.type === "audio") { const [res, rej] = waiting.get(data.id) || []; waiting.delete(data.id); data.error ? rej?.(new Error(data.error)) : res?.({ audio: data.audio, rate: data.rate }); }
     };
-    w.onerror = () => { w.terminate(); here().then(ok, fail); };
+    w.onerror = () => { w.terminate(); w = null; here(); };
     w.postMessage({ type: "load", url });
   });
+  // (a voice that has not come in two minutes, the model about 37 MB on a slow line or its download stalled, is given
+  // up: the button says so, a tap on it tries again, see loadVoice)
+  let t = 0;
+  const late = new Promise((_, no) => { t = setTimeout(() => { w?.terminate(); no(new Error("voice timeout")); }, 120000); });
+  return Promise.race([engine, late]).finally(() => clearTimeout(t));
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
@@ -5869,7 +5883,8 @@ function setVoice(on) {
   $("setVoice").checked = on;
   if (!on) stopVoice();
 }
-$("navVoice").addEventListener("click", () => setVoice(!voice.on));
+// (the voice did not load: the button says "try again", and a tap does that instead of switching it off)
+$("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").dataset.state === "error") { loadVoice(); return; } setVoice(!voice.on); });
 
 /* ---------- settings: language, voice, the cue before a turn, step-free routes. The two sound choices stay in this
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
@@ -5967,6 +5982,44 @@ const saveData = () => navigator.connection?.saveData || /2g/.test(navigator.con
 // (Android says so itself: "cellular")
 const metered = () => saveData() || navigator.connection?.type === "cellular" || (!navigator.connection && matchMedia("(pointer: coarse)").matches);
 
+/* ---------- a lost WebGL context (the GPU reset, a phone that took it back from a tab in the background): MapLibre
+   builds its own layers again from a copy of the style, but not the layers that draw themselves (custom layers: the
+   Öffis, the aircraft, the traffic lights and speed cameras, Miniatur's passes, the photo lens). Each is noted the
+   moment the context goes, before MapLibre lets the style go (or when it restarts its workers, the same way), and put
+   back in its place, with its zoom range and visibility, once the new style has loaded; each makes its GL objects
+   anew in onAdd ---------- */
+{
+  let lost = [];
+  const note = () => {
+    let order;
+    try { order = map.getLayersOrder(); } catch { return; }
+    const found = order.flatMap((id, i) => {
+      const l = map.getLayer(id);
+      if (l?.type !== "custom" || !l.implementation) return [];
+      return [{ impl: l.implementation, next: order.slice(i + 1).find((n) => map.getLayer(n)?.type !== "custom"),
+                min: l.minzoom, max: l.maxzoom, vis: map.getLayoutProperty(id, "visibility") }];
+    });
+    // (MapLibre's own event comes after it let the style go, with none left: what was noted before stays)
+    if (found.length) lost = found;
+  };
+  // (on the canvas' parent, while the event goes down to the canvas: before MapLibre's own handler takes the style away)
+  map.getCanvasContainer().addEventListener("webglcontextlost", note, true);
+  map.on("webglcontextlost", note);
+  const put = () => {
+    for (const { impl, next, min, max, vis } of lost) {
+      if (map.getLayer(impl.id)) continue;
+      try {
+        map.addLayer(impl, next && map.getLayer(next) ? next : undefined);
+        if (min != null || max != null) map.setLayerZoomRange(impl.id, min ?? 0, max ?? 24);
+        if (vis === "none") map.setLayoutProperty(impl.id, "visibility", "none");
+      } catch (e) { console.warn("layer after a lost WebGL context", impl.id, e); }
+    }
+    lost = [];
+    map.triggerRepaint();
+  };
+  map.on("webglcontextrestored", () => { if (lost.length) map.once("style.load", put); });
+}
+
 /* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
    city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
    The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the
@@ -5976,12 +6029,17 @@ let mini = null;
 async function applyLook() {
   const want = lookMini();
   $("orthoCredit").hidden = !want;
+  // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
+  // City of Vienna's with its photo; while navigating a compact line above the bar, see app.css look-mini)
+  $("miniCredit").hidden = !want;
+  if (!want) { $("miniCreditWien").hidden = true; document.body.classList.remove("mini-wien"); }
   document.body.classList.toggle("look-mini", want);
   if (!want && !mini) return;
   if (!mini) {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
-    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio() });
+    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
+      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); } });
   }
   const go = () => { mini.set(lookMini()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
@@ -5990,6 +6048,13 @@ async function applyLook() {
 /* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
    small mark and the sources in a corner, shared on a phone or saved on a computer ---------- */
 let photo = null;
+// (the Öffis in the picture: their operator's credit from feeds.json, as the sources list has it, with its licence
+// where the credit does not name one: Wiener Linien Open Data, CC BY 4.0)
+const transitCredit = () => {
+  const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
+  if (!F?.credit) return "";
+  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.`;
+};
 $("photoBtn")?.addEventListener("click", async () => {
   if (photo) { photo.close(); return; }
   const [lens, mod] = await Promise.all([import(`./miniatur.mjs?v=${V}`), import(`./photo.mjs?v=${V}`)]).catch(() => [null, null]);
@@ -5998,7 +6063,7 @@ $("photoBtn")?.addEventListener("click", async () => {
   photo = mod.openPhoto({ map, makeLens: lens.makeLens, miniLens: mini?.on ? mini.lens : null, tr,
     // (the City of Vienna also when its building model is in the picture)
     credits: () => `\u00A9\uFE0E ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? ` Datenquelle: basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.`
-      : bkmActive ? " Stadt Wien, CC BY 4.0." : ""),
+      : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
 if (!WORLD) {

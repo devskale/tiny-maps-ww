@@ -344,6 +344,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-voice[aria-pressed="false"] { color: var(--dim); }
 .nav-voice { position: relative; }
 .nav-voice[data-state="loading"]::after { content: attr(data-loading); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+/* the voice did not load: "try again" over the button (from its right edge: it sits at the screen's), a tap tries again */
+.nav-voice[aria-pressed="true"][data-state="error"]::after { content: attr(data-error); position: absolute; bottom: calc(100% + 6px); right: 0; padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.nav-voice[aria-pressed="true"][data-state="error"] .wave { opacity: .35; }
 .nav-end { margin-left: 0; flex: none; padding: 14px 14px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .ride-recenter[hidden], .nav-recenter[hidden] { display: none; }
 .nav-recenter { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; padding: 12px 18px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgb(10 18 30 / .4); }
@@ -494,6 +497,17 @@ body.taking .trip { display: none !important; }
 .foot > a, .foot > button { white-space: nowrap; }
 .credit { display: none; position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 3; max-width: min(520px, calc(100% - var(--radar-w) - 40px)); margin: 0; padding: 10px 12px; background: var(--hud-solid); color: var(--fg); font: 500 13px/1.45 var(--font-ui); letter-spacing: .02em; }
 .credit a { color: #FF9CC8; }
+/* Miniatur while navigating: the footer is gone, so the map's and the photo's sources stay in one compact line just
+   above the bar (basemap.at asks for "Datenquelle: basemap.at" wherever its photo shows; the City's from zoom 18.6) */
+body.look-mini .nav-bottom::before { content: "\00A9\FE0E" " OpenStreetMap \00B7" " Datenquelle: basemap.at"; position: absolute; left: 12px; bottom: calc(100% + 4px); padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+body.look-mini.mini-wien .nav-bottom::before { content: "\00A9\FE0E" " OpenStreetMap \00B7" " Datenquelle: basemap.at, Stadt Wien"; }
+/* (while the voice button shows its note, loading or failed, the credit steps a line up, clear of it) */
+body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria-pressed="true"][data-state="error"])::before { bottom: calc(100% + 28px); }
+/* the same on a phone while a sheet (a place, a trip, the settings) hides the footer: under the title, at the top */
+.mini-compact { display: none; position: absolute; left: var(--edge-l); top: calc(var(--top) + 44px); z-index: 3; padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.mini-compact .wien { display: none; }
+body.mini-wien .mini-compact .wien { display: inline; }
+@media (max-width: 640px) { body.look-mini:is(.card-open, .trip-open, .settings-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }
 
@@ -981,6 +995,11 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .photo-shot:active span { transform: scale(.9); }
 .photo-shot[aria-busy="true"] span { background: rgb(255 255 255 / .45); animation: photo-busy 1s ease-in-out infinite alternate; }
 @keyframes photo-busy { to { transform: scale(.8); } }
+/* (less motion asked for: the shutter and a busy button stay still, dimmed, while the picture or the request runs) */
+@media (prefers-reduced-motion: reduce) {
+  .photo-shot[aria-busy="true"] span { animation: none; transform: scale(.85); }
+  .controls button[data-busy="true"] svg { animation: none; opacity: .55; }
+}
 .photo-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26 / .94); pointer-events: auto; }
 .photo-done[hidden] { display: none; }
 .photo-done img { max-width: 100%; max-height: calc(100% - 96px); min-height: 0; border-radius: 6px; box-shadow: 0 8px 30px rgb(0 0 0 / .5); }

@@ -94,7 +94,9 @@ export function openPhoto({ map, makeLens, miniLens, tr, credits, onClose }) {
     const a = document.createElement("a");
     a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
   });
-  on($("photoBack"), "click", () => { done.hidden = true; hint.textContent = tr("Zieh den Streifen dorthin, wo es scharf sein soll"); });
+  // (back from the picture, by its button or Escape: the focus goes to the shutter, not lost with the hidden buttons)
+  const back = () => { done.hidden = true; hint.textContent = tr("Zieh den Streifen dorthin, wo es scharf sein soll"); shot.focus({ preventScroll: true }); };
+  on($("photoBack"), "click", back);
 
   // the picture: the map drawn once more at a higher density, copied in the frame it was drawn, then mark and sources
   async function take() {
@@ -141,7 +143,7 @@ export function openPhoto({ map, makeLens, miniLens, tr, credits, onClose }) {
     onClose?.();
   }
   on($("photoClose"), "click", close);
-  on(document, "keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!done.hidden) done.hidden = true; else close(); } }, true);
+  on(document, "keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!done.hidden) back(); else close(); } }, true);
   shot.focus({ preventScroll: true });
   return { close };
 }

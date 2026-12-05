@@ -37,6 +37,16 @@ function tooMany(request, path) {
   if (seen.size > 5000) for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k);
   return e.n > max;
 }
+// a request without Sec-Fetch-Site: from this site when its Origin or Referer names it, or made on this computer
+function fromHere(request, url) {
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) return true;
+  for (const h of ["Origin", "Referer"]) {
+    const v = request.headers.get(h);
+    if (!v) continue;
+    try { if (new URL(v).origin === url.origin) return true; } catch {}
+  }
+  return false;
+}
 const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } });
 
 // Former city sites, now towns on maps.nenaj.at (only the Landeshauptstädte keep a site of their own)
@@ -64,9 +74,13 @@ export default {
       return Response.redirect("https://maps.nenaj.at" + to, 301);
     }
     if (url.pathname.startsWith("/api/")) {
-      // only the maps themselves: a browser says where a request comes from, other sites get no free proxy
+      // only the maps themselves: a browser says where a request comes from, other sites get no free proxy. A request
+      // that says nothing at all (no Sec-Fetch-Site, sent by every browser since 2023, and no Referer or Origin of
+      // this site, which older ones send) is no visit of the map but a script: refused here, before any work upstream.
+      // (Not on this computer: the desktop launcher asks the local server's /api/live2 for its pace with a bare
+      // request, see desktop/src-tauri/src/server.rs pace)
       const site = request.headers.get("Sec-Fetch-Site");
-      if (site && site !== "same-origin") return new Response("not here", { status: 403 });
+      if (site ? site !== "same-origin" : !fromHere(request, url)) return new Response("not here", { status: 403 });
       if (tooMany(request, url.pathname)) return slowDown();
     }
     if (url.pathname === "/api/departures") return departures(url, ctx);
@@ -669,7 +683,9 @@ function paced(res, env) {
   return out;
 }
 async function liveTimes(url, ctx) {
-  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 120);
+  // (one key per set of platforms: as numbers, so "07" and "7" are one, without repeats, sorted, at most the 120 the
+  // map asks for at once. Different sets stay different keys: each view asks for its own)
+  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).map((x) => String(Number(x))))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
   return cachedJson("live3/" + ids.join(","), 20, async () => {
     // (the Wiener Linien answer an error now and then, gone a moment later: asked once more after 400 ms)

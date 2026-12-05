@@ -266,11 +266,15 @@
 
   <div class="foot" id="foot">
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+    <a id="miniCredit" href="https://basemap.at/" target="_blank" rel="noopener" hidden>Datenquelle: basemap.at</a>
+    <a id="miniCreditWien" href="https://data.wien.gv.at/" target="_blank" rel="noopener" hidden>Stadt Wien</a>
     <a href="/impressum">Impressum</a>
     <a href="/datenschutz">Datenschutz</a>
     <button class="credit-toggle" id="creditToggle" type="button" aria-expanded="false" aria-controls="credit">Quellen</button>
     <a class="by" href="https://nenaj.at" target="_blank" rel="noopener">Von Marsel Nenaj</a>
   </div>
+  <!-- (Miniatur's sources while a sheet hides the footer on a phone, see app.css mini-compact) -->
+  <div class="mini-compact" aria-hidden="true">&copy;&#xFE0E; OpenStreetMap &middot; Datenquelle: basemap.at<span class="wien">, Stadt Wien</span></div>
   <p class="credit" id="credit">
     <a href="https://nenaj.at" target="_blank" rel="noopener">Von Marsel Nenaj</a>.
     <a href="/orte/">Alle Orte als Liste</a>.

@@ -380,6 +380,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const due = performance.now() - liveAt >= (fresh ? paceFresh : liveEvery());
     if (!(liveFor || feed) || byTimetable() || liveBusy || !due || document.hidden || map.getZoom() < 13) return;
     liveBusy = true; liveAt = performance.now();
+    // (a reading that never comes back, a request or a worker hanging, counts as failed after 30 s: liveBusy must
+    // always clear, or the vehicles would never be read again until a reload)
+    let stuck = 0;
+    const late = new Promise((_, no) => { stuck = setTimeout(() => no(new Error("reading timeout")), 30000); });
     try {
       // the next two stops of every timetable trip in view: the first of them that still lists the trip says how late
       // it runs. The trips not known yet first (nearest first, one stop each, the one after it once that found
@@ -387,7 +391,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const c = map.getCenter(), age = (q) => lateness.get(q.key)?.at || 0;
       const near = (a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat);
       const ask = [...pending.slice().sort(near), ...live.slice().sort((a, b) => age(a) - age(b) || near(a, b))];
-      if (feed) { await fromFeed(ask); return; }
+      if (feed) { await Promise.race([fromFeed(ask), late]); return; }
       const stops = new Set(), asked = [];
       for (const q of ask) {
         const s = P[q.pi].s, tries = (tried.get(q.key) || 0);
@@ -397,7 +401,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (!lateness.has(q.key)) tried.set(q.key, tries + 1);
       }
       const list = [...stops];
-      const rows = list.length ? await liveFor(list) : [];
+      const rows = list.length ? await Promise.race([liveFor(list), late]) : [];
       if (!rows) { failed(); return; }           // no answer: everything runs on as late as it was
       liveFailAt = liveFails = 0;
       const midnight = Date.now() / 1000 - clock().sec;
@@ -452,7 +456,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const inView = new Set(ask.map((q) => q.key));   // never one that is on the map
       for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !inView.has(k)) lateness.delete(k);
       if (tried.size > 2000) tried.clear();
-    } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { liveBusy = false; map.triggerRepaint(); }
+    } catch (e) { failed(); if (TEST) console.warn("live reading failed", e); } finally { clearTimeout(stuck); liveBusy = false; map.triggerRepaint(); }
   }
 
   // a city's own real time (feed, see site/rt.mjs): every trip in view asked at once, the answer as how late it runs
@@ -633,12 +637,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   const solidLayer = {
     id: "vehicles", type: "custom", renderingMode: "3d",
+    // (added again after the WebGL context was lost, see app.js: what was made in the old one is void, made anew)
     onAdd(_, g) {
+      if (gl) dropGl(false);
       gl = g;
       progTag = program(gl, TAG_VS, TAG_FS);
       progBox = program(gl, BOX_VS, BOX_FS);
       buf = gl.createBuffer(); idx = gl.createBuffer();
     },
+    onRemove() { dropGl(true); },
     render(g, o) {
       const z = map.getZoom();
       built = false;
@@ -1014,11 +1021,25 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     eye[0] = inv[8] / w; eye[1] = inv[9] / w; eye[2] = inv[10] / w;
   }
   const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
+  let carVb = null, carIb = null;
+  // every GL object of the vehicles: deleted when the layer leaves the map, or only forgotten when the context they
+  // were made in is lost (then made anew as they are needed: the programs in onAdd, the rest on first use)
+  function dropGl(del) {
+    if (del && gl) {
+      for (const p of [progTag, progBox, progCar]) if (p) gl.deleteProgram(p.p);
+      for (const b of [buf, idx, instBuf, carVb, carIb, bidx]) if (b) gl.deleteBuffer(b);
+      if (vao) gl.deleteVertexArray(vao);
+      for (const t of [signTex, atlasTex]) if (t) gl.deleteTexture(t);
+    }
+    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = bidx = null;
+    bidxCap = 0;
+    signDirty = true;
+  }
   function setupCars() {
     progCar ||= program(gl, CAR_VS, CAR_FS);
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    const vb = (carVb = gl.createBuffer()), ib = (carIb = gl.createBuffer());
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
     for (const [name, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 3, 6]]) {
       const loc = progCar.a[name];
@@ -1319,7 +1340,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (moved to another part of the map: its vehicles are new in view, asked for 20 s after the last reading, see
   // refreshLive; no reading of its own for every move, each is a request against the day's limit)
   // back in front: draw again (no frames are asked for while the page is hidden)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) map.triggerRepaint(); });
+  const visible = () => { if (!document.hidden) map.triggerRepaint(); };
+  document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
   if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
@@ -1418,6 +1440,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     remove() {
       on = false;
       for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.off(ev, touched);
+      document.removeEventListener("visibilitychange", visible);
+      // (the city's own real time: its socket or its decoding worker ends with it, see site/rt.mjs)
+      feed?.close?.();
       for (const id of ["vehicles-badges", "vehicles-top", "vehicles"]) if (map.getLayer(id)) map.removeLayer(id);
       clearTimeout(nextFrame);
     },
@@ -2154,7 +2179,10 @@ function geometry() {
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  // (the shaders go with the program: deleted with it, see dropGl)
+  gl.deleteShader(v); gl.deleteShader(f);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn(gl.getProgramInfoLog(p));
   const a = {}, u = {};
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); }
