@@ -2463,9 +2463,10 @@ function maybeSignals() {
     }
     // its size: about 4 m from the foot to the top of the board, from close up at that real size; further out never
     // smaller than a few pixels, so it is still seen
+    // (at most 1.6 times its size, about 58 px: very close in a real 4 m would fill the screen)
     const lightSize = (z) => {
       const mpp = (40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180)) / (512 * 2 ** z);
-      return Math.max(z < 17 ? 0.72 + ((z - 15.3) / 1.7) * 0.3 : 1.02, 4.0 / mpp / 36);
+      return Math.min(1.6, Math.max(z < 17 ? 0.72 + ((z - 15.3) / 1.7) * 0.3 : 1.02, 4.0 / mpp / 36));
     };
     // below the blips, so places stay in front
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
@@ -2512,7 +2513,13 @@ function maybeBlitzer() {
     g.fillStyle = "#FFC233"; g.fill();
     const before = map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id;
     const all = [...pts, ...blitzerSections.flatMap(([fx, fy, tx, ty]) => [[fx, fy], [tx, ty]])];
-    mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: (z) => Math.min(1.25, 0.75 + (z - 12.5) * 0.12) });
+    // its size: as before further out; close up it grows like the traffic lights to its real height (a box on a pole,
+    // about 3.5 m), at most about 58 px, so both stand at the same scale side by side
+    const camSize = (z) => {
+      const mpp = (40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180)) / (512 * 2 ** z);
+      return Math.min(1.9, Math.max(Math.min(1.25, 0.75 + (z - 12.5) * 0.12), 3.5 / mpp / 30));
+    };
+    mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: camSize });
   }).catch(() => { blitzerShown = false; });
 }
 map.on("moveend", maybeBlitzer);
