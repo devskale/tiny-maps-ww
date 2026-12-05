@@ -112,13 +112,14 @@
     </header>
     <label class="set-row"><span>Sprache</span><select id="langSelect"></select></label>
     <label class="set-row"><span>Schriftgröße</span><select id="setText"><option value="m">Normal</option><option value="l">Groß</option><option value="xl">Sehr groß</option></select></label>
-    <fieldset class="set-look" id="rowLook" aria-describedby="noteLook">
+    <fieldset class="set-look" id="rowLook" aria-describedby="noteLook noteLookWorld">
       <legend>Kartenstil</legend>
       <div class="look-pick">
         <label><input type="radio" name="look" value="spiel"><img src="/icons/look-spiel.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Spiel</span></label>
         <label><input type="radio" name="look" value="mini"><img src="/icons/look-mini.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Miniatur</span></label>
       </div>
       <p class="set-note" id="noteLook">Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.</p>
+      <p class="set-note" id="noteLookWorld" hidden>Miniatur gibt es vorerst nur über Österreich. Anderswo bleibt die Weltkarte im Spiel-Look.</p>
     </fieldset>
     <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
     <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>

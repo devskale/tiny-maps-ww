@@ -227,7 +227,10 @@ function done(gl) {
   gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
-export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onWien = () => {} } = {}) {
+// outside: on the world map, which has no sea around Austria of its own (Austria's pages have "aussen"), the land
+// beyond the border as { data, color }: drawn flat over the photo there (basemap.at has none outside Austria), so the
+// neighbours read as plain map with their roads and names
+export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onWien = () => {}, outside = null } = {}) {
   const low = () => tier() === "eco";
   let on = false, paint, roof;
   const st1 = {};
@@ -404,6 +407,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
     put({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
     put(paintLayer, before);
+    if (outside) {
+      if (!map.getSource("mini-mask")) map.addSource("mini-mask", { type: "geojson", data: outside.data });
+      // (just under full opacity, as "aussen" above: an opaque fill would be drawn before the paint pass and painted)
+      put({ id: "mini-aussen", type: "fill", source: "mini-mask", paint: { "fill-color": outside.color, "fill-opacity": 0.999, "fill-antialias": false } }, before);
+    }
     const top = map.getLayer("route-casing") ? "route-casing" : undefined;
     put(roofLayer, top);
     put(lensLayer, top);
@@ -414,7 +422,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
     onWien(false);
   }

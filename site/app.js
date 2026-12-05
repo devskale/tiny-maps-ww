@@ -6068,13 +6068,23 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
 }
 
 /* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
-   city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
+   city (site/miniatur.mjs, loaded only when chosen). One choice for the whole map: it shows wherever the photos are,
+   so on the world map over Austria from zoom 8 on (the land beyond the border stays plain map there), and anywhere
+   else the world keeps its game look (the settings say so).
    The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the
    samples, "Sparsam" (or data saving) no tilt-shift blur and a cheaper brush ---------- */
-const lookMini = () => !WORLD && !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+const lookMini = () => !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+// (on the world map: whether the view is over Austria, near enough for the photos)
+const miniHere = () => {
+  if (!WORLD) return true;
+  if (map.getZoom() < 8) return false;
+  const c = map.getCenter();
+  return AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
+};
+const miniWanted = () => lookMini() && miniHere();
 let mini = null;
 async function applyLook() {
-  const want = lookMini();
+  const want = miniWanted();
   $("orthoCredit").hidden = !want;
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo; while navigating a compact line above the bar, see app.css look-mini)
@@ -6086,9 +6096,10 @@ async function applyLook() {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
-      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); } });
+      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
+      outside: WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
-  const go = () => { mini.set(lookMini()); setBuildings(); };
+  const go = () => { mini.set(miniWanted()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
@@ -6113,13 +6124,16 @@ $("photoBtn")?.addEventListener("click", async () => {
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
-if (!WORLD) {
-  for (const r of document.querySelectorAll('input[name="look"]')) {
-    r.checked = r.value === (lookMini() ? "mini" : "spiel");
-    r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
-  }
-  applyLook();
-} else if ($("rowLook")) $("rowLook").hidden = true;
+for (const r of document.querySelectorAll('input[name="look"]')) {
+  r.checked = r.value === (lookMini() ? "mini" : "spiel");
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+}
+applyLook();
+// the world map: Miniatur comes and goes as the view reaches Austria or leaves it (and the settings say where it works)
+if (WORLD) {
+  $("noteLookWorld").hidden = false;
+  map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
+}
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
 const bgKey = "tv-bg-bytes";
