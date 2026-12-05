@@ -42,5 +42,11 @@ tinyMapsStrings("lv", {
   "failDoStopped": "Palaidiet to vēlreiz. Ja tas atkal notiek, atļaujiet tiny maps savā pretvīrusu programmā.",
   "failDoMoved": "Izejiet no tiny maps un atveriet to vēlreiz jaunajā vietā.",
   "system": "Sistēmas ziņojums: {text}",
-  "retry": "Palaist vēlreiz"
+  "retry": "Palaist vēlreiz",
+  "update": "Atjaunināt",
+  "updateLabel": "Atjaunināt uz versiju {version}",
+  "updateReady": "Pieejama versija {version}",
+  "updateLoading": "Lejupielādē versiju {version}",
+  "updateInstalling": "Notiek instalēšana. tiny maps drīz tiks palaists no jauna.",
+  "updateFailed": "Atjaunināšana neizdevās."
 });

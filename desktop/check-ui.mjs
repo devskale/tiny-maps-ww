@@ -1,6 +1,7 @@
 // The launcher's window in every language, without the app: ui/ in a headless browser with a stand-in for Tauri,
 // drawn in its tallest states (running with both notes and the unsaved note, the error after a stop with a long
-// system message, the slow first start). For each it checks that nothing leaves the 400 x 580 window, no text is
+// system message, the slow first start) and with the update line in the footer (a newer version, loading, installing,
+// failed). For each it checks that nothing leaves the 400 x 580 window, no text is
 // wider than its box, no word is broken across lines, and every key and placeholder of en.js is there; it saves a
 // screenshot of each. Exit 0 when all is well.
 //   node desktop/check-ui.mjs [--engine chromium|webkit] [--out dir] [--langs de,en,ar]
@@ -45,12 +46,18 @@ if (process.argv.includes("--words")) {
 
 mkdirSync(out, { recursive: true });
 const base = { port: 8789, pace: "live", openAtStart: true, browser: true, slow: false, recovering: false, moved: null,
-  failure: "port", afterRun: false, system: "", unsaved: false, seq: 1 };
+  failure: "port", afterRun: false, system: "", unsaved: false, update: null, seq: 1 };
+// (the update line in the tallest running state: both notes, and the unsaved note it takes the place of)
+const tallest = { phase: "running", recovering: true, moved: { why: "own", port: 8787 }, unsaved: true };
 const STATES = {
   running: { phase: "running", recovering: true, moved: { why: "own", port: 8787 }, unsaved: true },
   failed: { phase: "failed", failure: "stopped", afterRun: true,
     system: "Address already in use (os error 98): the operating system could not open a listening socket for 127.0.0.1" },
   starting: { phase: "starting", slow: true, browser: false },
+  "update-available": { ...tallest, update: { state: "available", version: "1.0.125", percent: null } },
+  "update-loading": { ...tallest, update: { state: "loading", version: "1.0.125", percent: 42 } },
+  "update-installing": { ...tallest, update: { state: "installing", version: "1.0.125", percent: null } },
+  "update-failed": { ...tallest, update: { state: "failed", version: "1.0.125", percent: null } },
 };
 const SPACELESS = new Set(["zh-CN", "zh-TW", "ja", "th"]);
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg" };

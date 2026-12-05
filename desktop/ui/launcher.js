@@ -34,6 +34,11 @@ function address(port, map) {
 const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, k) => (k in vars ? String(vars[k]) : all));
 const show = (el, text) => { el.hidden = !text; el.textContent = text || ""; };
 
+// 42 %, 42%, %42 or ٤٢٪, as the language writes it
+function percent(lang, p) {
+  try { return new Intl.NumberFormat(lang, { style: "percent" }).format(p / 100); } catch { return `${p} %`; }
+}
+
 function render(v) {
   if (view && v.seq < view.seq) return;
   view = v;
@@ -76,8 +81,20 @@ function render(v) {
   $(".pace-note").textContent = t[{ live: "noteLive", normal: "noteNormal", saver: "noteSaver" }[v.pace]]
     .replace(/(\d) (?=\p{L}{1,4}(?!\p{L}))/gu, "$1\u00a0");
   $(".switch").checked = v.openAtStart;
-  // (the settings could not be saved: said in the footer, where the closing note was)
-  $(".foot-note").textContent = v.unsaved ? t.unsaved : t.footNote;
+  // (the settings could not be saved: said in the footer, where the closing note was; a newer version comes first)
+  const u = v.update;
+  const foot = $(".foot");
+  if (u) foot.dataset.update = u.state; else delete foot.dataset.update;
+  $(".foot-text").textContent = u
+    ? fill(t[{ available: "updateReady", loading: "updateLoading", installing: "updateInstalling", failed: "updateFailed" }[u.state]], { version: u.version })
+    : v.unsaved ? t.unsaved : t.footNote;
+  show($(".foot-pct"), u?.state === "loading" && u.percent != null ? percent(v.lang, u.percent) : "");
+  const bar = $(".foot-bar");
+  bar.hidden = !(u?.state === "loading" || u?.state === "installing");
+  bar.style.width = `${u?.state === "installing" ? 100 : (u?.percent ?? 0)}%`;
+  const button = $(".update");
+  button.hidden = !(u?.state === "available" || u?.state === "failed");
+  if (u) button.setAttribute("aria-label", fill(t.updateLabel, { version: u.version }));
 
   const failed = v.phase === "failed";
   $(".maps").hidden = failed;
@@ -100,7 +117,7 @@ function render(v) {
 // spacing first, then gets smaller (down to 72 %); a text that wraps gets smaller only when a single word is wider than
 // its box. When it all is still taller than the window, the gaps get smaller, then the picture lower, and at last the
 // part between the picture and the footer is drawn smaller as a whole.
-const ONE_LINE = ".bar-text, .dest-name, .dest-addr, .pace-track button, .group-head, .quit, .retry";
+const ONE_LINE = ".bar-text, .dest-name, .dest-addr, .pace-track button, .group-head, .quit, .retry, .update";
 const WRAPS = ".lead-main, .lead-note, .pace-note, .switch-row span, .fail h2, .fail p, .foot p";
 const wider = (el) => el.scrollWidth > el.clientWidth + 0.5;
 function shrink(el) {
@@ -168,6 +185,7 @@ for (const b of paces) {
 $(".switch").addEventListener("change", (e) => invoke("set_open_at_start", { on: e.target.checked }));
 $(".retry").addEventListener("click", () => invoke(view?.failure === "moved" ? "quit" : "retry"));
 $(".quit").addEventListener("click", () => invoke("quit"));
+$(".update").addEventListener("click", () => invoke("update_now"));
 
 // a launcher, not a web page: no context menu, no reload, no zoom
 document.addEventListener("contextmenu", (e) => e.preventDefault());

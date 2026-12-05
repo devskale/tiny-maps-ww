@@ -42,5 +42,11 @@ tinyMapsStrings("sv", {
   "failDoStopped": "Starta det igen. Om det fortsätter att stanna, tillåt tiny maps i ditt antivirusprogram.",
   "failDoMoved": "Avsluta tiny maps och öppna det igen från dess nya plats.",
   "system": "Systemmeddelande: {text}",
-  "retry": "Starta igen"
+  "retry": "Starta igen",
+  "update": "Uppdatera",
+  "updateLabel": "Uppdatera till version {version}",
+  "updateReady": "Version {version} finns",
+  "updateLoading": "Hämtar version {version}",
+  "updateInstalling": "Installerar. tiny maps startar om strax.",
+  "updateFailed": "Uppdateringen gick inte."
 });

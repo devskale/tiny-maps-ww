@@ -42,5 +42,11 @@ tinyMapsStrings("hi", {
   "failDoStopped": "इसे फिर से शुरू करें। अगर यह फिर भी रुकता रहे, तो अपने एंटीवायरस प्रोग्राम में tiny maps को अनुमति दें।",
   "failDoMoved": "tiny maps बंद करें और उसकी नई जगह से उसे फिर से खोलें।",
   "system": "सिस्टम संदेश: {text}",
-  "retry": "फिर से शुरू करें"
+  "retry": "फिर से शुरू करें",
+  "update": "अपडेट करें",
+  "updateLabel": "संस्करण {version} पर अपडेट करें",
+  "updateReady": "संस्करण {version} आ गया है",
+  "updateLoading": "संस्करण {version} डाउनलोड हो रहा है",
+  "updateInstalling": "इंस्टॉल हो रहा है। tiny maps थोड़ी देर में फिर से शुरू होगा।",
+  "updateFailed": "अपडेट नहीं हो पाया।"
 });

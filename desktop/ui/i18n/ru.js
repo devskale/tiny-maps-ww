@@ -42,5 +42,11 @@ tinyMapsStrings("ru", {
   "failDoStopped": "Запустите снова. Если остановки повторяются, разрешите tiny maps в антивирусе.",
   "failDoMoved": "Выйдите из tiny maps и откройте его снова из нового места.",
   "system": "Сообщение системы: {text}",
-  "retry": "Запустить снова"
+  "retry": "Запустить снова",
+  "update": "Обновить",
+  "updateLabel": "Обновить до версии {version}",
+  "updateReady": "Доступна версия {version}",
+  "updateLoading": "Загружается версия {version}",
+  "updateInstalling": "Идёт установка. tiny maps сейчас перезапустится.",
+  "updateFailed": "Обновить не удалось."
 });

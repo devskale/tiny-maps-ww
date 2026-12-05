@@ -42,5 +42,11 @@ tinyMapsStrings("he", {
   "failDoStopped": "הפעילו אותה שוב. אם היא ממשיכה להיעצר, אשרו את tiny maps בתוכנת האנטי וירוס שלכם.",
   "failDoMoved": "צאו מ-tiny maps ופתחו אותה שוב מהמיקום החדש שלה.",
   "system": "הודעת מערכת: {text}",
-  "retry": "הפעלה מחדש"
+  "retry": "הפעלה מחדש",
+  "update": "עדכון",
+  "updateLabel": "עדכון לגרסה {version}",
+  "updateReady": "גרסה {version} זמינה",
+  "updateLoading": "גרסה {version} בהורדה",
+  "updateInstalling": "מתבצעת התקנה. tiny maps תופעל מחדש בעוד רגע.",
+  "updateFailed": "העדכון לא הצליח."
 });

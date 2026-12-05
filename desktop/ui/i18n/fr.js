@@ -42,5 +42,11 @@ tinyMapsStrings("fr", {
   "failDoStopped": "Relancez-le. S’il s’arrête encore, autorisez tiny maps dans votre antivirus.",
   "failDoMoved": "Quittez tiny maps et rouvrez-le depuis son nouvel emplacement.",
   "system": "Message du système : {text}",
-  "retry": "Relancer"
+  "retry": "Relancer",
+  "update": "Mettre à jour",
+  "updateLabel": "Mettre à jour vers la version {version}",
+  "updateReady": "La version {version} est disponible",
+  "updateLoading": "Téléchargement de la version {version}",
+  "updateInstalling": "Installation en cours. tiny maps redémarre dans un instant.",
+  "updateFailed": "La mise à jour n'a pas abouti."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("lt", {
   "failDoStopped": "Paleiskite iš naujo. Jei vis sustoja, leiskite tiny maps savo antivirusinėje programoje.",
   "failDoMoved": "Išeikite iš tiny maps ir atidarykite iš naujos vietos.",
   "system": "Sistemos pranešimas: {text}",
-  "retry": "Paleisti iš naujo"
+  "retry": "Paleisti iš naujo",
+  "update": "Atnaujinti",
+  "updateLabel": "Atnaujinti į versiją {version}",
+  "updateReady": "Yra versija {version}",
+  "updateLoading": "Atsisiunčiama versija {version}",
+  "updateInstalling": "Diegiama. tiny maps netrukus pasileis iš naujo.",
+  "updateFailed": "Atnaujinti nepavyko."
 });

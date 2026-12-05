@@ -42,5 +42,11 @@ tinyMapsStrings("ja", {
   "failDoStopped": "もう一度起動してください。何度も停止する場合は、ウイルス対策ソフトで tiny maps を許可してください。",
   "failDoMoved": "tiny maps を終了し、新しい場所からもう一度開いてください。",
   "system": "システムメッセージ：{text}",
-  "retry": "もう一度起動"
+  "retry": "もう一度起動",
+  "update": "更新",
+  "updateLabel": "バージョン {version} に更新",
+  "updateReady": "バージョン {version} が利用できます",
+  "updateLoading": "バージョン {version} をダウンロード中",
+  "updateInstalling": "インストール中です。まもなく tiny maps が再起動します。",
+  "updateFailed": "更新できませんでした。"
 });

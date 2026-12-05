@@ -42,5 +42,11 @@ tinyMapsStrings("ro", {
   "failDoStopped": "Porniți-l din nou. Dacă se tot oprește, permiteți tiny maps în programul antivirus.",
   "failDoMoved": "Ieșiți din tiny maps și deschideți-l din nou din noul loc.",
   "system": "Mesaj de sistem: {text}",
-  "retry": "Porniți din nou"
+  "retry": "Porniți din nou",
+  "update": "Actualizați",
+  "updateLabel": "Actualizați la versiunea {version}",
+  "updateReady": "Versiunea {version} este disponibilă",
+  "updateLoading": "Se descarcă versiunea {version}",
+  "updateInstalling": "Se instalează. tiny maps repornește imediat.",
+  "updateFailed": "Actualizarea nu a reușit."
 });

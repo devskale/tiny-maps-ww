@@ -42,5 +42,11 @@ tinyMapsStrings("sr", {
   "failDoStopped": "Покрените га поново. Ако и даље стаје, дозволите tiny maps у антивирусном програму.",
   "failDoMoved": "Изађите из tiny maps и поново га отворите са новог места.",
   "system": "Порука система: {text}",
-  "retry": "Покрени поново"
+  "retry": "Покрени поново",
+  "update": "Ажурирај",
+  "updateLabel": "Ажурирај на верзију {version}",
+  "updateReady": "Доступна је верзија {version}",
+  "updateLoading": "Преузима се верзија {version}",
+  "updateInstalling": "Инсталира се. tiny maps ће се ускоро поново покренути.",
+  "updateFailed": "Ажурирање није успело."
 });

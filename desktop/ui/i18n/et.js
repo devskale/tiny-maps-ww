@@ -42,5 +42,11 @@ tinyMapsStrings("et", {
   "failDoStopped": "Käivitage see uuesti. Kui see ikka peatub, lubage programm tiny maps oma viirusetõrjes.",
   "failDoMoved": "Väljuge programmist tiny maps ja avage see uuest asukohast uuesti.",
   "system": "Süsteemiteade: {text}",
-  "retry": "Käivita uuesti"
+  "retry": "Käivita uuesti",
+  "update": "Uuenda",
+  "updateLabel": "Uuenda versioonile {version}",
+  "updateReady": "Versioon {version} on saadaval",
+  "updateLoading": "Versiooni {version} laaditakse alla",
+  "updateInstalling": "Paigaldamine. tiny maps käivitub kohe uuesti.",
+  "updateFailed": "Uuendamine ei õnnestunud."
 });

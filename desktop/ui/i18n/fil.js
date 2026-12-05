@@ -42,5 +42,11 @@ tinyMapsStrings("fil", {
   "failDoStopped": "Simulan ulit ito. Kung patuloy itong humihinto, payagan ang tiny maps sa iyong antivirus.",
   "failDoMoved": "Lumabas sa tiny maps at buksan ulit ito mula sa bago nitong lokasyon.",
   "system": "Mensahe ng system: {text}",
-  "retry": "Simulan ulit"
+  "retry": "Simulan ulit",
+  "update": "I-update",
+  "updateLabel": "I-update sa bersyon {version}",
+  "updateReady": "Available na ang bersyon {version}",
+  "updateLoading": "Dina-download ang bersyon {version}",
+  "updateInstalling": "Ini-install. Magsisimula ulit ang tiny maps sa loob ng ilang saglit.",
+  "updateFailed": "Hindi natuloy ang update."
 });

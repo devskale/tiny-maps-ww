@@ -42,5 +42,11 @@ tinyMapsStrings("nl", {
   "failDoStopped": "Start het opnieuw. Blijft het stoppen, sta tiny maps dan toe in je antivirusprogramma.",
   "failDoMoved": "Sluit tiny maps af en open het opnieuw vanaf de nieuwe plek.",
   "system": "Systeemmelding: {text}",
-  "retry": "Opnieuw starten"
+  "retry": "Opnieuw starten",
+  "update": "Bijwerken",
+  "updateLabel": "Bijwerken naar versie {version}",
+  "updateReady": "Versie {version} is beschikbaar",
+  "updateLoading": "Versie {version} wordt gedownload",
+  "updateInstalling": "Wordt geïnstalleerd. tiny maps start zo opnieuw.",
+  "updateFailed": "Het bijwerken is niet gelukt."
 });

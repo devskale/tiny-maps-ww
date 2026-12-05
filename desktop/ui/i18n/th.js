@@ -42,5 +42,11 @@ tinyMapsStrings("th", {
   "failDoStopped": "เริ่มใหม่อีกครั้ง หากยังหยุดทำงานอีก ให้อนุญาต tiny maps ในโปรแกรมป้องกันไวรัสของคุณ",
   "failDoMoved": "ออกจาก tiny maps แล้วเปิดใหม่จากตำแหน่งใหม่",
   "system": "ข้อความจากระบบ: {text}",
-  "retry": "เริ่มใหม่"
+  "retry": "เริ่มใหม่",
+  "update": "อัปเดต",
+  "updateLabel": "อัปเดตเป็นเวอร์ชัน {version}",
+  "updateReady": "เวอร์ชัน {version} มาแล้ว",
+  "updateLoading": "กำลังดาวน์โหลดเวอร์ชัน {version}",
+  "updateInstalling": "กำลังติดตั้ง tiny maps จะเริ่มใหม่ในอีกสักครู่",
+  "updateFailed": "อัปเดตไม่สำเร็จ"
 });

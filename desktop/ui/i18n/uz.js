@@ -42,5 +42,11 @@ tinyMapsStrings("uz", {
   "failDoStopped": "Uni qaytadan ishga tushiring. Agar yana toʻxtab qolsa, antivirus dasturingizda tiny maps dasturiga ruxsat bering.",
   "failDoMoved": "tiny maps dasturidan chiqing va uni yangi joyidan qayta oching.",
   "system": "Tizim xabari: {text}",
-  "retry": "Qayta ishga tushirish"
+  "retry": "Qayta ishga tushirish",
+  "update": "Yangilash",
+  "updateLabel": "{version} versiyasiga yangilash",
+  "updateReady": "{version} versiyasi chiqdi",
+  "updateLoading": "{version} versiyasi yuklab olinmoqda",
+  "updateInstalling": "Oʻrnatilmoqda. tiny maps hozir qayta ishga tushadi.",
+  "updateFailed": "Yangilab boʻlmadi."
 });

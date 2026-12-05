@@ -27,6 +27,17 @@ is in `src-tauri/src/` (`main.rs`: the window's state, the watchdog and the smok
 - **Settings** (pace, open the map at start) are kept in `settings.json` in the app's config folder
   (`at.nenaj.tinymaps`), written to a new file first and then put in place. When the folder cannot be written, the
   window says that the choices apply until quitting.
+- **Updates** (`updates.rs`, tauri-plugin-updater): a few seconds after the start and then every 6 hours while it
+  is open, the launcher reads `latest.json` of the newest GitHub release. A newer version shows a line in the footer
+  with "Aktualisieren" (designed in Bogen, "11 Update im Fuß"); nothing newer or no internet shows nothing. The click
+  downloads it while the maps keep running, with the progress on the footer's top line, then stops the map server,
+  installs and starts the launcher again. A failed download or install says so in one line, starts the server again
+  on the same ports and offers the button again. Every file is checked against the public key in `tauri.conf.json`
+  (`requireSignedVersion`: the signature must name the version latest.json announces, so an old release cannot be
+  passed off as a new one). Windows: the setup runs passive (a small progress window, no questions) and starts the
+  new version itself. AppImage: the file is replaced in place. .deb: installed with `pkexec dpkg -i`, so the system
+  asks for the password. macOS: the app bundle is replaced. `"autoUpdate": false` in `settings.json` turns the
+  checks off. The zips (portable.yml) do not update themselves.
 - **A second start** brings the open window to the front instead of a second launcher, and opens the map only when
   "Karte beim Start öffnen" is on.
 - **Language**: the system's language when the map speaks it (the 51 of `site/i18n.js`, matched the same way), else
@@ -48,7 +59,13 @@ Needs Rust, Node (for the Tauri CLI), Deno 2.9.8 and on Linux the WebKitGTK 4.1 
     python3 scripts/stamp.py && python3 scripts/pages.py        # in a copy of the repository: see portable.yml
     deno compile -A --no-check --no-config --target x86_64-unknown-linux-gnu --include site \
       --output desktop/src-tauri/binaries/tiny-maps-server-x86_64-unknown-linux-gnu local/serve.mjs
-    cd desktop/src-tauri && NO_STRIP=true npx @tauri-apps/cli@2.13.0 build --bundles deb,appimage
+    cd desktop/src-tauri && NO_STRIP=true npx @tauri-apps/cli@2.13.0 build --bundles deb,appimage \
+      --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+The update files need the private key (`TAURI_SIGNING_PRIVATE_KEY`, the key or its path, and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; in CI the repository secrets of the same names). Without it, leave them out as
+above. For a test of the updater against a local server, a build can point it elsewhere without touching the config:
+`--config '{"version":"1.0.90","plugins":{"updater":{"endpoints":["http://127.0.0.1:8897/latest.json"],"dangerousInsecureTransportProtocol":true}}}'`.
 
 ## Test without a person
 
@@ -57,8 +74,10 @@ that nothing listens on the computer's network address, that the window drew the
 that a new pace reaches the same server process, that a server stopped from outside comes back by itself on the same
 ports and a second stop shows the error, that "Nochmal starten" works, and that the server ends by itself when its
 pipe closes; it exits 0 or 1. `TINY_MAPS_SMOKE=hold` stops after the pace and keeps running (to test that killing the
-launcher ends the server), `hold-failed` keeps running in the error state (for a picture). The smoke test never opens
-a browser and never reads or writes the settings. desktop.yml runs them on every system after installing.
+launcher ends the server), `hold-failed` keeps running in the error state (for a picture). `TINY_MAPS_SMOKE=update`
+starts, asks the update endpoint and installs what it offers as the click would; the new version starts again with the
+same variable, finds nothing newer and exits 0. The other smoke tests never ask for updates. The smoke tests never
+open a browser and never read or write the settings. desktop.yml runs them on every system after installing.
 
 `node desktop/check-ui.mjs` draws the window in every language without the app (headless Chromium, or
 `--engine webkit`) and checks that it fits; `--words` only checks the words. desktop.yml runs it in WebKit and keeps

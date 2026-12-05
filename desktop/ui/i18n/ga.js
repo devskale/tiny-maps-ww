@@ -42,5 +42,11 @@ tinyMapsStrings("ga", {
   "failDoStopped": "Tosaigh arís é. Má stopann sé arís agus arís eile, ceadaigh tiny maps i do ríomhchlár frithvíreas.",
   "failDoMoved": "Scoir tiny maps agus oscail arís é óna áit nua.",
   "system": "Teachtaireacht ón gcóras: {text}",
-  "retry": "Tosaigh arís"
+  "retry": "Tosaigh arís",
+  "update": "Nuashonraigh",
+  "updateLabel": "Nuashonraigh go leagan {version}",
+  "updateReady": "Tá leagan {version} ar fáil",
+  "updateLoading": "Leagan {version} á íoslódáil",
+  "updateInstalling": "Á shuiteáil. Atosóidh tiny maps i gceann nóiméid.",
+  "updateFailed": "Níor éirigh leis an nuashonrú."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("ca", {
   "failDoStopped": "Torna'l a iniciar. Si es continua aturant, permet tiny maps al teu antivirus.",
   "failDoMoved": "Surt de tiny maps i torna'l a obrir des de la seva nova ubicació.",
   "system": "Missatge del sistema: {text}",
-  "retry": "Torna a iniciar"
+  "retry": "Torna a iniciar",
+  "update": "Actualitza",
+  "updateLabel": "Actualitza a la versió {version}",
+  "updateReady": "Ja hi ha la versió {version}",
+  "updateLoading": "S'està baixant la versió {version}",
+  "updateInstalling": "S'està instal·lant. tiny maps es reiniciarà d'aquí a un moment.",
+  "updateFailed": "L'actualització no ha funcionat."
 });

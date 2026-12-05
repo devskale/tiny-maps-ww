@@ -42,5 +42,11 @@ tinyMapsStrings("ar", {
   "failDoStopped": "أعد تشغيله. إذا ظل يتوقف، فاسمح ببرنامج tiny maps في برنامج مكافحة الفيروسات لديك.",
   "failDoMoved": "اخرج من tiny maps ثم افتحه من جديد من مكانه الجديد.",
   "system": "رسالة النظام: {text}",
-  "retry": "أعد التشغيل"
+  "retry": "أعد التشغيل",
+  "update": "تحديث",
+  "updateLabel": "التحديث إلى الإصدار {version}",
+  "updateReady": "الإصدار {version} متاح",
+  "updateLoading": "جارٍ تنزيل الإصدار {version}",
+  "updateInstalling": "جارٍ التثبيت. سيُعاد تشغيل tiny maps بعد لحظات.",
+  "updateFailed": "لم ينجح التحديث."
 });

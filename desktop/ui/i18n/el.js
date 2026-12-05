@@ -42,5 +42,11 @@ tinyMapsStrings("el", {
   "failDoStopped": "Ξεκινήστε το ξανά. Αν συνεχίσει να σταματά, επιτρέψτε το tiny maps στο πρόγραμμα antivirus σας.",
   "failDoMoved": "Βγείτε από το tiny maps και ανοίξτε το ξανά από τη νέα του θέση.",
   "system": "Μήνυμα συστήματος: {text}",
-  "retry": "Επανεκκίνηση"
+  "retry": "Επανεκκίνηση",
+  "update": "Ενημέρωση",
+  "updateLabel": "Ενημέρωση στην έκδοση {version}",
+  "updateReady": "Η έκδοση {version} είναι διαθέσιμη",
+  "updateLoading": "Λήψη της έκδοσης {version}",
+  "updateInstalling": "Γίνεται εγκατάσταση. Το tiny maps θα ξεκινήσει ξανά σε λίγο.",
+  "updateFailed": "Η ενημέρωση δεν ολοκληρώθηκε."
 });

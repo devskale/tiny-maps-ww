@@ -42,5 +42,11 @@ tinyMapsStrings("is", {
   "failDoStopped": "Ræstu það aftur. Ef það heldur áfram að stöðvast skaltu leyfa tiny maps í vírusvarnarforritinu þínu.",
   "failDoMoved": "Hættu í tiny maps og opnaðu það aftur á nýja staðnum.",
   "system": "Kerfisskilaboð: {text}",
-  "retry": "Ræsa aftur"
+  "retry": "Ræsa aftur",
+  "update": "Uppfæra",
+  "updateLabel": "Uppfæra í útgáfu {version}",
+  "updateReady": "Útgáfa {version} er komin",
+  "updateLoading": "Sæki útgáfu {version}",
+  "updateInstalling": "Set upp. tiny maps ræsist aftur eftir augnablik.",
+  "updateFailed": "Uppfærslan tókst ekki."
 });

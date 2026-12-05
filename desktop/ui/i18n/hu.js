@@ -42,5 +42,11 @@ tinyMapsStrings("hu", {
   "failDoStopped": "Indítsa el újra. Ha továbbra is leáll, engedélyezze a tiny maps programot a víruskeresőjében.",
   "failDoMoved": "Lépjen ki a tiny maps programból, és nyissa meg újra az új helyéről.",
   "system": "Rendszerüzenet: {text}",
-  "retry": "Újraindítás"
+  "retry": "Újraindítás",
+  "update": "Frissítés",
+  "updateLabel": "Frissítés erre a verzióra: {version}",
+  "updateReady": "Új verzió érhető el: {version}",
+  "updateLoading": "Az új verzió letöltése: {version}",
+  "updateInstalling": "Telepítés folyamatban. A tiny maps hamarosan újraindul.",
+  "updateFailed": "A frissítés nem sikerült."
 });

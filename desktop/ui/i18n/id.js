@@ -42,5 +42,11 @@ tinyMapsStrings("id", {
   "failDoStopped": "Mulai lagi. Jika terus berhenti, izinkan tiny maps di program antivirus Anda.",
   "failDoMoved": "Keluar dari tiny maps, lalu buka lagi dari lokasi barunya.",
   "system": "Pesan sistem: {text}",
-  "retry": "Mulai lagi"
+  "retry": "Mulai lagi",
+  "update": "Perbarui",
+  "updateLabel": "Perbarui ke versi {version}",
+  "updateReady": "Versi {version} sudah tersedia",
+  "updateLoading": "Mengunduh versi {version}",
+  "updateInstalling": "Sedang memasang. tiny maps akan dimulai ulang sebentar lagi.",
+  "updateFailed": "Pembaruan tidak berhasil."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("ko", {
   "failDoStopped": "다시 시작하세요. 계속 멈추면 백신 프로그램에서 tiny maps를 허용하세요.",
   "failDoMoved": "tiny maps를 종료한 다음 새 위치에서 다시 여세요.",
   "system": "시스템 메시지: {text}",
-  "retry": "다시 시작"
+  "retry": "다시 시작",
+  "update": "업데이트",
+  "updateLabel": "{version} 버전으로 업데이트",
+  "updateReady": "{version} 버전이 나왔습니다",
+  "updateLoading": "{version} 버전 다운로드 중",
+  "updateInstalling": "설치 중입니다. 잠시 후 tiny maps가 다시 시작됩니다.",
+  "updateFailed": "업데이트하지 못했습니다."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("sw", {
   "failDoStopped": "Ianzishe tena. Ikiendelea kusimama, ruhusu tiny maps kwenye programu yako ya kingavirusi.",
   "failDoMoved": "Ondoka kwenye tiny maps kisha uifungue tena kutoka mahali pake papya.",
   "system": "Ujumbe wa mfumo: {text}",
-  "retry": "Anza tena"
+  "retry": "Anza tena",
+  "update": "Sasisha",
+  "updateLabel": "Sasisha hadi toleo {version}",
+  "updateReady": "Toleo {version} limetoka",
+  "updateLoading": "Inapakua toleo {version}",
+  "updateInstalling": "Inasakinisha. tiny maps itaanza upya baada ya muda mfupi.",
+  "updateFailed": "Usasishaji haukufaulu."
 });

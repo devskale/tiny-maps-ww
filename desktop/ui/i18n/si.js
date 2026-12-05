@@ -42,5 +42,11 @@ tinyMapsStrings("si", {
   "failDoStopped": "එය නැවත ආරම්භ කරන්න. එය දිගටම නතර වේ නම්, ඔබේ ප්‍රතිවෛරස වැඩසටහනේ tiny maps යෙදුමට ඉඩ දෙන්න.",
   "failDoMoved": "tiny maps යෙදුමෙන් පිටවී, එහි නව ස්ථානයෙන් එය නැවත විවෘත කරන්න.",
   "system": "පද්ධති පණිවිඩය: {text}",
-  "retry": "නැවත ආරම්භ කරන්න"
+  "retry": "නැවත ආරම්භ කරන්න",
+  "update": "යාවත්කාලීන කරන්න",
+  "updateLabel": "{version} අනුවාදයට යාවත්කාලීන කරන්න",
+  "updateReady": "{version} අනුවාදය ලැබී ඇත",
+  "updateLoading": "{version} අනුවාදය බාගත වෙමින්",
+  "updateInstalling": "ස්ථාපනය වෙමින්. tiny maps ඉක්මනින් නැවත ආරම්භ වේ.",
+  "updateFailed": "යාවත්කාලීන කිරීම සාර්ථක නොවීය."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("fa", {
   "failDoStopped": "دوباره اجرایش کنید. اگر باز هم متوقف شد، در آنتی‌ویروس خود به tiny maps اجازه دهید.",
   "failDoMoved": "از tiny maps خارج شوید و آن را از محل جدیدش دوباره باز کنید.",
   "system": "پیام سیستم: {text}",
-  "retry": "شروع دوباره"
+  "retry": "شروع دوباره",
+  "update": "به‌روزرسانی",
+  "updateLabel": "به‌روزرسانی به نسخه {version}",
+  "updateReady": "نسخه {version} آمده است",
+  "updateLoading": "در حال دانلود نسخه {version}",
+  "updateInstalling": "در حال نصب. tiny maps چند لحظه دیگر دوباره اجرا می‌شود.",
+  "updateFailed": "به‌روزرسانی انجام نشد."
 });

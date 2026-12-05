@@ -42,5 +42,11 @@ tinyMapsStrings("no", {
   "failDoStopped": "Start det på nytt. Hvis det fortsetter å stoppe, gi tiny maps tillatelse i antivirusprogrammet ditt.",
   "failDoMoved": "Avslutt tiny maps og åpne det igjen fra det nye stedet.",
   "system": "Systemmelding: {text}",
-  "retry": "Start på nytt"
+  "retry": "Start på nytt",
+  "update": "Oppdater",
+  "updateLabel": "Oppdater til versjon {version}",
+  "updateReady": "Versjon {version} er klar",
+  "updateLoading": "Laster ned versjon {version}",
+  "updateInstalling": "Installerer. tiny maps starter på nytt om et øyeblikk.",
+  "updateFailed": "Oppdateringen mislyktes."
 });

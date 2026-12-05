@@ -42,5 +42,11 @@ tinyMapsStrings("sq", {
   "failDoStopped": "Nise përsëri. Nëse ndalet sërish, lejoje tiny maps në antivirusin tënd.",
   "failDoMoved": "Dil nga tiny maps dhe hape përsëri nga vendi i ri.",
   "system": "Mesazh i sistemit: {text}",
-  "retry": "Nis përsëri"
+  "retry": "Nis përsëri",
+  "update": "Përditëso",
+  "updateLabel": "Përditëso në versionin {version}",
+  "updateReady": "Versioni {version} është gati",
+  "updateLoading": "Po shkarkohet versioni {version}",
+  "updateInstalling": "Po instalohet. tiny maps rinis pas pak.",
+  "updateFailed": "Përditësimi nuk u krye."
 });

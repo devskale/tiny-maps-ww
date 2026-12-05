@@ -42,5 +42,11 @@ tinyMapsStrings("zh-CN", {
   "failDoStopped": "请重新启动。如果仍然停止，请在杀毒软件中允许 tiny maps。",
   "failDoMoved": "请退出 tiny maps，然后从新位置重新打开。",
   "system": "系统消息：{text}",
-  "retry": "重新启动"
+  "retry": "重新启动",
+  "update": "更新",
+  "updateLabel": "更新到版本 {version}",
+  "updateReady": "版本 {version} 已推出",
+  "updateLoading": "正在下载版本 {version}",
+  "updateInstalling": "正在安装，tiny maps 马上会重新启动。",
+  "updateFailed": "更新没有成功。"
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("tr", {
   "failDoStopped": "Yeniden başlatın. Durmaya devam ederse antivirüs programınızda tiny maps uygulamasına izin verin.",
   "failDoMoved": "tiny maps uygulamasından çıkın ve yeni konumundan yeniden açın.",
   "system": "Sistem mesajı: {text}",
-  "retry": "Yeniden başlat"
+  "retry": "Yeniden başlat",
+  "update": "Güncelle",
+  "updateLabel": "{version} sürümüne güncelle",
+  "updateReady": "{version} sürümü çıktı",
+  "updateLoading": "{version} sürümü indiriliyor",
+  "updateInstalling": "Yükleniyor. tiny maps birazdan yeniden başlayacak.",
+  "updateFailed": "Güncelleme yapılamadı."
 });

@@ -42,5 +42,11 @@ tinyMapsStrings("fi", {
   "failDoStopped": "Käynnistä se uudelleen. Jos se pysähtyy yhä, salli tiny maps virustorjunnassasi.",
   "failDoMoved": "Lopeta tiny maps ja avaa se uudelleen sen uudesta sijainnista.",
   "system": "Järjestelmän viesti: {text}",
-  "retry": "Käynnistä uudelleen"
+  "retry": "Käynnistä uudelleen",
+  "update": "Päivitä",
+  "updateLabel": "Päivitä versioon {version}",
+  "updateReady": "Versio {version} on saatavilla",
+  "updateLoading": "Ladataan versiota {version}",
+  "updateInstalling": "Asennetaan. tiny maps käynnistyy kohta uudelleen.",
+  "updateFailed": "Päivitys ei onnistunut."
 });

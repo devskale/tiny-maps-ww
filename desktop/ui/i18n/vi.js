@@ -42,5 +42,11 @@ tinyMapsStrings("vi", {
   "failDoStopped": "Hãy khởi động lại. Nếu vẫn cứ dừng, hãy cho phép tiny maps trong chương trình diệt virus của bạn.",
   "failDoMoved": "Thoát tiny maps rồi mở lại từ vị trí mới.",
   "system": "Thông báo hệ thống: {text}",
-  "retry": "Khởi động lại"
+  "retry": "Khởi động lại",
+  "update": "Cập nhật",
+  "updateLabel": "Cập nhật lên phiên bản {version}",
+  "updateReady": "Đã có phiên bản {version}",
+  "updateLoading": "Đang tải phiên bản {version}",
+  "updateInstalling": "Đang cài đặt. tiny maps sẽ khởi động lại trong giây lát.",
+  "updateFailed": "Cập nhật không thành công."
 });

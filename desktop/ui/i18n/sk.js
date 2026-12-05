@@ -42,5 +42,11 @@ tinyMapsStrings("sk", {
   "failDoStopped": "Spustite ho znova. Ak sa bude stále zastavovať, povoľte tiny maps vo svojom antivírusovom programe.",
   "failDoMoved": "Ukončite tiny maps a otvorte ho znova z nového umiestnenia.",
   "system": "Hlásenie systému: {text}",
-  "retry": "Spustiť znova"
+  "retry": "Spustiť znova",
+  "update": "Aktualizovať",
+  "updateLabel": "Aktualizovať na verziu {version}",
+  "updateReady": "Je dostupná verzia {version}",
+  "updateLoading": "Sťahuje sa verzia {version}",
+  "updateInstalling": "Inštaluje sa. tiny maps sa o chvíľu znova spustí.",
+  "updateFailed": "Aktualizácia sa nepodarila."
 });
