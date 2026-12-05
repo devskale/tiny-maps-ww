@@ -1027,11 +1027,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function dropGl(del) {
     if (del && gl) {
       for (const p of [progTag, progBox, progCar]) if (p) gl.deleteProgram(p.p);
-      for (const b of [buf, idx, instBuf, carVb, carIb]) if (b) gl.deleteBuffer(b);
+      for (const b of [buf, idx, instBuf, carVb, carIb, bidx]) if (b) gl.deleteBuffer(b);
       if (vao) gl.deleteVertexArray(vao);
       for (const t of [signTex, atlasTex]) if (t) gl.deleteTexture(t);
     }
-    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = null;
+    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = bidx = null;
+    bidxCap = 0;
     signDirty = true;
   }
   function setupCars() {
