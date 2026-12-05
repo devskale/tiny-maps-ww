@@ -139,7 +139,7 @@ void main() {
   vec3 c = texture(src, uv).rgb;
   float ratio = c.g / max(c.r, 1e-3);
   // (a grey has green as high as red: the key's green stays well under it, so no street or shadow passes for a lid)
-  if (abs(c.r - c.b) > 0.006 || c.r < 0.42 || ratio < 0.33 || ratio > 0.86) discard;
+  if (abs(c.r - c.b) > 0.002 || c.r < 0.42 || ratio < 0.33 || ratio > 0.86) discard;
   if (dbg > 0.5) { o = vec4(1.0, 0.0, 0.0, 1.0); return; }
   // (MapLibre adds 0.03 ambient light and then scales all three channels alike: the ratio keeps the height)
   float hm = clamp((ratio * 0.93 - 0.03 - 0.3) / 0.45, 0.0, 1.0) * 300.0;
@@ -287,6 +287,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     keep("strasse", "paint", "line-opacity", fade(13, 0.35, 15.5));
     keep("haupt", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
     keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 0.35]);
+    // (the U2's purple has red and blue nearly equal: at its edges, blended with the ground, it could pass for a roof
+    // key. A touch bluer it reads the same and never does)
+    keep("ubahn", "paint", "line-color", ["match", ["get", "colour"], "#A862A4", "#A15EB6", ["get", "colour"]]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
