@@ -1535,6 +1535,7 @@ void main() {
     c = r > 1.5 ? vec3(0.05) : mix(vec3(0.55, 0.57, 0.6), vec3(0.06), smoothstep(0.62, 0.7, r));
     gloss = 0.15;
   } else if (m == 9) { c = mix(vec3(0.07), vec3(0.15), step(0.5, fract(v_p.x * 8.0))); gloss = 0.05; }
+  else if (m == 25) { c = mix(vec3(0.30, 0.31, 0.33), vec3(0.40, 0.41, 0.43), step(0.5, fract(v_p.x * 8.0))); gloss = 0.1; }
   else if (m == 10) { c = gl0; glass = 1.0; }
   else if (m == 11) {
     // the destination display: the line and where it goes (amber dots where it shows none)
@@ -1617,7 +1618,7 @@ function invert4(m) {
    back, s to its left, z up from the rail or the road) and kept on the GPU ---------- */
 // what the shader paints on a face (see CAR_FS)
 const MT = { PAINT: 0, PAINT2: 1, PAINT3: 2, WIN: 3, DOOR: 4, DOORL: 5, DARK: 6, METAL: 7, WHEEL: 8, BELLOWS: 9, GLASS: 10,
-  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24 };
+  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24, BELLOWG: 25 };
 const VS = 9;   // numbers per corner: a, s, z, its normal (a, s, z), material, u, v
 // (LOD: building the plainer shapes drawn further out, below DETAIL_FROM: noses of fewer sections, doors flush with the
 // side, a wheel of fewer faces, no mirrors; a third of the corners)
@@ -1642,7 +1643,7 @@ function quad(G, p, m, uv = null, inside = null, ns = null) {
 function sideSign(G, a0, a1, z0, z1, hw) {
   if (LOD) return;
   for (const side of [1, -1]) {
-    const s = side * (hw + 0.03), uv = side > 0 ? [[1, 1], [0, 1], [0, 0], [1, 0]] : [[0, 1], [1, 1], [1, 0], [0, 0]];
+    const s = side * (hw + 0.07), uv = side > 0 ? [[1, 1], [0, 1], [0, 0], [1, 0]] : [[0, 1], [1, 1], [1, 0], [0, 0]];
     quad(G, [[a0, s, z0], [a1, s, z0], [a1, s, z1], [a0, s, z1]], MT.SIGN, uv, [(a0 + a1) / 2, 0, (z0 + z1) / 2]);
   }
 }
@@ -1854,8 +1855,10 @@ function tank(G, a0, a1, s, z, r, m = MT.METAL, n = 10) {
 }
 // a joint between two parts: a bellows of the section's shape a little smaller, from `gap` behind the part's back to
 // it (or a portal, full size, as the ULF's)
-function joint(G, gap, w, z0, z1, m = MT.BELLOWS) {
+// (cover: the plate over it at roof height, bridging the two roofs, as on Wien's trams: its top, its width)
+function joint(G, gap, w, z0, z1, m = MT.BELLOWS, cover = null) {
   const hw = w / 2, a0 = -gap - 0.06, a1 = 0.06, r = 0.25, c = [(a0 + a1) / 2, 0, (z0 + z1) / 2];
+  if (cover) box(G, a0 - 0.12, a1 + 0.12, -cover[1] / 2, cover[1] / 2, z1 - 0.04, cover[0], m);
   for (const side of [1, -1]) quad(G, [[a0, side * hw, z0], [a1, side * hw, z0], [a1, side * hw, z1 - r], [a0, side * hw, z1 - r]], m, null, c);
   for (const side of [1, -1]) quad(G, [[a0, side * hw, z1 - r], [a1, side * hw, z1 - r], [a1, side * (hw - r), z1], [a0, side * (hw - r), z1]], m, null, c);
   quad(G, [[a0, hw - r, z1], [a1, hw - r, z1], [a1, -(hw - r), z1], [a0, -(hw - r), z1]], m, null, c);
@@ -1953,7 +1956,17 @@ const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_N
 const FLX_2 = both("flex2", (G) => { flexBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
 const FLX_3 = both("flex3", (G) => { flexBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
 const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
-const TR_JOINT = shape("trJoint", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
+// (Wien's trams: the joints grey bellows, recessed, a grey plate over them bridging the roofs)
+const TR_JOINT = shape("trJoint", (G) => joint(G, 0.3, 2.15, 0.25, 3.1, MT.BELLOWG, [TR.H - 0.04, 1.7]));
+/* the capitals' low-floor trams (LIVERY): a Flexity's shape painted in the body colour up to the windows (1.22 m) and
+   in the third above them, as the Artic, the Variotram and the Urbos SL18 are, their joints dark bellows */
+const capStrips = [[1.22, MT.PAINT], [2.62, MT.WIN], [TR.H - TR.r, MT.PAINT3]];
+const flexPBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: capStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map(trDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
+const FLXP_1 = both("flexP1", (G) => { flexPBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
+const FLXP_2 = both("flexP2", (G) => { flexPBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
+const FLXP_3 = both("flexP3", (G) => { flexPBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
+const FLXP_5 = both("flexP5", (G) => { flexPBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
+const TRP_JOINT = shape("trJointP", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
 
 const ulfStrips = [[0.95, MT.PAINT], [1.05, MT.PAINT3], [2.62, MT.WIN], [3.05, MT.PAINT3]];
 const ULF = { w: 2.4, H: 3.3, zb: 0.12, r: 0.25 };
@@ -2110,6 +2123,8 @@ const TYPES = {
   T1: { kind: "metro", label: "U6 type T1", w: T1.w, h: T1.H + 2, parts: [0, 1, 2, 3].flatMap((i) => t1Unit(i === 0, i === 3)), c1: COL.t1grey, c2: COL.roof, c3: COL.red },
   FLEX: { kind: "tram", label: "Flexity (type D)", w: TR.w, h: TR.H + 2.3, ...red,
     parts: [part(FLX_1, 7.3, { sign: true, gap: 0.3 }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_3, 4.9, { gap: 0.3, joint: TR_JOINT }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_5, 7.3, { joint: TR_JOINT })] },
+  FLEXP: { kind: "tram", label: "Low-floor tram", w: TR.w, h: TR.H + 2.3, ...red,
+    parts: [part(FLXP_1, 7.3, { sign: true, gap: 0.3 }), part(FLXP_2, 6.6, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_3, 4.9, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_2, 6.6, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_5, 7.3, { joint: TRP_JOINT })] },
   ULFA: { kind: "tram", label: "ULF A", w: ULF.w, h: ULF.H + 2.4, parts: ulf(5, ULF_MA, 3.85), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
   ULFB: { kind: "tram", label: "ULF B", w: ULF.w, h: ULF.H + 2.4, parts: ulf(7, ULF_MB, 4.2), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
   E2C5: { kind: "tram", label: "E2 with c5", w: E2.w, h: E2.H + 2.2, c1: COL.red, c2: COL.white, c3: COL.red,
@@ -2152,7 +2167,7 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
    colours (c1 the body, c2 the second colour and the roof, c3 the third: the band above the windows, the doors); a kind
    or a city not named runs Wien's (KIND_TYPES, in Wien's colours). Each a type of the shapes above, so no vehicle
    costs more than in Wien
-   - Helsinki (HSL): the trams green below, white above, as the Artic and the Variotram (a Flexity's shape); the metro
+   - Helsinki (HSL): the trams green up to the windows, white above, as the Artic and the Variotram (FLEXP); the metro
      orange; the local trains white with purple; the buses HSL blue with a white roof
    - Oslo (Ruter): the trams blue with a blue-grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
      silver as Wien's (the MX3000 is too)
@@ -2161,13 +2176,13 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
 const SIGN_INK = { london: "#F3F1E8", oslo: "#FFB238", helsinki: "#FFC94A" };
 const LIVERY = {
   helsinki: {
-    tram: { types: [["FLEX", 1]], c1: "#00985F", c2: "#F0F1EE", c3: "#F0F1EE" },
+    tram: { types: [["FLEXP", 1]], c1: "#00985F", c2: "#F0F1EE", c3: "#F0F1EE" },
     metro: { types: [["V", 1]], c1: "#FF6319", c2: "#C4C7CA", c3: "#FF6319" },
     rail: { types: [["TW500", 1]], c1: "#ECEDEA", c2: "#C4C7CA", c3: "#8C4799" },
     bus: { types: [["BUS12P", 0.8], ["BUSGP", 0.2]], c1: "#007AC9", c2: "#F0F1EE", c3: "#007AC9" },
   },
   oslo: {
-    tram: { types: [["FLEX", 1]], c1: "#2A6BC2", c2: "#B3C3D8", c3: "#2A6BC2" },
+    tram: { types: [["FLEXP", 1]], c1: "#2A6BC2", c2: "#B3C3D8", c3: "#2A6BC2" },
     bus: { types: [["BUS12P", 0.65], ["BUSGP", 0.35]], c1: "#E60000", c2: "#D3D5D7", c3: "#E60000" },
   },
   london: { bus: { types: [["DD", 1]], c1: "#E1251B", c2: "#C81E17", c3: "#E1251B" } },
