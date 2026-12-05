@@ -982,6 +982,11 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .photo-shot:active span { transform: scale(.9); }
 .photo-shot[aria-busy="true"] span { background: rgb(255 255 255 / .45); animation: photo-busy 1s ease-in-out infinite alternate; }
 @keyframes photo-busy { to { transform: scale(.8); } }
+/* (less motion asked for: the shutter and a busy button stay still, dimmed, while the picture or the request runs) */
+@media (prefers-reduced-motion: reduce) {
+  .photo-shot[aria-busy="true"] span { animation: none; transform: scale(.85); }
+  .controls button[data-busy="true"] svg { animation: none; opacity: .55; }
+}
 .photo-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26 / .94); pointer-events: auto; }
 .photo-done[hidden] { display: none; }
 .photo-done img { max-width: 100%; max-height: calc(100% - 96px); min-height: 0; border-radius: 6px; box-shadow: 0 8px 30px rgb(0 0 0 / .5); }

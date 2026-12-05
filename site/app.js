@@ -5977,6 +5977,13 @@ async function applyLook() {
 /* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
    small mark and the sources in a corner, shared on a phone or saved on a computer ---------- */
 let photo = null;
+// (the Öffis in the picture: their operator's credit from feeds.json, as the sources list has it, with its licence
+// where the credit does not name one: Wiener Linien Open Data, CC BY 4.0)
+const transitCredit = () => {
+  const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
+  if (!F?.credit) return "";
+  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.`;
+};
 $("photoBtn")?.addEventListener("click", async () => {
   if (photo) { photo.close(); return; }
   const [lens, mod] = await Promise.all([import(`./miniatur.mjs?v=${V}`), import(`./photo.mjs?v=${V}`)]).catch(() => [null, null]);
@@ -5985,7 +5992,7 @@ $("photoBtn")?.addEventListener("click", async () => {
   photo = mod.openPhoto({ map, makeLens: lens.makeLens, miniLens: mini?.on ? mini.lens : null, tr,
     // (the City of Vienna also when its building model is in the picture)
     credits: () => `\u00A9\uFE0E ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? ` Datenquelle: basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.`
-      : bkmActive ? " Stadt Wien, CC BY 4.0." : ""),
+      : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
 if (!WORLD) {
