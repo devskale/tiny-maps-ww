@@ -1,6 +1,8 @@
-// tiny maps on your own computer: the same Worker as maps.nenaj.at and world.nenaj.at, serving the files in site/.
-// Austria opens on http://localhost:8787, the world one port up. Map tiles, departures, routes and the address search
-// still come from the internet, through the same open services as online.
+// tiny maps on your own computer: the same Worker as maps.nenaj.at, serving the files in site/. Everything opens on
+// http://localhost:8787 (Austria at /, Vienna at /wien, the world at /welt). One port up is what was the world's own
+// address before it moved to /welt: as world.nenaj.at online, it now only hands its favourites and settings over to
+// /welt (site/move.js). Map tiles, departures, routes and the address search still come from the internet, through
+// the same open services as online.
 //   deno run -A local/serve.mjs            (needs the built pages: python3 scripts/pages.py)
 //   the portable app is this file compiled with Deno, see .github/workflows/portable.yml
 import worker from "../worker.js";
@@ -83,7 +85,8 @@ const cacheDefault = {
 Object.defineProperty(globalThis.caches, "default", { value: cacheDefault });
 const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughOnException() {} };
 
-// two addresses, as online: the Worker tells Austria and the world apart by the first part of the host name
+// two addresses, as online: the Worker tells the maps and the world's former address apart by the first part of the
+// host name
 // How often the map asks for live readings of the Öffis, in seconds (worker.js paced()): online the pace is slow
 // because every visitor shares one daily limit; here you are the only one, so by default every 30 s for the trips
 // already known and 10 s for vehicles new in view. LIVE_EVERY and LIVE_FRESH change it (the launcher sets them)
@@ -114,7 +117,8 @@ function serve(port, sub) {
       out.headers.set("Location", origin + u.pathname + u.search + u.hash);
       return out;
     }
-    // the map pages learn both local addresses, so the links between Austria and the world stay on this computer
+    // the pages learn both local addresses: the hand-over page goes on to the first, the maps know the second as the
+    // world's former address (see OLD_WORLD in app.js)
     if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
       const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}`);
       const out = new Response(html, res);
@@ -141,7 +145,7 @@ console.log(`
 
   Österreich / Austria   ${maps}
   Wien / Vienna          ${maps}/wien
-  Welt / World           ${world}
+  Welt / World           ${maps}/welt
 
   Fenster schließen oder Strg+C zum Beenden.
   Close this window or press Ctrl+C to stop.

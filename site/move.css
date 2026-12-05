@@ -1,0 +1,17 @@
+/* world.nenaj.at's one page (move.html): mostly never seen, as it goes on at once; an installed app shows it */
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+:root { --ui: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; place-items: center; padding: 24px; background: #110B2B; color: #F5F8FC; font-family: var(--ui); -webkit-font-smoothing: antialiased; }
+main { display: grid; gap: 16px; width: min(380px, 100%); padding: 28px 24px 24px; background: rgb(9 15 26 / .94); box-shadow: 0 12px 40px rgb(5 8 13 / .45); }
+h1 { margin: 0; font: 700 26px/1.15 var(--ui); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+p { margin: 0; color: #AEBBCD; font: 600 18px/1.35 var(--ui); overflow-wrap: normal; hyphens: manual; }
+a { display: block; padding: 14px; background: #FF3D8F; color: #0A121E; font: 700 18px/1.1 var(--ui); letter-spacing: .06em; text-transform: uppercase; text-align: center; text-decoration: none; }
+a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* (shown at once only in an installed app, see move.js; elsewhere only if the hand-over has not happened after a few
+   seconds, so a browser that cannot run move.js still has the link) */
+main { animation: appear 0s 3s both; }
+html[data-show] main { animation: none; }
+@keyframes appear { from { visibility: hidden; } to { visibility: visible; } }

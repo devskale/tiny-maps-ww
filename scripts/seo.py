@@ -10,7 +10,7 @@ Data: OpenStreetMap (ODbL); towns and populations from data/towns.osm.json (Over
 """
 import datetime as dt
 import html
-import json, shutil
+import json
 import math
 import os
 import re
@@ -202,24 +202,9 @@ MAPS = [("Österreich / Austria", "https://maps.nenaj.at/", "all of Austria as o
         ("Wien / Vienna", "https://maps.nenaj.at/wien", "Vienna with live departures and public transport trips")] + [
         (n, f"https://maps.nenaj.at/{s}", f"{n} with all its places") for s, n in (("graz", "Graz"), ("linz", "Linz"), ("salzburg", "Salzburg"),
         ("innsbruck", "Innsbruck"), ("klagenfurt", "Klagenfurt"), ("stpoelten", "St. Pölten"), ("bregenz", "Bregenz"), ("eisenstadt", "Eisenstadt"))] + [
-        ("World", "https://world.nenaj.at/", "the world as a globe; picked countries become one island")]
-
-
-def world_site():
-    """world.nenaj.at has no list pages: an llms.txt that points to the maps and the lists, robots and a sitemap."""
-    base = os.path.join(ROOT, "p", "world.nenaj.at")
-    for old in ("orte", "en"):
-        shutil.rmtree(os.path.join(base, old), ignore_errors=True)
-    os.makedirs(base, exist_ok=True)
-    txt = ("# tiny maps: World\n\n> The real world as an open-world game map: a globe in a dusk sky where any countries you pick "
-           "become one island, with every capital and the larger cities. Data from OpenStreetMap and Natural Earth. "
-           "50 languages, no ads, no cookies, no accounts.\n\n## Maps\n\n" + "".join(f"- [{n}]({u}): {d}\n" for n, u, d in MAPS)
-           + "\n## Lists of places\n\n- [Places in Austria (German)](https://maps.nenaj.at/orte/): restaurants, coffee houses, ATMs, pharmacies and more, per town and kind\n"
-           "- [Places in Austria (English)](https://maps.nenaj.at/en/places/): the same lists in English\n")
-    open(os.path.join(base, "llms.txt"), "w").write(txt)
-    open(os.path.join(base, "robots.txt"), "w").write("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://world.nenaj.at/sitemap.xml\n")
-    open(os.path.join(base, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        f"<url><loc>https://world.nenaj.at/</loc><lastmod>{TODAY.isoformat()}</lastmod></url>\n</urlset>\n")
+        ("World", "https://maps.nenaj.at/welt", "the world as a globe; picked countries become one island")] + [
+        (n, f"https://maps.nenaj.at/{s}", d) for s, n, d in (("helsinki", "Helsinki", "Helsinki's trams, metro, local trains and buses live from HSL's open data"),
+        ("oslo", "Oslo", "Oslo's T-bane, trams and buses by their real-time delays from Entur"), ("london", "London", "central London's buses by TfL's live arrival predictions"))]
 
 
 def kind_label(lang, cat):
@@ -353,8 +338,9 @@ def main():
                            brand=lambda lang, n=c["name"]: n if lang == "de" else PLACE_EN.get(n, n), og=slug)
         c["listed"] = sum(n for _, _, n in made)
         print(slug, len(made), "kinds,", len(site.urls), "pages so far")
+    # the world and the capitals with live Öffis, on the same address
+    site.urls += ["https://maps.nenaj.at/welt"] + [f"https://maps.nenaj.at/{s}" for s, F in json.load(open(os.path.join(ROOT, "data", "feeds.json"))).items() if F.get("page") == "world"]
     austria(cities, others, city_hub, site)
-    world_site()
 
 
 def austria(cities, others, city_hub, site):

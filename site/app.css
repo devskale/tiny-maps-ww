@@ -959,9 +959,52 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .take-bar { height: 12px; border-radius: 6px; background: rgb(255 255 255 / .18); overflow: hidden; }
 .take-bar span { display: block; height: 100%; background: var(--hot); }
 .take-fit { font: 600 15px/1.3 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+/* from Google Maps (the Bogen page "Google-Import"): how to get the files, then the places to tick */
+.fav-take.is-google { width: 400px; }
+.gi-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gi-step { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: rgb(255 255 255 / .06); }
+.gi-step-n { font: 700 14px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--hot); }
+.gi-step-t { font: 500 16px/1.35 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+.gi-step-t a { color: #9FD4FF; }
+.gi-pick { justify-content: center; }
+.gi-pick .take-title { flex: none; }
+.gi-note { font-size: 14px; }
+.gi-count { display: flex; align-items: baseline; gap: 12px; }
+.gi-count b { font: 700 44px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.gi-count-t { display: flex; flex-direction: column; gap: 2px; font: 600 15px/1.25 var(--font-ui); color: var(--dim); overflow-wrap: normal; hyphens: manual; }
+.gi-search { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.gi-search svg { width: 24px; height: 24px; }
+.gi-search .take-title { font-size: 16px; }
+.gi-search .take-hint { font-size: 13px; }
+.gi-run { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgb(255 255 255 / .06); }
+.gi-run-now { font: 600 16px/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-run-detail { font: 500 13px/1.3 var(--font-ui); color: var(--dim); overflow-wrap: normal; hyphens: manual; }
+.gi-run-acts { display: flex; gap: 8px; }
+.gi-run-acts button { flex: 1; min-height: 44px; border: 0; background: rgb(255 255 255 / .12); color: var(--fg); font: 700 15px/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; }
+.gi-run-acts .gi-stop { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.gi-all { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 32px; font: 600 16px/1.2 var(--font-ui); cursor: pointer; }
+.gi-all-t { flex: 1; }
+.gi-all-n { font-size: 15px; color: var(--dim); }
+.gi-all input, .gi-row input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--hot); }
+.gi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-height: 96px; max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.gi-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; background: rgb(255 255 255 / .06); }
+.gi-row.is-now { background: rgb(255 255 255 / .12); }
+.gi-row:has(input:disabled) .gi-n { color: var(--dim); }
+.gi-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.gi-n { font: 600 17px/1.2 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-s { font: 500 13px/1.3 var(--font-ui); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-s:empty { display: none; }
+.gi-tag { flex: none; padding: 4px 8px; background: rgb(255 255 255 / .12); font: 700 13px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.gi-tag.is-now { background: var(--hot); color: var(--ink); }
+.gi-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgb(255 255 255 / .14); }
+.gi-cap { margin: 0; font: 600 14px/1.35 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+.gi-save { min-height: 52px; padding: 12px; border: 0; background: var(--hot); color: var(--ink); font: 700 18px/1.15 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; }
+.gi-save:hover:not(:disabled) { background: #FF66B0; }
+.gi-save:disabled { opacity: .45; cursor: default; }
+.gi-small { margin: 0; font: 500 13px/1.3 var(--font-ui); color: var(--dim); text-align: center; }
 /* on a phone the sheet from below, as wide as the screen (the share menu's sheet) */
 @media (max-width: 640px) {
-  .fav-take, .fav-take.is-qr { width: auto; max-height: calc(100dvh - 24px); }
+  .fav-take, .fav-take.is-qr, .fav-take.is-google { width: auto; max-height: calc(100dvh - 24px); }
   .fav-take::before { flex: none; }
   .take-head h2 { font-size: 22px; }
 }

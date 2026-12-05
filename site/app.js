@@ -10,15 +10,16 @@ const DV = "ea3ceee1ffc1";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-// Austria and every city live on maps.nenaj.at (/, /wien, /graz ...), the world on world.nenaj.at
-// (run on your own computer, local/serve.mjs names its two addresses on the page instead)
-const HOME_OF = { maps: document.documentElement.dataset.maps || "https://maps.nenaj.at", world: document.documentElement.dataset.world || "https://world.nenaj.at" };
-const ON_MAPS = document.documentElement.dataset.maps ? location.origin === HOME_OF.maps : !location.hostname.startsWith("world.");
-const cityUrl = (c, hash = "") => c.mode === "world" ? `${HOME_OF.world}/${hash}`
-  : (ON_MAPS ? "" : HOME_OF.maps) + (c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
+// One app on one address, maps.nenaj.at: all Austria (/), every city (/wien, /graz ...), the world (/welt) and the
+// capitals with live Öffis (/helsinki ...), with one list of favourites and one set of settings. The world's former
+// address, world.nenaj.at, only hands over (site/move.js). Austria and its cities change in the page (enterCity); the
+// world is a page of its own on the same address (another map style: a globe).
+// (run on your own computer, local/serve.mjs names its addresses on the page: OLD_WORLD is its second port)
+const OLD_WORLD = document.documentElement.dataset.world || "https://world.nenaj.at";
+const cityUrl = (c, hash = "") => (c.mode === "world" ? "/welt" : c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
 // which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
 // (FEEDS: the cities whose public transport moves on the map, with their timetable and real-time sources,
-// site/data/feeds.json; the capitals among them are the world page opening on the city, world.nenaj.at/helsinki)
+// site/data/feeds.json; the capitals among them are the world page opening on the city, maps.nenaj.at/helsinki)
 const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
   || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
@@ -48,13 +49,12 @@ document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
 document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
-// a page kept on this device from an older deploy can show another city than the address names (world.nenaj.at
-// showing Wien): then throw away what is kept here and load fresh, once
+// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/welt
+// showing Austria): then throw away what is kept here and load fresh, once
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-  // a capital's page is a world page: on the Austrian address it moves to the world's (maps.nenaj.at/oslo)
-  if (sub === "maps" && FEEDS[path]?.page === "world") location.replace(`${HOME_OF.world}/${path}${location.search}${location.hash}`);
-  const expected = sub === "world" ? "welt" : sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
+  // (the world and the capitals are world pages: data-city "welt")
+  const expected = sub === "maps" ? (path === "welt" || FEEDS[path]?.page === "world" ? "welt" : CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
     (async () => {
       try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
@@ -63,6 +63,33 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
     })();
   }
 }
+// The move from world.nenaj.at (site/move.js): the settings kept there fill what is not set here yet, before anything
+// reads them (the favourites follow once the map is up, see "the move from world.nenaj.at" below). Only when the visit
+// really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
+// asked about as any favourites link's are.
+const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+// (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
+// site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
+const MOVED_IN = (() => {
+  const q = location.search.slice(1).split("&").filter((x) => x && !/^von(=|$)/.test(x)), search = q.length ? "?" + q.join("&") : "";
+  const parts = location.hash.slice(1).split("&");
+  if (!parts.includes("umzug")) {
+    if (search !== location.search) history.replaceState(history.state, "", location.pathname + search + location.hash);
+    return false;
+  }
+  let ok = false;
+  try { ok = new URL(document.referrer).origin === new URL(OLD_WORLD).origin; } catch {}
+  const set = parts.find((x) => x.startsWith("wset="));
+  if (ok && set) {
+    try {
+      const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(set.slice(5).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+      for (const k of SETTING_KEYS) if (typeof o?.[k] === "string" && o[k].length <= 2000 && localStorage.getItem(k) === null) localStorage.setItem(k, o[k]);
+    } catch {}
+  }
+  const rest = parts.filter((x) => !x.startsWith("wset=") && (ok || x !== "umzug"));
+  history.replaceState(history.state, "", location.pathname + search + (rest.length ? "#" + rest.join("&") : ""));
+  return ok;
+})();
 // the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
@@ -1010,8 +1037,9 @@ function buildLegend() {
     const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)).map((c) => {
       const li = document.createElement("li"), a = document.createElement("a");
       a.className = "kind city-link"; a.href = cityUrl(c);
-      // (the link stays a real link for search engines; on maps.nenaj.at a click flies there instead of loading a page)
-      if (ON_MAPS && c.mode !== "world") a.addEventListener("click", (e) => {
+      // (the link stays a real link for search engines; on Austria's pages a click flies there instead of loading a
+      // page; the world is a page of its own, and from the world every city's link opens its page)
+      if (!WORLD && c.mode !== "world") a.addEventListener("click", (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
         e.preventDefault();
         if (c.mode === "tiles") map.fitBounds([[9.53, 46.37], [17.16, 49.02]], { padding: 40, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 2400 });
@@ -1022,14 +1050,14 @@ function buildLegend() {
       a.append(dot, t); li.append(a); return li;
     });
     list.append(h, ...items);
-    // the capitals whose Öffis move live (feeds.json): each on world.nenaj.at/<city>, its dot in its operator's
+    // the capitals whose Öffis move live (feeds.json): each on maps.nenaj.at/<city>, its dot in its operator's
     // colour, the source's name where the other rows have their counts; on the world page a click flies there
     const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
     if (!live.length) return;
     const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr("Öffis in Europa");
     list.append(lh, ...live.map(([slug, f]) => {
       const li = document.createElement("li"), a = document.createElement("a");
-      a.className = "kind city-link is-live"; a.href = `${HOME_OF.world}/${slug}`;
+      a.className = "kind city-link is-live"; a.href = `/${slug}`;
       if (FOCUS?.slug === slug) a.dataset.here = "1";
       if (WORLD) a.addEventListener("click", (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
@@ -1616,7 +1644,7 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `${HOME_OF.world}/${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/welt${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }
@@ -2183,7 +2211,7 @@ $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(card
 function report() {
   return import(`./report.mjs?v=${V}`).then((m) => {
     m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
-      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : WORLD ? "world.nenaj.at" : "maps.nenaj.at" });
+      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
     reportMod = m;
     return m;
   });
@@ -3708,8 +3736,8 @@ const cityMarks = [];
     const side = { stpoelten: "left", wien: "right", eisenstadt: "below", bregenz: "right", innsbruck: "below" }[c.slug];
     if (side) el.dataset.side = side;
     el.title = tr("{city} mit allen Details öffnen", { city: c.name });
-    // on maps.nenaj.at the map flies into the city on the same page; elsewhere the city's own site opens
-    el.addEventListener("click", (e) => { e.stopPropagation(); if (ON_MAPS) enterCity(c); else location.href = cityUrl(c); });
+    // the map flies into the city on the same page
+    el.addEventListener("click", (e) => { e.stopPropagation(); enterCity(c); });
     marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
   }
   // gone as soon as the first blips (stations, sights) come in, so names and blips never share the screen
@@ -3755,7 +3783,7 @@ function showPlace(c) {
     applyFilters();
   }
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
-  if (ON_MAPS) history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+  history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
@@ -3765,6 +3793,45 @@ if (!WORLD) map.on("moveend", () => {
   const c = Object.values(CITIES).find((x) => !x.mode && x.bounds && p.lng > x.bounds[0][0] && p.lng < x.bounds[1][0] && p.lat > x.bounds[0][1] && p.lat < x.bounds[1][1]);
   if (c && c.slug !== shownPlace?.slug) enterCity(c, false);
 });
+
+/* ---------- the world page follows where the view is: a capital with live Öffis (/london), an Austrian city (/wien),
+   Austria (/) or the world (/welt) names the legend, the tab and the address, so a reload or a shared link opens the
+   page for that place. (The Öffis already follow the view, see the vehicles' city below, and so does Miniatur.) A new
+   place counts once the middle of the view has stayed in it for a second, at a zoom where it means something: no
+   flapping at a border, and a flight that only passes over a city changes nothing ---------- */
+function worldPlace() {
+  const z = map.getZoom(), c = map.getCenter(), p = [c.lng, c.lat];
+  const inB = (b) => b && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1];
+  if (z >= 9) {
+    for (const [slug, F] of Object.entries(FEEDS)) if (F.page === "world" && inB(F.bounds)) return { slug, name: placeName(F.name), path: `/${slug}` };
+    for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
+  }
+  if (z >= 6 && inAustria(p)) return { slug: "oesterreich", name: CITIES.oesterreich.name, path: "/" };
+  return { slug: "welt", name: CITY.name, path: "/welt" };
+}
+// (Austria's border once it is loaded on the world page, else the box around it)
+const inAustria = (p) => (AT_AREA ? inRing(p, AT_AREA.coordinates[0]) : p[0] > AT_BOX[0][0] && p[0] < AT_BOX[1][0] && p[1] > AT_BOX[0][1] && p[1] < AT_BOX[1][1]);
+let worldHere = WORLD ? (FOCUS?.slug || "welt") : null;
+if (WORLD) {
+  let timer = 0, pending = null;
+  const apply = (pl) => {
+    worldHere = pl.slug;
+    document.title = `${pl.name}, ${tr("Karte")}`;
+    document.querySelector(".legend-title").textContent = pl.name;
+    for (const a of document.querySelectorAll(".city-link.is-live")) a.dataset.here = a.getAttribute("href") === pl.path ? "1" : "";
+    if (location.pathname !== pl.path) history.replaceState(history.state, "", pl.path + location.search + location.hash);
+  };
+  const follow = () => {
+    const pl = worldPlace();
+    if (pl.slug === worldHere) { clearTimeout(timer); pending = null; return; }
+    if (pending === pl.slug) return;
+    pending = pl.slug; clearTimeout(timer);
+    timer = setTimeout(() => { pending = null; const now = worldPlace(); if (now.slug === pl.slug && now.slug !== worldHere) apply(now); }, 1000);
+  };
+  map.on("moveend", follow);
+  // (and once the map is up: opened as /welt#map=15/48.2/16.37 it is in Wien from the start)
+  map.once("idle", follow);
+}
 
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
 // a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
@@ -4061,10 +4128,9 @@ $("askHere").addEventListener("click", useMyPosition);
 $("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
 
 /* ---------- saved places: home, work and the favourites (the hearts), kept only in this browser (localStorage
-   "tv-saved"), never sent. One list per address: maps.nenaj.at (Austria and every city) has its own, world.nenaj.at
-   (the world and the capitals) its own, as a browser keeps each site's storage apart. A link can carry the list from
-   one to the other, or to another device (see the end of this part); nothing leaves the device unless the person
-   shares that link. A favourite is kind "star" (it was "Merken" before the heart), so lists saved earlier load as
+   "tv-saved"), never sent. One list for the whole map: Austria, every city, the world and the capitals share one
+   address (the world's former own address handed its list over, site/move.js). A link carries it to another device
+   (see the end of this part); nothing leaves the device unless the person shares that link. A favourite is kind "star" (it was "Merken" before the heart), so lists saved earlier load as
    they are ---------- */
 const SAVE_KINDS = { home: "Zuhause", work: "Arbeit", star: "Favorit" };
 const SAVE_MAX = 200;
@@ -4377,7 +4443,7 @@ function renderFavList() {
   acts.append(take, el("span", "fav-take-hint", tr("QR-Code, Datei oder Link")));
   if (ftk.btn && !$("favTake").hidden) ftk.btn = take;
   if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.")), acts); return; }
-  ul.replaceChildren(...rows, note(tr(ON_MAPS ? "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste." : "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.")), acts);
+  ul.replaceChildren(...rows, note(tr("Gespeichert, nur auf diesem Gerät")), acts);
 }
 map.on("moveend", () => { if (favListOpen) renderFavList(); });
 
@@ -4410,6 +4476,7 @@ async function openFavTake(btn) {
 }
 function closeFavTake() {
   if ($("favTake").hidden) return;
+  giStop();
   $("favTake").hidden = true; ftk.gen++;
   ftk.btn?.setAttribute("aria-expanded", "false");
 }
@@ -4428,6 +4495,8 @@ const TAKE_ICON = {
   save: '<path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   load: '<path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   link: '<path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2M13.8 10.2a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  google: '<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  search: '<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   back: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   close: '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" fill="none"/>',
 };
@@ -4446,7 +4515,8 @@ function takeHead(title, back) {
   const head = el("header", "take-head");
   if (back) {
     const b = el("button", "take-icon-btn"); b.type = "button"; b.setAttribute("aria-label", tr("Zurück")); b.title = tr("Zurück");
-    b.append(svgIcon("back")); b.addEventListener("click", () => { ftk.view = "main"; renderFavTake(); });
+    // (back to the main view, or to the one named: from the Google list back to how to get the files)
+    b.append(svgIcon("back")); b.addEventListener("click", () => { giStop(); ftk.view = typeof back === "string" ? back : "main"; renderFavTake(); });
     head.append(b);
   }
   const h = el("h2", "", title); h.id = "favTakeTitle"; h.dir = "auto";
@@ -4471,7 +4541,10 @@ function renderFavTake() {
   const gen = ++ftk.gen, all = savedList(), l = takeList(), empty = !l.length;
   ftk.link = null;
   s.classList.toggle("is-qr", ftk.view === "qr" && !empty);
+  s.classList.toggle("is-google", ftk.view === "google-list");
   if (ftk.view === "qr" && !empty) { renderFavTakeQr(gen, l); return; }
+  if (ftk.view === "google") { renderGoogle(); return; }
+  if (ftk.view === "google-list" && gi.items) { renderGoogleList(); return; }
   const lead = el("p", "take-lead", all.length ? tr("Favoriten: {n}. Sie sind nur auf diesem Gerät gespeichert. So kommen sie auf ein anderes Handy oder in eine Datei.", { n: fmt(all.length) })
     : tr("Noch keine Favoriten auf diesem Gerät. Eine gesicherte Liste kannst du hier laden."));
   const ways = el("div", "take-ways");
@@ -4479,18 +4552,11 @@ function renderFavTake() {
   const saveWay = takeWay("save", tr("Als Datei sichern"), tr("Zum Aufheben, auch für einen Computer."), saveFavFile);
   const loadWay = takeWay("load", tr("Datei laden"), tr("Eine gesicherte Liste hier dazunehmen."), () => $("favFile").click(), empty);
   const linkWay = takeWay("link", tr("Link senden"), tr("Per Nachricht, an dich oder an andere."), shareFavs);
+  const googleWay = takeWay("google", tr("Aus Google Maps laden"), tr("Gespeicherte Orte und Listen aus Google Takeout."), () => { ftk.view = gi.items ? "google-list" : "google"; renderFavTake(); });
   qrWay.disabled = saveWay.disabled = empty;
   linkWay.disabled = true;
-  ways.append(...(empty ? [loadWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, linkWay]));
-  const other = el("button", "take-other"); other.type = "button";
-  other.append(el("span", "take-title", tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen")),
-    el("span", "take-hint", tr(ON_MAPS ? "Die Weltkarte hat eine eigene Liste." : "Die Österreich-Karte hat eine eigene Liste.")));
-  other.disabled = !all.length;
-  other.addEventListener("click", async () => {
-    const { packBytes, toBase64url } = ftk.mods;
-    location.href = `${ON_MAPS ? HOME_OF.world : HOME_OF.maps}/#fav=${toBase64url(await packBytes(savedList()))}`;
-  });
-  s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways, other);
+  ways.append(...(empty ? [loadWay, googleWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, googleWay, linkWay]));
+  s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways);
   placeFavTake();
   // the link is packed now, so the system's share sheet opens in the tap itself (Safari wants that)
   if (!empty) favTakeLink(gen, l).then(() => { if (gen === ftk.gen) linkWay.disabled = false; });
@@ -4577,6 +4643,171 @@ $("favFile").addEventListener("change", async (e) => {
   if (!l.length) { flash(tr("In dieser Datei sind keine Favoriten.")); return; }
   askImport(l, "file");
 });
+/* ---------- from Google Maps: the saved places of a Google Takeout export ("Saved Places.json" and the lists' CSV
+   files), read on this device by site/gimport.mjs; nothing is uploaded. First a list to tick, then saved as
+   favourites (hearts), up to SAVE_MAX. Places without a position in the file (most list rows: their link names the
+   place by Google's id only) can be looked up by the map's own address search (/api/geocode: Photon, Nominatim
+   behind it, over the whole world), only when the person asks: one at a time, two seconds apart, so a long list
+   stays well under the search's limit (40 a minute for one address, shared with typing in the search field) and
+   fair to the open services. Only the place's address, or its name where the file has no address, goes there. A
+   busy answer waits and tries again; a place is "not found" only when the search answered with nothing. The Bogen
+   page "Google-Import" of the file tiny vienna shows the views. ---------- */
+const gi = { items: null, run: null };
+const GI_GAP = 2000;
+function giStop() { if (gi.run) gi.run.stop = true; }
+const giSaved = (x) => savedList().some((y) => y.kind === "star" && samePlace(y.pos, x.pos));
+// how to get the files, and the button that picks them
+function renderGoogle() {
+  const s = $("favTake"), steps = el("ol", "gi-steps");
+  const texts = [tr("Bei takeout.google.com nur „Gespeichert“ und „Maps (meine Orte)“ auswählen und exportieren."),
+    tr("Die ZIP-Datei öffnen: deine Listen liegen dort als .csv, die gespeicherten Orte als .json."),
+    tr("Die Dateien hier wählen. Du siehst zuerst alle Orte und hakst ab, was mitkommt.")];
+  texts.forEach((t, i) => {
+    const li = el("li", "gi-step"), p = el("span", "gi-step-t");
+    p.dir = "auto";
+    // (the address stays as it is in every language: it becomes the link)
+    const at = t.indexOf("takeout.google.com");
+    if (at >= 0) {
+      const a = el("a", "", "takeout.google.com"); a.href = "https://takeout.google.com/"; a.target = "_blank"; a.rel = "noopener";
+      p.append(t.slice(0, at), a, t.slice(at + 18));
+    } else p.textContent = t;
+    li.append(el("span", "gi-step-n", tr("Schritt {n}", { n: fmt(i + 1) })), p);
+    steps.append(li);
+  });
+  const pick = el("button", "take-way is-main gi-pick"); pick.type = "button";
+  pick.append(svgIcon("load"), el("span", "take-title", tr("Dateien wählen")));
+  pick.addEventListener("click", () => $("gFile").click());
+  s.replaceChildren(takeHead(tr("Aus Google Maps"), true), steps, pick,
+    el("p", "take-lead gi-note", tr("Die Dateien werden nur auf diesem Gerät gelesen. Nichts davon wird hochgeladen.")));
+  placeFavTake();
+}
+// the places to tick, the lookup for those without a position, and saving
+function renderGoogleList() {
+  const s = $("favTake");
+  if (s.hidden || ftk.view !== "google-list" || !gi.items) return;
+  const items = gi.items, run = gi.run, keep = s.querySelector(".gi-list")?.scrollTop || 0;
+  const withPos = items.filter((x) => x.pos).length, open = items.filter((x) => !x.pos && x.state !== "miss").length;
+  const count = el("div", "gi-count"), ct = el("span", "gi-count-t");
+  ct.append(el("span", "", tr("Orte von Google Maps")), el("span", "", [tr("Mit Position: {n}", { n: fmt(withPos) }), tr("Ohne Position: {n}", { n: fmt(items.length - withPos) })].join(" · ")));
+  count.append(el("b", "", fmt(items.length)), ct);
+  const parts = [takeHead(tr("Aus Google Maps"), "google"), count];
+  if (run) {
+    const box = el("div", "gi-run"); box.setAttribute("role", "status");
+    const now = el("span", "gi-run-now", tr("Suche {i} von {n}: {name}", { i: fmt(run.i), n: fmt(run.n), name: run.cur?.name || "" })); now.dir = "auto";
+    const bar = el("div", "take-bar"), fill = el("span"); fill.style.width = Math.round(100 * Math.max(0, run.i - 1) / Math.max(1, run.n)) + "%"; bar.append(fill);
+    const detail = el("span", "gi-run-detail", run.wait ? tr("Die Adresssuche ist gerade ausgelastet. Es geht gleich weiter.")
+      : [tr("Gefunden: {n}", { n: fmt(run.found) }), tr("Nicht gefunden: {n}", { n: fmt(run.miss) })].join(" · "));
+    const acts = el("div", "gi-run-acts"), skip = el("button", "gi-skip", tr("Überspringen")), stop = el("button", "gi-stop", tr("Anhalten"));
+    skip.type = stop.type = "button";
+    skip.addEventListener("click", () => { run.skip = true; });
+    stop.addEventListener("click", () => { run.stop = true; });
+    acts.append(skip, stop);
+    box.append(now, bar, detail, acts);
+    parts.push(box);
+  } else if (open) {
+    const b = takeWay("search", tr("Ohne Position suchen: {n}", { n: fmt(open) }), tr("Fragt die Adresssuche der Karte, einen Ort nach dem anderen. Nur Name und Adresse gehen dorthin."), giSearch);
+    b.classList.add("gi-search");
+    parts.push(b);
+  }
+  const pickable = items.filter((x) => x.pos && x.state !== "dupe"), sel = pickable.filter((x) => x.on);
+  const all = el("label", "gi-all"), allBox = el("input");
+  allBox.type = "checkbox"; allBox.checked = !!pickable.length && sel.length === pickable.length; allBox.indeterminate = sel.length > 0 && sel.length < pickable.length;
+  allBox.disabled = !pickable.length;
+  allBox.addEventListener("change", () => { for (const x of pickable) x.on = allBox.checked; renderGoogleList(); s.querySelector(".gi-all input")?.focus(); });
+  all.append(allBox, el("span", "gi-all-t", tr("Alle auswählen")), el("span", "gi-all-n", tr("Ausgewählt: {n}", { n: fmt(sel.length) })));
+  const TAG = { dupe: "Schon da", none: "Ohne Position", miss: "Nicht gefunden", busy: "Sucht", wait: "Wartet" };
+  const list = el("ul", "gi-list");
+  list.replaceChildren(...items.map((x, i) => {
+    const li = el("li", "gi-row" + (x.state === "busy" ? " is-now" : "")), box = el("input"), t = el("label", "gi-t");
+    box.type = "checkbox"; box.id = "gi" + i; box.checked = !!x.on && !!x.pos; box.disabled = !x.pos || x.state === "dupe";
+    box.addEventListener("change", () => { x.on = box.checked; renderGoogleList(); $("gi" + i)?.focus(); });
+    t.htmlFor = box.id;
+    const n = el("span", "gi-n", x.name), sub = el("span", "gi-s", [x.found || x.sub, x.list].filter(Boolean).join(" · "));
+    n.dir = sub.dir = "auto";
+    t.append(n, sub);
+    li.append(box, t);
+    const tag = run && x.state === "none" && run.todo.indexOf(x) >= run.i ? "wait" : x.state;
+    if (TAG[tag]) li.append(el("span", "gi-tag" + (tag === "busy" ? " is-now" : ""), tr(TAG[tag])));
+    return li;
+  }));
+  // what fits: SAVE_MAX saved places in all (home and work count too); the last ticked ones are left out
+  const room = Math.max(0, SAVE_MAX - savedList().length), fits = Math.min(sel.length, room), over = sel.length - fits;
+  const foot = el("div", "gi-foot");
+  if (over) foot.append(el("p", "gi-cap", tr("Höchstens {max} gespeicherte Orte: {n} davon passen nicht mehr dazu.", { max: fmt(SAVE_MAX), n: fmt(over) })));
+  const save = el("button", "gi-save", tr("{n} übernehmen", { n: fmt(fits) })); save.type = "button"; save.disabled = !fits;
+  save.addEventListener("click", () => {
+    giStop();
+    const add = sel.slice(0, fits).map((x) => ({ kind: "star", name: x.name.slice(0, 120), pos: x.pos.map((v) => +(+v).toFixed(6)) }));
+    const plan = favPlan(add);
+    savedWrite([...savedList(), ...plan.add]);
+    gi.items = null; ftk.view = "main";
+    const btn = ftk.btn; closeFavTake(); btn?.focus();
+    flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(plan.add.length) })
+      + (over ? " " + tr("Höchstens {max} gespeicherte Orte: {n} davon passen nicht mehr dazu.", { max: fmt(SAVE_MAX), n: fmt(over) }) : ""));
+  });
+  foot.append(save, el("p", "gi-small", tr("Alles bleibt nur auf diesem Gerät.")));
+  s.replaceChildren(...parts, all, list, foot);
+  list.scrollTop = keep;
+  placeFavTake();
+}
+// the files picked: read here, one list of their places
+$("gFile").addEventListener("change", async (e) => {
+  const files = [...(e.target.files || [])].slice(0, 20);
+  e.target.value = "";
+  if (!files.length) return;
+  const m = await import(`./gimport.mjs?v=${V}`).catch(() => null);
+  if (!m) { flash(tr("Gerade nicht verfügbar. Lade die Seite neu.")); return; }
+  const lists = [];
+  for (const f of files) if (f.size < 20e6) lists.push(m.parseFile(f.name, await f.text().catch(() => "")));
+  const items = m.mergePlaces(lists.filter(Boolean));
+  if (!items.length) { flash(tr("In diesen Dateien sind keine Orte von Google Maps.")); return; }
+  giStop();
+  gi.items = items.map((x) => { const dupe = !!x.pos && giSaved(x); return { ...x, state: dupe ? "dupe" : x.pos ? "pos" : "none", on: !!x.pos && !dupe }; });
+  if ($("favTake").hidden) await openFavTake(ftk.btn || $("favTakeBtn"));
+  ftk.view = "google-list";
+  renderFavTake();
+});
+// the lookup, one place after another (see above); Skip and Stop act at once, also while it waits
+const giPause = (ms, run) => new Promise((done) => { const t0 = Date.now(); const tick = () => (run.skip || run.stop || Date.now() - t0 >= ms ? done() : setTimeout(tick, 150)); tick(); });
+async function giSearch() {
+  if (gi.run || !gi.items) return;
+  const todo = gi.items.filter((x) => !x.pos && x.state !== "miss");
+  if (!todo.length) return;
+  const run = gi.run = { todo, n: todo.length, i: 0, found: 0, miss: 0, skip: false, stop: false, wait: false, cur: null };
+  for (const x of todo) {
+    if (run.stop) break;
+    run.i++; run.cur = x; x.state = "busy";
+    renderGoogleList();
+    // ranked near the other places of the same Google list (a list "Rom" lies in Rome), else near the view
+    const b = map.getBounds(), clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    const mates = gi.items.filter((y) => y.pos && y.list === x.list && y.state !== "found"), mid = (i) => mates.map((y) => y.pos[i]).sort((p, q) => p - q)[mates.length >> 1];
+    const box = mates.length ? [mid(0) - 0.3, mid(1) - 0.2, mid(0) + 0.3, mid(1) + 0.2] : [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    const vb = box.map((v, i) => clamp(v, i % 2 ? 85 : 180).toFixed(1)).join(",");
+    let list = null;
+    for (let tries = 0; tries < 4 && !run.stop && !run.skip && !list; tries++) {
+      const r = await api(`/api/geocode?q=${encodeURIComponent(x.q.slice(0, 120))}&vb=${vb}&lang=${LANG === "de" ? "de" : "en"}&scope=world`, 3600000, true).catch(() => null);
+      if (dayLimited()) { run.stop = true; flash(dayLimitText()); break; }
+      if (r?.ok) { list = await r.json().catch(() => []); break; }
+      // busy (this address asked too often, or the services behind are slow): wait, then the same place again
+      run.wait = true; renderGoogleList();
+      await giPause(r?.status === 429 ? 30000 : 8000, run);
+      run.wait = false;
+    }
+    if (run.skip) { run.skip = false; x.state = "none"; }
+    else if (list?.length) {
+      // (what the search found, said as found: the person sees where it is before it is saved)
+      x.pos = list[0].pos; x.found = tr("Gefunden: {n}", { n: [list[0].name, list[0].sub].filter(Boolean).join(", ") });
+      const dupe = giSaved(x); x.state = dupe ? "dupe" : "found"; x.on = !dupe; run.found++;
+    } else if (list) { x.state = "miss"; run.miss++; }
+    else x.state = "none";
+    renderGoogleList();
+    if (!run.stop) await giPause(GI_GAP, run);
+    run.skip = false;
+  }
+  for (const x of gi.items || []) if (x.state === "busy") x.state = "none";
+  gi.run = null;
+  renderGoogleList();
+}
 document.addEventListener("pointerdown", (e) => {
   if ($("favTake").hidden || e.target.closest("#favTake") || ftk.btn?.contains(e.target)) return;
   closeFavTake();
@@ -4653,7 +4884,9 @@ function favUnpack(t) {
 }
 // a link or a scanned QR code opened: #favq= (digits, from a QR code), #fav= (base64url) or #favoriten= (before)
 {
-  const h = hashParams(), key = ["favq", "fav", "favoriten"].find((k) => h.has(k));
+  // (the move's own favourites, wfav, are added below without a question; only when the move did not come from the
+  // old address are they asked about as a link's are)
+  const h = hashParams(), key = ["favq", "fav", "favoriten", ...(MOVED_IN ? [] : ["wfav"])].find((k) => h.has(k));
   if (key) {
     const packed = h.get(key), idle = new Promise((done) => map.once("idle", done));
     h.delete(key); writeHash(h);
@@ -4665,6 +4898,22 @@ function favUnpack(t) {
         else if (!l) flash(tr("Die Favoriten in diesem Link lassen sich nicht lesen. Ist er vollständig?"));
       }));
   }
+}
+
+// the move from world.nenaj.at (see MOVED_IN at the start): its favourites are this person's own from the old address,
+// so they are added without a question, as any list is added here: places already saved stay as they are, home and
+// work only where this device has none, up to SAVE_MAX
+if (MOVED_IN) {
+  const h = hashParams(), packed = h.get("wfav"), idle = new Promise((done) => map.once("idle", done));
+  h.delete("umzug"); h.delete("wfav"); writeHash(h);
+  (packed ? favMods().then((m) => { ftk.mods = m; return m.unpackBytes(m.fromBase64url(packed)); }).catch(() => null) : Promise.resolve([]))
+    .then((l) => idle.then(() => {
+      const plan = favPlan(l || []);
+      if (plan.add.length) savedWrite([...savedList(), ...plan.add]);
+      const said = plan.add.length ? tr("Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}", { n: fmt(plan.add.length) })
+        : tr("Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.");
+      flash(plan.full ? `${said} ${tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) })}` : said);
+    }));
 }
 
 // suggestions while typing come only from what this page already has: places, stops, cities
@@ -4886,7 +5135,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
-  // the world is its own address (world.nenaj.at), not a city to fly into
+  // the world is a page of its own (/welt), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
@@ -5819,7 +6068,7 @@ async function addressAt(point, lngLat) {
   }
   const street = streetAt(onScreen);
   if (map.getZoom() < ADDR_ZOOM_ASK) return street ? addressText(street, "", "") : null;
-  const r = await api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}`, 3600000).catch(() => null);
+  const r = await api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000).catch(() => null);
   const a = r?.ok ? await r.json().catch(() => ({})) : {};
   const cc = (a.cc || "").toUpperCase(), place = POSTCODE_LAST.has(cc) ? [a.place, a.postcode].filter(Boolean).join(" ") : [a.postcode, a.place].filter(Boolean).join(" ");
   if (a.nr && a.street) return addressText(a.street, a.nr, place, cc);
@@ -5836,7 +6085,10 @@ function loadVoice() {
   if (voice.loading) return voice.loading;
   $("navVoice").dataset.state = "loading";
   // (the voices of tts/vits.mjs take the language from their address: the worker calls load() without arguments)
-  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${WORLD ? "&de=0" : ""}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${WORLD ? "&de=0" : ""}`, location.href).href).then((e) => {
+  // (?de=0 outside Austria: no German voice for the names there. On the world page that is where the navigation
+  // starts, as the world page reaches Austria too)
+  const here = player.pos || [map.getCenter().lng, map.getCenter().lat], de0 = WORLD && !inAustria(here) ? "&de=0" : "";
+  voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${de0}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${de0}`, location.href).href).then((e) => {
     voice.engine = e; $("navVoice").dataset.state = "ready";
     playQueue();
   }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
@@ -6079,13 +6331,23 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
 }
 
 /* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
-   city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
+   city (site/miniatur.mjs, loaded only when chosen). One choice for the whole map: it shows wherever the photos are,
+   so on the world map over Austria from zoom 8 on (the land beyond the border stays plain map there), and anywhere
+   else the world keeps its game look (the settings say so).
    The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the
    samples, "Sparsam" (or data saving) no tilt-shift blur and a cheaper brush ---------- */
-const lookMini = () => !WORLD && !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+const lookMini = () => !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+// (on the world map: whether the view is over Austria, near enough for the photos)
+const miniHere = () => {
+  if (!WORLD) return true;
+  if (map.getZoom() < 8) return false;
+  const c = map.getCenter();
+  return AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
+};
+const miniWanted = () => lookMini() && miniHere();
 let mini = null;
 async function applyLook() {
-  const want = lookMini();
+  const want = miniWanted();
   $("orthoCredit").hidden = !want;
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo; while navigating a compact line above the bar, see app.css look-mini)
@@ -6097,9 +6359,10 @@ async function applyLook() {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
-      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); } });
+      onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
+      outside: WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
-  const go = () => { mini.set(lookMini()); setBuildings(); };
+  const go = () => { mini.set(miniWanted()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
@@ -6124,13 +6387,16 @@ $("photoBtn")?.addEventListener("click", async () => {
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
-if (!WORLD) {
-  for (const r of document.querySelectorAll('input[name="look"]')) {
-    r.checked = r.value === (lookMini() ? "mini" : "spiel");
-    r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
-  }
-  applyLook();
-} else if ($("rowLook")) $("rowLook").hidden = true;
+for (const r of document.querySelectorAll('input[name="look"]')) {
+  r.checked = r.value === (lookMini() ? "mini" : "spiel");
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+}
+applyLook();
+// the world map: Miniatur comes and goes as the view reaches Austria or leaves it (and the settings say where it works)
+if (WORLD) {
+  $("noteLookWorld").hidden = false;
+  map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
+}
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
 const bgKey = "tv-bg-bytes";

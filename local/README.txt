@@ -11,9 +11,11 @@ Start / Starten
   Linux:   ./tiny-maps
 
 Your browser opens the map. Austria and its cities are on http://localhost:8787 (Vienna: /wien),
-the world on http://localhost:8788. Close the terminal window, or press Ctrl+C, to stop.
+the world on http://localhost:8787/welt. Close the terminal window, or press Ctrl+C, to stop.
 Dein Browser öffnet die Karte. Österreich und seine Städte: http://localhost:8787 (Wien: /wien),
-die Welt: http://localhost:8788. Terminalfenster schließen oder Strg+C beendet sie.
+die Welt: http://localhost:8787/welt. Terminalfenster schließen oder Strg+C beendet sie.
+(Port 8788, where the world was before, only hands your favourites and settings over to /welt.
+Port 8788, wo die Welt vorher war, gibt nur noch deine Favoriten und Einstellungen an /welt weiter.)
 
 The first start / Der erste Start
   This file is not signed with a paid certificate, so the system asks once.
