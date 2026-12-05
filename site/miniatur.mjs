@@ -197,9 +197,9 @@ void main() {
   vec2 g = q.xy / q.w * 0.5 + 0.5;
   // close up and tilted, the ground under a near lid often lies below the screen's edge, where there is no photo to
   // take: such a lid gets a painted roof of its own, slate or terracotta by its height (neighbours mostly differ),
-  // blended in over the last bit of screen so one lid never shows a seam
+  // blended in just past the edge (the photo at the edge stretched over the first 4 %), so one lid shows no seam
   vec2 out2 = max(-g, g - 1.0);
-  float off = q.w > 0.0 ? smoothstep(-0.04, 0.0, max(out2.x, out2.y)) : 1.0;
+  float off = q.w > 0.0 ? smoothstep(0.0, 0.04, max(out2.x, out2.y)) : 1.0;
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = pick < 1.0 ? ${vec3(PAL.terra)} * 0.92 : pick < 2.0 ? ${vec3(PAL.schiefer)} : pick < 3.0 ? mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.45) : ${vec3(PAL.grau)} * 0.95;
   vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);

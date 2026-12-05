@@ -6,7 +6,9 @@
 // metres: the picture's real height (from its foot to its top). From above it keeps the size sizeOf gives (a few
 // pixels more than real far out, so it is still seen); in the low, steep driver's view (pitch past the map's usual 62)
 // each one takes its real height at its own distance instead, so a light reads as street furniture next to the houses
-// (a light 3.5 m, a house 15 to 25 m), never smaller than a few pixels and never over half the screen
+// (a light 3.5 m, a house 15 to 25 m), never smaller than a few pixels. Close by never larger than from above (the
+// lights stand on the street's middle line, where the camera rides through them): they fade out as they come within
+// a few metres, instead of filling the screen
 export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null, ratio = 2, metres = 3.5 }) {
   const R = Math.PI / 180;
   // places once in map units; a grid of 0.01 degrees to take only those near the view
@@ -117,7 +119,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
       const size = sizeOf ? sizeOf(z) : z < 17 ? 0.8 + (z - 15.3) / 1.7 * 0.35 : Math.min(1.5, 1.15 + (z - 17) / 2 * 0.35);
       const pov = povOf(map.getPitch());
-      lo = H * size + (H * 0.3 - H * size) * pov; hi = H * size + (ch * 0.5 - H * size) * pov;
+      lo = H * size + (H * 0.3 - H * size) * pov; hi = H * size;
       hz = metres / (40075016.686 * Math.cos(map.getCenter().lat * Math.PI / 180));
       const w = W * size, h = H * size;
       // worked out again when the view changed (moved by half a pixel, zoomed, turned, tilted), while moving at most
@@ -141,7 +143,7 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
       gl.useProgram(prog.p);
       gl.uniformMatrix4fv(prog.u.u_matrix, false, m32);
       gl.uniform2f(prog.u.u_px, 2 / cw, 2 / ch);
-      gl.uniform2f(prog.u.u_lim, lo, hi); gl.uniform1f(prog.u.u_hz, hz); gl.uniform1f(prog.u.u_aspect, W / H);
+      gl.uniform2f(prog.u.u_lim, lo, hi); gl.uniform1f(prog.u.u_near, pov); gl.uniform1f(prog.u.u_hz, hz); gl.uniform1f(prog.u.u_aspect, W / H);
       gl.uniform1f(prog.u.u_alpha, Math.min(1, (z - from) / 0.5));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u.u_tex, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
@@ -160,22 +162,24 @@ export function startSignals(map, maplibregl, points, image, { beforeId, from = 
 }
 
 const VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec2 u_px; uniform vec2 u_lim; uniform float u_hz; uniform float u_aspect;
-in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv;
+uniform mat4 u_matrix; uniform vec2 u_px; uniform vec2 u_lim; uniform float u_hz; uniform float u_aspect; uniform float u_near;
+in vec2 a_pos; in vec2 a_off; in vec2 a_uv; out vec2 v_uv; out float v_fade;
 void main() {
   vec4 p = u_matrix * vec4(a_pos, 0.0, 1.0);
   // its real height on screen here: the foot and a point its height above it, projected (u_hz: that height in the
   // map's units), held between u_lim (from above both the same: the size from sizeOf, in CSS pixels)
   vec4 q = u_matrix * vec4(a_pos, u_hz, 1.0);
   float hp = q.w > 0.0 && p.w > 0.0 ? (q.y / q.w - p.y / p.w) / u_px.y : u_lim.y;
+  // (in the driver's view one right ahead, its real height three to five times the largest, fades out)
+  v_fade = 1.0 - u_near * smoothstep(u_lim.y * 3.0, u_lim.y * 5.0, hp);
   hp = clamp(hp, u_lim.x, u_lim.y);
   // upright on screen from its foot, the foot's depth for the whole picture
   p.xy += a_off * vec2(hp * u_aspect, hp) * u_px * p.w;
   gl_Position = p; v_uv = a_uv;
 }`;
 const FS = `#version 300 es
-precision mediump float; uniform sampler2D u_tex; uniform float u_alpha; in vec2 v_uv; out vec4 o;
-void main() { o = texture(u_tex, v_uv) * u_alpha; if (o.a < 0.01) discard; }`;
+precision mediump float; uniform sampler2D u_tex; uniform float u_alpha; in vec2 v_uv; in float v_fade; out vec4 o;
+void main() { o = texture(u_tex, v_uv) * u_alpha * v_fade; if (o.a < 0.01) discard; }`;
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();

@@ -3334,15 +3334,21 @@ async function egoEdges() {
 function egoSmooth(r, at, now) {
   const kx = 111320 * Math.cos(at.lat * Math.PI / 180), ky = 110540, s = r.cam;
   if (!s || now - s.t > 300 || Math.hypot((at.lng - s.lng) * kx, (at.lat - s.lat) * ky) > 30) {
-    r.cam = { lng: at.lng, lat: at.lat, alt: at.alt, vx: 0, vy: 0, va: 0, t: now, fresh: true };
+    r.cam = { lng: at.lng, lat: at.lat, alt: at.alt, vx: 0, vy: 0, va: 0, t: now, fresh: true, raw: at };
     return r.cam;
   }
   const dt = (now - s.t) / 1000;
   if (dt <= 0) return s;
   s.t = now;
   const zx = (at.lng - s.lng) * kx, zy = (at.lat - s.lat) * ky, za = at.alt - s.alt;
-  // (the second frame gives the speed to start from)
-  if (s.fresh) { s.fresh = false; s.vx = zx / dt; s.vy = zy / dt; s.va = za / dt; s.lng = at.lng; s.lat = at.lat; s.alt = at.alt; return s; }
+  // the vehicle's own speed since the last frame
+  const ux = ((at.lng - s.raw.lng) * kx) / dt, uy = ((at.lat - s.raw.lat) * ky) / dt, ua = (at.alt - s.raw.alt) / dt;
+  s.raw = at;
+  // (the second frame gives the speed to start from; so does a real change of speed, braking into a stop or pulling
+  // away, which the gliding makes within a quarter second: followed at once, the camera neither runs on past the
+  // stop and swings back nor lags behind when it starts. Uneven frames change it by well under 1.5 m/s)
+  if (s.fresh) { s.fresh = false; s.vx = ux; s.vy = uy; s.va = ua; s.lng = at.lng; s.lat = at.lat; s.alt = at.alt; return s; }
+  if (Math.hypot(ux - s.vx, uy - s.vy) > 1.5) { s.vx = ux; s.vy = uy; s.va = ua; }
   // (a time constant of 0.12 s: what is left after the even gliding is a frame or two of uneven timing)
   const a = 1 - Math.exp(-dt / 0.12), b = (a * a) / (2 - a);
   const px = s.vx * dt, py = s.vy * dt, pa = s.va * dt, rx = zx - px, ry = zy - py, ra = za - pa;
