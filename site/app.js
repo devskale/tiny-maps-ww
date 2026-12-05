@@ -1569,7 +1569,8 @@ function setBuildings() {
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
   if (map.getLayer("kirchen")) map.setLayoutProperty("kirchen", "visibility", tilted ? "visible" : "none");
-  map.setLayoutProperty("haus", "visibility", tilted ? "none" : "visible");
+  // (Miniatur: the photo shows the flat roofs itself)
+  map.setLayoutProperty("haus", "visibility", tilted || document.body.classList.contains("look-mini") ? "none" : "visible");
 }
 map.on("pitch", setBuildings);
 mode.addEventListener("click", () => {
@@ -5832,19 +5833,21 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
 
 /* ---------- the map's look (the settings): the game map as drawn, or Miniatur, the orthophoto painted as a model
    city (site/miniatur.mjs, loaded only when chosen). Austria and its cities only, the world keeps its own look.
-   To save power ("Sparsam", or data saving) the model loses its tilt-shift blur and takes the cheaper brush ---------- */
+   The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the
+   samples, "Sparsam" (or data saving) no tilt-shift blur and a cheaper brush ---------- */
 const lookMini = () => !WORLD && !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
 let mini = null;
 async function applyLook() {
   const want = lookMini();
   $("orthoCredit").hidden = !want;
+  document.body.classList.toggle("look-mini", want);
   if (!want && !mini) return;
   if (!mini) {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
-    mini ??= mod.startMiniatur(map, { low: () => localStorage.getItem("tv-fps") === "eco" || saveData(), pixelRatio: () => map.getPixelRatio() });
+    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio() });
   }
-  const go = () => mini.set(lookMini());
+  const go = () => { mini.set(lookMini()); setBuildings(); };
   if (map.isStyleLoaded()) go(); else map.once("load", go);
 }
 /* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
