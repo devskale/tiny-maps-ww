@@ -440,7 +440,7 @@ export async function showBlips(on) {
     map.addSource("ev-state", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "ev-state", type: "circle", source: "ev-state", minzoom: 14,
       paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 3.5, 17, 5.5], "circle-translate": [8, -8], "circle-translate-anchor": "viewport",
-        "circle-color": ["match", ["get", "s"], "free", "#7CE6A2", "busy", "#FF8A8A", "out", "#FF8A8A", "#0A121E"],
+        "circle-color": ["match", ["get", "s"], "free", "#7CE6A2", "busy", "#FFB45E", "out", "#FF8A8A", "#0A121E"],
         "circle-stroke-width": ["match", ["get", "s"], "unknown", 2, 1.5], "circle-stroke-color": ["match", ["get", "s"], "unknown", "#AEBBCD", "#0A121E"] } });
   }
   const src = map.getSource("ev-state");
