@@ -161,7 +161,7 @@ function simulate(secs) {
           S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp, held, k, to: v.glideTo, vt });
         }
         if (Math.abs(d) >= 60) S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.glideTo });
-      } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.to });
+      } else S.prev.set(v.key, { pi: v.pi, along: v.along, n: S.n, sp: null, held, to: v.glideTo });
       // (waiting at its terminus or in the queue before it, its own place within 200 m of the end of its course: apart)
       if (held) {
         const h = S.hold.get(v.key) ?? S.t, w = S.t - h, end = v.raw >= v.len - 200;
