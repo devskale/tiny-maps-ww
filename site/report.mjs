@@ -21,7 +21,7 @@ const MAX_TEXT = 500;
 const HOURLY = 5;
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const STORE = "tv-osm-notes";
-const STATIONS = new Set(["ubahn", "fernbahnhof", "bahnhof", "tram"]);
+const STATIONS = new Set(["ubahn", "fernbahnhof", "bahnhof", "tram", "bus"]);
 
 const REASONS = [
   { key: "gone", de: "Gibt es nicht mehr", en: "Reported as closed or no longer there" },

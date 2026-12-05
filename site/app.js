@@ -483,8 +483,9 @@ if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() 
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
 /* ---------- blips ---------- */
-// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, then legend order
-const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, ["get", "c"]];
+// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, then legend order
+// (bus stops, thousands of them, are not in FROM: they come in with the close-up tier)
+const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, ["get", "c"]];
 let CATS = [], GROUPS = [], poiFC = null;
 const IMAGES = new Map();
 // The zoom at which a kind comes into view while many kinds are on: rare ones from far away, everyday shops close up.
@@ -2075,7 +2076,8 @@ async function openCard(f) {
     if (cardPlace !== place) return; // another card opened meanwhile
   }
   if (!det || cardPlace !== me) return;
-  const [hours, addr, web, phone, cuisine, , lines, diva] = det;
+  // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
+  const [hours, addr, web, phone, cuisine, , lines, diva, buses] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2092,9 +2094,9 @@ async function openCard(f) {
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
-  if (lines) {
+  if (lines || buses) {
     $("cardLines").hidden = false;
-    $("cardLines").replaceChildren(...lines.split(" ").map((l) => { const b = document.createElement("span"); b.className = "line"; b.textContent = l; b.style.background = lineColour(l); return b; }));
+    $("cardLines").replaceChildren(...(lines ? lines.split(" ").map((l) => badge(l)) : []), ...(buses ? buses.split(" ").map((l) => badge(l, KIND_COLOUR.bus)) : []));
   }
 }
 function closeCard() {
@@ -2293,7 +2295,7 @@ const kindOf = (k) => (/S-Bahn/.test(k) ? "S-Bahn" : /U-Bahn/.test(k) ? "U-Bahn"
 async function showDepartures(diva, place, tapped) {
   const box = $("cardDeps");
   // the kind you tapped comes first: trains at an S-Bahn symbol, the U-Bahn at a U symbol
-  const first = tapped === "fernbahnhof" ? ["Zug", "S-Bahn"] : tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : [];
+  const first = tapped === "fernbahnhof" ? ["Zug", "S-Bahn"] : tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : tapped === "bus" ? ["Bus"] : [];
   const rank = (k) => (first.includes(k) ? -10 + first.indexOf(k) : ({ "S-Bahn": 0, "Zug": 1, "U-Bahn": 2, "Straßenbahn": 3, "Bus": 4 }[k] ?? 5));
   // (a refresh is the map asking by itself: quiet, and not while the day's limit is reached)
   const load = async (again = false) => {
