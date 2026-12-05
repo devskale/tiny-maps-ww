@@ -3361,15 +3361,14 @@ function egoSmooth(r, at, now) {
 /* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
    kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
    Miniatur's roof key colours at every lid's edge into colours no lid has; drawn finer, each pixel stays one colour
-   and the scaling down averages them. 1.5x the pixels' side at the usual power setting, 2x at "smooth", none
+   and the scaling down averages them. 1.5x the pixels' side (2x crawled no less and cost twice as much again), none
    when saving power, and never more than about 8 million pixels */
 let egoRatio = 0;
 function egoSharp(on) {
   const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
   if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
-  const f = localStorage.getItem("tv-fps") === "60" ? 2 : 1.5;
-  const r = Math.min(base * f, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
+  const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
   if (r <= base * 1.05) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   if (!egoRatio) egoRatio = base;
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
