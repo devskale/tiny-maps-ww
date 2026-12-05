@@ -39,7 +39,8 @@ function tooMany(request, path) {
 }
 // a request without Sec-Fetch-Site: from this site when its Origin or Referer names it, or made on this computer
 function fromHere(request, url) {
-  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) return true;
+  // (the local server hands requests on as maps.localhost and world.localhost)
+  if (/(^|\.)localhost$|^127\.0\.0\.1$|^\[::1\]$/.test(url.hostname)) return true;
   for (const h of ["Origin", "Referer"]) {
     const v = request.headers.get(h);
     if (!v) continue;
