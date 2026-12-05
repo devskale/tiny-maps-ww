@@ -20,7 +20,12 @@ const TIPS_EN = ["Right-click or long-press the map to set a start or destinatio
   "3D tilts the city; two fingers turn it.", "The filters on the left go into the link, so you can share, say, every tobacconist.",
   "Go starts turn-by-turn navigation once your location is allowed.", "For transit, pick a departure or arrival time and load later connections."];
 const EN = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q) return q === "en"; return !/^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "de"); })();
-const TIP = Math.floor(Math.random() * TIPS.length);
+// (only tips for the device in hand: no right-click on a phone, no two-finger turn on a computer without touch)
+const TIP = (() => {
+  const mm = (q) => matchMedia(q).matches, touchOnly = !mm("(any-pointer: fine)"), touch = mm("(any-pointer: coarse)");
+  const pool = TIPS.map((_, i) => i).filter((i) => !(touchOnly && i === 0) && !(!touch && i === 2));
+  return pool[Math.floor(Math.random() * pool.length)];
+})();
 { const t = document.getElementById("introTip"); const list = EN ? TIPS_EN : TIPS; if (t) t.textContent = (EN ? "Tip: " : "Tipp: ") + list[TIP];
   if (EN) { document.documentElement.lang = "en"; const sub = document.querySelector(".intro-sub"); if (sub && sub.textContent === "Karte") sub.textContent = "Map";
     const c = document.querySelector(".intro-city"); if (c) c.dataset.de = c.textContent; if (c && c.textContent === "Wien") c.textContent = "Vienna"; if (c && c.textContent === "Österreich") c.textContent = "Austria"; if (c && c.textContent === "Welt") c.textContent = "World"; } }
