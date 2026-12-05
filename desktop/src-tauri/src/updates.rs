@@ -86,14 +86,15 @@ fn install(app: &AppHandle, found: Update) {
     let line = |state, percent| Some(Line { state, version: version.clone(), percent });
     update(app, |v| v.update = line("loading", Some(0)));
 
-    // the maps keep running while it loads
-    let (mut got, mut shown) = (0u64, 0u8);
+    // the maps keep running while it loads (and the watchdog may start a stopped server again meanwhile)
+    let (mut got, mut shown) = (0u64, Some(0u8));
     let loaded = tauri::async_runtime::block_on(found.download(
         |chunk, total| {
             got += chunk as u64;
+            // (a new state only when the whole percent changes; without a size once, without a percentage)
             let percent = total.filter(|t| *t > 0).map(|t| (got * 100 / t).min(100) as u8);
-            if percent.is_none_or(|p| p != shown) {
-                shown = percent.unwrap_or(0);
+            if percent != shown {
+                shown = percent;
                 update(app, |v| v.update = line("loading", percent));
             }
         },
@@ -105,7 +106,8 @@ fn install(app: &AppHandle, found: Update) {
     };
 
     // the installer replaces the map server too: it ends first (cleanly, through its pipe); the watchdog leaves an
-    // empty slot alone, and no start runs while `updating` is set
+    // empty slot alone, no start runs and quitting waits while `installing` is set
+    core.installing.store(true, SeqCst);
     update(app, |v| v.update = line("installing", None));
     let port = core.view.lock().unwrap().port;
     let running = core.server.lock().unwrap().take();
@@ -117,6 +119,7 @@ fn install(app: &AppHandle, found: Update) {
     match found.install(&bytes) {
         Ok(()) => {
             say(&format!("update: {version} installed, starting again"));
+            core.installing.store(false, SeqCst);
             app.request_restart();
         }
         Err(e) => failed(app, &version, e.to_string(), had_server.then_some(port)),
@@ -128,6 +131,7 @@ fn failed(app: &AppHandle, version: &str, error: String, restart_on: Option<u16>
     eprintln!("update {version}: {error}");
     say(&format!("update failed: {error}"));
     let core = app.state::<Core>();
+    core.installing.store(false, SeqCst);
     core.updating.store(false, SeqCst);
     update(app, |v| v.update = Some(Line { state: "failed", version: version.to_string(), percent: None }));
     if let Some(port) = restart_on {

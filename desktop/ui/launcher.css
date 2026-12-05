@@ -155,6 +155,9 @@ html[data-type="plain"] .win * { letter-spacing: 0 !important; text-transform: n
   text-transform: uppercase; cursor: pointer; }
 .update:hover { filter: brightness(1.08); }
 .foot[data-update="available"] .quit, .foot[data-update="failed"] .quit { max-width: 30%; }
+/* (while the new version is written, quitting waits: the app starts again by itself) */
+.foot[data-update="installing"] .quit { opacity: .45; cursor: default; }
+.foot[data-update="installing"] .quit:hover { background: var(--fill-2); }
 @media (prefers-reduced-motion: reduce) { .foot-bar { transition: none; } }
 
 /* state 1, starting: no dot, the spinner, the maps not yet clickable */

@@ -155,8 +155,10 @@ struct Core {
     smoke: bool,
     /// the newest version found, for "Aktualisieren"
     pending: Mutex<Option<tauri_plugin_updater::Update>>,
-    /// an update is loading or installing: no start of the map server meanwhile
+    /// an update is loading or installing (one at a time)
     updating: AtomicBool,
+    /// an update is being installed: no start of the map server, and no quitting halfway through
+    installing: AtomicBool,
 }
 
 fn update(app: &AppHandle, f: impl FnOnce(&mut View)) {
@@ -215,7 +217,7 @@ fn worker(app: AppHandle, jobs: Receiver<Job>) {
             return;
         }
         // (an install replaces the server: the update starts it again itself if the install fails)
-        if app.state::<Core>().updating.load(SeqCst) {
+        if app.state::<Core>().installing.load(SeqCst) {
             continue;
         }
         let Job::Start { prefer, recover } = job;
@@ -515,6 +517,10 @@ fn retry(core: State<Core>) {
 
 #[tauri::command]
 fn quit(app: AppHandle, core: State<Core>) {
+    // (an install writes the new version: quitting waits for it, the app starts again by itself)
+    if core.installing.load(SeqCst) {
+        return;
+    }
     shutdown(&core);
     app.exit(0);
 }
@@ -773,6 +779,7 @@ fn main() {
                 smoke: smoke_mode.is_some(),
                 pending: Mutex::new(None),
                 updating: AtomicBool::new(false),
+                installing: AtomicBool::new(false),
             });
             let handle = app.handle().clone();
             std::thread::spawn(move || worker(handle, inbox));
@@ -793,9 +800,16 @@ fn main() {
         .invoke_handler(tauri::generate_handler![view, set_pace, set_open_at_start, open_map, retry, quit, update_now, drawn, ui_error])
         .build(tauri::generate_context!())
         .expect("tiny maps could not open its window");
-    app.run(|app, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app, event| match event {
+        // (closing the window while an update is written waits for it: the app starts again by itself)
+        RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. }
+            if app.state::<Core>().installing.load(SeqCst) =>
+        {
+            api.prevent_close();
+        }
+        RunEvent::Exit => {
             shutdown(&app.state::<Core>());
         }
+        _ => {}
     });
 }

@@ -95,6 +95,7 @@ function render(v) {
   const button = $(".update");
   button.hidden = !(u?.state === "available" || u?.state === "failed");
   if (u) button.setAttribute("aria-label", fill(t.updateLabel, { version: u.version }));
+  if (u?.state === "installing") $(".quit").setAttribute("aria-disabled", "true"); else $(".quit").removeAttribute("aria-disabled");
 
   const failed = v.phase === "failed";
   $(".maps").hidden = failed;
