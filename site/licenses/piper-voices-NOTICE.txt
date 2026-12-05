@@ -1,0 +1,27 @@
+Voices for Turkish and Polish (site/tts/tr, site/tts/pl)
+
+Each is a VITS model in the Piper file format (ONNX). Here the weights are stored as 8-bit integers with one scale per
+output channel (scripts/voice_shrink.py) and the noise settings are lowered; nothing else is changed. They are run by
+site/tts/vits.mjs (MIT, part of this repository) with ONNX Runtime Web (MIT). Piper itself (MIT up to 1.2, GPL-3.0
+from piper1-gpl on) is not part of the site. The word lexicons (site/tts/*/lex.json) were written by eSpeak NG at
+build time (scripts/voice_lexicon.py); eSpeak NG is not shipped.
+
+Turkish: tr_TR-antalia-medium by ozgurguler
+  https://huggingface.co/ozgurguler/piper-tr-antalia-medium
+  Licence of the weights: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/legalcode
+  Trained on "Antalia Turkish single-speaker scripted speech" by Patientdesk.ai, CC BY 4.0,
+  https://huggingface.co/datasets/cloud0day3/antalia-voice-corpus
+  (one professional voice actor, recorded under a commercial agreement that permits public redistribution).
+  Base checkpoint: lj-med_1000 by Bryce Beattie, rhasspy/piper-checkpoints (MIT), trained on LJ Speech by Keith Ito
+  and Linda Johnson (public domain).
+  The model's authors ask that it is never used to impersonate the speaker or any real person and that listeners are
+  told the voice is synthetic: the settings of the map say that the announcements are spoken by an AI voice.
+
+Polish: pl_PL-gosia-medium from rhasspy/piper-voices
+  https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium
+  Dataset: OHF-Voice voice-datasets, CC0 1.0 (https://github.com/OHF-Voice/voice-datasets)
+  Fine-tuned from the hifi_tts_92 base model, trained on Hi-Fi TTS (reader 92), CC BY 4.0,
+  https://www.openslr.org/109/
+  piper-voices repository: MIT.
+

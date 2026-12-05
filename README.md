@@ -29,9 +29,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
-- **Spoken directions in German and English** that follow your position. The voices are
-  [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) and [tiny-voca](https://github.com/n4ze3m/tiny-voca),
-  small speech models that run inside the browser.
+- **Spoken directions in German, English, Turkish and Polish** that follow your position.
+  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca](https://github.com/n4ze3m/tiny-voca)
+  and two open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 
@@ -79,9 +79,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 | [maps.nenaj.at](https://maps.nenaj.at) | all of Austria as one island, about 141,000 places in 52 kinds |
 | [world.nenaj.at](https://world.nenaj.at) | a globe that flattens as you zoom in; pick countries and they become one island, or line them up to compare their true sizes |
 
-Every map speaks 51 languages, from Albanian to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
-names on the globe come in 25 of them. Spoken directions are in German and English, and every map comes with plain
-list pages per kind, town and district under `/orte/` and `/en/places/`.
+Every map speaks 53 languages, from Albanian to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
+names on the globe come in 25 of them. Spoken directions are in German, English, Turkish and Polish, and every map comes with
+plain list pages per kind, town and district under `/orte/` and `/en/places/`.
 
 ## How it works
 
@@ -195,6 +195,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
+- Voices for Turkish and Polish, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia corpus by
+  Patientdesk.ai) and pl_PL-gosia-medium (CC0); details in
+  [`site/licenses/piper-voices-NOTICE.txt`](site/licenses/piper-voices-NOTICE.txt) and [docs/voices.md](docs/voices.md).
 - MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),
   Yellowtail (Apache 2.0). Full texts in [`site/licenses/`](site/licenses/).
 - The idea and the colours go back to [tiny.london](https://tiny.london/) by [@ktoya_me](https://x.com/ktoya_me).
