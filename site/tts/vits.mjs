@@ -261,19 +261,34 @@ async function german(w) {
   return (await (germanRules ??= import(BASE + 'voca.mjs' + Q))).g2p(w);
 }
 let germanRules = null;   // voca.mjs (its German letter rules), with this file's ?v= like every other voice file
+// a name as a German speaker reads it: abbreviations and numbers by voca.mjs (St. Sankt, Str. Straße, 1. erste) and
+// a few more of the timetables; a slash, comma or bracket is a short pause; each word looked up on its own
+const NAME_ABBR = [[/(?<!\p{L})Pl\./gu, 'Platz'], [/(?<!\p{L})Hbf\./gu, 'Hauptbahnhof'], [/(?<!\p{L})B(?:h)?f\./gu, 'Bahnhof']];
+async function nameSounds(name, voice) {
+  const V = await (germanRules ??= import(BASE + 'voca.mjs' + Q));
+  for (const [re, w] of NAME_ABBR) name = name.replace(re, w);
+  const out = [];
+  for (const piece of V.normalizeDe(name).replace(/[.!?…]+$/, '').split(/\s*[/,;:()]\s*|\s+[-–]\s+/)) {
+    const words = piece.split(/[^\p{L}]+/u).filter(Boolean);
+    if (!words.length) continue;
+    if (out.length) out.push(',');
+    out.push(...(await Promise.all(words.map(german))).map((x) => nativeSounds(x, voice)).filter(Boolean));
+  }
+  return out;
+}
 // the German sounds (eSpeak NG's German, as in the lexicon) said as a speaker of each language would
 const SOUNDS = {
   tr: { a: 'a', 'aː': 'aː', 'ɑ': 'a', 'ɑː': 'aː', 'ɐ': 'ɛr', 'ɜ': 'ɛr', 'ɜː': 'ɛr', e: 'e', 'eː': 'eː', 'ɛ': 'ɛ', 'ɛː': 'ɛ', 'ə': 'e', i: 'i', 'iː': 'iː',
     'ɪ': 'ɪ', o: 'o', 'oː': 'oː', 'ɔ': 'ɔ', u: 'u', 'uː': 'uː', 'ʊ': 'ʊ', y: 'y', 'yː': 'yː', 'ʏ': 'y', 'ø': 'ø', 'øː': 'øː', 'œ': 'œ',
-    'aɪ': 'aj', 'aʊ': 'au', 'ɔø': 'oj', 'ɔʏ': 'oj', 'ʊɐ': 'ʊɛr', ç: 'h', x: 'h', h: 'h', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
+    'aɪ': 'aj', 'aʊ': 'au', 'ɔø': 'oj', 'ɔʏ': 'oj', 'ʊɐ': 'ʊr', ç: 'h', x: 'h', h: 'h', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
     'ŋ': 'nɡ', 'ɡ': 'ɡ', g: 'ɡ', 'ʒ': 'ʒ', 'tʃ': 'tʃ', 'dʒ': 'dʒ', 'ʔ': '' },
   pl: { a: 'a', 'aː': 'a', 'ɑ': 'a', 'ɑː': 'a', 'ɐ': 'ɛr', 'ɜ': 'ɛr', 'ɜː': 'ɛr', e: 'ɛ', 'eː': 'ɛ', 'ɛ': 'ɛ', 'ɛː': 'ɛ', 'ə': 'ɛ', i: 'i', 'iː': 'i',
     'ɪ': 'i', o: 'ɔ', 'oː': 'ɔ', 'ɔ': 'ɔ', u: 'u', 'uː': 'u', 'ʊ': 'u', y: 'i', 'yː': 'i', 'ʏ': 'i', 'ø': 'ɛ', 'øː': 'ɛ', 'œ': 'ɛ',
-    'aɪ': 'aj', 'aʊ': 'aw', 'ɔø': 'ɔj', 'ɔʏ': 'ɔj', 'ʊɐ': 'uɛr', ç: 'ɕ', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
+    'aɪ': 'aj', 'aʊ': 'aw', 'ɔø': 'ɔj', 'ɔʏ': 'ɔj', 'ʊɐ': 'ur', ç: 'ɕ', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
     'ŋ': 'ŋk', 'ɡ': 'ɡ', g: 'ɡ', 'ʒ': 'ʒ', 'tʃ': 'tʃ', 'dʒ': 'dʒ', 'ʔ': '' },
   sh: { a: 'a', 'aː': 'a', 'ɑ': 'a', 'ɑː': 'a', 'ɐ': 'ɛr', 'ɜ': 'ɛr', 'ɜː': 'ɛr', e: 'e', 'eː': 'e', 'ɛ': 'ɛ', 'ɛː': 'ɛ', 'ə': 'ɛ', i: 'i', 'iː': 'i',
     'ɪ': 'ɪ', o: 'o', 'oː': 'o', 'ɔ': 'o', u: 'u', 'uː': 'u', 'ʊ': 'ʊ', y: 'i', 'yː': 'i', 'ʏ': 'i', 'ø': 'ɛ', 'øː': 'ɛ', 'œ': 'ɛ',
-    'aɪ': 'aj', 'aʊ': 'au', 'ɔø': 'oj', 'ɔʏ': 'oj', 'ʊɐ': 'ʊɛr', ç: 'x', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
+    'aɪ': 'aj', 'aʊ': 'au', 'ɔø': 'oj', 'ɔʏ': 'oj', 'ʊɐ': 'ʊr', ç: 'x', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
     'ŋ': 'nɡ', 'ɡ': 'ɡ', g: 'ɡ', 'ʒ': 'ʒ', 'tʃ': 'tʃ', 'dʒ': 'dʒ', 'ʔ': '' },
 };
 const VOWELISH = /^[aɑɐɜeɛəiɪoɔuʊyʏøœ]/;
@@ -285,12 +300,16 @@ export function nativeSounds(espeak, voice) {
       if (!unit) continue;
       const m = unit[0] === 'ˈ' ? 'ˈ' : unit[0] === 'ˌ' ? 'ˌ' : '', base = m ? unit.slice(1) : unit;
       let s = S[base];
+      // the vocalic r after a vowel is an r for these voices: Tor, vier, Laxenburger
+      if (base === 'ɐ' && /[aeiouɛɔɪʊyøœ]ː?$/.test(out)) s = 'r';
       if (s === undefined) s = [...base].map((c) => S[c] ?? (c === 'ː' ? '' : c)).join('');
       // the stress mark goes on the vowel; a stressed unit without one gives it to the next vowel
       if ((m || pending) && VOWELISH.test(s)) { out += (m || pending) + s; pending = ''; }
       else { if (m) pending = m; out += s; }
     }
     // Polish has ng only before k or g: "Meidlink", but "Lengenfeld"
+    // (and before a k or g the n alone: Sankt, Enkplatz)
+    out = out.replace(/(ŋk|nɡ)(?=[ˈˌ]?[kɡ])/g, voice === 'pl' ? 'ŋ' : 'n');
     words.push(voice === 'pl' ? out.replace(/ŋk(?=[ˈˌ]?[aɛiɔuɨ])/g, 'ŋɡ') : out);
   }
   return words.join(' ');
@@ -305,17 +324,14 @@ async function phonemes(text, lang, variant, voice, lex) {
   const out = [];
   const rules = WORD_RULES[voice];
   const lower = (s) => (lang === 'tr' ? s.toLocaleLowerCase('tr') : s.toLowerCase());
+  // names first, so that the full stop of "St. Veit" does not end a sentence
+  const names = [];
+  text = text.replace(/⁨([^⁩]*)⁩/g, (_, n) => `⁨${names.push(n) - 1}⁩`);
   for (const sentence of splitSentences(text)) {
     const pieces = [], prepositions = [];
-    for (const part of sentence.split(/(⁨[^⁩]*⁩)/)) {
+    for (const part of sentence.split(/(⁨\d+⁩)/)) {
       if (!part) continue;
-      if (part.startsWith('⁨')) {
-        const words = part.slice(1, -1).split(/[\s-]+/).filter(Boolean);
-        const sounds = await Promise.all(words.map((w) => german(w.replace(/[^\p{L}\d]/gu, ''))));
-        pieces.push(...sounds.map((s) => nativeSounds(s, voice)).filter(Boolean));
-        const tail = /[,.!?;:]$/.exec(part.slice(1, -1)); if (tail) pieces.push(tail[0]);
-        continue;
-      }
+      if (part.startsWith('⁨')) { pieces.push(...(await nameSounds(names[+part.slice(1, -1)], voice))); continue; }
       for (const tok of part.split(/\s+/)) {
         for (const bit of tok.split(PUNCT)) {
           if (!bit) continue;
