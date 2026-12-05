@@ -4153,7 +4153,16 @@ function navFrame(ts) {
   let drew = false;
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
-  if (nav.follow && !handsOn()) {
+  const hand = handsOn();
+  if (hand) glide.hand = true;
+  else if (glide.hand && nav.follow) {
+    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
+    glide.hand = false;
+    const z = map.getZoom();
+    if (glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    glide.zoom = z; glide.camH = map.getBearing(); glide.pitch = map.getPitch(); glide.cam = null;
+  }
+  if (nav.follow && !hand) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
