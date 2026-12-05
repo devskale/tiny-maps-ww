@@ -744,6 +744,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       crossings();
     },
     get facades() { return facadesOn; },
+    get level() { return z0; },
   };
 }
 
