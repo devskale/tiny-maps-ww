@@ -416,7 +416,9 @@
   "Unschärfe": "Rozmycie",
   "Foto wird gerechnet": "Zdjęcie się tworzy",
   "Speichern": "Zapisz",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Zdjęcie się nie udało. Spróbuj jeszcze raz."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Zdjęcie się nie udało. Spróbuj jeszcze raz.",
+  "Langsam": "Wolno",
+  "Schnell": "Szybko"
  },
  "cats": {
   "sehenswert": "Atrakcje",

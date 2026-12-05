@@ -416,7 +416,9 @@
   "Unschärfe": "Móða",
   "Foto wird gerechnet": "Verið að búa til myndina",
   "Speichern": "Vista",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Myndin tókst ekki. Reyndu aftur."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Myndin tókst ekki. Reyndu aftur.",
+  "Langsam": "Hægt",
+  "Schnell": "Hratt"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

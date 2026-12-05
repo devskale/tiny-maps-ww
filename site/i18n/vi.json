@@ -416,7 +416,9 @@
   "Unschärfe": "Độ mờ",
   "Foto wird gerechnet": "Đang tạo ảnh",
   "Speichern": "Lưu",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Không tạo được ảnh. Hãy thử lại."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Không tạo được ảnh. Hãy thử lại.",
+  "Langsam": "Chậm",
+  "Schnell": "Nhanh"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

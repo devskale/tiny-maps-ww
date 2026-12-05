@@ -416,7 +416,9 @@
   "Unschärfe": "Blur",
   "Foto wird gerechnet": "Making the photo",
   "Speichern": "Save",
-  "Das Foto ging nicht. Versuch es noch einmal.": "The photo did not work. Try again."
+  "Das Foto ging nicht. Versuch es noch einmal.": "The photo did not work. Try again.",
+  "Langsam": "Slow",
+  "Schnell": "Fast"
  },
  "cats": {
   "sehenswert": "Sights",

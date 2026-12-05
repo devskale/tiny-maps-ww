@@ -416,7 +416,9 @@
   "Unschärfe": "흐림",
   "Foto wird gerechnet": "사진을 만드는 중",
   "Speichern": "저장",
-  "Das Foto ging nicht. Versuch es noch einmal.": "사진을 만들지 못했습니다. 다시 시도하세요."
+  "Das Foto ging nicht. Versuch es noch einmal.": "사진을 만들지 못했습니다. 다시 시도하세요.",
+  "Langsam": "느리게",
+  "Schnell": "빠르게"
  },
  "cats": {
   "sehenswert": "명소",

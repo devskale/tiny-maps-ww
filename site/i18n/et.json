@@ -416,7 +416,9 @@
   "Unschärfe": "Hägusus",
   "Foto wird gerechnet": "Fotot tehakse",
   "Speichern": "Salvesta",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Foto ei õnnestunud. Proovi uuesti."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Foto ei õnnestunud. Proovi uuesti.",
+  "Langsam": "Aeglane",
+  "Schnell": "Kiire"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

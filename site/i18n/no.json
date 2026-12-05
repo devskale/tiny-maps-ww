@@ -416,7 +416,9 @@
   "Unschärfe": "Uskarphet",
   "Foto wird gerechnet": "Bildet lages",
   "Speichern": "Lagre",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Bildet ble ikke laget. Prøv igjen."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Bildet ble ikke laget. Prøv igjen.",
+  "Langsam": "Sakte",
+  "Schnell": "Raskt"
  },
  "cats": {
   "sehenswert": "Severdigheter",

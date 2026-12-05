@@ -416,7 +416,9 @@
   "Unschärfe": "Sløring",
   "Foto wird gerechnet": "Fotoet laves",
   "Speichern": "Gem",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoet lykkedes ikke. Prøv igen."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoet lykkedes ikke. Prøv igen.",
+  "Langsam": "Langsom",
+  "Schnell": "Hurtig"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

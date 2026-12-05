@@ -416,7 +416,9 @@
   "Unschärfe": "Rozmazání",
   "Foto wird gerechnet": "Fotka se vytváří",
   "Speichern": "Uložit",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Fotka se nepovedla. Zkus to znovu."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotka se nepovedla. Zkus to znovu.",
+  "Langsam": "Pomalu",
+  "Schnell": "Rychle"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

@@ -416,7 +416,9 @@
   "Unschärfe": "Suliejimas",
   "Foto wird gerechnet": "Nuotrauka kuriama",
   "Speichern": "Išsaugoti",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Nuotrauka nepavyko. Bandyk dar kartą."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Nuotrauka nepavyko. Bandyk dar kartą.",
+  "Langsam": "Lėtai",
+  "Schnell": "Greitai"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

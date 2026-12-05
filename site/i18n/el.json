@@ -416,7 +416,9 @@
   "Unschärfe": "Θόλωμα",
   "Foto wird gerechnet": "Η φωτογραφία ετοιμάζεται",
   "Speichern": "Αποθήκευση",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Η φωτογραφία δεν βγήκε. Δοκίμασε ξανά."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Η φωτογραφία δεν βγήκε. Δοκίμασε ξανά.",
+  "Langsam": "Αργά",
+  "Schnell": "Γρήγορα"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

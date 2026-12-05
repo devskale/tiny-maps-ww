@@ -416,7 +416,9 @@
   "Unschärfe": "Elmosás",
   "Foto wird gerechnet": "A fotó készül",
   "Speichern": "Mentés",
-  "Das Foto ging nicht. Versuch es noch einmal.": "A fotó nem sikerült. Próbáld újra."
+  "Das Foto ging nicht. Versuch es noch einmal.": "A fotó nem sikerült. Próbáld újra.",
+  "Langsam": "Lassú",
+  "Schnell": "Gyors"
  },
  "cats": {
   "sehenswert": "Látnivalók",

@@ -416,7 +416,9 @@
   "Unschärfe": "Oskärpa",
   "Foto wird gerechnet": "Fotot skapas",
   "Speichern": "Spara",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Fotot gick inte. Försök igen."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotot gick inte. Försök igen.",
+  "Langsam": "Långsam",
+  "Schnell": "Snabb"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

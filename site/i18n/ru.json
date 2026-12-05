@@ -416,7 +416,9 @@
   "Unschärfe": "Размытие",
   "Foto wird gerechnet": "Фото создаётся",
   "Speichern": "Сохранить",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Фото не получилось. Попробуй ещё раз."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Фото не получилось. Попробуй ещё раз.",
+  "Langsam": "Медленно",
+  "Schnell": "Быстро"
  },
  "cats": {
   "sehenswert": "Достопримечательности",

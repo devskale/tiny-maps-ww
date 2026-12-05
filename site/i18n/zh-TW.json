@@ -416,7 +416,9 @@
   "Unschärfe": "模糊",
   "Foto wird gerechnet": "正在產生照片",
   "Speichern": "儲存",
-  "Das Foto ging nicht. Versuch es noch einmal.": "照片沒有產生。請再試一次。"
+  "Das Foto ging nicht. Versuch es noch einmal.": "照片沒有產生。請再試一次。",
+  "Langsam": "慢",
+  "Schnell": "快"
  },
  "cats": {
   "sehenswert": "景點",

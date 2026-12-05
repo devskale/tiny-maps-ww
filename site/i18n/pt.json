@@ -416,7 +416,9 @@
   "Unschärfe": "Desfocagem",
   "Foto wird gerechnet": "A criar a fotografia",
   "Speichern": "Guardar",
-  "Das Foto ging nicht. Versuch es noch einmal.": "A fotografia não resultou. Tente outra vez."
+  "Das Foto ging nicht. Versuch es noch einmal.": "A fotografia não resultou. Tente outra vez.",
+  "Langsam": "Lenta",
+  "Schnell": "Rápida"
  },
  "cats": {
   "sehenswert": "Locais de interesse",

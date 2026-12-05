@@ -1579,8 +1579,13 @@ mode.addEventListener("click", () => {
   map.easeTo({ pitch: tilt ? 56 : 0, zoom: tilt ? Math.max(map.getZoom(), 15) : map.getZoom(), duration: reduceMotion ? 0 : 900 });
 });
 let orbiting = false, raf = 0;
-function spin() { if (!orbiting) return; map.setBearing(map.getBearing() + 0.08); raf = requestAnimationFrame(spin); }
-function setOrbit(on) { orbiting = on; orbit.setAttribute("aria-pressed", String(on)); cancelAnimationFrame(raf); if (on) spin(); }
+// the orbit's speed in degrees a second ("tv-orbit": slow, normal, fast), by the clock: the same on a 60 and a 120 Hz screen
+const ORBIT = { slow: 2.4, normal: 4.8, fast: 10 };
+const orbitSpeed = () => ORBIT[localStorage.getItem("tv-orbit")] || ORBIT.normal;
+let spunAt = 0;
+function spin(t) { if (!orbiting) return; if (t && spunAt) map.setBearing(map.getBearing() + orbitSpeed() * Math.min(0.1, (t - spunAt) / 1000)); spunAt = t || 0; raf = requestAnimationFrame(spin); }
+function setOrbit(on) { orbiting = on; orbit.setAttribute("aria-pressed", String(on)); cancelAnimationFrame(raf); spunAt = 0; if (on) spin(); }
+{ const sel = $("setOrbit"); if (sel) { sel.value = localStorage.getItem("tv-orbit") || "normal"; sel.addEventListener("change", () => localStorage.setItem("tv-orbit", sel.value)); } }
 orbit.addEventListener("click", () => setOrbit(!orbiting));
 for (const ev of ["mousedown", "touchstart", "wheel"]) map.getCanvasContainer().addEventListener(ev, () => orbiting && setOrbit(false), { passive: true });
 $("zin").addEventListener("click", () => map.zoomIn());

@@ -416,7 +416,9 @@
   "Unschärfe": "ぼかし",
   "Foto wird gerechnet": "写真を作成中",
   "Speichern": "保存",
-  "Das Foto ging nicht. Versuch es noch einmal.": "写真を作れませんでした。もう一度お試しください。"
+  "Das Foto ging nicht. Versuch es noch einmal.": "写真を作れませんでした。もう一度お試しください。",
+  "Langsam": "ゆっくり",
+  "Schnell": "速い"
  },
  "cats": {
   "sehenswert": "観光スポット",

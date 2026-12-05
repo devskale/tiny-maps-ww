@@ -416,7 +416,9 @@
   "Unschärfe": "Desenfoque",
   "Foto wird gerechnet": "Creando la foto",
   "Speichern": "Guardar",
-  "Das Foto ging nicht. Versuch es noch einmal.": "La foto no salió. Vuelve a intentarlo."
+  "Das Foto ging nicht. Versuch es noch einmal.": "La foto no salió. Vuelve a intentarlo.",
+  "Langsam": "Lento",
+  "Schnell": "Rápido"
  },
  "cats": {
   "sehenswert": "Lugares de interés",

@@ -416,7 +416,9 @@
   "Unschärfe": "Sfocatura",
   "Foto wird gerechnet": "Foto in preparazione",
   "Speichern": "Salva",
-  "Das Foto ging nicht. Versuch es noch einmal.": "La foto non è riuscita. Riprova."
+  "Das Foto ging nicht. Versuch es noch einmal.": "La foto non è riuscita. Riprova.",
+  "Langsam": "Lenta",
+  "Schnell": "Veloce"
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -416,7 +416,9 @@
   "Unschärfe": "ความเบลอ",
   "Foto wird gerechnet": "กำลังสร้างภาพ",
   "Speichern": "บันทึก",
-  "Das Foto ging nicht. Versuch es noch einmal.": "สร้างภาพไม่สำเร็จ ลองอีกครั้ง"
+  "Das Foto ging nicht. Versuch es noch einmal.": "สร้างภาพไม่สำเร็จ ลองอีกครั้ง",
+  "Langsam": "ช้า",
+  "Schnell": "เร็ว"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

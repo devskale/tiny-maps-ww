@@ -416,7 +416,9 @@
   "Unschärfe": "التمويه",
   "Foto wird gerechnet": "جارٍ إعداد الصورة",
   "Speichern": "حفظ",
-  "Das Foto ging nicht. Versuch es noch einmal.": "لم تنجح الصورة. حاول مرة أخرى."
+  "Das Foto ging nicht. Versuch es noch einmal.": "لم تنجح الصورة. حاول مرة أخرى.",
+  "Langsam": "بطيء",
+  "Schnell": "سريع"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

@@ -416,7 +416,9 @@
   "Unschärfe": "Flou",
   "Foto wird gerechnet": "Photo en cours",
   "Speichern": "Enregistrer",
-  "Das Foto ging nicht. Versuch es noch einmal.": "La photo n'a pas marché. Réessaie."
+  "Das Foto ging nicht. Versuch es noch einmal.": "La photo n'a pas marché. Réessaie.",
+  "Langsam": "Lente",
+  "Schnell": "Rapide"
  },
  "cats": {
   "sehenswert": "À voir",

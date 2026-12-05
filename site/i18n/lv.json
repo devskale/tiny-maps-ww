@@ -416,7 +416,9 @@
   "Unschärfe": "Izplūdums",
   "Foto wird gerechnet": "Foto tiek veidots",
   "Speichern": "Saglabāt",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Foto neizdevās. Mēģini vēlreiz."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Foto neizdevās. Mēģini vēlreiz.",
+  "Langsam": "Lēni",
+  "Schnell": "Ātri"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

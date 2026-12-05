@@ -416,7 +416,9 @@
   "Unschärfe": "Doiléire",
   "Foto wird gerechnet": "Tá an grianghraf á dhéanamh",
   "Speichern": "Sábháil",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Níor éirigh leis an ngrianghraf. Bain triail eile as."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Níor éirigh leis an ngrianghraf. Bain triail eile as.",
+  "Langsam": "Mall",
+  "Schnell": "Tapa"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

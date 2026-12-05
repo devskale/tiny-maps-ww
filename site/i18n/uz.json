@@ -416,7 +416,9 @@
   "Unschärfe": "Xiralik",
   "Foto wird gerechnet": "Surat tayyorlanmoqda",
   "Speichern": "Saqlash",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Surat chiqmadi. Qayta urinib koʻring."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Surat chiqmadi. Qayta urinib koʻring.",
+  "Langsam": "Sekin",
+  "Schnell": "Tez"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

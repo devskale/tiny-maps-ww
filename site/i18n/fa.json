@@ -416,7 +416,9 @@
   "Unschärfe": "محوی",
   "Foto wird gerechnet": "عکس در حال ساخت است",
   "Speichern": "ذخیره",
-  "Das Foto ging nicht. Versuch es noch einmal.": "عکس ساخته نشد. دوباره امتحان کن."
+  "Das Foto ging nicht. Versuch es noch einmal.": "عکس ساخته نشد. دوباره امتحان کن.",
+  "Langsam": "آهسته",
+  "Schnell": "سریع"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

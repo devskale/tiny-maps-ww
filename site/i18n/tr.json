@@ -416,7 +416,9 @@
   "Unschärfe": "Bulanıklık",
   "Foto wird gerechnet": "Fotoğraf hazırlanıyor",
   "Speichern": "Kaydet",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoğraf olmadı. Tekrar dene."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotoğraf olmadı. Tekrar dene.",
+  "Langsam": "Yavaş",
+  "Schnell": "Hızlı"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

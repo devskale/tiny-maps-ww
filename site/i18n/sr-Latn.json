@@ -416,7 +416,9 @@
   "Unschärfe": "Zamućenje",
   "Foto wird gerechnet": "Fotografija se pravi",
   "Speichern": "Sačuvaj",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Fotografija nije uspela. Pokušaj ponovo."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Fotografija nije uspela. Pokušaj ponovo.",
+  "Langsam": "Sporo",
+  "Schnell": "Brzo"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

@@ -416,7 +416,9 @@
   "Unschärfe": "Sumennus",
   "Foto wird gerechnet": "Kuvaa tehdään",
   "Speichern": "Tallenna",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Kuva ei onnistunut. Yritä uudelleen."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Kuva ei onnistunut. Yritä uudelleen.",
+  "Langsam": "Hidas",
+  "Schnell": "Nopea"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

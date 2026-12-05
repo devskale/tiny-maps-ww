@@ -416,7 +416,9 @@
   "Unschärfe": "Размазване",
   "Foto wird gerechnet": "Снимката се изчислява",
   "Speichern": "Запази",
-  "Das Foto ging nicht. Versuch es noch einmal.": "Снимката не се получи. Опитай отново."
+  "Das Foto ging nicht. Versuch es noch einmal.": "Снимката не се получи. Опитай отново.",
+  "Langsam": "Бавно",
+  "Schnell": "Бързо"
  },
  "cats": {
   "sehenswert": "Забележителности",

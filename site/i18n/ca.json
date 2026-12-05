@@ -416,7 +416,9 @@
   "Unschärfe": "Desenfocament",
   "Foto wird gerechnet": "S'està fent la foto",
   "Speichern": "Desa",
-  "Das Foto ging nicht. Versuch es noch einmal.": "La foto no ha sortit. Torna-ho a provar."
+  "Das Foto ging nicht. Versuch es noch einmal.": "La foto no ha sortit. Torna-ho a provar.",
+  "Langsam": "Lent",
+  "Schnell": "Ràpid"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",
