@@ -366,8 +366,9 @@ function gravel(P, seed) {
   g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, N, 3); g.fillRect(0, N - 3, N, 3);
   return { data: grain(g.getImageData(0, 0, N, N), rand, 0.06), pixelRatio: 1 };
 }
-// asphalt, across the carriageway (64 pixels) and three widths along: a fine grain, the darker tracks the wheels
-// leave in each half, sealed cracks and a patch or two of newer asphalt, all faint (nothing that crawls seen flat)
+// asphalt, across the carriageway (64 pixels) and three widths along: the darker tracks the wheels leave in each
+// half, sealed cracks, a patch or two of newer asphalt and the faintest grain (seen up close this picture is many
+// times its size, so nothing in it is fine: a stronger grain grew into blotches in the driver's view)
 function asphalt(P, base, seed) {
   const H = 64, W = 192, c = canvas(W, H), g = c.getContext("2d"), rand = rng(seed);
   g.fillStyle = base; g.fillRect(0, 0, W, H);
@@ -378,14 +379,14 @@ function asphalt(P, base, seed) {
     g.fillStyle = light ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
     for (const dx of [-W, 0, W]) g.fillRect(x + dx, y + 2, w, H / 2 - 4);
   }
-  g.strokeStyle = "rgba(0,0,0,0.16)"; g.lineWidth = 0.8;
+  g.strokeStyle = "rgba(0,0,0,0.1)"; g.lineWidth = 0.6;
   for (let k = 0; k < 3; k++) {
     let x = rand() * W, y = rand() * H;
     g.beginPath(); g.moveTo(x, y);
     for (let j = 0; j < 6; j++) { x += (rand() - 0.3) * 10; y += (rand() - 0.5) * 8; g.lineTo(x, y); }
     g.stroke();
   }
-  return { data: grain(g.getImageData(0, 0, W, H), rand, 0.07), pixelRatio: 1 };
+  return { data: grain(g.getImageData(0, 0, W, H), rand, 0.015), pixelRatio: 1 };
 }
 // a pedestrian street across its 9 m: granite slabs (as on the Graben and the Kärntner Straße) in staggered rows,
 // large enough to stay calm seen flat; 256 pixels across, 9 m along
