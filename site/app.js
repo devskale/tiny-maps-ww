@@ -6074,7 +6074,7 @@ if (WORLD) {
    nearby); every name keeps a margin of free space round it, so a dense region thins out and an empty one still
    reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
    stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
-const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf"];
+const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
 if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
   const early = innerWidth <= 640 ? 0.5 : 0;
   // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
@@ -6111,9 +6111,13 @@ if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("loa
                 "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
     { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind(is("city")), layout: text("Noto Sans Bold", 13, 12), paint: ink },
     { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: kind(is("town"), listed("village")),
-      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 18, 11, 10]), paint: { ...ink, "text-opacity": 0.95 } },
+      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 22, 11, 16, 13, 10]), paint: { ...ink, "text-opacity": 0.95 } },
     { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind(is("village")),
-      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 24, 13, 12, 14, 8]), paint: { ...ink, "text-color": "#E8EEF5" } },
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 32, 13, 16, 14, 10]), paint: { ...ink, "text-color": "#E8EEF5" } },
+    // before that, the first village of its square only where it stays far from every other name: the taiga, the
+    // outback and the desert get their villages early, a busy region does not
+    { id: "w-ort-dorf-fern", minzoom: 9.5 - early, maxzoom: 11 - early, filter: kind(["all", is("village"), ["<=", ["coalesce", ["get", "rank"], 99], 11]]),
+      layout: text("Noto Sans Regular", 11, 64), paint: { ...ink, "text-color": "#E8EEF5" } },
   ];
   // under every blip layer (those are added later, on top), the stand-ins above the names so they are placed first
   for (const [i, l] of layers.entries()) {
