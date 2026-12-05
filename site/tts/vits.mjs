@@ -270,7 +270,7 @@ const SOUNDS = {
   pl: { a: 'a', 'aː': 'a', 'ɑ': 'a', 'ɑː': 'a', 'ɐ': 'ɛr', 'ɜ': 'ɛr', 'ɜː': 'ɛr', e: 'ɛ', 'eː': 'ɛ', 'ɛ': 'ɛ', 'ɛː': 'ɛ', 'ə': 'ɛ', i: 'i', 'iː': 'i',
     'ɪ': 'i', o: 'ɔ', 'oː': 'ɔ', 'ɔ': 'ɔ', u: 'u', 'uː': 'u', 'ʊ': 'u', y: 'i', 'yː': 'i', 'ʏ': 'i', 'ø': 'ɛ', 'øː': 'ɛ', 'œ': 'ɛ',
     'aɪ': 'aj', 'aʊ': 'aw', 'ɔø': 'ɔj', 'ɔʏ': 'ɔj', 'ʊɐ': 'uɛr', ç: 'ɕ', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
-    'ŋ': 'ŋ', 'ɡ': 'ɡ', g: 'ɡ', 'ʒ': 'ʒ', 'tʃ': 'tʃ', 'dʒ': 'dʒ', 'ʔ': '' },
+    'ŋ': 'ŋk', 'ɡ': 'ɡ', g: 'ɡ', 'ʒ': 'ʒ', 'tʃ': 'tʃ', 'dʒ': 'dʒ', 'ʔ': '' },
   sh: { a: 'a', 'aː': 'a', 'ɑ': 'a', 'ɑː': 'a', 'ɐ': 'ɛr', 'ɜ': 'ɛr', 'ɜː': 'ɛr', e: 'e', 'eː': 'e', 'ɛ': 'ɛ', 'ɛː': 'ɛ', 'ə': 'ɛ', i: 'i', 'iː': 'i',
     'ɪ': 'ɪ', o: 'o', 'oː': 'o', 'ɔ': 'o', u: 'u', 'uː': 'u', 'ʊ': 'ʊ', y: 'i', 'yː': 'i', 'ʏ': 'i', 'ø': 'ɛ', 'øː': 'ɛ', 'œ': 'ɛ',
     'aɪ': 'aj', 'aʊ': 'au', 'ɔø': 'oj', 'ɔʏ': 'oj', 'ʊɐ': 'ʊɛr', ç: 'x', x: 'x', h: 'x', 'ʃ': 'ʃ', ts: 'ts', pf: 'pf', 'ʁ': 'r', 'ɾ': 'r', r: 'r',
@@ -290,7 +290,8 @@ export function nativeSounds(espeak, voice) {
       if ((m || pending) && VOWELISH.test(s)) { out += (m || pending) + s; pending = ''; }
       else { if (m) pending = m; out += s; }
     }
-    words.push(out);
+    // Polish has ng only before k or g: "Meidlink", but "Lengenfeld"
+    words.push(voice === 'pl' ? out.replace(/ŋk(?=[ˈˌ]?[aɛiɔuɨ])/g, 'ŋɡ') : out);
   }
   return words.join(' ');
 }
