@@ -732,7 +732,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       } else side = 0;
       a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
       a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, v: st && dt > 0 ? (sol - prev) / dt : 0, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
-                  side, pass, passAt, passNeed, passT, dbg: TEST ? [a.ld, a.term, a.floor, cap] : null };
+                  side, pass, passAt, passNeed, passT };
       a.mark = 2;
     };
     for (const a of info) solve(a);
