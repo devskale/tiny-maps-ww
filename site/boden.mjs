@@ -40,7 +40,7 @@ const PAL = {
     asphalt: { motorway: "#BDB8A6", trunk: "#C2BDA9", primary: "#C6C1AE", secondary: "#C3C6CB", tertiary: "#C6C9CE", minor: "#CBCED3", service: "#CDD0D4" },
     mark: "#FFFFFF", kerb: "#EEF0F2", walk: "#DCDFE4", bike: "#C99A92", gravel: "#D9CDAA", gravelDot: "#BBAE8A",
     platform: "#D3D6DB", cobble: "#BFC2C8", cobbleJoint: "#A2A7AF", cobbleHi: "#CED1D6", grass: "#8AAE94", grassDark: "#7FA48A", grassLight: "#95B79E",
-    zebra: "#FFFFFF", ballast: "#A3A19C", sleeper: "#C9C6BE", sleeperWood: "#8B7A68", rail: "#5E6570", railHead: "#C6CCD3", tramGroove: "#4C535C",
+    sockel: "#B3BDCC", zebra: "#FFFFFF", ballast: "#A3A19C", sleeper: "#C9C6BE", sleeperWood: "#8B7A68", rail: "#5E6570", railHead: "#C6CCD3", tramGroove: "#4C535C",
     // the houses: nearly one lavender as the map's, the windows a deeper blue-grey, stucco lighter
     houses: {
       altbau: [{ wall: "#B3BDCC", stuck: "#CDD5E0", glass: "#5D6B82", frame: "#E2E7EE", stone: "#9AA3B2", shop: "#56647A", shopFrame: "#7F8BA0", sign: "#8E9AAF", gate: "#7D879A" }],
@@ -57,7 +57,7 @@ const PAL = {
     asphalt: { motorway: "#7A7773", trunk: "#7B7874", primary: "#7C7976", secondary: "#7F7C7B", tertiary: "#817E7D", minor: "#84817F", service: "#878482" },
     mark: "#F4EFE2", kerb: "#D6CFC1", walk: "#B9B1A3", bike: "#B5675A", gravel: "#D9C9A0", gravelDot: "#BCA97E",
     platform: "#B4AC9F", cobble: "#9C9387", cobbleJoint: "#7C746A", cobbleHi: "#B0A79A", grass: "#8DB255", grassDark: "#7BA048", grassLight: "#9CC060",
-    zebra: "#F4EFE2", ballast: "#8E8A84", sleeper: "#B5AEA2", sleeperWood: "#6B4F3A", rail: "#45474D", railHead: "#C3C7CC", tramGroove: "#34373C",
+    sockel: "#DCCFB6", zebra: "#F4EFE2", ballast: "#8E8A84", sleeper: "#B5AEA2", sleeperWood: "#6B4F3A", rail: "#45474D", railHead: "#C3C7CC", tramGroove: "#34373C",
     houses: {
       // Schönbrunn yellow, ochre, cream, soft pink; white stucco
       altbau: [
@@ -95,12 +95,14 @@ const TOWNS = [[15.4386, 47.0706], [14.2858, 48.3064], [13.045, 47.8], [11.394, 
   [13.49, 48.21], [13.432, 48.456]];
 const metres = (a, b) => Math.hypot((a[0] - b[0]) * 111320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110540);
 const inRing = ([x, y], r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) o = !o; } return o; };
-// guertel, wien, stadt (an old town centre), west (the Alps from Tyrol to Salzburg's mountains), land
+// guertel, wien, stadt (an old town centre), west (the Alps from Vorarlberg to Salzburg's mountains), land; abroad
+// (the world map, London, Oslo, Helsinki) neither Viennese nor Tyrolean
 function zoneAt(p) {
+  if (p[0] < 9.5 || p[0] > 17.2 || p[1] < 46.35 || p[1] > 49.05) return "ausland";
   if (inRing(p, GUERTEL)) return "guertel";
   if (metres(p, WIEN) < 9000) return "wien";
   if (TOWNS.some((t) => metres(p, t) < 900)) return "stadt";
-  if (p[0] < 13.9 && p[1] > 46.6 && p[1] < 47.75) return "west";
+  if (p[0] >= 9.5 && p[0] < 13.9 && p[1] > 46.6 && p[1] < 47.75) return "west";
   return "land";
 }
 const townZone = (zone) => zone === "guertel" || zone === "wien" || zone === "stadt";
@@ -117,6 +119,7 @@ function styleOf(h, look, zone) {
     stadt: ["case", [">=", h, 30], "glas", [">=", h, 7], "altbau", "land"],
     west: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "tirol"],
     land: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "land"],
+    ausland: ["case", [">=", h, 30], "glas", [">=", h, 10], "nach", "land"],
   }[zone];
   const tones = (s) => PAL[look].houses[s].length;
   // the tone: the id picks one of the style's (Miniatur has four for the Altbau, two for the country)
@@ -167,8 +170,9 @@ function altbau(S, t) {
   r(cx + 0.78, 3.14, cx + 0.9, 3.36, t.stuck);
   return c;
 }
-// the Altbau's ground floor, two bays (6.36 m) by 4 m: a granite plinth, banded plaster (rustication), the cordon
-// cornice; "laden" two shop fronts in wooden frames with a fascia, "tor" a round-headed window and the arched gate
+// the Altbau's ground floor, two bays (6.36 m) by 4 m, in one stone tone under every plaster tone: a granite plinth,
+// banded plaster (rustication), the cordon cornice; "laden" two shop fronts in wooden frames with a fascia, "tor" a
+// round-headed window and the arched gate
 function altbauEG(Sw, Sh, t, kind) {
   const c = canvas(Sw, Sh), g = c.getContext("2d"), X = Sw / 6.36, Y = Sh / 4;
   const r = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0 * X, Sh - z1 * Y, (x1 - x0) * X, (z1 - z0) * Y); };
@@ -334,12 +338,12 @@ function facadeImages(look, z) {
     const key = `${look}-${style}-${i}`;
     if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
     out.set(`fas-${style}-${i}${band(z)}`, tile(masters.get(key), cellsAt(z), sizeOf(style, z), sizeOf(style, z)));
-    if (style === "altbau") for (const kind of ["laden", "tor"]) {
+    if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) {
       const k2 = `${key}-${kind}`;
-      if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, t, kind));
+      if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, { ...t, wall: PAL[look].sockel }, kind));
       // (two bays by one storey: twice as wide as tall)
       const n = cellsAt(z), S = sizeOf("altbau", z);
-      out.set(`eg-${kind}-${i}${band(z)}`, tile(masters.get(k2), n, S * 2, S, (S * 2) / n, S / n));
+      out.set(`eg-${kind}${band(z)}`, tile(masters.get(k2), n, S * 2, S, (S * 2) / n, S / n));
     }
   });
   return out;
@@ -426,7 +430,7 @@ const centred = ["any", ["match", ["get", "class"], ["primary", "trunk", "motorw
 const marked = ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary"], true, false];
 const fade = (z) => ["interpolate", ["linear"], ["zoom"], z, 0, z + 0.6, 1];
 
-export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}) {
+export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRails = () => false } = {}) {
   let on = false, curLook = null, curTier = null, facadesOn = false, z0 = -1, zone = "land";
   const here = () => { const c = map.getCenter(); return zoneAt([c.lng, c.lat]); };
   const added = new Set();
@@ -527,6 +531,15 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
   }
   // the rails' colours per look: Wiener Linien grooved rails in the street, ÖBB concrete sleepers on ballast
   // (wooden ones on narrow gauge and sidings); Miniatur as a model railway
+  // the tram tracks once: where the Öffis' own tram tracks are drawn (in Wien, "bim-schiene" from the lines the trams
+  // run on, which the ridden tram follows), the tiles' tram tracks there step aside; the other cities keep the tiles'
+  let railFilter = null;
+  function trams() {
+    if (!map.getLayer("schienen")) return;
+    railFilter ??= map.getFilter("schienen");
+    const f = on && bimRails() ? ["all", railFilter, ["!", ["all", ["==", ["get", "subclass"], "tram"], ["<", ["distance", { type: "Point", coordinates: WIEN }], 20000]]]] : railFilter;
+    for (const id of ["schienen", "boden-schienenkopf"]) if (map.getLayer(id) && JSON.stringify(map.getFilter(id)) !== JSON.stringify(f)) map.setFilter(id, f);
+  }
   function rails() {
     const P = PAL[curLook];
     const paint = (id, prop, v) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, v); };
@@ -578,7 +591,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", top);
       // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
       const b = band(z0);
-      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden-", "eg-tor-"], ["to-string", tone], b],
+      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden", "eg-tor"], b],
         ["concat", "fas-", style, "-", ["to-string", tone], b]];
       const order = map.getLayersOrder();
       if (!map.getLayer(eg)) {
@@ -722,6 +735,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
       groundLayers();
       rails();
       oldStreets(true);
+      trams();
       map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
       map.on("zoom", onZoom); map.on("moveend", onMoveEnd); map.on("styledata", onStyle);
       facadesOn = false;
@@ -732,10 +746,13 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30" } = {}
     off() {
       if (!on) return;
       if (facadesOn) { facades(false); facadesOn = false; }
+      on = false; trams();
       removeAll(); oldStreets(false);
       map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
       on = false; curLook = null;
     },
+    // (the Öffis' tram tracks came or went)
+    trams,
     get facades() { return facadesOn; },
     get level() { return z0; },
     get zone() { return zone; },
@@ -748,7 +765,7 @@ export function swatches(look) {
   for (const [n, img] of [["weg-kies", gravel(P, 3)], ["str-pflaster", slabs(P)]]) { const c = canvas(img.data.width, img.data.height); c.getContext("2d").putImageData(img.data, 0, 0); out[n] = c; }
   for (const [style, tones] of Object.entries(P.houses)) tones.forEach((t, i) => {
     out[`fas-${style}-${i}`] = DRAW[style](256, t);
-    if (style === "altbau") for (const kind of ["laden", "tor"]) out[`eg-${kind}-${i}`] = altbauEG(512, 256, t, kind);
+    if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) out[`eg-${kind}`] = altbauEG(512, 256, { ...t, wall: P.sockel }, kind);
   });
   out.setts = setts(P); out.grass = grass(P);
   return out;

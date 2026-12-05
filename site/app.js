@@ -3036,6 +3036,7 @@ async function ubahnFromTracks(T) {
       }
     }
     map.getSource("bim")?.setData({ type: "FeatureCollection", features: rails });
+    bimRails = rails.length > 0; boden?.trams();
   }
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
@@ -3344,7 +3345,9 @@ function startRide(v) {
       if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
+        // (the eye at 3 m at least: lower down, MapLibre's choice of tiles for a view that flat sometimes left the
+        // ground in front empty, the picture's own colour under the houses)
+        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], Math.max(3, c.alt), riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -6368,12 +6371,12 @@ async function applyLook() {
 /* ---------- ground and facades close up (site/boden.mjs): asphalt with its markings, pavements, zebra crossings,
    setts and grass from zoom 16, facades on the houses from 17, in the colours of the look; loaded the first time the
    map comes that close. "Sparsam" (or data saving) keeps the streets at their width in plain colours, no facades */
-let boden = null, bodenLoading = false;
+let boden = null, bodenLoading = false, bimRails = false;
 function maybeBoden() {
   if (boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
   bodenLoading = true;
   import(`./boden.mjs?v=${V}`).then((mod) => {
-    boden = mod.startBoden(map, { look: () => (mini?.on ? "mini" : "spiel"), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30") });
+    boden = mod.startBoden(map, { look: () => (mini?.on ? "mini" : "spiel"), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), bimRails: () => bimRails });
     boden.apply();
   }).catch((err) => { console.warn(err); bodenLoading = false; });
 }
