@@ -139,7 +139,7 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
    height) and takes the painted photo from there: the lids wear the real roofs, also when the map is tilted */
 const ROOF = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform sampler2D ground; uniform mat4 M; uniform float mz;
+uniform sampler2D src; uniform sampler2D ground; uniform mat4 M; uniform float mz; uniform float eye;
 in vec2 uv; out vec4 o;
 void main() {
   vec3 c = texture(src, uv).rgb;
@@ -164,9 +164,23 @@ void main() {
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = pick < 1.0 ? ${vec3(PAL.terra)} * 0.92 : pick < 2.0 ? ${vec3(PAL.schiefer)} : pick < 3.0 ? mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.45) : ${vec3(PAL.grau)} * 0.95;
   vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
+  // seen from below (the driver's view) only the lid's edge shows, never its top: the photo "straight under" an edge
+  // is a sliver of the street seen almost flat, and the tone picked by height changes with the light on that face
+  // (the key's green on a side face is good to a few metres only), so the band at the top of every wall flickered as
+  // the camera moved. From below every edge is one roof tone. (eye: the camera's height in metres)
+  col = mix(col, mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.55), smoothstep(-1.0, 2.0, hm - eye));
   // the lid's thin edge (its walls, lit less than its top) a little darker, as an eave
   o = vec4(col * mix(0.8, 1.0, smoothstep(0.72, 0.9, c.r)), 1.0);
 }`;
+
+// the camera's height in metres: the point the view sends to x = y = w = 0 (its rows 0, 1 and 3, solved for z by
+// Cramer's rule), in the map's units, mz of them to a metre
+function eyeHeight(m, mz) {
+  const r = (i) => [m[i], m[4 + i], m[8 + i], m[12 + i]], a = r(0), b = r(1), c = r(3);
+  const det = (p, q, s) => p[0] * (q[1] * s[2] - q[2] * s[1]) - p[1] * (q[0] * s[2] - q[2] * s[0]) + p[2] * (q[0] * s[1] - q[1] * s[0]);
+  const d = det(a, b, c);
+  return d ? det([a[0], a[1], -a[3]], [b[0], b[1], -b[3]], [c[0], c[1], -c[3]]) / d / mz : 1e9;
+}
 
 function program(gl, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -223,7 +237,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       const [w, h] = grab(gl, st1, false);
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
-      const z = map.getZoom(), pr = Math.min(2, pixelRatio());
+      const z = map.getZoom(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
       // (the driver's view: pitch past the map's usual 62)
       const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
@@ -249,7 +263,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     },
     onRemove(_, gl) { for (const s of [st1, st3]) { if (s.tex) gl.deleteTexture(s.tex); s.tex = null; s.w = 0; } } };
   const roofLayer = { id: "mini-roof", type: "custom", renderingMode: "2d",
-    onAdd(_, gl) { roof = program(gl, ROOF); },
+    onAdd(_, gl) { roof = program(gl, ROOF); roof.eye = gl.getUniformLocation(roof.p, "eye"); },
     render(gl, o) {
       if (!roofsOn() || !st3.tex) return;
       grab(gl, st4, false);
@@ -262,7 +276,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       const m = new Float64Array(M);
       for (let i = 0; i < 4; i++) m[12 + i] = M[i] * cx + M[4 + i] * cy + M[12 + i];
       gl.uniformMatrix4fv(roof.u.M, false, new Float32Array(m));
-      gl.uniform1f(roof.u.mz, 1 / (40075016.686 * Math.cos((c.lat * Math.PI) / 180)));
+      const mz = 1 / (40075016.686 * Math.cos((c.lat * Math.PI) / 180));
+      gl.uniform1f(roof.u.mz, mz);
+      gl.uniform1f(roof.eye, eyeHeight(m, mz));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     },
@@ -297,6 +313,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const keyed = (h) => ["rgb", 229.5, ["+", 76.5, ["*", 0.3825, ["min", ["max", h, 0], 300]]], 229.5];
   // (the churches keep their stone, their roofs wear the photo too: the Stephansdom its tiles)
   const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"], kirchen: ["get", "h"] };
+  const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"], kirchen: ["get", "b"] };
+  // (the lid: the top half metre of a house; the house itself ends where it begins)
+  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.5]];
   function restyle() {
     if (!on) return;
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
@@ -317,13 +336,17 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
+      // the house ends under its lid: drawn to its full height, its walls' top half metre lay in the same plane as the
+      // lid's and the two fought over those pixels (a band that crawled along the top of every wall, worst seen flat
+      // from the street), and its roof 5 cm under the lid's
+      keep(id, "paint", "fill-extrusion-height", lidBase(id));
       const cap = id + "-dach";
       if (!map.getLayer(cap)) {
         const l = map.getLayer(id), order = map.getLayersOrder();
         // (the lid is opaque from its first zoom on: a key colour must not mix with what lies behind it)
         map.addLayer({ id: cap, type: "fill-extrusion", source: l.source, ...(l.sourceLayer ? { "source-layer": l.sourceLayer } : {}),
           minzoom: (l.minzoom || 0) + (id === "haus-3d" ? 0.6 : 0), ...(map.getFilter(id) ? { filter: map.getFilter(id) } : {}),
-          paint: { "fill-extrusion-color": keyed(h), "fill-extrusion-height": ["+", h, 0.05], "fill-extrusion-base": ["max", 0, ["-", h, 0.5]],
+          paint: { "fill-extrusion-color": keyed(h), "fill-extrusion-height": h, "fill-extrusion-base": lidBase(id),
                    "fill-extrusion-vertical-gradient": false } }, order[order.indexOf(id) + 1]);
       }
     }
