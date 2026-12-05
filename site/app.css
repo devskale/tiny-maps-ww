@@ -817,6 +817,10 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* sharing: the button in a card's head and in the route's row, and the menu with the link, copy and a QR code
    (on a computer beside what it belongs to, on a phone a sheet from below); see share() in app.js */
 .card-head .card-share { background: rgb(255 255 255 / .08); color: var(--fg); }
+/* the heart in a place's head: an outline to save it as a favourite, filled pink once it is one */
+.card-head .card-fav { background: rgb(255 255 255 / .08); color: var(--fg); }
+.card-head .card-fav[aria-pressed="true"] { background: rgb(255 63 155 / .2); color: var(--hot); }
+.card-head .card-fav[aria-pressed="true"] path { fill: currentColor; }
 .end-btn.trip-share { background: rgb(255 255 255 / .1); color: var(--fg); }
 .share-menu { position: absolute; z-index: 9; width: 296px; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .share-head { display: flex; align-items: flex-start; gap: 12px; }
@@ -843,8 +847,27 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   .share-head svg { width: 20px; height: 20px; }
   .share-url { padding: 12px; }
   .share-copy { padding: 16px 12px; }
-  .card-head .card-share, .card-head #cardClose { width: 40px; height: 40px; }
+  .card-head .card-share, .card-head .card-fav, .card-head #cardClose { width: 40px; height: 40px; }
   .card-head svg { width: 20px; height: 20px; }
   .end-btn.trip-share { width: 40px; height: 40px; margin-inline-end: -2px; }
   .notice.under-sign { left: 12px; right: 66px; max-width: none; transform: none; }
 }
+/* the saved places in the legend: "Favoriten" opens its list in place; the rows are names (not kinds), in mixed case */
+.fav-head .chev { flex: none; margin-left: 2px; transform: rotate(-90deg); }
+.fav-head[aria-expanded="true"] { background: rgb(255 255 255 / .08); }
+.fav-head[aria-expanded="true"] .chev { transform: none; }
+.fav-list { list-style: none; margin: 0 0 4px; padding: 0; }
+.fav-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 10px 3px 20px; border: 0; background: none; color: var(--fg); font: 600 15px/1.25 var(--font-ui); letter-spacing: .02em; text-align: start; }
+.fav-item:hover, .fav-item:focus-visible { background: rgb(255 255 255 / .08); }
+.fav-item img { width: 22px; height: 22px; flex: none; margin: -2px 0; }
+.fav-item .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav-item .n { flex: none; font-weight: 500; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fav-note { margin: 6px 10px 0 20px; font: 500 13px/1.35 var(--font-ui); letter-spacing: .01em; color: rgb(255 255 255 / .7); overflow-wrap: normal; hyphens: manual; }
+.fav-acts { display: flex; flex-direction: column; gap: 4px; margin: 8px 10px 4px 20px; }
+.fav-acts button { padding: 8px 10px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); font: 600 14px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; hyphens: manual; }
+.fav-acts button:hover { background: rgb(255 255 255 / .14); }
+/* a question in the note (favourites from a link): two buttons under it */
+.notice-acts { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.notice-acts button { padding: 10px 16px; border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.notice-yes { background: var(--route); color: #fff; }
+.notice-no { background: rgb(255 255 255 / .1); color: var(--fg); }
