@@ -67,7 +67,12 @@ export function normalise(a, now, src) {
   let cs = typeof a.flight === "string" ? a.flight.trim().toUpperCase() : "";
   if (!/^[A-Z0-9]{2,8}$/.test(cs) || /^0+$/.test(cs)) cs = "";
   const ground = a.alt_baro === "ground";
-  const alt = ground ? null : Number.isFinite(a.alt_baro) ? a.alt_baro : Number.isFinite(a.alt_geom) ? a.alt_geom : null;
+  // the height above the sea, in feet. The barometric altitude is counted from standard pressure (1013.25 hPa): on
+  // 2026-12-05 the pressure over Vienna was 1037 hPa and it read about 650 ft low (an Embraer rolling out on a field
+  // at 600 ft reported -50). So the satellite height, less the geoid's 150 ft or so over Central Europe; without it
+  // the barometric one corrected by the pressure the crew set, where it is sent; else as it is
+  const alt = ground ? null : Number.isFinite(a.alt_geom) ? a.alt_geom - 150
+    : Number.isFinite(a.alt_baro) ? a.alt_baro + (Number.isFinite(a.nav_qnh) && Math.abs(a.nav_qnh - 1013.25) < 60 ? (a.nav_qnh - 1013.25) * 27.3 : 0) : null;
   const num = (v) => (Number.isFinite(v) ? v : null);
   return {
     hex: a.hex.toLowerCase().replace(/[^0-9a-f~]/g, "").slice(0, 7), cs, t, r: typeof a.r === "string" ? a.r.trim().slice(0, 10) : "",
@@ -201,8 +206,10 @@ export function createRelay(opts = {}) {
         b.lon = a.lon + ((m * Math.sin(trk) + jit) / (111320 * Math.cos(a.lat * R)));
         if (Number.isFinite(a.alt_baro) && Number.isFinite(a.baro_rate)) {
           b.alt_baro = Math.round(a.alt_baro + (a.baro_rate / 60) * t);
+          if (Number.isFinite(a.alt_geom)) b.alt_geom = b.alt_baro + (a.alt_geom - a.alt_baro);
           // (down at the field it lands and rolls on slowly; elsewhere it levels off)
-          if (b.alt_baro < 650 && a.baro_rate < 0) {
+          const msl = Number.isFinite(b.alt_geom) ? b.alt_geom - 150 : b.alt_baro;
+          if (msl < 650 && a.baro_rate < 0) {
             if (dist(b.lat, b.lon, 48.1103, 16.5697) < 6000) { b.alt_baro = "ground"; b.gs = 25; } else { b.alt_baro = 650; b.baro_rate = 0; }
           }
         }
@@ -399,8 +406,10 @@ export function createRelay(opts = {}) {
         const dq = dist(a.lat, a.lon, q.lat, q.lon);
         if (a.trk != null && dq > 30000 && angle(a.trk, bearing(a.lat, a.lon, q.lat, q.lon)) > 90 && !a.ground) continue;
         // (near the leg's end and climbing, or near its start and coming down: the other way round, not this leg)
-        if (!a.ground && dq < 60000 && (a.vr ?? 0) > 300) continue;
-        if (!a.ground && dist(a.lat, a.lon, p.lat, p.lon) < 60000 && (a.vr ?? 0) < -300 && dq > 60000) continue;
+        // (a steady climb of over 1,000 ft a minute: a few hundred up or down is level flight's noise, or an
+        // arrival levelling off for the runway's line)
+        if (!a.ground && dq < 60000 && (a.vr ?? 0) > 1000) continue;
+        if (!a.ground && dist(a.lat, a.lon, p.lat, p.lon) < 60000 && (a.vr ?? 0) < -1000 && dq > 60000) continue;
         out = { from: p, to: q };
       }
       // (taken off here but the route ends here, or landing here and it starts here: the wrong way round)
