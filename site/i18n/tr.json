@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Burada zaten {goal} için bir navigasyon çalışıyor. Bununla değiştirilsin mi?",
   "Ersetzen": "Değiştir",
   "Weiterfahren": "Devam et",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigasyon artık başka bir pencerede çalışıyor."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigasyon artık başka bir pencerede çalışıyor.",
+  "Öffis in Europa": "Avrupa'da canlı toplu taşıma"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

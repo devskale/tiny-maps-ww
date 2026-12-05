@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Ovde već radi navigacija do {goal}. Zameniti je ovom?",
   "Ersetzen": "Zameni",
   "Weiterfahren": "Nastavi vožnju",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigacija sada radi u drugom prozoru."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigacija sada radi u drugom prozoru.",
+  "Öffis in Europa": "Javni prevoz uživo u Evropi"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

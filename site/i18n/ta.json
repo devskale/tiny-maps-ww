@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "இங்கே ஏற்கனவே {goal} வரை வழிகாட்டல் நடக்கிறது. இதைக் கொண்டு மாற்றவா?",
   "Ersetzen": "மாற்று",
   "Weiterfahren": "தொடர்ந்து செல்",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "வழிகாட்டல் இப்போது வேறொரு சாளரத்தில் நடக்கிறது."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "வழிகாட்டல் இப்போது வேறொரு சாளரத்தில் நடக்கிறது.",
+  "Öffis in Europa": "ஐரோப்பாவில் நேரலை பொதுப் போக்குவரத்து"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

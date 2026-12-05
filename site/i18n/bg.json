@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Тук вече върви навигация до {goal}. Да я заменя ли с тази?",
   "Ersetzen": "Замени",
   "Weiterfahren": "Продължи",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Навигацията вече върви в друг прозорец."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Навигацията вече върви в друг прозорец.",
+  "Öffis in Europa": "Градски транспорт на живо в Европа"
  },
  "cats": {
   "sehenswert": "Забележителности",

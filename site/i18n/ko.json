@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "여기서 이미 {goal}까지 내비게이션이 실행 중이에요. 이것으로 바꿀까요?",
   "Ersetzen": "바꾸기",
   "Weiterfahren": "계속 가기",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "내비게이션이 이제 다른 창에서 실행돼요."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "내비게이션이 이제 다른 창에서 실행돼요.",
+  "Öffis in Europa": "유럽 대중교통 실시간"
  },
  "cats": {
   "sehenswert": "명소",

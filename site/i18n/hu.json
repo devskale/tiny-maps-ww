@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Itt már fut egy navigáció ide: {goal}. Lecseréljem erre?",
   "Ersetzen": "Csere",
   "Weiterfahren": "Tovább",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "A navigáció most egy másik ablakban fut."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "A navigáció most egy másik ablakban fut.",
+  "Öffis in Europa": "Élő közösségi közlekedés Európában"
  },
  "cats": {
   "sehenswert": "Látnivalók",

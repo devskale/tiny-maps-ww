@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "هناك ملاحة إلى {goal} تعمل هنا بالفعل. هل تستبدلها بهذه؟",
   "Ersetzen": "استبدال",
   "Weiterfahren": "متابعة القيادة",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "تعمل الملاحة الآن في نافذة أخرى."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "تعمل الملاحة الآن في نافذة أخرى.",
+  "Öffis in Europa": "النقل العام المباشر في أوروبا"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

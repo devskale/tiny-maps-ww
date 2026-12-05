@@ -55,7 +55,7 @@ const EN = {
   "Abfahrten und Öffi-Routen": "Departures and transit routes", "Bezirke": "Districts", "Stadtteile aus OpenStreetMap.": "Districts from OpenStreetMap.",
   "Idee und Farben nach": "Idea and colours after", "Karte": "Map",
   // legend
-  "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
+  "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Öffis in Europa": "Live transit in Europe", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
   "Wahrzeichen und Öffis": "Landmarks and transit", "Essen": "Food", "Ausgehen und Kultur": "Going out and culture", "Einkaufen": "Shopping",
   "Unterwegs": "Out and about", "Freizeit": "Leisure",
   // messages and states

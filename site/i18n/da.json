@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Her kører allerede en navigation til {goal}. Erstat den med denne?",
   "Ersetzen": "Erstat",
   "Weiterfahren": "Kør videre",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigationen kører nu i et andet vindue."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigationen kører nu i et andet vindue.",
+  "Öffis in Europa": "Live kollektiv trafik i Europa"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

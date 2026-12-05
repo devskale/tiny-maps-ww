@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Tady už běží navigace do {goal}. Nahradit ji touto?",
   "Ersetzen": "Nahradit",
   "Weiterfahren": "Jet dál",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigace teď běží v jiném okně."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigace teď běží v jiném okně.",
+  "Öffis in Europa": "Živá MHD v Evropě"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

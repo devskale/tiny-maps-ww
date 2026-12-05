@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Já há uma navegação até {goal} em andamento aqui. Substituir por esta?",
   "Ersetzen": "Substituir",
   "Weiterfahren": "Seguir em frente",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "A navegação agora continua em outra janela."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "A navegação agora continua em outra janela.",
+  "Öffis in Europa": "Transporte público ao vivo na Europa"
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

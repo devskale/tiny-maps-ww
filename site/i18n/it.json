@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Qui è già in corso una navigazione verso {goal}. Sostituirla con questa?",
   "Ersetzen": "Sostituisci",
   "Weiterfahren": "Continua",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navigazione ora continua in un'altra finestra."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navigazione ora continua in un'altra finestra.",
+  "Öffis in Europa": "Trasporti pubblici in diretta in Europa"
  },
  "cats": {
   "sehenswert": "Da vedere",

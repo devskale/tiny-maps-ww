@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "यहाँ पहले से {goal} तक का नेविगेशन चल रहा है। क्या इसे इससे बदलें?",
   "Ersetzen": "बदलें",
   "Weiterfahren": "चलते रहें",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "नेविगेशन अब दूसरी विंडो में चल रहा है।"
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "नेविगेशन अब दूसरी विंडो में चल रहा है।",
+  "Öffis in Europa": "यूरोप में लाइव सार्वजनिक परिवहन"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

@@ -851,7 +851,7 @@ function applyFilters() {
 }
 
 const AT_COUNTS = {};
-document.querySelector(".legend-title").textContent = CITY.name;
+document.querySelector(".legend-title").textContent = FOCUS ? placeName(FOCUS.name) : CITY.name;
 $("bezirk").textContent = FOCUS ? placeName(FOCUS.name) : CITY.name;
 map.on("load", async () => {
   const data = await poiData;
@@ -995,6 +995,27 @@ function buildLegend() {
       a.append(dot, t); li.append(a); return li;
     });
     list.append(h, ...items);
+    // the capitals whose Öffis move live (feeds.json): each on world.nenaj.at/<city>, its dot in its operator's
+    // colour, the source's name where the other rows have their counts; on the world page a click flies there
+    const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
+    if (!live.length) return;
+    const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr("Öffis in Europa");
+    list.append(lh, ...live.map(([slug, f]) => {
+      const li = document.createElement("li"), a = document.createElement("a");
+      a.className = "kind city-link is-live"; a.href = `${HOME_OF.world}/${slug}`;
+      if (FOCUS?.slug === slug) a.dataset.here = "1";
+      if (WORLD) a.addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        map.flyTo({ center: f.start, zoom: innerWidth < 640 ? f.zoom - 1 : f.zoom, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
+        history.replaceState(history.state, "", `/${slug}${location.search}${location.hash}`);
+        for (const x of list.querySelectorAll(".city-link.is-live")) x.dataset.here = x === a ? "1" : "";
+      });
+      const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--op", f.colours?.bus || "#FF3D8F");
+      const t = document.createElement("span"); t.className = "label"; t.textContent = placeName(f.name);
+      const n = document.createElement("span"); n.className = "n"; n.textContent = f.source || "";
+      a.append(dot, t, n); li.append(a); return li;
+    }));
   };
   if (TILE_MODE) cityLinks();
   GROUPS.forEach((g, gi) => {

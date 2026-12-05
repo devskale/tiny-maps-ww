@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "ที่นี่มีการนำทางไป {goal} อยู่แล้ว จะแทนที่ด้วยอันนี้ไหม",
   "Ersetzen": "แทนที่",
   "Weiterfahren": "ไปต่อ",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "ตอนนี้การนำทางทำงานในหน้าต่างอื่นแล้ว"
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "ตอนนี้การนำทางทำงานในหน้าต่างอื่นแล้ว",
+  "Öffis in Europa": "ขนส่งสาธารณะแบบสดในยุโรป"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

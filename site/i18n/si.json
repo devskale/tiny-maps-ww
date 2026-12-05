@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "මෙහි දැනටමත් {goal} දක්වා සංචාලනයක් ක්‍රියාත්මකයි. එය මෙයින් ප්‍රතිස්ථාපනය කරන්නද?",
   "Ersetzen": "ප්‍රතිස්ථාපනය කරන්න",
   "Weiterfahren": "දිගටම යන්න",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "සංචාලනය දැන් වෙනත් කවුළුවක ක්‍රියාත්මකයි."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "සංචාලනය දැන් වෙනත් කවුළුවක ක්‍රියාත්මකයි.",
+  "Öffis in Europa": "යුරෝපයේ සජීවී පොදු ප්‍රවාහනය"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

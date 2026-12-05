@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Siin käib juba navigeerimine sihtkohta {goal}. Kas asendan selle sellega?",
   "Ersetzen": "Asenda",
   "Weiterfahren": "Sõida edasi",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigeerimine käib nüüd teises aknas."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigeerimine käib nüüd teises aknas.",
+  "Öffis in Europa": "Ühistransport reaalajas Euroopas"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

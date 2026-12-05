@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "A navigation to {goal} is already running here. Replace it with this one?",
   "Ersetzen": "Replace",
   "Weiterfahren": "Keep going",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "The navigation now runs in another window."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "The navigation now runs in another window.",
+  "Öffis in Europa": "Live transit in Europe"
  },
  "cats": {
   "sehenswert": "Sights",

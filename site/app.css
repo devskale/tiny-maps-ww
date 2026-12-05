@@ -136,6 +136,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .list-all .kind { padding-top: 4px; padding-bottom: 4px; }
 .city-link { color: var(--fg); text-decoration: none; }
 .city-link .dot::before { content: ""; display: block; width: 8px; height: 8px; margin: 0 auto; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 2px #fff; }
+/* the capitals with live Öffis: a dot in the operator's colour, the group's title as bright as the rows */
+.city-link.is-live .dot::before { width: 10px; height: 10px; background: var(--op, var(--route)); }
+.city-link[data-here="1"] { background: rgb(255 255 255 / .08); }
+.group.is-live { color: var(--fg); }
 
 /* camera, top right */
 .controls { position: absolute; right: var(--edge-r); top: var(--top); display: flex; flex-direction: column; gap: 4px; }

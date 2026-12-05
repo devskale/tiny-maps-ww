@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Tu już działa nawigacja do {goal}. Zastąpić ją tą?",
   "Ersetzen": "Zastąp",
   "Weiterfahren": "Jedź dalej",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Nawigacja działa teraz w innym oknie."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Nawigacja działa teraz w innym oknie.",
+  "Öffis in Europa": "Komunikacja miejska na żywo w Europie"
  },
  "cats": {
   "sehenswert": "Atrakcje",

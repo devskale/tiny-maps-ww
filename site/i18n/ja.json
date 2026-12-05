@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "ここではすでに{goal}までのナビが動いています。これに置き換えますか？",
   "Ersetzen": "置き換える",
   "Weiterfahren": "このまま続ける",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "ナビは別のウィンドウで続いています。"
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "ナビは別のウィンドウで続いています。",
+  "Öffis in Europa": "ヨーロッパの公共交通をライブで"
  },
  "cats": {
   "sehenswert": "観光スポット",

@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "כבר פועל כאן ניווט אל {goal}. להחליף אותו בזה?",
   "Ersetzen": "להחליף",
   "Weiterfahren": "להמשיך בנסיעה",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "הניווט פועל עכשיו בחלון אחר."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "הניווט פועל עכשיו בחלון אחר.",
+  "Öffis in Europa": "תחבורה ציבורית בזמן אמת באירופה"
  },
  "cats": {
   "sehenswert": "אתרים",

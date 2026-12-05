@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Här pågår redan en navigering till {goal}. Ersätta den med den här?",
   "Ersetzen": "Ersätt",
   "Weiterfahren": "Kör vidare",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigeringen pågår nu i ett annat fönster."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigeringen pågår nu i ett annat fönster.",
+  "Öffis in Europa": "Kollektivtrafik live i Europa"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

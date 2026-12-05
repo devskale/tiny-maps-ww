@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "এখানে ইতিমধ্যে {goal} পর্যন্ত একটি নেভিগেশন চলছে। এটি দিয়ে বদলাবেন?",
   "Ersetzen": "বদলান",
   "Weiterfahren": "চালিয়ে যান",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "নেভিগেশন এখন অন্য একটি উইন্ডোতে চলছে।"
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "নেভিগেশন এখন অন্য একটি উইন্ডোতে চলছে।",
+  "Öffis in Europa": "ইউরোপে লাইভ গণপরিবহন"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

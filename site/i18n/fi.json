@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Täällä on jo käynnissä navigointi kohteeseen {goal}. Korvataanko se tällä?",
   "Ersetzen": "Korvaa",
   "Weiterfahren": "Jatka ajoa",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigointi jatkuu nyt toisessa ikkunassa."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigointi jatkuu nyt toisessa ikkunassa.",
+  "Öffis in Europa": "Joukkoliikenne livenä Euroopassa"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

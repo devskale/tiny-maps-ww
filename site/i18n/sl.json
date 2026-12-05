@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Tu že teče navigacija do {goal}. Jo zamenjam s to?",
   "Ersetzen": "Zamenjaj",
   "Weiterfahren": "Vozi naprej",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigacija zdaj teče v drugem oknu."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Navigacija zdaj teče v drugem oknu.",
+  "Öffis in Europa": "Javni promet v živo v Evropi"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

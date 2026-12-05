@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Aquí ja hi ha una navegació cap a {goal}. La substitueixo per aquesta?",
   "Ersetzen": "Substitueix",
   "Weiterfahren": "Continua",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "Ara la navegació continua en una altra finestra."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "Ara la navegació continua en una altra finestra.",
+  "Öffis in Europa": "Transport públic en directe a Europa"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

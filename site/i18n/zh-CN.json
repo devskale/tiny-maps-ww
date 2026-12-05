@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "这里已经有一个前往{goal}的导航在运行。要用这个替换它吗？",
   "Ersetzen": "替换",
   "Weiterfahren": "继续行驶",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "导航现在在另一个窗口中运行。"
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "导航现在在另一个窗口中运行。",
+  "Öffis in Europa": "欧洲实时公共交通"
  },
  "cats": {
   "sehenswert": "景点",

@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Aquí ya hay una navegación a {goal} en curso. ¿Reemplazarla por esta?",
   "Ersetzen": "Reemplazar",
   "Weiterfahren": "Seguir",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navegación ahora sigue en otra ventana."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navegación ahora sigue en otra ventana.",
+  "Öffis in Europa": "Transporte público en vivo en Europa"
  },
  "cats": {
   "sehenswert": "Lugares de interés",

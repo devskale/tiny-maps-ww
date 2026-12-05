@@ -245,7 +245,8 @@
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "Une navigation vers {goal} est déjà en cours ici. La remplacer par celle-ci ?",
   "Ersetzen": "Remplacer",
   "Weiterfahren": "Continuer",
-  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navigation continue maintenant dans une autre fenêtre."
+  "Die Navigation läuft jetzt in einem anderen Fenster.": "La navigation continue maintenant dans une autre fenêtre.",
+  "Öffis in Europa": "Transports en direct en Europe"
  },
  "cats": {
   "sehenswert": "À voir",
