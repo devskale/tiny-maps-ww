@@ -3311,7 +3311,7 @@ function startRide(v) {
       if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, at, now);
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear, 84)); } catch {}
+        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
@@ -3362,6 +3362,10 @@ function setEgo(on) {
   if (!riding || !!riding.ego === on) return;
   riding.ego = on;
   $("cardEgo").textContent = tr(on ? "Von oben" : "Fahrersicht");
+  // in the cab the camera stays at the driver's seat: dragging turns the head (see "looking around from the cab"),
+  // nothing moves or zooms the camera away from the vehicle; "Von oben" or getting off gives the map back
+  riding.free = false; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true;
+  for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[on ? "disable" : "enable"]();
   if (on) {
     riding.sky = map.getSky?.();
     map.setMaxZoom(24); map.setMaxPitch(85);
@@ -3395,7 +3399,21 @@ for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
   riding.free = true; $("rideRecenter").hidden = false;
 });
 map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(13.5, Math.min(20.5, map.getZoom())); } });
-$("rideRecenter").addEventListener("click", () => { if (!riding) return; riding.free = false; riding.bear = null; $("rideRecenter").hidden = true; });
+$("rideRecenter").addEventListener("click", () => { if (!riding) return; riding.free = false; riding.bear = null; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true; });
+// looking around from the cab: a drag (mouse or finger) turns the head, left and right all the way, up and down a little;
+// the seat stays where it is, and the button brings the view back to the road ahead
+{
+  let look = null;
+  const box = map.getCanvasContainer();
+  box.addEventListener("pointerdown", (e) => { if (!riding?.ego || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
+  box.addEventListener("pointermove", (e) => {
+    if (!look || !riding?.ego || !e.isPrimary) return;
+    riding.lookB = look.b - (e.clientX - look.x) * 0.25;
+    riding.lookP = Math.max(-34, Math.min(1, look.p - (e.clientY - look.y) * 0.15));
+    if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
+  });
+  for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => { look = null; });
+}
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
