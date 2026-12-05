@@ -72,7 +72,35 @@ const EN = {
   "Abfahrten und Öffi-Routen": "Departures and transit routes", "E-Ladestellen in Wien": "EV chargers in Vienna", "Bezirke": "Districts", "Stadtteile aus OpenStreetMap.": "Districts from OpenStreetMap.",
   "Idee und Farben nach": "Idea and colours after", "Karte": "Map",
   // favourites
-  "Favorit": "Favourite", "Als Favorit speichern": "Save as a favourite", "Aus den Favoriten nehmen": "Remove from favourites", "Favoriten": "Favourites", "Favoriten auf der Karte": "Favourites on the map", "Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.": "Your favourites stay on this device only, in this browser. None of it goes to a server.", "Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.": "At most {n} saved places. Remove one first.", "Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.": "No favourites yet. Tap the heart on a place's card.", "Link zum Mitnehmen": "Link to take them along", "Zur Weltkarte mitnehmen": "Take them to the world map", "Zur Österreich-Karte mitnehmen": "Take them to the Austria map", "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste.": "Saved on this device only. The world map has its own list.", "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.": "Saved on this device only. The Austria map has its own list.", "Meine Favoriten": "My favourites", "Favoriten zum Übernehmen: {n}": "Favourites to add: {n}", "Übernehmen": "Add", "Abbrechen": "Cancel", "Favoriten aus dem Link: {n}. Übernehmen? Sie bleiben nur auf diesem Gerät.": "Favourites in this link: {n}. Add them? They stay on this device only.", "Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.": "Favourites added: {n}. They stay on this device only.", "Gespeichert": "Saved",
+  "Favorit": "Favourite", "Als Favorit speichern": "Save as a favourite", "Aus den Favoriten nehmen": "Remove from favourites", "Favoriten": "Favourites", "Favoriten auf der Karte": "Favourites on the map", "Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.": "Your favourites stay on this device only, in this browser. None of it goes to a server.", "Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.": "At most {n} saved places. Remove one first.", "Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.": "No favourites yet. Tap the heart on a place's card.", "Zur Weltkarte mitnehmen": "Take them to the world map", "Zur Österreich-Karte mitnehmen": "Take them to the Austria map", "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste.": "Saved on this device only. The world map has its own list.", "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.": "Saved on this device only. The Austria map has its own list.", "Meine Favoriten": "My favourites", "Favoriten zum Übernehmen: {n}": "Favourites to add: {n}", "Abbrechen": "Cancel", "Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.": "Favourites added: {n}. They stay on this device only.", "Gespeichert": "Saved",
+  // favourites: taking them along, keeping them safe
+  "Mitnehmen und sichern": "Take along or back up", "QR-Code, Datei oder Link": "QR code, file or link",
+  "Gerade nicht verfügbar. Lade die Seite neu.": "Not available right now. Reload the page.", "Zurück": "Back", "OK": "OK",
+  "Zuhause und Arbeit mitnehmen": "Include home and work", "An: Zuhause und Arbeit gehen mit.": "On: home and work go along.",
+  "Aus: nur die Herzen gehen mit.": "Off: only the hearts go along.",
+  "Favoriten: {n}. Sie sind nur auf diesem Gerät gespeichert. So kommen sie auf ein anderes Handy oder in eine Datei.": "Favourites: {n}. They are saved on this device only. This is how they get to another phone or into a file.",
+  "Noch keine Favoriten auf diesem Gerät. Eine gesicherte Liste kannst du hier laden.": "No favourites on this device yet. You can load a saved list here.",
+  "QR-Code zeigen": "Show a QR code", "Das andere Handy scannt ihn mit der Kamera.": "The other phone scans it with its camera.",
+  "Als Datei sichern": "Save as a file", "Zum Aufheben, auch für einen Computer.": "To keep, or for a computer.", "Datei laden": "Load a file",
+  "Eine gesicherte Liste hier dazunehmen.": "Add a saved list here.", "Link senden": "Send a link",
+  "Per Nachricht, an dich oder an andere.": "By message, to yourself or to others.",
+  "Die Weltkarte hat eine eigene Liste.": "The world map keeps its own list.",
+  "Die Österreich-Karte hat eine eigene Liste.": "The Austria map keeps its own list.", "QR-Code mit deinen Favoriten": "QR code with your favourites",
+  "QR-Code für deine Favoriten": "QR code for your favourites",
+  "Am anderen Handy die Kamera öffnen und auf den Code halten. Dort wird zuerst gefragt; was schon da ist, bleibt.": "On the other phone, open the camera and point it at the code. It asks first there; what is already saved stays.",
+  "Zu viele für einen QR-Code": "Too many for one QR code", "Favoriten in deiner Liste": "favourites in your list",
+  "Ein Code, den ein Handy sicher liest, fasst hier etwa {n}.": "A code that a phone reads reliably holds about {n} of them.",
+  "Die Datei und der Link tragen die ganze Liste. Auf dem anderen Gerät öffnen, dort wird zuerst gefragt.": "The file and the link carry the whole list. Open it on the other device; it asks first there.",
+  "Gesichert als {name}. Mit „Datei laden“ kommt die Liste zurück, auch auf einem anderen Gerät.": "Saved as {name}. “Load a file” brings the list back, on another device too.",
+  "Diese Datei ist keine Favoriten-Liste von tiny maps.": "This file is not a tiny maps favourites list.",
+  "In dieser Datei sind keine Favoriten.": "There are no favourites in this file.", "Favoriten übernehmen?": "Add these favourites?",
+  "Favoriten im QR-Code: {n}": "Favourites in the QR code: {n}", "Favoriten im Link: {n}": "Favourites in the link: {n}",
+  "Favoriten in der Datei: {n}": "Favourites in the file: {n}", "Neu für dieses Gerät: {n}": "New on this device: {n}",
+  "Schon da: {n}": "Already here: {n}", "{names} und {n} mehr": "{names} and {n} more",
+  "Zuhause und Arbeit bleiben, wie sie sind.": "Home and work stay as they are.",
+  "Nichts Neues: alle sind schon da.": "Nothing new: they are all here already.",
+  "Alles bleibt nur auf diesem Gerät.": "Everything stays on this device only.", "{n} übernehmen": "Add {n}",
+  "Die Favoriten in diesem Link lassen sich nicht lesen. Ist er vollständig?": "The favourites in this link cannot be read. Is it complete?",
   // legend
   "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Öffis in Europa": "Live transit in Europe", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
   "Wahrzeichen und Öffis": "Landmarks and transit", "Essen": "Food", "Ausgehen und Kultur": "Going out and culture", "Einkaufen": "Shopping",
@@ -105,6 +133,8 @@ const EN = {
   "Gerade ist sehr viel los. Bitte gleich nochmal probieren.": "It is very busy right now. Please try again in a moment.",
   // navigation: sharing it, the GPS looking, a new route, a navigation from a link
   "Navigation teilen": "Share the navigation", "Navigation nach {goal}": "Navigation to {goal}", "GPS sucht deinen Standort": "GPS is looking for your location", "Die Route startet, sobald er da ist": "The route starts as soon as it is found", "nach {goal}": "to {goal}", "GPS sucht, {n} s": "GPS searching, {n} s", "Standort nicht freigegeben": "Location not allowed", "Erlaube ihn für diese Seite in den Einstellungen des Browsers und versuch es noch einmal.": "Allow it for this site in your browser's settings and try again.", "Kein GPS-Signal": "No GPS signal", "Seit {n} s keine Position. Unter freiem Himmel geht es schneller.": "No position for {n} s. Under open sky it is faster.", "Nochmal versuchen": "Try again", "Abseits der Route": "Off the route", "Neue Route": "New route", "wird berechnet": "being calculated", "Keine Verbindung": "No connection", "Ich versuche es gleich wieder": "I will try again in a moment", "Geteilte Navigation": "Shared navigation", "Navigation": "Navigation", "Die Route beginnt an deinem Standort. Er bleibt auf diesem Gerät.": "The route starts at your location. It stays on this device.", "Navigation starten": "Start navigation", "Navigation fortsetzen": "Continue navigation", "Nur die Route ansehen": "Just view the route", "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "A navigation to {goal} is already running here. Replace it with this one?", "Ersetzen": "Replace", "Weiterfahren": "Keep going", "Die Navigation läuft jetzt in einem anderen Fenster.": "The navigation now runs in another window.",
+  // telling OpenStreetMap that something is wrong (site/report.mjs)
+  "Stimmt etwas nicht?": "Something wrong?", "Gibt es nicht mehr": "No longer there", "Öffnungszeiten falsch": "Wrong opening hours", "Name oder Adresse falsch": "Wrong name or address", "Anderes": "Something else", "Was weißt du? (freiwillig)": "What do you know? (optional)", "Wird als öffentliche Notiz auf openstreetmap.org gespeichert. Freiwillige prüfen sie und korrigieren die Karte. Schreib keine persönlichen Daten hinein.": "Saved as a public note on openstreetmap.org. Volunteers check it and fix the map. Do not write any personal details in it.", "Notiz senden": "Send note", "Wird gesendet": "Sending", "Nochmal senden": "Send again", "In OpenStreetMap bearbeiten": "Edit in OpenStreetMap", "Danke, Notiz gesendet": "Thanks, note sent", "Freiwillige von OpenStreetMap schauen sie sich an. Wird die Karte korrigiert, kommt die Änderung mit dem nächsten Update auch hierher.": "OpenStreetMap volunteers will look at it. When the map is fixed, the change comes here too with the next update.", "Notiz {n} auf openstreetmap.org": "Note {n} on openstreetmap.org", "Notiz auf openstreetmap.org ansehen": "View the note on openstreetmap.org", "Für diesen Ort hast du heute schon eine Notiz geschickt.": "You already sent a note about this place today.", "Notiz {n} ansehen": "View note {n}", "Du hast in der letzten Stunde schon {n} Notizen geschickt. Die nächste geht ab {time}.": "You have sent {n} notes in the last hour. The next one can go from {time}.", "Senden hat nicht geklappt": "Sending did not work", "OpenStreetMap ist gerade nicht erreichbar. Dein Text bleibt hier, versuch es gleich noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap cannot be reached right now. Your text stays here: try again in a moment, or report it directly on openstreetmap.org.", "OpenStreetMap hat die Notiz gerade nicht angenommen. Versuch es später noch einmal oder melde es direkt auf openstreetmap.org.": "OpenStreetMap did not accept the note just now. Try again later, or report it directly on openstreetmap.org.", "Bei „Anderes“ schreib bitte kurz dazu, was nicht stimmt.": "For “Something else”, please add a few words on what is wrong.", "Auf openstreetmap.org melden": "Report it on openstreetmap.org",
 };
 // category names by key, and the Bundesländer
 const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", fernbahnhof: "Long-distance stations", bahnhof: "S-Bahn, stations", tram: "Trams", flughafen: "Airports", restaurant: "Restaurants",
@@ -118,12 +148,67 @@ const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", fe
 const PLACES = { Wien: "Vienna", "Österreich": "Austria", Welt: "World", "Niederösterreich": "Lower Austria", "Oberösterreich": "Upper Austria", Steiermark: "Styria",
   Tirol: "Tyrol", "Kärnten": "Carinthia" };
 
+// what a place serves, from OpenStreetMap ("cuisine": "italian", "coffee shop"), in German here and in English for
+// the other languages' files to start from
+const CUISINE_DE = { "regional": "Regional", "pizza": "Pizza", "italian": "Italienisch", "kebab": "Kebab", "burger": "Burger", "asian": "Asiatisch",
+  "coffee shop": "Kaffeehaus", "heuriger": "Heuriger", "austrian": "Österreichisch", "chinese": "Chinesisch", "buschenschank": "Buschenschank",
+  "cake": "Kuchen", "international": "International", "ice cream": "Eis", "turkish": "Türkisch", "indian": "Indisch", "sandwich": "Sandwiches",
+  "sushi": "Sushi", "breakfast": "Frühstück", "japanese": "Japanisch", "greek": "Griechisch", "thai": "Thailändisch", "german": "Deutsch",
+  "pasta": "Pasta", "sausage": "Würstel", "mexican": "Mexikanisch", "chicken": "Huhn", "vietnamese": "Vietnamesisch", "local": "Regional",
+  "fish": "Fisch", "noodle": "Nudeln", "salad": "Salate", "italian pizza": "Italienische Pizza", "barbecue": "Barbecue", "seafood": "Meeresfrüchte",
+  "steak house": "Steakhaus", "hot dog": "Hotdogs", "balkan": "Balkan", "ramen": "Ramen", "grill": "Grill", "american": "Amerikanisch",
+  "mediterranean": "Mediterran", "pastry": "Mehlspeisen", "korean": "Koreanisch", "oriental": "Orientalisch", "dessert": "Desserts",
+  "alpine hut": "Hüttenküche", "bubble tea": "Bubble Tea", "bistro": "Bistro", "tea": "Tee", "french": "Französisch", "arab": "Arabisch",
+  "persian": "Persisch", "fine dining": "Gehobene Küche", "bowl": "Bowls", "snack": "Snacks", "juice": "Säfte", "donut": "Donuts",
+  "falafel": "Falafel", "soup": "Suppen", "hawaiian": "Hawaiianisch", "fries": "Pommes", "tapas": "Tapas", "bagel": "Bagels", "spanish": "Spanisch",
+  "coffee": "Kaffee", "syrian": "Syrisch", "nepalese": "Nepalesisch", "traditional": "Traditionell", "poke": "Poke", "schnitzel": "Schnitzel",
+  "steak": "Steaks", "curry": "Curry", "crepe": "Crêpes", "waffle": "Waffeln", "croatian": "Kroatisch", "fast food": "Fast Food",
+  "noodles": "Nudeln", "jause": "Jause", "lebanese": "Libanesisch", "afghan": "Afghanisch", "escalope": "Schnitzel", "toast": "Toast",
+  "brunch": "Brunch", "wine": "Wein", "african": "Afrikanisch", "european": "Europäisch", "cafe": "Café", "brazilian": "Brasilianisch",
+  "friture": "Frittiertes", "frozen yogurt": "Frozen Yogurt", "hungarian": "Ungarisch", "fish and chips": "Fish and Chips", "snacks": "Snacks",
+  "polish": "Polnisch", "viennese": "Wienerisch", "latin american": "Lateinamerikanisch", "fusion": "Fusion", "bavarian": "Bayrisch", "pita": "Pita",
+  "gyros": "Gyros", "irish": "Irisch", "georgian": "Georgisch", "organic": "Bio", "ukrainian": "Ukrainisch", "smoothies": "Smoothies",
+  "taiwanese": "Taiwanesisch", "moroccan": "Marokkanisch", "wok": "Wok", "serbian": "Serbisch", "bowls": "Bowls", "middle eastern": "Nahöstlich",
+  "tex-mex": "Tex-Mex", "pancake": "Palatschinken", "romanian": "Rumänisch", "sri lankan": "Sri-lankisch", "sausages": "Würstel",
+  "snackbar": "Imbiss", "peruvian": "Peruanisch", "pakistani": "Pakistanisch", "ethiopian": "Äthiopisch", "russian": "Russisch", "diner": "Diner",
+  "hotdog": "Hotdogs", "vegetarisch": "Vegetarisch", "vegan": "Vegan", "vegetarian": "Vegetarisch" };
+const CUISINE_EN = { "regional": "Regional", "pizza": "Pizza", "italian": "Italian", "kebab": "Kebab", "burger": "Burgers", "asian": "Asian",
+  "coffee shop": "Coffee shop", "heuriger": "Heuriger (wine tavern)", "austrian": "Austrian", "chinese": "Chinese",
+  "buschenschank": "Buschenschank (wine tavern)", "cake": "Cake", "international": "International", "ice cream": "Ice cream", "turkish": "Turkish",
+  "indian": "Indian", "sandwich": "Sandwiches", "sushi": "Sushi", "breakfast": "Breakfast", "japanese": "Japanese", "greek": "Greek", "thai": "Thai",
+  "german": "German", "pasta": "Pasta", "sausage": "Sausages", "mexican": "Mexican", "chicken": "Chicken", "vietnamese": "Vietnamese",
+  "local": "Local", "fish": "Fish", "noodle": "Noodles", "salad": "Salads", "italian pizza": "Italian pizza", "barbecue": "Barbecue",
+  "seafood": "Seafood", "steak house": "Steakhouse", "hot dog": "Hot dogs", "balkan": "Balkan", "ramen": "Ramen", "grill": "Grill",
+  "american": "American", "mediterranean": "Mediterranean", "pastry": "Pastries", "korean": "Korean", "oriental": "Middle Eastern",
+  "dessert": "Desserts", "alpine hut": "Alpine hut food", "bubble tea": "Bubble tea", "bistro": "Bistro", "tea": "Tea", "french": "French",
+  "arab": "Arab", "persian": "Persian", "fine dining": "Fine dining", "bowl": "Bowls", "snack": "Snacks", "juice": "Juices", "donut": "Doughnuts",
+  "falafel": "Falafel", "soup": "Soups", "hawaiian": "Hawaiian", "fries": "Chips", "tapas": "Tapas", "bagel": "Bagels", "spanish": "Spanish",
+  "coffee": "Coffee", "syrian": "Syrian", "nepalese": "Nepalese", "traditional": "Traditional", "poke": "Poke", "schnitzel": "Schnitzel",
+  "steak": "Steaks", "curry": "Curry", "crepe": "Crêpes", "waffle": "Waffles", "croatian": "Croatian", "fast food": "Fast food",
+  "noodles": "Noodles", "jause": "Jause (cold platter)", "lebanese": "Lebanese", "afghan": "Afghan", "escalope": "Schnitzel", "toast": "Toasties",
+  "brunch": "Brunch", "wine": "Wine", "african": "African", "european": "European", "cafe": "Café", "brazilian": "Brazilian",
+  "friture": "Fried food", "frozen yogurt": "Frozen yoghurt", "hungarian": "Hungarian", "fish and chips": "Fish and chips", "snacks": "Snacks",
+  "polish": "Polish", "viennese": "Viennese", "latin american": "Latin American", "fusion": "Fusion", "bavarian": "Bavarian", "pita": "Pitta",
+  "gyros": "Gyros", "irish": "Irish", "georgian": "Georgian", "organic": "Organic", "ukrainian": "Ukrainian", "smoothies": "Smoothies",
+  "taiwanese": "Taiwanese", "moroccan": "Moroccan", "wok": "Wok", "serbian": "Serbian", "bowls": "Bowls", "middle eastern": "Middle Eastern",
+  "tex-mex": "Tex-Mex", "pancake": "Pancakes", "romanian": "Romanian", "sri lankan": "Sri Lankan", "sausages": "Sausages", "snackbar": "Snack bar",
+  "peruvian": "Peruvian", "pakistani": "Pakistani", "ethiopian": "Ethiopian", "russian": "Russian", "diner": "Diner", "hotdog": "Hot dogs",
+  "vegetarisch": "Vegetarian", "vegan": "Vegan", "vegetarian": "Vegetarian" };
+
 const fill = (out, vars) => { if (vars) for (const k in vars) out = out.split(`{${k}}`).join(vars[k]); return out; };
 // a German text of the page in this language (English when a translation is missing)
 export function t(s, vars) {
   return fill(LANG === "de" ? s : T?.ui?.[s] ?? EN[s] ?? s, vars);
 }
 export const catLabel = (key, label) => (LANG === "de" ? label : T?.cats?.[key] ?? CATS[key] ?? label);
+// one of those words in this language; a word not in the tables made readable ("fish_and_chips" as "Fish and chips")
+export function cuisineText(v) {
+  const k = String(v).trim().toLowerCase().replace(/_/g, " ");
+  const out = LANG === "de" ? CUISINE_DE[k] : T?.cuisine?.[k] ?? CUISINE_EN[k];
+  return out ?? k.charAt(0).toUpperCase() + k.slice(1);
+}
+// a kind's English name, for the notes sent to OpenStreetMap (site/report.mjs), whose mappers read English
+export const catEn = (key) => CATS[key] || "";
 export const placeName = (name) => (LANG === "de" ? name : T?.places?.[name] ?? PLACES[name] ?? name);
 // navigation phrases, written in English in the code ("Turn {dir}")
 export const nav = (s, vars) => fill(T?.nav?.[s] ?? s, vars);

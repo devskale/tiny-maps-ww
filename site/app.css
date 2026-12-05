@@ -254,6 +254,13 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-link:hover { text-decoration: underline; }
 .card-route { display: block; width: 100%; margin-top: 12px; padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; text-box: trim-both cap alphabetic; }
 .card-route:hover { background: #B566F5; }
+/* "Stimmt etwas nicht?" under the route button: calm, the last thing in the card (the sheet: report.css) */
+.card-report { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 4px; padding: 4px 12px; border: 0; background: none; color: var(--dim); font: 600 15px/1.2 var(--font-ui); letter-spacing: .04em; cursor: pointer; }
+.card-report[hidden] { display: none; }
+.card-report:hover, .card-report[aria-expanded="true"] { color: var(--fg); }
+.card-report svg { width: 16px; height: 16px; flex: none; }
+/* (on a phone the route button stays at the bottom while the card scrolls; under it this keeps clear of the home bar) */
+@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
 
 /* the trip to the waypoint, top centre */
 .trip { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); display: flex; flex-direction: column; width: min(480px, calc(100% - 140px)); background: var(--hud-solid); z-index: 4; }
@@ -877,10 +884,66 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .fav-item .n { flex: none; font-weight: 500; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fav-note { margin: 6px 10px 0 20px; font: 500 13px/1.35 var(--font-ui); letter-spacing: .01em; color: rgb(255 255 255 / .7); overflow-wrap: normal; hyphens: manual; }
 .fav-acts { display: flex; flex-direction: column; gap: 4px; margin: 8px 10px 4px 20px; }
-.fav-acts button { padding: 8px 10px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); font: 600 14px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; hyphens: manual; }
-.fav-acts button:hover { background: rgb(255 255 255 / .14); }
-/* a question in the note (favourites from a link): two buttons under it */
-.notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
-.notice-acts button { padding: 10px 16px; border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
-.notice-yes { background: var(--route); color: #fff; }
+.fav-take-btn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 0; background: var(--fg); color: var(--ink); font: 700 14px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; hyphens: manual; overflow-wrap: normal; }
+.fav-take-btn svg { width: 20px; height: 20px; flex: none; }
+.fav-take-btn:hover { background: #fff; }
+.fav-take-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--hot); }
+.fav-take-hint { font: 500 13px/1.35 var(--font-ui); letter-spacing: .01em; color: rgb(255 255 255 / .7); }
+/* "Mitnehmen und sichern": the share menu's sheet, wider, with the ways as rows (an icon, what it does, when to use it) */
+.fav-take { width: 360px; gap: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* the code wider on a computer: a long list makes small modules, and a camera reads them from further away */
+.fav-take.is-qr { width: 440px; }
+.take-head { display: flex; align-items: center; gap: 4px; }
+.take-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 20px/1.15 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+.take-icon-btn { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: -8px 0; padding: 0; border: 0; background: none; color: var(--fg); }
+.take-close { color: var(--dim); }
+.take-icon-btn svg { width: 20px; height: 20px; }
+[dir="rtl"] .take-icon-btn:first-child svg { transform: scaleX(-1); }
+.take-lead { margin: 0; font: 500 15px/1.35 var(--font-ui); letter-spacing: .01em; color: var(--dim); overflow-wrap: normal; hyphens: manual; }
+.take-how { font-size: 16px; color: var(--fg); }
+.take-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.take-title { font: 700 17px/1.15 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+.take-hint { font: 500 14px/1.3 var(--font-ui); letter-spacing: .01em; color: var(--dim); overflow-wrap: normal; hyphens: manual; }
+.take-roles { display: flex; align-items: center; gap: 12px; padding: 12px; background: rgb(255 255 255 / .06); cursor: pointer; }
+.take-roles .take-title { font-size: 16px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.take-roles .take-hint { font-size: 13px; }
+.take-ways { display: flex; flex-direction: column; gap: 4px; }
+.take-way { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); text-align: start; }
+.take-way svg { width: 28px; height: 28px; flex: none; }
+.take-way:hover:not(:disabled) { background: rgb(255 255 255 / .14); }
+.take-way.is-main { background: var(--fg); color: var(--ink); }
+.take-way.is-main .take-hint { color: #3A4658; }
+.take-way.is-main:hover:not(:disabled) { background: #fff; }
+.take-way:disabled { opacity: .45; cursor: default; }
+.take-other { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid rgb(255 255 255 / .14); background: none; color: var(--fg); text-align: start; }
+.take-other .take-title { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
+.take-other .take-hint { font-size: 13px; }
+.take-other:hover:not(:disabled) { background: rgb(255 255 255 / .08); }
+.take-other:disabled { opacity: .45; }
+/* the code: white with a quiet zone, as large as the sheet is wide, in the share menu's pink ring */
+.take-code { margin: 0; padding: 12px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 3px rgb(255 63 155 / .35); }
+.take-code svg { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+/* too many for one code: how many it holds, as a bar of the list */
+.take-gauge { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: rgb(255 255 255 / .06); }
+.take-gauge-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.take-gauge-top b { font: 700 44px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.take-gauge-top span { font: 600 15px/1.2 var(--font-ui); color: var(--dim); text-align: end; }
+.take-bar { height: 12px; border-radius: 6px; background: rgb(255 255 255 / .18); overflow: hidden; }
+.take-bar span { display: block; height: 100%; background: var(--hot); }
+.take-fit { font: 600 15px/1.3 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+/* on a phone the sheet from below, as wide as the screen (the share menu's sheet) */
+@media (max-width: 640px) {
+  .fav-take, .fav-take.is-qr { width: auto; max-height: calc(100dvh - 24px); }
+  .fav-take::before { flex: none; }
+  .take-head h2 { font-size: 22px; }
+}
+/* a question in the note (favourites from a QR code, a link or a file): what comes, then two buttons under it */
+.notice.notice-ask { max-width: min(calc(100% - 32px), 440px); width: max-content; }
+.notice-title { display: block; margin-bottom: 8px; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }
+.notice-line { display: block; margin-top: 6px; overflow-wrap: normal; hyphens: manual; }
+.notice-pair { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 14px; }
+.notice-dim { font-size: 15px; font-weight: 500; color: var(--dim); }
+.notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.notice-acts button { min-height: 44px; padding: 12px 16px; border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.notice-yes { background: var(--route); color: var(--ink); }
 .notice-no { background: rgb(255 255 255 / .1); color: var(--fg); }

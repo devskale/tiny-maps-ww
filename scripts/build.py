@@ -569,6 +569,7 @@ def austria():
     out = os.path.join(ROOT, "site", "data", "at")
     os.makedirs(os.path.join(out, "c"), exist_ok=True)
     os.makedirs(os.path.join(out, "d"), exist_ok=True)
+    os.makedirs(os.path.join(out, "o"), exist_ok=True)
     # line shapes of every city, for the line badges at stations
     lines = []
     for c in CITIES:
@@ -586,6 +587,7 @@ def austria():
     stops = wl_stops()  # Wiener Linien stop numbers, for live departures in Wien
     wien_box = (16.18, 48.11, 16.58, 48.33)
     cells, top, seen = {}, {"p": [], "d": []}, set()
+    refs = {}  # cell key (or "top") -> one OSM element per point, in the order of its "p"
     counts = {k: 0 for k in KEYS}
     for fname in files:
         for e in json.load(open(fname))["elements"]:
@@ -614,12 +616,15 @@ def austria():
                     inw = wien_box[0] < lon < wien_box[2] and wien_box[1] < lat < wien_box[3]
                     diva = diva_for(name, lon, lat, stops) if (stops and inw) else ""
                     info = (info or ["", "", "", "", "", ""]) + [" ".join(near), diva]
-                bucket = top if c in TOP else cells.setdefault(f"{math.floor(lon / CELL)}_{math.floor(lat / CELL)}", {"p": [], "d": []})
+                ck = "top" if c in TOP else f"{math.floor(lon / CELL)}_{math.floor(lat / CELL)}"
+                bucket = top if ck == "top" else cells.setdefault(ck, {"p": [], "d": []})
                 d = -1
                 if info:
                     d = len(bucket["d"])
                     bucket["d"].append(info)
                 bucket["p"].append([KEYS.index(c), round(lon, 5), round(lat, 5), name, d])
+                # the OSM element behind the blip ("n123", "w123", "r123"), for "Stimmt etwas nicht?" in the card
+                refs.setdefault(ck, []).append(e["type"][0] + str(e["id"]))
                 counts[c] += 1
     # the points in c/, their details (hours, address, lines, station number) apart in d/: the page loads a cell's
     # details only when a card in it opens, so the map itself gets half the data
@@ -627,6 +632,10 @@ def austria():
         json.dump({"p": v["p"]}, open(os.path.join(out, "c", k + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
         json.dump(v["d"], open(os.path.join(out, "d", k + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
     json.dump(top, open(os.path.join(out, "top.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    # each point's OSM element apart in o/ (one list per cell, in the order of its points): only the error report and
+    # the "edit in OpenStreetMap" link need it, so neither the map nor a card loads it before then
+    for k in list(cells) + ["top"]:
+        json.dump(refs.get(k, []), open(os.path.join(out, "o", k + ".json"), "w"), separators=(",", ":"))
     cats = [{"key": k, "label": l, "group": g, "n": counts[k]} for k, l, _, g in CATS]
     json.dump({"groups": GROUPS, "cats": cats, "cell": CELL, "cells": sorted(cells)}, open(os.path.join(out, "meta.json"), "w"),
               ensure_ascii=False, separators=(",", ":"))

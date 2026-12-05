@@ -157,6 +157,7 @@
     <div class="card-save" id="cardSave" hidden></div>
     <div class="card-ride-row"><button class="card-route card-ride" id="cardRide" type="button" hidden>Mitfahren</button><button class="card-ego" id="cardEgo" type="button" hidden>Fahrersicht</button></div>
     <button class="card-route" id="cardRoute" type="button">Route hierher</button>
+    <button class="card-report" id="cardReport" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4h11l-2 4 2 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stimmt etwas nicht?</button>
   </section>
 
   <div class="trip" id="trip" hidden>
@@ -214,6 +215,9 @@
     <div class="share-qr" id="shareQr" hidden><svg id="shareQrCode" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0A121E" d=""/></svg><p>Mit dem Handy scannen</p></div>
     <button id="shareMore" class="share-more" type="button" hidden>Andere Apps</button>
   </section>
+
+  <section class="share-menu fav-take" id="favTake" hidden role="dialog" aria-labelledby="favTakeTitle"></section>
+  <input type="file" id="favFile" hidden accept=".json,application/json,text/plain,application/octet-stream">
 
   <section class="nav-top" id="navTop" hidden aria-live="polite">
     <div class="nav-turn"><svg id="navGlyph" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="navIn"></span></div>

@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204195311";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, placeName, translatePage } from "./i18n.js?v=20261204195311";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204195311";
-const V = "20261204195311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261205150707";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205150707";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205150707";
+const V = "20261205150707"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "c2def5430768";
+const DV = "5ce5902f63b6";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -521,9 +521,24 @@ let META = null, nextI = 0, levelOf = () => 3;
 const DREF = new Map();    // feature index -> [cell, row in its details file]
 const CELL_DET = new Map(); // cell -> promise of its details
 const cellDetails = (cell) => CELL_DET.get(cell) || CELL_DET.set(cell, fetch(`/data/at/d/${cell}.json?v=${DV}`).then((r) => r.json()).catch(() => { CELL_DET.delete(cell); return null; })).get(cell);
+// each blip's OpenStreetMap element ("n123", "w123", "r123") lives apart again, in o/ (the same order as the cell's
+// points): fetched only for "Stimmt etwas nicht?" (site/report.mjs)
+const OREF = new Map();     // feature index -> [cell or "top", its row in the cell]
+const CELL_OSM = new Map(); // cell -> promise of its elements
+const cellOsm = (cell) => CELL_OSM.get(cell) || CELL_OSM.set(cell, fetch(`/data/at/o/${cell}.json?v=${DV}`).then((r) => r.json()).catch(() => { CELL_OSM.delete(cell); return null; })).get(cell);
+function osmRefOf(f) {
+  if (f.properties.osm) return Promise.resolve(f.properties.osm);
+  const at = OREF.get(f.properties.i);
+  return at ? cellOsm(at[0]).then((list) => list?.[at[1]] || null) : Promise.resolve(null);
+}
+// a feature of the map tiles (OpenMapTiles, built by Planetiler): its id is the OSM id times 10 plus 1 for a node,
+// 2 for a way, 3 for a relation
+const tileRef = (id) => (Number.isSafeInteger(id) && id > 10 && "nwr"[(id % 10) - 1] ? "nwr"[(id % 10) - 1] + Math.floor(id / 10) : null);
 function addPlaces(pack, cell) {
+  let row = 0;
   for (const [c, lon, lat, name, d] of pack.p) {
     const i = nextI++;
+    OREF.set(i, [cell || "top", row++]);
     if (d >= 0) { if (pack.d) DET.set(i, pack.d[d]); else DREF.set(i, [cell, d]); }
     FEATS.push({ type: "Feature", id: i, geometry: { type: "Point", coordinates: [lon, lat] }, properties: { i, c, d: d >= 0 ? i : -1, k: CATS[c].key, t: levelOf(CATS[c].key), name } });
   }
@@ -1049,7 +1064,7 @@ function blipAt(point) {
   if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
     const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
-    return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
+    return { geometry: f.geometry, layer: f.layer, properties: { c, k: key, d: -1, i: -1, osm: tileRef(f.id), name: f.properties["name:de"] || f.properties["name:latin"] || f.properties.name || "" } };
   }
   return f || null;
 }
@@ -1723,7 +1738,8 @@ function openShare(s, btn) {
   setCopied(false);
   $("shareMore").hidden = !navigator.share;
   // the QR code only on a computer: from the desk to the phone (drawn here, see qr.mjs)
-  const code = !coarsePointer.matches && innerWidth > 640;
+  // (not for the favourites' link: their sheet has a code made for a long list, see renderFavTakeQr)
+  const code = !s.noQr && !coarsePointer.matches && innerWidth > 640;
   $("shareQr").hidden = true;
   if (code) import(`./qr.mjs?v=${V}`).then(({ qr, qrArt }) => {
     if (shareFor?.url !== s.url) return;
@@ -2015,6 +2031,7 @@ loadLineColours();
 const ALL_LINE_COLOURS = {};
 fetch(`/data/line-colours.json?v=${DV}`).then((r) => r.json()).then((c) => Object.assign(ALL_LINE_COLOURS, c)).catch(() => {});
 let cardPlace = null;
+let reportMod = null;   // site/report.mjs once "Stimmt etwas nicht?" was used
 let goSeq = 0;   // (a vehicle asked for from a station's departures is still waited for: see goToVehicle)
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
@@ -2025,6 +2042,7 @@ function plainCardHead() {
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   chargeMod?.cardOff();
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
+  $("cardReport").hidden = true; reportMod?.close();
 }
 async function openCard(f) {
   plainCardHead();
@@ -2032,7 +2050,8 @@ async function openCard(f) {
   card.dataset.kind = cat.key;
   // at a police station quick taps are for the wanted level, not for zooming in
   if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
-  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label };
+  const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label, report: { kind: cat.key, kindLabel: cat.label, named: !!f.properties.name, ref: () => osmRefOf(f) } };
+  $("cardReport").hidden = false;
   $("cardIcon").src = svgUrl(iconSvg(cat));
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
@@ -2070,7 +2089,8 @@ async function openCard(f) {
     else $("cardHours").replaceChildren(Object.assign(document.createElement("span"), { className: "h-raw", textContent: hours.replace(/\s*;\s*/g, "\n") }));
   }
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
-  if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + cuisine; }
+  // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
+  if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
   if (lines) {
@@ -2148,6 +2168,22 @@ addEventListener("resize", placeCard);
   });
 }
 $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(cardPlace.pos, cardPlace.name); closeCard(); });
+
+/* ---------- "Stimmt etwas nicht?": an anonymous note to OpenStreetMap about the place (site/report.mjs) ---------- */
+function report() {
+  return import(`./report.mjs?v=${V}`).then((m) => {
+    m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
+      host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : WORLD ? "world.nenaj.at" : "maps.nenaj.at" });
+    reportMod = m;
+    return m;
+  });
+}
+$("cardReport").addEventListener("click", () => {
+  const p = cardPlace?.report;
+  if (!p) return;
+  if (reportMod?.isOpen()) { reportMod.close(); return; }
+  report().then((m) => m.open({ pos: cardPlace.pos, name: p.named ? cardPlace.name : "", kind: p.kind, kindLabel: p.kindLabel, kindEn: catEn(p.kind), ref: p.ref() })).catch(() => {});
+});
 
 /* ---------- the radar shows the blips too, as a game radar does ---------- */
 function setupRadarBlips() {
@@ -3484,7 +3520,11 @@ function flash(text, href, linkText) {
   n.classList.remove("under-sign"); n.style.top = "";
   if (href) { const a = document.createElement("a"); a.href = href; a.textContent = linkText || tr("Öffnen"); a.className = "notice-link"; n.append(" ", a); }
   n.hidden = false;
-  clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : 5200);
+  // as long as it takes to read: a short confirmation ("Gespeichert, nur auf diesem Gerät") about 2.5 s, a long note
+  // up to 5.2 s, one with a link 8 s; a tap on it closes it at once
+  const read = Math.min(5200, Math.max(2200, 1200 + text.length * 40));
+  clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; }, href ? 8000 : read);
+  n.onclick = (e) => { if (!e.target.closest("a")) { clearTimeout(flash.t); n.hidden = true; } };
 }
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function placeMe(p) {
@@ -4083,8 +4123,8 @@ function openFav(x) {
 }
 
 /* ---------- the saved places in the legend: "Favoriten" under "Alle", with their number; open, it lists them (home
-   and work first, then the nearest), a tap flies there and opens the card. Under the list the two ways to take them
-   along: a link (to another device, or the other address) ---------- */
+   and work first, then the nearest), a tap flies there and opens the card. Under the list one button to take them
+   along or keep them safe (the sheet after this part) ---------- */
 let favListOpen = false;
 function favLegend() {
   const li = document.createElement("li"); li.className = "fav-group";
@@ -4125,27 +4165,281 @@ function renderFavList() {
     li.append(b); return li;
   });
   const note = (t) => Object.assign(document.createElement("li"), { className: "fav-note", textContent: t });
-  if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz."))); return; }
+  // under the list one way out: the sheet with the QR code, the file and the link (also with none yet: a saved file
+  // comes back from there)
   const acts = document.createElement("li"); acts.className = "fav-acts";
-  const btn = (t, fn) => { const x = Object.assign(document.createElement("button"), { type: "button", textContent: t }); x.addEventListener("click", () => fn(x)); return x; };
-  const other = ON_MAPS ? HOME_OF.world : HOME_OF.maps;
-  // (the shareable link carries the hearts only, so it is offered once there is one)
-  if (l.some((x) => x.kind === "star")) acts.append(btn(tr("Link zum Mitnehmen"), shareFavs));
-  acts.append(
-    btn(tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen"), () => { location.href = `${other}/#favoriten=${favPack(true)}`; }));
+  const take = el("button", "fav-take-btn"); take.type = "button"; take.id = "favTakeBtn";
+  take.setAttribute("aria-haspopup", "dialog"); take.setAttribute("aria-controls", "favTake"); take.setAttribute("aria-expanded", String(!$("favTake").hidden));
+  take.append(svgIcon("qr"), el("span", "", tr("Mitnehmen und sichern")));
+  take.addEventListener("click", () => { if (!$("favTake").hidden) closeFavTake(); else openFavTake(take); });
+  acts.append(take, el("span", "fav-take-hint", tr("QR-Code, Datei oder Link")));
+  if (ftk.btn && !$("favTake").hidden) ftk.btn = take;
+  if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.")), acts); return; }
   ul.replaceChildren(...rows, note(tr(ON_MAPS ? "Nur auf diesem Gerät gespeichert. Die Weltkarte hat eine eigene Liste." : "Nur auf diesem Gerät gespeichert. Die Österreich-Karte hat eine eigene Liste.")), acts);
 }
 map.on("moveend", () => { if (favListOpen) renderFavList(); });
 
-/* ---------- taking them along: the list packed into the link's # (never sent to the server, a browser keeps the part
-   after # to itself), opened on another device or the other address it asks before anything is added ---------- */
-// (roles: home and work go along only to this person's own other address, never into a link that may be passed on)
-function favPack(roles = false) {
-  const KIND = { home: 0, work: 1, star: 2 };
-  const s = JSON.stringify(savedList().filter((x) => roles || x.kind === "star").map((x) => [KIND[x.kind], x.pos[0], x.pos[1], x.name, ...(x.k ? [x.k] : [])]));
-  let bin = ""; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/* ---------- taking them along and keeping them safe: one sheet, "Mitnehmen und sichern", from the list in the legend.
+   A QR code for another phone, a file to keep (and to load back here or anywhere), the link, the other address. The
+   list is packed on this device (favpack.mjs) and goes nowhere unless the person sends it: a QR code or a link carries
+   it in the part after #, which a browser keeps to itself. Home and work go along only when the switch says so (off
+   each time the sheet opens); to this person's own other address they always do ---------- */
+// The largest QR code a phone reads reliably off another screen: version 20 (97 modules). Measured on screenshots of
+// this sheet (phone and computer), then as a camera sees them (turned 2 to 7 degrees, 340 to 520 px across, blurred,
+// with noise, as a JPEG; ten tries each) and read back with zbar: version 20 was read in 58 of 60 tries, 21 in 53,
+// with the misses in the far view. That is about 40 to 45 favourites with names of usual length
+const QR_MAX = 20;
+const favMods = () => Promise.all([import(`./favpack.mjs?v=${V}`), import(`./qr.mjs?v=${V}`)]).then(([p, q]) => ({ ...p, ...q }));
+const ftk = { mods: null, roles: false, view: "main", btn: null, link: null, gen: 0 };
+const takeList = () => savedList().filter((x) => ftk.roles || x.kind === "star");
+// this map's own address (with its city), the base of a link or a QR code
+function favBase() {
+  const u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin), q = new URLSearchParams(location.search);
+  if (q.has("city")) u.searchParams.set("city", q.get("city"));
+  return u.href;
 }
+async function openFavTake(btn) {
+  if (!ftk.mods) { try { ftk.mods = await favMods(); } catch { flash(tr("Gerade nicht verfügbar. Lade die Seite neu.")); return; } }
+  closeShare();
+  Object.assign(ftk, { btn, view: "main", roles: false });
+  $("favTake").hidden = false;
+  btn?.setAttribute("aria-expanded", "true");
+  renderFavTake();
+}
+function closeFavTake() {
+  if ($("favTake").hidden) return;
+  $("favTake").hidden = true; ftk.gen++;
+  ftk.btn?.setAttribute("aria-expanded", "false");
+}
+// next to the legend on a computer, a sheet from below on a phone (app.css)
+function placeFavTake() {
+  const s = $("favTake");
+  s.style.left = s.style.top = s.style.maxHeight = "";
+  if (s.hidden || innerWidth <= 640) return;
+  const r = legend.getBoundingClientRect(), w = s.offsetWidth, left = r.right + 10 + w <= innerWidth - 12 ? r.right + 10 : Math.max(12, innerWidth - 12 - w);
+  const top = Math.max(12, Math.min(r.top, innerHeight - 12 - Math.min(s.offsetHeight, innerHeight - 24)));
+  s.style.left = Math.round(left) + "px"; s.style.top = Math.round(top) + "px"; s.style.maxHeight = Math.round(innerHeight - 12 - top) + "px";
+}
+addEventListener("resize", placeFavTake);
+const TAKE_ICON = {
+  qr: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></g><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2M19 14h2" fill="none" stroke="currentColor" stroke-width="2"/>',
+  save: '<path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  load: '<path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  link: '<path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2M13.8 10.2a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  back: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" fill="none"/>',
+};
+const svgIcon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = TAKE_ICON[k]; return s; };
+// one way to take them along: an icon, what it does, and in a line when to use it
+function takeWay(icon, title, hint, fn, primary) {
+  const b = el("button", "take-way" + (primary ? " is-main" : ""));
+  b.type = "button";
+  const text = el("span", "take-text");
+  text.append(el("span", "take-title", title), el("span", "take-hint", hint));
+  b.append(svgIcon(icon), text);
+  b.addEventListener("click", () => fn(b));
+  return b;
+}
+function takeHead(title, back) {
+  const head = el("header", "take-head");
+  if (back) {
+    const b = el("button", "take-icon-btn"); b.type = "button"; b.setAttribute("aria-label", tr("Zurück")); b.title = tr("Zurück");
+    b.append(svgIcon("back")); b.addEventListener("click", () => { ftk.view = "main"; renderFavTake(); });
+    head.append(b);
+  }
+  const h = el("h2", "", title); h.id = "favTakeTitle"; h.dir = "auto";
+  const x = el("button", "take-icon-btn take-close"); x.type = "button"; x.setAttribute("aria-label", tr("Schließen")); x.title = tr("Schließen");
+  x.append(svgIcon("close")); x.addEventListener("click", () => { const btn = ftk.btn; closeFavTake(); btn?.focus(); });
+  head.append(h, x);
+  return head;
+}
+// the switch for home and work, shown only where there are some
+function takeRoles() {
+  if (!savedList().some((x) => x.kind !== "star")) return null;
+  const row = el("label", "take-roles"), text = el("span", "take-text"), sw = el("input", "switch");
+  sw.type = "checkbox"; sw.checked = ftk.roles;
+  text.append(el("span", "take-title", tr("Zuhause und Arbeit mitnehmen")), el("span", "take-hint", tr(ftk.roles ? "An: Zuhause und Arbeit gehen mit." : "Aus: nur die Herzen gehen mit.")));
+  sw.addEventListener("change", () => { ftk.roles = sw.checked; renderFavTake(); $("favTake").querySelector(".take-roles .switch")?.focus(); });
+  row.append(text, sw);
+  return row;
+}
+function renderFavTake() {
+  const s = $("favTake");
+  if (s.hidden) return;
+  const gen = ++ftk.gen, all = savedList(), l = takeList(), empty = !l.length;
+  ftk.link = null;
+  s.classList.toggle("is-qr", ftk.view === "qr" && !empty);
+  if (ftk.view === "qr" && !empty) { renderFavTakeQr(gen, l); return; }
+  const lead = el("p", "take-lead", all.length ? tr("Favoriten: {n}. Sie sind nur auf diesem Gerät gespeichert. So kommen sie auf ein anderes Handy oder in eine Datei.", { n: fmt(all.length) })
+    : tr("Noch keine Favoriten auf diesem Gerät. Eine gesicherte Liste kannst du hier laden."));
+  const ways = el("div", "take-ways");
+  const qrWay = takeWay("qr", tr("QR-Code zeigen"), tr("Das andere Handy scannt ihn mit der Kamera."), () => { ftk.view = "qr"; renderFavTake(); }, true);
+  const saveWay = takeWay("save", tr("Als Datei sichern"), tr("Zum Aufheben, auch für einen Computer."), saveFavFile);
+  const loadWay = takeWay("load", tr("Datei laden"), tr("Eine gesicherte Liste hier dazunehmen."), () => $("favFile").click(), empty);
+  const linkWay = takeWay("link", tr("Link senden"), tr("Per Nachricht, an dich oder an andere."), shareFavs);
+  qrWay.disabled = saveWay.disabled = empty;
+  linkWay.disabled = true;
+  ways.append(...(empty ? [loadWay, qrWay, saveWay, linkWay] : [qrWay, saveWay, loadWay, linkWay]));
+  const other = el("button", "take-other"); other.type = "button";
+  other.append(el("span", "take-title", tr(ON_MAPS ? "Zur Weltkarte mitnehmen" : "Zur Österreich-Karte mitnehmen")),
+    el("span", "take-hint", tr(ON_MAPS ? "Die Weltkarte hat eine eigene Liste." : "Die Österreich-Karte hat eine eigene Liste.")));
+  other.disabled = !all.length;
+  other.addEventListener("click", async () => {
+    const { packBytes, toBase64url } = ftk.mods;
+    location.href = `${ON_MAPS ? HOME_OF.world : HOME_OF.maps}/#fav=${toBase64url(await packBytes(savedList()))}`;
+  });
+  s.replaceChildren(takeHead(tr("Mitnehmen und sichern")), lead, ...[takeRoles()].filter(Boolean), ways, other);
+  placeFavTake();
+  // the link is packed now, so the system's share sheet opens in the tap itself (Safari wants that)
+  if (!empty) favTakeLink(gen, l).then(() => { if (gen === ftk.gen) linkWay.disabled = false; });
+}
+async function favTakeLink(gen, l) {
+  const { packBytes, toBase64url } = ftk.mods, url = favBase() + "#fav=" + toBase64url(await packBytes(l));
+  if (gen === ftk.gen) ftk.link = { url, n: l.length };
+}
+async function renderFavTakeQr(gen, l) {
+  const s = $("favTake"), { packBytes, toDigits, qr, qrArt, qrVersion } = ftk.mods, prefix = favBase() + "#favq=";
+  const m = qr(prefix, { digits: toDigits(await packBytes(l)), ecc: "L", max: QR_MAX });
+  if (gen !== ftk.gen) return;
+  if (m) {
+    const fig = el("figure", "take-code"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `-2 -2 ${m.length + 4} ${m.length + 4}`); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", tr("QR-Code mit deinen Favoriten")); svg.setAttribute("shape-rendering", "crispEdges");
+    // (built from the encoder's own modules: no text from the list goes into the markup. Square modules: a dense
+    // code reads better with them, see qrArt)
+    svg.innerHTML = qrArt(m, { round: false });
+    fig.append(svg);
+    s.replaceChildren(takeHead(tr("QR-Code für deine Favoriten"), true), fig,
+      el("p", "take-lead take-how", tr("Am anderen Handy die Kamera öffnen und auf den Code halten. Dort wird zuerst gefragt; was schon da ist, bleibt.")), ...[takeRoles()].filter(Boolean));
+    placeFavTake();
+    return;
+  }
+  // too many for one code: how many would fit (the first ones of the list), and the two ways that carry all of them
+  let lo = 0, hi = l.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (qrVersion(prefix, { digits: toDigits(await packBytes(l.slice(0, mid))), ecc: "L", max: QR_MAX })) lo = mid; else hi = mid - 1;
+  }
+  if (gen !== ftk.gen) return;
+  const gauge = el("div", "take-gauge"), top = el("div", "take-gauge-top"), bar = el("div", "take-bar"), fill = el("span");
+  fill.style.width = Math.round(100 * lo / l.length) + "%"; bar.append(fill);
+  top.append(el("b", "", fmt(l.length)), el("span", "", tr("Favoriten in deiner Liste")));
+  gauge.append(top, bar, el("span", "take-fit", tr("Ein Code, den ein Handy sicher liest, fasst hier etwa {n}.", { n: fmt(lo) })));
+  const ways = el("div", "take-ways"), linkWay = takeWay("link", tr("Link senden"), tr("Per Nachricht, an dich oder an andere."), shareFavs);
+  linkWay.disabled = true;
+  ways.append(takeWay("save", tr("Als Datei sichern"), tr("Zum Aufheben, auch für einen Computer."), saveFavFile, true), linkWay);
+  s.replaceChildren(takeHead(tr("Zu viele für einen QR-Code"), true), gauge,
+    el("p", "take-lead take-how", tr("Die Datei und der Link tragen die ganze Liste. Auf dem anderen Gerät öffnen, dort wird zuerst gefragt.")), ...[takeRoles()].filter(Boolean), ways);
+  placeFavTake();
+  favTakeLink(gen, l).then(() => { if (gen === ftk.gen) linkWay.disabled = false; });
+}
+// the link: the system's share sheet on a phone, else the share menu (with its QR code on a computer)
+function shareFavs() {
+  if (!ftk.link) return;
+  const s = { url: ftk.link.url, title: tr("Meine Favoriten"), text: tr("Favoriten zum Übernehmen: {n}", { n: fmt(ftk.link.n) }), noQr: true }, btn = ftk.btn;
+  closeFavTake();
+  if (navigator.share && coarsePointer.matches) {
+    navigator.share({ url: s.url, title: s.title, text: s.text }).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
+    return;
+  }
+  openShare(s, btn);
+}
+// the file: on a phone through the share sheet (Save to Files, AirDrop, a message), else as a download
+function saveFavFile() {
+  const l = takeList();
+  if (!l.length) return;
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const name = `tiny-maps-favoriten-${day}.json`, file = new File([ftk.mods.toFile(l, location.origin)], name, { type: "application/json" });
+  const done = () => flash(tr("Gesichert als {name}. Mit „Datei laden“ kommt die Liste zurück, auch auf einem anderen Gerät.", { name }));
+  const download = () => {
+    const a = el("a"); a.href = URL.createObjectURL(file); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    done();
+  };
+  closeFavTake();
+  if (navigator.share && coarsePointer.matches && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file], title: tr("Meine Favoriten") }).then(done, (e) => { if (e?.name !== "AbortError") download(); });
+    return;
+  }
+  download();
+}
+$("favFile").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (!f) return;
+  const { fromFile } = ftk.mods || (ftk.mods = await favMods());
+  const l = f.size < 2e6 ? fromFile(await f.text().catch(() => "")) : null;
+  closeFavTake();
+  if (!l) { flash(tr("Diese Datei ist keine Favoriten-Liste von tiny maps.")); return; }
+  if (!l.length) { flash(tr("In dieser Datei sind keine Favoriten.")); return; }
+  askImport(l, "file");
+});
+document.addEventListener("pointerdown", (e) => {
+  if ($("favTake").hidden || e.target.closest("#favTake") || ftk.btn?.contains(e.target)) return;
+  closeFavTake();
+}, true);
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("favTake").hidden) return;
+  e.stopImmediatePropagation(); const btn = ftk.btn; closeFavTake(); btn?.focus();
+}, true);
+
+/* ---------- favourites coming in (a QR code, a link, a file): first a question with what is new, then added.
+   Nothing is replaced: a place already saved stays as it is, home and work only where this device has none ---------- */
+function favPlan(incoming) {
+  const l = savedList(), add = [], plan = { n: incoming.length, dupes: 0, roles: 0, full: 0, add };
+  const same = (x) => (y) => y.kind === x.kind && samePlace(y.pos, x.pos);
+  for (const x of incoming) {
+    if (l.some(same(x)) || add.some(same(x))) plan.dupes++;
+    else if (x.kind !== "star" && (l.some((y) => y.kind === x.kind) || add.some((y) => y.kind === x.kind))) plan.roles++;
+    else if (l.length + add.length >= SAVE_MAX) plan.full++;
+    else add.push(x);
+  }
+  return plan;
+}
+function askImport(incoming, from) {
+  const plan = favPlan(incoming), n = $("notice");
+  clearTimeout(flash.t);
+  n.classList.remove("under-sign"); n.style.top = "";
+  const line = (t, cls = "notice-line") => el("span", cls, t);
+  const names = plan.add.filter((x) => x.name).map((x) => x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind])), shown = names.slice(0, 3);
+  const parts = [...(plan.add.length ? [line(tr("Favoriten übernehmen?"), "notice-title")] : []),
+    line(tr({ qr: "Favoriten im QR-Code: {n}", link: "Favoriten im Link: {n}", file: "Favoriten in der Datei: {n}" }[from], { n: fmt(plan.n) }))];
+  if (plan.add.length && plan.add.length < plan.n) {
+    // (two counts side by side, without punctuation of their own: a full stop is not every language's)
+    const pair = line(null, "notice-line notice-pair");
+    pair.append(el("span", "", tr("Neu für dieses Gerät: {n}", { n: fmt(plan.add.length) })), el("span", "", tr("Schon da: {n}", { n: fmt(plan.dupes + plan.roles) })));
+    parts.push(pair);
+  }
+  if (shown.length) {
+    const t = names.length > shown.length ? tr("{names} und {n} mehr", { names: shown.join(", "), n: fmt(names.length - shown.length) }) : shown.join(", ");
+    const nm = line(t, "notice-line notice-dim"); nm.dir = "auto"; parts.push(nm);
+  }
+  if (plan.roles) parts.push(line(tr("Zuhause und Arbeit bleiben, wie sie sind."), "notice-line notice-dim"));
+  if (plan.full) parts.push(line(tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) }), "notice-line notice-dim"));
+  if (!plan.add.length && !plan.full) parts.push(line(tr("Nichts Neues: alle sind schon da."), "notice-line"));
+  else if (plan.add.length) parts.push(line(tr("Alles bleibt nur auf diesem Gerät."), "notice-line notice-dim"));
+  const acts = el("span", "notice-acts");
+  const no = el("button", "notice-no", tr(plan.add.length ? "Abbrechen" : "OK")); no.type = "button";
+  no.addEventListener("click", () => { n.hidden = true; n.classList.remove("notice-ask"); });
+  if (plan.add.length) {
+    const yes = el("button", "notice-yes", tr("{n} übernehmen", { n: fmt(plan.add.length) })); yes.type = "button";
+    yes.addEventListener("click", () => {
+      // (counted again: the list may have changed meanwhile, in another tab)
+      const now = favPlan(incoming);
+      n.classList.remove("notice-ask");
+      savedWrite([...savedList(), ...now.add]);
+      flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(now.add.length) }));
+    });
+    acts.append(yes);
+  }
+  acts.append(no);
+  n.replaceChildren(...parts, acts);
+  n.classList.add("notice-ask");
+  n.hidden = false;
+  acts.firstChild.focus({ preventScroll: true });
+}
+// the list in a link from before (#favoriten=, JSON in base64)
 function favUnpack(t) {
   try {
     const bin = atob(t.replace(/-/g, "+").replace(/_/g, "/")), bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
@@ -4155,49 +4449,19 @@ function favUnpack(t) {
       .map((r) => ({ kind: KIND[r[0]], pos: [+(+r[1]).toFixed(6), +(+r[2]).toFixed(6)], name: typeof r[3] === "string" ? r[3].slice(0, 120) : "", ...(typeof r[4] === "string" && /^[a-z]{1,20}$/.test(r[4]) ? { k: r[4] } : {}) }));
   } catch { return []; }
 }
-function shareFavs(btn) {
-  const n = savedList().filter((x) => x.kind === "star").length, u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin);
-  const q = new URLSearchParams(location.search);
-  if (q.has("city")) u.searchParams.set("city", q.get("city"));
-  u.hash = "favoriten=" + favPack();
-  const s = { url: u.href, title: tr("Meine Favoriten"), text: tr("Favoriten zum Übernehmen: {n}", { n: fmt(n) }) };
-  if (navigator.share && coarsePointer.matches) {
-    navigator.share(s).catch((e) => { if (e?.name !== "AbortError") openShare(s, btn); });
-    return;
-  }
-  openShare(s, btn);
-}
-// a link with favourites opened: they are added only after a yes (home and work only where this device has none yet)
+// a link or a scanned QR code opened: #favq= (digits, from a QR code), #fav= (base64url) or #favoriten= (before)
 {
-  const h = hashParams(), packed = h.get("favoriten");
-  if (packed != null) {
-    h.delete("favoriten"); writeHash(h);
-    const incoming = favUnpack(packed);
-    if (incoming.length) map.once("idle", () => {
-      const n = $("notice");
-      clearTimeout(flash.t);
-      n.classList.remove("under-sign"); n.style.top = "";
-      const acts = Object.assign(document.createElement("span"), { className: "notice-acts" });
-      const yes = Object.assign(document.createElement("button"), { type: "button", className: "notice-yes", textContent: tr("Übernehmen") });
-      const no = Object.assign(document.createElement("button"), { type: "button", className: "notice-no", textContent: tr("Abbrechen") });
-      acts.append(yes, no);
-      n.replaceChildren(document.createTextNode(tr("Favoriten aus dem Link: {n}. Übernehmen? Sie bleiben nur auf diesem Gerät.", { n: fmt(incoming.length) })), acts);
-      n.hidden = false;
-      no.addEventListener("click", () => { n.hidden = true; });
-      yes.addEventListener("click", () => {
-        const l = savedList();
-        let added = 0, full = false;
-        for (const x of incoming) {
-          if (l.some((y) => y.kind === x.kind && samePlace(y.pos, x.pos))) continue;
-          if (x.kind !== "star" && l.some((y) => y.kind === x.kind)) continue;
-          if (l.length >= SAVE_MAX) { full = true; break; }
-          l.push(x); added++;
-        }
-        savedWrite(l);
-        flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(added) }) + (full ? " " + tr("Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.", { n: fmt(SAVE_MAX) }) : ""));
-      });
-      yes.focus({ preventScroll: true });
-    });
+  const h = hashParams(), key = ["favq", "fav", "favoriten"].find((k) => h.has(k));
+  if (key) {
+    const packed = h.get(key), idle = new Promise((done) => map.once("idle", done));
+    h.delete(key); writeHash(h);
+    (key === "favoriten" ? Promise.resolve(favUnpack(packed))
+      : favMods().then((m) => { ftk.mods = m; return m.unpackBytes(key === "favq" ? m.fromDigits(packed) : m.fromBase64url(packed)); }))
+      .catch(() => null)
+      .then((l) => idle.then(() => {
+        if (l?.length) askImport(l, key === "favq" ? "qr" : "link");
+        else if (!l) flash(tr("Die Favoriten in diesem Link lassen sich nicht lesen. Ist er vollständig?"));
+      }));
   }
 }
 
