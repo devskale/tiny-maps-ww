@@ -3848,7 +3848,8 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
     // is the sheet's until then, so its content does not scroll away under the finger. Grown already, or nothing to
     // grow: the content scrolls as usual
     if (!dragging && d < 0) {
-      const grows = el.classList.contains("peek") || (!el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4);
+      // (the settings have no taller state: a finger going up just scrolls them, nothing eats the first swipe)
+      const grows = el !== $("settings") && (el.classList.contains("peek") || (!el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4));
       if (sideways || !grows) { if (d < -8 || sideways) y0 = null; return; }
       e.preventDefault();
       if (d > -24) return;
@@ -3872,6 +3873,8 @@ for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () =>
     // is free to look at; a tap on the title brings it back, a second swipe down closes it
     if (down && el === $("card") && !el.classList.contains("peek")) { el.classList.remove("expanded"); peekCard(); el.style.translate = ""; return; }
     // closing fades the sheet out where the finger left it; otherwise it springs back
+    // (the settings slide on down off the screen from where the finger let go, then close)
+    if (down && el === $("settings")) { el.style.transition = "translate .18s ease-out"; el.style.translate = "0 100%"; setTimeout(() => { close(); el.style.transition = ""; el.style.translate = ""; }, 180); return; }
     if (down) { el.classList.remove("expanded", "peek"); close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
