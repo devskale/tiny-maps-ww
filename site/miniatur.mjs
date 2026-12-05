@@ -201,7 +201,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const st3 = {}, st4 = {};
   // (only while lids are on the screen: the blocks are put away when the map looks straight down)
   const shown = (id) => map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") === "visible";
-  const roofsOn = () => map.getZoom() >= 13.6 && (shown("haus-3d-dach") || shown("haus-wien-dach"));
+  const roofsOn = () => map.getZoom() >= 13.6 && Object.keys(HOUSES).some((id) => shown(id + "-dach"));
   const paintLayer = { id: "mini-paint", type: "custom", renderingMode: "2d",
     onAdd(_, gl) { paint = program(gl, PAINT); },
     render(gl) {
@@ -270,7 +270,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   const pick = (h) => ["%", ["floor", ["*", h, 3.7]], 5];
   const walls = (h) => ["match", pick(h), 0, PAL.gelb, 1, "#EFE3C8", 2, PAL.sand, 3, "#F4ECDD", "#EAD3A2"];
   const keyed = (h) => ["rgb", 229.5, ["+", 76.5, ["*", 0.3825, ["min", ["max", h, 0], 300]]], 229.5];
-  const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"] };
+  // (the churches keep their stone, their roofs wear the photo too: the Stephansdom its tiles)
+  const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"], kirchen: ["get", "h"] };
   function restyle() {
     if (!on) return;
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
@@ -285,7 +286,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 0.35]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
-      keep(id, "paint", "fill-extrusion-color", walls(h));
+      if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
       const cap = id + "-dach";
       if (!map.getLayer(cap)) {
         const l = map.getLayer(id), order = map.getLayersOrder();
@@ -343,7 +344,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", "haus-3d-dach", "haus-wien-dach"]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-paint", "ortho-wien", "ortho", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
   }
   return {

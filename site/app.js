@@ -5860,7 +5860,7 @@ $("photoBtn")?.addEventListener("click", async () => {
   if (!mod || photo) return;
   closeShare();
   photo = mod.openPhoto({ map, makeLens: lens.makeLens, miniLens: mini?.on ? mini.lens : null, tr,
-    credits: () => `© ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? ` ${tr("Orthofoto")} basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.` : ""),
+    credits: () => `\u00A9\uFE0E ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? ` ${tr("Orthofoto")} basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.` : ""),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
 if (!WORLD) {
