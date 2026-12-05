@@ -768,7 +768,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const g = signCanvas.getContext("2d"), x = (slot % SIGN_COLS) * SIGN_W, y = Math.floor(slot / SIGN_COLS) * SIGN_H;
       const face = (w, px) => `${w} ${px}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
       g.fillStyle = "#0B0A08"; g.fillRect(x, y, SIGN_W, SIGN_H);
-      g.fillStyle = "#FFB238"; g.textBaseline = "middle"; g.textAlign = "left";
+      g.fillStyle = SIGN_INK[city] || "#FFB238"; g.textBaseline = "middle"; g.textAlign = "left";
       g.font = face(700, 25);
       const lw = g.measureText(p.line).width;
       g.fillText(p.line, x + 8, y + SIGN_H / 2 + 1);
@@ -1634,6 +1634,16 @@ function quad(G, p, m, uv = null, inside = null, ns = null) {
   const i = p.map((c, k) => vtx(G, c, ns ? ns[k] : n, m, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0));
   G.ix.push(i[0], i[1], i[2], i[0], i[2], i[3]);
 }
+// a destination display on both sides near the front door, a0 to a1 along the part, z0 to z1, on a side hw from the
+// middle: the same picture as the front's (the line and where it goes), read from the front on either side; close up
+// only (not in the plainer shapes further out)
+function sideSign(G, a0, a1, z0, z1, hw) {
+  if (LOD) return;
+  for (const side of [1, -1]) {
+    const s = side * (hw + 0.03), uv = side > 0 ? [[1, 1], [0, 1], [0, 0], [1, 0]] : [[0, 1], [1, 1], [1, 0], [0, 0]];
+    quad(G, [[a0, s, z0], [a1, s, z0], [a1, s, z1], [a0, s, z1]], MT.SIGN, uv, [(a0 + a1) / 2, 0, (z0 + z1) / 2]);
+  }
+}
 // a box from a0 to a1, s0 to s1, z0 to z1 (skip: faces left out, of "b" bottom, "t" top, "f" front, "r" rear)
 function box(G, a0, a1, s0, s1, z0, z1, m, skip = "b") {
   const c = [(a0 + a1) / 2, (s0 + s1) / 2, (z0 + z1) / 2];
@@ -1937,7 +1947,7 @@ const TAIL_NOSE = (H, zw = 1.0) => ({ len: 0.55, plan: 0.12, drop: 0.06, rake: 0
   mats: { [MT.PAINT3]: MT.PAINT3 }, cap: {}, items: [[0.82, 1.08, 0.75, 1.05, MT.TAIL, 0.02]] });
 const trDoor = (a) => ({ a, w: 1.3, z0: 0.22, z1: 2.55, side: -1, m: MT.DOORL });
 const flexBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: flexStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map(trDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
+const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
 const FLX_2 = both("flex2", (G) => { flexBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
 const FLX_3 = both("flex3", (G) => { flexBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
 const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
@@ -1949,7 +1959,7 @@ const ULF_NOSE = { len: 1.7, plan: 0.24, drop: 0.2, rake: 0.85, zw: 0.95, pow: 1
   mats: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK }, cap: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK },
   items: [[-0.9, 0.9, 1.0, 2.75, MT.GLASS, 0.012], [-0.78, 0.78, 2.5, 2.72, MT.SIGN, 0.03], [0.55, 0.92, 0.62, 0.74, MT.LAMP, 0.02], [-0.95, 0.95, 0.16, 0.3, MT.REDL, 0.02]] };
 const ulfBody = (len, o) => (G) => body(G, { len, ...ULF, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: ulfStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map((a) => ({ ...trDoor(a), z0: 0.14 })), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE })(G); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
+const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE })(G); sideSign(G, 0.45, 2.15, 2.67, 2.93, ULF.w / 2); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
 const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93] })(G); box(G, 0.5, 3.35, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
 const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1] })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
 const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H) })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
@@ -1967,7 +1977,7 @@ const E2_NOSE = { len: 0.75, plan: 0.3, drop: 0.08, rake: 0.25, zw: 1.3,
   items: [[-0.75, 0.75, 2.62, 2.84, MT.SIGN, 0.03], [0.55, 0.78, 0.95, 1.15, MT.LAMP, 0.02], [-0.9, 0.9, 0.62, 0.74, MT.DARK, 0.06]] };
 const e2Door = (a) => ({ a, w: 1.25, z0: 0.35, z1: 2.6, side: -1, m: MT.DOOR });
 const e2Body = (len, o) => (G) => body(G, { len, ...E2, camber: 0.05, roof: MT.METAL, shoulder: MT.PAINT, strips: e2Strips, pitch: 1.2, overDoor: MT.PAINT, doors: o.doors.map(e2Door), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const E2_A = both("e2a", e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE }), (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
+const E2_A = both("e2a", (G) => { e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE })(G); sideSign(G, 5.2, 6.8, 2.6, 2.86, E2.w / 2); }, (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
 const E2_B = both("e2b", e2Body(9.6, { doors: [2.0, 8.2] }), (G) => { bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 0.0, 1.8, 0.34, E2.zb, 2.0); });
 const C5 = both("c5", e2Body(14.6, { doors: [1.6, 7.3, 13.0], back: TAIL_NOSE(E2.H, 1.3) }), (G) => { bogie(G, 3.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 11.6, 1.8, 0.34, E2.zb, 2.0); });
 
@@ -2009,6 +2019,8 @@ function busBody(G, len, o) {
     doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: door.z1, side: door.side, m: MT.DOORL, depth: 0.06 })),
     front: o.front ? (o.nose ?? busFront)(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
   });
+  // the display on the sides behind the front door (o.sign: from, to along the part, bottom and top)
+  if (o.sign) sideSign(G, ...o.sign, hw);
   // the mirrors on their arms, reaching forward over the front corners (detail)
   const mz = o.mirrorZ ?? H;
   if (o.front && o.mirrors !== false && !LOD) for (const side of [1, -1]) {
@@ -2025,18 +2037,18 @@ function busBody(G, len, o) {
 // (a bus is drawn from its back: a doors and wheels are given from the front and turned round here)
 const fromFront = (len, xs) => xs.map((x) => len - x);
 const BUS12 = shape("bus12", (G) => {
-  busBody(G, 12.1, { front: true, back: true, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  busBody(G, 12.1, { front: true, back: true, sign: [8.5, 10.15, 2.55, 2.79], doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
   box(G, 4.6, 7.9, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const EBUS = shape("ebus12", (G) => {
-  busBody(G, 12.1, { front: true, back: true, H: 3.05, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  busBody(G, 12.1, { front: true, back: true, H: 3.05, sign: [8.5, 10.15, 2.55, 2.79], doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
   // the battery packs along the roof, the air unit, the rails for the charging pantograph at the front
   box(G, 1.0, 6.2, -1.0, 1.0, BUS.H, BUS.H + 0.3, MT.ROOF);
   box(G, 6.6, 8.6, -0.85, 0.85, BUS.H, BUS.H + 0.26, MT.METAL);
   for (const s of [0.45, -0.45]) box(G, 9.2, 11.0, s - 0.05, s + 0.05, BUS.H + 0.05, BUS.H + 0.2, MT.METAL);
 });
 const BUSG_F = shape("busG1", (G) => {
-  busBody(G, 10.7, { front: true, back: false, doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  busBody(G, 10.7, { front: true, back: false, sign: [7.1, 8.75, 2.55, 2.79], doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
   box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSG_R = shape("busG2", (G) => {
@@ -2045,11 +2057,11 @@ const BUSG_R = shape("busG2", (G) => {
 const BUS_JOINT = shape("busJoint", (G) => joint(G, 0.62, 2.35, 0.45, 2.9));
 // the same two, painted (o.paint): the capitals' buses (see LIVERY)
 const BUS12P = shape("bus12p", (G) => {
-  busBody(G, 12.1, { paint: true, front: true, back: true, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  busBody(G, 12.1, { paint: true, front: true, back: true, sign: [8.5, 10.15, 2.55, 2.79], doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
   box(G, 4.6, 7.9, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSGP_F = shape("busG1p", (G) => {
-  busBody(G, 10.7, { paint: true, front: true, back: false, doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  busBody(G, 10.7, { paint: true, front: true, back: false, sign: [7.1, 8.75, 2.55, 2.79], doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
   box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSGP_R = shape("busG2p", (G) => {
@@ -2063,13 +2075,13 @@ const ddFront = (w) => ({ len: 0.45, plan: 0.1, drop: 0.03, rake: 0.16, zw: 1.0,
   mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.WIN]: MT.GLASS, [MT.ROOF]: MT.PAINT3 },
   items: [[-w * 0.4, w * 0.4, 2.2, 2.5, MT.SIGN, 0.03], [w * 0.24, w * 0.44, 0.52, 0.68, MT.LAMP, 0.02], [-w * 0.48, w * 0.48, 0.28, 0.46, MT.PLASTIC, 0.06]] });
 const DD = shape("dd", (G) => {
-  busBody(G, 10.6, { H: DDK.H, r: DDK.r, front: true, back: true, nose: ddFront, mirrorZ: 3.0, door: { z1: 2.05, side: 1 },
+  busBody(G, 10.6, { H: DDK.H, r: DDK.r, front: true, back: true, nose: ddFront, mirrorZ: 3.0, sign: [7.0, 8.65, 2.17, 2.53], door: { z1: 2.05, side: 1 },
     strips: [[1.0, MT.PAINT], [2.1, MT.WIN], [2.6, MT.PAINT], [3.75, MT.WIN], [DDK.H - DDK.r, MT.PAINT3]],
     doors: fromFront(10.6, [1.2, 5.6]), wheels: fromFront(10.6, [2.4, 8.2]) });
   box(G, 0.4, 2.2, -0.9, 0.9, DDK.H, DDK.H + 0.12, MT.METAL);
 });
 const MIDI = shape("midi8", (G) => {
-  busBody(G, 7.95, { w: 2.2, H: 3.0, front: true, back: true, doors: fromFront(7.95, [1.05, 4.3]), wheels: fromFront(7.95, [1.95, 6.0]) });
+  busBody(G, 7.95, { w: 2.2, H: 3.0, front: true, back: true, sign: [5.0, 6.35, 2.53, 2.75], doors: fromFront(7.95, [1.05, 4.3]), wheels: fromFront(7.95, [1.95, 6.0]) });
   // the three hydrogen tanks
   for (const s of [-0.62, 0, 0.62]) if (LOD) box(G, 2.6, 6.4, s - 0.22, s + 0.22, 3.0, 3.46, MT.METAL); else tank(G, 2.6, 6.4, s, 3.0 + 0.24, 0.24, MT.METAL);
   box(G, 2.4, 6.6, -0.95, 0.95, 3.0, 3.06, MT.ROOF);
@@ -2143,6 +2155,8 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
    - Oslo (Ruter): the trams blue with a light grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
      silver as Wien's (the MX3000 is too)
    - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too) */
+// (their destination displays' light: Wien's amber LEDs by default, London's white blinds)
+const SIGN_INK = { london: "#F3F1E8", oslo: "#FFB238", helsinki: "#FFC94A" };
 const LIVERY = {
   helsinki: {
     tram: { types: [["FLEX", 1]], c1: "#00985F", c2: "#F0F1EE", c3: "#F0F1EE" },
