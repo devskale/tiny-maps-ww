@@ -211,9 +211,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* info card for a place, right side under the camera buttons */
 .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); overflow-y: auto; overflow-x: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
-/* the name keeps room for a word: with large text on a narrow phone the buttons move under it, right-aligned,
-   instead of the name breaking inside a word */
-.card-head > .card-title ~ button:first-of-type { margin-inline-start: auto; }
+/* the name keeps room for a word: with large text on a narrow phone the buttons move under it together,
+   right-aligned, instead of the name breaking inside a word */
+.card-acts { display: flex; flex: none; gap: 10px; margin-inline-start: auto; }
 /* on a computer: a vehicle's or a station's card at the right edge beside the buttons, so the map in the middle stays
    free; any card can be moved */
 @media (min-width: 641px) {
