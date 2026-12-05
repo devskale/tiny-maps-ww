@@ -889,8 +889,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .take-head { display: flex; align-items: center; gap: 4px; }
 .take-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 20px/1.15 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
 .take-icon-btn { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: -8px 0; padding: 0; border: 0; background: none; color: var(--fg); }
-.take-icon-btn:first-child { margin-inline-start: -12px; }
-.take-close { margin-inline-end: -12px; color: var(--dim); }
+.take-close { color: var(--dim); }
 .take-icon-btn svg { width: 20px; height: 20px; }
 [dir="rtl"] .take-icon-btn:first-child svg { transform: scaleX(-1); }
 .take-lead { margin: 0; font: 500 15px/1.35 var(--font-ui); letter-spacing: .01em; color: var(--dim); overflow-wrap: normal; hyphens: manual; }
