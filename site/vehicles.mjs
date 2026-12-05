@@ -13,9 +13,10 @@ const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their 
 // (Wien asks its readings with liveFor, rows of departures at stops; a city whose real time the browser fetches from
 // the operator itself (site/rt.mjs) gives feed instead: it answers for the trips in view with how late each runs or
 // where it is. lat: the latitude its metres are measured at; anyLine: its line numbers are not Wien's, so no line
-// gets a Wien vehicle type; paceEvery/paceFresh/paceMin: how often it asks, in ms)
+// gets a Wien vehicle type; city: whose fleet it runs (see LIVERY: its own colours and models; none, Wien's);
+// paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
-  lat = 48.2, anyLine = false, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000 }) {
+  lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000 }) {
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(lat * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
@@ -27,7 +28,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const route = T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
     const c = hexRgb(colour(line, route[2], kind));
     return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2], kind), c,
-             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine };
+             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null };
   });
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
   const cell = 0.002, grids = {};
@@ -1797,7 +1798,8 @@ function body(G, o) {
 function sideStrip(G, o, side, z0, z1, m, aB, aF, n) {
   const hw = o.w / 2, s = side * hw, lo = Math.min(z0, z1), hi = Math.max(z0, z1);
   // (further out the doors are not cut out: drawn over the side instead, see body)
-  const ds = (LOD ? [] : o.doors || []).filter((d) => !d.side || d.side === side).map((d) => [d.a - d.w / 2, d.a + d.w / 2, d.z0, d.z1]).sort((x, y) => x[0] - y[0]);
+  // (only the doors reaching into this band: a double-decker's upper windows run on over its doors)
+  const ds = (LOD ? [] : o.doors || []).filter((d) => (!d.side || d.side === side) && d.z0 < hi - 1e-4 && d.z1 > lo + 1e-4).map((d) => [d.a - d.w / 2, d.a + d.w / 2, d.z0, d.z1]).sort((x, y) => x[0] - y[0]);
   // the runs between the doors (and the breaks set apart: a bus's front window)
   const cuts = [aB, ...ds.flatMap((d) => [d[0], d[1]]), aF].concat(o.breaks?.(side) || []).sort((x, y) => x - y);
   const q = (a0, a1, za, zb, mm, uv) => quad(G, [[a0, s, za], [a1, s, za], [a1, s, zb], [a0, s, zb]], mm, uv, null, [n, n, n, n]);
@@ -1995,18 +1997,23 @@ const busFront = (w = BUS.w) => ({ len: 0.45, plan: 0.12, drop: 0.08, rake: 0.2,
 const busBack = (w = BUS.w) => ({ len: 0.3, plan: 0.08, drop: 0.04, rake: 0.05, zw: 1.0,
   mats: { [MT.WIN]: MT.MASK }, cap: { [MT.WIN]: MT.GLASS, [MT.MASK]: MT.MASK },
   items: [[w * 0.37, w * 0.46, 0.55, 1.55, MT.TAIL, 0.02], [-w * 0.33, w * 0.33, 0.55, 1.5, MT.GRILLE, 0.02], [-w * 0.48, w * 0.48, 0.28, 0.45, MT.PLASTIC, 0.05]] });
+// (o.paint: painted in its first colour up to the windows and in its third above them, as most cities' buses are,
+// instead of Wien's black glazing all round over a red skirt; o.strips, o.door (its top and side), o.nose and
+// o.mirrorZ: a double-decker's own, see DD)
 function busBody(G, len, o) {
-  const w = o.w ?? BUS.w, H = o.H ?? BUS.H, hw = w / 2;
+  const w = o.w ?? BUS.w, H = o.H ?? BUS.H, hw = w / 2, door = o.door ?? { z1: 2.55, side: -1 };
   body(G, {
-    len, w, H, zb: BUS.zb, r: BUS.r, camber: 0.04, arc: 3, pitch: 1.55, shoulder: MT.ROOF, roof: MT.ROOF,
-    strips: [[0.95, MT.PAINT], [1.05, MT.MASK], [2.5, MT.WIN], [H - BUS.r, MT.MASK]], overDoor: MT.MASK,
-    doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: 2.55, side: -1, m: MT.DOORL, depth: 0.06 })),
-    front: o.front ? busFront(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
+    len, w, H, zb: BUS.zb, r: o.r ?? BUS.r, camber: 0.04, arc: 3, pitch: 1.55, shoulder: MT.ROOF, roof: MT.ROOF,
+    strips: o.strips ?? (o.paint ? [[1.05, MT.PAINT], [2.5, MT.WIN], [H - BUS.r, MT.PAINT3]] : [[0.95, MT.PAINT], [1.05, MT.MASK], [2.5, MT.WIN], [H - BUS.r, MT.MASK]]),
+    overDoor: o.paint || o.strips ? MT.PAINT3 : MT.MASK,
+    doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: door.z1, side: door.side, m: MT.DOORL, depth: 0.06 })),
+    front: o.front ? (o.nose ?? busFront)(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
   });
   // the mirrors on their arms, reaching forward over the front corners (detail)
+  const mz = o.mirrorZ ?? H;
   if (o.front && o.mirrors !== false && !LOD) for (const side of [1, -1]) {
-    bar(G, [len - 0.3, side * (hw - 0.08), H - 0.22], [len + 0.34, side * (hw + 0.04), H - 0.5], 0.05, MT.DARK);
-    box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), H - 0.95, H - 0.5, MT.DARK, "");
+    bar(G, [len - 0.3, side * (hw - 0.08), mz - 0.22], [len + 0.34, side * (hw + 0.04), mz - 0.5], 0.05, MT.DARK);
+    box(G, len + 0.28, len + 0.38, side * (hw - 0.06), side * (hw + 0.14), mz - 0.95, mz - 0.5, MT.DARK, "");
   }
   // the wheels in their arches
   for (const a of LOD ? [] : o.wheels) for (const side of [1, -1]) {
@@ -2036,6 +2043,31 @@ const BUSG_R = shape("busG2", (G) => {
   busBody(G, 6.8, { front: false, back: true, doors: fromFront(6.8, [1.2, 5.85]), wheels: fromFront(6.8, [3.55]) });
 });
 const BUS_JOINT = shape("busJoint", (G) => joint(G, 0.62, 2.35, 0.45, 2.9));
+// the same two, painted (o.paint): the capitals' buses (see LIVERY)
+const BUS12P = shape("bus12p", (G) => {
+  busBody(G, 12.1, { paint: true, front: true, back: true, doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
+  box(G, 4.6, 7.9, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
+});
+const BUSGP_F = shape("busG1p", (G) => {
+  busBody(G, 10.7, { paint: true, front: true, back: false, doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
+});
+const BUSGP_R = shape("busG2p", (G) => {
+  busBody(G, 6.8, { paint: true, front: false, back: true, doors: fromFront(6.8, [1.2, 5.85]), wheels: fromFront(6.8, [3.55]) });
+});
+/* London's double-decker (after the Enviro400 and the New Routemaster: 10.6 m, 4.3 m high, painted all over, two
+   bands of windows, the destination display between the decks above the tall windscreen; two doors on the left, the
+   kerb's side in left-hand traffic). One box as tall with two window bands, as many faces as a single-decker */
+const DDK = { H: 4.3, r: 0.3 };
+const ddFront = (w) => ({ len: 0.45, plan: 0.1, drop: 0.03, rake: 0.16, zw: 1.0, pow: 2,
+  mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.WIN]: MT.GLASS, [MT.ROOF]: MT.PAINT3 },
+  items: [[-w * 0.4, w * 0.4, 2.2, 2.5, MT.SIGN, 0.03], [w * 0.24, w * 0.44, 0.52, 0.68, MT.LAMP, 0.02], [-w * 0.48, w * 0.48, 0.28, 0.46, MT.PLASTIC, 0.06]] });
+const DD = shape("dd", (G) => {
+  busBody(G, 10.6, { H: DDK.H, r: DDK.r, front: true, back: true, nose: ddFront, mirrorZ: 3.0, door: { z1: 2.05, side: 1 },
+    strips: [[1.0, MT.PAINT], [2.1, MT.WIN], [2.6, MT.PAINT], [3.75, MT.WIN], [DDK.H - DDK.r, MT.PAINT3]],
+    doors: fromFront(10.6, [1.2, 5.6]), wheels: fromFront(10.6, [2.4, 8.2]) });
+  box(G, 0.4, 2.2, -0.9, 0.9, DDK.H, DDK.H + 0.12, MT.METAL);
+});
 const MIDI = shape("midi8", (G) => {
   busBody(G, 7.95, { w: 2.2, H: 3.0, front: true, back: true, doors: fromFront(7.95, [1.05, 4.3]), wheels: fromFront(7.95, [1.95, 6.0]) });
   // the three hydrogen tanks
@@ -2074,6 +2106,10 @@ const TYPES = {
   EBUS: { kind: "bus", label: "eCitaro", w: BUS.w, h: BUS.H + 0.3, parts: [part(EBUS, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
   BUSG: { kind: "bus", label: "Citaro G", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.graphite,
     parts: [part(BUSG_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSG_R, 6.8, { joint: BUS_JOINT, trail: 3.55 })] },
+  BUS12P: { kind: "bus", label: "12 m bus", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12P, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
+  BUSGP: { kind: "bus", label: "Articulated bus", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.red,
+    parts: [part(BUSGP_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSGP_R, 6.8, { joint: BUS_JOINT, trail: 3.55 })] },
+  DD: { kind: "bus", label: "Double-decker", w: BUS.w, h: DDK.H + 0.4, parts: [part(DD, 10.6, { sign: true, axle: 0.2264 })], c1: COL.red, c2: COL.red, c3: COL.red },
   MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
 };
 for (const [name, T] of Object.entries(TYPES)) {
@@ -2098,21 +2134,51 @@ for (const l of ["5", "9", "10", "37", "38", "40", "41", "42", "44", "62"]) LINE
 for (const l of ["7A", "10A", "11A", "13A", "14A", "15A", "24A", "26A", "29A", "29B", "31A", "32A", "34A", "35A", "40A", "48A", "62A", "63A", "66A", "68A", "68B", "69A", "73A", "74A", "92A", "92B"]) LINE_TYPES[l] = [["BUSG", 1]];
 for (const l of ["9A", "17A", "57A", "61A", "61B", "64A", "64B", "70A", "71A", "71B", "73B"]) LINE_TYPES[l] = [["EBUS", 1]];
 const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]], rail: [["TW500", 1]] };
+/* the capitals' fleets (the world page, startVehicles' city): per kind the types it runs, with a share each, and their
+   colours (c1 the body, c2 the second colour and the roof, c3 the third: the band above the windows, the doors); a kind
+   or a city not named runs Wien's (KIND_TYPES, in Wien's colours). Each a type of the shapes above, so no vehicle
+   costs more than in Wien
+   - Helsinki (HSL): the trams green below, white above, as the Artic and the Variotram (a Flexity's shape); the metro
+     orange; the local trains white with purple; the buses HSL blue with a white roof
+   - Oslo (Ruter): the trams blue with a light grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
+     silver as Wien's (the MX3000 is too)
+   - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too) */
+const LIVERY = {
+  helsinki: {
+    tram: { types: [["FLEX", 1]], c1: "#00985F", c2: "#F0F1EE", c3: "#F0F1EE" },
+    metro: { types: [["V", 1]], c1: "#FF6319", c2: "#C4C7CA", c3: "#FF6319" },
+    rail: { types: [["TW500", 1]], c1: "#ECEDEA", c2: "#C4C7CA", c3: "#8C4799" },
+    bus: { types: [["BUS12P", 0.8], ["BUSGP", 0.2]], c1: "#007AC9", c2: "#F0F1EE", c3: "#007AC9" },
+  },
+  oslo: {
+    tram: { types: [["FLEX", 1]], c1: "#1F5FAD", c2: "#D5D9DD", c3: "#1F5FAD" },
+    bus: { types: [["BUS12P", 0.65], ["BUSGP", 0.35]], c1: "#E60000", c2: "#D3D5D7", c3: "#E60000" },
+  },
+  london: { bus: { types: [["DD", 1]], c1: "#E1251B", c2: "#C81E17", c3: "#E1251B" } },
+};
+// (each of a fleet's types dressed in its colours: the same parts, so the same shapes on the GPU)
+for (const [city, kinds] of Object.entries(LIVERY)) for (const F of Object.values(kinds)) {
+  F.dressed = {};
+  for (const [name] of F.types) F.dressed[name] = { ...TYPES[name], c1: rgb(F.c1), c2: rgb(F.c2), c3: rgb(F.c3), name: name + "@" + city };
+}
 // the type of a trip: the share by its own number (so a shared link shows the same vehicle; a vehicle that turns at
 // its terminus may come back as another type, being another trip)
 const pickCache = new Map();
 function pickType(p, key) {
   const force = globalThis.__forceType?.[p.line];
   if (force && TYPES[force]) return TYPES[force];
+  // (?test: window.__noLivery shows a capital's vehicles in Wien's colours and models, as before LIVERY)
+  const fleet = globalThis.__noLivery ? null : p.fleet;
   const c = pickCache.get(key);
-  if (c && c.line === p.line) return c.T;
-  const list = (!p.anyLine && LINE_TYPES[p.line]) || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  if (c && c.line === p.line && c.fleet === fleet) return c.T;
+  const list = (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
   let h = Math.imul(key | 0, 2654435761) >>> 0;
   h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
   let T = TYPES[list[list.length - 1][0]];
   for (const [name, share] of list) { if (h < share) { T = TYPES[name]; break; } h -= share; }
+  if (fleet) T = fleet.dressed[T.name];
   if (pickCache.size > 4000) pickCache.clear();
-  pickCache.set(key, { line: p.line, T });
+  pickCache.set(key, { line: p.line, fleet, T });
   return T;
 }
 // every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
