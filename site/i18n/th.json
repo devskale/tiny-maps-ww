@@ -280,6 +280,8 @@
   "Favoriten": "รายการโปรด",
   "Favoriten auf der Karte": "รายการโปรดบนแผนที่",
   "Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.": "รายการโปรดของคุณอยู่ในอุปกรณ์นี้ ในเบราว์เซอร์นี้เท่านั้น ไม่มีอะไรถูกส่งไปยังเซิร์ฟเวอร์",
+  "Straßennamen": "ชื่อถนน",
+  "Zeigt beim Heranzoomen die Namen von Straßen, Plätzen, Parks und Gewässern.": "แสดงชื่อถนน ลาน สวนสาธารณะ และแหล่งน้ำเมื่อซูมเข้า",
   "Höchstens {n} gespeicherte Orte. Nimm zuerst einen heraus.": "บันทึกสถานที่ได้สูงสุด {n} แห่ง นำออกก่อนหนึ่งแห่ง",
   "Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.": "ยังไม่มีรายการโปรด แตะรูปหัวใจบนการ์ดของสถานที่",
   "Zur Weltkarte mitnehmen": "นำไปยังแผนที่โลก",

@@ -4139,14 +4139,16 @@ function setupStreetNames() {
   const cls = ["get", "class"], major = ["motorway", "trunk", "primary", "secondary"];
   const vis = namesOn() ? "visible" : "none";
   const rim = (fill, halo) => ({ "text-color": fill, "text-halo-color": halo, "text-halo-width": 1.6, "text-halo-blur": 0.4 });
-  const along = { "symbol-placement": "line", "text-letter-spacing": 0.08, "text-max-angle": 30, "text-padding": 2,
+  // (no padding, a bend of up to 45 degrees and an anchor every 160 px: among the blips of a busy centre a name needs
+  // every chance at a free stretch of street)
+  const along = { "symbol-placement": "line", "text-letter-spacing": 0.08, "text-max-angle": 45, "text-padding": 0,
     "text-pitch-alignment": "map", "text-rotation-alignment": "map" };
   // under the hit layer for the readout, so above the route and (in Miniatur) above its painted passes, which sit
   // right under the route; blips, saved places and vehicles come later and stay on top
   const before = map.getLayer("names") ? "names" : undefined;
   map.addLayer({ id: "sn-fluss", type: "symbol", source: "omt", "source-layer": "waterway", minzoom: 12,
     filter: ["all", ["match", cls, ["river", "canal"], true, false], ["has", "name"], ["!=", ["get", "brunnel"], "tunnel"]],
-    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Italic"], "symbol-spacing": 420,
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Italic"], "symbol-spacing": 300, "text-max-angle": 30,
               "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11.5, 15, 12.5, 17, 14, 19, 15] },
     paint: rim("#CDEFFA", "#06283A") }, before);
   // the big lakes along their middle line (Wörthersee, Neusiedler See); the tiles' other water names are mostly
@@ -4171,7 +4173,7 @@ function setupStreetNames() {
       ["match", cls, major, true, false],
       ["all", [">=", ["zoom"], 15], ["any", ["match", cls, ["tertiary", "minor"], true, false],
         ["all", ["==", cls, "path"], ["==", ["get", "subclass"], "pedestrian"]]]]]],
-    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"], "symbol-spacing": 320,
+    layout: { ...along, visibility: vis, "text-field": nm, "text-font": ["Noto Sans Bold"], "symbol-spacing": 160,
               "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 10.5, 15, ["match", cls, major, 12, 11], 17, ["match", cls, major, 14, 13], 19, ["match", cls, major, 16, 15]],
               "symbol-sort-key": ["match", cls, ["motorway", "trunk"], 0, "primary", 1, "secondary", 2, "tertiary", 3, 4] },
     paint: rim("#F5F8FC", C.ink) }, before);
