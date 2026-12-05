@@ -103,6 +103,30 @@ void main() {
   o = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
+/* the lens as a layer of its own: Miniatur has one, and the photo mode puts one over any look. Its settings (p):
+   focus and band (parts of the screen's height, from below; null: from the tilt), strength (1: as Miniatur has it)
+   and force (on even to save power: the photo mode asks for it) */
+export function makeLens(map, { id = "lens", low = () => false, pixelRatio = () => devicePixelRatio || 1 } = {}) {
+  let prog;
+  const st = {}, p = { focus: null, band: null, strength: 1, force: false };
+  return { id, type: "custom", renderingMode: "2d", p,
+    onAdd(_, gl) { prog = program(gl, LENS); },
+    render(gl) {
+      if ((low() && !p.force) || p.strength <= 0) return;
+      const [w, h] = grab(gl, st, true);
+      quad(gl, prog);
+      const t = Math.min(1, map.getPitch() / 60), pr = Math.min(3, pixelRatio()), s = p.strength;
+      gl.uniform2f(prog.u.px, 1 / w, 1 / h);
+      // the blur's size in the screen's points, whatever its density
+      gl.uniform1f(prog.u.lod, ((1.0 + 3.0 * t) * s + Math.log2(pr)) * Math.min(1, s * 4));
+      gl.uniform1f(prog.u.band, p.band ?? 0.3 - 0.16 * t);
+      gl.uniform1f(prog.u.focus, p.focus ?? 0.5 - 0.04 * t);
+      gl.uniform1f(prog.u.taps, 8);
+      done(gl);
+    },
+    onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
+}
+
 /* the roofs: every roof lid is drawn in a key colour that carries its height (red and blue equal, green = height).
    Here each such pixel finds the point on the ground straight below it (the view's own matrix, solved for the lid's
    height) and takes the painted photo from there: the lids wear the real roofs, also when the map is tilted */
@@ -182,7 +206,7 @@ function roofOf(r, g, b) {
 }
 
 export function startMiniatur(map, { low = () => false, pixelRatio = () => devicePixelRatio || 1 } = {}) {
-  let on = false, paint, lens, roof;
+  let on = false, paint, roof;
   const st1 = {}, st2 = {};
   /* the photo as it lies on the screen, small, read back once the map rests: every house in view takes its roof
      colour from there (feature state), so the lids agree with the photo they cover */
@@ -275,21 +299,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
       gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     },
     onRemove(_, gl) { if (st4.tex) gl.deleteTexture(st4.tex); st4.tex = null; st4.w = 0; } };
-  const lensLayer = { id: "mini-lens", type: "custom", renderingMode: "2d",
-    onAdd(_, gl) { lens = program(gl, LENS); },
-    render(gl) {
-      if (low()) return;
-      const [w, h] = grab(gl, st2, true);
-      quad(gl, lens);
-      const t = Math.min(1, map.getPitch() / 60), pr = Math.min(2, pixelRatio());
-      gl.uniform2f(lens.u.px, 1 / w, 1 / h);
-      gl.uniform1f(lens.u.lod, (1.0 + 3.0 * t) + Math.log2(pr));
-      gl.uniform1f(lens.u.band, 0.3 - 0.16 * t);
-      gl.uniform1f(lens.u.focus, 0.5 - 0.04 * t);
-      gl.uniform1f(lens.u.taps, 8);
-      done(gl);
-    },
-    onRemove(_, gl) { if (st2.tex) gl.deleteTexture(st2.tex); st2.tex = null; st2.w = 0; } };
+  const lensLayer = makeLens(map, { id: "mini-lens", low, pixelRatio });
 
   /* the map's own layers, as the model shows them; what they were is kept to switch back */
   const kept = new Map();
@@ -405,6 +415,7 @@ export function startMiniatur(map, { low = () => false, pixelRatio = () => devic
   return {
     set(v) { if (v === on) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    lens: lensLayer.p,
     // (the power setting changed: lids and passes follow it)
     refresh() { if (on) { syncHouses(); map.triggerRepaint(); } },
   };

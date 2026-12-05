@@ -5847,6 +5847,18 @@ async function applyLook() {
   const go = () => mini.set(lookMini());
   if (map.isStyleLoaded()) go(); else map.once("load", go);
 }
+/* ---------- the photo mode (the camera button, site/photo.mjs): a tilt-shift picture of the map in any look, with a
+   small mark and the sources in a corner, shared on a phone or saved on a computer ---------- */
+let photo = null;
+$("photoBtn")?.addEventListener("click", async () => {
+  if (photo) { photo.close(); return; }
+  const [lens, mod] = await Promise.all([import(`./miniatur.mjs?v=${V}`), import(`./photo.mjs?v=${V}`)]).catch(() => [null, null]);
+  if (!mod || photo) return;
+  closeShare();
+  photo = mod.openPhoto({ map, makeLens: lens.makeLens, miniLens: mini?.on ? mini.lens : null, tr,
+    credits: () => `© ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? ` ${tr("Orthofoto")} basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.` : ""),
+    onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
+});
 if (!WORLD) {
   for (const r of document.querySelectorAll('input[name="look"]')) {
     r.checked = r.value === (lookMini() ? "mini" : "spiel");

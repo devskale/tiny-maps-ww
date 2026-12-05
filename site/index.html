@@ -74,6 +74,9 @@
     <button id="share" type="button" aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
+    <button id="photoBtn" type="button" aria-label="Foto machen" title="Foto machen" aria-controls="photo" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6.5h3l1.5-2h6l1.5 2h3v10h-15z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="10" cy="11" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+    </button>
     <button id="locate" type="button" aria-label="Meinen Standort verwenden" title="Meinen Standort verwenden">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg>
     </button>
@@ -289,6 +292,28 @@
   </p>
   <noscript><p class="notice">Die Karte braucht JavaScript.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
+  <section class="photo" id="photo" hidden aria-label="Fotomodus">
+    <p class="photo-hint" id="photoHint" role="status">Zieh den Streifen dorthin, wo es scharf sein soll</p>
+    <div class="photo-band" id="photoBand">
+      <button class="photo-grip" id="photoGrip" type="button" role="slider" aria-label="Scharfer Streifen" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M6 6.5 10 3l4 3.5M6 13.5 10 17l4-3.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="photo-bar">
+      <label class="photo-blur"><span>Unschärfe</span><input type="range" id="photoBlur" min="0" max="100" value="55"></label>
+      <div class="photo-keys">
+        <button class="photo-close" id="photoClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+        <button class="photo-shot" id="photoShot" type="button" aria-label="Foto machen" title="Foto machen"><span></span></button>
+      </div>
+    </div>
+    <div class="photo-done" id="photoDone" hidden>
+      <img id="photoImg" alt="">
+      <div class="photo-acts">
+        <button id="photoBack" type="button">Zurück</button>
+        <button class="photo-save" id="photoSave" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M5.5 9.5h-1v8h11v-8h-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="photoSaveText">Speichern</span></button>
+      </div>
+    </div>
+  </section>
 </div>
 <script nomodule src="/old.js?v=20261205171632"></script>
 <script type="module" src="/boot.js?v=20261205171632"></script>
