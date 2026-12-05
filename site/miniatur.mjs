@@ -29,7 +29,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 const PAINT = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk;
+uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
@@ -67,7 +67,7 @@ void main() {
   vec3 target = (green * tGreen + roof * tRoof + patina * ${vec3(PAL.patina)} + neutral * tNeu) / (green + roof + patina + neutral + 1e-5);
   vec3 col = target * pow(detail, 0.9 * dk);
   col = mix(col, s * 1.15, 0.17);
-  col = mix(col, ${vec3(PAL.schatten)} * 0.6, smoothstep(0.10, 0.32, edge) * 0.4);
+  col = mix(col, ${vec3(PAL.schatten)} * 0.6, smoothstep(0.10, 0.32, edge) * line);
   o = vec4(mix(c, clamp(col, 0.0, 1.0), amount), 1.0);
 }`;
 
@@ -114,16 +114,58 @@ export function makeLens(map, { id = "lens", low = () => false, taps = () => 8, 
     onAdd(_, gl) { prog = program(gl, LENS); },
     render(gl) {
       if ((low() && !p.force) || p.strength <= 0) return;
-      const [w, h] = grab(gl, st, true);
-      quad(gl, prog);
       const t = Math.min(1, map.getPitch() / 60), pr = Math.min(3, pixelRatio()), s = p.strength;
-      gl.uniform2f(prog.u.px, 1 / w, 1 / h);
       // the blur's size in the screen's points, whatever its density
       // Miniatur itself stays sharp (blur: false); the photo mode (force) brings the tilt-shift blur
-      gl.uniform1f(prog.u.lod, blur || p.force ? ((1.0 + 3.0 * t) * s + Math.log2(pr)) * Math.min(1, s * 4) : 0);
+      const lod = blur || p.force ? ((1.0 + 3.0 * t) * s + Math.log2(pr)) * Math.min(1, s * 4) : 0;
+      // (the screen's smaller copies only for the blur: without it, building them every frame was wasted work)
+      const [w, h] = grab(gl, st, lod > 0);
+      quad(gl, prog);
+      gl.uniform2f(prog.u.px, 1 / w, 1 / h);
+      gl.uniform1f(prog.u.lod, lod);
       gl.uniform1f(prog.u.band, p.band ?? 0.3 - 0.16 * t);
       gl.uniform1f(prog.u.focus, p.focus ?? 0.5 - 0.04 * t);
       gl.uniform1f(prog.u.taps, p.force ? 8 : taps());
+      done(gl);
+    },
+    onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
+}
+
+/* the edges smoothed (FXAA, after Timothy Lottes): for the driver's view, where the street runs off nearly flat to the
+   horizon and every house edge and kerb is a long thin slant that crawls from pixel to pixel as the camera moves.
+   One copy of the screen and nine samples a pixel; the map's own multisampling (antialias) is no way out, as it
+   would blend the roof lids' key colour at their edges (see ROOF) and cost a resolve at every copy */
+const EDGES = `#version 300 es
+precision highp float;
+uniform sampler2D src; uniform vec2 px;
+in vec2 uv; out vec4 o;
+float L(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main() {
+  vec3 m = texture(src, uv).rgb;
+  float lm = L(m), a = L(texture(src, uv + vec2(-1, -1) * px).rgb), b = L(texture(src, uv + vec2(1, -1) * px).rgb),
+        c = L(texture(src, uv + vec2(-1, 1) * px).rgb), d = L(texture(src, uv + vec2(1, 1) * px).rgb);
+  float lo = min(lm, min(min(a, b), min(c, d))), hi = max(lm, max(max(a, b), max(c, d)));
+  // (flat parts as they are: only where the contrast is an edge)
+  if (hi - lo < max(0.0312, hi * 0.125)) { o = vec4(m, 1.0); return; }
+  // (a, b the lower corners, c, d the upper ones: the direction along the edge)
+  vec2 dir = vec2((a + b) - (c + d), (a + c) - (b + d));
+  float reduce = max((a + b + c + d) * 0.03125, 1.0 / 128.0);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * px;
+  vec3 A = 0.5 * (texture(src, uv - dir / 6.0).rgb + texture(src, uv + dir / 6.0).rgb);
+  vec3 B = A * 0.5 + 0.25 * (texture(src, uv - dir * 0.5).rgb + texture(src, uv + dir * 0.5).rgb);
+  float lb = L(B);
+  o = vec4(lb < lo || lb > hi ? A : B, 1.0);
+}`;
+export function makeEdges(map, { id = "pov-edges", on = () => true } = {}) {
+  let prog;
+  const st = {};
+  return { id, type: "custom", renderingMode: "2d",
+    onAdd(_, gl) { prog = program(gl, EDGES); },
+    render(gl) {
+      if (!on()) return;
+      const [w, h] = grab(gl, st, false);
+      quad(gl, prog);
+      gl.uniform2f(prog.u.px, 1 / w, 1 / h);
       done(gl);
     },
     onRemove(_, gl) { if (st.tex) gl.deleteTexture(st.tex); st.tex = null; st.w = 0; } };
@@ -169,7 +211,7 @@ function program(gl, fs) {
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -185,8 +227,10 @@ function grab(gl, st, mips) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    st.mips = null;
   }
+  // (a texture told to use smaller copies it does not have would draw black)
+  if (st.mips !== mips) { st.mips = mips; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); }
   gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
   if (mips) gl.generateMipmap(gl.TEXTURE_2D);
   return [w, h];
@@ -217,8 +261,14 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
       const z = map.getZoom(), pr = Math.min(2, pixelRatio());
-      // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks stay unseen
-      gl.uniform1f(paint.u.r, 1.5 * pr * Math.max(1, 2 ** (z - 18)));
+      // (the driver's view: pitch past the map's usual 62)
+      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
+      // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
+      // stay unseen. Not in the driver's view: there the zoom belongs to the camera's height, most of the ground lies far
+      // off and small on the screen, and samples that many pixels apart made it crawl as the camera moved; the edge
+      // line is lighter there too (on ground seen that flat every kerb and shadow is an edge)
+      gl.uniform1f(paint.u.r, 1.5 * pr * Math.max(1, 2 ** ((z - 18) * (1 - pov))));
+      gl.uniform1f(paint.u.line, 0.4 - 0.25 * pov);
       gl.uniform1f(paint.u.dk, 1 - 0.5 * Math.min(1, Math.max(0, (z - 17.5) / 1.5)));
       // far out (all Austria) the photo is a patchwork of flights: there the map keeps its own picture; red rock is no roof
       gl.uniform1f(paint.u.city, Math.min(1, Math.max(0, (z - 11.5) / 2)));
@@ -322,7 +372,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     }
     // the passes sit right under the route, the labels and the vehicles, also after the city's model came in
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
-    if (rc > 1 && (order[rc - 1] !== "mini-lens" || order[rc - 2] !== "mini-roof")) { map.moveLayer("mini-roof", "route-casing"); map.moveLayer("mini-lens", "route-casing"); }
+    // (and the driver's view's edge smoothing after them, when it is there: the roof pass must see the lids' key unblended)
+    const tail = ["mini-roof", "mini-lens", ...(map.getLayer("pov-edges") ? ["pov-edges"] : [])];
+    if (rc > tail.length && tail.some((id, i) => order[rc - tail.length + i] !== id)) for (const id of tail) map.moveLayer(id, "route-casing");
   }
   // houses and the city's model arrive later (on demand): they get the same treatment
   const onStyle = () => {

@@ -3310,11 +3310,24 @@ function startRide(v) {
   };
   riding.raf = requestAnimationFrame(step);
 }
+// the driver's view smooths the edges of the houses and the street (site/miniatur.mjs, makeEdges): seen that low
+// and flat, every long slanted edge crawled from pixel to pixel while riding. Loaded with the first ride in it, then
+// kept under the route, the labels and the vehicles; it works only while the camera is in the driver's seat
+let povEdges = null;
+async function egoEdges() {
+  if (!povEdges) {
+    const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
+    if (!mod?.makeEdges) return;
+    povEdges ??= mod.makeEdges(map, { on: () => !!riding?.ego && map.getPitch() > 70 });
+  }
+  if (!map.getLayer(povEdges.id)) map.addLayer(povEdges, map.getLayer("route-casing") ? "route-casing" : undefined);
+}
 function setEgo(on) {
   if (!riding || !!riding.ego === on) return;
   riding.ego = on;
   $("cardEgo").textContent = tr(on ? "Von oben" : "Fahrersicht");
   if (on) {
+    egoEdges();
     riding.sky = map.getSky?.();
     map.setMaxZoom(24); map.setMaxPitch(85);
     map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
