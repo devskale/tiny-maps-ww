@@ -62,6 +62,8 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.version.outputs.tag }}
+    # (TAURI_SIGNING_PRIVATE_KEY and its password: the updater's signatures, see desktop.yml)
+    secrets: inherit
     permissions:
       contents: write
 
@@ -114,7 +116,11 @@ jobs:
             echo "### $TAG"
             echo "Zips: portable.yml ended with **$PORTABLE**. Installers: desktop.yml ended with **$DESKTOP**."
             if [ ${#missing[@]} -gt 0 ]; then echo "Left out: ${missing[*]}"; else echo "All installers attached."; fi
+            # (the launchers update from latest.json of the newest release: which systems it names)
+            if [ -f dist/latest.json ]; then echo "Updates (latest.json): $(python3 -I -c 'import json,sys; print(", ".join(json.load(open(sys.argv[1]))["platforms"]))' dist/latest.json)"
+            else echo "No latest.json: no launcher updates to $TAG."; fi
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -f dist/latest.json ]; then echo "::warning::no latest.json: installed launchers do not update to $TAG"; fi
           for f in "${missing[@]}"; do echo "::warning::$f is not in this release: its build or test failed"; done
           if [ "$PORTABLE" != success ]; then echo "::warning::a zip test failed or found no runner (portable.yml: $PORTABLE); the zips go out as built"; fi
           ls -la dist
@@ -123,10 +129,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
+          # (the files, with the installers' update signatures and latest.json when the desktop build made them)
+          files=(dist/tiny-maps-*)
+          if [ -f dist/latest.json ]; then files+=(dist/latest.json); fi
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "Not main ($GITHUB_REF): no release. It would have been $TAG with:"
-            ls dist/tiny-maps-*
+            ls "${files[@]}"
+            if [ -f dist/latest.json ]; then cat dist/latest.json; fi
             cat notes.md
             exit 0
           fi
-          gh release create "$TAG" dist/tiny-maps-* --target "$GITHUB_SHA" --title "tiny maps $TAG" --notes-file notes.md
+          gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "tiny maps $TAG" --notes-file notes.md

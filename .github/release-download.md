@@ -4,7 +4,8 @@ Install tiny maps from the file for your system below. A small window starts the
 Austria on `http://localhost:8787` (Vienna: `/wien`), the world on `http://localhost:8788`. When another program already
 uses one of these, the window says which one and shows the addresses it uses instead. Under "Transit updates" you choose
 how often the live times in Vienna are read: Live, Normal or Saver. Closing the window stops the maps. The window speaks
-your system's language, in any of the map's 51.
+your system's language, in any of the map's 51. When a newer version is out, the window says so and updates itself with
+one click (the .deb asks for your password, as any system install does).
 
 - Windows: `tiny-maps-windows-x64-setup.exe`. It installs for you alone, without admin rights, with a Start menu entry
   (uninstall in Settings, Apps).
@@ -20,7 +21,8 @@ with your password and open tiny maps again.
 
 Without installing: the zip for your system (`tiny-maps-windows-x64.zip`, `tiny-maps-macos-arm64.zip`,
 `tiny-maps-macos-x64.zip`, `tiny-maps-linux-x64.zip`, `tiny-maps-linux-arm64.zip`) holds a single file that runs the
-maps in a terminal window: unzip it and double-click `tiny-maps`. It asks the same once.
+maps in a terminal window: unzip it and double-click `tiny-maps`. It asks the same once. The installers update
+themselves; a zip does not: for a newer version, download the new zip.
 
 Map tiles, departures, routes and the address search still come from the same open services as online, straight from
 your computer.

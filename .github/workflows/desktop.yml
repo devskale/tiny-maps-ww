@@ -10,6 +10,13 @@ name: desktop app
 # languages in WebKit and checks that everything fits. Every published release gets the installers attached
 # (release.yml calls this for every push to main that changes the maps; a release published by hand starts it here);
 # a run started by hand keeps them as workflow artifacts.
+#
+# Updates: the launcher updates itself (desktop/src-tauri/src/updates.rs) from latest.json of the newest release. The
+# build signs each installer that can update an installed app (NSIS setup, the macOS .app as .app.tar.gz, AppImage,
+# .deb) with TAURI_SIGNING_PRIVATE_KEY (a repository secret; release.yml passes it on with secrets: inherit); the job
+# updates writes latest.json from the signatures of the installers that passed their test, so a system whose build
+# failed is left out of it and keeps its version, the others update. Without the secret the installers are built as
+# before, without update files.
 on:
   release:
     types: [published]
@@ -103,8 +110,9 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64, bundles: nsis }
-          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-arm64, bundles: dmg }
-          - { os: macos-15-intel, target: x86_64-apple-darwin, name: macos-x64, bundles: dmg }
+          # (app: the bundler makes the .app.tar.gz for updates only when the app bundle is in the list itself)
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-arm64, bundles: "app,dmg" }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, name: macos-x64, bundles: "app,dmg" }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, name: linux-x64, bundles: "deb,appimage" }
           - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, name: linux-arm64, bundles: "deb,appimage" }
     runs-on: ${{ matrix.os }}
@@ -144,17 +152,44 @@ jobs:
           NO_STRIP: "true"
           # (the AppImage tool itself, not the app: it runs without mounting)
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config '{"version":"${{ needs.server.outputs.version }}"}'
+          # the updater's signatures (and the key's password); only this step sees them
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.server.outputs.version }}
+        run: |
+          config="{\"version\":\"$VERSION\"}"
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::no TAURI_SIGNING_PRIVATE_KEY: ${{ matrix.name }} is built without update files, its launchers do not update to $VERSION"
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            config="{\"version\":\"$VERSION\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
+          fi
+          npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config "$config"
+      # the installers, and what updates an installed app with its signature: the setup .exe, the AppImage and the .deb
+      # update themselves, macOS gets its .app as .app.tar.gz (out/ goes into the release, upd/ only into latest.json)
       - name: Fixed names
         run: |
-          mkdir out
+          mkdir out upd
           b=desktop/src-tauri/target/release/bundle
+          put() {   # put <built file> <fixed name> [update]: the file, and its signature when it updates an app
+            cp "$1" "out/$2"
+            [ "${3:-}" = update ] || return 0
+            if [ -f "$1.sig" ]; then cp "$1.sig" "out/$2.sig"; cp "$1.sig" "upd/$2.sig"
+            else echo "::warning::$2 has no update signature: launchers on ${{ matrix.name }} do not update to this version"; fi
+          }
+          n=tiny-maps-${{ matrix.name }}
           case "${{ matrix.name }}" in
-            windows-*) cp "$b"/nsis/*-setup.exe out/tiny-maps-${{ matrix.name }}-setup.exe ;;
-            macos-*) cp "$b"/dmg/*.dmg out/tiny-maps-${{ matrix.name }}.dmg ;;
-            linux-*) cp "$b"/deb/*.deb out/tiny-maps-${{ matrix.name }}.deb; cp "$b"/appimage/*.AppImage out/tiny-maps-${{ matrix.name }}.AppImage ;;
+            windows-*) for f in "$b"/nsis/*-setup.exe; do put "$f" "$n-setup.exe" update; done ;;
+            macos-*)
+              for f in "$b"/dmg/*.dmg; do put "$f" "$n.dmg"; done
+              for f in "$b"/macos/*.app.tar.gz; do
+                if [ -f "$f" ]; then put "$f" "$n.app.tar.gz" update
+                else echo "::warning::no .app.tar.gz: launchers on ${{ matrix.name }} do not update to this version"; fi
+              done ;;
+            linux-*)
+              for f in "$b"/deb/*.deb; do put "$f" "$n.deb" update; done
+              for f in "$b"/appimage/*.AppImage; do put "$f" "$n.AppImage" update; done ;;
           esac
-          ls -la out
+          ls -la out upd
 
       # Windows: install for this user without admin, start from where it was installed, kill it, uninstall
       - name: Install, start, quit, uninstall (Windows)
@@ -314,9 +349,46 @@ jobs:
           path: out/*
           compression-level: 0
 
+      # (after the installer: a signature here means its installer passed the test and goes into the release)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-${{ matrix.name }}
+          path: upd/*
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # latest.json for the launchers' updater, from the signatures of the installers that passed: one entry per system that
+  # has its installer in this release (the others keep their version until the next). Uploaded as installer-latest, so
+  # release.yml (and attach) publish it with the installers.
+  updates:
+    needs: [server, installer]
+    if: ${{ !cancelled() && needs.server.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: update-*
+          merge-multiple: true
+          path: upd
+      - name: latest.json
+        env:
+          VERSION: ${{ needs.server.outputs.version }}
+        run: |
+          mkdir -p upd
+          python3 -I scripts/latest_json.py upd "$VERSION" "$GITHUB_REPOSITORY"
+          if [ -f upd/latest.json ]; then cat upd/latest.json; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-latest
+          path: upd/latest.json
+          if-no-files-found: ignore
+
   attach:
-    needs: installer
-    if: github.event_name == 'release'
+    needs: [installer, updates]
+    if: ${{ !cancelled() && github.event_name == 'release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -325,6 +397,6 @@ jobs:
         with:
           pattern: installer-*
           merge-multiple: true
-      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-* --clobber -R "${{ github.repository }}"
+      - run: gh release upload "${{ github.event.release.tag_name }}" tiny-maps-* $(ls latest.json 2>/dev/null) --clobber -R "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}
