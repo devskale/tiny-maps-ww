@@ -7,7 +7,8 @@
 // between the rounds, and two trips of one course put on one spot (a reading) that must not jump onto each other.
 // Timetable only (window.__vehPlanOnly): no readings, the same on every run.
 //   node scripts/test_spacing.mjs <playwright-core index.mjs> <base url, e.g. http://127.0.0.1:9871> [options]
-//     --places wien|london|helsinki|oslo|all   (default wien; the capitals on the world page, port + 1)
+//     --places wien|london|helsinki|oslo|all or a place's name, comma separated (default wien; the capitals on
+//              the world page, port + 1)
 //     --minutes 30   sim minutes per place          --step 0.25   seconds per step
 //     --json <file>  the full result
 // Chromium as scripts/browser.mjs starts it (CHROMIUM, CHROMIUM_ARGS).
@@ -26,21 +27,21 @@ const PLACES = {
   helsinki: [["Rautatientori", world + "/helsinki", [24.9441, 60.1712]]],
   oslo: [["Jernbanetorget", world + "/oslo", [10.7514, 59.9115]]],
 };
-const places = which === "all" ? Object.values(PLACES).flat() : which.split(",").flatMap((w) => PLACES[w]);
+const places = which === "all" ? Object.values(PLACES).flat() : which.split(",").flatMap((w) => PLACES[w] || Object.values(PLACES).flat().filter(([n]) => n === w));
 
 const browser = await launch(chromium, [port, port + 1]);
 const out = { minutes, step, places: [] };
-let lastUrl = null, page = null;
+let page = null;
 for (const [name, path, centre] of places) {
   const url = (path.startsWith("http") ? path : base + path) + "?test";
-  if (url !== lastUrl) {
-    page?.close();
+  // (a page of its own per place: the clock starts at 7:30 again, and a vehicle's clock never runs back)
+  {
+    await page?.close();
     page = await browser.newPage({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
     page.on("pageerror", (e) => console.log("pageerror", e.message));
     await page.addInitScript(() => { window.__vehPlanOnly = true; });
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__tv?.map, null, { timeout: 60000 });
-    lastUrl = url;
   }
   await page.evaluate(([c]) => window.__tv.map.jumpTo({ center: c, zoom: 16, pitch: 0, bearing: 0 }), [centre]);
   await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 });
