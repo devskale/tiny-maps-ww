@@ -3969,7 +3969,8 @@ function openPlanner(focus) {
   syncWhen();
   (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
 }
-$("plan").addEventListener("click", () => openPlanner(origin() ? "goal" : "start"));
+// the same button closes the planner again (with its route), as the x and Escape do
+$("plan").addEventListener("click", () => { if (!$("trip").hidden) clearWaypoint(); else openPlanner(origin() ? "goal" : "start"); });
 $("startHere").addEventListener("click", useMyPosition);
 $("askHere").addEventListener("click", useMyPosition);
 $("askMap").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });
