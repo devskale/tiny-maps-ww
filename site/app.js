@@ -3279,7 +3279,7 @@ function startRide(v) {
   $("app").append(sign);
   // (the camera follows from above and behind, turning gently with the line; the wheel or two fingers change how
   // close, a drag gets off)
-  riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
+  riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardEgo").textContent = tr("Fahrersicht");
@@ -3321,7 +3321,11 @@ function startRide(v) {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it)
         const pad = cardPad();
-        map.jumpTo({ center: [at.lng, at.lat], zoom: riding.zoom, pitch: 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
+        // (coming back from looking around: 0.7 s from where the camera was to the vehicle at the ride's own zoom)
+        const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
+        if (back && f >= 1) riding.back = null;
+        const center = back ? [back.c.lng + (at.lng - back.c.lng) * e, back.c.lat + (at.lat - back.c.lat) * e] : [at.lng, at.lat];
+        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
@@ -3420,7 +3424,13 @@ for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
   riding.free = true; $("rideRecenter").hidden = false;
 });
 map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(13.5, Math.min(20.5, map.getZoom())); } });
-$("rideRecenter").addEventListener("click", () => { if (!riding) return; riding.free = false; riding.bear = null; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true; });
+$("rideRecenter").addEventListener("click", () => {
+  if (!riding) return;
+  // back to the ride's own view: its first zoom (a pinch or the wheel while looking around changed riding.zoom), eased
+  if (!riding.ego) riding.back = { t: performance.now(), c: map.getCenter(), z: map.getZoom(), p: map.getPitch() };
+  riding.zoom = riding.zoom0 ?? riding.zoom;
+  riding.free = false; riding.bear = null; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true;
+});
 // looking around from the cab: a drag (mouse or finger) turns the head, left and right all the way, up and down a little;
 // the seat stays where it is, and the button brings the view back to the road ahead
 {
