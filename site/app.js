@@ -4078,7 +4078,7 @@ function stepGlide(dt, now) {
     // a second, a fast glide instead of a jump; ahead: slower, down to standing, never back
     const total = nav.cum[nav.cum.length - 1], target = Math.min(total, f.s + aheadOf(v, a)), err = target - glide.s;
     if (err > 400 || err < -60) glide.s = target;
-    else glide.s = Math.min(total, glide.s + Math.max(0, Math.min(vp + err * 1.6, Math.max(2 * vp, vp + 6, err > 30 ? vp + err / 1.1 : 0))) * dt);
+    else glide.s = Math.min(total, glide.s + Math.max(0, Math.min(vp + err, Math.max(1.6 * vp, vp + 5, err > 30 ? vp + err / 1.1 : 0))) * dt);
     const r = routeAt(glide.s, glide.i);
     glide.i = r.i;
     // (the step sideways onto the line fades at most 6 m a second)
