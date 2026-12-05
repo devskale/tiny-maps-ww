@@ -1969,7 +1969,7 @@ function plainCardHead() {
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
-  $("cardRide").hidden = true; $("cardEgo").hidden = true;
+  $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
 }
 async function openCard(f) {
   plainCardHead();
@@ -2578,6 +2578,8 @@ function showAircraft(hex) {
   card.dataset.kind = "flugzeug";
   cardPlace = { pos: [a.lon, a.lat], name: a.label };
   $("cardIcon").hidden = true;
+  // (no link to share: by the time it is opened the aircraft is elsewhere)
+  $("cardShare").hidden = true;
   const head = card.querySelector(".card-head"), big = badge(a.label, a.colour);
   big.classList.add("card-badge");
   head.insertBefore(big, head.querySelector(".card-title"));

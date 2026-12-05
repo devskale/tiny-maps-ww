@@ -8,11 +8,11 @@
 
 const R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600, EARTH = 40075016.686;
 // how many pixels long a model is at least (per kind), and how long it really is (metres)
-const KIND = { S: { len: 9, px: 16 }, H: { len: 13, px: 18 }, R: { len: 30, px: 22 }, N: { len: 38, px: 26 }, W: { len: 64, px: 32 } };
+const KIND = { S: { len: 9, px: 20 }, H: { len: 13, px: 22 }, R: { len: 30, px: 28 }, N: { len: 38, px: 32 }, W: { len: 64, px: 40 } };
 // the airlines' colours (by the callsign's first three letters): the tail and the badge; white text must stay readable
 const AIRLINE = {
   AUA: "#C8102E", DLH: "#05164D", GEC: "#05164D", RYR: "#073590", RUK: "#073590", MAY: "#073590", EZY: "#E05A00", EJU: "#E05A00", EZS: "#E05A00",
-  WZZ: "#C6007E", WMT: "#C6007E", WUK: "#C6007E", BAW: "#1B3A70", AFR: "#002157", KLM: "#0077B6", SWR: "#D5001F", EDW: "#D5001F", AEE: "#0B3E7B",
+  EIN: "#006E4A", SHT: "#1B3A70", WZZ: "#C6007E", WMT: "#C6007E", WUK: "#C6007E", BAW: "#1B3A70", AFR: "#002157", KLM: "#0077B6", SWR: "#D5001F", EDW: "#D5001F", AEE: "#0B3E7B",
   TAP: "#C8102E", IBE: "#C8102E", VLG: "#8A6D00", SAS: "#000F4D", FIN: "#0B1560", LOT: "#1A3B73", CSA: "#B0001A", TRA: "#00804A", TVF: "#00804A",
   TVS: "#0071A4", THY: "#C8102E", UAE: "#B5121B", QTR: "#5C0632", ETD: "#7A5C12", EVA: "#00704A", ELY: "#003F87", CFG: "#8A6500", SXS: "#9A6A00",
   BTI: "#4F6B08", ROT: "#002B7F", ASL: "#1E3C78", CTN: "#00337F", ITY: "#0A3279", EWG: "#8A1550", OCN: "#13294B", BEL: "#B5121B", LDM: "#B5121B",
