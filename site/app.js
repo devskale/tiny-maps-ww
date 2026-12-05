@@ -25,10 +25,9 @@ const CITY = CITIES[document.documentElement.dataset.city]
   || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
 const FOCUS = FEEDS[document.documentElement.dataset.focus]?.page === "world" && CITY.mode === "world" ? { slug: document.documentElement.dataset.focus, ...FEEDS[document.documentElement.dataset.focus] } : null;
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
-if (LANG !== "de") {
-  for (const c of Object.values(CITIES)) c.name = placeName(c.name);
-  document.title = `${FOCUS ? placeName(FOCUS.name) : CITY.name}, ${tr("Karte")}`;
-}
+if (LANG !== "de") for (const c of Object.values(CITIES)) c.name = placeName(c.name);
+// (also in German: the world's pages are written with an English title for link previews, "World, Map")
+document.title = `${FOCUS ? placeName(FOCUS.name) : CITY.name}, ${tr("Karte")}`;
 translatePage();
 document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
 // the page itself never scrolls: if focus or a script moves it anyway, it goes straight back
