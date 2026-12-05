@@ -5903,6 +5903,8 @@ if (WORLD) {
     // (moved countries carry no cities: the ones under them belong to somewhere else)
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
+    // the tiles' place names too, kept above the sea but under the route and the player
+    for (const id of ORT_LAYERS) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id, "route-casing"); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
     if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
@@ -6064,6 +6066,81 @@ if (WORLD) {
   map.on("moveend", place);
   document.addEventListener("island", place);
 }
+
+/* ---------- the world: the smaller places from the map tiles' own names, more of them the closer you come ----------
+   Far out only countries and the tags above. Then, lighter and smaller than a tag: regional cities from zoom 5, towns
+   from 8, villages from 11 (a phone, showing less ground, half a step earlier), until the blips take over at 15.
+   Where names would crowd, the bigger kind wins, within a kind the capital, then the tiles' rank (the most people
+   nearby); every name keeps a margin of free space round it, so a dense region thins out and an empty one still
+   reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
+   stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
+const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf"];
+if (WORLD) Promise.all([new Promise((ok) => (map.loaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
+  const early = innerWidth <= 640 ? 0.5 : 0;
+  // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
+  // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
+  const shaped = !["ar", "fa", "ur", "he", "hi", "bn", "si", "ta", "th"].includes(LANG);
+  const nm = ["coalesce", ...(shaped ? NAME_KEYS.map((k) => ["get", k]) : []), ["get", "name:latin"], ["get", "name"]];
+  // a city that wears a tag (every capital, the big cities, Austria's Landeshauptstädte) gets no second name from the
+  // tiles while its tag is up (to zoom 11); the tiles' point can lie a few kilometres from the tag's
+  const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
+    ["in", ["coalesce", ["get", "name_en"], ""], ["literal", [...new Set(cities.map((c) => c.en))]]],
+    ["in", ["coalesce", ["get", "name_de"], ""], ["literal", [...new Set([...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])]]]];
+  const kind = (cls) => ["all", ["==", ["get", "class"], cls], ["any", ["!", tagged], [">=", ["zoom"], 11]]];
+  // capitals of a state or province first, then the tiles' rank (1 the biggest)
+  const prio = ["+", ["coalesce", ["get", "rank"], 30], ["match", ["to-number", ["get", "capital"], 0], 3, -40, 4, -30, 5, -20, 6, -10, 0]];
+  const ink = { "text-color": "#F5F8FC", "text-halo-color": "#0A121E", "text-halo-width": 1.6, "text-halo-blur": 0.4 };
+  const text = (font, size, pad) => ({ "text-field": nm, "text-font": [font], "text-size": size, "text-padding": pad, "text-max-width": 8,
+    "text-line-height": 1.1, "symbol-sort-key": prio });
+  // a small white dot with a dark ring marks a regional city while the map is still too coarse to show it
+  map.addImage("w-punkt", (() => { const c = document.createElement("canvas"); c.width = c.height = 14; const g = c.getContext("2d");
+    g.beginPath(); g.arc(7, 7, 5, 0, 7); g.fillStyle = "#F5F8FC"; g.fill(); g.lineWidth = 2.4; g.strokeStyle = "#0A121E"; g.stroke(); return g.getImageData(0, 0, 14, 14); })(), { pixelRatio: 2 });
+  // the stand-ins: one empty box per tag and country name on screen, placed first and never drawn
+  map.on("styleimagemissing", (e) => { const m = /^ob-(\d+)-(\d+)$/.exec(e.id); if (m) map.addImage(e.id, { width: +m[1], height: +m[2], data: new Uint8Array(+m[1] * +m[2] * 4) }); });
+  map.addSource("w-frei", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const layers = [
+    { id: "w-ort-frei", source: "w-frei", layout: { "icon-image": ["get", "img"], "icon-offset": ["get", "off"], "icon-allow-overlap": true, "icon-padding": 0 },
+      paint: { "icon-opacity": 0 } },
+    { id: "w-ort-stadt-p", minzoom: 5 - early, maxzoom: 9, filter: kind("city"),
+      layout: { ...text("Noto Sans Bold", 13, ["interpolate", ["linear"], ["zoom"], 5, 26, 8, 14]), "icon-image": "w-punkt",
+                "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.55, "text-justify": "auto" }, paint: ink },
+    { id: "w-ort-stadt", minzoom: 9, maxzoom: 15, filter: kind("city"), layout: text("Noto Sans Bold", 13, 12), paint: ink },
+    { id: "w-ort-markt", minzoom: 8 - early, maxzoom: 15, filter: kind("town"),
+      layout: text("Noto Sans Bold", 11.5, ["interpolate", ["linear"], ["zoom"], 8, 18, 11, 10]), paint: { ...ink, "text-opacity": 0.95 } },
+    { id: "w-ort-dorf", minzoom: 11 - early, maxzoom: 15, filter: kind("village"),
+      layout: text("Noto Sans Regular", 11, ["interpolate", ["linear"], ["zoom"], 11, 14, 14, 8]), paint: { ...ink, "text-color": "#E8EEF5" } },
+  ];
+  // under every blip layer (those are added later, on top), the stand-ins above the names so they are placed first
+  for (const [i, l] of layers.entries()) {
+    map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : undefined);
+    if (l.filter) BASE_FILTER[l.id] = l.filter;
+  }
+  // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
+  let last = "";
+  const frei = () => {
+    const at = map.getCanvas().getBoundingClientRect(), feats = [], keys = [];
+    for (const el of document.querySelectorAll(".city-mark, .map-county")) {
+      if (!el.isConnected || el.hidden || el.style.opacity === "0" || el.classList.contains("cmp-city") || el.classList.contains("cmp-tag")) continue;
+      const a = el.getBoundingClientRect(); if (!a.width) continue;
+      const n = el.querySelector(".city-name")?.getBoundingClientRect();
+      const b = n ? { l: Math.min(a.left, n.left), r: Math.max(a.right, n.right), t: Math.min(a.top, n.top), b: Math.max(a.bottom, n.bottom) } : { l: a.left, r: a.right, t: a.top, b: a.bottom };
+      // anchored at the pin (or the name's middle), the box's own middle as offset: both stay put while zooming
+      const x = a.left + a.width / 2 - at.left, y = a.top + a.height / 2 - at.top;
+      const w = Math.ceil((b.r - b.l + 6) / 4) * 4, h = Math.ceil((b.b - b.t + 6) / 4) * 4;
+      const off = [Math.round((b.l + b.r) / 2 - at.left - x), Math.round((b.t + b.b) / 2 - at.top - y)];
+      const ll = map.unproject([x, y]);
+      feats.push({ type: "Feature", properties: { img: `ob-${w}-${h}`, off }, geometry: { type: "Point", coordinates: [ll.lng, ll.lat] } });
+      keys.push(`${el.textContent}|${w}|${h}|${off}`);
+    }
+    const key = keys.sort().join(";");
+    if (key === last) return;
+    last = key;
+    map.getSource("w-frei")?.setData({ type: "FeatureCollection", features: feats });
+  };
+  // (after the country names have taken their places: they listen to the same event and were there first)
+  document.addEventListener("labels", frei);
+  frei();
+});
 
 // width of a label in the HUD type, measured once per text and size
 const textCanvas = document.createElement("canvas").getContext("2d"), textCache = new Map();
