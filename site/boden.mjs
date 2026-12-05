@@ -363,7 +363,7 @@ function gravel(P, seed) {
 function slabs(P) {
   const H = 256, W = 256, c = canvas(W, H), g = c.getContext("2d"), s = H / 9, rand = rng(13);
   g.fillStyle = P.cobbleJoint; g.fillRect(0, 0, W, H);
-  const rowH = 0.6 * s, len = 0.9 * s;
+  const rowH = 0.45 * s, len = 0.7 * s;
   for (let j = 0, y = 0; y < H; j++, y += rowH) for (let x = -((j * 0.37) % 1) * len; x < W; x += len) {
     const k = rand();
     g.fillStyle = k < 0.4 ? P.cobble : k < 0.75 ? shade(P.cobble, 1.04) : P.cobbleHi;
