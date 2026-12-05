@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "จุดชาร์จ: {n}",
   "{n} außer Betrieb": "ใช้งานไม่ได้: {n}",
   "{n} besetzt": "ไม่ว่าง: {n}",
-  "{p} pro kWh": "{p} ต่อ kWh"
+  "{p} pro kWh": "{p} ต่อ kWh",
+  "E-Ladestellen in Wien": "สถานีชาร์จในเวียนนา"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

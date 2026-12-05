@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Įkrovimo taškų: {n}",
   "{n} außer Betrieb": "Neveikia: {n}",
   "{n} besetzt": "Užimta: {n}",
-  "{p} pro kWh": "{p} už kWh"
+  "{p} pro kWh": "{p} už kWh",
+  "E-Ladestellen in Wien": "Įkrovimo stotelės Vienoje"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

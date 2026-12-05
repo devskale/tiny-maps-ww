@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "충전 포트: {n}",
   "{n} außer Betrieb": "고장: {n}",
   "{n} besetzt": "사용 중: {n}",
-  "{p} pro kWh": "kWh당 {p}"
+  "{p} pro kWh": "kWh당 {p}",
+  "E-Ladestellen in Wien": "빈의 충전소"
  },
  "cats": {
   "sehenswert": "명소",

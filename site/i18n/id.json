@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Titik pengisian: {n}",
   "{n} außer Betrieb": "Rusak: {n}",
   "{n} besetzt": "Terpakai: {n}",
-  "{p} pro kWh": "{p} per kWh"
+  "{p} pro kWh": "{p} per kWh",
+  "E-Ladestellen in Wien": "Stasiun pengisian di Wina"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

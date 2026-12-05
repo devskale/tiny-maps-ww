@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Σημεία φόρτισης: {n}",
   "{n} außer Betrieb": "Εκτός λειτουργίας: {n}",
   "{n} besetzt": "Κατειλημμένα: {n}",
-  "{p} pro kWh": "{p} ανά kWh"
+  "{p} pro kWh": "{p} ανά kWh",
+  "E-Ladestellen in Wien": "Σταθμοί φόρτισης στη Βιέννη"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Quvvatlash nuqtalari: {n}",
   "{n} außer Betrieb": "Ishlamaydi: {n}",
   "{n} besetzt": "Band: {n}",
-  "{p} pro kWh": "kWh uchun {p}"
+  "{p} pro kWh": "kWh uchun {p}",
+  "E-Ladestellen in Wien": "Venadagi quvvatlash stansiyalari"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

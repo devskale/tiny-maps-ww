@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Mesta punjenja: {n}",
   "{n} außer Betrieb": "Ne radi: {n}",
   "{n} besetzt": "Zauzeto: {n}",
-  "{p} pro kWh": "{p} po kWh"
+  "{p} pro kWh": "{p} po kWh",
+  "E-Ladestellen in Wien": "Punionice u Beču"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

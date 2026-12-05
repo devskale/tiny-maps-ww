@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Точек зарядки: {n}",
   "{n} außer Betrieb": "Не работает: {n}",
   "{n} besetzt": "Занято: {n}",
-  "{p} pro kWh": "{p} за кВт·ч"
+  "{p} pro kWh": "{p} за кВт·ч",
+  "E-Ladestellen in Wien": "Зарядные станции в Вене"
  },
  "cats": {
   "sehenswert": "Достопримечательности",

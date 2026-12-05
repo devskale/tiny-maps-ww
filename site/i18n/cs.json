@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Nabíjecí body: {n}",
   "{n} außer Betrieb": "Mimo provoz: {n}",
   "{n} besetzt": "Obsazeno: {n}",
-  "{p} pro kWh": "{p} za kWh"
+  "{p} pro kWh": "{p} za kWh",
+  "E-Ladestellen in Wien": "Nabíjecí stanice ve Vídni"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

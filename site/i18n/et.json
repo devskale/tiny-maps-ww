@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Laadimispunkte: {n}",
   "{n} außer Betrieb": "Rikkis: {n}",
   "{n} besetzt": "Hõivatud: {n}",
-  "{p} pro kWh": "{p} kWh kohta"
+  "{p} pro kWh": "{p} kWh kohta",
+  "E-Ladestellen in Wien": "Laadimisjaamad Viinis"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

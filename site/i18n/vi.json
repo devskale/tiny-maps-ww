@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Điểm sạc: {n}",
   "{n} außer Betrieb": "Hỏng: {n}",
   "{n} besetzt": "Đang dùng: {n}",
-  "{p} pro kWh": "{p} mỗi kWh"
+  "{p} pro kWh": "{p} mỗi kWh",
+  "E-Ladestellen in Wien": "Trạm sạc ở Viên"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

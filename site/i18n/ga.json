@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Pointí luchtaithe: {n}",
   "{n} außer Betrieb": "As feidhm: {n}",
   "{n} besetzt": "Gafa: {n}",
-  "{p} pro kWh": "{p} in aghaidh an kWh"
+  "{p} pro kWh": "{p} in aghaidh an kWh",
+  "E-Ladestellen in Wien": "Luchtairí i Vín"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

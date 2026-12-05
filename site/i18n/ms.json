@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Titik pengecasan: {n}",
   "{n} außer Betrieb": "Rosak: {n}",
   "{n} besetzt": "Digunakan: {n}",
-  "{p} pro kWh": "{p} setiap kWh"
+  "{p} pro kWh": "{p} setiap kWh",
+  "E-Ladestellen in Wien": "Stesen pengecasan di Vienna"
  },
  "cats": {
   "sehenswert": "Tempat menarik",

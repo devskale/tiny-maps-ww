@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Uzlādes punkti: {n}",
   "{n} außer Betrieb": "Nedarbojas: {n}",
   "{n} besetzt": "Aizņemti: {n}",
-  "{p} pro kWh": "{p} par kWh"
+  "{p} pro kWh": "{p} par kWh",
+  "E-Ladestellen in Wien": "Uzlādes stacijas Vīnē"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

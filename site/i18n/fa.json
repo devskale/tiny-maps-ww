@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "نقاط شارژ: {n}",
   "{n} außer Betrieb": "خارج از کار: {n}",
   "{n} besetzt": "اشغال: {n}",
-  "{p} pro kWh": "{p} برای هر کیلووات‌ساعت"
+  "{p} pro kWh": "{p} برای هر کیلووات‌ساعت",
+  "E-Ladestellen in Wien": "ایستگاه‌های شارژ در وین"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Latauspisteitä: {n}",
   "{n} außer Betrieb": "Epäkunnossa: {n}",
   "{n} besetzt": "Varattuna: {n}",
-  "{p} pro kWh": "{p}/kWh"
+  "{p} pro kWh": "{p}/kWh",
+  "E-Ladestellen in Wien": "Latausasemat Wienissä"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

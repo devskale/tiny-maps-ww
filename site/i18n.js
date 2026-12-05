@@ -69,7 +69,7 @@ const EN = {
   // credits
   "Alle Orte als Liste": "All places as a list", "Kartendaten": "Map data", "OpenStreetMap-Mitwirkende": "OpenStreetMap contributors",
   "Innere Stadt in Pixeln (Probe)": "Innere Stadt in pixels (test)", "Auto-, Rad- und Fußrouten": "Car, bike and walking routes",
-  "Abfahrten und Öffi-Routen": "Departures and transit routes", "Bezirke": "Districts", "Stadtteile aus OpenStreetMap.": "Districts from OpenStreetMap.",
+  "Abfahrten und Öffi-Routen": "Departures and transit routes", "E-Ladestellen in Wien": "EV chargers in Vienna", "Bezirke": "Districts", "Stadtteile aus OpenStreetMap.": "Districts from OpenStreetMap.",
   "Idee und Farben nach": "Idea and colours after", "Karte": "Map",
   // legend
   "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Öffis in Europa": "Live transit in Europe", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",

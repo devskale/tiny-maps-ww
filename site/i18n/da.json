@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "{n} ladepunkter",
   "{n} außer Betrieb": "{n} ude af drift",
   "{n} besetzt": "{n} optaget",
-  "{p} pro kWh": "{p} pr. kWh"
+  "{p} pro kWh": "{p} pr. kWh",
+  "E-Ladestellen in Wien": "Ladestationer i Wien"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

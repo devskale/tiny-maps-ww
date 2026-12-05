@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Şarj noktası: {n}",
   "{n} außer Betrieb": "Arızalı: {n}",
   "{n} besetzt": "Dolu: {n}",
-  "{p} pro kWh": "kWh başına {p}"
+  "{p} pro kWh": "kWh başına {p}",
+  "E-Ladestellen in Wien": "Viyana'daki şarj istasyonları"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Sehemu za kuchaji: {n}",
   "{n} außer Betrieb": "Hazifanyi kazi: {n}",
   "{n} besetzt": "Zinatumika: {n}",
-  "{p} pro kWh": "{p} kwa kWh"
+  "{p} pro kWh": "{p} kwa kWh",
+  "E-Ladestellen in Wien": "Vituo vya kuchaji Vienna"
  },
  "cats": {
   "sehenswert": "Vivutio",

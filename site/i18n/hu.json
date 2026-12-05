@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Töltőpontok: {n}",
   "{n} außer Betrieb": "Üzemen kívül: {n}",
   "{n} besetzt": "Foglalt: {n}",
-  "{p} pro kWh": "{p}/kWh"
+  "{p} pro kWh": "{p}/kWh",
+  "E-Ladestellen in Wien": "Töltőállomások Bécsben"
  },
  "cats": {
   "sehenswert": "Látnivalók",

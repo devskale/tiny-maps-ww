@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Polnilna mesta: {n}",
   "{n} außer Betrieb": "Ne deluje: {n}",
   "{n} besetzt": "Zasedeno: {n}",
-  "{p} pro kWh": "{p} na kWh"
+  "{p} pro kWh": "{p} na kWh",
+  "E-Ladestellen in Wien": "Polnilnice na Dunaju"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

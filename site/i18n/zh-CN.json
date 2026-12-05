@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "充电位：{n}",
   "{n} außer Betrieb": "故障：{n}",
   "{n} besetzt": "占用：{n}",
-  "{p} pro kWh": "每度电 {p}"
+  "{p} pro kWh": "每度电 {p}",
+  "E-Ladestellen in Wien": "维也纳的充电站"
  },
  "cats": {
   "sehenswert": "景点",

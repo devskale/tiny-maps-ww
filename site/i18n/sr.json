@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Места пуњења: {n}",
   "{n} außer Betrieb": "Не ради: {n}",
   "{n} besetzt": "Заузето: {n}",
-  "{p} pro kWh": "{p} по kWh"
+  "{p} pro kWh": "{p} по kWh",
+  "E-Ladestellen in Wien": "Пунионице у Бечу"
  },
  "cats": {
   "sehenswert": "Знаменитости",

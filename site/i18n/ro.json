@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Puncte de încărcare: {n}",
   "{n} außer Betrieb": "Defecte: {n}",
   "{n} besetzt": "Ocupate: {n}",
-  "{p} pro kWh": "{p} pe kWh"
+  "{p} pro kWh": "{p} pe kWh",
+  "E-Ladestellen in Wien": "Stații de încărcare în Viena"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

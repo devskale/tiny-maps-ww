@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Hleðslustaðir: {n}",
   "{n} außer Betrieb": "Biluð: {n}",
   "{n} besetzt": "Upptekin: {n}",
-  "{p} pro kWh": "{p} á kWh"
+  "{p} pro kWh": "{p} á kWh",
+  "E-Ladestellen in Wien": "Hleðslustöðvar í Vín"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

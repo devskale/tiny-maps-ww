@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "נקודות טעינה: {n}",
   "{n} außer Betrieb": "לא פועלות: {n}",
   "{n} besetzt": "תפוסות: {n}",
-  "{p} pro kWh": "{p} לקוט״ש"
+  "{p} pro kWh": "{p} לקוט״ש",
+  "E-Ladestellen in Wien": "עמדות טעינה בווינה"
  },
  "cats": {
   "sehenswert": "אתרים",

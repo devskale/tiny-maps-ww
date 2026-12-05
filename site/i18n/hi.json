@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "चार्जिंग पॉइंट: {n}",
   "{n} außer Betrieb": "ख़राब: {n}",
   "{n} besetzt": "व्यस्त: {n}",
-  "{p} pro kWh": "{p} प्रति kWh"
+  "{p} pro kWh": "{p} प्रति kWh",
+  "E-Ladestellen in Wien": "वियना में चार्जिंग स्टेशन"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

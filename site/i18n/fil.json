@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Charging point: {n}",
   "{n} außer Betrieb": "Sira: {n}",
   "{n} besetzt": "Okupado: {n}",
-  "{p} pro kWh": "{p} bawat kWh"
+  "{p} pro kWh": "{p} bawat kWh",
+  "E-Ladestellen in Wien": "Mga charging station sa Vienna"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

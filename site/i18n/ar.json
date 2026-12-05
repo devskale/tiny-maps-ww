@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "نقاط الشحن: {n}",
   "{n} außer Betrieb": "معطّلة: {n}",
   "{n} besetzt": "مشغولة: {n}",
-  "{p} pro kWh": "{p} لكل kWh"
+  "{p} pro kWh": "{p} لكل kWh",
+  "E-Ladestellen in Wien": "محطات الشحن في فيينا"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

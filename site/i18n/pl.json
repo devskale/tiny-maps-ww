@@ -317,7 +317,8 @@
   "{n} Ladepunkte": "Punkty ładowania: {n}",
   "{n} außer Betrieb": "Nieczynne: {n}",
   "{n} besetzt": "Zajęte: {n}",
-  "{p} pro kWh": "{p} za kWh"
+  "{p} pro kWh": "{p} za kWh",
+  "E-Ladestellen in Wien": "Stacje ładowania w Wiedniu"
  },
  "cats": {
   "sehenswert": "Atrakcje",
