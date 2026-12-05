@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Praegu pole lähedal ühtegi lendu.",
   "Flugdaten gerade nicht abrufbar.": "Lennuandmed pole praegu saadaval.",
   "Daten": "Andmed",
-  "Nicht mehr im Empfang": "Levialast väljas"
+  "Nicht mehr im Empfang": "Levialast väljas",
+  "Flugzeuge": "Lennukid",
+  "Flugstrecken": "Lennuliinid"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

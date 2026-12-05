@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Pašlaik tuvumā nav lidojumu.",
   "Flugdaten gerade nicht abrufbar.": "Lidojumu dati pašlaik nav pieejami.",
   "Daten": "Dati",
-  "Nicht mehr im Empfang": "Ārpus uztveres"
+  "Nicht mehr im Empfang": "Ārpus uztveres",
+  "Flugzeuge": "Lidmašīnas",
+  "Flugstrecken": "Lidojumu maršruti"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

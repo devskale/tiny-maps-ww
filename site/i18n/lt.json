@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Šiuo metu netoliese skrydžių nėra.",
   "Flugdaten gerade nicht abrufbar.": "Skrydžių duomenys šiuo metu nepasiekiami.",
   "Daten": "Duomenys",
-  "Nicht mehr im Empfang": "Už ryšio zonos"
+  "Nicht mehr im Empfang": "Už ryšio zonos",
+  "Flugzeuge": "Lėktuvai",
+  "Flugstrecken": "Skrydžių maršrutai"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "الان پروازی در این نزدیکی نیست.",
   "Flugdaten gerade nicht abrufbar.": "اطلاعات پرواز الان در دسترس نیست.",
   "Daten": "داده‌ها",
-  "Nicht mehr im Empfang": "خارج از برد"
+  "Nicht mehr im Empfang": "خارج از برد",
+  "Flugzeuge": "هواپیماها",
+  "Flugstrecken": "مسیرهای پرواز"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

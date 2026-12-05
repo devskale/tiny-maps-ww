@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "近くに飛行中の便はありません。",
   "Flugdaten gerade nicht abrufbar.": "フライト情報を今は取得できません。",
   "Daten": "データ",
-  "Nicht mehr im Empfang": "受信範囲外"
+  "Nicht mehr im Empfang": "受信範囲外",
+  "Flugzeuge": "飛行機",
+  "Flugstrecken": "航路"
  },
  "cats": {
   "sehenswert": "観光スポット",

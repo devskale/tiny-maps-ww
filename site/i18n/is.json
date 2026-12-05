@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Engin flug í nágrenninu núna.",
   "Flugdaten gerade nicht abrufbar.": "Flugupplýsingar eru ekki tiltækar núna.",
   "Daten": "Gögn",
-  "Nicht mehr im Empfang": "Utan sviðs"
+  "Nicht mehr im Empfang": "Utan sviðs",
+  "Flugzeuge": "Flugvélar",
+  "Flugstrecken": "Flugleiðir"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

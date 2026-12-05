@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "अभी आसपास कोई उड़ान नहीं है।",
   "Flugdaten gerade nicht abrufbar.": "उड़ान का डेटा अभी उपलब्ध नहीं है।",
   "Daten": "डेटा",
-  "Nicht mehr im Empfang": "सीमा से बाहर"
+  "Nicht mehr im Empfang": "सीमा से बाहर",
+  "Flugzeuge": "विमान",
+  "Flugstrecken": "उड़ान मार्ग"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

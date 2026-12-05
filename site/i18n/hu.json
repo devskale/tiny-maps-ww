@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Most nincs járat a közelben.",
   "Flugdaten gerade nicht abrufbar.": "A repülési adatok most nem érhetők el.",
   "Daten": "Adatok",
-  "Nicht mehr im Empfang": "Hatótávon kívül"
+  "Nicht mehr im Empfang": "Hatótávon kívül",
+  "Flugzeuge": "Repülők",
+  "Flugstrecken": "Útvonalak"
  },
  "cats": {
   "sehenswert": "Látnivalók",

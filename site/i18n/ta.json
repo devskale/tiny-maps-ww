@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "இப்போது அருகில் விமானங்கள் இல்லை.",
   "Flugdaten gerade nicht abrufbar.": "விமானத் தரவு இப்போது கிடைக்கவில்லை.",
   "Daten": "தரவு",
-  "Nicht mehr im Empfang": "வரம்புக்கு வெளியே"
+  "Nicht mehr im Empfang": "வரம்புக்கு வெளியே",
+  "Flugzeuge": "விமானங்கள்",
+  "Flugstrecken": "விமான வழித்தடங்கள்"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

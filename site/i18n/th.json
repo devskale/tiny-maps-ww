@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "ตอนนี้ไม่มีเที่ยวบินใกล้เคียง",
   "Flugdaten gerade nicht abrufbar.": "ตอนนี้ยังดึงข้อมูลเที่ยวบินไม่ได้",
   "Daten": "ข้อมูล",
-  "Nicht mehr im Empfang": "อยู่นอกระยะรับสัญญาณ"
+  "Nicht mehr im Empfang": "อยู่นอกระยะรับสัญญาณ",
+  "Flugzeuge": "เครื่องบิน",
+  "Flugstrecken": "เส้นทางบิน"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

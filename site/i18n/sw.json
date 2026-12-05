@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Hakuna safari za ndege karibu sasa.",
   "Flugdaten gerade nicht abrufbar.": "Data ya safari za ndege haipatikani sasa.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Nje ya masafa"
+  "Nicht mehr im Empfang": "Nje ya masafa",
+  "Flugzeuge": "Ndege",
+  "Flugstrecken": "Njia za safari za ndege"
  },
  "cats": {
   "sehenswert": "Vivutio",

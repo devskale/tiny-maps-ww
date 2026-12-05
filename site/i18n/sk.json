@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Teraz nie sú v blízkosti žiadne lety.",
   "Flugdaten gerade nicht abrufbar.": "Údaje o letoch teraz nie sú dostupné.",
   "Daten": "Údaje",
-  "Nicht mehr im Empfang": "Mimo dosahu"
+  "Nicht mehr im Empfang": "Mimo dosahu",
+  "Flugzeuge": "Lietadlá",
+  "Flugstrecken": "Trasy letov"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

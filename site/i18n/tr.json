@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Şu anda yakında uçuş yok.",
   "Flugdaten gerade nicht abrufbar.": "Uçuş verileri şu anda alınamıyor.",
   "Daten": "Veri",
-  "Nicht mehr im Empfang": "Menzil dışında"
+  "Nicht mehr im Empfang": "Menzil dışında",
+  "Flugzeuge": "Uçaklar",
+  "Flugstrecken": "Uçuş rotaları"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

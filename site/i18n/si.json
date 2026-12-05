@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "දැන් ළඟපාත ගුවන් ගමන් නැත.",
   "Flugdaten gerade nicht abrufbar.": "ගුවන් ගමන් දත්ත දැන් ලබාගත නොහැක.",
   "Daten": "දත්ත",
-  "Nicht mehr im Empfang": "පරාසයෙන් පිටත"
+  "Nicht mehr im Empfang": "පරාසයෙන් පිටත",
+  "Flugzeuge": "ගුවන් යානා",
+  "Flugstrecken": "ගුවන් ගමන් මාර්ග"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

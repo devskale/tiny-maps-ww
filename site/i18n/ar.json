@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "لا توجد رحلات قريبة الآن.",
   "Flugdaten gerade nicht abrufbar.": "بيانات الرحلات غير متاحة حاليًا.",
   "Daten": "البيانات",
-  "Nicht mehr im Empfang": "خارج نطاق الاستقبال"
+  "Nicht mehr im Empfang": "خارج نطاق الاستقبال",
+  "Flugzeuge": "الطائرات",
+  "Flugstrecken": "مسارات الرحلات"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

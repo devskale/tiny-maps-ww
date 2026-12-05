@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Nu geen vluchten in de buurt.",
   "Flugdaten gerade nicht abrufbar.": "Vluchtgegevens zijn nu niet beschikbaar.",
   "Daten": "Gegevens",
-  "Nicht mehr im Empfang": "Buiten bereik"
+  "Nicht mehr im Empfang": "Buiten bereik",
+  "Flugzeuge": "Vliegtuigen",
+  "Flugstrecken": "Vliegroutes"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

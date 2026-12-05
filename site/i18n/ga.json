@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Níl aon eitilt in aice láimhe faoi láthair.",
   "Flugdaten gerade nicht abrufbar.": "Níl sonraí eitilte ar fáil faoi láthair.",
   "Daten": "Sonraí",
-  "Nicht mehr im Empfang": "As raon"
+  "Nicht mehr im Empfang": "As raon",
+  "Flugzeuge": "Eitleáin",
+  "Flugstrecken": "Bealaí eitilte"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

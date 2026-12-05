@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Niciun zbor în apropiere acum.",
   "Flugdaten gerade nicht abrufbar.": "Datele de zbor nu sunt disponibile acum.",
   "Daten": "Date",
-  "Nicht mehr im Empfang": "În afara razei"
+  "Nicht mehr im Empfang": "În afara razei",
+  "Flugzeuge": "Avioane",
+  "Flugstrecken": "Rute de zbor"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

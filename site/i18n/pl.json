@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "W pobliżu nie ma teraz lotów.",
   "Flugdaten gerade nicht abrufbar.": "Dane lotów są teraz niedostępne.",
   "Daten": "Dane",
-  "Nicht mehr im Empfang": "Poza zasięgiem"
+  "Nicht mehr im Empfang": "Poza zasięgiem",
+  "Flugzeuge": "Samoloty",
+  "Flugstrecken": "Trasy lotów"
  },
  "cats": {
   "sehenswert": "Atrakcje",

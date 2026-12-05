@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Nessun volo nelle vicinanze al momento.",
   "Flugdaten gerade nicht abrufbar.": "Dati di volo non disponibili al momento.",
   "Daten": "Dati",
-  "Nicht mehr im Empfang": "Fuori portata"
+  "Nicht mehr im Empfang": "Fuori portata",
+  "Flugzeuge": "Aerei",
+  "Flugstrecken": "Rotte dei voli"
  },
  "cats": {
   "sehenswert": "Da vedere",

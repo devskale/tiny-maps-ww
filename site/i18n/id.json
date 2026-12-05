@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Tidak ada penerbangan di dekat sini saat ini.",
   "Flugdaten gerade nicht abrufbar.": "Data penerbangan sedang tidak tersedia.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Di luar jangkauan"
+  "Nicht mehr im Empfang": "Di luar jangkauan",
+  "Flugzeuge": "Pesawat",
+  "Flugstrecken": "Rute penerbangan"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

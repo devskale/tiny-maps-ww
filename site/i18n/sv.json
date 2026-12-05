@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Inga flyg i närheten just nu.",
   "Flugdaten gerade nicht abrufbar.": "Flygdata är inte tillgängliga just nu.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Utom räckhåll"
+  "Nicht mehr im Empfang": "Utom räckhåll",
+  "Flugzeuge": "Flygplan",
+  "Flugstrecken": "Flygrutter"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

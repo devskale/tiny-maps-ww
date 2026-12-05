@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "附近暂无航班。",
   "Flugdaten gerade nicht abrufbar.": "暂时无法获取航班数据。",
   "Daten": "数据",
-  "Nicht mehr im Empfang": "超出接收范围"
+  "Nicht mehr im Empfang": "超出接收范围",
+  "Flugzeuge": "飞机",
+  "Flugstrecken": "航线"
  },
  "cats": {
   "sehenswert": "景点",

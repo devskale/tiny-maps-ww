@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Hozir yaqin atrofda reyslar yo‘q.",
   "Flugdaten gerade nicht abrufbar.": "Reys ma’lumotlari hozir mavjud emas.",
   "Daten": "Ma’lumotlar",
-  "Nicht mehr im Empfang": "Qamrovdan tashqarida"
+  "Nicht mehr im Empfang": "Qamrovdan tashqarida",
+  "Flugzeuge": "Samolyotlar",
+  "Flugstrecken": "Parvoz yoʻnalishlari"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

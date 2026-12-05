@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "এখন কাছাকাছি কোনো ফ্লাইট নেই।",
   "Flugdaten gerade nicht abrufbar.": "ফ্লাইটের তথ্য এখন পাওয়া যাচ্ছে না।",
   "Daten": "তথ্য",
-  "Nicht mehr im Empfang": "সীমার বাইরে"
+  "Nicht mehr im Empfang": "সীমার বাইরে",
+  "Flugzeuge": "বিমান",
+  "Flugstrecken": "ফ্লাইটের রুট"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

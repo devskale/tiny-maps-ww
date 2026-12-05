@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Зараз поблизу немає рейсів.",
   "Flugdaten gerade nicht abrufbar.": "Дані про рейси зараз недоступні.",
   "Daten": "Дані",
-  "Nicht mehr im Empfang": "Поза зоною прийому"
+  "Nicht mehr im Empfang": "Поза зоною прийому",
+  "Flugzeuge": "Літаки",
+  "Flugstrecken": "Маршрути рейсів"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

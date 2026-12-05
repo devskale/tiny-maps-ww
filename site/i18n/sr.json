@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Тренутно нема летова у близини.",
   "Flugdaten gerade nicht abrufbar.": "Подаци о летовима тренутно нису доступни.",
   "Daten": "Подаци",
-  "Nicht mehr im Empfang": "Ван домета"
+  "Nicht mehr im Empfang": "Ван домета",
+  "Flugzeuge": "Авиони",
+  "Flugstrecken": "Руте летова"
  },
  "cats": {
   "sehenswert": "Знаменитости",

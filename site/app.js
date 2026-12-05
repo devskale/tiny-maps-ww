@@ -1583,6 +1583,8 @@ function shareKind() {
   if (riding) return "ride";
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
   if (kind === "fahrzeug" && shownVehicle) return "vehicle";
+  // (an aircraft's card: its place is gone by the time a link is opened, so the view instead)
+  if (kind === "flugzeug") return "view";
   if (kind && cardPlace) return "place";
   if (waypoint) return "route";
   return "view";
@@ -2552,6 +2554,7 @@ map.on("moveend", maybeAircraft);
 map.once("idle", maybeAircraft);
 if (AIR_BASE) {
   $("rowAircraft").hidden = false;
+  $("airCredit").hidden = false;
   $("setAircraft").checked = airOn();
   $("setAircraft").addEventListener("change", (e) => { localStorage.setItem("tv-air", e.target.checked ? "on" : "off"); if (air) air.show(e.target.checked); else maybeAircraft(); });
 }
@@ -3739,7 +3742,7 @@ function savedMatches(q) {
 // on a place's card: three buttons, each saves it (home and work once each, marks as many as you like) or takes it back
 function renderSave() {
   const box = $("cardSave");
-  if (!cardPlace || $("card").dataset.kind === "fahrzeug") { box.hidden = true; return; }
+  if (!cardPlace || $("card").dataset.kind === "fahrzeug" || $("card").dataset.kind === "flugzeug") { box.hidden = true; return; }
   const l = savedList();
   box.replaceChildren(...Object.keys(SAVE_KINDS).map((kind) => {
     const b = document.createElement("button");

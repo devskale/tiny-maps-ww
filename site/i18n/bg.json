@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "В момента няма полети наблизо.",
   "Flugdaten gerade nicht abrufbar.": "Данните за полетите не са достъпни в момента.",
   "Daten": "Данни",
-  "Nicht mehr im Empfang": "Извън обхват"
+  "Nicht mehr im Empfang": "Извън обхват",
+  "Flugzeuge": "Самолети",
+  "Flugstrecken": "Маршрути на полети"
  },
  "cats": {
   "sehenswert": "Забележителности",

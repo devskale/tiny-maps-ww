@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Lähellä ei ole nyt lentoja.",
   "Flugdaten gerade nicht abrufbar.": "Lentotiedot eivät ole nyt saatavilla.",
   "Daten": "Tiedot",
-  "Nicht mehr im Empfang": "Kuuluvuuden ulkopuolella"
+  "Nicht mehr im Empfang": "Kuuluvuuden ulkopuolella",
+  "Flugzeuge": "Lentokoneet",
+  "Flugstrecken": "Lentoreitit"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

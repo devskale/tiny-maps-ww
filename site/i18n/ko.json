@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "지금 근처에 항공편이 없습니다.",
   "Flugdaten gerade nicht abrufbar.": "지금은 항공편 정보를 가져올 수 없습니다.",
   "Daten": "데이터",
-  "Nicht mehr im Empfang": "수신 범위 밖"
+  "Nicht mehr im Empfang": "수신 범위 밖",
+  "Flugzeuge": "비행기",
+  "Flugstrecken": "항로"
  },
  "cats": {
   "sehenswert": "명소",

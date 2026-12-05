@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Tani nuk ka fluturime afër.",
   "Flugdaten gerade nicht abrufbar.": "Të dhënat e fluturimeve nuk janë të disponueshme tani.",
   "Daten": "Të dhëna",
-  "Nicht mehr im Empfang": "Jashtë rrezes"
+  "Nicht mehr im Empfang": "Jashtë rrezes",
+  "Flugzeuge": "Avionët",
+  "Flugstrecken": "Rrugët e fluturimeve"
  },
  "cats": {
   "sehenswert": "Pamje turistike",

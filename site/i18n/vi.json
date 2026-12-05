@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Hiện không có chuyến bay nào gần đây.",
   "Flugdaten gerade nicht abrufbar.": "Hiện không lấy được dữ liệu chuyến bay.",
   "Daten": "Dữ liệu",
-  "Nicht mehr im Empfang": "Ngoài vùng thu"
+  "Nicht mehr im Empfang": "Ngoài vùng thu",
+  "Flugzeuge": "Máy bay",
+  "Flugstrecken": "Đường bay"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

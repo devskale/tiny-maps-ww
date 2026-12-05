@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "No hay vuelos cerca en este momento.",
   "Flugdaten gerade nicht abrufbar.": "Los datos de vuelo no están disponibles por ahora.",
   "Daten": "Datos",
-  "Nicht mehr im Empfang": "Fuera de alcance"
+  "Nicht mehr im Empfang": "Fuera de alcance",
+  "Flugzeuge": "Aviones",
+  "Flugstrecken": "Rutas de vuelo"
  },
  "cats": {
   "sehenswert": "Lugares de interés",

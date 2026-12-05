@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Ara no hi ha vols a prop.",
   "Flugdaten gerade nicht abrufbar.": "Les dades de vol no estan disponibles ara mateix.",
   "Daten": "Dades",
-  "Nicht mehr im Empfang": "Fora d'abast"
+  "Nicht mehr im Empfang": "Fora d'abast",
+  "Flugzeuge": "Avions",
+  "Flugstrecken": "Rutes de vol"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

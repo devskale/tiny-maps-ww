@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "No flights nearby right now.",
   "Flugdaten gerade nicht abrufbar.": "Flight data is not available right now.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Out of range"
+  "Nicht mehr im Empfang": "Out of range",
+  "Flugzeuge": "Aircraft",
+  "Flugstrecken": "Flight routes"
  },
  "cats": {
   "sehenswert": "Sights",

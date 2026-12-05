@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Aucun vol à proximité pour le moment.",
   "Flugdaten gerade nicht abrufbar.": "Données de vol indisponibles pour le moment.",
   "Daten": "Données",
-  "Nicht mehr im Empfang": "Hors de portée"
+  "Nicht mehr im Empfang": "Hors de portée",
+  "Flugzeuge": "Avions",
+  "Flugstrecken": "Itinéraires de vol"
  },
  "cats": {
   "sehenswert": "À voir",

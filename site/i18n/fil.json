@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Walang flight sa malapit ngayon.",
   "Flugdaten gerade nicht abrufbar.": "Hindi makuha ang flight data ngayon.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Wala na sa abot"
+  "Nicht mehr im Empfang": "Wala na sa abot",
+  "Flugzeuge": "Mga eroplano",
+  "Flugstrecken": "Mga ruta ng flight"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

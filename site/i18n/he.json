@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "אין כרגע טיסות בקרבת מקום.",
   "Flugdaten gerade nicht abrufbar.": "נתוני הטיסות אינם זמינים כרגע.",
   "Daten": "נתונים",
-  "Nicht mehr im Empfang": "מחוץ לטווח"
+  "Nicht mehr im Empfang": "מחוץ לטווח",
+  "Flugzeuge": "מטוסים",
+  "Flugstrecken": "נתיבי טיסה"
  },
  "cats": {
   "sehenswert": "אתרים",

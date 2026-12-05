@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Δεν υπάρχουν πτήσεις κοντά αυτή τη στιγμή.",
   "Flugdaten gerade nicht abrufbar.": "Τα δεδομένα πτήσεων δεν είναι διαθέσιμα αυτή τη στιγμή.",
   "Daten": "Δεδομένα",
-  "Nicht mehr im Empfang": "Εκτός εμβέλειας"
+  "Nicht mehr im Empfang": "Εκτός εμβέλειας",
+  "Flugzeuge": "Αεροπλάνα",
+  "Flugstrecken": "Δρομολόγια πτήσεων"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

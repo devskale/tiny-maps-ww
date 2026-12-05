@@ -270,7 +270,9 @@
   "Gerade keine Flüge in der Nähe.": "Ingen fly i nærheden lige nu.",
   "Flugdaten gerade nicht abrufbar.": "Flydata er ikke tilgængelige lige nu.",
   "Daten": "Data",
-  "Nicht mehr im Empfang": "Uden for rækkevidde"
+  "Nicht mehr im Empfang": "Uden for rækkevidde",
+  "Flugzeuge": "Fly",
+  "Flugstrecken": "Flyruter"
  },
  "cats": {
   "sehenswert": "Seværdigheder",
