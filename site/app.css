@@ -848,9 +848,6 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 @media (max-width: 640px) {
   .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 0 0 100vmax rgb(10 18 30 / .35); }
   .share-menu::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
-  .fav-take { width: auto; max-height: calc(100dvh - 24px); }
-  .fav-take::before { flex: none; }
-  .take-head h2 { font-size: 22px; }
   .share-head h2 { font-size: 22px; padding-top: 8px; }
   .share-head button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--dim); }
   .share-head svg { width: 20px; height: 20px; }
@@ -919,7 +916,14 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .take-bar { height: 12px; border-radius: 6px; background: rgb(255 255 255 / .18); overflow: hidden; }
 .take-bar span { display: block; height: 100%; background: var(--hot); }
 .take-fit { font: 600 15px/1.3 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+/* on a phone the sheet from below, as wide as the screen (the share menu's sheet) */
+@media (max-width: 640px) {
+  .fav-take { width: auto; max-height: calc(100dvh - 24px); }
+  .fav-take::before { flex: none; }
+  .take-head h2 { font-size: 22px; }
+}
 /* a question in the note (favourites from a QR code, a link or a file): what comes, then two buttons under it */
+.notice.notice-ask { max-width: min(calc(100% - 32px), 440px); width: max-content; }
 .notice-title { display: block; margin-bottom: 8px; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }
 .notice-line { display: block; margin-top: 6px; overflow-wrap: normal; hyphens: manual; }
 .notice-dim { font-size: 15px; font-weight: 500; color: var(--dim); }

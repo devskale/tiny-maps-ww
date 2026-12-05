@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261204195311";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, cuisineText, placeName, translatePage } from "./i18n.js?v=20261204195311";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261204195311";
-const V = "20261204195311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261205150707";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205150707";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205150707";
+const V = "20261205150707"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "c2def5430768";
+const DV = "5ce5902f63b6";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -4284,7 +4284,7 @@ function askImport(incoming, from) {
   n.classList.remove("under-sign"); n.style.top = "";
   const line = (t, cls = "notice-line") => el("span", cls, t);
   const names = plan.add.filter((x) => x.name).map((x) => x.kind === "star" ? x.name : tr(SAVE_KINDS[x.kind])), shown = names.slice(0, 3);
-  const parts = [line(tr("Favoriten übernehmen?"), "notice-title"),
+  const parts = [...(plan.add.length ? [line(tr("Favoriten übernehmen?"), "notice-title")] : []),
     line(tr({ qr: "Favoriten im QR-Code: {n}", link: "Favoriten im Link: {n}", file: "Favoriten in der Datei: {n}" }[from], { n: fmt(plan.n) }))];
   if (plan.add.length && plan.add.length < plan.n) parts.push(line(tr("Neu für dieses Gerät: {n}", { n: fmt(plan.add.length) }) + ". " + tr("Schon da: {n}", { n: fmt(plan.dupes + plan.roles) }) + "."));
   if (shown.length) {
@@ -4297,12 +4297,13 @@ function askImport(incoming, from) {
   else if (plan.add.length) parts.push(line(tr("Alles bleibt nur auf diesem Gerät."), "notice-line notice-dim"));
   const acts = el("span", "notice-acts");
   const no = el("button", "notice-no", tr(plan.add.length ? "Abbrechen" : "OK")); no.type = "button";
-  no.addEventListener("click", () => { n.hidden = true; });
+  no.addEventListener("click", () => { n.hidden = true; n.classList.remove("notice-ask"); });
   if (plan.add.length) {
     const yes = el("button", "notice-yes", tr("{n} übernehmen", { n: fmt(plan.add.length) })); yes.type = "button";
     yes.addEventListener("click", () => {
       // (counted again: the list may have changed meanwhile, in another tab)
       const now = favPlan(incoming);
+      n.classList.remove("notice-ask");
       savedWrite([...savedList(), ...now.add]);
       flash(tr("Favoriten übernommen: {n}. Sie bleiben nur auf diesem Gerät.", { n: fmt(now.add.length) }));
     });
@@ -4310,6 +4311,7 @@ function askImport(incoming, from) {
   }
   acts.append(no);
   n.replaceChildren(...parts, acts);
+  n.classList.add("notice-ask");
   n.hidden = false;
   acts.firstChild.focus({ preventScroll: true });
 }
