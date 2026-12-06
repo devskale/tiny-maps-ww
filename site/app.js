@@ -4075,6 +4075,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
     pad: map.getPadding(), route: airRouteOn(), infoAt: 0, clamp: map.getCenterClampedToGround?.() ?? true };
   document.body.classList.add("flying");
+  flyQuiet(true);
   // (the camera looks at the aircraft where it flies, its centre up there: MapLibre pulls the centre down to the
   // ground unless told not to, and the chase camera then aimed at the ground under the aircraft, the cockpit's sat a
   // few metres over the fields)
@@ -4098,6 +4099,40 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying.raf = requestAnimationFrame(flyStep);
   return true;
 }
+// flying along, quieter work for the phone: (1) the map's tiles no finer than the view's own zoom. The camera's middle is
+// up at the aircraft, so MapLibre took the ground for tens of metres away and asked for levels 15 to 21 of tiles that end
+// at 14: the same tile fetched and parsed again for every level as the camera neared it (at cruise 784 fetches in ten
+// seconds, with this 84, the picture the same). (2) The address bar not rewritten three times a second (the view is
+// written once the flight ends). Every source is wrapped, also those added during the flight
+function flyQuiet(on) {
+  const wrap = () => {
+    try {
+      map.setSourceTileLodParams?.(9.314, 3);   // (MapLibre's own defaults: it puts each source's calculateTileZoom in place)
+      for (const id of Object.keys(map.style?.tileManagers || {})) {
+        const src = map.getSource(id);
+        if (!src || typeof src.calculateTileZoom !== "function" || src.flyLod) continue;
+        const own = src.calculateTileZoom, M = src.maxzoom ?? 14;
+        src.flyLod = own;
+        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? Math.min(E, Math.max(M, Math.floor(n))) : E; };
+      }
+      map._update?.(true);
+    } catch { /* an older MapLibre: everything as before */ }
+  };
+  const unwrap = () => {
+    try {
+      for (const id of Object.keys(map.style?.tileManagers || {})) { const src = map.getSource(id); if (src?.flyLod) { src.calculateTileZoom = src.flyLod; delete src.flyLod; } }
+      map._update?.(true);
+    } catch { /* as above */ }
+  };
+  const hash = map._hash;
+  if (on) {
+    wrap(); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(); });
+    try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
+  } else {
+    unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
+    try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
+  }
+}
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
@@ -4109,6 +4144,7 @@ function stopFly(quiet = false, note = "") {
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  flyQuiet(false);
   try { map.jumpTo({ elevation: 0 }); } catch {}
   map.setCenterClampedToGround?.(f.clamp);
   camLimits();
@@ -4395,6 +4431,11 @@ function flyStep() {
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
+  // (nothing changed, a parked aircraft: no new frame of the whole map)
+  const last = f.sent, same = (x, y) => Math.abs((x ?? 0) - (y ?? 0)) < 1e-7;
+  if (last && same(last.center[0], cam.center[0]) && same(last.center[1], cam.center[1]) && Math.abs((last.elevation ?? 0) - (cam.elevation ?? 0)) < 0.01
+    && same(last.zoom, cam.zoom) && same(last.pitch, cam.pitch) && same(last.bearing, cam.bearing) && same(last.roll, cam.roll) && !cam.padding) return;
+  f.sent = { center: cam.center.slice(), elevation: cam.elevation, zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing, roll: cam.roll };
   try { map.jumpTo(cam); } catch {}
 }
 // a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it

@@ -1119,7 +1119,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!count || nextFrame || document.hidden) return;
     let ms = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
     // (slow on screen, far out: fewer frames, but never under 10 a second, so they still glide instead of stepping)
-    if (pxPerSec > 0) ms = Math.max(ms, Math.min(100, 1000 / pxPerSec));
+    // (nothing moving on screen, all parked: ten a second, as slow ones far out)
+    ms = Math.max(ms, Math.min(100, pxPerSec > 0 ? 1000 / pxPerSec : 100));
     if (fpsMode === "eco" || calm.matches) ms = Math.max(ms, 100);
     nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, Math.max(0, ms - 4));
   }
