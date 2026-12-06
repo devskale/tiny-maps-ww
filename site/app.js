@@ -369,12 +369,14 @@ function layers({ radar = false } = {}) {
         filter: ["all", ["==", ["get", "class"], "rail"], ["!=", ["get", "brunnel"], "tunnel"], ["!", ["has", "service"]]],
         paint: { "line-color": "#7C8CA3", "line-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0.9, 11.5, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.8, 8, 1.3, 11, 1.8] } });
     L.push(
-      { id: "autobahn-rand", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, maxzoom: 11,
+      // (from zoom 6: the tiles below that call far more roads "motorway", and the whole web lit up as autobahn when
+      // zooming out; there only the thin main roads are drawn, and the motorways fade in from 6)
+      { id: "autobahn-rand", type: "line", source: "omt", "source-layer": "transportation", minzoom: 6, maxzoom: 11,
         filter: ["all", ["==", ["get", "class"], "motorway"], ["!=", ["get", "ramp"], 1]], layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#C9C2A6", "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 2.6, 8, 4.2, 11, 6.4] } },
-      { id: "autobahn", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, maxzoom: 11,
+        paint: { "line-color": "#C9C2A6", "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 6.6, 0.9, 10, 0.9, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 2.6, 8, 4.2, 11, 6.4] } },
+      { id: "autobahn", type: "line", source: "omt", "source-layer": "transportation", minzoom: 6, maxzoom: 11,
         filter: ["all", ["==", ["get", "class"], "motorway"], ["!=", ["get", "ramp"], 1]], layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": C.gelb, "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 8, 3, 11, 4.6] } });
+        paint: { "line-color": C.gelb, "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 6.6, 1, 10, 1, 11, 0], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 8, 3, 11, 4.6] } });
   }
   // borders: the country as a bold line, the Bundesländer finer (those mostly matter on maps.nenaj.at); the world has none, as on a game map
   if (!WORLD) L.push({ id: "land-grenze", type: "line", source: "omt", "source-layer": "boundary", maxzoom: 14,
