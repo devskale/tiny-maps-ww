@@ -2667,7 +2667,8 @@ if ("serviceWorker" in navigator) {
    come that close, about 200 KB. Their real phases are not published, so they show no colour of their own ---------- */
 let signalsLoading = false;
 function maybeSignals() {
-  if (signalsLoading || map.getZoom() < 15.3) return;
+  // (not while flying along: they would stand up in the cockpit's view; added once back on the map, see flyBlips)
+  if (signalsLoading || flying || map.getZoom() < 15.3) return;
   const c = map.getCenter();
   if (c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1]) return;
   signalsLoading = true;
@@ -2724,7 +2725,7 @@ let blitzerStand = "", blitzerSections = [];
 const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
 function maybeBlitzer() {
-  if (blitzerShown || map.getZoom() < 12.5) return;
+  if (blitzerShown || flying || map.getZoom() < 12.5) return;
   const c = map.getCenter();
   if (c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1]) return;
   blitzerShown = true;
@@ -4670,14 +4671,14 @@ function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^ampel/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
     } else if (!on && flyBlips.was) {
       for (const [id, v] of flyBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
       flyBlips.was = null;
-      loadCells();
+      loadCells(); maybeSignals(); maybeBlitzer();
     }
   } catch { /* the style is being replaced */ }
 }
