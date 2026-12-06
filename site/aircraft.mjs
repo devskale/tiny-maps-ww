@@ -874,7 +874,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         if (p.hex === hidden) continue;
         if (routeSel?.hex === p.hex || rideHex === p.hex) lastScale.set(p.hex, k);
-        drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
+        // (where the top of its tail is on screen, flat map only: close up the badge goes above that, not onto the aircraft)
+        let tsy = sy;
+        if (!gt) { const [, ty, tw] = clip(m, x, y, hz + (sp.H || 10) * s); if (tw > 0) tsy = Math.max(sy, ty / tw); }
+        drawn.push({ p, sx, sy, tsy, x, y, hz, s, mi, mpu, u });
         counts[mi]++; if (shadows) counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
@@ -1116,7 +1119,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         n++;
       };
       for (const d of list) {
-        const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;
+        const px = ((d.sx + 1) / 2) * W, py = ((1 - (d.tsy ?? d.sy)) / 2) * H;
         d.px = px; d.py = py;
         // (none on the aircraft flown along with: the camera is right behind it)
         if (d.p.hex === rideHex) continue;

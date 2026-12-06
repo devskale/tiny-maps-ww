@@ -4370,13 +4370,15 @@ function ck3Note(e) {
   ck3Note.done = true;
   flash(`3D cockpit: ${String(e?.message || e).slice(0, 140)}`);
 }
-// in the cockpit: no blips and saved places on the map (they stood up in the windscreen like signs); back as they were after
+// in the cockpit: no labels of the map at all, blips, saved places, street and place names (they stood up in the
+// windscreen like signs); back as they were after
 function inCockpit(on) {
   document.body.classList.toggle("in-cockpit", on);
   try {
     if (on && !inCockpit.was) {
       inCockpit.was = new Map();
-      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+      // (every label of the map: blips, street and place names; the aircraft's own badges are drawn apart and stay)
+      for (const l of map.getStyle().layers) if (l.type === "symbol") {
         inCockpit.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
@@ -4614,7 +4616,20 @@ function flyStep() {
     if (CK3_TEST && window.__ck3att) Object.assign(f.att, window.__ck3att);
     const o = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42);
-    const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, P.drawnH + S * 0.12 + 1.5, o.bearing, o.pitch, o.roll);
+    const eyeH = P.drawnH + S * 0.12 + 1.5;
+    const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, eyeH, o.bearing, o.pitch, o.roll);
+    // (the map's middle a fixed 300 m along the line of sight, up in the air if need be: from the ground where the look
+    // met it, its distance and so the map's zoom changed as the head went up and down, and the tiles, the runway and
+    // the aircraft with them. Same camera, same angles; only the middle and the zoom that goes with it)
+    try {
+      const cc = Array.isArray(c.center) ? { lng: c.center[0], lat: c.center[1] } : c.center;
+      const cl = Math.cos(lat * Math.PI / 180), dx = (cc.lng - lon) * 111320 * cl, dy = (cc.lat - lat) * 111320, dz = (c.elevation ?? 0) - eyeH;
+      const d0 = Math.hypot(dx, dy, dz), D = 300, pr = (o.pitch * Math.PI) / 180;
+      if (d0 > 1 && Number.isFinite(c.zoom)) {
+        const [tl, tt] = off(lat, lon, o.bearing, D * Math.sin(pr));
+        c.center = [tl, tt]; c.elevation = eyeH - D * Math.cos(pr); c.zoom += Math.log2(d0 / D);
+      }
+    } catch { /* as MapLibre gave it */ }
     c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
     // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
