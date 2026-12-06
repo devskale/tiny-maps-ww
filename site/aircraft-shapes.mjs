@@ -324,18 +324,18 @@ export const LIVERY_ROWS = LIVERY_IDS.length;
    side window's upper edge dropping by `drop` to its rear; post the frames' width (metres), cpost the middle post's
    (radians). mask: dark paint round them (A350). The 747's on its upper deck ---------- */
 const CPW = {
-  airbus: { xf: 0.36, xt: 0.6, x1: 0.78, x2: 0.92, hb: 0.44, hbs: 0, ht: 0.8, hts: 0, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.045, drop: 0.32 },
-  boeing: { xf: 0.38, xt: 0.62, x1: 0.8, x2: 0.94, hb: 0.48, hbs: 0.05, ht: 0.84, hts: -0.07, htf: 0.95, pf: 0.9, post: 0.07, cpost: 0.03, drop: 0.38 },
-  a220: { xf: 0.38, xt: 0.64, x1: 0.88, x2: 0.88, hb: 0.44, hbs: 0.03, ht: 0.82, hts: -0.04, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.04, drop: 0 },
-  regional: { xf: 0.38, xt: 0.62, x1: 0.86, x2: 0.86, hb: 0.46, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.94, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0 },
-  crj: { xf: 0.48, xt: 0.74, x1: 0.95, x2: 0.95, hb: 0.48, hbs: 0.06, ht: 0.86, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.06, cpost: 0.03, drop: 0 },
-  b777: { xf: 0.32, xt: 0.53, x1: 0.69, x2: 0.82, hb: 0.48, hbs: 0.03, ht: 0.83, hts: -0.04, htf: 0.95, pf: 0.92, post: 0.09, cpost: 0.03, drop: 0.32 },
-  b787: { xf: 0.3, xt: 0.56, x1: 0.78, x2: 0.78, hb: 0.42, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.95, pf: 1.0, post: 0.1, cpost: 0.03, drop: 0 },
-  a350: { xf: 0.32, xt: 0.54, x1: 0.71, x2: 0.84, hb: 0.44, hbs: 0, ht: 0.82, hts: 0, htf: 0.93, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, mask: 1 },
-  a380: { xf: 0.3, xt: 0.5, x1: 0.64, x2: 0.76, hb: 0.06, hbs: 0, ht: 0.45, hts: 0, htf: 0.47, pf: 1.65, post: 0.1, cpost: 0.03, drop: 0.12 },
-  b747: { xf: 0.2, xt: 0.36, x1: 0.5, x2: 0.62, hb: 0.3, hbs: 0, ht: 0.8, hts: -0.03, htf: 0.95, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3 },
-  turbo: { xf: 0.34, xt: 0.6, x1: 0.82, x2: 1.0, hb: 0.42, hbs: 0.02, ht: 0.86, hts: -0.04, htf: 0.95, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0.35 },
-  biz: { xf: 0.44, xt: 0.72, x1: 0.92, x2: 0.92, hb: 0.48, hbs: 0.05, ht: 0.88, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.05, cpost: 0.03, drop: 0 },
+  airbus: { xf: 0.36, xt: 0.6, x1: 0.78, x2: 0.92, hb: 0.44, hbs: 0, ht: 0.8, hts: 0, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.045, drop: 0.32, lean: [0.22, 0.34, 0.12, -0.12], rad: 0.08, rim: 0.05, sag: 0 },
+  boeing: { xf: 0.38, xt: 0.62, x1: 0.8, x2: 0.94, hb: 0.48, hbs: 0.05, ht: 0.84, hts: -0.07, htf: 0.95, pf: 0.9, post: 0.07, cpost: 0.03, drop: 0.38, lean: [0.3, 0.3, 0.24, 0.2], rad: 0.05, rim: 0.045, sag: 0 },
+  a220: { xf: 0.38, xt: 0.64, x1: 0.88, x2: 0.88, hb: 0.44, hbs: 0.03, ht: 0.82, hts: -0.04, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.04, drop: 0, lean: [0.24, 0.32, 0.2, 0], rad: 0.07, rim: 0.05, sag: 0 },
+  regional: { xf: 0.38, xt: 0.62, x1: 0.86, x2: 0.86, hb: 0.46, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.94, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0, lean: [0.26, 0.32, 0.24, 0.2], rad: 0.06, rim: 0.045, sag: 0 },
+  crj: { xf: 0.48, xt: 0.74, x1: 0.95, x2: 0.95, hb: 0.48, hbs: 0.06, ht: 0.86, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.06, cpost: 0.03, drop: 0, lean: [0.24, 0.3, 0.22, 0.2], rad: 0.05, rim: 0.04, sag: 0 },
+  b777: { xf: 0.32, xt: 0.53, x1: 0.69, x2: 0.82, hb: 0.48, hbs: 0.03, ht: 0.83, hts: -0.04, htf: 0.95, pf: 0.92, post: 0.09, cpost: 0.03, drop: 0.32, lean: [0.3, 0.32, 0.24, 0.14], rad: 0.07, rim: 0.05, sag: 0 },
+  b787: { xf: 0.3, xt: 0.56, x1: 0.78, x2: 0.78, hb: 0.42, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.95, pf: 1.0, post: 0.1, cpost: 0.03, drop: 0, lean: [0.36, 0.52, 0.3, 0.3], rad: 0.2, rim: 0.07, sag: 0.1 },
+  a350: { xf: 0.32, xt: 0.54, x1: 0.71, x2: 0.84, hb: 0.44, hbs: 0, ht: 0.82, hts: 0, htf: 0.93, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, mask: 1, lean: [0.24, 0.36, 0.18, 0], rad: 0.12, rim: 0.08, sag: 0.04 },
+  a380: { xf: 0.3, xt: 0.5, x1: 0.64, x2: 0.76, hb: 0.06, hbs: 0, ht: 0.45, hts: 0, htf: 0.47, pf: 1.65, post: 0.1, cpost: 0.03, drop: 0.12, lean: [0.24, 0.3, 0.18, 0], rad: 0.08, rim: 0.05, sag: 0 },
+  b747: { xf: 0.2, xt: 0.36, x1: 0.5, x2: 0.62, hb: 0.3, hbs: 0, ht: 0.8, hts: -0.03, htf: 0.95, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, lean: [0.26, 0.3, 0.2, 0.1], rad: 0.05, rim: 0.045, sag: 0 },
+  turbo: { xf: 0.34, xt: 0.6, x1: 0.82, x2: 1.0, hb: 0.42, hbs: 0.02, ht: 0.86, hts: -0.04, htf: 0.95, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0.35, lean: [0.24, 0.3, 0.2, 0.1], rad: 0.06, rim: 0.045, sag: 0 },
+  biz: { xf: 0.44, xt: 0.72, x1: 0.92, x2: 0.92, hb: 0.48, hbs: 0.05, ht: 0.88, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.05, cpost: 0.03, drop: 0, lean: [0.24, 0.36, 0.3, 0], rad: 0.12, rim: 0.05, sag: 0 },
 };
 const NOSE = {
   // the nose's form: its length (to the full section) a share of D, the tip's height (share of the half height), and
@@ -376,6 +376,8 @@ function modelRow(sp) {
   r.set([c.hb, c.hbs, c.ht, c.hts], 40);
   r.set([c.pf, c.post, c.cpost, c.drop], 44);
   r.set([c.htf, 0, c.mask || 0, sp.hump ? 1 : 0], 48);
+  r.set(c.lean || [0, 0, 0, 0], 56);
+  r.set([c.rad || 0, c.rim || 0, c.sag || 0, 0], 60);
   if (sp.nowin) r.set([0, 0], 4);
   r.set([L * (1 - sp.lt), sp.D, sp.mil ? 1 : 0, sp.freighter ? 1 : 0], 52);
   return r;
@@ -820,6 +822,12 @@ export function geometry() {
    a model's corner from its material, its paint coordinates z, its livery's row and the airline's colour (i_col), lit
    by the sun as the map's other models. u_pal: the table above (RGBA float, 16 texels a row) ---------- */
 export const PAINT_GLSL = `
+// a pane's signed distance (metres, positive inside) from the distance to its nearest side (a) and to its top or bottom
+// (b), its corners rounded by r
+float rpane(float a, float b, float r) {
+  if (a < r && b < r) return r - length(vec2(r - a, r - b));
+  return min(a, b);
+}
 uniform highp sampler2D u_pal;
 vec4 T(int row, int i) { return texelFetch(u_pal, ivec2(i, row), 0); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -986,18 +994,28 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   vec4 C0 = T(mr, 9), C1 = T(mr, 10), C2 = T(mr, 11), C3 = T(mr, 12);
   bool deckNose = C3.w > 0.5;
   if ((deckNose && surf > 0.5 && surf < 1.5) || (!deckNose && surf < 0.5)) {
-    float hc = cos(phi), R = deckNose ? W3.w : G.w, fw = max(fx, fp * R) * 1.2;
+    float hc = cos(phi), R = deckNose ? W3.w : G.w, fw = max(fx, fp * R) * 0.85;
+    vec4 C4 = T(mr, 14), C5 = T(mr, 15);
     float hb = C1.x + C1.y * (xm - C0.y), ht = C1.z + C1.w * (xm - C0.y);
-    float dB = (hc - hb) * R, post = C2.y * 0.5;
-    // (signed distances in metres, positive inside)
-    float front = min(min(xm - C0.x, C0.y - xm - post), min(dB, (C3.x - hc) * R));
-    front = min(front, min((ap - C2.z) * R, (C2.x - ap) * R));
-    float side1 = min(min(xm - C0.y - post, C0.z - xm - post), min(dB, (ht - hc) * R));
-    float drop = C2.w * clamp((xm - C0.z) / max(C0.w - C0.z, 0.01), 0.0, 1.0);
-    float side2 = min(min(xm - C0.z - post, C0.w - xm), min(dB, (ht - drop - hc) * R));
+    // (the posts lean aft toward the top: each edge's place along the length at this height in the band)
+    float tb = clamp((hc - hb) / max(C3.x - hb, 0.05), 0.0, 1.0);
+    float xf = C0.x + C4.x * tb, xt = C0.y + C4.y * tb, x1 = C0.z + C4.z * tb, x2 = C0.w + C4.w * tb;
+    float post = C2.y * 0.5, rad = C5.x;
+    // (the windscreen's lower edge sags in its middle: the 787's curve)
+    float sag = C5.z * sin(3.14159 * clamp((xm - xf) / max(xt - xf, 0.01), 0.0, 1.0));
+    float dB = (hc - hb) * R, dBf = (hc - hb + sag) * R;
+    // (signed distances in metres, positive inside, each pane's corners rounded)
+    float front = rpane(min(min(xm - xf, xt - xm - post), min((ap - C2.z) * R, (C2.x - ap) * R)), min(dBf, (C3.x - hc) * R), rad);
+    float side1 = rpane(min(xm - xt - post, x1 - xm - post), min(dB, (ht - hc) * R), rad);
+    float drop = C2.w * clamp((xm - x1) / max(x2 - x1, 0.01), 0.0, 1.0);
+    float side2 = rpane(min(xm - x1 - post, x2 - xm), min(dB, (ht - drop - hc) * R), rad);
     if (C0.w <= C0.z + 0.01) side2 = -1.0;
     float inside = max(front, max(side1, side2));
-    float cp = cov(inside, fw) * (1.0 - smoothstep(0.35, 0.6, fx));
+    float near = 1.0 - smoothstep(0.35, 0.6, fx);
+    float cp = cov(inside, fw) * near;
+    // (the dark rim round each pane: the seal and the frame's edge)
+    float rimK = (cov(inside + C5.y, fw) - cov(inside, fw)) * near;
+    c = mix(c, vec3(0.11, 0.12, 0.14), rimK * 0.85);
     if (C3.z > 0.5) { float region = min(min(xm - C0.x + 0.25, C0.w - xm + 0.3), min(dB + 0.22, (C3.x + 0.05 - hc) * R)); c = mix(c, vec3(0.05, 0.06, 0.08), cov(region, fw)); }
     vec3 cg = lum(body) < 0.33 ? light : vec3(0.05, 0.07, 0.1);
     c = mix(c, cg, cp);
