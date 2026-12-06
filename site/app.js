@@ -4251,20 +4251,29 @@ async function cockpit3d(f) {
   const m = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return false;
   try {
-    const gl = map.getCanvas().getContext("webgl2");
-    if (!gl) throw new Error("no WebGL2");
-    const small = Math.min(innerWidth, innerHeight) < 600;
-    const ck = m.createCockpit(gl, { ...m.cockpitFor(a.model), small });
-    f.ck3 = { m, ck, fov0: map.getVerticalFieldOfView(), sunAt: 0 };
+    if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
+    const small = Math.min(innerWidth, innerHeight) < 600, which = m.cockpitFor(a.model);
+    f.ck3 = { m, ck: null, fov0: map.getVerticalFieldOfView(), sunAt: 0 };
+    // (made in the layer's first frame, inside the map's drawing, as the aircraft's layer does: the map puts its own
+    // state back after a layer's frame. Failing there: the drawn frame instead)
     map.addLayer({ id: "cockpit3d", type: "custom", renderingMode: "3d",
-      render() {
+      render(gl) {
         const c = flying?.ck3;
-        if (!c || !flying.att) return;
-        const cv = map.getCanvas(), t = performance.now();
-        c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
-        if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
-      } });
-    if (CK3_TEST) window.__ck3info = { id: ck.id, ...ck.stats };
+        if (!c || !flying.att || c.dead) return;
+        try {
+          if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) window.__ck3info = { id: c.ck.id, ...c.ck.stats }; }
+          const cv = map.getCanvas(), t = performance.now();
+          c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+          if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
+        } catch (e) {
+          console.warn("cockpit 3D", e);
+          c.dead = true; cockpit3d.failed = true;
+          const fl = flying;
+          setTimeout(() => { if (flying === fl && fl.view === "cockpit") cockpitOverlay(fl); });
+        }
+      },
+      // (its GL objects let go as the layer goes, inside the map's own call)
+      onRemove() { try { f.ck3?.ck?.dispose(); } catch {} } });
   } catch (e) {
     console.warn("cockpit 3D", e);
     cockpit3d.failed = true;
@@ -4278,7 +4287,6 @@ async function cockpit3d(f) {
 function cockpit3dOff(f) {
   if (!f.ck3) return;
   try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
-  f.ck3.ck.dispose();
   try { map.setVerticalFieldOfView(f.ck3.fov0); } catch {}
   f.ck3 = null;
   camLimits();
@@ -4418,15 +4426,18 @@ function flyStep() {
     const cv = map.getCanvas(), k = cv.clientWidth / Math.max(1, cv.clientHeight), fov = ck3Fov(k);
     if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
     f.att = { hdg: f.bear, pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 };
+    if (CK3_TEST && window.__ck3att) Object.assign(f.att, window.__ck3att);
     const o = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42);
     const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, P.drawnH + S * 0.12 + 1.5, o.bearing, o.pitch, o.roll);
     c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
+    // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
+    if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
     const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852 } : null;
-    f.ck3.ck.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: (P.h || 0) / 0.3048, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
       ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0 }, now);
-    if (now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
+    if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     try { map.jumpTo(c); } catch {}
     return;
   }

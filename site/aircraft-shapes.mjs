@@ -120,8 +120,8 @@ const TYPES = {
   b748: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.39 }],
   // (the freighters, -400F and -8F: the short upper deck, no cabin windows, the main deck's side cargo door aft of the
   // wing; told apart from the passenger ones by their operator, see freighterOf)
-  b74f: ["b747", { L: 70.66, S: 64.44, hump: 0.27, freighter: 1, doors: [0.1], cargoDoor: 0.74 }],
-  b48f: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.27, freighter: 1, doors: [0.1], cargoDoor: 0.75 }],
+  b74f: ["b747", { L: 70.66, S: 64.44, hump: 0.28, freighter: 1, doors: [0.1], cargoDoor: 0.74 }],
+  b48f: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.28, freighter: 1, doors: [0.1], cargoDoor: 0.75 }],
   a388: ["a380", { L: 72.72, S: 79.75 }],
   md11: ["md11", { L: 61.6, S: 51.97, freighter: 1 }],
   dh8d: ["dh8", { L: 32.83, S: 28.42 }],
@@ -520,7 +520,7 @@ export function geometry() {
     if (sp.hump) {
       // (its top rises from the nose to the upper deck's height, runs level, and fairs down into the fuselage over its
       // last ten metres; its lower half buried in the fuselage)
-      const hl = L * sp.hump, hw = Rr * 0.7, top = Rz + sp.D * 0.26, fair = sp.hump > 0.3 ? 12 : 8;
+      const hl = L * sp.hump, hw = Rr * 0.7, top = Rz + sp.D * 0.26, fair = sp.hump > 0.3 ? 7 : 5;
       const hs = hi ? [0.3, 0.7, 1.4, 2.4, 3.6, 5, 7, hl - fair - 1, hl - fair * 0.75, hl - fair * 0.5, hl - fair * 0.25, hl] : [0.5, 3, hl - fair, hl - fair / 2, hl];
       const prof = (xm) => {
         const a = clamp(xm / 6.4, 0, 1), up = Math.sqrt(Math.max(0, 1 - (1 - a) ** 2)), b = xm < hl - fair ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (xm - (hl - fair))) / fair);
