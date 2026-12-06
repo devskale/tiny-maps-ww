@@ -232,8 +232,10 @@ const LIVERIES = {
   AUA: { tail: [1, "#C8102E", W, null, null, 0.5, 0.16], eng: "#C8102E", wl: "#C8102E", acc: [1, "#C8102E", W] },
   DLH: { belly: [GREY, -0.3, 0], tail: [0, "#05164D"], eng: "#05164D", wl: "#05164D" },
   GEC: { belly: [GREY, -0.3, 0], tail: [0, "#05164D"], eng: "#05164D", wl: "#05164D", cargo: 1 },
-  RYR: { belly: ["#073590", -0.3, 0.3], tail: [3, "#073590", "#073590", "#F1C933", null, 0.16, 0.5, 0.25], eng: "#073590", wl: "#073590" },
-  WZZ: { tail: [3, "#2D2A73", "#C6007E", W, null, 0.42, -0.7, 0.4], eng: "#2D2A73", wl: "#C6007E", wrap: ["#2D2A73", 0.86, 0.12, "#C6007E", 0.022] },
+  // (Ryanair: from afar the dark blue lower half up to under the windows, blue engines, the blue tail with its yellow)
+  RYR: { belly: ["#073590", -0.06, 0.18], tail: [3, "#073590", "#073590", "#F1C933", null, 0.16, 0.5, 0.25], eng: "#073590", wl: "#073590" },
+  // (Wizz Air: from afar the purple and pink tail, the purple over the rear fuselage with its pink edge, magenta engines)
+  WZZ: { tail: [3, "#2D2A73", "#C6007E", W, null, 0.42, -0.7, 0.4], eng: "#C6007E", wl: "#C6007E", wrap: ["#2D2A73", 0.78, 0.14, "#C6007E", 0.035] },
   EZY: { tail: [0, "#FF6600"], eng: "#FF6600", wl: "#FF6600", wrap: ["#FF6600", 0.93, 0.05, null, 0] },
   EWG: { tail: [3, "#A6005B", "#6B0039", null, null, 0.3, 0.45, 0.3], eng: "#A6005B", wl: "#A6005B", belly: ["#F0F1F3", -0.55, 0] },
   THY: { tail: [0, "#C70A0C"], eng: GREY, wl: "#C70A0C" },
