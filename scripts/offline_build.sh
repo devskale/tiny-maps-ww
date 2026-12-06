@@ -64,7 +64,9 @@ if [ "$1" = "world" ]; then
     md5=$(curl -fsSL "https://planet.openstreetmap.org/pbf/$planet.md5" | cut -d' ' -f1)
     nice -n 10 aria2c -x 8 -s 8 -k 64M --file-allocation=none --summary-interval=300 --checksum="md5=$md5" -d "$d" -o "$planet" \
       "https://planet.openstreetmap.org/pbf/$planet" "https://ftp.fau.de/osm-planet/pbf/$planet"
-    nice -n 10 ${OSMIUM:-osmium} tags-filter "$d/$planet" -e "$PWD/scripts/offline_world_filter.txt" -o "$d/welt-z6.osm.pbf" --overwrite
+    # (the filter beside the planet: an osmium in a container sees only OFFLINE_HOME)
+    cp scripts/offline_world_filter.txt "$d/filter.txt"
+    nice -n 10 ${OSMIUM:-osmium} tags-filter "$d/$planet" -e "$d/filter.txt" -o "$d/welt-z6.osm.pbf" --overwrite
     rm -f "$d/$planet"
   fi
   (cd "$d" && nice -n 10 "$JAVA" -Xmx24g -DEPSG-HSQL.directory="$d/geotools" -jar "$JAR" --osm-path="$d/welt-z6.osm.pbf" \
