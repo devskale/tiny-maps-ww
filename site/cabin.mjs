@@ -124,23 +124,36 @@ export function airlineWords(name, lang) {
 }
 // the sentences, with what is known and nothing made up. facts: airline, city (as named), tz (the destination's time
 // zone), left (seconds of flight left), ft (the height now). German and English; other languages have none (chime only)
+// (the in-flight ones, in the order of a flight: the seat belt sign off after the climb through 10,000 ft (the cabin
+// crew), the captain's welcome once level, the service, the captain at the top of descent, the crew before landing,
+// the welcome at the destination (see cabinNext); climb and cruise are the older wording, no longer said)
 const SAY = {
   de: {
+    belts: () => "Meine Damen und Herren, der Kapitän hat die Anschnallzeichen ausgeschaltet. Bitte lassen Sie Ihren Gurt am Platz trotzdem locker geschlossen.",
+    welcome: (x) => `Guten Tag, meine Damen und Herren, hier spricht Ihr Kapitän. Herzlich willkommen an Bord${x.airline ? ` von ${x.airline}` : ""}${x.city ? `, auf unserem Flug nach ${x.city}` : ""}.${x.height ? ` Wir fliegen in rund ${x.height}.` : ""}${x.left}${x.local}`,
+    service: (x) => x.lowcost ? "Meine Damen und Herren, in wenigen Minuten kommen wir mit unserem Bordverkauf zu Ihnen. Sie können Getränke, Snacks und weitere Artikel kaufen."
+      : "Meine Damen und Herren, in wenigen Minuten beginnen wir mit unserem Service. Wir bieten Ihnen Getränke und einen kleinen Snack an.",
     climb: (x) => `Meine Damen und Herren, willkommen an Bord${x.airline ? ` von ${x.airline}` : ""}${x.city ? `, auf unserem Flug nach ${x.city}` : ""}.${x.left}`,
     cruise: (x) => `Wir haben unsere Reiseflughöhe${x.height ? ` von rund ${x.height}` : ""} erreicht.${x.local}`,
-    descent: (x) => `Wir haben den Sinkflug${x.city ? ` nach ${x.city}` : ""} begonnen.${x.left}`,
+    descent: (x) => `Meine Damen und Herren, hier spricht noch einmal Ihr Kapitän. Wir haben den Sinkflug${x.city ? ` nach ${x.city}` : ""} begonnen.${x.land} Bitte kehren Sie an Ihre Plätze zurück, die Anschnallzeichen werden in Kürze eingeschaltet.`,
     approach: () => "Kabinenpersonal, bitte für die Landung vorbereiten.",
-    landed: (x) => `Willkommen in ${x.city}.${x.local}`,
+    landed: (x) => `Willkommen in ${x.city}.${x.local} Bitte bleiben Sie angeschnallt sitzen, bis die Anschnallzeichen erloschen sind.`,
+    land: (t) => ` Wir landen in etwa ${t.replace(/^eine /, "einer ").replace(/ eine Minute$/, " einer Minute")}.`,
     goaround: () => "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
     left: (t) => ` Die restliche Flugzeit beträgt etwa ${t}.`,
     local: (t) => ` Die Ortszeit ist ${t}.`,
   },
   en: {
+    belts: () => "Ladies and gentlemen, the captain has switched off the seat belt sign. While you are seated, please keep your seat belt loosely fastened.",
+    welcome: (x) => `Good day, ladies and gentlemen, this is your captain speaking. Welcome aboard${x.airline ? ` this ${x.airline} flight` : x.city ? " our flight" : ""}${x.city ? ` to ${x.city}` : ""}.${x.height ? ` We are flying at ${x.height}.` : ""}${x.left}${x.local}`,
+    service: (x) => x.lowcost ? "Ladies and gentlemen, in a few minutes we will come through the cabin with our onboard sales. You can buy drinks, snacks and more."
+      : "Ladies and gentlemen, in a few minutes we will begin our service, with drinks and a small snack.",
     climb: (x) => `Ladies and gentlemen, welcome aboard${x.airline ? ` this ${x.airline} flight` : x.city ? " our flight" : ""}${x.city ? ` to ${x.city}` : ""}.${x.left}`,
     cruise: (x) => `We have reached our cruising altitude${x.height ? ` of ${x.height}` : ""}.${x.local}`,
-    descent: (x) => `We have begun our descent${x.city ? ` to ${x.city}` : ""}.${x.left}`,
+    descent: (x) => `Ladies and gentlemen, this is your captain again. We have begun our descent${x.city ? ` to ${x.city}` : ""}.${x.land} Please return to your seats, the seat belt sign will be switched on shortly.`,
     approach: () => "Cabin crew, please prepare for landing.",
-    landed: (x) => `Welcome to ${x.city}.${x.local}`,
+    landed: (x) => `Welcome to ${x.city}.${x.local} Please remain seated, with your seat belt fastened, until the seat belt sign is switched off.`,
+    land: (t) => ` We expect to land in about ${t}.`,
     goaround: () => "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
     left: (t) => ` The remaining flight time is about ${t}.`,
     local: (t) => ` The local time is ${t}.`,
@@ -159,10 +172,31 @@ export function cabinWords(lang, key, facts = {}) {
     ...cabinNames(lang, facts.airline, facts.city),
     height: facts.ft > 5000 ? sayHeight(facts.ft, lang) : "",
     left: facts.left > 300 ? S.left(sayDuration(facts.left, lang)) : "",
+    land: facts.left > 120 ? S.land(sayDuration(facts.left, lang)) : "",
+    lowcost: /^(RYR|EZY|EJU|EZS|WZZ|WMT|WUK|WAZ|LDM|VLG|EWG)/.test(facts.cs || ""),
     local: clock ? S.local(sayClock(clock.h, clock.m, lang)) : "",
   };
   if (key === "landed" && !x.city) return "";
   return S[key](x).replace(/\s+/g, " ").trim();
+}
+// which of the cabin's announcements are due, twice a second (pure: s keeps what was said and when, as app.js's
+// cabinSay writes it: said, saidAt, paAt; and its own climbLow, levelFor). In the air, spaced as on a real flight, at
+// least 75 s apart, about six on an hour's flight: the seat belt sign off after the climb through 10,000 ft, the
+// captain's welcome after a minute level above it, the service four minutes later unless the descent is near (25
+// min), the captain at the top of descent, the crew readied for landing before the callouts start (2,600 ft above the
+// ground), the welcome at the gate; a go-around. Turbulence: none, there is no real signal for it
+export function cabinNext(s, o) {
+  const out = [], said = s.said || new Set(), gap = o.now - (s.paAt || 0) > 75000;
+  if (!o.ground && o.ft < 9000 && o.vr > 300) s.climbLow = true;
+  s.levelFor = !o.ground && o.ft > 10000 && Math.abs(o.vr) < 400 ? (s.levelFor || 0) + 0.5 : 0;
+  if (gap && !said.has("belts") && s.climbLow && !o.ground && o.ft > 10000 && o.vr > 0) out.push("belts");
+  else if (gap && !said.has("welcome") && s.levelFor > 60 && o.ph !== "descent" && o.ph !== "approach") out.push("welcome");
+  else if (gap && said.has("welcome") && o.now - (s.saidAt?.welcome ?? o.now) > 240000 && s.levelFor > 0 && (!o.left || o.left > 1500)) out.push("service");
+  if (o.ph === "descent" && o.now - (s.paAt || 0) > 30000 && (said.has("welcome") || said.has("belts"))) out.push("descent");
+  if ((o.landing || (o.ph === "approach" && o.near)) && o.h > 800) out.push("approach");
+  if (o.ground && said.has("approach") && o.gs < 40 && o.city) out.push("landed");
+  if (o.ph === "goaround") out.push("goaround");
+  return out.filter((k) => !said.has(k));
 }
 // the airline and the place as the announcements say them (also for site/departure.mjs)
 export function cabinNames(lang, airline, city) {
@@ -327,7 +361,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     (m === "inside" ? inG : outG).gain.setTargetAtTime(m === "inside" ? 0.85 : 1.25, t, 0.15);
     gearBus.gain.setTargetAtTime(m === "inside" ? 1.6 : 0.6, t, 0.15);
     (m === "inside" ? outG : inG).gain.setTargetAtTime(0, t, 0.15);
-    paBus.gain.setTargetAtTime(m === "inside" ? 0.3 : 1, t, 0.15); paLp.frequency.setTargetAtTime(m === "inside" ? 1600 : 18000, t, 0.15);
+    paBus.gain.setTargetAtTime(m === "inside" ? 0.3 : 0.55, t, 0.15); paLp.frequency.setTargetAtTime(m === "inside" ? 1600 : 18000, t, 0.15);
     for (const x of [w1, w2, w3, w4, bz, dr, dr2, sw]) x.detune.setTargetAtTime(0, t, 0.2);
     const drop = () => { if (token !== modeAt) return; for (const [a, b] of routes[old]) { try { a.disconnect(b); } catch {} } };
     if (realtime) setTimeout(drop, 700); else drop();
@@ -629,7 +663,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
      hisses faintly with the aircraft's 400 Hz mains under it, a pop as the handset's key goes down and up, and the
      engines give way a little while it speaks. */
   const spk = ctx.createGain(), pa = { in: ctx.createGain() }, paBus = ctx.createGain(), paLp = ctx.createBiquadFilter();
-  paLp.type = "lowpass"; paLp.frequency.value = 18000; paBus.connect(paLp).connect(master);
+  paLp.type = "lowpass"; paLp.frequency.value = 18000; paBus.gain.value = 0.55; paBus.connect(paLp).connect(master);
   {
     const f = (type, freq, q = 0.707, g = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = freq; b.Q.value = q; b.gain.value = g; return b; };
     const comp = ctx.createDynamicsCompressor();
@@ -701,10 +735,18 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   let paNow = null;
   function paStop() { try { paNow?.stop(); } catch {} paNow = null; pa.line.gain.setTargetAtTime(0, ctx.currentTime, 0.01); eng.gain.setTargetAtTime(1, ctx.currentTime, 0.4); }
   // an announcement: the chime, then (with a sentence) the voice as the chime fades
-  function announce(samples, rate, at = ctx.currentTime + 0.05) {
-    chime(at);
+  // (sign: the seat belt sign's single low chime, as it goes off or on, instead of the two-tone call chime)
+  function announce(samples, rate, at = ctx.currentTime + 0.05, { sign = false } = {}) {
+    if (sign) signChime(at); else chime(at);
     if (!samples?.length) { duck(at, at + 1.6); return at + 1.6; }
-    return say(samples, rate, at + 1.5);
+    return say(samples, rate, at + (sign ? 1.2 : 1.5));
+  }
+  function signChime(at = ctx.currentTime) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    o.frequency.value = 659.3; o2.frequency.value = 659.3 * 2.76; g2.gain.value = 0.3; o2.connect(g2).connect(g); o.connect(g); g.connect(chimeIn);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.5, at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, at + 1.4);
+    o.start(at); o2.start(at); o.stop(at + 1.5); o2.stop(at + 1.5);
+    return at + 1.4;
   }
   // the autopilot's disconnect cue, once: an Airbus's rising trumpet notes, a Boeing's wailer, else a two-tone
   function apDisconnect(family) {
@@ -852,7 +894,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     setKind(k) { kind = k; startFor(k); },
     phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, listen, enginesOff, enginesOn, engineStart, radio, paStop,
     pa: say,
-    words: cabinWords, names: cabinNames,
+    words: cabinWords, names: cabinNames, next: cabinNext,
     // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)
     mute(on) {
       muted = on;

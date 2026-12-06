@@ -3,7 +3,7 @@
      ground (the map shows there in the app), with sample flight values on the displays. Serve the repository's root
      (python3 -m http.server) and open /scripts/aircraft-cockpits.html. Options: ?f=a320,b737 some families; &sun=30
      the sun's height (degrees; -15 night, 2 dusk); &az=40 its bearing from the nose; &yaw=0&pitch=-12 where the pilot
-     looks; &fov=62 the vertical field of view; &w=800&h=450 the size; &cols=2 -->
+     looks; &fov=62 the vertical field of view; &w=800&h=450 the size; &cols=2; &small the phone's atlas and pages -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -34,6 +34,13 @@ const gc = document.createElement("canvas");
 gc.width = W * dpr; gc.height = H * dpr;
 const gl = gc.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, alpha: true });
 const vals = { pitch: 3, roll: 6, gs: 268, ias: 268, alt: 14250, hdg: 124, trk: 126, ground: false, phase: q.get("phase") || "climb", to: { id: "LOWW", brg: 140, dist: 86 }, from: { id: "EDDF" }, vsReported: 1800, std: true, selAlt: 24000, selHdg: 130, modes: ["autopilot", "vnav", "lnav", "tcas"], squawk: "4721", gear: 0 };
+// (&app: on final to Vienna's runway 29, 6 NM out, a little left of the centreline and high, flaps and gear out)
+if (q.has("app")) {
+  const T = { lat: 48.109068, lon: 16.575623 }, d = +(q.get("app") || 6), b = 115 * Math.PI / 180;
+  const lat = T.lat + (d * Math.cos(b)) / 60, lon = T.lon + (d * Math.sin(b)) / (60 * Math.cos(T.lat * Math.PI / 180)) + 0.004;
+  Object.assign(vals, { pitch: 2.5, roll: -2, gs: 142, ias: 138, tas: 141, mach: null, alt: 600 + d * 318 * 1.08, hdg: 293, trk: 294, phase: "approach", vsReported: -720,
+    to: { id: "LOWW", brg: 295, dist: d + 1.5, lat: 48.1103, lon: 16.5697 }, pos: { lat, lon }, std: false, qnh: 1018, selAlt: 5000, selHdg: 293, modes: ["autopilot", "approach"], gear: 1, gearDown: true, ra: d * 318 * 1.08, squawk: "2301" });
+}
 // the backdrop: a sky and ground at the horizon the look puts on screen (the aircraft level)
 function backdrop(g, night) {
   const f = 1 / Math.tan(fov / 2), yH = (1 + Math.tan(look.pitch * Math.PI / 180) * f) / 2 * H * dpr;
@@ -46,11 +53,25 @@ function backdrop(g, night) {
   g.strokeStyle = night ? "rgba(255,210,140,0.5)" : "rgba(255,255,255,0.35)";
   for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(W * dpr / 2 + i * 40 * dpr, H * dpr); g.lineTo(W * dpr / 2 + i * 4 * dpr, yH + 2); g.stroke(); }
 }
+// (&pages=pfd,nd: the display pages themselves, flat, 512 px, Airbus over Boeing; &style=boeing only one)
+if (q.get("pages")) {
+  const P = await import("../site/cockpit-paint.mjs");
+  vals.app = P.approach(vals); vals.ra ??= vals.ground ? 0 : 2400;
+  for (const style of q.get("style") ? [q.get("style")] : ["airbus", "boeing"]) for (const name of q.get("pages").split(",")) {
+    const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+    ({ pfd: P.pfd, nd: P.nd, ewd: P.ewd, sd: P.sd, lcd: P.lcd })[name]?.(g, 512, name === "lcd" ? 64 : 512, vals, style);
+    if (name === "isis" || name === "sasi" || name === "salt") P.standby(g, 512, 512, vals, name);
+    const fig = document.createElement("figure"), cap = document.createElement("figcaption"); cap.textContent = `${style} ${name}`;
+    fig.append(c, cap); wrap.append(fig);
+  }
+  window.__stats = {}; document.body.dataset.ready = "1";
+  throw new Error("pages only");
+}
 const att = { hdg: 0, pitch: 0, roll: 0 };
 const o = camOrient(att, look), ax = viewAxes(att, o.bearing, o.pitch, o.roll);
 window.__stats = {};
 for (const id of fams) {
-  const ck = createCockpit(gl, { family: id, engines: id === "b747" || id === "a380" ? 4 : 2 });
+  const ck = createCockpit(gl, { family: id, engines: id === "b747" || id === "a380" ? 4 : 2, small: q.has("small") });
   ck.sun(sun, az);
   ck.values(vals, 1000); ck.values(vals, 1100);
   gl.viewport(0, 0, gc.width, gc.height);
