@@ -472,7 +472,9 @@ const hashParams = () => new URLSearchParams(location.hash.slice(1));
 // the part after # as one readable string: commas and slashes plain, a key without a value (polar, mitfahren) bare,
 // everything else encoded, so a name with "&", "#" or "+" in it ("H&M") stays one value. Every writer of the hash
 // goes through here (MapLibre's own too, see below: it used to decode the whole hash and split such a name)
-const FLAGS = ["polar", "mitfahren", "fahrersicht", "navi"];
+const FLAGS = ["polar", "mitfahren", "fahrersicht", "navi", "mitfliegen", "cockpit"];
+// flying along with an aircraft, see "Mitfliegen" below (here: read by closeCard and camLimits from the start)
+let flying = null;
 let shareFor = null;   // the share menu's link and the button it opened from (see share())
 function hashString(p) {
   return p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/%3A/gi, ":")
@@ -1754,6 +1756,7 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
 function shareKind() {
+  if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
   if (riding) return "ride";
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
@@ -1801,6 +1804,16 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+  } else if (kind === "flight") {
+    // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
+    const a = air?.get(flying.hex);
+    p.delete("show");
+    if (a) p.set("map", `10/${r5(a.lat)}/${r5(a.lon)}/0/0`);
+    p.set("flug", flying.hex); p.set("mitfliegen", "");
+    if (flying.view === "cockpit") p.set("cockpit", "");
+    const to = flying.info?.route?.to;
+    title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
+    at = flying.label;
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehicles?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -1927,6 +1940,13 @@ $("tripShare").addEventListener("click", () => { if (waypoint) share("route", $(
   const h = hashParams(), ort = lonLat(h.get("ort")), bei = lonLat(h.get("bei")), line = h.get("linie");
   const trip = bei && line ? { line, to: h.get("nach") || "", bei, hint: Number(h.get("fahrt")), ride: h.has("mitfahren"), ego: h.has("fahrersicht") } : null;
   const place = !trip && ort ? { pos: ort, name: h.get("name") || "" } : null;
+  // (an aircraft: its card, or flying along with it, once the aircraft layer has it)
+  const flug = /^[0-9a-f]{6}$/.test(h.get("flug") || "") ? { hex: h.get("flug"), ride: h.has("mitfliegen"), view: h.has("cockpit") ? "cockpit" : "chase" } : null;
+  if (flug) {
+    for (const k of ["flug", "mitfliegen", "cockpit"]) h.delete(k);
+    writeHash(h);
+    map.once("idle", () => openSharedFlight(flug));
+  }
   if (trip || place) {
     for (const k of ["ort", "name", "linie", "nach", "bei", "fahrt", "mitfahren", "fahrersicht"]) h.delete(k);
     writeHash(h);
@@ -2247,6 +2267,13 @@ async function openCard(f) {
 function closeCard() {
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
+  // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
+  if ($("card").dataset.kind === "flugzeug") {
+    if (!flying) air?.showRoute(null);
+    $("cardEgo").hidden = true; $("cardSide").hidden = true;
+    if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
+    $("cardEgo").textContent = tr("Fahrersicht");
+  }
   $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
@@ -2905,6 +2932,7 @@ async function maybeAircraft() {
   airLoading = false;
   if (!mod || air) return;
   air = mod.startAircraft(map, maplibregl, { base: AIR_BASE, fps: localStorage.getItem("tv-fps") || "30", paused: () => nav.on, onTap: showAircraft, minZoom: AIR_MIN,
+    onHover: (hex) => flightInfo(hex, true),
     // (on the Austria island page only the aircraft over Austria: around it is sea, as for the place names; the cities' pages lie in the world)
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
@@ -2940,6 +2968,14 @@ const gcm = (a, b) => {   // (metres between two places on the earth)
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+// when it took off, not seen by the relay (the fly-along strip; the card does the same in drawTrip): the way flown at
+// a typical block speed for the kind, plus 15 minutes for taxi and climb, after the first 50 km, and only when it
+// is plausible
+function takeoffGuess(a, flown, left, now) {
+  const block = { W: 235, N: 215, R: 190, S: 120, H: 60 }[a.cls || "N"] || 215;
+  const t = flown > 50000 ? now - (flown / block + 900) * 1000 : null;
+  return t && now - t < ((flown + left) / (block * 0.6) + 1800) * 1000 ? t : null;
+}
 const PLANE_SVG = '<svg class="air-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12c0-.8-.7-1.3-1.5-1.3h-5.2L10 3.5H8l2.4 7.2H5.8L4 8.4H2.5l1.2 3.6-1.2 3.6H4l1.8-2.3h4.6L8 20.5h2l4.8-7.2H20c.8 0 1.5-.5 1.5-1.3z"/></svg>';
 // a small chart of one value over time: a line with a faint fill under it, as wide as the card
 function airChart(points, label, unit, conv) {
@@ -2962,6 +2998,18 @@ function airChart(points, label, unit, conv) {
   }
   return box;
 }
+// /flight asked ahead: when the pointer rests on an aircraft (and by the tap itself), kept ten seconds, so the card's
+// extras come with it or soon after
+const flightAhead = new Map();
+function flightInfo(hex, ahead = false) {
+  const k = flightAhead.get(hex);
+  if (k && Date.now() - k.at < 10000) { if (!ahead) flightAhead.delete(hex); return k.p; }
+  const p = airJson(`/flight?hex=${hex}`);
+  if (ahead) { flightAhead.set(hex, { at: Date.now(), p }); if (flightAhead.size > 20) flightAhead.delete(flightAhead.keys().next().value); }
+  return p;
+}
+const airRouteOn = () => localStorage.getItem("tv-air-route") !== "off";
+const PLANE_SIDE_SVG = '<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 8 L19 8 C 22 8, 23 7, 22 6 L19 5 L5 5 L3 1 L1 1 L2 8 Z"/><path d="M9 8 L12 12 L14 12 L13 8"/></svg>';
 function showAircraft(hex) {
   const a = air?.get(hex);
   if (!a) return;
@@ -2977,31 +3025,128 @@ function showAircraft(hex) {
   card.style.setProperty("--livery", a.colour);
   card.style.setProperty("--livery-ink", air.ink?.(a.colour) || "#FFFFFF");
   $("cardName").textContent = a.label;
-  const kindLine = (type) => { const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean); $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · "); };
+  const kindLine = (type) => {
+    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean);
+    $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · ");
+    // (no callsign now, parked: the airline from the last one it sent, said so)
+    const s0 = air?.get(hex);
+    if (s0?.lastCs && s0.airline) $("cardKind").append(el("small", "air-infer", tr("laut letztem Flug ({cs}, {time})", { cs: s0.lastCs, time: clockAt((s0.lastCsT - (s0.relayOffset || 0)) * 1000) })));
+    else if (!s0?.cs && s0?.owner && s0.airline) $("cardKind").append(el("small", "air-infer", tr("laut früheren Flügen dieses Flugzeugs")));
+    // (a wet lease: the flight is the callsign's airline, the aircraft another's)
+    if (s0?.operator) $("cardKind").append(el("small", "air-infer", tr("betrieben von {airline}", { airline: s0.operator })));
+  };
   kindLine(a.t);
   for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), chipsEl = el("p", "card-status air-chips"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
-  trip.hidden = true; prof.hidden = true;
-  const sum = el("summary", "air-prof-sum"), profBody = el("div", "air-prof-body");
+  // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
+  trip.hidden = true; prof.classList.add("is-wait");
+  const sum = el("summary", "air-prof-sum", tr("Höhe und Tempo, letzte {n} min", { n: 30 })), profBody = el("div", "air-prof-body");
   prof.append(sum, profBody);
   const tile = (label) => { const d = el("div", "air-val"), dt = el("dt", "", label), dd = el("dd"); d.append(dt, dd); vals.append(d); return { dt, dd }; };
-  const T = { h: tile(tr("Höhe")), v: tile(tr("Tempo")), c: tile(tr("Steigt")), k: tile(tr("Kurs")) };
+  const T = { h: tile(tr("Höhe")), v: tile(tr("Tempo")), c: tile(tr("Steigt")), k: tile(tr("Kurs")), l: tile(tr("Zuletzt gelandet")) };
+  T.l.dt.parentNode.hidden = true;
+  let lastLanding = null, lastEta = null;
   const put = (t, big, small) => { t.dd.replaceChildren(document.createTextNode(big), ...(small ? [" ", el("small", "", small)] : [])); };
-  box.replaceChildren(trip, chipsEl, vals, prof, credit);
+  // the usual time (learnt by the relay from earlier days; quietly left out when it is not sure) with its "?", and the
+  // flights this aircraft already flew today (adsb.lol's trace, asked once per card)
+  const usual = el("div", "air-usual"), usualText = el("span", "air-usual-text"), why = el("button", "air-usual-why", "?"), whyText = el("p", "air-usual-note",
+    tr("Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke)."));
+  why.type = "button"; why.setAttribute("aria-label", tr("Wie das Übliche entsteht")); why.setAttribute("aria-expanded", "false");
+  whyText.hidden = true; usual.hidden = true;
+  why.addEventListener("click", () => { whyText.hidden = !whyText.hidden; why.setAttribute("aria-expanded", String(!whyText.hidden)); });
+  usual.append(usualText, why);
+  const today = el("section", "air-today");
+  today.hidden = true;
+  // the route on the map (the flown part and on to the destination): shown or not, kept for the next aircraft too
+  const rtRow = el("label", "air-route-row"), rtText = el("span", "air-route-text"), rtSub = el("span", "", tr("Der geflogene Weg")), rtSw = document.createElement("input");
+  rtSw.type = "checkbox"; rtSw.className = "air-switch"; rtSw.setAttribute("role", "switch"); rtSw.checked = airRouteOn();
+  rtText.append(el("b", "", tr("Route auf der Karte")), rtSub);
+  rtRow.append(rtText, rtSw);
+  const applyRoute = () => {
+    const to = info?.route?.to;
+    rtSub.textContent = to ? tr("Geflogen und weiter bis {place}", { place: placeName(to.city || to.name || to.icao) }) : tr("Der geflogene Weg");
+    air?.showRoute(rtSw.checked ? { hex, trail: info?.trail || [], to: to || null } : null);
+  };
+  rtSw.addEventListener("change", () => { localStorage.setItem("tv-air-route", rtSw.checked ? "on" : "off"); applyRoute(); });
+  // what it does now (large, first), and how fresh the reading is, ticking
+  const stateEl = el("div", "air-state"), stateBig = el("b"), fresh = el("span", "air-fresh"), freshText = el("span");
+  fresh.append(el("i"), freshText); stateEl.append(stateBig, fresh);
+  const timesBox = el("div", "air-times-box");
+  // its transponder code (only while current) and its Mode-S address, in a quiet row; the three special codes said plainly
+  const ids = el("p", "air-ids"), idsText = el("span"), sqNote = el("span", "air-sq");
+  ids.append(idsText, sqNote);
+  box.replaceChildren(stateEl, trip, usual, whyText, vals, timesBox, ids, rtRow, today, prof, credit);
+  // flying along: the same row of buttons as a vehicle's ride (Mitfliegen, the cockpit, the side view)
+  $("cardRide").textContent = tr("Mitfliegen"); $("cardRide").hidden = false; $("cardRide").onclick = () => startFly(hex, { info });
+  $("cardEgo").textContent = tr("Cockpit"); $("cardEgo").hidden = false; $("cardEgo").onclick = () => startFly(hex, { info, view: "cockpit" });
+  const side = $("cardSide");
+  side.dataset.tram ??= side.innerHTML;
+  side.innerHTML = PLANE_SIDE_SVG; side.hidden = false; side.setAttribute("aria-pressed", "false");
+  side.setAttribute("aria-label", tr("Seitenansicht")); side.title = tr("Seitenansicht"); side.onclick = () => startFly(hex, { info, view: "side" });
+  airJson(`/trace?hex=${hex}`).then((j) => {
+    if (cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
+    // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
+    // without /trace yet)
+    const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
+    if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
+    const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
+    if (j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
+    const done = legs.filter((l) => l.on && l.to).at(-1);
+    if (done) { lastLanding = done; put(T.l, clockAt(done.on * 1000), done.from ? tr("aus {place}", { place: placeName(done.from.city || done.from.iata) }) : ""); }
+    const list = el("ol", "air-today-list"), span = (t) => (t ? clockAt(t * 1000) : "?");
+    for (const l of legs) {
+      const li = el("li");
+      li.append(el("b", "", `${span(l.off)}–${span(l.on)}`), el("span", "", `${l.from ? airPlace(l.from) : "?"} – ${l.to ? airPlace(l.to) : "?"}`));
+      list.append(li);
+    }
+    const c = el("p", "air-credit", tr("Daten") + ": ");
+    c.append(Object.assign(el("a", "", "adsb.lol (ODbL)"), { href: "https://adsb.lol", target: "_blank", rel: "noopener" }));
+    today.replaceChildren(head, list, c);
+    today.hidden = false;
+  });
   box.hidden = false;
   let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "";
+  // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
+  // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
+  // brings the rest (the profiles, the type's full name) and corrects it
+  const fromRow = (s) => {
+    if (!s?.routeKnown && !s?.airline) return;
+    const r = { hex, cs: s.cs, t: s.t, airline: s.airline ? { name: s.airline } : info?.airline || null, route: s.route || info?.route || null,
+      dep: s.dep || info?.dep || null, eta: s.eta ?? info?.eta ?? null, at: info?.at || {}, first: info?.first, hist: info?.hist || [], src: info?.src, pending: !s.routeKnown,
+      usual: s.usual ? { t: s.usual } : info?.usual || null };
+    info = { ...info, ...r };
+    if (!infoAt) off = s.relayOffset || 0;
+    if (s.airline) $("cardName").textContent = s.airline;
+  };
+  fromRow(a);
+  applyRoute();
   const status = (s) => {
-    // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
-    const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
-    const bits = [];
-    if (m && city) bits.push([tr(m[1] === "L" ? "Landet in {place}" : "Startet in {place}", { place: placeName(city) }), " is-ok"]);
-    bits.push([s.age > 20000 ? tr("Nicht mehr im Empfang") : tr("Live-Position"), s.age > 20000 ? " is-late" : ""]);
-    const sig = bits.map((b) => b.join()).join("|");
-    if (sig === chips) return;
-    chips = sig;
-    chipsEl.dataset.open = "true";
-    chipsEl.replaceChildren(...bits.map(([t, c]) => el("span", "chip" + c, t)));
+    // what it does now: parked or rolling (at which airport), landing (in how many minutes), going around, climbing
+    // after the take-off, climbing, descending (to where) or cruising
+    const m = /^([LDG]):([A-Z0-9]{4})$/.exec(s.st || ""), r = info?.route || s.route, city = (q) => placeName(q.city || q.name || q.icao);
+    const at = (icao) => (info?.at?.[icao] ? placeName(info.at[icao]) : r?.to?.icao === icao ? city(r.to) : r?.from?.icao === icao ? city(r.from) : icao);
+    let text, cls = "";
+    if (s.ground) {
+      const near = r?.to && gcm(s, r.to) < 8000 ? r.to : r?.from && gcm(s, r.from) < 8000 ? r.from : null;
+      text = (s.gs ?? 0) < 3 ? (near ? tr("Parkt in {place}", { place: city(near) }) : tr("Parkt")) : near ? tr("Rollt in {place}", { place: city(near) }) : tr("Rollt");
+    } else if (m?.[1] === "G" || s.goAround) { text = m ? tr("Startet durch in {place}", { place: at(m[2]) }) : tr("Durchstarten"); cls = " is-late"; }
+    else if (m?.[1] === "L") {
+      const n = lastEta ? Math.round((lastEta - Date.now()) / 60000) : null;
+      text = n != null && n >= 1 && n < 30 ? tr("Landet in {place} in {n} min", { place: at(m[2]), n }) : tr("Landet in {place}", { place: at(m[2]) });
+    } else if (m?.[1] === "D") text = tr("Steigt nach dem Start in {place}", { place: at(m[2]) });
+    else if ((s.vr ?? 0) > 500) text = r?.to ? tr("Steigflug nach {place}", { place: city(r.to) }) : tr("Steigflug");
+    else if ((s.vr ?? 0) < -500) text = r?.to ? tr("Sinkflug nach {place}", { place: city(r.to) }) : tr("Sinkflug");
+    else text = tr("Reiseflug");
+    stateBig.textContent = text; stateBig.className = cls.trim();
+    // how fresh: the real reading's age (the relay's, and since this page got it); amber over 20 s, none past 2 min
+    const old = Math.round((s.real || 0) + (s.age || 0) / 1000);
+    fresh.className = "air-fresh" + (old > 120 ? " is-none" : old > 20 ? " is-old" : "");
+    freshText.textContent = old > 120 ? tr("keine aktuellen Daten") : old > 20 ? tr("vor {d}, letzte Messung", { d: old < 90 ? `${old} s` : fmtTime(old) }) : tr("aktualisiert vor {n} s", { n: Math.max(1, old) });
+    // (parked: no climb, no course; the last landing when the trace has it)
+    const parked = s.ground && (s.gs ?? 0) < 3;
+    T.c.dt.parentNode.hidden = parked; T.k.dt.parentNode.hidden = parked;
+    T.l.dt.parentNode.hidden = !(parked && lastLanding);
   };
   // the route: both ends, how far along (the share of the way flown along the great circle), the take-off (seen by
   // the relay, else worked out from the way flown at about 85 % of today's speed: climbing out is slower) and the
@@ -3054,11 +3199,21 @@ function showAircraft(hex) {
     }
     if (landed) { b1 = tr("gelandet"); b2 = ""; }
     else if (!atStart) {
-      // (the relay's, while it is still ahead; else the way left at about 85 % of today's speed)
+      // (the relay's, while it is still ahead (its runway logic, near the field); else the way left at today's speed,
+      // plus the slower descent and approach: the last 150 km at about two thirds of it)
       const seen = j.eta && (j.eta - off) * 1000 > now ? (j.eta - off) * 1000 : null;
-      const eta = seen || (v > 30 ? now + (left / (0.85 * v)) * 1000 : null);
+      const eta = seen || (v > 30 ? now + ((left + Math.min(left, 150000) * 0.5) / v) * 1000 : null);
       if (eta && eta > now) { b1 = tr("Landung ca. {time}", { time: clockAt(eta) }); b2 = tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }); }
-    }
+      lastEta = eta && eta > now ? eta : null;
+      // (against the usual landing time: only within the relay's checks, else nothing)
+      const ut = j.usual?.t ? (j.usual.t - off) * 1000 : null;
+      if (eta && eta > now && ut && !s.ground) {
+        const d = Math.round((eta - ut) / 60000);
+        usualText.replaceChildren(document.createTextNode(tr("voraussichtlich {time}", { time: clockAt(eta) }) + " · "),
+          el("span", Math.abs(d) <= 5 ? "is-ok" : "is-late", Math.abs(d) <= 5 ? tr("pünktlich wie üblich") : tr(d > 0 ? "ca. {n} min später als üblich" : "ca. {n} min früher als üblich", { n: Math.abs(d) })));
+        usual.hidden = false;
+      } else { usual.hidden = true; whyText.hidden = true; }
+    } else { usual.hidden = true; whyText.hidden = true; }
     trip.hidden = false;
     if (tripSig !== j.route.from.icao + j.route.to.icao) {
       tripSig = j.route.from.icao + j.route.to.icao;
@@ -3067,14 +3222,15 @@ function showAircraft(hex) {
       ends.append(end(from, false), end(to, true));
       track.append(el("span", "air-done"));
       track.insertAdjacentHTML("beforeend", PLANE_SVG);
-      trip.replaceChildren(ends, track, times);
+      trip.replaceChildren(ends, track);
+      timesBox.replaceChildren(times);
     }
     const track = trip.querySelector(".air-track"), pct = (share * 100).toFixed(1) + "%";
-    track.hidden = !placed; trip.querySelector(".air-times").hidden = !placed;
+    track.hidden = !placed; timesBox.querySelector(".air-times").hidden = !placed;
     if (!placed) return;
     track.querySelector(".air-done").style.width = pct;
     track.querySelector(".air-plane").style.insetInlineStart = pct;
-    trip.querySelector(".air-times").replaceChildren(when("", a1 || "", a2 || ""), when(" is-to", b1 || "", b2 || ""));
+    timesBox.querySelector(".air-times").replaceChildren(when("", a1 || "", a2 || ""), when(" is-to", b1 || "", b2 || ""));
   };
   // the profiles: height (m) and speed (km/h) since the relay has the aircraft, half an hour at most
   const drawProfiles = (j) => {
@@ -3096,14 +3252,20 @@ function showAircraft(hex) {
     T.c.dt.textContent = tr(vr < -50 ? "Sinkt" : "Steigt");
     put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.round(Math.abs(vr))) + " ft/min");
     if (s.trk != null) put(T.k, Math.round(s.trk) + "°");
+    const sq = s.squawk, SQ = { 7700: [tr("allgemeiner Notfall"), "is-sos"], 7600: [tr("Funkausfall"), "is-late"], 7500: [tr("widerrechtlicher Eingriff"), ""] }[sq];
+    idsText.textContent = [sq ? tr("Transponder {code}", { code: sq }) : "", tr("Kennung {hex}", { hex: hex.toUpperCase() })].filter(Boolean).join(" · ");
+    sqNote.textContent = SQ ? `${sq}: ${SQ[0]}` : ""; sqNote.className = "air-sq " + (SQ?.[1] || ""); sqNote.hidden = !SQ;
+    if (!info?.route && s.route) fromRow(s);
     status(s);
     drawTrip(s);
     // the flight's details (airline, route, take-off, the airport it lands at or leaves, the profiles): now and then again
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
-      const j = await airJson(`/flight?hex=${hex}`);
+      const j = await flightInfo(hex);
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
-      info = j; chips = ""; if (!j.pending) tries++;
+      // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
+      info = { ...j, route: j.route || info?.route || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
+        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
       if (j.now) off = j.now - Date.now() / 1000;
       // (the relay still looking its route or airline up: asked again in five seconds)
@@ -3112,6 +3274,8 @@ function showAircraft(hex) {
       kindLine(j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t);
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
       drawProfiles(j);
+      prof.classList.remove("is-wait");
+      applyRoute();
       status(s);
       drawTrip(s);
     }
@@ -3137,6 +3301,32 @@ async function showAirBoard(place) {
     if (!j.apt) { box.hidden = true; return; }
     tz = j.apt.tz || tz;
     const now = j.now, kids = [];
+    // Norway's airports: Avinor's own times (planned, new, cancelled) with what the relay saw of each flight
+    if (j.avinor && (j.avinor.arr.length || j.avinor.dep.length)) {
+      for (const [rows, head] of [[j.avinor.arr, "Ankünfte"], [j.avinor.dep, "Abflüge"]]) {
+        if (!rows.length) continue;
+        kids.push(el("div", "deps-head", tr(head)));
+        const grid = el("div", "air-board");
+        for (const r of rows) {
+          const moved = r.at && Math.abs(r.at - r.sched) >= 60 && r.st !== "C", done = r.st === "A" || r.st === "D" || r.seen === "landed" || r.seen === "departed";
+          const t = el("span", "air-time" + (done ? " is-past" : ""));
+          if (moved || r.st === "C") { t.classList.add("is-moved"); t.append(el("s", "", time(r.sched)), el("b", r.st === "C" ? "is-off" : "", r.st === "C" ? "–" : time(r.at))); }
+          else t.textContent = time(r.sched);
+          const st = r.st === "C" ? [tr("gestrichen"), " is-off"] : r.st === "A" || r.seen === "landed" ? [tr("gelandet"), " is-past"] : r.st === "D" || r.seen === "departed" ? [tr("gestartet"), " is-past"]
+            : r.seen === "approach" ? [tr("im Anflug"), " is-soon"] : r.st === "E" ? [tr("neue Zeit"), " is-moved"] : [tr("planmäßig"), ""];
+          const b = badge(r.flight, null);
+          b.style.background = AIRLINE_BADGE(r.cs); b.style.color = air?.ink?.(AIRLINE_BADGE(r.cs)) || "#FFFFFF";
+          grid.append(t, b, el("span", "air-place", airPlace(r.place)), el("span", "air-st" + st[1], st[0]));
+        }
+        kids.push(grid);
+      }
+      const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
+      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: j.avinor.credit.href, target: "_blank", rel: "noopener" }));
+      kids.push(p, airCredit(air?.sources()));
+      box.replaceChildren(...kids);
+      box.hidden = false;
+      return;
+    }
     for (const [rows, head, none] of [[j.arr, "Ankünfte", "Herkunft offen"], [j.dep, "Abflüge", "Ziel offen"]]) {
       if (!rows.length) continue;
       kids.push(el("div", "deps-head", tr(head)));
@@ -3805,6 +3995,8 @@ function setView(view) {
    beside the vehicle the camera's own place decides (zoom 24, up to the horizon) */
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
 function camLimits() {
+  // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
+  if (flying) { if (map.getMaxPitch() !== 89) map.setMaxPitch(89); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
   const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
   const close = !!riding || $("card").dataset.kind === "fahrzeug";
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
@@ -3856,7 +4048,286 @@ $("rideRecenter").addEventListener("click", () => {
   });
   for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => { look = null; });
 }
-addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
+addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); if (flying && e.key === "Escape") stopFly(); });
+
+/* ---------- flying along with an aircraft ("Mitfliegen") ----------
+   As riding along with a tram: the camera follows the aircraft where it is drawn (air.poseNow: the same dead-reckoned
+   pose as the model, a frame ahead so it never lags), smoothed in its turns. Three views: behind and a little above it
+   (Verfolger, the default; the further back the faster and higher it flies, so in cruise the ground reads below), in
+   the cockpit (the model itself not drawn), or beside it. A drag looks round without moving the camera; "zurück"
+   brings the view back. A strip at the top in the ride's style (callsign in the airline's colour, the route with its
+   progress and times, height, speed and course), the views, the route on the map and Aussteigen at the bottom. The
+   relay reads the aircraft's area first while one flies along (air.ride). Gone from the readings: it fades, and the
+   ride ends with a short note. The link (&flug=hex&mitfliegen) opens the same ride */
+// (flying: declared at the top, see below)
+function startFly(hex, { info = null, view = "chase" } = {}) {
+  const a = air?.get(hex);
+  if (!a) return false;
+  if (riding) stopRide();
+  if (flying) stopFly(true);
+  closeCard();
+  flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
+    pad: map.getPadding(), route: airRouteOn(), infoAt: 0 };
+  document.body.classList.add("flying");
+  air.ride(hex);
+  // (the map's own dragging, turning and zooming off while flying along: a drag looks round instead, see below)
+  flying.handlers = ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "keyboard", "doubleClickZoom"].filter((k) => map[k]?.isEnabled?.());
+  for (const k of flying.handlers) map[k].disable();
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  buildFlyHud();
+  camLimits();
+  flyInfo();
+  // the cabin's sound (site/cabin.mjs): only with the map's sound on (the voice switch) and the strip's own on
+  import(`./cabin.mjs?v=${V}`).then((m) => {
+    if (flying?.hex !== hex) return;
+    flying.cabin = m.createCabin();
+    flying.cabin.setKind(m.engineKind(a.model, a.cls, a.t));
+    flying.cabin.mute(!flySound());
+  }).catch(() => {});
+  flyView(view);
+  flying.raf = requestAnimationFrame(flyStep);
+  return true;
+}
+function stopFly(quiet = false, note = "") {
+  if (!flying) return;
+  const f = flying;
+  cancelAnimationFrame(f.raf);
+  flying = null;
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close();
+  air?.ride(null); air?.hide(null); air?.showRoute(null);
+  for (const k of f.handlers || []) map[k]?.enable();
+  document.body.classList.remove("flying");
+  camLimits();
+  map.setPadding(f.pad || { top: 0, bottom: 0, left: 0, right: 0 });
+  if (!quiet) map.easeTo({ pitch: Math.min(60, map.getPitch()), zoom: Math.min(map.getZoom(), 14), bearing: map.getBearing(), duration: reduceMotion ? 0 : 900 });
+  if (note) flash(note);
+}
+// the flight's details for the strip: the route and the times (/flight, now and every 30 s), and the route on the map
+async function flyInfo() {
+  const f = flying;
+  if (!f) return;
+  f.infoAt = Date.now();
+  const j = await flightInfo(f.hex);
+  if (flying !== f || !j) return;
+  f.info = { ...f.info, ...j, route: j.route || f.info?.route || null };
+  if (j.now) f.off = j.now - Date.now() / 1000;
+  flyRoute();
+}
+function flyRoute() {
+  const f = flying;
+  if (!f) return;
+  air.showRoute(f.route ? { hex: f.hex, trail: f.info?.trail || [], to: f.info?.route?.to || null } : null);
+  f.routeBtn?.setAttribute("aria-pressed", String(f.route));
+}
+function buildFlyHud() {
+  const f = flying;
+  const hud = el("header", "fly-strip"), head = el("div", "fly-head"), cs = el("span", "fly-cs", f.label), text = el("div", "fly-text");
+  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label);
+  text.append(f.phase, f.title); head.append(cs, text);
+  cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
+  const prog = el("div", "fly-prog"); f.from = el("span", "fly-code"); f.to = el("span", "fly-code"); const bar = el("span", "fly-bar"); f.done = el("span");
+  bar.append(f.done); prog.append(f.from, bar, f.to);
+  f.times = el("div", "fly-times"); f.t1 = el("span"); f.t2 = el("span"); f.times.append(f.t1, f.t2);
+  const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
+  f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
+  hud.append(head, prog, f.times, vals);
+  const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
+  views.setAttribute("role", "group");
+  f.viewBtns = {};
+  for (const [v, label] of [["chase", "Verfolger"], ["cockpit", "Cockpit"], ["side", "Seite"]]) {
+    const b = el("button", "", tr(label)); b.type = "button"; b.addEventListener("click", () => flyView(v)); views.append(b); f.viewBtns[v] = b;
+  }
+  const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
+  rb.querySelector(".fly-dot").style.background = f.colour;
+  rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
+  f.routeBtn = rb;
+  const out = el("button", "fly-out", tr("Aussteigen")); out.type = "button"; out.addEventListener("click", () => stopFly());
+  // the sound in the aircraft: on or off (remembered; and nothing at all while the map's sound is off)
+  const snd = el("button", "fly-sound"); snd.type = "button"; snd.setAttribute("aria-label", tr("Ton im Flugzeug"));
+  snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="w" d="M16.5 9 C 18 10.5, 18 13.5, 16.5 15"/><path class="w" d="M19 6.5 C 22 9.5, 22 14.5, 19 17.5"/></svg>';
+  snd.setAttribute("aria-pressed", String(flySound()));
+  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); });
+  const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
+  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
+  f.back = back;
+  ctl.append(back, el("div", "fly-row"), out);
+  ctl.querySelector(".fly-row").append(views, rb, snd);
+  $("app").append(hud, ctl);
+  f.hud = hud; f.ctl = ctl;
+}
+const flySound = () => voice.on && localStorage.getItem("tv-fly-sound") !== "off";
+// the cabin's announcements, at the real phases, with what is known and nothing made up: the airline, the
+// destination, the flight time left, the local time there where its time zone is known. German or English as the
+// page is; in other languages the chime only. Said by the map's own voice through the cabin's PA
+function cabinSay(f, key, vars) {
+  if (!f.cabin || f.said?.has(key)) return;
+  (f.said ??= new Set()).add(key);
+  if (!flySound()) return;
+  const at = f.cabin.chime();
+  const T = (LANG === "de" ? {
+    climb: "Meine Damen und Herren, willkommen an Bord{airline}{to}.{left}",
+    cruise: "Wir haben unsere Reiseflughöhe erreicht.{local}",
+    descent: "Wir haben den Sinkflug{toCity} begonnen.{left}",
+    approach: "Kabinenpersonal, bitte für die Landung vorbereiten.",
+    landed: "Willkommen in {city}.{local}",
+    goaround: "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
+  } : LANG === "en" ? {
+    climb: "Ladies and gentlemen, welcome aboard{airline}{to}.{left}",
+    cruise: "We have reached our cruising altitude.{local}",
+    descent: "We have begun our descent{toCity}.{left}",
+    approach: "Cabin crew, please prepare for landing.",
+    landed: "Welcome to {city}.{local}",
+    goaround: "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
+  } : null)?.[key];
+  if (!T || !voice.on || !HAS_VOICE) return;
+  const text = T.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  loadVoice()?.then(() => voice.engine?.synthesize(text, 0)).then((r) => { if (r && flying === f && flySound()) f.cabin.pa(r.audio, r.rate, Math.max(at, f.cabin.ctx.currentTime)); }).catch(() => {});
+}
+// the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
+function flyPhase(f, a, P) {
+  const r = f.info?.route || a.route, ft = a.alt ?? 0, st = /^([LDG]):/.exec(a.st || "")?.[1];
+  let ph;
+  if (a.ground) ph = (a.gs ?? 0) > 40 ? (f.wasAir ? "rollout" : "takeoff") : (a.gs ?? 0) > 3 ? "taxi" : "parked";
+  else if (st === "G" || a.goAround) ph = "goaround";
+  else if ((a.vr ?? 0) > 500) ph = ft < 3000 ? "takeoff" : "climb";
+  else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
+  else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
+  f.phase0 = ph;
+  f.cabin?.phase(ph, { ground: a.ground });
+  if (!a.ground) f.wasAir = true;
+  // (the announcements: their words with what is known)
+  const city = r?.to ? placeName(r.to.city || r.to.name || r.to.icao) : "", tz = f.info?.route?.to?.tz;
+  const local = tz ? " " + (LANG === "de" ? "Die Ortszeit ist " : "The local time is ") + new Date().toLocaleTimeString(LANG === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }) + "." : "";
+  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : null;
+  const left = leftS && leftS > 300 ? " " + (LANG === "de" ? `Die restliche Flugzeit beträgt etwa ${sayTime(leftS)}.` : `The remaining flight time is about ${sayTime(leftS)}.`) : "";
+  const airline = a.airline ? (LANG === "de" ? ` von ${a.airline}` : ` this ${a.airline} flight`) : "";
+  const vars = { airline, to: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", toCity: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", city, local, left };
+  if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
+  if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
+  if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
+  if (st === "L" || (ph === "approach" && r?.to && gcm(a, r.to) < 60000)) cabinSay(f, "approach", vars);
+  if (a.ground && f.said?.has("approach") && (a.gs ?? 0) < 40 && city) cabinSay(f, "landed", vars);
+  if (ph === "goaround" && !f.said?.has("goaround")) cabinSay(f, "goaround", vars);
+  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field, and the height called down)
+  if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
+    const agl = P.h / 0.3048;
+    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(/^A[0-9]/.test(a.t || "") || /^BCS/.test(a.t || "") ? "airbus" : /^B[0-9]/.test(a.t || "") ? "boeing" : "other"); }
+    for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
+  }
+}
+function flyView(v) {
+  const f = flying;
+  if (!f) return;
+  f.view = v; f.lookB = 0; f.lookP = 0; f.cam = null; f.back.hidden = true;
+  for (const [k, b] of Object.entries(f.viewBtns)) b.setAttribute("aria-pressed", String(k === v));
+  air.hide(v === "cockpit" ? f.hex : null);
+}
+// the strip: what it does now, the route and how far along, the times, height, speed, course
+function flyStrip(a) {
+  const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
+  const st = /^([LDG]):/.exec(a.st || "")?.[1];
+  f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
+    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug"));
+  const city = (q) => placeName(q.city || q.name || q.icao);
+  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : a.label;
+  f.from.textContent = r ? r.from.iata || r.from.icao : ""; f.to.textContent = r ? r.to.iata || r.to.icao : "";
+  f.from.parentNode.hidden = !r; f.times.hidden = !r;
+  if (r) {
+    const here = { lat: a.lat, lon: a.lon }, flown = gcm(r.from, here), left = gcm(here, r.to), v = (a.gs || 0) * KN;
+    f.done.style.width = (Math.max(0, Math.min(1, flown / Math.max(1, flown + left))) * 100).toFixed(1) + "%";
+    const dep = j.dep || a.dep, depMs = dep ? (dep.t - off) * 1000 : takeoffGuess(a, flown, left, now);
+    const seen = (j.eta ?? a.eta) && ((j.eta ?? a.eta) - off) * 1000 > now ? ((j.eta ?? a.eta) - off) * 1000 : null;
+    const eta = seen || (v > 30 && !a.ground ? now + ((left + Math.min(left, 150000) * 0.5) / v) * 1000 : null);
+    f.t1.textContent = depMs ? tr(dep && !dep.est ? "Start {time}" : "Start ca. {time}", { time: clockAt(depMs) }) : "";
+    f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
+  }
+  f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
+  f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
+  f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
+}
+function flyStep() {
+  const f = flying;
+  if (!f) return;
+  f.raf = requestAnimationFrame(flyStep);
+  const now = performance.now(), dt = Math.min(0.1, (now - f.t) / 1000);
+  f.t = now;
+  const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
+  if (!P || !a || a.age > 45000) {
+    f.lostAt ||= now;
+    if (now - f.lostAt > 4000) stopFly(false, tr("{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    return;
+  }
+  f.lostAt = 0;
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); }
+  if (Date.now() - f.infoAt > 30000) flyInfo();
+  // (its heading smoothed: no swing with every small turn the readings make)
+  if (f.bear == null) f.bear = P.hdg;
+  else f.bear += ((((P.hdg - f.bear) % 360) + 540) % 360 - 180) * Math.min(1, dt * 1.2);
+  const S = P.L * Math.max(1, P.scale), off = (lat, lon, b, d) => {
+    const k = b * Math.PI / 180;
+    return [lon + (Math.sin(k) * d) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (Math.cos(k) * d) / 111320];
+  };
+  // (the camera at `from` looking at `to`, both [lon, lat, metres up]: the map's middle at `to` at its height, the zoom
+  // from the distance between them, as MapLibre's camera stands 1.5 screen heights from the middle)
+  const lookAt = (from, to) => {
+    const cl = Math.cos(to[1] * Math.PI / 180), e = (to[0] - from[0]) * 111320 * cl, n = (to[1] - from[1]) * 111320, dh = Math.hypot(e, n), dz = to[2] - from[2];
+    const d = Math.max(1, Math.hypot(dh, dz)), H = map.getCanvas().clientHeight || 800;
+    return { center: [to[0], to[1]], elevation: Math.max(0, to[2]), zoom: Math.log2((1.5 * H * 40075016.686 * cl) / (512 * d)),
+      pitch: 90 - (Math.atan2(-dz, dh) * 180) / Math.PI, bearing: (Math.atan2(e, n) * 180) / Math.PI };
+  };
+  let cam = null;
+  if (f.view === "cockpit") {
+    // (from the cockpit, looking along its heading and a little down; where it looks: 300 m ahead)
+    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = 4 - f.lookP;
+    const [tl, tt] = off(lat, lon, look, 300);
+    cam = lookAt([lon, lat, alt], [tl, tt, Math.max(0, alt - 300 * Math.tan((Math.max(-20, down) * Math.PI) / 180))]);
+  } else {
+    // (behind it, further the faster and the higher it flies; beside it on its right, twice its length away)
+    const D = f.view === "side" ? S * 2.2 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    const b = f.view === "side" ? f.bear + 90 : f.bear + 180, up = f.view === "side" ? S * 0.12 : D * 0.2 + S * 0.15;
+    const [lon, lat] = off(P.lat, P.lon, b, D);
+    cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    cam.bearing += f.lookB;
+    cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP));
+  }
+  if (!cam) return;
+  // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
+  if (f.cam) {
+    const k = Math.min(1, dt * 8), w = (x, y) => ((((y - x) % 360) + 540) % 360) - 180;
+    cam.zoom = f.cam.zoom + (cam.zoom - f.cam.zoom) * k;
+    cam.pitch = f.cam.pitch + (cam.pitch - f.cam.pitch) * k;
+    cam.bearing = f.cam.bearing + w(f.cam.bearing, cam.bearing) * k;
+  }
+  if (f.view !== "side" && Number.isFinite(P.roll)) cam.roll = -P.roll * 0.35;
+  f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  try { map.jumpTo(cam); } catch {}
+}
+// a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it
+{
+  const box = map.getCanvasContainer();
+  let look = null;
+  box.addEventListener("pointerdown", (e) => { if (!flying || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation(); }, true);
+  addEventListener("pointermove", (e) => {
+    if (!look || !flying || !e.isPrimary) return;
+    flying.lookB = look.b - (e.clientX - look.x) * 0.25;
+    flying.lookP = Math.max(-40, Math.min(20, look.p - (e.clientY - look.y) * 0.15));
+    if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
+  });
+  addEventListener("pointerup", () => { look = null; });
+}
+// a shared link to an aircraft: its card, or flying along, once the aircraft layer has it (it has moved meanwhile:
+// the link's view is where it was; the relay is asked for that area)
+function openSharedFlight(fl) {
+  const until = Date.now() + 30000;
+  const tryOpen = () => {
+    maybeAircraft();
+    if (air?.get(fl.hex)) { if (fl.ride) startFly(fl.hex, { view: fl.view }); else showAircraft(fl.hex); return; }
+    if (Date.now() > until) { flash(tr("Dieser Flug ist gerade nicht im Empfang.")); return; }
+    setTimeout(tryOpen, 700);
+  };
+  tryOpen();
+}
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";

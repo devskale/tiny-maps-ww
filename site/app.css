@@ -496,6 +496,8 @@ body.taking .trip { display: none !important; }
 .air-prof-sum::after { content: ""; width: 8px; height: 8px; margin-inline-end: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 .air-prof[open] .air-prof-sum::after { transform: translateY(2px) rotate(-135deg); }
 .air-prof-body { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; }
+/* (its line keeps its place while the profiles are on their way: the card does not jump when they come) */
+.air-prof.is-wait { visibility: hidden; pointer-events: none; }
 .air-chart { display: flex; flex-direction: column; gap: 4px; }
 .air-chart svg { display: block; width: 100%; height: 56px; }
 .air-chart-head, .air-chart-axis { display: flex; justify-content: space-between; align-items: baseline; font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
@@ -1137,3 +1139,114 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .photo-acts .photo-save { background: var(--route); color: var(--ink); }
 .photo-acts svg { width: 18px; height: 18px; }
 .photo :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* the aircraft card: against the usual time (learnt by the relay), its "?" and the flights already flown today */
+.air-usual { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 12px; background: rgb(255 255 255 / .06); font: 600 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.air-usual[hidden], .air-usual-note[hidden], .air-today[hidden] { display: none; }
+.air-usual-text { flex: 1; min-width: 0; }
+.air-usual-text .is-late { color: #FFC24A; }
+.air-usual-text .is-ok { color: #7CE6A2; }
+.air-usual-why { flex: none; width: 28px; height: 28px; margin: -4px 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 50%; background: transparent; color: inherit; font: 700 14px/1 var(--font-ui); cursor: pointer; }
+.air-usual-why[aria-expanded="true"] { background: #F5F8FC; color: rgb(9 15 26); }
+.air-usual-note { margin: 8px 0 0; padding: 8px 12px; background: rgb(255 255 255 / .04); color: var(--dim); font: 400 13px/1.35 var(--font-ui); }
+.air-today { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .14); }
+.air-today-head { margin: 0 0 8px; font: 700 15px/1.2 var(--font-ui); }
+.air-today-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font: 400 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.air-today-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.air-today-none { margin: 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
+/* a board's moved times (Avinor): the planned one struck through, small, the new one under it */
+.air-time.is-moved { display: flex; flex-direction: column; line-height: 1.05; }
+.air-time.is-moved s { color: var(--dim); font-weight: 500; font-size: 13px; }
+.air-time.is-moved b { color: #FFC24A; }
+.air-time.is-moved b.is-off, .air-st.is-off { color: #FF8A8A; }
+.air-st.is-moved { color: #FFC24A; }
+/* an aircraft's card: the route on the map, on or off (a switch, remembered) */
+.air-route-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; background: rgb(255 255 255 / .06); cursor: pointer; }
+.air-route-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.air-route-text b { font: 700 16px/1.2 var(--font-ui); }
+.air-route-text span { font: 400 13px/1.3 var(--font-ui); color: var(--dim); }
+.air-switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: rgb(255 255 255 / .22); cursor: pointer; transition: background .15s; }
+.air-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #F5F8FC; transition: transform .15s; }
+.air-switch:checked { background: #F5F8FC; }
+.air-switch:checked::after { transform: translateX(18px); background: rgb(9 15 26); }
+.air-switch:focus-visible { outline: 2px solid #FFC24A; outline-offset: 2px; }
+.card-side svg path { fill: none; }
+/* flying along: the strip at the top (callsign in the airline's colour, the route and its progress, times, values),
+   the views, the route and Aussteigen at the bottom; the style of the tram's stop sign */
+.fly-strip { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; width: min(520px, calc(100vw - 24px));
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 6px; background: rgba(10, 14, 20, 0.92); color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.fly-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fly-cs { flex: none; padding: 7px 8px; font: 700 22px/1 var(--font-ui); letter-spacing: .02em; }
+.fly-text { display: flex; flex-direction: column; min-width: 0; }
+.fly-text small { font: 600 12px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #FFC24A; }
+.fly-text b { font: 700 26px/1.15 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-prog { display: flex; align-items: center; gap: 8px; font: 700 15px/1 var(--font-ui); }
+.fly-prog[hidden], .fly-times[hidden] { display: none; }
+.fly-bar { position: relative; flex: 1; height: 4px; background: rgb(255 255 255 / .22); }
+.fly-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; }
+.fly-times { display: flex; justify-content: space-between; gap: 8px; font: 500 14px/1.2 var(--font-ui); color: #C9D3DF; font-variant-numeric: tabular-nums; }
+.fly-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.fly-vals div { padding: 6px 8px; background: rgb(255 255 255 / .07); }
+.fly-vals dt { font: 600 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #C9D3DF; }
+.fly-vals dd { margin: 4px 0 0; font: 700 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fly-ctl { position: absolute; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px)); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
+.fly-row { display: flex; gap: 8px; }
+.fly-views { display: flex; background: rgba(10, 14, 20, 0.92); }
+.fly-views button, .fly-route { padding: 14px 16px; border: 0; background: transparent; color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.fly-views button[aria-pressed="true"] { background: #F5F8FC; color: rgb(9 15 26); }
+.fly-route { display: flex; align-items: center; gap: 8px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); }
+.fly-route[aria-pressed="false"] { color: #C9D3DF; }
+.fly-route[aria-pressed="false"] .fly-dot { opacity: .35; }
+.fly-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.fly-out { padding: 0 24px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.fly-back { padding: 12px 16px; border: 0; background: rgba(10, 14, 20, 0.92); color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.fly-back[hidden] { display: none; }
+@media (max-width: 640px) {
+  /* on the phone: the strip under the top bar, the controls in two rows at the bottom, as wide as the screen */
+  .fly-strip { top: calc(env(safe-area-inset-top, 0px) + 58px); left: 12px; right: 12px; width: auto; transform: none; padding: 10px 12px 12px; }
+  .fly-cs { font-size: 19px; padding: 6px 8px; }
+  .fly-text b { font-size: 22px; }
+  .fly-ctl { left: 12px; right: 12px; transform: none; flex-direction: column; }
+  .fly-row { width: 100%; }
+  .fly-views { flex: 1; }
+  .fly-views button { flex: 1; padding: 12px 0; }
+  .fly-out { padding: 16px 12px; }
+}
+/* the aircraft card, 2026-12-06: what it does now first and large, how fresh the reading is (ticking: green, amber
+   over 20 s, red past 2 min), the route as one calm row (codes, the bar between them, the cities under them), the
+   values in a quiet grid, then the times */
+.air-state { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.air-state b { font: 700 22px/1.15 var(--font-ui); }
+.air-state b.is-late { color: #FFC24A; }
+.air-fresh { display: flex; align-items: center; gap: 6px; font: 500 13px/1.2 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.air-fresh i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #7CE6A2; }
+.air-fresh.is-old { color: #FFC24A; } .air-fresh.is-old i { background: #FFC24A; }
+.air-fresh.is-none { color: #FF8A8A; } .air-fresh.is-none i { background: #FF8A8A; }
+.air-trip:not(.is-unknown) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.air-trip:not(.is-unknown) .air-ends { display: contents; }
+.air-trip:not(.is-unknown) .air-end { grid-row: 1; grid-column: 1; }
+.air-trip:not(.is-unknown) .air-end.is-to { grid-column: 3; align-items: flex-end; text-align: end; }
+.air-trip:not(.is-unknown) .air-track { grid-row: 1; grid-column: 2; margin: 0; height: 20px; }
+.air-trip .air-code { font-size: 20px; }
+.air-trip .air-city { font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
+.air-trip .air-apt { display: none; }
+.air-vals { gap: 1px; background: rgb(255 255 255 / .08); }
+.air-val { background: var(--hud-solid); padding: 8px 10px; }
+.air-val[hidden] { display: none; }
+.air-val dt { font-size: 11px; letter-spacing: .08em; }
+.air-val dd { font-size: 17px; }
+.air-val small { font-size: 13px; }
+.air-times-box { margin-top: 12px; }
+.air-times-box .air-when b { font-size: 15px; }
+.air-times-box .air-when span { font-size: 13px; }
+.air-infer { display: block; margin-top: 4px; font: 600 12px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; opacity: .85; }
+/* the card's quiet row: transponder code and Mode-S address; a special code under it, plainly */
+.air-ids { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 0; font: 500 13px/1.3 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.air-sq { align-self: flex-start; padding: 3px 8px; font: 700 13px/1.3 var(--font-ui); color: #F5F8FC; background: rgb(255 255 255 / .1); }
+.air-sq[hidden] { display: none; }
+.air-sq.is-sos { background: #E0242B; color: #fff; }
+.air-sq.is-late { background: #FFC24A; color: #0A121E; }
+/* flying along: the sound's own switch (nothing at all while the map's sound is off) */
+.fly-sound { display: flex; align-items: center; justify-content: center; width: 48px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); color: #fff; cursor: pointer; }
+.fly-sound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.fly-sound[aria-pressed="false"] { color: #C9D3DF; }
+.fly-sound[aria-pressed="false"] .w { display: none; }
