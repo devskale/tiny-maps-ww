@@ -201,55 +201,145 @@ export const PANELS = {
     say(g, q, "FLAPS", w * 0.5, h * 0.05, h * 0.07, th);
     ["0", "1", "2", "3", "FULL"].forEach((t, i) => say(g, q, t, w * 0.25, h * (0.15 + i * 0.18), h * 0.09, th));
   },
-  // the main panel round the screens: plain sub-panels, a recess round each screen, and the controls that are there
-  // on the real one, labelled (the screens' places in th.panelRects: [u, v, w, h] shares of the panel)
+  // the glareshield's face, one strip along the lip from the captain's end to the first officer's (u), top to bottom
+  // (v), its places in metres from the middle (th.glareHalf the lip's half length): a dark face with its seams and
+  // screws; Airbus outboard of each EFIS panel the CHRONO and SIDE STICK PRIORITY buttons, the MASTER WARN (red) and
+  // MASTER CAUT (amber) pushbuttons, the AUTO LAND light; Boeing the master caution and fire warning lights and the
+  // system annunciators' six-pack. Small legends, as on the real one
+  glface(g, q, w, h, th, r, s) {
+    const half = th.glareHalf || 1, X = (y) => ((half - y) / (2 * half)) * w, mm = w / (2 * half * 1000);
+    const base = shade(th.glare, 0.16);
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    // (the face's grain and wear: fine speckle, a lighter top edge where it catches the light, scuffs low in the middle)
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + r() * 0.03})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1); }
+    const hi = g.createLinearGradient(0, 0, 0, h); hi.addColorStop(0, "rgba(255,255,255,0.10)"); hi.addColorStop(0.15, "rgba(255,255,255,0)"); hi.addColorStop(0.85, "rgba(0,0,0,0)"); hi.addColorStop(1, "rgba(0,0,0,0.25)");
+    g.fillStyle = hi; g.fillRect(0, 0, w, h);
+    const fsz = Math.max(3, 5 * mm), lit = (x, y, bw, bh, c, on, label) => {
+      g.fillStyle = "#121416"; rr(g, x - bw / 2 - 2, y - bh / 2 - 2, bw + 4, bh + 4, 2); g.fill();
+      const m = g.createLinearGradient(0, y - bh / 2, 0, y + bh / 2); m.addColorStop(0, "#2E3237"); m.addColorStop(1, "#1A1D21");
+      g.fillStyle = m; rr(g, x - bw / 2, y - bh / 2, bw, bh, 2); g.fill();
+      g.fillStyle = on ? c : shade(c, -0.72); g.fillRect(x - bw * 0.36, y - bh * 0.16, bw * 0.72, bh * 0.32);
+      if (q) { q.fillStyle = on ? c : shade(c, -0.85); q.fillRect(x - bw * 0.36, y - bh * 0.16, bw * 0.72, bh * 0.32); }
+      if (label) say(g, q, label, x, y - bh / 2 - fsz * 0.9, fsz, th);
+    };
+    for (const sd of [1, -1]) {
+      // (the seams of the face's panels and their screws)
+      for (const y of [0.45, 0.72, 0.95]) {
+        const x = X(sd * y); g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = Math.max(1, 1.2 * mm); g.beginPath(); g.moveTo(x, h * 0.08); g.lineTo(x, h * 0.92); g.stroke();
+        g.fillStyle = "rgba(190,196,202,0.35)"; for (const yy of [0.2, 0.8]) { g.beginPath(); g.arc(x + sd * 8 * mm, h * yy, 1.6 * mm, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(x - sd * 8 * mm, h * yy, 1.6 * mm, 0, Math.PI * 2); g.fill(); }
+      }
+      const b = 34 * mm;
+      if (styleOf(th) === "airbus") {
+        lit(X(sd * 0.49), h * 0.34, b * 0.9, b * 0.6, "#E8ECEF", false, "CHRONO");
+        lit(X(sd * 0.49), h * 0.74, b * 0.9, b * 0.6, sd > 0 ? "#3BE36B" : "#FF2A1A", false, "SIDE STICK PRIORITY");
+        lit(X(sd * 0.6), h * 0.32, b, b * 0.62, "#FF2A1A", false, "MASTER WARN");
+        lit(X(sd * 0.6), h * 0.72, b, b * 0.62, "#FFAE00", false, "MASTER CAUT");
+        lit(X(sd * 0.85), h * 0.5, b * 0.8, b * 0.6, "#FF2A1A", false, "AUTO LAND");
+      } else {
+        lit(X(sd * 0.5), h * 0.34, b, b * 0.62, "#FF2A1A", false, "FIRE WARN");
+        lit(X(sd * 0.5), h * 0.74, b, b * 0.62, "#FFAE00", false, "MASTER CAUTION");
+        for (let i = 0; i < 6; i++) lit(X(sd * (0.6 + (i % 3) * 0.045)), h * (i < 3 ? 0.34 : 0.72), b * 1.1, b * 0.5, "#FFAE00", false, null);
+      }
+    }
+  },
+  // the main panel round the screens, at the real panel's scale (th.panelHalf, th.panelZ: the panel's half width and
+  // its top and bottom in metres; legends some 4 mm high, so from the seat they read as fine light marks, as on the
+  // real one): the sub-panels and their seams and fasteners, a recess round each screen, the controls where they are
+  // on the type's panel, the paint's wear (rubbed edges, lighter where hands go)
   mainReal(g, q, w, h, th, r, s) {
+    const half = th.panelHalf || 1, [zT, zB, zO] = th.panelZ || [-0.36, -0.92], airbus = styleOf(th) === "airbus";
+    const X = (y) => ((half - y) / (2 * half)) * w, Y = (z) => ((zT - z) / (zT - zB)) * h, mm = w / (2 * half * 1000);
     g.fillStyle = th.panel; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},0.02)`; g.fillRect(r() * w, r() * h, 2, 2); }
-    const rects = th.panelRects || [], airbus = styleOf(th) === "airbus";
+    // (the paint's grain, its slight unevenness from sub-panel to sub-panel, and wear)
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.015 + r() * 0.025})`; g.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r()); }
+    const rects = th.panelRects || [];
+    // (the sub-panels: vertical joints between the pilots' panels and the middle, a horizontal joint under the
+    // screens; each a hair lighter or darker, its edges rubbed)
+    const cols = airbus ? [0, 0.82, 0.255, 0.105, -0.105, -0.255, -0.82].map((y) => X(y)).concat([w]).sort((a, b) => a - b) : [0, X(0.83), X(0.3), X(-0.3), X(-0.83), w];
+    for (let i = 0; i + 1 < cols.length; i++) {
+      const x0 = cols[i], x1 = cols[i + 1];
+      g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.02 + r() * 0.03})`; g.fillRect(x0, 0, x1 - x0, h);
+      g.strokeStyle = "rgba(0,0,0,0.55)"; g.lineWidth = Math.max(1, 1.6 * mm); g.strokeRect(x0 + 0.8 * mm, 0.8 * mm, x1 - x0 - 1.6 * mm, h - 1.6 * mm);
+      g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = Math.max(1, mm); g.strokeRect(x0 + 2.5 * mm, 2.5 * mm, x1 - x0 - 5 * mm, h - 5 * mm);
+      // (the quarter-turn fasteners along the panel's edges)
+      g.fillStyle = "rgba(205,210,215,0.4)";
+      for (const fx of [x0 + 7 * mm, x1 - 7 * mm]) for (const fy of [7 * mm, h * 0.5, h - 7 * mm]) { g.beginPath(); g.arc(fx, fy, 2.2 * mm, 0, Math.PI * 2); g.fill(); }
+    }
+    // (wear: lighter rubbed patches round the controls the hands reach)
+    for (let i = 0; i < 14; i++) { const x = r() * w, y = h * (0.35 + r() * 0.6), rad = (20 + r() * 50) * mm; const m = g.createRadialGradient(x, y, 0, x, y, rad); m.addColorStop(0, "rgba(255,255,255,0.05)"); m.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = m; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+    // (under the outer panels, where the type has them end short: the knee recess, dark, the tables' fronts in it)
+    if (zO != null) for (const sd of [1, -1]) {
+      const x0 = sd > 0 ? 0 : X(-0.27), x1 = sd > 0 ? X(0.27) : w, y0 = Y(zO);
+      const m = g.createLinearGradient(0, y0, 0, h); m.addColorStop(0, "#15181B"); m.addColorStop(1, "#0C0E10");
+      g.fillStyle = m; g.fillRect(x0, y0, x1 - x0, h - y0);
+      g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(x0, y0, x1 - x0, 2 * mm);
+    }
     // (the recess and seam round each screen)
     for (const [u, v, rw, rh] of rects) {
-      g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 3; g.strokeRect((u - rw / 2) * w - 10, (v - rh / 2) * h - 10, rw * w + 20, rh * h + 20);
-      g.strokeStyle = "rgba(255,255,255,0.06)"; g.lineWidth = 1; g.strokeRect((u - rw / 2) * w - 13, (v - rh / 2) * h - 13, rw * w + 26, rh * h + 26);
+      const x = (u - rw / 2) * w, y = (v - rh / 2) * h;
+      g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(x - 24 * mm, y - 24 * mm, rw * w + 48 * mm, rh * h + 48 * mm);
+      g.strokeStyle = "rgba(255,255,255,0.07)"; g.lineWidth = Math.max(1, mm); g.strokeRect(x - 26 * mm, y - 26 * mm, rw * w + 52 * mm, rh * h + 52 * mm);
     }
-    // (the panel's vertical seams between the pilots' panels and the middle)
-    g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 2;
-    for (const u of [0.32, 0.68]) { g.beginPath(); g.moveTo(u * w, 0); g.lineTo(u * w, h); g.stroke(); }
-    const fs = h * 0.035;
-    const knob = (x, y, label) => {
-      g.fillStyle = "rgba(0,0,0,0.5)"; g.beginPath(); g.arc(x, y, fs * 1.1, 0, Math.PI * 2); g.fill();
-      const m = g.createRadialGradient(x - 2, y - 2, 1, x, y, fs); m.addColorStop(0, "#8E959C"); m.addColorStop(1, "#262A2F");
-      g.fillStyle = m; g.beginPath(); g.arc(x, y, fs * 0.85, 0, Math.PI * 2); g.fill();
-      say(g, q, label, x, y - fs * 1.7, fs * 0.8, th);
+    const fs = Math.max(3, 4.2 * mm), fsT = Math.max(3.5, 5.2 * mm);
+    const knob = (y, z, label, big = 1) => {
+      const x = X(y), yy = Y(z), rad = 9 * mm * big;
+      g.fillStyle = "rgba(0,0,0,0.55)"; g.beginPath(); g.arc(x + 1.5 * mm, yy + 2 * mm, rad * 1.15, 0, Math.PI * 2); g.fill();
+      const m = g.createRadialGradient(x - rad * 0.3, yy - rad * 0.35, rad * 0.1, x, yy, rad); m.addColorStop(0, "#8A9299"); m.addColorStop(1, "#22262B");
+      g.fillStyle = m; g.beginPath(); g.arc(x, yy, rad, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#E8EBEE"; g.lineWidth = Math.max(1, 1.4 * mm); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + rad * 0.6, yy - rad * 0.6); g.stroke();
+      if (label) say(g, q, label, x, yy - rad - fs * 1.1, fs, th);
     };
-    const pb = (x, y, label, on) => button(g, q, x, y, fs * 3.2, fs * 2.2, th, label, on, airbus ? "airbus" : "boeing");
-    // the outboard controls of each pilot: the screens' brightness, the loudspeaker (Airbus); the displays' source
-    // selectors (Boeing)
-    for (const side of [0, 1]) {
-      const x = side ? w * 0.965 : w * 0.035;
-      if (airbus) { knob(x, h * 0.3, "PFD"); knob(x, h * 0.5, "ND"); knob(x, h * 0.72, "LOUD\nSPKR"); }
-      else { knob(x, h * 0.32, "MAIN PNL\nDUs"); knob(x, h * 0.58, "LOWER\nDU"); pb(x, h * 0.82, "FMC", false); }
-    }
-    // the middle: Airbus the gear's indicator, the autobrake's buttons, the chrono; Boeing the gear's lights, the
-    // autobrake knob, the N1 and speed reference
+    const pb = (y, z, label, on = false, c = "#3BE36B") => {
+      const x = X(y), yy = Y(z), b = 15 * mm;
+      g.fillStyle = "rgba(0,0,0,0.6)"; rr(g, x - b * 0.62, yy - b * 0.62, b * 1.24, b * 1.24, 1.5 * mm); g.fill();
+      const m = g.createLinearGradient(0, yy - b / 2, 0, yy + b / 2); m.addColorStop(0, "#3A3F46"); m.addColorStop(1, "#1E2227");
+      g.fillStyle = m; rr(g, x - b / 2, yy - b / 2, b, b, 1.2 * mm); g.fill();
+      g.fillStyle = on ? c : "rgba(255,255,255,0.08)"; g.fillRect(x - b * 0.32, yy + b * 0.1, b * 0.64, b * 0.18);
+      if (on && q) { q.fillStyle = c; q.fillRect(x - b * 0.32, yy + b * 0.1, b * 0.64, b * 0.18); }
+      if (label) say(g, q, label, x, yy - b * 0.62 - fs * 0.9, fs, th);
+    };
+    const dial = (y, z, rad, label) => {
+      const x = X(y), yy = Y(z), R0 = rad * mm;
+      g.fillStyle = "#15171A"; g.beginPath(); g.arc(x, yy, R0 * 1.12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#08090A"; g.beginPath(); g.arc(x, yy, R0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#D8DCE0"; g.lineWidth = Math.max(1, mm);
+      for (let t = 0; t < 24; t++) { const a = t * 15 * R, l = t % 2 ? 0.1 : 0.2; g.beginPath(); g.moveTo(x + Math.sin(a) * R0 * 0.92, yy - Math.cos(a) * R0 * 0.92); g.lineTo(x + Math.sin(a) * R0 * (0.92 - l), yy - Math.cos(a) * R0 * (0.92 - l)); g.stroke(); }
+      g.lineWidth = Math.max(1, 1.8 * mm); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + R0 * 0.5, yy - R0 * 0.55); g.stroke();
+      if (q) { q.fillStyle = "rgba(230,236,240,0.22)"; q.beginPath(); q.arc(x, yy, R0 * 0.95, 0, Math.PI * 2); q.fill(); }
+      if (label) say(g, q, label, x, yy - R0 * 1.12 - fs, fs, th);
+    };
+    const title = (y, z, t) => say(g, q, t, X(y), Y(z), fsT, th);
     if (airbus) {
-      say(g, q, "LDG GEAR", w * 0.6, h * 0.1, fs, th);
-      for (const [dx, dy] of [[0, 0], [-0.025, 0.09], [0.025, 0.09]]) { g.fillStyle = "#0B0C0D"; g.fillRect(w * (0.6 + dx) - fs, h * (0.2 + dy) - fs * 0.7, fs * 2, fs * 1.4); }
-      say(g, q, "AUTO/BRK", w * 0.6, h * 0.42, fs, th);
-      pb(w * 0.565, h * 0.52, "LO", false); pb(w * 0.6, h * 0.52, "MED", true); pb(w * 0.635, h * 0.52, "MAX", false);
-      say(g, q, "A/SKID &\nN/W STRG", w * 0.6, h * 0.68, fs * 0.85, th);
-      say(g, q, "TERR ON ND", w * 0.36, h * 0.85, fs * 0.8, th); pb(w * 0.36, h * 0.93, "ON", false);
-      say(g, q, "CLOCK", w * 0.6, h * 0.86, fs * 0.8, th);
-      g.fillStyle = "#0B0C0D"; g.beginPath(); g.arc(w * 0.6, h * 0.94, fs * 1.4, 0, Math.PI * 2); g.fill();
+      for (const sd of [1, -1]) {
+        // (outboard of each flight display: the screens' brightness, the PFD/ND transfer, the loudspeaker, the
+        // console and floor lights, the foot warmer)
+        knob(sd * 0.94, -0.4, "PFD"); pb(sd * 0.885, -0.4, "PFD/ND XFR"); knob(sd * 0.83, -0.4, "ND");
+        knob(sd * 0.94, -0.48, "LOUD SPKR"); knob(sd * 0.885, -0.48, "CONSOLE/FLOOR", 0.8); knob(sd * 0.83, -0.48, "FOOT WARMER", 0.8);
+        // (the terrain on the ND button by each navigation display; the G/S mode and the GPWS buttons under it)
+        pb(sd * 0.285, -0.39, "TERR ON ND"); pb(sd * 0.285, -0.47, "GPWS G/S", false, "#FFAE00");
+        // (a placard and a stowage clip under each pilot's screens)
+        g.fillStyle = "rgba(225,228,230,0.5)"; g.fillRect(X(sd * 0.75) - 20 * mm, Y(-0.555), 40 * mm, 12 * mm);
+        g.fillStyle = "rgba(0,0,0,0.35)"; for (let i = 0; i < 3; i++) g.fillRect(X(sd * 0.75) - 16 * mm, Y(-0.555) + (3 + i * 3) * mm, 32 * mm, 0.8 * mm);
+      }
+      // (the middle, left of the screens: the radio magnetic indicator under the standby display)
+      dial(0.17, -0.53, 30, "DDRMI");
+      // (right of the engine display: the gear's indicator, the brake fans, the auto brake, the anti-skid switch)
+      title(-0.19, -0.35, "LDG GEAR");
+      for (const [dy, dz] of [[0, 0], [-0.03, 0.035], [0.03, 0.035]]) { const x = X(-0.19 + dy), y = Y(-0.37 - dz); g.fillStyle = "#0A0B0C"; g.fillRect(x - 9 * mm, y - 6 * mm, 18 * mm, 12 * mm); g.fillStyle = "rgba(59,227,107,0.25)"; g.beginPath(); g.moveTo(x - 6 * mm, y - 3 * mm); g.lineTo(x + 6 * mm, y - 3 * mm); g.lineTo(x, y + 4 * mm); g.closePath(); g.fill(); }
+      pb(-0.27, -0.38, "BRK FAN");
+      title(-0.2, -0.445, "AUTO/BRK"); pb(-0.165, -0.475, "LO"); pb(-0.2, -0.475, "MED"); pb(-0.235, -0.475, "MAX");
+      knob(-0.27, -0.475, "A/SKID & N/W STRG", 0.8);
+      // (right of the systems display: the brakes' triple pressure indicator and the clock)
+      dial(-0.25, -0.58, 28, "BRAKES"); dial(-0.25, -0.69, 28, "CLOCK");
+      pb(-0.2, -0.7, "CHR");
+      title(-0.16, -0.54, "L/G");
     } else {
-      say(g, q, "LANDING GEAR", w * 0.64, h * 0.08, fs, th);
-      for (const [dx, dy] of [[0, 0], [-0.02, 0.08], [0.02, 0.08]]) { g.fillStyle = "#0E1012"; g.fillRect(w * (0.64 + dx) - fs * 0.9, h * (0.17 + dy) - fs * 0.6, fs * 1.8, fs * 1.2); }
-      say(g, q, "AUTO BRAKE", w * 0.36, h * 0.7, fs * 0.9, th); knob(w * 0.36, h * 0.82, "");
-      for (const [t, i] of [["OFF", 0], ["1", 1], ["2", 2], ["3", 3], ["MAX", 4], ["RTO", 5]]) say(g, q, t, w * 0.36 + Math.cos((200 + i * 28) * R) * fs * 2.2, h * 0.82 + Math.sin((200 + i * 28) * R) * fs * 2.2, fs * 0.6, th);
-      say(g, q, "N1 SET", w * 0.44, h * 0.86, fs * 0.8, th); knob(w * 0.44, h * 0.94, "");
-      say(g, q, "SPD REF", w * 0.52, h * 0.86, fs * 0.8, th); knob(w * 0.52, h * 0.94, "");
-      pb(w * 0.64, h * 0.5, "FUEL\nFLOW", false);
-      say(g, q, "ANTISKID", w * 0.64, h * 0.66, fs * 0.85, th);
+      for (const sd of [1, -1]) { knob(sd * 0.95, -0.42, "MAIN PNL DUs"); knob(sd * 0.95, -0.52, "LOWER DU"); pb(sd * 0.9, -0.62, "FMC"); }
+      title(-0.16, -0.38, "LANDING GEAR");
+      for (const [dy, dz] of [[0, 0], [-0.03, 0.03], [0.03, 0.03]]) { g.fillStyle = "#0E1012"; g.fillRect(X(-0.16 + dy) - 9 * mm, Y(-0.4 - dz) - 6 * mm, 18 * mm, 12 * mm); }
+      title(0.27, -0.66, "AUTO BRAKE"); knob(0.27, -0.69, "");
+      knob(0.22, -0.78, "N1 SET"); knob(0.32, -0.78, "SPD REF");
+      pb(-0.16, -0.48, "FUEL FLOW"); title(-0.16, -0.56, "ANTISKID");
     }
   },
 };
