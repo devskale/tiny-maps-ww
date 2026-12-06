@@ -4315,6 +4315,8 @@ function flyStep() {
   f.raf = requestAnimationFrame(flyStep);
   const now = performance.now(), dt = Math.min(0.1, (now - f.t) / 1000);
   f.t = now;
+  // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
+  air?.step?.(now);
   const P = air?.poseNow(f.hex), a = air?.get(f.hex);
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
@@ -4350,7 +4352,10 @@ function flyStep() {
     // (behind it, further the faster and the higher it flies; beside it on its right, four lengths away and a little
     // above. Beside it the camera's place round the aircraft is eased slowly, over about three seconds: turned with
     // every small swing of the heading, the aircraft seemed to rock to and fro in the frame)
-    const D = f.view === "side" ? S * 4 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    // (the distance eased too: the speed it grows with changes with every reading)
+    const want = f.view === "side" ? S * 4 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    f.D = f.D == null ? want : f.D + (want - f.D) * Math.min(1, dt / 2);
+    const D = f.D;
     let b = f.view === "side" ? f.bear + 90 : f.bear + 180;
     const up = f.view === "side" ? S * 0.45 : D * 0.2 + S * 0.15;
     if (f.view === "side") {
@@ -4360,8 +4365,6 @@ function flyStep() {
     } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
-    cam.bearing += f.lookB;
-    cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP));
   }
   if (!cam) return;
   // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
@@ -4376,6 +4379,8 @@ function flyStep() {
   if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
   else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
+  if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
   try { map.jumpTo(cam); } catch {}
 }
 // a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it
