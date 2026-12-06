@@ -1111,9 +1111,9 @@ function build(id, o) {
   // the captain's sidestick at the left console, or the yoke in front of the captain
   if (stick === "side") g.push(`<rect x="10" y="780" width="110" height="120" rx="16" fill="${C.panel2}"/><path d="M48 790 q8 -70 2 -100 h30 q-6 30 2 100 Z" fill="#1B1F24"/><rect x="44" y="672" width="40" height="28" rx="8" fill="#22272D"/>`);
   if (stick === "yoke") {
-    const yx = 420;
-    g.push(`<rect x="${yx - 24}" y="${panelTop + 240}" width="48" height="${900 - panelTop - 240}" fill="${C.panel2}"/>`);
-    g.push(`<path d="M${yx - 150} ${panelTop + 150} h300 v56 h-40 v-28 h-220 v28 h-40 Z" fill="#1B1F24"/><rect x="${yx - 30}" y="${panelTop + 170}" width="60" height="70" rx="8" fill="#22272D"/>`);
+    const yx = 330, yy = 835;
+    g.push(`<rect x="${yx - 26}" y="${yy + 20}" width="52" height="${900 - yy - 20}" fill="#22272D"/>`);
+    g.push(`<path d="M${yx - 170} ${yy - 40} q0 60 40 60 h260 q40 0 40 -60 h-34 q0 26 -20 26 h-232 q-20 0 -20 -26 Z" fill="#1B1F24"/><rect x="${yx - 36}" y="${yy - 4}" width="72" height="40" rx="10" fill="#2A3037"/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">${defs}${g.join("")}</svg>`;
 }
@@ -1122,13 +1122,13 @@ const COCKPITS = {
   // A320: six panes; the captain's PFD outboard, the ND inboard, the engine screen in the middle with the systems
   // screen under it, the first officer's ND and PFD; the sidestick at the left console; two thrust levers
   a320: (id) => {
-    const s = [[140, 640, 170, 165], [330, 640, 170, 165], [915, 625, 170, 150], [915, 790, 170, 110], [1500, 640, 170, 165]];
+    const s = [[140, 640, 170, 165], [330, 640, 170, 165], [915, 625, 170, 150], [915, 790, 170, 110], [1310, 640, 170, 165], [1500, 640, 170, 165]];
     return { svg: build(id, { cx: 1000, top: 120, topS: 190, glare: 560, posts: [[-830, -700, 70], [-1020, -930, 60], [560, 450, 60]], screens: s, stick: "side", levers: 2, mcp: 560 }),
       spots: { pfd: s[0], nd: s[1], ecam: s[2], view: [170, 130, 1400, 420] } };
   },
   // A330: as the A320, larger
   a330: (id) => {
-    const s = [[130, 635, 180, 175], [325, 635, 180, 175], [910, 620, 180, 160], [910, 790, 180, 110], [1500, 635, 180, 175]];
+    const s = [[130, 635, 180, 175], [325, 635, 180, 175], [910, 620, 180, 160], [910, 790, 180, 110], [1305, 635, 180, 175], [1500, 635, 180, 175]];
     return { svg: build(id, { cx: 1000, top: 112, topS: 185, glare: 560, posts: [[-840, -705, 74], [-1030, -940, 62], [560, 455, 62]], screens: s, stick: "side", levers: 2, mcp: 600 }),
       spots: { pfd: s[0], nd: s[1], ecam: s[2], view: [160, 120, 1420, 430] } };
   },
@@ -1140,52 +1140,52 @@ const COCKPITS = {
   },
   // 737: six panes, square; PFD and ND a side, the engine screens in the middle one over the other; yoke
   b737: (id) => {
-    const s = [[150, 640, 175, 160], [340, 640, 175, 160], [912, 625, 176, 150], [912, 790, 176, 110], [1480, 640, 175, 160]];
+    const s = [[150, 640, 175, 160], [340, 640, 175, 160], [912, 625, 176, 150], [912, 790, 176, 110], [1290, 640, 175, 160], [1480, 640, 175, 160]];
     return { svg: build(id, { cx: 1000, top: 135, topS: 175, glare: 565, posts: [[-800, -720, 86], [-1000, -930, 70], [540, 470, 70]], screens: s, stick: "yoke", levers: 2, mcp: 600 }),
       spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [200, 145, 1340, 410] } };
   },
   // 777: six panes; PFD and ND a side, the engine screen in the middle and the multi-function screen under it; yoke
   b777: (id) => {
-    const s = [[130, 630, 190, 180], [335, 630, 190, 180], [905, 620, 190, 170], [905, 800, 190, 100], [1480, 630, 190, 180]];
+    const s = [[130, 630, 190, 180], [335, 630, 190, 180], [905, 620, 190, 170], [905, 800, 190, 100], [1275, 630, 190, 180], [1480, 630, 190, 180]];
     return { svg: build(id, { cx: 1000, top: 118, topS: 178, glare: 560, posts: [[-820, -710, 90], [-1010, -940, 72], [550, 460, 72]], screens: s, stick: "yoke", levers: 2, mcp: 640 }),
       spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [180, 128, 1380, 420] } };
   },
   // 787: four large panes (no second side window), five large screens; yoke
   b787: (id) => {
-    const s = [[110, 625, 245, 215], [375, 625, 245, 215], [878, 625, 245, 215], [1380, 625, 245, 215]];
+    const s = [[110, 625, 245, 215], [375, 625, 245, 215], [878, 625, 245, 215], [1385, 625, 245, 215]];
     return { svg: build(id, { cx: 1000, top: 104, topS: 160, glare: 555, posts: [[-870, -760, 92], [580, 485, 70]], screens: s, stick: "yoke", levers: 2, mcp: 640, centrePost: 18 }),
       spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [140, 112, 1440, 440] } };
   },
   // E-jets and the A220: five screens in a row (PFD, MFD a side, the engine screen in the middle); yoke
   embraer: (id) => {
-    const s = [[150, 635, 190, 210], [365, 635, 190, 210], [905, 635, 190, 210], [1450, 635, 190, 210]];
+    const s = [[150, 635, 190, 210], [365, 635, 190, 210], [905, 635, 190, 210], [1235, 635, 190, 210], [1450, 635, 190, 210]];
     return { svg: build(id, { cx: 1000, top: 140, topS: 205, glare: 565, posts: [[-790, -690, 78], [580, 490, 64]], screens: s, stick: "yoke", levers: 2, mcp: 520, sill: 590 }),
       spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [220, 150, 1300, 400] } };
   },
   // CRJ: a lower, narrower windscreen; PFD and MFD a side, two engine screens side by side in the middle; yoke
   crj: (id) => {
-    const s = [[160, 650, 170, 165], [345, 650, 170, 165], [820, 650, 170, 165], [1010, 650, 170, 165], [1480, 650, 170, 165]];
+    const s = [[160, 650, 170, 165], [345, 650, 170, 165], [820, 650, 170, 165], [1010, 650, 170, 165], [1295, 650, 170, 165], [1480, 650, 170, 165]];
     return { svg: build(id, { cx: 1000, top: 165, topS: 225, glare: 575, panelTop: 610, posts: [[-770, -660, 82], [-960, -880, 66], [560, 470, 66]], screens: s, stick: "yoke", levers: 2, mcp: 500, sill: 585 }),
       spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [240, 175, 1240, 395] } };
   },
   // Dash 8 Q400: a wide windscreen, five screens in a row; power and condition levers
   dash8: (id) => {
-    const s = [[150, 640, 185, 185], [355, 640, 185, 185], [908, 640, 185, 185], [1460, 640, 185, 185]];
+    const s = [[150, 640, 185, 185], [355, 640, 185, 185], [908, 640, 185, 185], [1255, 640, 185, 185], [1460, 640, 185, 185]];
     return { svg: build(id, { cx: 1000, top: 150, topS: 215, glare: 570, posts: [[-800, -700, 80], [-990, -910, 64], [560, 470, 64]], screens: s, stick: "yoke", levers: 4, mcp: 520, sill: 600 }),
       spots: { pfd: s[0], nd: s[1], ed: s[2], view: [210, 160, 1330, 405] } };
   },
   // ATR 72-600: as the Dash 8 with its own panes; power and condition levers
   atr: (id) => {
-    const s = [[165, 645, 175, 175], [360, 645, 175, 175], [912, 645, 175, 175], [1460, 645, 175, 175]];
+    const s = [[165, 645, 175, 175], [360, 645, 175, 175], [912, 645, 175, 175], [1265, 645, 175, 175], [1460, 645, 175, 175]];
     return { svg: build(id, { cx: 1000, top: 158, topS: 222, glare: 572, posts: [[-790, -690, 84], [-980, -905, 66], [555, 470, 66]], screens: s, stick: "yoke", levers: 4, mcp: 480, sill: 600 }),
       spots: { pfd: s[0], nd: s[1], ed: s[2], view: [220, 170, 1320, 395] } };
   },
   // a Cessna single: the wing's root over the doors, one wide windshield, the six round instruments, a yoke, the
   // throttle knob
   cessna: (id) => {
-    const d = [[300, 680, 52], [430, 680, 52], [560, 680, 52], [300, 810, 52], [430, 810, 52], [560, 810, 52]];
+    const d = [[300, 670, 50], [425, 670, 50], [550, 670, 50], [300, 780, 50], [425, 780, 50], [550, 780, 50]];
     return { svg: build(id, { cx: 820, top: 60, topS: 110, glare: 590, panelTop: 615, posts: [[-760, -560, 70], [700, 520, 60]], dials: d, stick: "yoke", levers: 1, mcp: 0, sill: 560, overhead: false, wingRoot: true, centrePost: 10 }),
-      spots: { pfd: [248, 628, 104, 104], nd: [508, 628, 104, 104], view: [90, 70, 1440, 500] } };
+      spots: { pfd: [250, 620, 100, 100], nd: [500, 620, 100, 100], view: [90, 70, 1440, 500] } };
   },
 };
 export const COCKPIT_FAMILIES = Object.keys(COCKPITS);
