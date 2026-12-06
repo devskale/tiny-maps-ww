@@ -1,16 +1,16 @@
 // Aircraft on the ground at an airport, moved along its taxiway network (site/data/taxiways/<ICAO>.json, from
 // OpenStreetMap, ODbL, built by scripts/fetch_taxiways.py) instead of in a straight line between readings.
-// ADS-B ground positions are off by metres to tens of metres and come seldom, so a reading is a hint, not a place:
-// - it is snapped to the network (within 60 m, edges along its track first); two readings in a row far off it
-//   (a tow to a hangar, a taxiway OSM lacks) are believed instead, and the aircraft moves freely, blended in
-// - between readings the aircraft follows the shortest way along the network from where it is drawn to where the
-//   reading puts it, no U-turns, then on in the direction it moves; its speed eases towards the reading's, slower in
-//   the curves (sideways at most 1.5 m/s2), never backwards; standing it stays put: a reading close by does not move it
-// - a slow reading near a stand: it rolls onto the stand and turns to the stand's heading; pushed back it moves
-//   tail first
-// - lining up: on a runway it turns onto the centreline in the direction it will take off; the take-off roll itself
-//   (and a landing's roll-out while fast) belongs to the runway logic in site/aircraft.mjs; slowed down after landing
-//   the network takes over and it leaves the runway by the next exit ahead
+// ADS-B ground positions are off by metres to tens of metres and come every few seconds to every minute, so the
+// aircraft is drawn a little behind real time (see createGround), along the way between two readings already known:
+// - each reading is put on the network where the way to it from the last one costs least (see route: main taxiways
+//   before exits, runways and stands' lead-ins, few turns, no U-turn), so a reading beside a junction is not put on
+//   the exit next to it; between two readings the aircraft runs smoothly at their speeds, never back; without the
+//   next one yet it brakes and holds at the last, as one holding short; standing it is wound forward unseen
+// - a slow reading near a stand: it rolls onto the stand and turns to the stand's heading; pushed back (moving
+//   slowly against the heading it reports) it moves tail first
+// - lining up: standing on a runway it turns onto the centreline the way it faces, and the delay is worked off; the
+//   take-off roll and the landing's roll-out belong to the runway logic in site/aircraft.mjs; after landing the
+//   network takes over from where that drew it, forward only
 // Hand-overs in both directions start from where the aircraft is drawn: no jump.
 // Places here are metres east (x) and north (y) of the airport's reference point.
 
@@ -21,13 +21,41 @@ const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 export function buildGraph(j) {
   const N = j.n.length / 2, x = new Float64Array(N), y = new Float64Array(N);
   for (let i = 0; i < N; i++) { x[i] = j.n[2 * i] / 10; y[i] = j.n[2 * i + 1] / 10; }
-  const adj = Array.from({ length: N }, () => []), edges = [];
-  for (let i = 0; i < j.e.length; i += 3) {
+  const adj = Array.from({ length: N }, () => []), edges = [], names = j.r || [], wn = j.w || [];
+  for (let i = 0, q = 0; i < j.e.length; i += 3, q++) {
     const a = j.e[i], b = j.e[i + 1], k = j.e[i + 2], len = Math.hypot(x[b] - x[a], y[b] - y[a]);
     if (len < 0.05) continue;
     const id = edges.length;
-    edges.push({ a, b, k, len, ux: (x[b] - x[a]) / len, uy: (y[b] - y[a]) / len });
+    edges.push({ a, b, k, len, ux: (x[b] - x[a]) / len, uy: (y[b] - y[a]) / len, ref: names[wn[q]] || "" });
     adj[a].push([b, id]); adj[b].push([a, id]);
+  }
+  // what each edge is, for the way an aircraft takes (cls): 0 a taxiway, 1 a taxilane on an apron, 2 a way off or
+  // onto a runway (an exit, a rapid exit, an entry, a runway crossing's ends), 3 a runway, 4 a stand's lead-in line.
+  // From the shape of the network, so that it holds for every airport's file: a run of taxiway between junctions
+  // that ends on a runway, under 900 m, is a way off or onto it; where the file has the taxiways' names (OSM "ref",
+  // only some files so far) one named "TL ..." is a taxilane. (Not by the name "Exit": at VIE OSM calls the bends
+  // between the two parallel taxiways so too)
+  const rwNode = new Uint8Array(N), cls = new Uint8Array(edges.length).fill(255);
+  edges.forEach((e, id) => { if (e.k === 2) { rwNode[e.a] = rwNode[e.b] = 1; cls[id] = 3; } else if (e.k === 3) cls[id] = 4; });
+  for (let id0 = 0; id0 < edges.length; id0++) {
+    if (cls[id0] !== 255) continue;
+    // (the run this edge is part of: on through nodes where only two taxiway edges meet)
+    const run = [id0], ends = [];
+    for (const start of [edges[id0].a, edges[id0].b]) {
+      let n = start, came = id0;
+      for (let g = 0; g < 5000; g++) {
+        if (adj[n].length !== 2) break;
+        const nx = adj[n][0][1] === came ? adj[n][1] : adj[n][0];
+        if (edges[nx[1]].k > 1 || cls[nx[1]] !== 255 || run.includes(nx[1])) break;
+        came = nx[1]; run.push(came); n = nx[0];
+      }
+      ends.push(n);
+    }
+    const len = run.reduce((t, id) => t + edges[id].len, 0), touches = rwNode[ends[0]] || rwNode[ends[1]];
+    for (const id of run) {
+      const e = edges[id];
+      cls[id] = touches && len < 900 && e.k === 0 ? 2 : e.k === 1 || /^TL\b/i.test(e.ref) ? 1 : 0;
+    }
   }
   // (the edges by squares of 50 m, for snapping)
   const grid = new Map(), C = 50, key = (i, k) => i + ":" + k;
@@ -39,7 +67,20 @@ export function buildGraph(j) {
   });
   const stands = new Map();
   for (let i = 0; i < (j.s || []).length; i += 2) stands.set(j.s[i], j.s[i + 1]);
-  return { icao: j.icao, lat: j.lat, lon: j.lon, kx: 111320 * Math.cos(j.lat * R), x, y, adj, edges, grid, C, stands, holds: new Set(j.h || []) };
+  // (a holding point within 150 m of a runway: where an aircraft taxiing out stops before it is cleared onto it)
+  const holds = new Set(j.h || []), rwHolds = new Set();
+  for (const n of holds) {
+    let near = false;
+    for (let i = Math.floor((x[n] - 150) / C); i <= Math.floor((x[n] + 150) / C) && !near; i++) for (let k = Math.floor((y[n] - 150) / C); k <= Math.floor((y[n] + 150) / C) && !near; k++) {
+      near = (grid.get(key(i, k)) || []).some((id) => edges[id].k === 2 && distTo(edges[id], x, y, x[n], y[n]) < 150);
+    }
+    if (near) rwHolds.add(n);
+  }
+  return { icao: j.icao, lat: j.lat, lon: j.lon, kx: 111320 * Math.cos(j.lat * R), x, y, adj, edges, grid, C, stands, holds, rwHolds, rwNode, cls };
+}
+function distTo(e, X, Y, px, py) {
+  const ax = X[e.a], ay = Y[e.a], t = clamp(((px - ax) * e.ux + (py - ay) * e.uy) / e.len, 0, 1);
+  return Math.hypot(px - ax - e.ux * e.len * t, py - ay - e.uy * e.len * t);
 }
 
 // the nearest point on the network to (px, py) within tol metres; an edge along trk (degrees, when moving) is
@@ -62,14 +103,23 @@ export function snap(G, px, py, tol = 60, trk = null) {
   return best;
 }
 
-// the shortest way along the network from a point on one edge to a point on another, as a list of places; no
-// U-turn at a node (a turn of more than 110 degrees), and leaving the start in the direction `dir` when it is given
-// (+1 towards the edge's b, -1 towards a). A* over (node, the node it came from). null when there is none
-export function route(G, from, to, dir = 0) {
+// the way an aircraft takes along the network from a point on one edge to a point on another, as a list of places
+// (with .len, its metres): the cheapest, not simply the shortest. A metre on a taxiway costs 1, on an apron's
+// taxilane 1.2, on a way off or onto a runway 1.7, on a stand's lead-in 4, on a runway 4 (1 when the way starts or
+// ends on that runway: rolling out, lining up, backtracking), and every turn of over 35 degrees at a node 0.25 m a
+// degree more: aircraft keep to the main taxiways and their parallels and turn seldom; they do not cut through an
+// exit and along the runway, or over a stand. No U-turn at a node (a turn of more than 135 degrees: a sharp turn onto a stand is one), and leaving the
+// start in the direction `dir` when it is given (+1 towards the edge's b, -1 towards a). A* over (node, the node it
+// came from), the straight line as its estimate (every cost is at least the metres). null when there is none
+const WEIGHT = [1, 1.2, 1.7, 4, 4];
+export function route(G, from, to, dir = 0, maxTurn = 135) {
+  const cosMax = Math.cos(maxTurn * R);
   const ef = G.edges[from.e], et = G.edges[to.e], X = G.x, Y = G.y;
-  if (from.e === to.e && (dir === 0 || Math.sign(to.t - from.t) === dir || to.t === from.t)) return [[from.x, from.y], [to.x, to.y]];
+  if (from.e === to.e && (dir === 0 || Math.sign(to.t - from.t) === dir || to.t === from.t)) { const r = [[from.x, from.y], [to.x, to.y]]; r.len = r.cost = Math.hypot(to.x - from.x, to.y - from.y); return r; }
   const goal = new Map([[et.a, et.len * to.t], [et.b, et.len * (1 - to.t)]]);
   const h = (n) => Math.hypot(X[n] - to.x, Y[n] - to.y);
+  // (a runway at its ordinary price where the way starts or ends on it)
+  const rwOk = ef.k === 2 || et.k === 2, w = (id) => (G.cls && !(rwOk && G.cls[id] === 3) ? WEIGHT[G.cls[id]] ?? 1 : 1);
   // (a state is a node and the node it was reached from; `back` its predecessor's own predecessor, for the way back)
   const dist = new Map(), back = new Map(), heap = [];
   const up = (i) => { while (i > 0) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
@@ -80,8 +130,8 @@ export function route(G, from, to, dir = 0) {
     dist.set(k, g); back.set(k, pp);
     heap.push([g + h(n), g, n, p]); up(heap.length - 1);
   };
-  if (dir >= 0) push(ef.b, -2, null, ef.len * (1 - from.t));
-  if (dir <= 0) push(ef.a, -3, null, ef.len * from.t);
+  if (dir >= 0) push(ef.b, -2, null, ef.len * (1 - from.t) * w(from.e));
+  if (dir <= 0) push(ef.a, -3, null, ef.len * from.t * w(from.e));
   let found = null, foundG = Infinity, n0 = 0;
   while (heap.length && n0++ < 200000) {
     const top = heap[0], last = heap.pop();
@@ -91,15 +141,19 @@ export function route(G, from, to, dir = 0) {
     if (f > foundG) break;
     if (goal.has(n)) {
       // (reaching the goal edge from this end, without turning back on the edge it came in on)
-      const gg = g + goal.get(n), other = n === et.a ? et.b : et.a;
-      if (p !== other && gg < foundG) { foundG = gg; found = [n, p]; }
+      // (nor turning sharper than allowed onto it: two ways side by side between the same places are no U-turn)
+      const gg = g + goal.get(n) * w(to.e), other = n === et.a ? et.b : et.a;
+      const ix = p >= 0 ? X[n] - X[p] : p === -2 ? ef.ux : -ef.ux, iy = p >= 0 ? Y[n] - Y[p] : p === -2 ? ef.uy : -ef.uy, ox = to.x - X[n], oy = to.y - Y[n], ol = Math.hypot(ox, oy);
+      const sharp = ol > 0.5 && (ix * ox + iy * oy) / ((Math.hypot(ix, iy) || 1) * ol) < cosMax;
+      if (p !== other && !sharp && gg < foundG) { foundG = gg; found = [n, p]; }
     }
     const pdx = p >= 0 ? X[n] - X[p] : p === -2 ? ef.ux : -ef.ux, pdy = p >= 0 ? Y[n] - Y[p] : p === -2 ? ef.uy : -ef.uy, pl = Math.hypot(pdx, pdy) || 1;
     for (const [m, id] of G.adj[n]) {
       if (m === p) continue;
-      const e = G.edges[id], dx = X[m] - X[n], dy = Y[m] - Y[n], l = Math.hypot(dx, dy) || 1;
-      if ((pdx * dx + pdy * dy) / (pl * l) < Math.cos(110 * R)) continue;
-      push(m, n, p, g + e.len);
+      const e = G.edges[id], dx = X[m] - X[n], dy = Y[m] - Y[n], l = Math.hypot(dx, dy) || 1, c = (pdx * dx + pdy * dy) / (pl * l);
+      if (c < cosMax) continue;
+      const turn = Math.acos(clamp(c, -1, 1)) / R;
+      push(m, n, p, g + e.len * w(id) + (turn > 35 ? 0.25 * turn : 0));
     }
   }
   if (!found) return null;
@@ -113,35 +167,86 @@ export function route(G, from, to, dir = 0) {
     if (nodes.length > 20000) return null;
   }
   nodes.reverse();
-  return [[from.x, from.y], ...nodes.map((m) => [X[m], Y[m]]), [to.x, to.y]];
+  const r = [[from.x, from.y], ...nodes.map((m) => [X[m], Y[m]]), [to.x, to.y]];
+  r.len = 0;
+  for (let i = 1; i < r.length; i++) r.len += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]);
+  r.cost = foundG; r.nodes = nodes;
+  return r;
 }
 
-// on from a point along the network in direction (ux, uy) for len metres, at every node the way that turns least
-// (leave: after landing, off the runway at the first way that leaves it within 45 degrees of ahead (a rapid exit, the
-// one taken at roll-out speed), not on along the runway)
-function onward(G, at, ux, uy, len, leave = false) {
+// the ways on from node n, come from node p: [the node, the edge, the turn in degrees], without turning back
+function waysOn(G, n, p) {
+  const dx = G.x[n] - G.x[p], dy = G.y[n] - G.y[p], l = Math.hypot(dx, dy) || 1, out = [];
+  for (const [m, id] of G.adj[n]) {
+    if (m === p) continue;
+    const mx = G.x[m] - G.x[n], my = G.y[m] - G.y[n], ml = Math.hypot(mx, my) || 1;
+    out.push([m, id, Math.acos(clamp((dx * mx + dy * my) / (l * ml), -1, 1)) / R]);
+  }
+  return out;
+}
+// a way the aircraft may take at a node, for the guess beyond the last reading: on within 70 degrees, never onto a
+// stand's lead-in; from a taxiway not onto a way to a runway nor onto a runway (an aircraft taxiing along a parallel
+// taxiway passes its exits; one turning off shows it in the next reading); on a runway only on along it (after
+// landing it leaves by the exit a reading shows, not by a guess)
+const mayTake = (G, id, turn, fromCls) => turn < 70 && G.cls[id] !== 4 && (fromCls === 3 ? G.cls[id] === 3 : fromCls === 2 || G.cls[id] < 2);
+// (how far a place is from the nearest runway, up to 300 m)
+function rwDist(G, px, py) {
+  let bd = 300;
+  for (let i = Math.floor((px - 300) / G.C); i <= Math.floor((px + 300) / G.C); i++) for (let k = Math.floor((py - 300) / G.C); k <= Math.floor((py + 300) / G.C); k++)
+    for (const id of G.grid.get(i + ":" + k) || []) if (G.edges[id].k === 2) bd = Math.min(bd, distTo(G.edges[id], G.x, G.y, px, py));
+  return bd;
+}
+
+// how much a way from node n through node m turns over its first 40 m (going on the least turning way), against the
+// direction (dx, dy) it comes in, in degrees
+function bend(G, n, m, dx, dy) {
+  let p = n, c = m, d = Math.hypot(G.x[m] - G.x[n], G.y[m] - G.y[n]);
+  for (let g = 0; d < 40 && g < 30; g++) {
+    let nx = null;
+    for (const w of waysOn(G, c, p)) if (w[2] < 70 && G.cls[w[1]] !== 4 && (!nx || w[2] < nx[2])) nx = w;
+    if (!nx) break;
+    d += Math.hypot(G.x[nx[0]] - G.x[c], G.y[nx[0]] - G.y[c]); p = c; c = nx[0];
+  }
+  const cx = G.x[c] - G.x[n], cy = G.y[c] - G.y[n];
+  return Math.acos(clamp((dx * cx + dy * cy) / ((Math.hypot(dx, dy) || 1) * (Math.hypot(cx, cy) || 1)), -1, 1)) / R;
+}
+// on from a point along the network in direction (ux, uy) for len metres: at every node on the same taxiway (its
+// name, where the file has names) if it goes on within 40 degrees, else the way that turns least over its first 40 m
+// among those it may take (see mayTake). On a runway on along it (after landing it leaves by the exit the readings show). pts.forks:
+// how far on each node where more than one way may be taken lies; pts.stops: where it would stop unless a reading
+// says otherwise (a holding point before a runway, the runway itself when it comes from a taxiway, a dead end)
+function onward(G, at, ux, uy, len, v = 0, acc = 0, leave = false) {
+  // (a fork is a way it may take there that turns, over its first 40 m, no more than it can at its speed: fast and
+  // not slowing down it keeps to its taxiway; the bends at a junction start almost straight on, so not the first
+  // metres count)
+  const lim = v < 6 || acc < -0.2 ? 100 : v < 9 ? 50 : 30;
   const e = G.edges[at.e], fwd = e.ux * ux + e.uy * uy >= 0, pts = [];
-  let onRunway = e.k === 2;
-  // (pts.forks: how far on each fork lies, where the way guessed here may not be the one it takes)
-  const forks = (pts.forks = []);
-  let n = fwd ? e.b : e.a, p = fwd ? e.a : e.b, left = len - Math.hypot(G.x[n] - at.x, G.y[n] - at.y);
+  const forks = (pts.forks = []), stops = (pts.stops = []);
+  pts.forkWays = [];
+  let n = fwd ? e.b : e.a, p = fwd ? e.a : e.b, left = len - Math.hypot(G.x[n] - at.x, G.y[n] - at.y), cur = at.e;
   pts.push([G.x[n], G.y[n]]);
+  const onTaxi = G.cls[at.e] !== 3;
   while (left > 0 && pts.length < 200) {
-    const dx = G.x[n] - G.x[p], dy = G.y[n] - G.y[p], l = Math.hypot(dx, dy) || 1;
-    let best = null, bc = Math.cos(70 * R), bestK = -1, off = null, oc = Math.cos(45 * R), ways = 0;
-    for (const [m, id] of G.adj[n]) {
-      if (m === p) continue;
-      const mx = G.x[m] - G.x[n], my = G.y[m] - G.y[n], ml = Math.hypot(mx, my) || 1, c = (dx * mx + dy * my) / (l * ml);
-      if (c > Math.cos(70 * R) && G.edges[id].k !== 3) ways++;
-      if (c > bc) { bc = c; best = m; bestK = G.edges[id].k; }
-      if (leave && onRunway && G.edges[id].k !== 2 && c > oc) { oc = c; off = m; }
-    }
-    if (off != null) { best = off; bestK = 0; }
-    if (ways >= 2) forks.push(len - left);
-    if (best == null) break;
-    onRunway = bestK === 2;
-    left -= Math.hypot(G.x[best] - G.x[n], G.y[best] - G.y[n]);
-    p = n; n = best;
+    const here = len - left;
+    // (a holding point on the way towards a runway, not one passed leaving it)
+    if (onTaxi && ((G.rwHolds.has(n) && rwDist(G, G.x[n], G.y[n]) < rwDist(G, G.x[p], G.y[p])) || (G.rwNode[n] && G.cls[cur] !== 3))) { stops.push(here); break; }
+    const ways = waysOn(G, n, p), cc = G.cls[cur], ref = G.edges[cur].ref;
+    const ok = ways.filter(([, id, t]) => mayTake(G, id, t, cc)), dx = G.x[n] - G.x[p], dy = G.y[n] - G.y[p];
+    for (const w of ok) w[3] = bend(G, n, w[0], dx, dy);
+    let best = ok.find(([, id, t]) => ref && G.edges[id].ref === ref && t < 40);
+    if (!best) for (const w of ok) if (!best || w[3] < best[3]) best = w;
+    // (pts.forkWays: at each fork the other ways it may take, for a reading just past it)
+    const alt = ok.filter((w) => w !== best && w[3] <= lim);
+    // (rolling along a runway: an exit it can still take at its speed is a fork too; it slows for it until a reading
+    // shows it went on or turned off there)
+    if (cc === 3) for (const w of ways) if (G.cls[w[1]] === 2 && w[2] < 70 && (w[3] = bend(G, n, w[0], dx, dy)) <= Math.max(lim, 50)) alt.push(w);
+    // (leave: after landing with readings far apart, off at the first exit within 45 degrees of ahead, the one
+    // usually taken at roll-out speed, as a guess; the readings correct it)
+    if (leave && cc === 3) { const off = alt.find((w) => G.cls[w[1]] === 2 && w[3] <= 45); if (off) { best = off; alt.length = 0; } }
+    if (alt.length) { forks.push(here); pts.forkWays.push({ s: here, ids: alt.map((w) => w[1]) }); }
+    if (!best) { stops.push(here); break; }
+    left -= Math.hypot(G.x[best[0]] - G.x[n], G.y[best[0]] - G.y[n]);
+    p = n; n = best[0]; cur = best[1];
     pts.push([G.x[n], G.y[n]]);
   }
   return pts;
@@ -154,6 +259,7 @@ function makePath(pts) {
   return { pts, cum, len: cum[cum.length - 1] };
 }
 function at(P, s) {
+  if (P.pts.length < 2) return P.pts[0];
   s = clamp(s, 0, P.len);
   let i = 1;
   while (i < P.cum.length - 1 && P.cum[i] < s) i++;
@@ -186,33 +292,150 @@ export function createGround(load) {
   }
   const xy = (G, lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
   const ll = (G, q) => ({ lat: G.lat + q[1] / 111320, lon: G.lon + q[0] / G.kx });
-  // the runway logic has it: the take-off roll, a landing still fast on the runway
-  // (the runway logic has it: a take-off roll or a roll-out it follows, or simply faster than any aircraft taxis (over
-  // 22 m/s, about 43 kt): a roll on a runway, whatever the runway logic made of it, never held to taxi speed)
-  // (once the network took it off its landing roll, a late reading still from the roll-out does not hand it back:
-  // `landed` until a reading at taxi speed)
-  const runwayHas = (p, b) => (b.gs > 22 && !p.gr?.landed) || (p.rw?.target && p.rw.K > 0.3 && (p.rw.mode === "to" || p.rw.mode === "out" || p.rw.mode === "climb") && (b.gs > 13 || p.rw.mode === "climb"));
+  // the runway logic has it: a take-off roll or a roll-out it follows, or simply faster than any aircraft taxis (over
+  // 22 m/s, about 43 kt): a roll on a runway, never held to taxi speed. Once the network has an aircraft only a
+  // take-off roll takes it back (see reading): a roll-out reading arriving late, or a fast turn-off onto a rapid
+  // exit, never pulls it back onto the runway's line
+  const runwayHas = (p, b) => b.gs > 22 || (p.rw?.target && p.rw.K > 0.3 && (p.rw.mode === "to" || p.rw.mode === "out" || p.rw.mode === "climb") && (b.gs > 13 || p.rw.mode === "climb"));
 
-  // a ground reading: where it is heading for along the network
-  // standing on a runway: lined up along it, the way the aircraft reports it faces (its own track as sent: the
-  // course from where it went since the last reading may still be the taxiway it came along, turned round onto the
-  // runway since), else the way it went
-  const lineUp = (st, G, ei, b) => {
-    const e = G.edges[ei];
-    if (e.k !== 2 || b.gs >= 1.5) { st.lineHd = null; return; }
-    const h = (Math.atan2(e.ux, e.uy) / R + 360) % 360, f = b.rtrk ?? b.trk;
-    st.lineHd = Math.abs(wrap(f - h)) < 90 ? h : (h + 180) % 360;
+  // the places on the network a reading may stand for (within tol metres, the nearest point of each edge), best
+  // first: by how far off it is, how far off its track the edge runs when it moves, and what the edge is (a stand's
+  // lead-in or a runway only when the reading is clearly on it)
+  function candidates(G, px, py, tol, trk, slow, onRw = false) {
+    const C = G.C, seen = new Set(), out = [];
+    for (let i = Math.floor((px - tol) / C); i <= Math.floor((px + tol) / C); i++) for (let k = Math.floor((py - tol) / C); k <= Math.floor((py + tol) / C); k++) {
+      for (const id of G.grid.get(i + ":" + k) || []) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const e = G.edges[id], ax = G.x[e.a], ay = G.y[e.a];
+        const t = clamp(((px - ax) * e.ux + (py - ay) * e.uy) / e.len, 0, 1), qx = ax + e.ux * e.len * t, qy = ay + e.uy * e.len * t, d = Math.hypot(px - qx, py - qy);
+        if (d > tol) continue;
+        const along = trk == null ? 1 : 1 - Math.abs(Math.sin(R * (trk - Math.atan2(e.ux, e.uy) / R)));
+        const c = G.cls[id], score = d + 25 * (1 - along) + (c === 4 ? (slow ? 4 : 20) : c === 3 ? (onRw ? 0 : 8) : c === 2 ? (onRw ? 8 : 4) : c === 1 ? 2 : 0);
+        out.push({ e: id, t, x: qx, y: qy, d, score });
+      }
+    }
+    return out.sort((u, v) => u.score - v.score);
+  }
+  // (the way along an edge a path ends in: +1 towards its b, -1 towards a)
+  const dirOn = (G, e, pts) => {
+    const n = pts.length, a = pts[n - 2], z = pts[n - 1];
+    if (!a) return 0;
+    const dx = z[0] - a[0], dy = z[1] - a[1];
+    return Math.hypot(dx, dy) < 0.05 ? 0 : dx * G.edges[e].ux + dy * G.edges[e].uy >= 0 ? 1 : -1;
   };
+  // standing on a runway: lined up along it, facing the way the aircraft reports it faces (its heading as sent)
+  const lineOf = (G, e, b) => {
+    const E = G.edges[e];
+    if (E.k !== 2 || b.gs >= 1.5) return null;
+    const h = (Math.atan2(E.ux, E.uy) / R + 360) % 360, f = b.rtrk ?? b.trk;
+    return Math.abs(wrap(f - h)) < 90 ? h : (h + 180) % 360;
+  };
+
+  // The aircraft on the ground is drawn a little behind real time, at the time `tau`, so that the next reading is
+  // already known when it gets there: along the network from one reading to the next, never on a guess. Each reading
+  // is a key { t (its time), s (how far along the way it lies), v (its speed), rev (pushed back), line, stand }; the
+  // way is the cheapest route from the last key to the reading (see route). Between keys the distance runs smoothly
+  // (cubic, its slopes the readings' speeds, never back). The delay is the time its readings come apart plus their
+  // age and a margin (3 to 30 s); the drawn time runs a little faster or slower than real time to keep to it, much
+  // faster where the readings show it standing (unseen), and stops at the last key: the aircraft brakes and holds
+  // there, as one holding short, until the next reading shows the way on.
+  function sAt(st, tau) {
+    const K = st.keys;
+    let i = Math.min(st.ki || 0, K.length - 1);
+    while (i > 0 && K[i].t > tau) i--;
+    while (i < K.length - 1 && K[i + 1].t <= tau) i++;
+    st.ki = i;
+    const a = K[i], z = K[i + 1];
+    if (!z || tau <= a.t) return a.s;
+    const h = z.t - a.t, u = clamp((tau - a.t) / h, 0, 1), D = z.s - a.s;
+    if (D <= 0.01) return a.s;
+    // (slopes the readings' speeds, limited to keep it monotone)
+    const m0 = Math.min(a.v * h, 3 * D), m1 = Math.min(z.v * h, 3 * D), u2 = u * u, u3 = u2 * u;
+    return a.s + D * (3 * u2 - 2 * u3) + m0 * (u3 - 2 * u2 + u) + m1 * (u3 - u2);
+  }
+  function keyAt(st, tau) { sAt(st, tau); return st.keys[st.ki]; }
+
+  // a new aircraft on the network, or one taken over afresh: from this reading (blended from where it is drawn)
+  function begin(p, st, G, b, to, nowT, nowMs, stand) {
+    const t = Math.min(b.t0, nowT);
+    Object.assign(st, { active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
+      end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
+    st.hdg = p.hdg;
+    if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = 3000; }
+    if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
+    // (just landed, still rolling along the runway: drawn from where it is, on along the runway at its speed for a
+    // few seconds, the delay building up while it slows down a little more than it does; the next reading shows the
+    // exit it takes)
+    if (G.cls[to.e] === 3 && b.gs > 2 && p.pose) {
+      const [px, py] = xy(G, p.pose.lat, p.pose.lon), at0 = snap(G, px, py, 30, p.hdg);
+      if (at0 && G.cls[at0.e] === 3) {
+        // (its speed as drawn, braking at 2.5 m/s2 for the 4 s guessed along the runway; the drawn time at real time
+        // first, slowing to build the delay up gently, see step)
+        const v = Math.max(3, p.free?.v ?? b.gs), v1 = Math.max(3, v - 10), L0 = ((v + v1) / 2) * 4;
+        const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, at0, ux, uy, L0 + 20);
+        const pts = [[at0.x, at0.y], ...on], P = makePath(pts), L = Math.min(P.len, L0);
+        Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 4, s: L, v: v1, soft: true }], tau: nowT, r: 1, re: 1, x: at0.x, y: at0.y, v,
+          end: { pt: at0, dir: 0 }, landed: true });
+        st.end = { pt: snap(G, at(P, L)[0], at(P, L)[1], 3) || at0, dir: dirOn(G, at0.e, pts.length > 1 ? pts : [[at0.x, at0.y]]) };
+        st.oAt = null;
+        if (pts.length > 1) st.end.dir = dirOn(G, st.end.pt.e, [at(P, Math.max(0, L - 2)), at(P, L)]);
+      }
+    }
+  }
+  // the path cut back to s (dropping what lies beyond, and the keys there), its end the network's point there
+  function cutTo(st, G, s) {
+    const P = st.path;
+    if (s >= P.len - 0.01) return;
+    let i = 1;
+    while (i < P.pts.length && P.cum[i] < s) i++;
+    const q = at(P, s), pts = P.pts.slice(0, i).concat([q]);
+    st.path = makePath(pts);
+    st.keys = st.keys.filter((k) => k.s <= s + 0.01);
+    if (!st.keys.length) st.keys = [{ t: st.tau, s, v: 0 }];
+    const e = snap(G, q[0], q[1], 3);
+    if (e) st.end = { pt: e, dir: dirOn(G, e.e, pts.length > 1 ? pts : [q, q]) };
+  }
+
   function reading(p, b, nowMs) {
-    const g = p.gr;
-    if (b.air) { if (g) { g.active = false; g.landed = false; } return; }
+    const g = p.gr, was = p.base;
+    if (b.air) { if (g?.active) handOff(p, nowMs, "air"); return; }
     const G = graphOf(p.near?.icao);
     if (!G) return;
-    if (g?.landed && b.gs < 15) g.landed = false;
-    if (runwayHas(p, b)) { if (g?.active) handOff(p, nowMs, "runway"); return; }
-    const [rx, ry] = xy(G, b.lat, b.lon), moving = b.gs > 2;
-    const hit = snap(G, rx, ry, 60, moving ? b.trk : null);
+    // (the runway logic has it while it rolls fast after landing or before take-off, unless the reading is off the
+    // runway already (a rapid exit taken at speed); once the network has it, only a take-off roll (see step) goes back)
+    const [rx, ry] = xy(G, b.lat, b.lon), moving = b.gs > 2, nowT = p.free?.T ?? b.t0;
+    // (rolling out after touchdown, drawn on the ground: the network takes it now, at any speed, so the exit it takes is
+    // known before it gets there: it is drawn behind, slowing down to the exit the readings show, never past it)
+    // (touched down: the runway logic's roll-out, or simply the first ground readings after air ones, whatever mode
+    // the runway logic made of it)
+    if (was?.air && b.acc < 0.3) p.grTouch = b.t0;
+    const touched = p.rw?.mode === "out" || (p.grTouch != null && b.t0 - p.grTouch < 120);
+    const rollOut = touched && p.pose && p.pose.h < 1 && b.gs < 80;
+    if (!g?.active && runwayHas(p, b) && !rollOut && !(b.gs <= 22 && rwDist(G, rx, ry) > 20)) return;
     const st = p.gr || (p.gr = { active: false, off: 0, lost: 0 });
+    // (a row the relay carried on: its reading over 15 s old, sent again at the same place with the time of now; no
+    // new reading, and taken as one it put a key at now and the next real one's whole way into a fraction of a
+    // second: the aircraft held, then dashed)
+    if (st.active && st.G === G && (p.real ?? 0) > 15) return;
+    // (how far apart its real readings on the ground come, and how old they are when they come)
+    if (st.active && st.lastT != null && b.t0 > st.lastT) st.gap = st.gap == null ? Math.min(60, b.t0 - st.lastT) : 0.7 * st.gap + 0.3 * Math.min(60, b.t0 - st.lastT);
+    st.lastT = b.t0;
+    st.age = st.age == null ? nowT - b.t0 : 0.7 * st.age + 0.3 * Math.max(0, nowT - b.t0);
+    // pushed back: from standing, slowly and against the way the aircraft reports it faces (b.rtrk: on the ground
+    // the relay sends the heading; a tug moves it tail first). Once pushed, until it stands (a push ends with a stop,
+    // the tug let go) or moves at taxi speed: while the tug turns it, its nose swings round and the readings move
+    // sideways to it
+    const lastRev = !!st.keys?.at(-1)?.rev;
+    let push = false;
+    if (st.active && st.G === G && b.rtrk != null && was && !was.air && b.gs < 4) {
+      const [px, py] = xy(G, was.rlat ?? was.lat, was.rlon ?? was.lon), m = Math.hypot(rx - px, ry - py), a = Math.abs(wrap(Math.atan2(rx - px, ry - py) / R - b.rtrk));
+      if (b.gs > 0.3 && m > 3 && a > 120 && (lastRev || was.gs < 0.6)) push = true;
+      else if (lastRev && b.gs > 0.3) push = true;
+    }
+    // (on a runway now, rolling along it: the runway is no worse a place for a reading than an exit beside it)
+    const rolling = !!(st.active && st.G === G && G.cls[st.end?.pt?.e] === 3 && b.gs > 8) || (!st.active && rollOut);
+    const cands = candidates(G, rx, ry, 60, moving && !push ? b.trk : null, b.gs < 1.5, rolling), hit = cands[0];
     if (!hit) {
       // (far off the network: once may be the scatter, twice running is believed (a tow to a hangar, a taxiway OSM
       // lacks): the aircraft is then moved freely, blended from where it is drawn)
@@ -220,108 +443,150 @@ export function createGround(load) {
       return;
     }
     st.off = 0;
-    // (standing, and the reading close by: it stays where it is, no shuffling about)
-    if (st.active && st.v < 0.3 && b.gs < 1.5 && Math.hypot(rx - st.x, ry - st.y) < 30) { st.t0 = b.t0; st.gs = 0; return; }
-    // a stand next to a slow reading
+    // a stand next to a slow reading (not while it is pushed back off it)
     let stand = null;
-    if (b.gs < 1.5) {
+    if (b.gs < 1.5 && !push && !lastRev) {
       let bd = 45;
       for (const [n, hd] of G.stands) { const d = Math.hypot(G.x[n] - rx, G.y[n] - ry); if (d < bd) { bd = d; stand = { n, hd }; } }
-      // (a stop on the way it is taking, clearly nearer that way than the stand: a hold on the taxiway, not parking)
-      if (stand && st.active && st.G === G && st.path && st.stand?.n !== stand.n) {
-        const q0 = project(st.path, rx, ry, Math.max(0, st.s - 150), st.path.len);
-        if (q0.d < 20 && bd > q0.d + 10) stand = null;
-      }
+      // (a stop on the taxiway, clearly nearer it than the stand: a hold, not parking)
+      if (stand && hit.d + 10 < bd && G.cls[hit.e] !== 4) stand = null;
     }
-    // on the way already planned (from 40 m back to its end): the reading only says how far along it is; behind
-    // where it is drawn it waits for it (scatter along the way is no reason to turn round)
-    if (st.active && st.G === G && st.path && !(stand && st.stand?.n !== stand.n)) {
-      const q = project(st.path, hit.x, hit.y, Math.max(0, st.s - (b.gs < 1.5 ? 150 : 40)), st.path.len);
-      const fork = (st.forks || []).find((f) => f > st.sTo + 1) ?? Infinity;
-      if (q.d < 25 && (q.s <= fork + 5 || q.d <= hit.d + 10)) {
-        // (standing (under 1 kt), not at a stand nor on a runway: it brakes to a stop where it is, within a few
-        // seconds, instead of rolling on to where the reading lies; it catches up once the readings move again)
-        const halt = b.gs < 0.5 && !stand && G.edges[hit.e].k !== 2;
-        Object.assign(st, { sTo: halt ? st.s + (st.v * st.v) / 4 : Math.max(st.s, q.s), t0: b.t0, gs: b.gs, stop: b.gs < 1.5, exit: false });
-        lineUp(st, G, hit.e, b);
-        return;
+    const standPt = stand ? snap(G, G.x[stand.n], G.y[stand.n], 2) : null;
+    if (!st.active || st.G !== G) {
+      // (drawn moving already, rolling out after landing or taxiing freely: on from where it is drawn, forward along
+      // the network to this reading, never back to it; a reading behind where it is drawn waits for the next)
+      const dv = p.free?.v ?? 0;
+      if (p.pose && dv > 3 && G.cls[hit.e] !== 3) {
+        const [px, py] = xy(G, p.pose.lat, p.pose.lon), at0 = snap(G, px, py, 40);
+        if (at0) {
+          const e = G.edges[at0.e], dir0 = Math.sin(p.hdg * R) * e.ux + Math.cos(p.hdg * R) * e.uy >= 0 ? 1 : -1;
+          let best = null;
+          for (const c of cands.slice(0, 6)) {
+            const r = route(G, at0, c, dir0, 95);
+            // (and setting off the way the aircraft faces: its first 15 m within 60 degrees of its heading)
+            const ahead = (q) => { const P0 = makePath(q); return P0.len < 2 || Math.abs(wrap(bearingXY(P0.pts[0], at(P0, Math.min(15, P0.len))) - p.hdg)) < 60; };
+            if (r && ahead(r) && r.len < 1.6 * Math.hypot(c.x - at0.x, c.y - at0.y) + 60 && (!best || r.cost + c.score < best.k)) best = { r, c, k: r.cost + c.score };
+          }
+          // (none ahead: it turned off by a way behind where it is drawn, the runway logic having carried it on along
+          // the line. From the junction behind it, up to 80 m back, on that way, placed as far along it as it has come
+          // past the junction and moved across onto it: no turning round. A reading behind it on its own line is no
+          // turn-off: the next one is waited for, twice at most)
+          let skip = 0;
+          if (!best) {
+            let nb = dir0 > 0 ? e.a : e.b, ahead0 = dir0 > 0 ? e.b : e.a, dist = Math.hypot(G.x[nb] - at0.x, G.y[nb] - at0.y);
+            for (let g2 = 0; g2 < 12 && dist <= 80 && !best; g2++) {
+              // (the edge behind the junction, the straightest on back)
+              const fx = G.x[ahead0] - G.x[nb], fy = G.y[ahead0] - G.y[nb], fl = Math.hypot(fx, fy) || 1;
+              let eb = null, pb = null, bc = 0.5;
+              for (const [m, id] of G.adj[nb]) {
+                if (m === ahead0) continue;
+                const mx = G.x[m] - G.x[nb], my = G.y[m] - G.y[nb], c0 = -(mx * fx + my * fy) / ((Math.hypot(mx, my) || 1) * fl);
+                if (c0 > bc) { bc = c0; eb = id; pb = m; }
+              }
+              if (eb == null) break;
+              const E = G.edges[eb], from = { e: eb, t: nb === E.b ? 1 : 0, x: G.x[nb], y: G.y[nb] }, dIn = nb === E.b ? 1 : -1;
+              for (const c of cands.slice(0, 4)) {
+                const r = route(G, from, c, dIn, 95);
+                if (!r || r.length < 3) continue;
+                const P0 = makePath(r), q = at(P0, Math.min(P0.len, 25));
+                // (it parts from the line it is drawn on: 25 m on, over 8 m from it)
+                const offLine = Math.abs((q[0] - G.x[nb]) * fy - (q[1] - G.y[nb]) * fx) / fl > 8;
+                if (offLine && P0.len < 1.6 * Math.hypot(c.x - G.x[nb], c.y - G.y[nb]) + 60) { best = { r, c }; skip = dist; break; }
+              }
+              dist += Math.hypot(G.x[pb] - G.x[nb], G.y[pb] - G.y[nb]); ahead0 = nb; nb = pb;
+            }
+          }
+          if (!best && (st.tries = (st.tries || 0) + 1) < 3) return;
+          st.tries = 0;
+          if (!best) { begin(p, st, G, b, standPt || hit, nowT, nowMs, stand); return; }
+          const { r, c } = best, P = makePath(r), s0 = Math.min(skip, P.len * 0.8), v0 = Math.min(dv, b.gs + 6);
+          const tk = nowT + clamp((2 * (P.len - s0)) / Math.max(1, v0 + b.gs), 1, 30), q0 = at(P, s0);
+          Object.assign(st, { active: true, G, path: P, keys: [{ t: nowT, s: s0, v: v0 }, { t: tk, s: P.len, v: b.gs, line: lineOf(G, c.e, b) }], ki: 0, tau: nowT, r: 0.6, re: 1,
+            end: { pt: c, dir: dirOn(G, c.e, r) }, s: s0, v: v0, x: q0[0], y: q0[1], hdg: p.hdg, catchUp: false, roll: false, lost: 0, off: 0, landed: !!p.rw, oAt: null });
+          st.ox = px - q0[0]; st.oy = py - q0[1]; st.oAt = nowMs; st.oDur = skip ? 3000 : 2000;
+          if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
+          return;
+        }
       }
-    }
-    // (a stop read close by but off the way planned, or behind it: it stops where it is, it does not turn round)
-    if (st.active && st.G === G && b.gs < 1.5 && !stand && Math.hypot(hit.x - st.x, hit.y - st.y) < 80) {
-      Object.assign(st, { sTo: st.s, t0: b.t0, gs: 0, stop: true, exit: false });
-      lineUp(st, G, hit.e, b);
+      begin(p, st, G, b, standPt || hit, nowT, nowMs, stand);
       return;
     }
-    // where it starts from: where it is drawn (on the network), else the reading itself (a new aircraft)
-    let from = null, dir = 0;
-    if (st.active && st.G === G && st.path) {
-      const q = at(st.path, st.s);
-      from = snap(G, q[0], q[1], 20) || null;
-      if (from) {
-        const e = G.edges[from.e], [ax, ay] = at(st.path, st.s + 2), [bx, by] = at(st.path, st.s - 2), mx = ax - bx, my = ay - by;
-        if (st.v > 0.5 && Math.hypot(mx, my) > 0.1) dir = mx * e.ux + my * e.uy >= 0 ? 1 : -1;
+    // (a take-off roll ahead: the delay is worked off, see step; standing lined up on the runway, or rolling on it and
+    // getting faster. Not within three minutes of a landing, nor while it has not left the runway it landed on: a
+    // roll-out is no take-off, and is never handed back to the runway logic)
+    const recent = nowMs - (p.landedAt ?? -1e9) < 180000 || (p.grTouch != null && b.t0 - p.grTouch < 180), onRw = G.cls[hit.e] === 3 && hit.d < 25 && !st.landed && !recent;
+    if (onRw && (b.gs > 13 || b.gs < 1.5)) st.catchUp = true;
+    if (b.gs > 22 && onRw && b.acc > 0.2) st.roll = true;
+    if (G.cls[hit.e] !== 3 && b.gs > 2 && b.gs < 15) st.landed = false;
+    if (G.cls[hit.e] !== 3 && b.gs > 2) { st.catchUp = false; st.roll = false; }
+    // where the drawn aircraft can still change its way: soft keys (the guess along the runway after landing) give
+    // way to this reading, and so does the way beyond where it is drawn
+    const lk = st.keys.at(-1);
+    if (lk.soft) {
+      st.keys.pop(); cutTo(st, G, Math.max(st.s, st.keys.at(-1).s));
+      if (st.s > st.keys.at(-1).s + 0.01) st.keys.push({ t: Math.max(st.tau, st.keys.at(-1).t + 0.1), s: st.s, v: st.v });
+    }
+    const t = Math.max(b.t0, st.keys.at(-1).t + 0.2), from = st.end.pt, prev = st.keys.at(-1);
+    // (from standing, or pushed back to rolling forward and the other way round: either way along the edge; else on
+    // the way it moved: no U-turn)
+    const dir = prev.v < 0.5 || push !== !!prev.rev ? 0 : st.end.dir;
+    const key = (s, v) => {
+      // (drawn on past the last key standing: this one later than the drawn time, by the time the way takes)
+      let tk = t;
+      if (st.tau > prev.t + 0.01) { st.keys.push({ t: st.tau, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); tk = Math.max(t, st.tau + clamp((s - prev.s) / Math.max(b.gs, 2), 1, 20)); }
+      st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand });
+      st.lost = 0;
+    };
+    let to = standPt || hit;
+    const straightTo = (q) => Math.hypot(q.x - from.x, q.y - from.y);
+    // (standing about where it was: scatter, it stays; slow and a little behind: scatter along the way, it stays too)
+    if (!stand && (straightTo(hit) < (b.gs < 1.5 ? 25 : 2) || (b.gs < 1.5 && project(st.path, rx, ry, Math.max(0, st.path.len - 40), st.path.len).d < 15))) { key(st.path.len, b.gs < 1.5 ? 0 : Math.min(b.gs, 2)); return; }
+    // the way to it: each likely place for the reading (scored as in candidates) weighed with the way there from the
+    // last reading, its cost (see route) beyond the straight line counting half
+    // (at speed no turn sharper than 100 degrees at a junction; slowly up to 135, onto a stand)
+    const turnMax = Math.max(b.gs, prev.v) > 5 ? 100 : 135;
+    let pts = null;
+    if (standPt) pts = route(G, from, standPt, dir, turnMax);
+    else {
+      let best = Infinity;
+      for (const c of cands.slice(0, 6)) {
+        if (c.score > hit.score + 25) break;
+        const r = route(G, from, c, dir, turnMax);
+        if (!r || r.len > 1.6 * straightTo(c) + 40) continue;
+        const total = c.score + 0.5 * Math.max(0, r.cost - straightTo(c));
+        if (total < best) { best = total; to = c; pts = r; }
       }
     }
-    // (taken over: it starts where the reading is (or at its stand), moved there from where it is drawn over three
-    // seconds; no way to find between two places that may both be off)
-    if (!from) from = stand ? snap(G, G.x[stand.n], G.y[stand.n], 2) || hit : hit;
-    // where it goes: the reading's place, or that stand
-    const to = stand ? snap(G, G.x[stand.n], G.y[stand.n], 2) || hit : hit;
-    let pts = route(G, from, to, dir);
-    // (a way much longer than the straight line is no way it took: close by and slow, the reading is scatter and is
-    // left out; else the network cannot explain it, and the reading is followed freely)
-    const straight = Math.hypot(to.x - from.x, to.y - from.y), tooLong = (q) => !q || makePath(q).len > 2.5 * straight + 100;
-    // (it went on past a junction the other way than the reading shows: the way from that junction instead, and it
-    // moves across onto it over three seconds, keeping the distance it has come; no turning round)
-    let skip = 0;
-    if (tooLong(pts) && dir !== 0) {
-      const back = route(G, from, to, -dir);
-      const j = back && back.length > 2 ? Math.hypot(back[1][0] - from.x, back[1][1] - from.y) : Infinity;
-      if (!tooLong(back) && j <= 40 && from.e !== to.e) { pts = back.slice(1); skip = j; }
-    }
-    if (tooLong(pts)) pts = route(G, from, to, 0);
+    const straight = straightTo(to), tooLong = (q) => !q || q.len > 1.6 * straight + 40;
     if (tooLong(pts)) pts = null;
-    // (no way along the network explains it: the way it has is kept (a stop braked for where it is); the second such
-    // reading in a row, over 30 m off, moves it onto the network at the reading's place, blended over five seconds; it
-    // never leaves the network for this)
-    let anchor = false;
-    if (!pts && st.active) {
-      if (++st.lost < 2 || straight <= 30) {
-        if (b.gs < 1.5) Object.assign(st, { t0: b.t0, gs: 0, stop: true, sTo: Math.min(Math.max(st.sTo, st.s), st.s + (st.v * st.v) / 4) });
-        return;
-      }
-      (p.grWhy ??= {}).anchor = (p.grWhy.anchor || 0) + 1;
-      pts = [[to.x, to.y], [to.x, to.y]]; anchor = true;
+    // (the last reading put it just past a junction, this one shows the other way there: from that junction, the
+    // way beyond it taken back where it is not drawn yet)
+    if (!pts && dir !== 0) {
+      const back = route(G, from, to, -dir, turnMax);
+      const j = back && back.length > 2 ? Math.hypot(back[1][0] - from.x, back[1][1] - from.y) : Infinity;
+      if (!tooLong(back) && j <= 40 && st.path.len - j >= st.s - 0.5) { cutTo(st, G, st.path.len - j); pts = back.slice(1); pts.len = back.len - j; }
     }
-    if (!pts) return;
-    st.lost = 0;
-    // (and on beyond it the way it moves, for where it looks and where it rolls before the next reading)
-    const ux = Math.sin(b.trk * R), uy = Math.cos(b.trk * R), sTo = makePath(pts).len;
-    let forks = [];
-    if (!stand) { const on = onward(G, to, ux, uy, moving ? 300 : 60); forks = on.forks.map((f) => sTo + f); pts = pts.concat(on); }
-    const path = makePath(pts);
-    // (standing on a runway: lined up, facing along it the way the reading faces)
-    if (!stand) lineUp(st, G, to.e, b); else st.lineHd = null;
-    const wasActive = st.active;
-    // (standing mid-taxi: brakes to a stop where it is, as above; at a stand or on a runway it rolls there)
-    const halt = wasActive && b.gs < 0.5 && !stand && G.edges[to.e].k !== 2 && skip === 0 && !anchor;
-    const drawnAt = st.active ? [st.x + (st.oAt != null ? st.ox : 0), st.y + (st.oAt != null ? st.oy : 0)] : null;
-    Object.assign(st, { active: true, G, path, s: 0, sTo: halt ? Math.min(sTo, (st.v * st.v) / 4) : sTo, forks, t0: b.t0, gs: b.gs, stop: b.gs < 1.5, stand, standHd: stand && stand.hd >= 0 ? stand.hd : null, exit: false,
-      reverse: false });
-    if (skip > 0 && drawnAt) {
-      st.s = Math.min(path.len, skip); st.sTo = Math.max(st.sTo, st.s);
-      const q = at(path, st.s); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.oDur = 3000; st.x = q[0]; st.y = q[1];
+    // (behind the end of its way, on it: a reading late or scattered back; left out, no reason to turn round)
+    if (!pts && project(st.path, rx, ry, 0, st.path.len).d < 20) return;
+    if (!pts) {
+      // (no way along the network explains it: the second such reading in a row, over 30 m off, starts it afresh at
+      // the reading's place, blended over five seconds; else it is left out)
+      if (++st.lost >= 2 && straight > 30) { (p.grWhy ??= {}).anchor = (p.grWhy.anchor || 0) + 1; const tau = st.tau; begin(p, st, G, b, to, nowT, nowMs, stand); st.tau = Math.min(st.keys[0].t, tau); st.keys[0].t = st.tau; st.oDur = 5000; }
+      return;
     }
-    if (anchor && drawnAt) {
-      const q = at(path, 0); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.oDur = 5000; st.x = q[0]; st.y = q[1];
+    // (a reading after a long gap, far along the network (over 400 m, 40 s at its speed): started afresh there)
+    if (pts.len > Math.max(400, 40 * b.gs) && t - prev.t > 20) { (p.grWhy ??= {}).gap = (p.grWhy.gap || 0) + 1; begin(p, st, G, b, to, nowT, nowMs, stand); st.oDur = 5000; return; }
+    // (the readings far apart, over 20 s: it stood, or went slowly, and set off for this one only shortly before it; the
+    // drawn time skips the wait, unseen, instead of spreading the way over the whole gap or dashing it)
+    if (t - prev.t > 20) {
+      const t1 = Math.max(prev.t, t - (1.3 * pts.len) / Math.max(2, b.gs / 2) - 2);
+      if (t1 > prev.t + 0.5) { st.keys.push({ t: t1, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); if (st.tau >= prev.t - 0.01) st.tau = Math.max(st.tau, t1); }
     }
-    if (!wasActive) {
-      st.v = p.free?.v ?? 0; st.hdg = p.hdg; const q = at(path, 0); st.x = q[0]; st.y = q[1];
-      // (from where it is drawn onto the network over three seconds, not at once)
-      if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - q[0]; st.oy = py - q[1]; st.oAt = nowMs; st.oDur = 3000; }
-      if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
-    }
+    const L0 = st.path.len, add = pts.slice(1);
+    st.path = makePath(st.path.pts.concat(add));
+    st.end = { pt: to, dir: dirOn(G, to.e, [st.path.pts.at(-2) || [from.x, from.y], st.path.pts.at(-1)]) };
+    key(st.path.len, b.gs);
+    void L0;
   }
   // the runway logic or a free reading takes over: from where it is drawn, blended (see site/aircraft.mjs)
   function handOff(p, nowMs, why = "") {
@@ -330,84 +595,86 @@ export function createGround(load) {
     if (!st?.active) return;
     st.active = false; p.fol = null;
     if (p.pose) {
-      const v = st.v || 0, h = st.hdg ?? p.hdg;
-      p.old = { lat: p.pose.lat, lon: p.pose.lon, h: 0, hdg: h, ve: v * Math.sin(h * R), vn: v * Math.cos(h * R), vz: 0, om: 0, T: p.free?.T ?? 0 };
-      p.err = { at: nowMs, hDur: 3, pDur: 4 };
+      // (from where the network drew it, and the free way's last place too: the frame it is handed over, the free
+      // prediction has already moved that on to real time, and "never backwards" would pull it there at once)
+      const v = st.v || 0, h = st.hdg ?? p.hdg, pos = st.G ? ll(st.G, [st.x, st.y]) : p.pose, T = p.free?.T ?? 0;
+      const ve = v * Math.sin(h * R), vn = v * Math.cos(h * R);
+      p.old = { lat: pos.lat, lon: pos.lon, h: 0, hdg: h, ve, vn, vz: 0, om: 0, T };
+      p.free = { lat: pos.lat, lon: pos.lon, h: 0, hdg: h, v, T, ve, vn, vz: 0, om: 0 };
+      // (the further behind it was drawn, the slower the blend into real time: about 15 m/s more than its speed)
+      const gap = Math.hypot(...xy(st.G || { lat: 0, lon: 0, kx: 1 }, p.base?.lat ?? pos.lat, p.base?.lon ?? pos.lon).map((c, i) => c - [st.x, st.y][i]));
+      p.err = { at: nowMs, hDur: 3, pDur: st.G ? clamp(gap / 15, 4, 12) : 4 };
     }
   }
-  // every frame: the place along the planned way
+  // every frame: the place at the drawn time along the way the readings showed
   function step(p, P, b, T, nowMs, dt) {
-    let st = p.gr;
-    if (!st?.active) {
-      // (rolled out after landing, slow now: the network takes over from where the runway logic left it, on to the
-      // next exit ahead)
-      if (!b.air && p.rw?.mode === "out" && p.pose && (p.fol?.v ?? 99) < 12) {
-        const G = graphOf(p.near?.icao);
-        if (G) {
-          const [px, py] = xy(G, p.pose.lat, p.pose.lon), from = snap(G, px, py, 30, p.hdg);
-          if (from) {
-            const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, from, ux, uy, 900, true), pts = [[from.x, from.y], ...on];
-            const v = p.fol?.v ?? 10, path = makePath(pts);
-            p.gr = { active: true, G, path, s: 0, sTo: 0, forks: on.forks, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true, landed: true };
-            p.rw = null; p.fol = null;
-          }
-        }
-      }
-      if (!p.gr?.active) return P;
-      st = p.gr;
-    }
-    // (the runway logic takes it: this frame still where the network has it, the runway's follower starting from
-    // the blend next frame)
-    if (b.air || runwayHas(p, b)) {
-      handOff(p, nowMs, "runway-step"); p.fol = null;
+    const st = p.gr;
+    if (!st?.active) return P;
+    const K = st.keys, last = K[K.length - 1];
+    // (in the air, or rolling for take-off: the runway logic, blended from where it is drawn into real time, a little
+    // quicker a roll than the real one; the delay was mostly worked off lining up, see D below)
+    if (b.air || (st.roll && runwayHas(p, b))) {
+      handOff(p, nowMs, b.air ? "air" : "runway");
       const pos = ll(st.G, [st.x, st.y]);
       return { lat: pos.lat, lon: pos.lon, h: P.h, hdg: st.hdg ?? P.hdg, v: st.v };
     }
     const G = st.G, path = st.path, L = p.spec?.L || 38;
-    // where the reading says it is now: its place on the way, and on at its speed (easing off over a minute: ground
-    // readings are seldom, and on the network it cannot wander off; a stop is held where it was read)
-    const age = Math.max(0, T - st.t0), ahead = st.stop ? 0 : st.gs * 30 * (1 - Math.exp(-age / 30));
-    // (not past the next fork beyond the last reading before a reading shows which way: run past it, the other way
-    // would mean going back across)
-    const fork = (st.forks || []).find((f) => f > st.sTo + 1) ?? Infinity;
-    const sT = Math.min(clamp(st.sTo + ahead, 0, path.len), Math.max(st.sTo, fork));
-    // (after landing, slowing to taxiing speed and turning off at the next exit)
-    const err = sT - st.s;
-    let vDes = st.stop ? Math.min(12, Math.sqrt(2 * 2 * Math.max(0, err))) : clamp(st.gs + 0.08 * err, 0, Math.min(15, st.gs + 6));
-    if (st.exit) vDes = Math.min(vDes, 10);
-    if (fork < Infinity && !st.stop) vDes = Math.min(vDes, Math.sqrt(2 * 1.2 * Math.max(0, Math.max(st.sTo, fork) - st.s)));
-    if (err < 0.5 && st.stop) vDes = 0;
-    // (slower in the turns ahead: at most 1.5 m/s2 sideways)
-    const look = Math.max(20, st.v * 4), h0 = bearingXY(at(path, st.s), at(path, st.s + 8)), h1 = bearingXY(at(path, st.s + look), at(path, st.s + look + 8));
-    const turn = Math.abs(wrap(h1 - h0)) * R;
-    if (turn > 0.05) vDes = Math.min(vDes, Math.sqrt(1.5 * (look / turn)));
-    const acc = clamp((vDes - st.v) / 0.8, st.stop ? -2.2 : -1.5, 1.0);
-    st.v = Math.max(0, st.v + acc * dt);
-    st.s = Math.min(path.len, st.s + st.v * dt);
-    if (st.s >= path.len - 0.01) st.v = 0;
-    const q = at(path, st.s);
+    // the drawn time: about the delay behind, faster where nothing moves, never past the last reading (braking
+    // towards it: a hold until the next comes)
+    const D = st.catchUp ? 0 : clamp(1.6 * (st.gap ?? 4) + (st.age ?? 1) + 3, 5, 30), d = T - st.tau;
+    const still = sAt(st, st.tau + 1.5) - sAt(st, st.tau) < 0.05;
+    // (after landing gently: the drawn time at least 0.75 of real time and changing slowly, the roll-out a little
+    // longer than the real one, no sudden braking)
+    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : 1.35), rr = st.landed ? 0.1 : 0.4;
+    st.r = still ? want : st.r + clamp(want - st.r, -rr * dt, rr * dt);
+    // (standing at the last reading: on in time at the same place, the delay worked off unseen; a reading moving on
+    // from there gets its time after the drawn one, see reading)
+    const standing = last.v < 0.5, cap = standing ? Infinity : Math.max(0, (last.t - st.tau) / 1.5), goal = Math.min(st.r, cap);
+    st.re = goal < st.re ? goal : Math.min(goal, st.re + 0.6 * dt);
+    if (still) st.re = goal;
+    st.tau = Math.min(standing ? T : last.t, st.tau + st.re * dt);
+    const s = Math.max(st.s, sAt(st, st.tau)), k = keyAt(st, st.tau);
+    st.v = dt > 0 ? (s - st.s) / dt : 0;
+    st.s = s;
+    const q = at(path, s);
     st.x = q[0]; st.y = q[1];
     // (the offset from where it was drawn when the network took it, fading out)
     let qx = q[0], qy = q[1];
     if (st.oAt != null) {
-      const f = clamp((nowMs - st.oAt) / (st.oDur || 3000), 0, 1), k = 1 - f * f * (3 - 2 * f);
-      qx += st.ox * k; qy += st.oy * k;
+      const f = clamp((nowMs - st.oAt) / (st.oDur || 3000), 0, 1), kk = 1 - f * f * (3 - 2 * f);
+      qx += st.ox * kk; qy += st.oy * kk;
       if (f >= 1) st.oAt = null;
     }
-    // its heading: towards the way a little ahead (the nose wheel on the line); standing it keeps it, on a stand it
-    // turns to the stand's; pushed back the other way round
+    // its heading: towards the way a little ahead (the nose wheel on the line), at most 25 degrees a second;
+    // pushed back the other way round; standing at a stand it turns to the stand's heading, lined up to the runway's
+    const nk = K[Math.min(K.length - 1, st.ki + 1)];
     let hd = st.hdg ?? P.hdg;
     if (st.v > 0.3) {
-      const t = bearingXY(q, at(path, st.s + Math.max(4, 0.4 * L)));
-      const want = st.reverse ? t + 180 : t;
-      hd += wrap(want - hd) * Math.min(1, dt * 3);
-    } else if (st.standHd != null && st.s > path.len - 15) hd += clamp(wrap(st.standHd - hd), -10 * dt, 10 * dt);
-    else if (st.lineHd != null) hd += clamp(wrap(st.lineHd - hd), -10 * dt, 10 * dt);
+      const t2 = bearingXY(q, at(path, s + Math.max(4, 0.4 * L)));
+      const want2 = nk?.rev ? t2 + 180 : t2;
+      if (path.len - s > 1) hd += clamp(wrap(want2 - hd) * Math.min(1, dt * 3), -25 * dt, 25 * dt);
+    } else {
+      const atEnd = path.len - s < 15;
+      if (k.stand?.hd >= 0 && atEnd) hd += clamp(wrap(k.stand.hd - hd), -10 * dt, 10 * dt);
+      else if (k.line != null) hd += clamp(wrap(k.line - hd), -10 * dt, 10 * dt);
+    }
     st.hdg = (hd + 360) % 360;
     const pos = ll(G, [qx, qy]);
     p.free = { lat: pos.lat, lon: pos.lon, h: 0, hdg: st.hdg, v: st.v, T, ve: st.v * Math.sin(st.hdg * R), vn: st.v * Math.cos(st.hdg * R), vz: 0, om: 0 };
     p.old = null;
+    // (the keys long passed are let go)
+    if (st.ki > 40) { st.keys = K.slice(st.ki - 5); st.ki = 5; }
     return { lat: pos.lat, lon: pos.lon, h: 0, hdg: st.hdg, v: st.v };
   }
-  return { reading, step, graphOf, _graphs: graphs };
+  // a place on the ground put onto the airport's network (within tol metres), for the route drawn on the map; null
+  // without one
+  function snapLL(icao, lat, lon, tol = 40) {
+    const G = graphOf(icao);
+    if (!G) return null;
+    const [x, y] = xy(G, lat, lon), q = snap(G, x, y, tol);
+    return q ? ll(G, [q.x, q.y]) : null;
+  }
+  // (how far behind real time it is drawn, in seconds; 0 when the network does not have it)
+  const delay = (p, T) => (p.gr?.active ? Math.max(0, T - p.gr.tau) : 0);
+  return { reading, step, graphOf, snapLL, delay, _graphs: graphs };
 }

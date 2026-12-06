@@ -251,9 +251,6 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   // (on the ground at an airport with its network: where along the taxiways it heads, see site/ground.mjs)
   GROUND?.reading(p, b, nowMs);
   p.base = b;
-  // (its way as read, a place every 4 s at most, half an hour: the flown part of its route on the map)
-  const tr = p.trail || (p.trail = []), lt = tr[tr.length - 1];
-  if (!lt || b.t0 - lt[0] >= 4) { tr.push([b.t0, b.lat, b.lon, b.air ? b.h : 0]); while (tr.length > 450) tr.shift(); }
   p.gnd = ground || 0;
   return true;
 }
@@ -363,6 +360,64 @@ export function advance(p, T, nowMs, dt, stats = null) {
     if (Math.abs(dh) > lim) P = { ...P, h: p.pose.h + Math.sign(dh) * lim };
   }
   attitude(p, P, dt);
+  drawnTrail(p, T);
+}
+
+// the way it was drawn, for the flown part of its route on the map (see flown): a place whenever the heading has
+// turned by 3 degrees, the height changed by 25 m, or 15 s went by since the last (on the ground every 150 m), half an
+// hour at most: [T, lat, lon, height, heading]. So the route drawn is the way the aircraft went on the map, on the
+// taxiways it followed and at the heights it was drawn at, never the readings (which lie ahead of it, beside the
+// taxiway, at the barometric height)
+function drawnTrail(p, T) {
+  const P = p.pose, tr = p.dtrail || (p.dtrail = []), lt = tr[tr.length - 1];
+  if (lt) {
+    if (T - lt[0] < 0.5) return;
+    const m = Math.hypot((P.lon - lt[2]) * 111320 * Math.cos(P.lat * R), (P.lat - lt[1]) * 111320);
+    if (m < 1.5 || !(Math.abs(wrap(p.hdg - lt[4])) >= 3 || Math.abs(P.h - lt[3]) >= 25 || T - lt[0] >= 15 || (P.h < 5 && m >= 150))) return;
+  }
+  tr.push([T, P.lat, P.lon, P.h, p.hdg]);
+  while (tr.length > 700 || T - tr[0][0] > 1800) tr.shift();
+}
+
+// the flown part of an aircraft's route, as places { lat, lon, h } from its oldest to where it is drawn now: the
+// relay's trail (its readings over the last half hour, relay/air.mjs) up to where this page started drawing it, then
+// the way it was drawn (see drawnTrail). The relay's readings on the ground are put onto the taxiway network; the
+// relay's trail ends where the drawn way begins (its readings after that point lie ahead of where it was first drawn,
+// and drew a spike forward and back); its heights are eased into the drawn ones over the last 4 km before that
+export function flown(p, trail = []) {
+  if (!p.pose) return [];
+  const mine = p.dtrail || [], first = mine[0], gnd = p.gnd || 0, out = [];
+  const rel = trail.filter((q) => !first || q[0] < first[0] - 1).map((q) => {
+    const o = { lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 };
+    if (!q[3] && GROUND?.snapLL && p.near?.icao) { const s = GROUND.snapLL(p.near.icao, o.lat, o.lon); if (s) { o.lat = s.lat; o.lon = s.lon; } }
+    return o;
+  });
+  if (first && rel.length) {
+    // (where the drawn way begins on the relay's line: the nearest point of its last pieces)
+    const kx = 111320 * Math.cos(first[1] * R), f = { x: first[2] * kx, y: first[1] * 111320 };
+    let best = null;
+    for (let i = Math.max(1, rel.length - 25); i < rel.length; i++) {
+      const a = rel[i - 1], b = rel[i], ax = a.lon * kx, ay = a.lat * 111320, dx = b.lon * kx - ax, dy = b.lat * 111320 - ay, L2 = dx * dx + dy * dy || 1;
+      const t = clamp(((f.x - ax) * dx + (f.y - ay) * dy) / L2, 0, 1), d = Math.hypot(ax + dx * t - f.x, ay + dy * t - f.y);
+      if (!best || d < best.d) best = { i, t, d };
+    }
+    const last = rel[rel.length - 1], dLast = Math.hypot((last.lon - first[2]) * kx, (last.lat - first[1]) * 111320);
+    if (best && best.d < Math.min(300, dLast)) rel.length = best.t > 0.02 ? best.i : best.i - 1;
+    // (the heights eased into the drawn one at the join)
+    const j = rel[rel.length - 1];
+    if (j) {
+      const dh = first[3] - j.h;
+      let along = 0;
+      for (let i = rel.length - 1; i >= 0 && along < 4000; i--) {
+        if (i < rel.length - 1) along += Math.hypot((rel[i + 1].lon - rel[i].lon) * kx, (rel[i + 1].lat - rel[i].lat) * 111320);
+        if (rel[i].h > 0 || dh > 0) rel[i].h = Math.max(0, rel[i].h + dh * (1 - along / 4000));
+      }
+    }
+  }
+  out.push(...rel);
+  for (const q of mine) out.push({ lat: q[1], lon: q[2], h: q[3] });
+  out.push({ lat: p.pose.lat, lon: p.pose.lon, h: p.pose.h });
+  return out;
 }
 
 // on (or on the line of) a runway: the pose drawn moves from the free one onto the runway's, by a weight that grows
@@ -665,12 +720,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function routePieces(gt, V) {
     const p = routeSel && planes.get(routeSel.hex);
     if (!p || !p.pose) return NONE_ROUTE;
-    const col = hex3(p.colour || NONE), pieces = [], drops = [], gnd = p.gnd || 0;
-    // (the flown part: the relay's older places, then this page's, then where it is drawn now)
-    const mine = p.trail || [], first = mine.length ? mine[0][0] : Infinity;
-    const pts = routeSel.trail.filter((q) => q[0] < first - 2).map((q) => ({ t: q[0], lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 }));
-    for (const q of mine) pts.push({ t: q[0], lat: q[1], lon: q[2], h: q[3] });
-    pts.push({ lat: p.pose.lat, lon: p.pose.lon, h: p.pose.h });
+    const col = hex3(p.colour || NONE), pieces = [], drops = [];
+    // (the flown part: the relay's older places, then the way this page drew it, up to where it is drawn now)
+    const pts = flown(p, routeSel.trail);
     const seg = (a, b, w, alpha, dash, along) => {
       const e = (b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
       if (len < 0.5) return 0;
