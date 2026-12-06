@@ -3805,8 +3805,9 @@ function startFollow(what) {
 // a vehicle asked for from a station's departures (goToVehicle): followed as from its card's button
 function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? shownVehicle.line : "" }); }
 function followHold() {
-  const w = following?.want;
-  return w ? (following.hex ? { center: w.center, elevation: w.elevation } : { center: w.center }) : {};
+  // (MapLibre wants the middle as { lng, lat } here: an array made it throw inside its frame, and the map stood still)
+  const w = following?.want, center = w && { lng: w.center[0], lat: w.center[1] };
+  return w ? (following.hex ? { center, elevation: w.elevation } : { center }) : {};
 }
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
