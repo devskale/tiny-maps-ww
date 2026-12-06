@@ -2397,7 +2397,9 @@ let depTimer = 0;
 // page (data-air); online the relay runs outside Cloudflare, and its address goes here (and into the pages'
 // connect-src, see docs/aircraft.md). Empty: no aircraft, no setting, nothing is asked
 const AIR_ONLINE = "https://air.nenaj.at";
-const AIR_BASE = document.documentElement.dataset.air || AIR_ONLINE;
+// (the online relay answers only maps.nenaj.at and world.nenaj.at: elsewhere, a copy run on another computer without its
+// own relay, there are no aircraft rather than failed requests)
+const AIR_BASE = document.documentElement.dataset.air || (/(^|\.)nenaj\.at$/.test(location.hostname) ? AIR_ONLINE : "");
 let air = null, airLoading = false, airTimer = 0;
 const airOn = () => localStorage.getItem("tv-air") !== "off";
 const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
