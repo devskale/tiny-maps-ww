@@ -3771,6 +3771,8 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
+  try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   rideFoldButton();
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
@@ -3807,7 +3809,9 @@ function startRide(v) {
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
-      if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
+      // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
+      const pinching = performance.now() - (riding.pinchAt || 0) < 250;
+      if (riding.free || (pinching && (riding.ego || riding.side))) {}
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
@@ -3823,7 +3827,7 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
@@ -4010,7 +4014,10 @@ function setView(view) {
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
   // further); "Von oben" or getting off gives the map back
   riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; $("rideRecenter").hidden = true;
-  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[low ? "disable" : "enable"]();
+  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) {
+    // (back from the cab or the side: the zoom round the middle again, see startRide)
+    if (low) map[h]?.disable(); else map[h]?.enable(h === "scrollZoom" || h === "touchZoomRotate" ? { around: "center" } : undefined);
+  }
   if (low) {
     if (was === "top") {
       riding.sky = map.getSky?.();
@@ -4076,6 +4083,7 @@ function stopRide() {
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
+  try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   rideBlips(false);
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
