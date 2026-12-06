@@ -325,7 +325,155 @@ function modes(s, style) {
 
 // the primary flight display: the attitude, the speed tape left, the height tape and the climb right, the heading
 // below, the modes on top. Square (Airbus, Boeing, regional) or wide (with the heading arc beside: 787, A350, 737 MAX)
+/* ---------- the Boeing displays (737, 757/767, 777, 787, 747 and the decks in their manner): the flight display with
+   the large attitude, the grey speed and altitude tapes, the vertical speed scale at the right edge, the heading arc
+   below and the mode boxes on top; the navigation display in its map mode. Drawn from the flight's values ---------- */
+function boeingPfd(g, w, h, s) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  const cx = w * 0.47, cy = h * 0.47, r = Math.min(w * 0.27, h * 0.3), ppd = r / 13;
+  // (the attitude: square with cut corners, sky over ground, the pitch ladder every 2.5 degrees)
+  g.save();
+  g.beginPath(); rr(g, cx - r, cy - r * 1.05, r * 2, r * 2.1, r * 0.28); g.clip();
+  g.translate(cx, cy); g.rotate(-(s.roll || 0) * R); g.translate(0, (s.pitch || 0) * ppd);
+  g.fillStyle = "#3D8BDA"; g.fillRect(-w, -w * 2, w * 2, w * 2);
+  g.fillStyle = "#8C5B2E"; g.fillRect(-w, 0, w * 2, w * 2);
+  g.strokeStyle = C.white; g.lineWidth = Math.max(2, h * 0.005); g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.stroke();
+  g.lineWidth = Math.max(1.5, h * 0.004);
+  for (let p = -30; p <= 30; p += 2.5) {
+    if (!p) continue;
+    const y = -p * ppd, l = p % 10 === 0 ? r * 0.5 : p % 5 === 0 ? r * 0.26 : r * 0.12;
+    g.beginPath(); g.moveTo(-l / 2, y); g.lineTo(l / 2, y); g.stroke();
+    if (p % 10 === 0) { txt(g, String(Math.abs(p)), -l / 2 - h * 0.025, y, h * 0.032); txt(g, String(Math.abs(p)), l / 2 + h * 0.025, y, h * 0.032); }
+  }
+  g.restore();
+  // (the bank scale: the arc's marks and the pointer, white)
+  g.save(); g.translate(cx, cy);
+  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.004);
+  for (const a of [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60]) { const k = a * R, l = Math.abs(a) % 30 === 0 ? 0.1 : 0.06; g.beginPath(); g.moveTo(Math.sin(k) * r * 1.0, -Math.cos(k) * r * 1.0); g.lineTo(Math.sin(k) * r * (1 + l), -Math.cos(k) * r * (1 + l)); g.stroke(); }
+  g.fillStyle = C.white; g.beginPath(); g.moveTo(0, -r * 1.0); g.lineTo(-r * 0.05, -r * 1.1); g.lineTo(r * 0.05, -r * 1.1); g.fill();
+  g.rotate(-(s.roll || 0) * R);
+  g.beginPath(); g.moveTo(0, -r * 0.98); g.lineTo(-r * 0.05, -r * 0.88); g.lineTo(r * 0.05, -r * 0.88); g.closePath(); g.strokeStyle = C.white; g.stroke();
+  g.restore();
+  // (the aircraft symbol: two L-shaped bars and the square, black with white edges)
+  g.save(); g.translate(cx, cy);
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = Math.max(2, h * 0.005);
+  for (const k of [-1, 1]) {
+    g.beginPath(); g.moveTo(k * r * 0.62, -h * 0.01); g.lineTo(k * r * 0.24, -h * 0.01); g.lineTo(k * r * 0.24, h * 0.04); g.lineTo(k * r * 0.3, h * 0.04); g.lineTo(k * r * 0.3, h * 0.01); g.lineTo(k * r * 0.62, h * 0.01); g.closePath(); g.fill(); g.stroke();
+  }
+  g.fillRect(-h * 0.011, -h * 0.011, h * 0.022, h * 0.022); g.strokeRect(-h * 0.011, -h * 0.011, h * 0.022, h * 0.022);
+  g.restore();
+  // (the speed tape, grey, ticks every 10 knots, the figures every 20, the value in its box with the pointer)
+  const spd = Math.max(0, s.ias ?? s.gs ?? 0), tx = w * 0.04, tw = w * 0.11, ty = cy - h * 0.33, th = h * 0.66, kpx = th / 100;
+  g.fillStyle = "#42474D"; g.fillRect(tx, ty, tw, th);
+  g.save(); g.beginPath(); g.rect(tx, ty, tw, th); g.clip();
+  g.strokeStyle = C.white; g.lineWidth = 1.5;
+  for (let v = Math.floor((spd - 60) / 10) * 10; v <= spd + 60; v += 10) {
+    if (v < 30) continue;
+    const y = cy - (v - spd) * kpx;
+    g.beginPath(); g.moveTo(tx + tw * 0.8, y); g.lineTo(tx + tw, y); g.stroke();
+    if (v % 20 === 0) txt(g, String(v), tx + tw * 0.42, y, h * 0.036);
+  }
+  g.restore();
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(tx, cy - h * 0.035); g.lineTo(tx + tw * 0.92, cy - h * 0.035); g.lineTo(tx + tw * 0.92, cy - h * 0.012); g.lineTo(tx + tw * 1.06, cy); g.lineTo(tx + tw * 0.92, cy + h * 0.012); g.lineTo(tx + tw * 0.92, cy + h * 0.035); g.lineTo(tx, cy + h * 0.035); g.closePath(); g.fill(); g.stroke();
+  txt(g, String(Math.round(spd)), tx + tw * 0.46, cy, h * 0.048);
+  txt(g, "GS", tx + tw * 0.5, ty - h * 0.03, h * 0.032, C.white);
+  // (the altitude tape: grey, every 100 ft a tick, the figures every 200, the value in its box; the selected
+  // altitude magenta over it, the pressure under it)
+  const alt = s.alt ?? 0, ax = w * 0.79, aw = w * 0.11, fpx = th / 800;
+  g.fillStyle = "#42474D"; g.fillRect(ax, ty, aw, th);
+  g.save(); g.beginPath(); g.rect(ax, ty, aw, th); g.clip();
+  for (let v = Math.floor((alt - 500) / 100) * 100; v <= alt + 500; v += 100) {
+    const y = cy - (v - alt) * fpx;
+    g.strokeStyle = C.white; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ax, y); g.lineTo(ax + aw * 0.16, y); g.stroke();
+    if (v % 200 === 0) txt(g, String(v), ax + aw * 0.6, y, h * 0.032);
+  }
+  if (s.selAlt != null && Math.abs(s.selAlt - alt) < 500) { const by = cy - (s.selAlt - alt) * fpx; g.strokeStyle = C.magenta; g.lineWidth = 3; g.strokeRect(ax + 1, by - h * 0.018, aw * 0.12, h * 0.036); }
+  g.restore();
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(ax + aw * 1.08, cy - h * 0.035); g.lineTo(ax + aw * 0.08, cy - h * 0.035); g.lineTo(ax + aw * 0.08, cy - h * 0.012); g.lineTo(ax - aw * 0.04, cy); g.lineTo(ax + aw * 0.08, cy + h * 0.012); g.lineTo(ax + aw * 0.08, cy + h * 0.035); g.lineTo(ax + aw * 1.08, cy + h * 0.035); g.closePath(); g.fill(); g.stroke();
+  txt(g, String(Math.round(alt / 20) * 20), ax + aw * 0.58, cy, h * 0.044);
+  txt(g, s.selAlt != null ? String(Math.round(s.selAlt / 100) * 100) : "", ax + aw * 0.5, ty - h * 0.03, h * 0.04, C.magenta);
+  txt(g, s.std ? "STD" : s.qnh != null ? `${Math.round(s.qnh)} HPA` : "", ax + aw * 0.5, ty + th + h * 0.03, h * 0.036, C.green);
+  // (the vertical speed: a scale at the right edge, 1, 2 and 6 thousand ft/min, a needle from beyond the edge)
+  const vx = w * 0.925, vh = th * 0.86, vs = s.vs || 0, f = (v) => Math.sign(v) * (Math.abs(v) <= 1000 ? Math.abs(v) / 1000 * 0.45 : Math.abs(v) <= 2000 ? 0.45 + (Math.abs(v) - 1000) / 1000 * 0.25 : 0.7 + Math.min(1, (Math.abs(v) - 2000) / 4000) * 0.3);
+  g.fillStyle = "#42474D"; g.beginPath(); g.moveTo(vx, cy - vh / 2); g.lineTo(vx + w * 0.035, cy - vh / 2); g.lineTo(vx + w * 0.055, cy - vh * 0.12); g.lineTo(vx + w * 0.055, cy + vh * 0.12); g.lineTo(vx + w * 0.035, cy + vh / 2); g.lineTo(vx, cy + vh / 2); g.closePath(); g.fill();
+  for (const v of [-6000, -2000, -1000, 0, 1000, 2000, 6000]) { const y = cy - f(v) * vh / 2; g.strokeStyle = C.white; g.lineWidth = 1.5; g.beginPath(); g.moveTo(vx + w * 0.005, y); g.lineTo(vx + w * 0.015, y); g.stroke(); if (v) txt(g, String(Math.abs(v / 1000)), vx + w * 0.024, y, h * 0.026); }
+  g.strokeStyle = C.white; g.lineWidth = Math.max(2, h * 0.006); g.beginPath(); g.moveTo(vx + w * 0.08, cy); g.lineTo(vx + w * 0.005, cy - f(vs) * vh / 2); g.stroke();
+  if (Math.abs(vs) > 400) txt(g, String(Math.round(Math.abs(vs) / 50) * 50), vx + w * 0.03, vs > 0 ? cy - vh / 2 - h * 0.025 : cy + vh / 2 + h * 0.025, h * 0.03, C.white);
+  // (the heading: the compass arc under the attitude, the box with the heading, the magenta bug)
+  const hd = s.hdg ?? 0, R0 = r * 1.15, oy = h * 0.83 + R0 * 0.82;
+  g.save(); g.beginPath(); g.rect(cx - r * 1.4, h * 0.8, r * 2.8, h * 0.2); g.clip();
+  g.fillStyle = "#42474D"; g.beginPath(); g.arc(cx, oy, R0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = C.white; g.lineWidth = 1.5;
+  for (let v = 0; v < 360; v += 5) {
+    const a = (v - hd) * R, l = v % 10 === 0 ? 0.08 : 0.04;
+    g.beginPath(); g.moveTo(cx + Math.sin(a) * R0, oy - Math.cos(a) * R0); g.lineTo(cx + Math.sin(a) * R0 * (1 - l), oy - Math.cos(a) * R0 * (1 - l)); g.stroke();
+    if (v % 30 === 0 && Math.abs(((v - hd + 540) % 360) - 180) < 50) txt(g, String(v / 10), cx + Math.sin(a) * R0 * 0.84, oy - Math.cos(a) * R0 * 0.84, h * 0.032);
+  }
+  if (s.selHdg != null) { const a = (s.selHdg - hd) * R; g.save(); g.translate(cx + Math.sin(a) * R0, oy - Math.cos(a) * R0); g.rotate(a); g.strokeStyle = C.magenta; g.lineWidth = 3; g.strokeRect(-h * 0.015, 0, h * 0.03, h * 0.02); g.restore(); }
+  g.restore();
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5; g.fillRect(cx - h * 0.05, h * 0.8, h * 0.1, h * 0.045); g.strokeRect(cx - h * 0.05, h * 0.8, h * 0.1, h * 0.045);
+  txt(g, p3(hd), cx, h * 0.823, h * 0.038);
+  txt(g, "MAG", cx + h * 0.085, h * 0.823, h * 0.026, C.green);
+  if (s.selHdg != null) txt(g, `${p3(s.selHdg)} H`, cx - r * 1.3, h * 0.84, h * 0.032, C.magenta, "left");
+  // (the modes: three boxes on top, green, the autopilot's status under them)
+  const M = modes(s, "boeing");
+  g.fillStyle = "#000"; g.fillRect(cx - r * 1.1, h * 0.005, r * 2.2, h * 0.06);
+  g.strokeStyle = C.white; g.lineWidth = 1;
+  for (let i = 0; i < 3; i++) { const x = cx - r * 1.1 + (i * r * 2.2) / 3; if (i) { g.beginPath(); g.moveTo(x, h * 0.01); g.lineTo(x, h * 0.06); g.stroke(); } txt(g, M[i] || "", x + r * 1.1 / 3, h * 0.035, h * 0.036, C.green); }
+  if (M[4]) { g.strokeStyle = C.green; g.lineWidth = 1.5; g.strokeRect(cx - h * 0.05, h * 0.085, h * 0.1, h * 0.04); txt(g, M[4], cx, h * 0.105, h * 0.032, C.green); }
+}
+function boeingNd(g, w, h, s, x0 = 0) {
+  if (!x0) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
+  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  const trk = s.trk ?? s.hdg ?? 0, hd = s.hdg ?? trk, cx = w / 2, cy = h * 0.86, R0 = Math.min(w * 0.47, h * 0.72);
+  // (the map mode: track up, the white arc and its marks, the range ring half way, dashed)
+  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.004);
+  g.beginPath(); g.arc(cx, cy, R0, (-90 - 46) * R, (-90 + 46) * R); g.stroke();
+  for (let v = 0; v < 360; v += 5) {
+    if (Math.abs(((v - trk + 540) % 360) - 180) > 46) continue;
+    const a = (v - trk) * R, l = v % 10 === 0 ? 0.04 : 0.02;
+    g.beginPath(); g.moveTo(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.lineTo(cx + Math.sin(a) * R0 * (1 - l), cy - Math.cos(a) * R0 * (1 - l)); g.stroke();
+    if (v % 30 === 0) txt(g, String(v / 10), cx + Math.sin(a) * R0 * 0.92, cy - Math.cos(a) * R0 * 0.92, h * 0.036);
+  }
+  g.setLineDash([h * 0.01, h * 0.015]); g.lineWidth = 1;
+  g.beginPath(); g.arc(cx, cy, R0 / 2, (-90 - 46) * R, (-90 + 46) * R); g.stroke(); g.setLineDash([]);
+  const range = s.to?.dist > 80 ? 160 : s.to?.dist > 40 ? 80 : s.to?.dist > 20 ? 40 : 20;
+  txt(g, String(range / 2), cx - R0 * 0.36, cy - R0 * 0.36, h * 0.03);
+  // (the route to the destination, magenta, its star; the heading's pointer, the track line)
+  if (s.to && s.to.brg != null) {
+    const a = (s.to.brg - trk) * R, d = Math.min(1.3, s.to.dist / range) * R0, px = cx + Math.sin(a) * d, py = cy - Math.cos(a) * d;
+    g.strokeStyle = C.magenta; g.lineWidth = Math.max(2, h * 0.006); g.beginPath(); g.moveTo(cx, cy); g.lineTo(px, py); g.stroke();
+    g.beginPath(); for (let i = 0; i < 8; i++) { const rr2 = i % 2 ? h * 0.008 : h * 0.022, b = (i * 45) * R; g.lineTo(px + Math.sin(b) * rr2, py - Math.cos(b) * rr2); } g.closePath(); g.stroke();
+    txt(g, s.to.id || "", px + h * 0.03, py, h * 0.034, C.magenta, "left");
+  }
+  g.strokeStyle = C.white; g.lineWidth = 1; g.setLineDash([h * 0.012, h * 0.01]); g.beginPath(); g.moveTo(cx, cy - h * 0.03); g.lineTo(cx, cy - R0); g.stroke(); g.setLineDash([]);
+  const ha = (hd - trk) * R; g.fillStyle = C.white; g.save(); g.translate(cx + Math.sin(ha) * R0, cy - Math.cos(ha) * R0); g.rotate(ha); g.beginPath(); g.moveTo(0, 0); g.lineTo(-h * 0.012, -h * 0.025); g.lineTo(h * 0.012, -h * 0.025); g.fill(); g.restore();
+  if (s.selHdg != null && Math.abs(((s.selHdg - trk + 540) % 360) - 180) < 46) { const a = (s.selHdg - trk) * R; g.save(); g.translate(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.rotate(a); g.strokeStyle = C.magenta; g.lineWidth = 2.5; g.strokeRect(-h * 0.014, -h * 0.022, h * 0.028, h * 0.022); g.restore(); }
+  // (the aircraft: a white triangle)
+  g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - h * 0.035); g.lineTo(cx - h * 0.022, cy + h * 0.02); g.lineTo(cx + h * 0.022, cy + h * 0.02); g.closePath(); g.stroke();
+  // (top left: ground speed, the true airspeed and the wind not in the data; top: the track in its box; top right the
+  // destination, its distance and the arrival time from the distance and the ground speed)
+  txt(g, `GS${Math.round(s.gs || 0)}  TAS---`, w * 0.03, h * 0.045, h * 0.036, C.white, "left");
+  txt(g, "---°/ ---", w * 0.03, h * 0.09, h * 0.032, C.white, "left");
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5; g.fillRect(cx - h * 0.055, h * 0.02, h * 0.11, h * 0.05); g.strokeRect(cx - h * 0.055, h * 0.02, h * 0.11, h * 0.05);
+  txt(g, "TRK", cx - h * 0.1, h * 0.045, h * 0.03, C.green); txt(g, p3(trk), cx, h * 0.045, h * 0.04); txt(g, "MAG", cx + h * 0.1, h * 0.045, h * 0.03, C.green);
+  if (s.to) {
+    txt(g, s.to.id || "", w * 0.97, h * 0.045, h * 0.036, C.magenta, "right");
+    if ((s.gs || 0) > 50) { const eta = new Date(Date.now() + (s.to.dist / s.gs) * 3600e3); txt(g, `${String(eta.getUTCHours()).padStart(2, "0")}${String(eta.getUTCMinutes()).padStart(2, "0")}z`, w * 0.97, h * 0.09, h * 0.032, C.white, "right"); }
+    txt(g, `${s.to.dist.toFixed(1)} NM`, w * 0.97, h * 0.135, h * 0.032, C.white, "right");
+  }
+  g.restore();
+}
+
 export function pfd(g, w, h, s, style) {
+  // (the Boeings and the decks in their manner: their own flight display; on a wide screen the map beside it)
+  if (style !== "airbus") {
+    if (w > h * 1.15) { const pw = Math.round(h * 1.15); g.save(); g.beginPath(); g.rect(0, 0, pw, h); g.clip(); boeingPfd(g, pw, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(pw, 0, w - pw, h); boeingNd(g, w - pw, h, s, pw); }
+    else boeingPfd(g, w, h, s);
+    return;
+  }
   g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
   const wide = w > h * 1.15, H = Math.min(h, wide ? w * 0.62 : h), W = wide ? H * 1.02 : w, X0 = wide ? w * 0.04 : 0;
   const cx = X0 + W * 0.5, cy = H * 0.5, r = H * 0.27, ppd = r / 16;
@@ -446,6 +594,7 @@ export function pfd(g, w, h, s, style) {
 // the navigation display in its arc mode: the heading up, the compass's arc, range rings, the track line, the
 // destination with its distance (where the route is known), ground speed
 export function nd(g, w, h, s, style, x0 = 0) {
+  if (style !== "airbus") return boeingNd(g, w, h, s, x0);
   if (!x0) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
   g.save(); g.translate(x0, 0);
   g.beginPath(); g.rect(0, 0, w, h); g.clip();

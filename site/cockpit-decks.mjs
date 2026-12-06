@@ -26,9 +26,9 @@ import { AP, EFIS, styleOf } from "./cockpit-panels.mjs";
      sidestick / yoke / ga: the controls; tables (Airbus pull-out tables), hud (the 787's folded head-up displays)
    th the colours: the lining round the windows, the panels, the glareshield, the autopilot panel, the seats, and the
    atlas's tiles (name, size, painter, seed) ---------- */
-const AIRBUS = { style: "airbus", panel: "#3F4B57", lining: "#8A96A2", frame: "#76838F", glare: "#2B3239", ap: "#3A4651", floor: "#24282C", seat: "#3B4652", seat2: "#2E3640",
+const AIRBUS = { style: "airbus", panel: "#4E5C69", lining: "#9AA6B1", frame: "#7F8C98", glare: "#2B3239", ap: "#465461", floor: "#24282C", seat: "#3B4652", seat2: "#2E3640",
   legend: "#C7D0D8", glowLegend: "#E4ECF4", knob: "#20252B", knobHi: "#8E979F", digits: "#FF9A1F", lever: "#1E2226" };
-const BOEING = { style: "boeing", panel: "#5A646E", lining: "#AAB1B8", frame: "#8E979F", glare: "#2C3136", ap: "#59636D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
+const BOEING = { style: "boeing", panel: "#34393E", lining: "#6B7278", frame: "#555C62", glare: "#1C1F22", ap: "#41474D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
   legend: "#E6E9EC", glowLegend: "#F2F2EE", knob: "#25292E", knobHi: "#A0A7AE", digits: "#F4F1E8", screws: 1, lever: "#E9E6DF" };
 const TILES = (oh, extra = []) => [["main", 2048, 560, "mainReal", 3], ["oh", 900, 1300, "overheadReal", 7], ["fcu", 1100, 150, "apReal", 5], ["efis", 420, 150, "efisReal", 9],
   ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ...extra];
@@ -64,16 +64,17 @@ F.a330 = like(F.a320, { th: { ...AIRBUS, panel: "#46525E", lining: "#9AA5B0", ti
   displays: [["pfd", 0.72, -0.47, 0.19, 0.19, 1], ["nd", 0.47, -0.47, 0.19, 0.19, 1], ["ewd", 0, -0.45, 0.19, 0.19], ["sd", 0, -0.67, 0.19, 0.19]] });
 // A350: six large landscape screens (the outer ones the side displays), a lighter lining, the deep "mask" of the
 // windscreen's frame; sidesticks; keyboards with trackballs on the pedestal
-F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#4A5663", lining: "#A9B3BD", frame: "#2E353C", glare: "#30373F", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.56,
+F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#25292E", lining: "#A9B3BD", frame: "#2E353C", glare: "#1E2226", ap: "#4A5663", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.56,
   posts: [[[1.12, 0, -0.27], [0.7, 0, 0.36], 0.09], [[0.9, 1.04, -0.24], [0.48, 0.9, 0.36], 0.13], [[0.12, 1.3, -0.2], [0.04, 1.16, 0.32], 0.08], [[-0.56, 1.34, -0.14], [-0.52, 1.2, 0.24], 0.14]],
   wall: 1.36, panel: { half: 1.18, zBot: -0.86 },
   displays: [["oit", 1.03, -0.47, 0.24, 0.18, 1], ["pfdw", 0.72, -0.47, 0.34, 0.22, 1], ["ndw", 0.36, -0.47, 0.34, 0.22, 1], ["sdw", 0, -0.71, 0.34, 0.22]],
   standby: [], pedestal: { w: 0.62, kind: "airbus", mcdu: 0, kccu: 1 }, overhead: { w: 0.5 } });
 // A380: eight screens across, the keyboards on pull-out tables, four levers
-F.a380 = like(F.a320, { th: { ...AIRBUS, panel: "#4E5A66", lining: "#AEB7C0", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.6,
+F.a380 = like(F.a320, { th: { ...AIRBUS, panel: "#5C6976", lining: "#C6CDD3", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.6,
   posts: [[[1.16, 0, -0.27], [0.76, 0, 0.33], 0.07], [[0.94, 1.08, -0.23], [0.54, 0.94, 0.33], 0.11], [[0.2, 1.36, -0.19], [0.1, 1.2, 0.3], 0.08], [[-0.6, 1.42, -0.13], [-0.56, 1.28, 0.22], 0.13]],
   wall: 1.44, panel: { half: 1.24 },
-  displays: [["oit", 1.06, -0.47, 0.19, 0.19, 1], ["pfd", 0.83, -0.47, 0.19, 0.19, 1], ["nd", 0.6, -0.47, 0.19, 0.19, 1], ["ewd", 0.12, -0.46, 0.19, 0.19, 1], ["sd", 0, -0.68, 0.19, 0.19]],
+  displays: [["oit", 1.08, -0.47, 0.17, 0.17, 1], ["pfd", 0.84, -0.47, 0.2, 0.2, 1], ["nd", 0.6, -0.47, 0.2, 0.2, 1], ["ewd", 0.12, -0.47, 0.2, 0.2], ["sd", -0.12, -0.47, 0.2, 0.2],
+    ["mfd", 0.24, -0.71, 0.18, 0.17, 1], ["sd", 0, -0.71, 0.18, 0.17]],
   standby: [], pedestal: { w: 0.62, kccu: 1, mcdu: 2 }, overhead: { w: 0.52 } });
 // the A220: five large landscape screens, light grey lining and seats, sidesticks
 F.a220 = like(F.a320, { th: { ...AIRBUS, panel: "#535C66", lining: "#C2C7CC", frame: "#A7AEB5", glare: "#2F3439", seat: "#8C9399", seat2: "#6B7278", tiles: TILES("overheadAirbus") }, eyeY: 0.52,
@@ -101,7 +102,7 @@ F.b767 = like(F.b737, { th: { ...BOEING, panel: "#5C5750", lining: "#A39C92", fr
   displays: [["pfd", 0.74, -0.47, 0.16, 0.16, 1], ["nd", 0.53, -0.5, 0.16, 0.16, 1], ["ewd", 0.0, -0.46, 0.18, 0.17], ["sd", 0.0, -0.66, 0.18, 0.15]],
   standby: [[0.9, -0.62], [0.2, -0.45], [0.2, -0.58]], pedestal: { trim: 0, mcdu: 2 } });
 // the 777: six large square screens, the MCP in beige-grey, brown-grey panels, three flight computers, yokes
-F.b777 = like(F.b767, { th: { ...BOEING, panel: "#534E48", lining: "#B3ADA4", frame: "#8E877D", ap: "#8C8477", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
+F.b777 = like(F.b767, { th: { ...BOEING, panel: "#383C40", lining: "#7A8086", frame: "#5E646A", ap: "#4C5258", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
   posts: [[[1.12, 0, -0.24], [0.74, 0, 0.3], 0.1], [[0.9, 1.0, -0.2], [0.52, 0.86, 0.3], 0.13], [[0.2, 1.3, -0.16], [0.12, 1.16, 0.27], 0.1], [[-0.54, 1.36, -0.1], [-0.5, 1.24, 0.18], 0.13]],
   wall: 1.38, panel: { half: 1.12 },
   displays: [["pfd", 0.8, -0.48, 0.2, 0.2, 1], ["nd", 0.54, -0.48, 0.2, 0.2, 1], ["ewd", 0.0, -0.48, 0.2, 0.2], ["sd", 0.0, -0.73, 0.2, 0.2]],
@@ -140,12 +141,12 @@ F.atr = like(F.crj, { th: { ...BOEING, style: "turboprop", panel: "#3E4852", lin
 F.dh8 = like(F.atr, { th: { ...F.atr.th, panel: "#535C64", lining: "#A8AFB5", ap: "#5A636B" }, eyeY: 0.5,
   displays: [["pfd", 0.66, -0.48, 0.16, 0.2, 1], ["nd", 0.45, -0.48, 0.16, 0.2, 1], ["ewd", 0, -0.48, 0.16, 0.2]], standby: [[0.22, -0.45], [-0.22, -0.45]] });
 // a business jet: three large screens, dark panels, a light headliner, deep side windows, yokes
-F.biz = like(F.crj, { th: { ...BOEING, style: "biz", panel: "#1F2226", lining: "#D2CCC0", frame: "#B9B2A5", glare: "#17191B", ap: "#26292D", seat: "#D9D2C4", seat2: "#BCB4A5", screws: 0, lever: "#C9CCD0", tiles: TILES("overheadBoeing") }, eyeY: 0.42,
+F.biz = like(F.crj, { th: { ...BOEING, style: "biz", panel: "#2A2D31", lining: "#D6CDBE", frame: "#BFB5A5", glare: "#17191B", ap: "#26292D", seat: "#D9D2C4", seat2: "#BCB4A5", screws: 0, lever: "#C9CCD0", tiles: TILES("overheadBoeing") }, eyeY: 0.42,
   posts: [[[0.78, 0, -0.2], [0.52, 0, 0.22], 0.07], [[0.62, 0.68, -0.16], [0.36, 0.6, 0.22], 0.12], [[-0.06, 0.86, -0.12], [-0.08, 0.8, 0.18], 0.14]],
   roof: { z: 0.42, k: 0.55 }, wall: 0.9, panel: { half: 0.78, x: 0.66 },
   glare: { lip: [[0, 0.56, -0.2], [0.4, 0.56, -0.2], [0.66, 0.5, -0.24], [0.76, 0.42, -0.28]], h: 0.07, ap: { w: 0.42, h: 0.07, d: 0.03 } },
-  displays: [["pfdw", 0.44, -0.47, 0.26, 0.18, 1], ["ndw", 0, -0.47, 0.26, 0.18]], standby: [],
-  pedestal: { w: 0.36, levers: 2, kind: "boeing", mcdu: 0, touch: 2, x0: 0.58, x1: -0.5 }, overhead: { x0: 0.26, z0: 0.3, x1: -0.5, z1: 0.42, w: 0.3 } });
+  displays: [["pfdw", 0.6, -0.47, 0.21, 0.15, 1], ["sdw", 0.37, -0.47, 0.21, 0.15, 1], ["ndw", 0.125, -0.47, 0.21, 0.15, 1]], standby: [[0, -0.64]],
+  pedestal: { w: 0.4, levers: 2, kind: "boeing", mcdu: 3, x0: 0.58, x1: -0.55 }, overhead: { x0: 0.26, z0: 0.3, x1: -0.5, z1: 0.42, w: 0.3 } });
 // a small aircraft (a Cessna single): a broad windshield, the wing's roots overhead, the six round instruments, the
 // yokes out of the panel, the throttle; no pedestal
 F.ga = { th: { ...BOEING, style: "ga", panel: "#202224", lining: "#9C9890", frame: "#8A867E", glare: "#151617", seat: "#4E4A44", seat2: "#3E3A35", screws: 0, tiles: TILES("overheadBoeing", [["ga", 1024, 340, "ga", 23]]) }, eyeY: 0.3, ga: true,
