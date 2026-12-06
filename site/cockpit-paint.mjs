@@ -5,6 +5,8 @@
 // ones: the legends are bars, not words, no maker's art or placard is copied, and the words on the displays are the
 // modes and values a pilot reads (the flight's own).
 
+import { PANELS, AP, styleOf } from "./cockpit-panels.mjs";
+
 const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
 const R = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -30,13 +32,14 @@ export function atlas(theme, size) {
   const g = cv.getContext("2d"), q = gv.getContext("2d");
   g.fillStyle = theme.panel; g.fillRect(0, 0, size, size);
   q.fillStyle = "#000"; q.fillRect(0, 0, size, size);
-  const k = size / 2048, tiles = {};
-  let x = 0, y = 0, rowH = 0;
+  const k = size / 2048, tiles = {}, free = [[0, 0, size, size]];
   const place = (name, w, h, paint, seed = 1) => {
     w = Math.round(w * k); h = Math.round(h * k);
-    if (x + w > size) { x = 0; y += rowH + 4; rowH = 0; }
-    const r = [x, y, w, h];
-    x += w + 4; rowH = Math.max(rowH, h);
+    const i = free.findIndex(([, , fw, fh]) => fw >= w && fh >= h);
+    if (i < 0) { tiles[name] = tiles.plain || [0, 0, 0.01, 0.01]; return; }
+    const [fx, fy, fw, fh] = free.splice(i, 1)[0], r = [fx, fy, w, h];
+    free.push([fx + w + 4, fy, fw - w - 4, h + 4], [fx, fy + h + 4, fw, fh - h - 4]);
+    free.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     g.save(); q.save();
     g.beginPath(); g.rect(...r); g.clip(); q.beginPath(); q.rect(...r); q.clip();
     g.translate(r[0], r[1]); q.translate(r[0], r[1]);
@@ -45,7 +48,7 @@ export function atlas(theme, size) {
     // (the texture coordinates of the tile: u right, v up as WebGL reads a canvas flipped)
     tiles[name] = [r[0] / size, 1 - (r[1] + r[3]) / size, (r[0] + r[2]) / size, 1 - r[1] / size];
   };
-  for (const [name, w, h, paint, seed] of theme.tiles) place(name, w, h, PAINT[paint] || PAINT.fill, seed);
+  for (const [name, w, h, paint, seed] of [...theme.tiles].sort((a, b) => b[2] - a[2])) place(name, w, h, PAINT[paint] || PANELS[paint] || PAINT.fill, seed);
   return { canvas: cv, glow: gv, tiles };
 }
 
@@ -588,9 +591,16 @@ export function mcdu(g, w, h, s) {
 // the autopilot panel's windows: the selected speed, heading, height and climb (as the flight's own values)
 export function lcd(g, w, h, s, style) {
   g.fillStyle = "#050505"; g.fillRect(0, 0, w, h);
-  const c = style === "airbus" ? "#FF9A1F" : "#F4F1E8";
-  const vals = ["---", s.selHdg != null ? p3(s.selHdg) : "---", s.selAlt != null ? String(Math.round(s.selAlt / 100) * 100).padStart(5, "0") : "-----", "-----"];
-  for (let i = 0; i < 4; i++) txt(g, vals[i], w * (0.125 + i * 0.25), h * 0.55, h * 0.72, c);
+  const c = style === "airbus" ? "#FF9A1F" : "#F4F1E8", hdg = s.selHdg != null ? p3(s.selHdg) : "---", alt = s.selAlt != null ? String(Math.round(s.selAlt / 100) * 100).padStart(5, "0") : "-----";
+  // (Airbus: speed, heading, altitude, climb; Boeing: course, speed, heading, altitude, climb, course. Speed and climb
+  // dashed or blank as when the flight computer flies them; the course is not in the data)
+  const vals = style === "airbus" ? ["---", hdg, alt, "-----"] : ["---", "", hdg, alt, "", "---"], n = vals.length;
+  for (let i = 0; i < n; i++) txt(g, vals[i], w * ((i + 0.5) / n), h * 0.55, h * 0.72, c);
+}
+// the pressure's window on the EFIS panel: the standard pressure above 10,000 ft, the pressure set where it was sent
+export function baro(g, w, h, s, style) {
+  g.fillStyle = "#050505"; g.fillRect(0, 0, w, h);
+  txt(g, s.std ? "Std" : s.qnh != null ? String(Math.round(s.qnh)) : "----", w / 2, h * 0.55, h * 0.72, style === "airbus" ? "#FF9A1F" : "#F4F1E8");
 }
 
 // the transponder's window: the code the aircraft squawks, dashes when none came

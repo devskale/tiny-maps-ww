@@ -6,6 +6,7 @@
 // the colours. Proportions from the photos and the types' published cabin widths; no drawing or model is copied.
 
 import { R, clamp, mix, add, sub, mul, dot, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } from "./cockpit-kit.mjs";
+import { AP, EFIS, styleOf } from "./cockpit-panels.mjs";
 
 /* ---------- the families. Per family:
      eyeY      the captain's eye, left of the centreline (the first officer's mirrored)
@@ -29,8 +30,8 @@ const AIRBUS = { style: "airbus", panel: "#3F4B57", lining: "#8A96A2", frame: "#
   legend: "#C7D0D8", glowLegend: "#E4ECF4", knob: "#20252B", knobHi: "#8E979F", digits: "#FF9A1F", lever: "#1E2226" };
 const BOEING = { style: "boeing", panel: "#5A646E", lining: "#AAB1B8", frame: "#8E979F", glare: "#2C3136", ap: "#59636D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
   legend: "#E6E9EC", glowLegend: "#F2F2EE", knob: "#25292E", knobHi: "#A0A7AE", digits: "#F4F1E8", screws: 1, lever: "#E9E6DF" };
-const TILES = (oh, extra = []) => [["oh", 1024, 1024, oh, 7], ["main", 1024, 340, "mainFill", 3], ["fcu", 1024, 150, "fcu", 5], ["efis", 400, 150, "efis", 9],
-  ["ped", 512, 600, "pedestal", 11], ["mcdu", 512, 420, "mcduPad", 13], ["side", 512, 300, "side", 17], ["plain", 128, 128, "fill", 2], ...extra];
+const TILES = (oh, extra = []) => [["main", 2048, 560, "mainReal", 3], ["oh", 900, 1300, "overheadReal", 7], ["fcu", 1100, 150, "apReal", 5], ["efis", 420, 150, "efisReal", 9],
+  ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ...extra];
 
 // a family from another with some numbers changed (objects merged one level deep)
 const like = (base, o) => {
@@ -299,18 +300,24 @@ function glareshield(m, spec, S, C, tile, ring) {
     const x = lipL[0][1] - 0.006, z = lipL[0][2] - g.h / 2 - 0.004;
     const Fa = panelFrame([x, 0, z], 4);
     m.box(Fa, 0, 0, g.ap.d / 2, g.ap.w / 2, g.ap.h / 2, g.ap.d / 2, C("ap"), { uv: tile("fcu"), bevel: 0.006, occ: 0.85 });
-    // (its knobs and the windows over them: speed, heading, height, climb)
-    for (let i = 0; i < 4; i++) {
-      const u = (-0.32 + i * 0.22 + (i > 1 ? 0.04 : 0)) * g.ap.w;
-      m.cyl(Fa, u, -g.ap.h * 0.1, g.ap.d, g.ap.d + 0.022, 0.017, 0.015, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5 });
-      m.cyl(Fa, u, -g.ap.h * 0.1, g.ap.d + 0.022, g.ap.d + 0.026, 0.011, 0.01, C("knob", 1.3), { occ: 0.9, m: 5 });
-      S.displays.push({ page: "lcd", sub: [i, 0, 4, 1], F: Fa, x: u, y: g.ap.h * 0.3, z: g.ap.d + 0.001, w: g.ap.w * 0.13, h: g.ap.h * 0.22 });
+    // (its knobs and the windows over them, where the layout has them: site/cockpit-panels.mjs)
+    const L = AP[styleOf(spec.th)], U = (f) => (f - 0.5) * g.ap.w, V = (f) => (0.5 - f) * g.ap.h, d = g.ap.d;
+    for (const f of L.knobs) {
+      m.cyl(Fa, U(f), V(L.ky), d, d + 0.016, 0.0165, 0.0155, C("knob"), { capC: C("knob", 1.5), occ: 0.9, m: 5, seg: 18 });
+      m.cyl(Fa, U(f), V(L.ky), d + 0.016, d + 0.026, 0.0115, 0.0105, C("knob", 1.25), { capC: C("knob", 1.8), occ: 0.9, m: 5, seg: 16 });
     }
+    if (L.wheel) m.box(Fa, U(L.wheel), V(L.ky), d + 0.006, 0.008, 0.016, 0.006, col("#202326"), { r: 0.006, bevel: 0.003, occ: 0.9, m: 5 });
+    L.windows.forEach((f, i) => S.displays.push({ page: "lcd", sub: [i, 0, L.windows.length, 1], F: Fa, x: U(f), y: V(L.wy), z: d + 0.001, w: g.ap.w * L.ww, h: g.ap.h * L.wh }));
     if (g.efis) for (const s of [1, -1]) {
       const yy = g.efis * s, xx = lipL[0][1] - 0.004 - Math.max(0, Math.abs(yy) - 0.5) * 0.1;
-      const Fe = panelFrame([xx, yy, z], 4);
-      m.box(Fe, 0, 0, 0.015, g.efisW / 2, g.ap.h / 2 * 0.95, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
-      for (const u of [-0.06, 0.06]) m.cyl(Fe, u * g.efisW / 0.24, -0.008, 0.03, 0.048, 0.016, 0.014, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5 });
+      const Fe = panelFrame([xx, yy, z], 4), E = EFIS[styleOf(spec.th)], ew = g.efisW, eh = g.ap.h * 0.95;
+      m.box(Fe, 0, 0, 0.015, ew / 2, eh / 2, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
+      for (const f of E.knobs) m.cyl(Fe, (f - 0.5) * ew, (0.5 - E.ky) * eh, 0.03, 0.046, 0.015, 0.0135, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5, seg: 16 });
+      if (E.window) S.displays.push({ page: "baro", F: Fe, x: (E.window[0] - 0.5) * ew, y: (0.5 - E.window[1]) * eh, z: 0.0305, w: E.window[2] * ew, h: E.window[3] * eh });
+      // (the master warning and caution lights outboard of it, on the glareshield's face)
+      const Fm = panelFrame([xx - 0.01, yy + s * (ew / 2 + 0.045), z], 4);
+      m.box(Fm, 0, eh * 0.22, 0.012, 0.026, eh * 0.2, 0.012, col("#4A0E0E"), { r: 0.004, bevel: 0.004, occ: 0.85 });
+      m.box(Fm, 0, -eh * 0.22, 0.012, 0.026, eh * 0.2, 0.012, col("#4A320A"), { r: 0.004, bevel: 0.004, occ: 0.85 });
     }
   }
 }
@@ -340,6 +347,14 @@ function mainPanel(m, spec, S, C, tile) {
       S.displays.push({ page, F: Fp, x: u, y: v, z: 0.0175, w, h });
       S.lights.push([...at(Fp, u, v, 0.12), w * h * 20]);
     }
+  }
+  // the gear lever: right of the middle screens, its wheel-shaped knob, down
+  if (!spec.ga) {
+    const gu = styleOf(spec.th) === "airbus" ? 0.655 : 0.7, [u, v] = [(gu - 0.5) * 2 * P.half, hh - (0.42 * 2 * hh)];
+    m.box(Fp, u, v, 0.004, 0.012, 0.06, 0.004, col("#0E1012"), { bevel: 0.002, occ: 0.4 });
+    const base = at(Fp, u, v - 0.04, 0.0), tip = at(Fp, u, v - 0.05, 0.085);
+    m.tube([base, tip], 0.007, col("#B9BEC3"), { occ: 0.6, m: 5, seg: 8 });
+    m.cyl(frame(tip, Fp.u, Fp.v, Fp.w), 0, 0, -0.008, 0.008, 0.024, 0.024, col("#E4E6E8"), { occ: 0.7, seg: 20, capC: col("#CFD3D6") });
   }
   for (const [y, z] of spec.standby || []) {
     const [u, v] = place(y, z);
