@@ -9,6 +9,7 @@ const ok = (cond, what) => { console.log((cond ? "ok   " : "FAIL ") + what); if 
 const AP = new Map(WORLD.map((a) => [a.icao, a]));
 const at = (from, to, share) => { const A = AP.get(from), B = AP.get(to); return travel(A.lat, A.lon, bearing(A.lat, A.lon, B.lat, B.lon), share * dist(A.lat, A.lon, B.lat, B.lon)); };
 const plane = (p, trk, alt, vr, extra = {}) => ({ lat: p.lat, lon: p.lon, trk, alt, vr, gs: 440, cls: "N", ground: false, pt: 1000, trail: [], ...extra });
+const VIE0 = AP.get("LOWW");
 const toward = (p, icao) => bearing(p.lat, p.lon, AP.get(icao).lat, AP.get(icao).lon);
 
 // 1. guessRoute on a small network: Vienna and Budapest to Palma, Rome, Barcelona, London
@@ -35,6 +36,10 @@ ok(!g || g.p < 0.6, `off the network: ${g?.to?.icao ?? "none"} p ${g?.p?.toFixed
 p = at("LOWW", "LIRF", 0.86);
 g = guessRoute(plane(p, toward(p, "LIRF"), 37000, 0), { pairs, ports: new Map([["LIRF", 5], ["LOWW", 5]]), world: false });
 ok(!g || g.to.icao !== "LIRF" || g.p < 0.6, `level FL370 120 km before FCO: not sure of FCO (p ${g?.p?.toFixed(2) ?? "-"})`);
+// still climbing out under 10,000 ft: no destination yet (departures turn away from their course)
+p = at("LOWW", "LEPA", 0.02);
+g = guessRoute(plane(p, toward(p, "LEPA"), 6000, 2500), { pairs, ports, from: VIE0 });
+ok(g && g.p === 0 && g.from.icao === "LOWW", `climbing out at 6,000 ft: no destination (p ${g?.p})`);
 // on the ground, too slow, no track: none
 ok(guessRoute({ ...plane(p, 90, 0, 0), ground: true }, { pairs, ports }) === null, "on the ground: none");
 // a wide body is not guessed onto a 300 km hop

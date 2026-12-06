@@ -59,8 +59,11 @@ Callsign routes are often wrong (`RYR73TJ` is listed as `EGSS-LEBL`, but on 2026
 a route is shown only when it fits: the aircraft within max(50 nautical miles, a fifth of the leg) of the leg's great
 circle, heading towards the leg's end, not climbing over 1,000 ft a minute near the leg's end (nor sinking as fast
 near its start), and the right way round when it is landing at or taking off from an airport.
-adsb.lol's `/api/0/routeset` uses the same data (quota free, at most 100 callsigns a call); not used, our check is
-the same and needs no second service.
+adsb.lol's `POST /api/0/routeset` (callsigns with their positions; "x-quota: free" in its OpenAPI spec, ODbL) serves the
+same data: its source (github.com/adsblol/api) loads `routes.csv.gz` from vrs-standing-data.adsb.lol and describes the
+routes as "Data by https://github.com/vradarserver/standing-data/", with a plausibility flag like our check. It would
+add no route we lack, so it is not used (checked 2026-12-06). Where standing data has no fitting route, see "Routes
+without a route file" below.
 
 `relay/airports.json`: 46 airports (Austria's six, the European capitals' main ones) from the same standing data,
 with their runway numbers and time zones added by hand (the Austrian six checked: 11/29 and 16/34, 15/33, 17/35,
@@ -179,10 +182,79 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
 - **Model class**, **replay**, **ages and ground tracks**: as before. `AIR_SYNTH=world` plays made-up traffic (9,000
   flights between 95 hubs, `relay/synth.mjs`) in adsb.fi's form, for tests and screenshots: no network.
 
+### Routes without a route file (2026-12-06)
+
+Low-cost airlines fly with alphanumeric callsigns (WZZ7EH, RYR4AB) that standing data often lists stale or not at all.
+In the 2026-12-06 recording (24 min over Central Europe, 920 airborne airliners: an airline callsign and a regional,
+narrow or wide body; a sample every 2 min) 79.6 % of the samples had a checked route; of the rest, 12.6 % of all had a
+callsign standing data does not list and 7.8 % one whose route did not fit (WZZ 71 %, WMT 62 %, EJU 62 %, EZY 49 %
+with a route; DLH 92 %, AUA 98 %). Three things fill the gap, all in `relay/air.mjs`:
+
+- **The start the relay saw** (`deps`, per aircraft): where it last stood or rolled (within 5 km of a world airport),
+  took off (the boards' take-offs and the ground-to-air changes elsewhere), first climbed out low (within 25 km,
+  under 4,000 ft above the field, climbing away from it: estimated) or where its trace's flight under way started (the
+  card asks adsb.lol for the trace anyway; /flight waits for that answer when the card asked). It counts as the
+  flight's start while the aircraft is in the air, not longer than the way from there at 100 m/s plus half an hour,
+  flying away from there; the next landing ends it. A checked route whose start lies over 30 km from a start seen
+  (not an estimated one) is dropped. Kept a day in `deps.json` in `AIR_STATE_DIR`. In the recording the start seen
+  matched the checked route's start in 515 of 523 samples.
+- **Flights seen whole**: a start seen, then a landing (or a reading on the ground) at another airport in a plausible
+  time for the way between, is learnt as the callsign's route: an "F" event in the day files (`{c, k: "F", a, t, f,
+  o}`; a relay from before ignores them, the usual times look at "L" and "D" only). For seven days the newest flight
+  seen whole under a callsign is its route wherever it fits (the same check as standing data), before standing data.
+  None in a 24-minute recording; checked on made-up days in `scripts/test_air_routes.mjs` (taken off in Vienna, on
+  the ground in Palma, the next day after a restart the same callsign over northern Italy gets VIE-PMI; heading back
+  it gets none).
+- **The destination guessed** (`guessRoute`), only for /flight, never as a route: no moving along it, no landing told
+  by it, no usual times, not in the rows. The hypotheses are the legs of the airline's network (every leg in its route
+  files the relay holds, weighed by how many callsigns fly it, plus its flights seen whole) and every airport it serves
+  with the start unknown (weighed by its share of the network, and the take-offs and landings seen there); an airline
+  with no network known gets the world's 3,242 airports. Each is scored by the track and the way flown in the last 25
+  minutes pointing at the destination (a heavy-tailed score, at least 15 degrees wide: airways bend, the true
+  destination was often 20 to 30 degrees off the track), the distance from the leg's great circle (5 % of its length,
+  30 km at least), the height against the distance left (coming down: about 3 nautical miles per 1,000 ft above the
+  field, the top of descent rule; level, or climbing to the cruise level its flight management system sends: not
+  closer than that), the kind's usual stage (a wide body under 2,500 km, a regional over 1,500, a narrow body over
+  4,500 km weigh less), and a start seen keeps only its legs. The share of all weight on the best destination, with a
+  fixed weight for "somewhere else", is its certainty `p`; climbing out under 10,000 ft gives no destination (Geneva's
+  departures to Lisbon first head for Zurich). Shown from `p` 0.6; the start guessed the same way from 0.7. Worked
+  out only when a card asks, kept while the reading is the same; for an airline whose route files go by the
+  callsign's first digit (RYR, WZZ, EZY, EJU) the first card fetches the other nine as well, once a day, a second
+  apart as ever. `/health` counts the flights seen whole (`flights`).
+
+`/flight` sends, when there is no checked route, `seenFrom` (`{icao, iata, name, city, lat, lon, tz, t, est}`, `est`
+when not the take-off itself) and `guess` (`{to, p, from, pf}`, null when not sure enough), and `routeSeen: true` when
+the checked route comes from a flight seen whole; a page from before ignores them. The card then says "Ziel
+vermutlich Palma" with a small "geschätzt" tag, and under it "Gestartet in Wien · 10:42" (the time only when the
+relay saw the take-off) or "vermutlich aus Wien"; with neither, "Route nicht bekannt" as before, now only once
+/flight has answered (no flicker from it to the guess). Four new texts in all 53 languages.
+
+Measured with `scripts/air_route_eval.mjs` (the recording played through the relay on its own clock, the route files
+from a local copy of standing data, no network; the truth is the checked route of callsigns that have one, with that
+callsign's own legs taken out of the network first, or a landing later in the recording). The weights were tuned on
+the aircraft of one half (by transponder address) and are reported on both:
+
+| | Half A (tuned on) | Half B |
+|---|---|---|
+| Guesses shown, right: cruise | 362/380, 95.3 % | 320/363, 88.2 % |
+| climb (above 10,000 ft) | 83/90, 92.2 % | 48/51, 94.1 % |
+| descent | 279/303, 92.1 % | 247/276, 89.5 % |
+| all | 724/773, 93.7 % | 615/690, 89.1 % |
+| shown at all (of the samples with a truth) | 28.4 % | 26.0 % |
+
+Without a checked route, the guesses shown were right against the landing seen later in 36 of 41 samples. The start
+guessed (pf 0.7 or more, no start seen) was right in 796 of 829. Overall: a checked route or a shown guess for 84.8 %
+of the samples (was 79.6 %), with a start seen 86.9 %, with a start guessed 88.4 %. The certainty is the limit: at
+`p` 0.5 a third of the samples would get a guess, 87 to 88 % of them right; at 0.3 nearly 60 %, three in four right.
+The flights seen whole are not in these numbers (24 minutes), nor is the trace's start (offline). In the Frankfurt
+recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
+estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
+
 ### What it needs to run on a server
 
 Deno 2 on the VPS (or the Pi), the files of `relay/` (`air.mjs`, `airports.json`, `grid.json`,
-`world-airports.json`), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
+`world-airports.json`; one file, `air.mjs`, changed on 2026-12-06 for the routes above, no new host, no new
+environment variable, the same unit), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
 `asrv.avinor.no`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
 `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1`). As its own unprivileged user under systemd, with `StateDirectory=air`:
 `deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
@@ -771,6 +843,9 @@ the lower edge falling aft from 0.43 to 0.22 m. Other families keep their older 
 - The board is inferred: no schedule, no flight numbers, times estimated, an aircraft that lands while the region is
   not read is missed, and the first minutes after the relay starts lack history.
 - Routes from standing data are often stale; the plausibility check hides wrong ones, so many rows say "Herkunft offen".
+  The guessed destination covers about a quarter of those (right in about nine of ten); in cruise over a dense
+  low-cost network it often stays unsure, and two airports close together (Venice and Treviso, Linate and Malpensa)
+  are told apart only on the approach. Flights seen whole need the relay to watch both ends.
 - The model class comes from type lists; uncommon types fall back to their emitter category. Proportions beyond
   length, span and diameter (wing position, chord, fin, engine placement) are rules of thumb, not per type.
 - Runways from OpenStreetMap without displaced thresholds or the elevation of each end; the landing aims 400 m past

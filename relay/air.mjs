@@ -389,7 +389,10 @@ export function guessRoute(a, { pairs = new Map(), ports = new Map(), from = nul
   const best = (M) => { let b = null, sum = 0; for (const [k, o] of M) { sum += o.w; if (!b || o.w > b.w) b = { k, ...o }; } return b && { k: b.k, x: b.x, p: b.w / (sum + (from ? G.otherFrom : G.other)) }; };
   const bt = best(to), bf = from ? null : best(fr);
   if (!bt) return null;
-  return { to: bt.x, p: bt.p, from: from || bf?.x || null, pf: from ? 1 : bf?.p ?? 0 };
+  // (still climbing out under 10,000 ft: departures turn away from their course, Geneva's to Lisbon first heads for
+  // Zurich; no destination yet)
+  const early = vr > 500 && a.alt < 10000;
+  return { to: bt.x, p: early ? 0 : bt.p, from: from || bf?.x || null, pf: from ? 1 : bf?.p ?? 0 };
 }
 
 // an aircraft's state at an airport: "L" clearly landing there (on the runway's line, coming down along a glide
