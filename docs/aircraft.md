@@ -1023,6 +1023,33 @@ folder, not in the repository.
 - Checked on the 2026-12-05 VIE recording, headless: landings at FULL or 30 with spoilers and reversers, departures
   at 1+F or 5, then 1, then 0.
 
+### Proportions of the airliner families (2026-12-07)
+
+Measured off the same drawings, with the printed dimensions taken where they are printed (gear track, wheelbase,
+door positions). Two kinds of number go into site/aircraft-shapes.mjs:
+
+- **Family-wide, so every variant gets them** (the A320's and 737's forms): the nose gear from the nose (`ngx`), the
+  engines' inlets ahead of the main gear (`exm`) with their span share and height (`ey`, `ez`), nacelle size and core
+  (`engT`), the tail cone's length and end (`ltm`, `tailZ`), the fuselage's end short of the overall length
+  (`fusOver`), fin and tailplane from the fuselage's end (`finE`, `tpE`), the tailplane's span and dihedral (`tpS`,
+  `tpDih`), wheel sizes (`wd`, `nwd`), the belly over the ground (`hb`) and the wing's dihedral.
+- **Only the measured variant**, in its TYPES entry: the wing as drawn (`wg`), the gear's stations and track (`gx`,
+  `gy`), the tail cone's top and bottom per station (`tcT`, `tcB`, new), the engines' inlets (`ex`), the tailplane
+  (`tp`) and the doors. The measured variants are the A330-300, A350-900, A380, 777-300ER, 767-300ER, 757-200, E190,
+  CRJ900, ATR 72 and Dash 8-400.
+- New code for this, used only where a family has the numbers: `tcT`/`tcB`, `wd`/`nwd`, `tpDih`, turboprop nacelles
+  at `ex`/`ez`, rear engines at `ex`/`ez`/`ery`.
+
+Each family was checked side by side with its drawing (hangar side view over the measured drawing):
+
+- On the drawn lines: the A330, A350, 757, 767, 777, A380, E190 and CRJ900.
+- Close: the ATR.
+- The Dash 8's nacelle height is as unsure as its drawing.
+- The 777's and 787's raked tips are not drawn on a measured wing (`tipDy` needs no `wg`).
+
+The sibling variants (A332, A346, 772, 788, E175, CRJ7 and so on) take the family-wide numbers. Their wing, track and
+tail cone still follow the rules of thumb.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
