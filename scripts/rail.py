@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Austria's trains by timetable: the ÖBB GTFS feed (data.oebb.at, "GTFS Fahrplan", CC BY 4.0, ÖBB-Personenverkehr AG)
+cut down to what the map draws, in small files per region, so a phone only loads the trains around what it shows.
+
+usage: rail.py GTFS_ZIP [WEEK_MONDAY YYYYMMDD]
+Reads the feed (its files at the top of the zip or in one folder inside it, as the 2026 file has them), keeps the
+trains (route_type 2; the rail replacement buses of route_type 3 are left out) and writes:
+  site/data/rail/index.json   {from, to: the feed's first and last day (YYYYMMDD), week: the reference week's Monday,
+                               cell: the size of a region in degrees, cells: [[cx, cy], ...] the regions with trains,
+                               long: the regions' file of the long-distance trains, credit}
+  site/data/rail/r/<cx>_<cy>.json  the regional trains (S-Bahn, R, REX, CJX, ...) running through that region
+  site/data/rail/long.json    the long-distance trains (Railjet, Nightjet, IC, EC, ICE, D, EN, IR): few patterns
+                               across the whole country, one file, loaded with the first region
+Each file: {stops: [[name, lon, lat], ...], pats: [pattern, ...]} with a pattern as
+  id: its number, the same in every file of one build (a trip's key on the map is made from it, see site/rail.mjs)
+  l: the line as signed (S45, REX 51, RJX, NJ), c: the train category (S, REX, RJX, NJ ...), d: where it goes (the
+  headsign: a trip that leaves Austria is cut one stop beyond the border, and goes on past it)
+  s: [stop, ...] (indexes into stops), o: [seconds after the first stop's departure, per stop: the departure],
+  w: [seconds it stands at each stop: departure minus arrival], g: its course as [lon, lat] * 1e6, the first point
+  whole and the rest as differences, gi: [the course's point at each stop], u: [[from point, to point], ...] where it
+  runs in a tunnel (OpenStreetMap's railway tunnels, data/rail/tunnels.osm.json when it is there, see fetch_rail.py),
+  t: [[first departure in seconds of the day, weekday mask (bit 0 Monday)], ...] sorted, n: [train number per trip, in
+  the order of t], x: 1 a diesel train, e: 1 a train that goes on beyond its last stop here (abroad)
+The reference week is the given Monday, else the first one from today whose seven days lie in the feed and hold no
+Austrian public holiday, else the last such one before today. The map shows trains only on the days between from and
+to (site/rail.mjs): after the feed's last day none, with a quiet note, until the next year's feed is built."""
+import csv
+import datetime as dt
+import gzip
+import io
+import json
+import math
+import os
+import re
+import statistics
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "site", "data", "rail")
+# Austria's box: a trip is kept from the stop before it enters this box to the stop after it leaves it (the corridor
+# through Bavaria between Salzburg and Kufstein lies inside it too, as the ÖBB trains run it)
+W, S, E, N = 9.45, 46.35, 17.2, 49.05
+QS = 1e6   # (the courses' points as integers, to match the same point in two courses)
+EPS = float(os.environ.get("RAIL_EPS", "2.5"))   # metres a course may stray when simplified
+CELL = 1.0   # the regions: one degree each way (about 75 by 111 km)
+LONG = {"RJ", "RJX", "NJ", "EN", "EC", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight"}
+KX = 111320 * math.cos(math.radians(47.6))
+KY = 110540
+
+
+def rows(z, prefix, name):
+    with z.open(prefix + name) as f:
+        yield from csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
+
+
+def secs(t):
+    h, m, s = t.split(":")
+    return int(h) * 3600 + int(m) * 60 + int(s)
+
+
+def easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return dt.date(y, month, day)
+
+
+def holidays(y):
+    """Austria's public holidays in a year (the timetable runs a Sunday's trains on them)."""
+    e = easter(y)
+    fixed = [(1, 1), (1, 6), (5, 1), (8, 15), (10, 26), (11, 1), (12, 8), (12, 25), (12, 26)]
+    return {dt.date(y, m, d) for m, d in fixed} | {e + dt.timedelta(days=n) for n in (1, 39, 50, 60)}
+
+
+def pick_week(first, last, today):
+    """The first Monday from today whose week lies inside the feed and holds no holiday; else the last before."""
+    ok = lambda mon: first <= mon and mon + dt.timedelta(days=6) <= last and not any(
+        (mon + dt.timedelta(days=i)) in holidays((mon + dt.timedelta(days=i)).year) for i in range(7))
+    mon = today - dt.timedelta(days=today.weekday())
+    for k in range(60):
+        if ok(mon + dt.timedelta(weeks=k)):
+            return mon + dt.timedelta(weeks=k)
+        if mon + dt.timedelta(weeks=k) > last:
+            break
+    for k in range(1, 60):
+        if ok(mon - dt.timedelta(weeks=k)):
+            return mon - dt.timedelta(weeks=k)
+    raise SystemExit("no ordinary week inside the feed")
+
+
+def rdp(pts, eps):
+    """Douglas-Peucker on points in metres, iterative (a course may have tens of thousands of points)."""
+    if len(pts) < 3:
+        return list(range(len(pts)))
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1
+        nrm = math.hypot(dx, dy) or 1e-9
+        dmax, idx = 0.0, -1
+        for i in range(a + 1, b):
+            x, y = pts[i]
+            d = abs(dy * (x - x1) - dx * (y - y1)) / nrm if nrm > 1e-6 else math.hypot(x - x1, y - y1)
+            if d > dmax:
+                dmax, idx = d, i
+        if dmax > eps and idx > 0:
+            keep[idx] = True
+            stack += [(a, idx), (idx, b)]
+    return [i for i, k in enumerate(keep) if k]
+
+
+def nice(name):
+    """A station's name as the trains announce it: without the feed's "Bahnhof" / "Bahnhst" (a halt) at the end."""
+    n = re.sub(r"\s+(Bahnhof|Bahnhst|Bhf|Bahnhaltestelle)$", "", name.strip())
+    return n or name.strip()
+
+
+def label(cat, route_short):
+    """The line as signed: an S-Bahn line as S45, a regional line as REX 51 or R 52 or CJX 9, a long-distance train by
+    its category (RJX, NJ, IC): their lines in the feed (A11, D16) are the operator's own numbers, not on any sign."""
+    m = re.match(r"^(S|R|REX|CJX)(\d+)$", route_short or "")
+    if m and (cat == m.group(1) or cat in ("S", "R", "REX", "CJX", "RB", "SP", "ER", "OS", "RR")):
+        return m.group(1) + m.group(2) if m.group(1) == "S" else m.group(1) + " " + m.group(2)
+    return cat or "Zug"
+
+
+def main():
+    args = sys.argv[1:]
+    zpath = args[0]
+    z = zipfile.ZipFile(zpath)
+    names = z.namelist()
+    prefix = next((n[: -len("trips.txt")] for n in names if n.endswith("trips.txt")), "")
+    print("feed:", zpath, "folder:", repr(prefix), flush=True)
+
+    # the feed's days
+    cal = list(rows(z, prefix, "calendar.txt")) if prefix + "calendar.txt" in names else []
+    first = min(dt.datetime.strptime(r["start_date"], "%Y%m%d").date() for r in cal)
+    last = max(dt.datetime.strptime(r["end_date"], "%Y%m%d").date() for r in cal)
+    monday = dt.datetime.strptime(args[1], "%Y%m%d").date() if len(args) > 1 else pick_week(first, last, dt.date.today())
+    week = [monday + dt.timedelta(days=i) for i in range(7)]
+    print("feed runs", first, "to", last, "- reference week from", monday, flush=True)
+    mask = {}
+    for r in cal:
+        m = 0
+        for d in week:
+            ds = d.strftime("%Y%m%d")
+            if r["start_date"] <= ds <= r["end_date"] and r[d.strftime("%A").lower()] == "1":
+                m |= 1 << d.weekday()
+        mask[r["service_id"]] = m
+    days = {d.strftime("%Y%m%d"): d.weekday() for d in week}
+    for r in rows(z, prefix, "calendar_dates.txt"):
+        i = days.get(r["date"])
+        if i is None:
+            continue
+        m = mask.get(r["service_id"], 0)
+        mask[r["service_id"]] = m | (1 << i) if r["exception_type"] == "1" else m & ~(1 << i)
+
+    stops = {}
+    for r in rows(z, prefix, "stops.txt"):
+        stops[r["stop_id"]] = (r["stop_name"], float(r["stop_lon"]), float(r["stop_lat"]), r.get("parent_station") or r["stop_id"])
+    routes = {r["route_id"]: r for r in rows(z, prefix, "routes.txt") if r["route_type"] in ("2",) or 100 <= int(r["route_type"]) < 200}
+    trips = {}
+    for r in rows(z, prefix, "trips.txt"):
+        m = mask.get(r["service_id"], 0)
+        if m and r["route_id"] in routes:
+            tsn = (r.get("trip_short_name") or "").split()
+            cat = tsn[0] if tsn else ""
+            num = tsn[1] if len(tsn) > 1 else ""
+            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, r.get("trip_headsign") or "")
+    print(len(stops), "stops,", len(routes), "train routes,", len(trips), "trips in the week", flush=True)
+
+    inside = lambda sid: W <= stops[sid][1] <= E and S <= stops[sid][2] <= N
+    patterns, shapes_needed = {}, set()
+
+    def flush(tid, seq):
+        if tid not in trips or len(seq) < 2:
+            return
+        seq.sort()
+        ids = [x[1] for x in seq]
+        ins = [k for k, i in enumerate(ids) if i in stops and inside(i)]
+        if not ins:
+            return
+        a, b = max(0, ins[0] - 1), min(len(ids) - 1, ins[-1] + 1)
+        part = seq[a: b + 1]
+        if len(part) < 2:
+            return
+        rid, m, shape, cat, num, head = trips[tid]
+        lab = label(cat, routes[rid]["route_short_name"])
+        key = (lab, cat, nice(head), tuple(stops[x[1]][3] for x in part))
+        t0 = part[0][3]
+        p = patterns.setdefault(key, {"trips": {}, "offs": [], "dwell": [], "shape": shape, "dists": None, "sids": [x[1] for x in part]})
+        # (a trip that goes on past its last kept stop, abroad: it does not end there, see "e")
+        p["beyond"] = p.get("beyond", False) or b < len(ids) - 1
+        # (the same train twice on one day, the feed lists some twice: one trip, its days together)
+        k2 = (t0, num)
+        p["trips"][k2] = p["trips"].get(k2, 0) | m
+        p["offs"].append([x[3] - t0 for x in part])
+        p["dwell"].append([max(0, x[3] - x[2]) for x in part])
+        if p["dists"] is None and shape and all(x[4] is not None for x in part):
+            p["dists"] = [x[4] for x in part]
+            p["shape"] = shape
+            shapes_needed.add(shape)
+
+    cur, seq = None, []
+    for r in rows(z, prefix, "stop_times.txt"):
+        tid = r["trip_id"]
+        if tid != cur:
+            if cur is not None:
+                flush(cur, seq)
+            cur, seq = tid, []
+        if tid in trips:
+            arr = secs(r["arrival_time"] or r["departure_time"])
+            dep = secs(r["departure_time"] or r["arrival_time"])
+            sd = r.get("shape_dist_traveled")
+            seq.append((int(r["stop_sequence"]), r["stop_id"], arr, dep, float(sd) if sd not in (None, "") else None))
+    if cur is not None:
+        flush(cur, seq)
+    print(len(patterns), "patterns,", len(shapes_needed), "courses needed", flush=True)
+
+    shapes = {}
+    for r in rows(z, prefix, "shapes.txt"):
+        sid = r["shape_id"]
+        if sid in shapes_needed:
+            sd = r.get("shape_dist_traveled")
+            shapes.setdefault(sid, []).append((int(r["shape_pt_sequence"]), float(r["shape_pt_lon"]), float(r["shape_pt_lat"]), float(sd) if sd else None))
+    for v in shapes.values():
+        v.sort()
+    print(len(shapes), "courses read", flush=True)
+
+    # from OpenStreetMap (fetch_rail.py), each as a grid of its ways' segments: the railway tunnels, and the lines
+    # without overhead wire (a train running mostly on those is a diesel one)
+    TC = 0.002
+    folder = os.environ.get("RAIL_DATA") or os.path.join(ROOT, "data", "rail")
+
+    def grid_of(name):
+        grid, path = {}, os.path.join(folder, name)
+        if os.path.exists(path):
+            for w in json.load(open(path)).get("elements", []):
+                g = w.get("geometry") or []
+                for a, b in zip(g, g[1:]):
+                    seg = (a["lon"], a["lat"], b["lon"], b["lat"])
+                    for gx in range(int(min(seg[0], seg[2]) / TC), int(max(seg[0], seg[2]) / TC) + 1):
+                        for gy in range(int(min(seg[1], seg[3]) / TC), int(max(seg[1], seg[3]) / TC) + 1):
+                            grid.setdefault((gx, gy), []).append(seg)
+            print(name + ":", sum(len(v) for v in grid.values()), "segment cells", flush=True)
+        return grid
+
+    def near(grid, x, y, within):
+        for ax, ay, bx, by in grid.get((int(x / TC), int(y / TC)), ()):
+            dx, dy = (bx - ax) * KX, (by - ay) * KY
+            px, py = (x - ax) * KX, (y - ay) * KY
+            l2 = dx * dx + dy * dy
+            t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
+            if math.hypot(px - dx * t, py - dy * t) < within:
+                return True
+        return False
+
+    tgrid, dgrid = grid_of("tunnels.osm.json"), grid_of("diesel.osm.json")
+    in_tunnel = lambda x, y: near(tgrid, x, y, 12)
+
+    # Every course of the feed is routed on one network of tracks: of its ten million points about 200,000 differ. So
+    # the courses are kept once, as the network's stretches between junctions (and stations, and where a course
+    # begins or ends: every stop sits where one stretch ends), each simplified once (Douglas-Peucker, EPS), and a
+    # pattern is the list of the stretches it runs along. The stretches are one file (net.json, loaded with the first
+    # trains), the patterns small files per region.
+    Q = lambda x, y: (round(x * QS), round(y * QS))
+    courses = []   # per pattern: its points (as integer keys) and the index of each stop among them
+    for key, p in patterns.items():
+        sids = p["sids"]
+        sh = shapes.get(p["shape"])
+        line = None
+        if sh and p["dists"]:
+            d0, d1 = p["dists"][0], p["dists"][-1]
+            pts = [(x, y, d) for _, x, y, d in sh if d is not None and d0 - 1 <= d <= d1 + 1]
+            if len(pts) >= 2:
+                line, dists = pts, p["dists"]
+        if line is None:
+            # no course: straight from stop to stop
+            line = [(stops[s][1], stops[s][2], i) for i, s in enumerate(sids)]
+            dists = list(range(len(sids)))
+        nodes, at = [], []
+        for x, y, d in line:
+            q = Q(x, y)
+            if not nodes or nodes[-1] != q:
+                nodes.append(q)
+                at.append(d)
+        gi, j = [], 0
+        for d in dists:
+            while j < len(nodes) - 1 and abs(at[j + 1] - d) <= abs(at[j] - d):
+                j += 1
+            gi.append(j)
+        courses.append((nodes, gi))
+    # (the stretches end at stations: every point where some pattern stops, and where a course begins or ends. Two
+    # courses between the same two stations are one stretch; the feed's courses also share most of their points
+    # elsewhere, but not all: one may have a point the other skips, so between stations the tracks cannot be told
+    # apart from a fork)
+    breaks = set()
+    for nodes, gi in courses:
+        breaks.add(nodes[0]); breaks.add(nodes[-1])
+        breaks.update(nodes[i] for i in gi)
+    chains, chain_of = [], {}
+
+    def chain(piece):
+        k = (piece[0], piece[1], piece[-1])
+        if k in chain_of:
+            return chain_of[k]
+        c = len(chains)
+        chains.append(piece)
+        chain_of[k] = c + 1
+        chain_of[(piece[-1], piece[-2], piece[0])] = -(c + 1)
+        return c + 1
+
+    out = []
+    for (key, p), (nodes, gi) in zip(patterns.items(), courses):
+        lab, cat, head, _ = key
+        refs, sc, piece = [], [], [nodes[0]]
+        stop_at = {}
+        for k, i in enumerate(gi):
+            stop_at.setdefault(i, []).append(k)
+        sc = [0] * len(gi)
+        for k in stop_at.get(0, ()):
+            sc[k] = 0
+        for i in range(1, len(nodes)):
+            piece.append(nodes[i])
+            if nodes[i] in breaks:
+                refs.append(chain(piece))
+                piece = [nodes[i]]
+            for k in stop_at.get(i, ()):
+                sc[k] = len(refs)
+        offs = [int(statistics.median(c)) for c in zip(*p["offs"])]
+        dwell = [int(statistics.median(c)) for c in zip(*p["dwell"])]
+        dwell[0] = dwell[-1] = 0
+        for k in range(1, len(offs)):
+            offs[k] = max(offs[k], offs[k - 1])
+        trips_sorted = sorted(((t0, m, num) for (t0, num), m in p["trips"].items()), key=lambda t: (t[0], t[1]))
+        xs = [n[0] / QS for n in nodes]
+        ys = [n[1] / QS for n in nodes]
+        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc,
+                    "box": (min(xs), min(ys), max(xs), max(ys)),
+                    "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted]})
+    # a number per pattern, the same in every file of this build: in a fixed order
+    out.sort(key=lambda p: (p["lab"], p["head"], p["t"][0][0], p["sids"][0]))
+    for i, p in enumerate(out):
+        p["id"] = i
+    # the stretches numbered along the lines (the longest patterns first, each stretch turned the way it is first run):
+    # a pattern's list of stretches is then mostly runs of numbers one after another, kept as [first, how many] (a
+    # negative count: the numbers going down, a line run the other way)
+    order, new = [], {}
+    for p in sorted(out, key=lambda p: -len(p["ch"])):
+        for r in p["ch"]:
+            c = abs(r) - 1
+            if c not in new:
+                new[c] = (len(order), 1 if r > 0 else -1)
+                order.append(c)
+    chains = [chains[c] if new[c][1] > 0 else chains[c][::-1] for c in order]
+    for p in out:
+        refs = [(new[abs(r) - 1][0] + 1) * (1 if (r > 0) == (new[abs(r) - 1][1] > 0) else -1) for r in p["ch"]]
+        runs, i = [], 0
+        while i < len(refs):
+            j, step = i, 0
+            if i + 1 < len(refs) and abs(refs[i + 1] - refs[i]) == 1 and (refs[i + 1] > 0) == (refs[i] > 0):
+                step = refs[i + 1] - refs[i]
+                while j + 1 < len(refs) and refs[j + 1] - refs[j] == step and (refs[j + 1] > 0) == (refs[j] > 0):
+                    j += 1
+            runs += [refs[i], (j - i + 1) * (step or 1)]
+            i = j + 1
+        p["ch"] = runs
+    # each stretch simplified, its tunnels (runs within 12 m of an OSM railway tunnel, checked every 20 m: gaps under
+    # 200 m closed, runs under 60 m dropped) as metres from its start
+    net, tun, npts, dsl = [], {}, 0, {}
+    for c, piece in enumerate(chains):
+        x0, y0 = piece[0]
+        m = [((x - x0) / QS * KX, (y - y0) / QS * KY) for x, y in piece]
+        keep = rdp(m, EPS)
+        # (stored to 1e-5 degrees, about a metre: finer would only grow the file)
+        pts = [(round(piece[i][0] * 1e5 / QS), round(piece[i][1] * 1e5 / QS)) for i in keep]
+        npts += len(pts)
+        f, px, py = [], 0, 0
+        for i, (X, Y) in enumerate(pts):
+            f += [X, Y] if i == 0 else [X - px, Y - py]
+            px, py = X, Y
+        net.append(f)
+        if tgrid:
+            g = [(X / 1e5, Y / 1e5) for X, Y in pts]
+            cum = [0.0]
+            for (ax, ay), (bx, by) in zip(g, g[1:]):
+                cum.append(cum[-1] + math.hypot((bx - ax) * KX, (by - ay) * KY))
+            runs, run, i, dd = [], None, 0, 0.0
+            while dd <= cum[-1] + 1e-6:
+                while i < len(g) - 2 and cum[i + 1] < dd:
+                    i += 1
+                j2 = min(i + 1, len(g) - 1)
+                f2 = (dd - cum[i]) / max(1e-6, cum[j2] - cum[i]) if j2 > i else 0
+                if in_tunnel(g[i][0] + (g[j2][0] - g[i][0]) * f2, g[i][1] + (g[j2][1] - g[i][1]) * f2):
+                    if run and dd - run[1] < 200:
+                        run[1] = dd
+                    else:
+                        run = [dd, dd]
+                        runs.append(run)
+                dd += 20
+            runs = [[max(0, round(a - 10)), min(round(cum[-1]), round(b + 10))] for a, b in runs if b - a >= 40 or (a <= 0 and b >= cum[-1] - 1)]
+            if runs:
+                tun[c] = runs
+        if dgrid:
+            # (how much of it runs without overhead wire, looked at every 50 m)
+            g = [(X / 1e5, Y / 1e5) for X, Y in pts]
+            n = d = 0
+            for (ax, ay), (bx, by) in zip(g, g[1:]):
+                L = math.hypot((bx - ax) * KX, (by - ay) * KY)
+                steps = max(1, int(L / 50))
+                for k in range(steps):
+                    f2 = (k + 0.5) / steps
+                    n += 1
+                    d += near(dgrid, ax + (bx - ax) * f2, ay + (by - ay) * f2, 6)
+            dsl[c] = (d, n)
+    # a diesel train: one whose course runs mostly (over 60 %) on lines without wire
+    for p in out:
+        d = n = 0
+        for i in range(0, len(p["ch"]), 2):
+            r, cnt = p["ch"][i], p["ch"][i + 1]
+            for k in range(abs(cnt)):
+                a, b = dsl.get(abs(r + k * (1 if cnt > 0 else -1)) - 1, (0, 0))
+                d += a
+                n += b
+        p["diesel"] = n > 0 and d / n > 0.6
+    print(sum(p["diesel"] for p in out), "diesel patterns", flush=True)
+    print(len(out), "patterns on", len(chains), "stretches of", npts, "points;", len(tun), "stretches with tunnels", flush=True)
+
+    def pack(pats):
+        st, sidx, res = [], {}, []
+        for p in pats:
+            si = []
+            for sid in p["sids"]:
+                name, x, y, _ = stops[sid]
+                k = (nice(name), round(x, 4), round(y, 4))
+                if k not in sidx:
+                    sidx[k] = len(st)
+                    st.append([k[0], round(x, 5), round(y, 5)])
+                si.append(sidx[k])
+            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
+        return {"stops": st, "pats": res}
+
+    os.makedirs(os.path.join(OUT, "r"), exist_ok=True)
+    long_pats = [p for p in out if p["cat"] in LONG]
+    reg = {}
+    for p in out:
+        if p["cat"] in LONG:
+            continue
+        w_, s_, e_, n_ = p["box"]
+        for cx in range(math.floor(max(w_, W - 1) / CELL), math.floor(min(e_, E + 1) / CELL) + 1):
+            for cy in range(math.floor(max(s_, S - 1) / CELL), math.floor(min(n_, N + 1) / CELL) + 1):
+                reg.setdefault((cx, cy), []).append(p)
+    sizes = {}
+
+    def write(path, obj):
+        body = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
+        open(path, "wb").write(body)
+        sizes[os.path.relpath(path, OUT)] = (len(body), len(gzip.compress(body, 9)))
+
+    write(os.path.join(OUT, "net.json"), {"c": net, "u": {str(k): v for k, v in tun.items()}})
+    write(os.path.join(OUT, "long.json"), pack(long_pats))
+    for (cx, cy), pats in sorted(reg.items()):
+        write(os.path.join(OUT, "r", f"{cx}_{cy}.json"), pack(pats))
+    index = {"from": first.strftime("%Y%m%d"), "to": last.strftime("%Y%m%d"), "week": monday.strftime("%Y%m%d"), "cell": CELL,
+             "cells": [[cx, cy] for cx, cy in sorted(reg)], "patterns": len(out),
+             "credit": "ÖBB-Personenverkehr AG", "licence": "CC BY 4.0", "source": "https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~"}
+    write(os.path.join(OUT, "index.json"), index)
+    raw = sum(a for a, _ in sizes.values())
+    gz = sum(b for _, b in sizes.values())
+    print(f"{len(sizes)} files, {raw / 1e6:.2f} MB, {gz / 1e6:.2f} MB gzipped")
+    for k, (a, b) in sorted(sizes.items(), key=lambda kv: -kv[1][1])[:6]:
+        print(f"  {k}: {a / 1e3:.0f} KB, {b / 1e3:.0f} KB gzipped")
+
+
+if __name__ == "__main__":
+    main()

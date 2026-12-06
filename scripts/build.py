@@ -625,11 +625,11 @@ def ubahn():
     for _, e in best.values():
         ref = e["tags"].get("ref")
         col = e["tags"].get("colour") or LINE_DEFAULT.get(e["tags"].get("route"), "#1D4E9E")
-        ln = lines.setdefault(ref, {"colour": col, "ways": {}})
+        ln = lines.setdefault(ref, {"colour": col, "kind": e["tags"].get("route"), "ways": {}})
         for m in e.get("members", []):
             if m["type"] == "way" and m.get("geometry") and m.get("role", "") in ("", "forward", "backward"):
                 ln["ways"][m["ref"]] = rdp([[round(p["lon"], 5), round(p["lat"], 5)] for p in m["geometry"]], 0.00003)
-    feats = [{"type": "Feature", "properties": {"ref": ref, "colour": v["colour"]},
+    feats = [{"type": "Feature", "properties": {"ref": ref, "colour": v["colour"], "kind": v["kind"]},
               "geometry": {"type": "MultiLineString", "coordinates": list(v["ways"].values())}}
              for ref, v in sorted(lines.items()) if v["ways"]]
     json.dump({"type": "FeatureCollection", "features": feats}, open(os.path.join(OUT, "lines.json"), "w"),

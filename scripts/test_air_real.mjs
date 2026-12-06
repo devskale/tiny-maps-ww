@@ -32,6 +32,9 @@ const G = (await import("../site/ground.mjs")).buildGraph(json);
 const xy = (lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
 const mx = (L) => L.reduce((a, b) => Math.max(a, b), 0);
 const f1 = (v) => v.toFixed(1);
+let corners = 0;
+const cornerAt = [];
+const crab = [], radD = [], radR = [];
 let cruiseDly = 0, airJumps = 0, gearFlips = 0;
 const airJumpAt = [], gearAt = [];
 const pct = (L, q) => { if (!L.length) return 0; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
@@ -69,10 +72,10 @@ function stepTo(Tf) {
         if (pv && pv[3] === false && p.gearDown === true && p.pose.h > 30 && (p.vz ?? 0) > -1) { gearFlips++; gearAt.push(`${hex}@${(T - T0).toFixed(0)}`); }
         p.__prev = [x1, y1, p.pose.h, p.gearDown];
       }
-      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K }, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
+      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K, lnd: p.rw.landed, x: p.fol?.x, s: p.fol?.s, v: p.fol?.v }, dly: p.dly, h: p.pose?.h, gt: p.grTouch && p.grTouch - T0, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
-      if (Math.hypot(x, y) > 7000 || p.pose.h > 600) continue;
+      if (Math.hypot(x, y) > 25000 || p.pose.h > 1500) continue;
       const d = data(hex);
       // (pushed back: the drawn segment's key, or the older version's flag; the delay the newer version keeps)
       const rev = p.gr?.active ? (p.gr.reverse || p.gr.keys?.[Math.min(p.gr.keys.length - 1, (p.gr.ki ?? 0) + 1)]?.rev) : false;
@@ -119,6 +122,7 @@ for (const f of frames) {
     if (!a.ground && d.lastGround && !d.liftR) { const [x, y] = xy(a.lat, a.lon); d.liftR = [a.pt, x, y]; }
     if (a.ground) d.lastGround = true;
     const fresh = A.ingest(p, row, f.t, f.t, (f.t - T0) * 1000, apts);
+    if (fresh && !carried) { const [x, y] = xy(a.lat, a.lon); (d.allReads ||= []).push([a.pt, x, y]); }
     if (fresh && a.ground && !carried) { const [x, y] = xy(a.lat, a.lon); d.reads.push([a.pt, x, y, (a.gs || 0) * 0.5144, a.trk]); }
     if (fresh && TRACE === a.hex && p.pose) {
       const g = p.gr, [x, y] = xy(a.lat, a.lon), [px, py] = xy(p.pose.lat, p.pose.lon), lk = g?.keys?.at(-1);
@@ -141,7 +145,8 @@ function nearestOn(h, x, y, t0, t1) {
   return best;
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
-const rollLines = [], exitDiff = [], delayLines = [];
+const tkoLines = [], tkoX = [], tkoSink = [];
+const rollLines = [], exitDiff = [], delayLines = [], finalLines = [], finX = [], finH = [], finC = [], finO = [], finCr = [];
 
 // (how far a place is from the nearest runway)
 const rwOff = (x, y) => { let bd = Infinity; for (const e of G.edges) if (e.k === 2) { const ax = G.x[e.a], ay = G.y[e.a], t = Math.max(0, Math.min(1, ((x - ax) * e.ux + (y - ay) * e.uy) / e.len)); bd = Math.min(bd, Math.hypot(x - ax - e.ux * e.len * t, y - ay - e.uy * e.len * t)); } return bd; };
@@ -153,7 +158,7 @@ let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
 for (const [hex, d] of D) {
   const h = d.hist;
-  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(0), h[i][2].toFixed(0), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
+  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(1), h[i][2].toFixed(1), "v", (h[i][5] || 0).toFixed(1), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
   if (h.length < 20) continue;
   const cum = [0];
   for (let i = 1; i < h.length; i++) cum.push(cum[i - 1] + Math.hypot(h[i][1] - h[i - 1][1], h[i][2] - h[i - 1][2]));
@@ -176,6 +181,19 @@ for (const [hex, d] of D) {
     }
     if (q[6] && i >= 5 && h[i - 5][6]) { const vv = Math.hypot(q[1] - h[i - 5][1], q[2] - h[i - 5][2]) / (5 * step); if (vv > netMax) { netMax = vv; netAt = `${hex}@${(q[0] - T0).toFixed(1)}`; } }
     if (v > 1 && v < 25) { spd.push(v); turnRate.push(Math.abs(wrap(q[4] - o[4])) / step); moved += v * step; }
+    // (on the network, moving: the way's corners (its direction over one step against the step before, over 10
+    // degrees), the nose against the way it moves (crab), and the radius of the turn it is drawn in)
+    if (q[6] && o[6] && i >= 2 && h[i - 2][6] && v > 1 && v < 25) {
+      const p2 = h[i - 2], d1 = Math.atan2(o[1] - p2[1], o[2] - p2[2]) / R, d2 = Math.atan2(q[1] - o[1], q[2] - o[2]) / R, turn = Math.abs(wrap(d2 - d1));
+      if (Math.hypot(o[1] - p2[1], o[2] - p2[2]) > 0.05) {
+        if (turn > 10) { corners++; if (cornerAt.length < 400) cornerAt.push(`${hex}@${(q[0] - T0).toFixed(1)}:${Math.round(turn)}:${v.toFixed(0)}${q[7] ? "r" : ""}`); }
+        if (!q[7]) crab.push(Math.abs(wrap(q[4] - d2)));
+        if (i >= 10 && h[i - 10][6]) {
+          const a0 = h[i - 10], a1 = h[i - 9], ang = Math.abs(wrap(d2 - Math.atan2(a1[1] - a0[1], a1[2] - a0[2]) / R));
+          if (ang > 3) radD.push((v * 0.9) / (ang * R));
+        }
+      }
+    }
     if (TRACE === "turns" && v > 1 && v < 25 && Math.abs(wrap(q[4] - o[4])) / step > 100) console.log("   turn", hex, (q[0] - T0).toFixed(1), o[4].toFixed(0), "->", q[4].toFixed(0), "v", v.toFixed(1), "gr", q[6], "rev", q[7]);
   }
   // back and forth: every half second on the ground, a move of over a metre against the one before
@@ -217,15 +235,46 @@ for (const [hex, d] of D) {
   for (let i = 1; i < h.length; i++) {
     if ((h[i][3] > 0.5) === (h[i - 1][3] > 0.5)) continue;
     const kind = h[i][3] > 0.5 ? "lift" : "touch";
-    let amax = 0;
+    let amax = 0, amaxAt = null;
     for (let k = i - 150; k <= i + 150; k++) {
       if (k < 10 || k + 5 >= h.length) continue;
       const a = h[k - 5], b0 = h[k], c = h[k + 5], va = [(b0[1] - a[1]) / 0.5, (b0[2] - a[2]) / 0.5, (b0[3] - a[3]) / 0.5], vc = [(c[1] - b0[1]) / 0.5, (c[2] - b0[2]) / 0.5, (c[3] - b0[3]) / 0.5];
-      amax = Math.max(amax, Math.hypot(vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]) / 0.5);
+      const acc2 = Math.hypot(vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]) / 0.5;
+      if (acc2 > amax) { amax = acc2; amaxAt = [(b0[0] - T0).toFixed(1), (vc[0] - va[0]).toFixed(1), (vc[1] - va[1]).toFixed(1), (vc[2] - va[2]).toFixed(1)]; }
     }
     (kind === "lift" ? liftA : touchA).push(amax);
+    if (Deno.env.get("ACC") && amax > +(Deno.env.get("ACCMIN") || 10)) console.log("  acc", kind, hex, amax.toFixed(1), amaxAt?.join(" "));
     const dl = h[i][8] || 0, later = (s) => h.find((q) => q[0] >= h[i][0] + s)?.[8];
     if (kind === "lift") {
+      // the take-off: on the runway it lifted off from, the drawn place's distance off the centreline from 50 m after
+      // it came onto the runway to the lift-off, and where it stood lined up
+      const toLL = (q) => [G.lat + q[2] / 111320, G.lon + q[1] / G.kx];
+      let rw = null;
+      const [la0, lo0] = toLL(h[i]);
+      for (const ap of apts) for (const r of ap.dirs) {
+        const e = (lo0 - ap.lon) * ap.kx - r.ax, n = (la0 - ap.lat) * ap.ky - r.ay, sA = e * r.ux + n * r.uy, xA = e * r.vx + n * r.vy;
+        if (Math.abs(xA) < r.w / 2 + 40 && sA > 0 && sA < r.L + 500 && Math.abs(wrap(h[i][4] - r.hd)) < 30) rw = { ap, r };
+      }
+      if (rw) {
+        const { ap, r } = rw, fr = (q) => { const [la, lo] = toLL(q), e = (lo - ap.lon) * ap.kx - r.ax, n = (la - ap.lat) * ap.ky - r.ay; return [e * r.ux + n * r.uy, e * r.vx + n * r.vy]; };
+        let k0 = i;
+        while (k0 > 0 && h[k0 - 1][3] < 0.5) { const [, xA] = fr(h[k0 - 1]); if (Math.abs(xA) > r.w / 2 + 5) break; k0--; }
+        const sIn = fr(h[k0])[0];
+        let mxX = 0, lineX = null;
+        for (let k = k0; k < i; k++) {
+          const [sA, xA] = fr(h[k]);
+          if (sA - sIn > 50) mxX = Math.max(mxX, Math.abs(xA));
+          if (lineX == null && k > k0 + 5 && Math.hypot(h[k][1] - h[k - 5][1], h[k][2] - h[k - 5][2]) < 0.2 && sA - sIn > 10) lineX = xA;
+        }
+        tkoX.push(mxX);
+        // (sinking after lift-off: frames in the first 60 s where the drawn height goes down by over 5 cm, until it is
+        // 300 m up or on an approach again)
+        let sink = 0, deep = 0;
+        for (let k = i + 1; k < h.length && h[k][0] < h[i][0] + 60 && h[k][3] < 300; k++) if (h[k][3] < h[k - 1][3] - 0.05) { sink++; deep = Math.max(deep, h[k - 1][3] - h[k][3]); }
+        tkoSink.push(sink);
+        if (Deno.env.get("TKO") === hex) for (let k = k0; k < i; k += 5) { const [sA, xA] = fr(h[k]); console.log("  tko", (h[k][0] - T0).toFixed(1), Math.round(sA - sIn), xA.toFixed(1), "hdg-rw", wrap(h[k][4] - r.hd).toFixed(1), "gr", h[k][6], "v", Math.hypot(h[k][1] - h[Math.max(0, k - 5)][1], h[k][2] - h[Math.max(0, k - 5)][2]).toFixed(1)); }
+        tkoLines.push(`   take-off ${hex} ${ap.icao} ${r.ref} at ${(h[i][0] - T0).toFixed(0)} s: onto the runway ${Math.round(sIn)} m past its start, off the centreline from 50 m on max ${mxX.toFixed(1)} m${lineX == null ? "" : ", lined up " + lineX.toFixed(1) + " m off"}, sinking frames after lift-off ${sink} (deepest step ${deep.toFixed(2)} m)`);
+      }
       const lr = d.liftR, off = lr ? Math.hypot(h[i][1] - lr[1], h[i][2] - lr[2]) : null;
       delayLines.push(`   lift-off ${hex} at ${(h[i][0] - T0).toFixed(0)} s: delay ${f1(dl)} s, 30 s on ${f1(later(30) ?? NaN)}, 60 s on ${f1(later(60) ?? NaN)}; ${off == null ? "" : "drawn lift-off " + Math.round(off) + " m from the readings' first in the air"}`);
     } else delayLines.push(`   touchdown ${hex} at ${(h[i][0] - T0).toFixed(0)} s: delay ${f1(dl)} s, 30 s on ${f1(later(30) ?? NaN)}, 60 s on ${f1(later(60) ?? NaN)}`);
@@ -284,7 +333,7 @@ for (const [hex, d] of D) {
       if (bi < 4) continue;
       ribbonN++;
       ribbonSide.push(bd); ribbonUp.push(Math.abs(hh - bh));
-      if (bd > 15) ribbonAhead++;
+      if (bd > 15) { ribbonAhead++; if (Deno.env.get("RIB") && bd > 100) console.log("  rib", hex, (rb.T - T0).toFixed(0), bd.toFixed(0), x.toFixed(0), y.toFixed(0), hh.toFixed(0)); }
     }
     void t0;
   }
@@ -297,6 +346,51 @@ for (const [hex, d] of D) {
     if (!air || h[i][3] > 0.5) continue;
     air = false; landings++;
     const td = h[i][0];
+    {
+      // the final approach: on the runway it touched down on, the drawn way's distance off the centreline and its
+      // heading against the runway's 3, 2, 1 and 0.5 NM before the threshold and at it; the largest from 2 NM in;
+      // how often it crosses the centreline (3 m either side) once it was within 15 m of it
+      const toR = (q) => { const lat = G.lat + q[2] / 111320, lon = G.lon + q[1] / G.kx; return [lat, lon]; };
+      let rw = null;
+      const [la0, lo0] = toR(h[i]);
+      for (const ap of apts) for (const r of ap.dirs) {
+        const e = (lo0 - ap.lon) * ap.kx - r.ax, n = (la0 - ap.lat) * ap.ky - r.ay, sA = e * r.ux + n * r.uy, xA = e * r.vx + n * r.vy;
+        if (Math.abs(xA) < r.w / 2 + 30 && sA > -200 && sA < r.L && Math.abs(wrap(h[i][4] - r.hd)) < 30) rw = { ap, r };
+      }
+      if (rw) {
+        const { ap, r } = rw, fr = (q) => { const [la, lo] = toR(q), e = (lo - ap.lon) * ap.kx - r.ax, n = (la - ap.lat) * ap.ky - r.ay; return [e * r.ux + n * r.uy, e * r.vx + n * r.vy]; };
+        const app = [];
+        for (let k = Math.max(0, i - 6000); k <= i; k++) { const [sA, xA] = fr(h[k]); if (sA > -20000 && sA <= 0) { const o = h[k - 5] ? fr(h[k - 5]) : null, crabH = o && Math.hypot(sA - o[0], xA - o[1]) > 5 ? Math.abs(wrap(h[k][4] - r.hd - Math.atan2(xA - o[1], sA - o[0]) / R)) : 0; app.push([sA, xA, Math.abs(wrap(h[k][4] - r.hd)), crabH]); } }
+        const atS = (S) => app.reduce((b2, q) => (Math.abs(q[0] - S) < Math.abs((b2?.[0] ?? 1e9) - S) ? q : b2), null);
+        const cols = [14816, 11112, 9260, 7408, 5556, 3704, 1852, 926, 0].map((D) => { const q = atS(-D); return q && Math.abs(q[0] + D) < 300 ? `${(D / 1852).toFixed(1)}: ${Math.round(q[1])} m ${q[2].toFixed(1)}deg` : `${(D / 1852).toFixed(1)}: -`; });
+        let mxX = 0, mxH = 0, cross = 0, captured = false, side = 0, over = 0, crabM = 0, inN = 0;
+        for (const q of app) {
+          if (q[0] >= -3704) { mxX = Math.max(mxX, Math.abs(q[1])); mxH = Math.max(mxH, q[2]); }
+          if (captured) over = Math.max(over, Math.abs(q[1]));
+          if (q[0] > -15000) crabM = Math.max(crabM, q[3]);
+          // (captured: within 15 m for 10 s on end, not passing through on an intercept the real one overshot too)
+          inN = Math.abs(q[1]) < 15 ? inN + 1 : 0;
+          if (!captured && inN >= 100) captured = true;
+          if (captured && Math.abs(q[1]) > 3) { const sg = Math.sign(q[1]); if (side && sg !== side) cross++; side = sg; }
+        }
+        if (Deno.env.get("FINAL") === hex) {
+          for (let k = Math.max(0, i - 6000); k <= i; k += 20) { const [sA, xA] = fr(h[k]); if (sA > -20000) console.log("  drawn", (h[k][0] - T0).toFixed(0), Math.round(sA), Math.round(xA), "h", Math.round(h[k][3]), "hdg-rw", wrap(h[k][4] - r.hd).toFixed(1), "delay", (h[k][8] || 0).toFixed(1)); }
+          for (const rd of (d.allReads || []).filter((q) => q[0] < td + 5 && q[0] > td - 600)) { const [sA, xA] = fr([0, rd[1], rd[2]]); if (sA > -20000 && sA < 0) console.log("  read", (rd[0] - T0).toFixed(0), Math.round(sA), Math.round(xA)); }
+        }
+        // (the readings' own: crossings and the largest distance off once within 15 m)
+        let rc = 0, rcap = false, rside = 0, rover = 0, rin = 0;
+        for (const rd of (d.allReads || []).filter((q) => q[0] < td + 5 && q[0] > td - 600)) {
+          const [sA, xA] = fr([0, rd[1], rd[2]]);
+          if (sA < -20000 || sA > 0) continue;
+          rin = Math.abs(xA) < 15 ? rin + 1 : 0;
+          if (!rcap && rin >= 3) rcap = true;
+          if (rcap) { rover = Math.max(rover, Math.abs(xA)); if (Math.abs(xA) > 3) { const sg = Math.sign(xA); if (rside && sg !== rside) rc++; rside = sg; } }
+        }
+        finalLines[finalLines.length] = `     readings: crossings ${rc}, off again after capture ${Math.round(rover)} m`;
+        if (app.length && app[0][0] < -3000) { finX.push(mxX); finH.push(mxH); finC.push(cross); finO.push(over); finCr.push(crabM); }
+        finalLines.push(`   final ${hex} to ${ap.icao} ${r.ref} at ${(td - T0).toFixed(0)} s: ${cols.join(", ")}; from 2 NM max ${Math.round(mxX)} m ${mxH.toFixed(1)}deg; crossings ${cross}, off again after capture ${Math.round(over)} m, nose against the way moved max ${crabM.toFixed(1)}deg${app.length && app[0][0] < -3000 ? "" : " (seen from " + Math.round(-(app[0]?.[0] ?? 0)) + " m only)"}`);
+      }
+    }
     {
       // the roll-out: where the drawn aircraft leaves the runway (three samples running nearer a taxiway than a runway)
       // and where the readings do (the first ground reading after touchdown over 25 m from every runway), both from
@@ -341,11 +435,21 @@ console.log(`${label || SITE.pathname} ${ICAO} ${((frames.at(-1).t - T0) / 60).t
 console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m; driven ${(groundM / 1000).toFixed(1)} km, on ways off or onto runways ${(exitM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedM)} m), on runways ${(rwM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedRw)} m)`);
 console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its time p50 ${f1(pct(allD, 0.5))} p90 ${f1(pct(allD, 0.9))} m; ${nOk} within 30 m, ${nBehind} behind (lag p50 ${f1(pct(lagD, 0.5))} p95 ${f1(pct(lagD, 0.95))} m), ${nPast} past (p50 ${f1(pct(past, 0.5))} max ${f1(mx(past))} m), ${nWrong} wrong way`);
 console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5))} p95 ${f1(pct(stopOver, 0.95))} max ${f1(mx(stopOver))} m`);
+// (the readings' own turns: a change of track over 15 degrees between readings 1 to 6 s apart, moving)
+for (const [, d] of D) for (let k = 1; k < d.reads.length; k++) {
+  const r0 = d.reads[k - 1], r1 = d.reads[k], dt2 = r1[0] - r0[0], ang = Math.abs(wrap((r1[4] ?? 0) - (r0[4] ?? 0)));
+  if (dt2 > 1 && dt2 < 6 && r1[3] > 2 && r0[3] > 2 && ang > 15 && r0[4] != null && r1[4] != null) radR.push((((r0[3] + r1[3]) / 2) * dt2) / (ang * R));
+}
+if (args.includes("--wrong")) console.log("   corners", cornerAt.join(" "));
+console.log(`  turns on the network: corners over 10 degrees in 0.1 s ${corners}, nose off the way p95 ${f1(pct(crab, 0.95))} max ${f1(mx(crab))} deg, radius drawn p10 ${f1(pct(radD, 0.1))} p50 ${f1(pct(radD, 0.5))} m, read p10 ${f1(pct(radR, 0.1))} p50 ${f1(pct(radR, 0.5))} m`);
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s, fastest drawn on the network ${f1(netMax)} m/s ${netAt}; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
 console.log(`  roll-outs: drawn exit minus the readings' exit p50 ${f1(pct(exitDiff, 0.5))} min ${f1(Math.min(0, ...exitDiff))} max ${f1(mx(exitDiff))} m (${exitDiff.length} with both)`);
 if (args.includes("--roll")) for (const l of rollLines.concat(delayLines)) console.log(l);
+if (args.includes("--final")) for (const l of finalLines.concat(tkoLines)) console.log(l);
+console.log(`  take-offs (${tkoX.length}): off the centreline from 50 m onto the runway, max per take-off p50 ${f1(pct(tkoX, 0.5))} max ${f1(mx(tkoX))} m; frames sinking in the first 60 s after lift-off ${tkoSink.reduce((a, b) => a + b, 0)} (in ${tkoSink.filter((x) => x > 0).length} take-offs)`);
+console.log(`  finals (${finX.length} seen from 3 NM): off the centreline from 2 NM in max p50 ${f1(pct(finX, 0.5))} max ${f1(mx(finX))} m, heading off p50 ${f1(pct(finH, 0.5))} max ${f1(mx(finH))} deg, centreline crossings ${finC.reduce((a, b) => a + b, 0)}, off again after capture max ${f1(mx(finO))} m, nose against the way moved p50 ${f1(pct(finCr, 0.5))} max ${f1(mx(finCr))} deg`);
 console.log(`  largest delay above 3000 m (cruise): ${f1(cruiseDly)} s; jumps in the air ${airJumps} ${airJumpAt.slice(0, 12).join(" ")}; gear down again while not descending ${gearFlips} ${gearAt.slice(0, 12).join(" ")}`);
 console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);
 if (args.includes("--wrong")) console.log("   holds", holdAt.join(" "));
@@ -358,7 +462,7 @@ if (args.includes("--wrong")) { for (const w of wrong) console.log("   wrong", w
 // way (blue, darker later), as SVG and PNG
 const out = opt("--sheets");
 // (SHEET=hex@seconds,...: those as well, first)
-for (const w of (Deno.env.get("SHEET") || "").split(",").filter(Boolean).reverse()) { const [hex, t] = w.split("@"); sheets.unshift({ hex, why: "asked", t: T0 + Number(t) }); }
+for (const w of (Deno.env.get("SHEET") || "").split(",").filter(Boolean).reverse()) { const [hex, t] = w.split("@"); sheets.unshift({ hex, why: "asked", t: t === "all" ? null : T0 + Number(t) }); }
 if (out) {
   Deno.mkdirSync(out, { recursive: true });
   for (const s of sheets.slice(0, 30)) {

@@ -4,9 +4,9 @@
 // about the neck, so the near frames move against the far panel. The displays are drawn every frame from the pose the
 // map draws the aircraft at (attitude, speed, height, climb, heading: smooth, not in the readings' steps), the engine
 // and systems pages a few times a second (site/cockpit-paint.mjs). The light follows the sun at the aircraft's place:
-// day through the windows, dusk, night with the screens' glow, the backlit legends and the panel floods, and at night
-// the world outside darkened through the glass (the map itself has no night). Loaded only when someone takes the
-// cockpit; nothing of it costs anyone else.
+// day through the windows, dusk, night with the screens' glow, the backlit legends and the panel floods; the glass
+// clear at every hour (the map has no night of its own). Loaded only when someone takes the cockpit; nothing of it
+// costs anyone else.
 
 // (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
 // deploy for a year and the cockpit failed with "does not provide an export")
@@ -75,15 +75,15 @@ function lighting(el, dirA) {
   const skyCol = lerp3([0.006, 0.007, 0.012], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
   return {
     sunCol, sunDir: dirA, skyCol, skyDir: norm([1, 0, 0.7]),
-    amb: [0.24, 0.255, 0.28].map((v) => v * day + 0.0025),
-    flood: [0.05, 0.036, 0.022].map((v) => v * (night + dusk * 0.5)),
+    amb: [0.24, 0.255, 0.28].map((v) => v * day + 0.0008),
+    flood: [0.03, 0.022, 0.014].map((v) => v * (night + dusk * 0.5)),
     spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
     disp: 1.0 - night * 0.25,
-    // (the world outside through the glass: darkened by a factor, never lifted (a grey layer over a bright map reads as
-    // fog): 1 by day, 0.85 at sunset, 0.35 at night; a faint warm cast at sunset and a blue one at night, added only
-    // where the map is dark already)
-    glass: { k: mix(1, 0.35, night) * (1 - 0.15 * dusk * (1 - night)), c: add(mul([0.012, 0.006, 0.0], dusk * (1 - night)), mul([0.002, 0.004, 0.012], night)) },
+    // (the world outside through the glass: clear at every hour, neither darkened nor lifted (the map has no night of its
+    // own, so any filter reads as tinted glass); the night lives inside, in the floods, the legends and the screens.
+    // Only the sky's faint reflection at grazing angles, by day)
+    glass: { k: 1, c: [0, 0, 0], refl: day },
     expo: 1.6 - night * 0.25,
   };
 }
@@ -107,13 +107,12 @@ void main() {
   if (dot(n, V) < 0.0) n = -n;
   float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
   // (under the glareshield's hood the panel lies in its shade, darkest just under the lip)
-  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.55, 1.0, smoothstep(0.0, 0.3, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
-  // (the glass, premultiplied over the map: the outside times u_glass.a, plus the sky's reflection only at grazing
-  // angles and only where the sky is behind the pane, at most 4 per cent; clear glass by day shows nothing)
+  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.42, 1.0, smoothstep(0.0, 0.26, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
+  // (the glass, premultiplied over the map: clear, only the sky's reflection at grazing angles where the sky is behind
+  // the pane, at most 4 per cent, by day (u_glass.a))
   if (v_m == 3) {
-    float refl = 0.04 * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
-    float a = (1.0 - u_glass.a) + refl * u_glass.a;
-    o = vec4(u_glass.rgb + min(u_skyCol, vec3(1.0)) * refl * u_glass.a, a); return;
+    float refl = 0.04 * u_glass.a * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
+    o = vec4(min(u_skyCol, vec3(1.0)) * refl, refl); return;
   }
   if (v_m == 2) {
     if (u_hole > 0.5) { o = vec4(0.0); return; }
@@ -164,7 +163,7 @@ function program(gl, vs, fs) {
 const PAGES = {
   pfd: [512, 512, 0], nd: [512, 512, 0], ewd: [512, 512, 400], sd: [512, 512, 900],
   pfdw: [768, 512, 0], ndw: [768, 512, 0], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
-  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000],
+  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000], apl: [256, 16, 0],
 };
 function paintPage(name, g, w, h, s, style) {
   if (name === "pfd" || name === "pfdw") return pfd(g, w, h, s, style);
@@ -191,11 +190,11 @@ function paintPage(name, g, w, h, s, style) {
 
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */
 export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null } = {}) {
-  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.style === "airbus" ? "airbus" : "boeing";
+  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing");
   const t0 = performance.now();
   const Pn = spec.panel, rects = [];
   for (const [, y0, z, w, h, mir] of spec.displays) for (const y of mir ? [y0, -y0] : [y0]) rects.push([(Pn.half - y) / (2 * Pn.half), (Pn.zTop - z) / (Pn.zTop - Pn.zBot), w / (2 * Pn.half), h / (Pn.zTop - Pn.zBot)]);
-  const A = atlas({ ...spec.th, panelRects: rects }, small ? 1024 : 2048);
+  const A = atlas({ ...spec.th, panelRects: rects, panelHalf: Pn.half, panelZ: [Pn.zTop, Pn.zBot, Pn.outerBot], panelDrop: Pn.drop || 0, glareHalf: spec.glare.lip.at(-1)[0] }, small ? 1024 : 2048);
   const { mesh, S } = build(spec, { tiles: A.tiles, levers: spec.pedestal?.kind === "turboprop" ? 2 : engines >= 4 ? 4 : spec.pedestal?.levers || 2 });
   // the pages: one canvas each, packed into one texture
   const k = small ? 0.75 : 1, need = [...new Set(S.displays.map((d) => d.page))];
@@ -268,9 +267,12 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
   // and the speed as crews set them
   const airbusDeck = spec.pedestal?.kind === "airbus" || spec.th.style === "airbus";
-  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"] : ["UP", "1", "5", "15", "20", "25", "30"];
-  const fmax = id.startsWith("b737") ? 40 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
-  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"]
+    : id === "atr" ? ["0", "15", "30"] : id === "dh8" ? ["0", "5", "10", "15", "35"] : id === "crj" ? ["0", "1", "8", "20", "30", "45"] : ["UP", "1", "5", "15", "20", "25", "30"];
+  const fmax = id.startsWith("b737") ? 40 : id === "crj" ? 45 : id === "dh8" ? 35 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
+  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" || d === "0" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  // (a detent named in another type's terms: the one of this type nearest its share of travel)
+  const nearest = (sh) => DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - sh) < Math.abs(shareOf(b) - sh) ? d : b), DETENTS[0]);
   function flapsFor(v, ias) {
     const ph = v.phase, gr = v.ground;
     if (airbusDeck) {
@@ -296,13 +298,26 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     // ground, as the callouts hear it)
     vals.app = approach(vals);
     const ias = airData(vals).ias;
-    vals.flapDetent = v.flapDetent ?? flapsFor(vals, ias);
-    if (!DETENTS.includes(vals.flapDetent)) vals.flapDetent = DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - (v.flap ?? 0)) < Math.abs(shareOf(b) - (v.flap ?? 0)) ? d : b), DETENTS[0]);
-    vals.flap = v.flap ?? shareOf(vals.flapDetent);
+    const fd = v.flapDetent ?? flapsFor(vals, ias);
+    vals.flapDetent = DETENTS.includes(fd) ? fd : nearest(v.flap ?? (fd === "UP" || fd === "0" ? 0 : (AB_SHARE[fd] ?? Number(fd) / 30) || 0));
+    vals.flap = v.flap ?? shareOf(vals.flapDetent); vals.flapUp = DETENTS[0];
     vals.gearDown = v.gearDown ?? (v.gear ?? 1) > 0.5;
     // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
     n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
+  }
+  // the autopilot and EFIS panels' lights that follow the flight, from the modes the aircraft sends (the autopilot, the
+  // approach, VNAV, LNAV, altitude hold); the autothrust taken as on whenever the autopilot flies in the air (it is not
+  // in the data), the flight directors on, LS pressed on an approach the geometry finds
+  const lightOn = () => {
+    const md = new Set(vals.modes || []), ap = md.has("autopilot"), appr = md.has("approach");
+    const st = { ap, ap2: ap && appr, athr: ap && !vals.ground, loc: appr, appr, fd: true, ls: !!vals.app, vnav: md.has("vnav"), lnav: md.has("lnav"), alt: md.has("althold") };
+    return (S.apl || []).map((k) => (st[k] ? 1 : 0));
+  };
+  function paintLights(g, w, h) {
+    const on = lightOn(), n = on.length || 1;
+    g.fillStyle = "#101214"; g.fillRect(0, 0, w, h);
+    on.forEach((o, i) => { g.fillStyle = o ? "#3BE36B" : "#1E2326"; g.fillRect((i * w) / n + 2, 2, w / n - 4, h - 4); });
   }
   // what each page shows, rounded to about a quarter of its pixels: a page is painted and uploaded again only when
   // that changes, at most 30 times a second (a quiet cruise repaints almost nothing)
@@ -319,10 +334,11 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       case "pfdw": return pf + "|" + ndk;
       case "nd": case "ndw": return ndk + "|" + (s.app ? [s.app.rwy, q(s.app.dist, 0.05)].join() : "") + "|" + Math.round(s.tas ?? -1);
       case "stby": return [q(s.pitch, 0.2), q(s.roll, 0.3)].join();
-      case "isis": return [q(s.pitch, 0.1), q(s.roll, 0.2), q(airData(s).ias, 0.5), q(s.alt, 5), s.std, s.qnh].join();
-      case "sasi": return String(q(airData(s).ias, 0.5));
-      case "salt": return String(q(s.alt, 5));
+      case "isis": return [q(s.pitch, 0.25), q(s.roll, 0.5), q(airData(s).ias, 1), q(s.alt, 10), s.std, s.qnh].join();
+      case "sasi": return String(q(airData(s).ias, 1));
+      case "salt": return String(q(s.alt, 10));
       case "six": return [q(s.pitch, 0.1), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.2), q(s.alt, 1), q(s.vs, 10), q(hd, 0.1)].join();
+      case "apl": return lightOn().join("");
       case "lcd": { const A = airData(s); return [sel, s.ground, (s.alt ?? 0) > 28000, Math.round(A.ias), A.mach.toFixed(3)].join(); }
       case "baro": return [s.std, s.qnh].join();
       case "xpdr": return s.squawk || "";
@@ -339,51 +355,97 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       const key = keyOf(name, vals);
       if (!force && key === p.key) continue;
       p.key = key; p.at = now;
-      paintPage(name, p.g, p.w, p.h, vals, style);
+      if (name === "apl") paintLights(p.g, p.w, p.h); else paintPage(name, p.g, p.w, p.h, vals, style);
       // (the page into its place: WebGL's rows run bottom up, the texture's v from the bottom as the quads take it)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);
     }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   }
-  // the levers where the phase has them (thrust: idle back, climb, take-off forward; Airbus in its detents)
+  // the levers where the phase has them: thrust (Airbus in its detents: FLX MCT on the take-off, TOGA on a go-around,
+  // CL in flight with the autothrust, IDLE on the ground, reverse after landing; the others by the fan speed), the flap
+  // lever in its gate step, the speed brake lever pulled with the spoilers, the gear lever. Each handle shaped as its
+  // maker's: the Airbus thrust levers' grey paddles with the red A/THR buttons and the reverse latches, the flap lever's
+  // grip, the speed brake's; the Boeing T-handles with the TO/GA and A/T disconnect switches, the piggyback reverse
+  // levers, the flap lever's handle; their slots in the pedestal's top
   function levers() {
     const ph = vals.phase, airbus = spec.pedestal?.kind === "airbus";
     const rev = (vals.rev ?? (ph === "rollout" ? 1 : 0)) > 0.2;
-    const th = rev ? -34 : airbus ? ({ takeoff: 26, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
-    // (the flap lever in its detent, aft for more; the speed brake lever pulled aft with the spoilers; the gear lever)
+    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
     const fi = Math.max(0, DETENTS.indexOf(vals.flapDetent)) / (DETENTS.length - 1), sp = Math.round(clamp(vals.spoiler ?? 0, 0, 1) * 10) / 10;
-    const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown;
+    const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown + ":" + rev;
     if (key === leverKey || !S.levers) return;
     leverKey = key;
-    const m = new Mesh();
+    const m = new Mesh(), grey = col("#BFC4C9"), dark = col("#1E2125"), ivory = col("#DCD7CA"), metal = col("#8E959C");
     for (const L of S.levers) {
       if (L.kind === "gear") {
         // (the gear lever on the panel: its knob, a wheel, up or down in its slot)
         const dn = vals.gearDown, base = at(L.F, L.u, L.v, 0.0), tip = at(L.F, L.u, L.v + (dn ? -0.055 : 0.055), 0.075);
         m.tube([base, tip], 0.007, col("#B9BEC3"), { occ: 0.6, m: 5, seg: 8 });
         m.cyl(frame(tip, L.F.u, L.F.v, L.F.w), 0, 0, -0.008, 0.008, 0.024, 0.024, col("#E4E6E8"), { occ: 0.7, seg: 20, capC: col("#CFD3D6") });
+        m.cyl(frame(tip, L.F.u, L.F.v, L.F.w), 0, 0, -0.0085, 0.0085, 0.0245, 0.0245, col("#9AA0A6"), { occ: 0.7, seg: 20, cap: false });
         continue;
       }
       const a = (L.kind === "thrust" || L.kind === "power" ? th : L.kind === "flap" ? -6 - fi * 38 : L.kind === "cond" ? 18 : L.kind === "brake" ? -8 - sp * 36 : -20) * R;
       const tip = [L.base[0] + Math.sin(a) * L.len, L.base[1], L.base[2] + Math.cos(a) * L.len];
-      m.tube([L.base, tip], 0.008, col("#8E959C"), { occ: 0.7, m: 5, seg: 8 });
-      const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]);
+      // (the slot the lever runs in: dark, along its travel, in the quadrant's top)
+      const sl = L.kind === "thrust" || L.kind === "power" ? 0.11 : 0.07;
+      m.box(frame([L.base[0], L.base[1], L.base[2] + 0.001], [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, 0, 0.006, sl, 0.002, col("#08090A"), { occ: 0.4 });
+      m.tube([L.base, tip], L.kind === "thrust" ? 0.0075 : 0.006, airbus ? metal : dark, { occ: 0.7, m: 5, seg: 8 });
+      const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]), s = Math.sign(L.y) || 1;
       if (L.handle === "airbus") {
-        m.box(Fh, 0, -0.004, 0.0, 0.026, 0.02, 0.026, col("#C6CBD0"), { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
-        m.box(Fh, 0, -0.022, 0.0, 0.0265, 0.008, 0.0265, col("#26292D"), { r: 0.006, bevel: 0.003, occ: 0.85 });
-        const s = Math.sign(L.y) || 1;
-        m.cyl(frame(at(Fh, -s * 0.027, 0.004, 0.0), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.006, 0.006, col("#C21F26"), { occ: 0.9, seg: 12 });
+        // (the paddle: light grey, rounded, a darker band where the hand grips, the A/THR button outboard, the latch ahead)
+        m.box(Fh, 0, 0, 0.004, 0.025, 0.016, 0.03, grey, { r: 0.012, bevel: 0.007, occ: 0.85, m: 5 });
+        m.box(Fh, 0, 0, -0.024, 0.0255, 0.0165, 0.006, col("#3A3F45"), { r: 0.012, bevel: 0.003, occ: 0.85 });
+        m.box(Fh, 0, 0.001, 0.034, 0.018, 0.002, 0.0015, col("#F2F2EE"), { occ: 0.9 });
+        m.cyl(frame(at(Fh, -s * 0.026, -0.004, 0.01), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.0065, 0.0065, col("#C21F26"), { occ: 0.9, seg: 12 });
+        m.box(Fh, 0, 0.02, -0.012, 0.012, 0.004, 0.012, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
+      } else if (L.handle === "boeing") {
+        // (the T-handle across the lever, the TO/GA switch on its front, the A/T disconnect at its outboard end: the 737's
+        // ivory, the 777's and 747's larger and grey, the 787's a rounded block)
+        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]), big = id === "b777" || id === "b747";
+        if (id === "b787") m.box(Fh, 0, 0, 0.008, 0.034, 0.016, 0.014, ivory, { r: 0.012, bevel: 0.006, occ: 0.85, m: 5 });
+        else m.cyl(Fb, 0, 0, big ? -0.04 : -0.032, big ? 0.04 : 0.032, big ? 0.014 : 0.0115, big ? 0.014 : 0.0115, big ? col("#C8CCD0") : ivory, { occ: 0.85, m: 5, seg: 14, capC: big ? col("#B5BABF") : col("#C9C4B6") });
+        m.cyl(frame(at(Fb, -0.012, 0, 0.0), [0, 1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.005, 0.004, 0.004, dark, { occ: 0.9, seg: 8 });
+        m.cyl(Fb, 0, 0, s * 0.032, s * 0.036, 0.006, 0.006, dark, { occ: 0.9, seg: 10 });
+        // (the reverse lever riding on the front of the thrust lever: up when reverse is selected)
+        const ra = (rev ? 40 : 0) * R, rb = at(Fh, 0, 0.012, -0.05), rt = add(rb, [Math.cos(a) * 0.01 - Math.sin(ra) * 0.0, 0, 0.035 + (rev ? 0.02 : 0)]);
+        m.tube([rb, rt], 0.004, dark, { occ: 0.8, seg: 6 });
+        m.box(frame(rt, [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, 0, 0.012, 0.006, 0.005, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
+      } else if (L.handle === "power") {
+        // (the turboprops' power levers: a black T-handle across, its number on a white band round the grip)
+        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+        m.cyl(Fb, 0, 0, -0.03, 0.03, 0.016, 0.016, col("#1C1E21"), { occ: 0.85, m: 5, seg: 14, capC: col("#2A2D31") });
+        m.cyl(Fb, 0, 0, -0.006, 0.006, 0.0165, 0.0165, col("#E6E8EA"), { occ: 0.9, seg: 14, cap: false });
+      } else if (L.handle === "cond") {
+        // (the condition levers: the ATR's red block, the Q400's dark handle with its white band)
+        if (id === "atr") m.box(Fh, 0, 0, 0.004, 0.018, 0.014, 0.016, col("#A5221B"), { r: 0.006, bevel: 0.005, occ: 0.85, m: 5 });
+        else { m.box(Fh, 0, 0, 0.004, 0.02, 0.013, 0.016, col("#2A2D31"), { r: 0.006, bevel: 0.005, occ: 0.85, m: 5 }); m.box(Fh, 0, 0, 0.004, 0.0205, 0.0135, 0.003, col("#E6E8EA"), { occ: 0.9 }); }
       }
-      else if (L.handle === "boeing") m.cyl(frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]), 0, 0, -0.03, 0.03, 0.014, 0.014, L.c, { occ: 0.85, m: 5, seg: 12 });
-      else if (L.handle === "power") m.box(Fh, 0, 0, 0, 0.045, 0.02, 0.025, col("#2A2D31"), { r: 0.01, bevel: 0.008, occ: 0.85, m: 5 });
-      else if (L.handle === "cond") m.box(Fh, 0, 0, 0, 0.02, 0.02, 0.02, L.c, { r: 0.008, bevel: 0.006, occ: 0.85 });
-      else if (L.handle === "flap") m.box(Fh, 0, 0, 0, 0.022, 0.016, 0.016, L.c, { bevel: 0.006, occ: 0.85 });
-      else m.box(Fh, 0, 0, 0, 0.018, 0.03, 0.014, L.c, { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
+      else if (L.handle === "flap") {
+        if (airbus) {
+          // (the Airbus flap lever: a grey grip across, its trigger under it)
+          m.box(Fh, 0, 0, 0.006, 0.03, 0.011, 0.016, grey, { r: 0.008, bevel: 0.005, occ: 0.85, m: 5 });
+          m.box(Fh, 0, -0.012, -0.004, 0.014, 0.003, 0.008, dark, { occ: 0.85 });
+        } else {
+          // (the Boeing flap handle: shaped like a flap, light grey, across the lever)
+          m.box(Fh, 0, 0.006, 0.004, 0.028, 0.02, 0.006, col("#D5D7D9"), { r: 0.006, bevel: 0.004, occ: 0.85, m: 5 });
+          m.box(Fh, 0, -0.012, 0.004, 0.028, 0.004, 0.009, col("#AEB2B6"), { r: 0.003, bevel: 0.002, occ: 0.85 });
+        }
+      } else if (L.kind === "brake") {
+        if (airbus) {
+          // (the speed brake lever: a dark grip, ARM when pulled up on the ground)
+          m.box(Fh, 0, 0, 0.004, 0.012, 0.022, 0.014, col("#2C3035"), { r: 0.008, bevel: 0.005, occ: 0.85, m: 5 });
+          m.box(Fh, 0, 0, 0.019, 0.009, 0.016, 0.002, col("#D8DCE0"), { occ: 0.9 });
+        } else {
+          const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+          m.cyl(Fb, 0, 0, -0.026, 0.026, 0.009, 0.009, col("#C9CDD1"), { occ: 0.85, m: 5, seg: 12 });
+        }
+      } else m.box(Fh, 0, 0, 0, 0.018, 0.03, 0.014, L.c, { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
     }
     const d = m.data();
     gl.bindBuffer(gl.ARRAY_BUFFER, lvbo); gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.DYNAMIC_DRAW);
     gl.bindVertexArray(lvao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, libo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ix, gl.DYNAMIC_DRAW); gl.bindVertexArray(null);
-    leverCount = d.ix.length;
+    leverCount = d.ix.length; stats.leverTris = leverCount / 3;
   }
 
   // the projection and view: the map's field of view and middle, a near plane a few centimetres out
@@ -432,6 +494,22 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("cockpit cache incomplete");
   }
   const stats = { buildMs, tris: data.ix.length / 3, draws: 3, ms: 0, frames: 0 };
+  // the windows as quads (the ring of posts as the deck builds it), sampled on a grid: is any of the outside in view?
+  const Lp = spec.posts, mirP = (p) => [p[0], -p[1], p[2]];
+  const ringP = [...Lp.slice(1).reverse(), Lp[0], ...Lp.slice(1).map(([b, t]) => [mirP(b), mirP(t)])];
+  const winPts = [];
+  for (let i = 0; i + 1 < ringP.length; i++) {
+    const [b0, t0] = ringP[i], [b1, t1] = ringP[i + 1];
+    for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) winPts.push(lerp3(lerp3(b0, b1, a / 4), lerp3(t0, t1, a / 4), c / 4));
+  }
+  function outside(ax, fovy, aspect) {
+    const tv = Math.tan(fovy / 2) * 1.15, th = tv * aspect, eye = [0, spec.eyeY, 0];
+    for (const p of winPts) {
+      const v = sub(p, eye), z = dot(v, ax.d);
+      if (z > 0.01 && Math.abs(dot(v, ax.r) / z) < th && Math.abs(dot(v, ax.u) / z) < tv) return true;
+    }
+    return false;
+  }
   return {
     id, spec, stats,
     // the flight's values this frame (smoothed into the displays) and where the sun is (degrees over the horizon,
@@ -441,6 +519,9 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     get shown() { return vals; },
     // (the display pages' canvases by name, for the checks)
     get pages() { return pages; },
+    // whether any window is in the view of these axes (fovy in radians): when none is, the map behind need not be drawn
+    // looking that way (app.js turns its camera to look straight down meanwhile, a few tiles)
+    outside,
     sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++; },
     // draw: ax the view's axes in the aircraft's frame (viewAxes), fovy in radians, aspect, the middle's offset
     draw(ax, fovy, aspect, off = [0, 0], now = performance.now(), eyeAt = null) {
@@ -456,7 +537,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform3fv(prog.u.u_amb, L.amb); gl.uniform3fv(prog.u.u_flood, L.flood); gl.uniform3fv(prog.u.u_spill, L.spill);
       gl.uniform3f(prog.u.u_hood, spec.glare.lip[0][1], spec.glare.lip[0][2] - spec.glare.h, spec.panel.half + 0.05);
       gl.uniform1f(prog.u.u_backlit, L.backlit); gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo);
-      gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.k);
+      gl.uniform4f(prog.u.u_glass, 0, 0, 0, L.glass.refl);
       const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
       if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));

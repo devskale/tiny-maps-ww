@@ -16,6 +16,38 @@
 const BASEMAP = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg";
 const WIEN = "https://mapsneu.wien.gv.at/wmts/lb/farbe/google3857/{z}/{y}/{x}.jpeg";
 const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
+/* the whole world (the world map, maps.nenaj.at/): far out NASA's Blue Marble (a cloudless picture of the earth from
+   MODIS, 2004, public domain, to zoom 8: about 600 m a pixel), from zoom 5.5 to 7 blended into EOX's Sentinel-2
+   cloudless mosaic of 2016 (10 m, CC BY 4.0; EOX lets websites use the 2016 layer's tiles directly "provided traffic is
+   reasonable", so nothing is fetched ahead, see app.js planBackground), and over Austria basemap.at and Vienna as on
+   Austria's pages. Fetched from the browser as the map asks for them (both send CORS), kept by site/sw.js (ORTHO).
+   The later years of the mosaic are CC BY-NC-SA: not for this site */
+const BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
+const S2 = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg";
+const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries with aerial photos, the map's own look returns: app.js)
+/* the countries and regions that share their own aerial photos openly (a licence that lets a public website show them,
+   a tile service without a key that sends CORS, Web Mercator tiles or a WMS that draws them): on the world map from
+   zoom 10 (blended in to 11) over Sentinel-2, cut to their borders (site/data/ortho/<id>.json, scripts/ortho_borders.py,
+   from OpenStreetMap), each border loaded with the first of its tiles, so only once its box is in view. Each with its
+   credit as it asks for it: short for the footer, in full for the sources. filler: the service answers outside its
+   photos (over the sea within the border) with a tile of one colour, which is then left empty. Austria's own,
+   basemap.at, is not in this list (it has its own layers, see add) */
+export const NATIONAL = [
+  { id: "by", url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", box: [8.9, 47.2, 13.9, 50.6], max: 19,
+    credit: "Bayerische Vermessungsverwaltung", href: "https://geodaten.bayern.de/opengeodata/",
+    full: "Luftbild Bayern: Datenquellen: Bayerische Vermessungsverwaltung, \u00A9\uFE0E Europäische Union, enthält Copernicus Sentinel-2 Daten 2018, verarbeitet durch das Bundesamt für Kartographie und Geodäsie (BKG), CC BY 4.0" },
+  { id: "ch", url: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", box: [5.9, 45.8, 10.5, 47.85], max: 20,
+    credit: "\u00A9\uFE0E swisstopo", href: "https://www.swisstopo.admin.ch/",
+    full: "SWISSIMAGE \u00A9\uFE0E swisstopo, Bundesamt für Landestopografie (freie Geodaten)" },
+  { id: "cz", url: "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}", box: [12.0, 48.5, 18.9, 51.1], max: 20,
+    credit: "ČÚZK", href: "https://geoportal.cuzk.gov.cz/",
+    full: "Ortofoto ČÚZK \u2013 on-line, CC BY 4.0" },
+  { id: "bz", url: "https://geoservices.buergernetz.bz.it/mapproxy/ows?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=p_bz-Orthoimagery:Aerial-2023-RGB&STYLE=default&TILEMATRIXSET=EPSG_3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png",
+    box: [10.35, 46.2, 12.5, 47.1], max: 19,
+    credit: "Provinz Bozen", href: "https://geokatalog.buergernetz.bz.it/",
+    full: "Orthofoto 2023, Autonome Provinz Bozen \u2013 Südtirol, Amt für Landesplanung und Kartografie, CC BY 4.0" },
+];
+const NAT_FROM = 10;
 const NEAR = 15;   // below it the same photo at half its resolution (tiles of 512 points): a quarter of the tiles to load
 const WIEN_FROM = 18.6;   // the City's own photo from here (its tiles go to 21, basemap.at's to 19, in Wien 20)
 
@@ -40,7 +72,11 @@ float band(float h, float lo, float hi) { float x = mod(h - lo + 360.0, 360.0); 
   return clamp(min(x + 12.0, hi - lo + 12.0 - x) / 12.0, 0.0, 1.0); }
 void main() {
   R = mix(r, max(r, rn), clamp((hz - uv.y) / hz, 0.0, 1.0));
-  vec3 c = texture(src, uv).rgb;
+  // (the globe: the space around it is still empty here, the sky comes later behind it; an empty pixel stays empty, and
+  // the globe's soft edge is painted as its own colour and given back with its coverage. The map's pixels are opaque)
+  vec4 c4 = texture(src, uv);
+  if (c4.a < 0.004) { o = vec4(0.0); return; }
+  vec3 c = c4.rgb / c4.a;
   vec3 a = T(vec2(1, 0)), b = T(vec2(-1, 0)), d = T(vec2(0, 1)), e = T(vec2(0, -1));
   vec3 f = c, g = c, h = c, k = c;
   if (cheap < 0.5) { f = T(vec2(1, 1)); g = T(vec2(-1, 1)); h = T(vec2(1, -1)); k = T(vec2(-1, -1)); }
@@ -71,7 +107,7 @@ void main() {
   vec3 col = target * pow(detail, 0.9 * dk);
   col = mix(col, s * 1.15, 0.17);
   col = mix(col, ${vec3(PAL.schatten)} * 0.6, smoothstep(0.10, 0.32, edge) * line);
-  o = vec4(mix(c, clamp(col, 0.0, 1.0), amount), 1.0);
+  o = vec4(mix(c, clamp(col, 0.0, 1.0), amount) * c4.a, c4.a);
 }`;
 
 const LENS = `#version 300 es
@@ -83,6 +119,9 @@ void main() {
   // above the band (further away when tilted) a little more than below
   float b = smoothstep(band, band + 0.32, abs(y)) * (y > 0.0 ? 1.0 : 0.8);
   float l = b * lod;
+  // (the space around the globe stays empty for the sky behind it, as in the paint pass)
+  float cov = texture(src, uv).a;
+  if (cov < 0.004) { o = vec4(0.0); return; }
   vec3 c;
   if (l < 0.05) c = texture(src, uv).rgb;
   else {
@@ -97,6 +136,7 @@ void main() {
     }
     c /= n;
   }
+  c /= cov;
   // the warm grade of a model photo: a little more colour and contrast, light corners darker
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(lum), c, 1.1);
@@ -104,7 +144,7 @@ void main() {
   c *= vec3(1.03, 1.0, 0.95);
   vec2 q = uv - 0.5;
   c *= 1.0 - 0.22 * smoothstep(0.35, 0.85, dot(q, q) * 2.0);
-  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+  o = vec4(clamp(c, 0.0, 1.0) * cov, cov);
 }`;
 
 /* the lens as a layer of its own: Miniatur has one, and the photo mode puts one over any look. Its settings (p):
@@ -148,7 +188,11 @@ void main() {
   vec3 c = texture(src, uv).rgb;
   float ratio = c.g / max(c.r, 1e-3);
   // (a grey has green as high as red: the key's green stays well under it, so no street or shadow passes for a lid)
-  if (abs(c.r - c.b) > 0.002 || c.r < 0.42 || ratio < 0.33 || ratio > 0.86) discard;
+  // With smoothed edges (MSAA, on computers) a lid's edge pixels are mixed with what lies around it, and a far lid is
+  // a few pixels, nearly all edge: their red and blue part a little (a quarter of a sandy field beside it: 0.06), so
+  // they failed the key and showed its raw magenta, from an aircraft the far half of the city. Red and blue may part
+  // by up to 0.12: on the painted ground, the walls and the churches no colour has them that close with green that low
+  if (abs(c.r - c.b) > 0.12 || c.r < 0.42 || ratio < 0.33 || ratio > 0.86) discard;
   // (MapLibre adds 0.03 ambient light and then scales all three channels alike: the ratio keeps the height)
   float hm = clamp((ratio * 0.93 - 0.03 - 0.3) / 0.45, 0.0, 1.0) * 300.0;
   float z = hm * mz;
@@ -227,12 +271,158 @@ function done(gl) {
   gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
+/* ---------- photos cut to a border ----------
+   An aerial photo service covers its country and returns white, grey or nothing around it, in a box larger than the
+   country; on the world map that box would lie over the neighbours' pictures. So such a source's tiles come through
+   the protocol "mini-clip://<id>/{z}/{x}/{y}": a tile wholly inside the border is the service's own, untouched; one
+   wholly outside is never fetched (an empty pixel); one on the border is drawn on a small canvas cut along the border
+   (an even-odd path of its rings), the rest left empty, so the picture under it shows there. The border: a GeoJSON
+   polygon, multipolygon or closed lines, turned into the map's own units (0 to 1, y down) once loaded */
+const REGIONS = new Map();
+let EMPTY = null, bordered = () => {};   // (a border arrived: which pictures are on the screen is looked at again, see onMove)
+const merc = ([lon, lat]) => [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 360)) / Math.PI) / 2];
+function ringsOf(g) {
+  if (!g) return [];
+  if (g.type === "FeatureCollection") return g.features.flatMap((f) => ringsOf(f.geometry));
+  if (g.type === "Feature") return ringsOf(g.geometry);
+  if (g.type === "Polygon" || g.type === "MultiLineString") return g.coordinates;
+  if (g.type === "MultiPolygon") return g.coordinates.flat();
+  if (g.type === "LineString") return [g.coordinates];
+  return [];
+}
+// a region: its tiles' address (with {z}, {x}, {y}, or a WMS's {bbox-epsg-3857}) and its border's; the border is
+// loaded once, with the first tile asked for (or the first look at whether a place lies in it, see sharp)
+export function region(id, url, border, filler = false) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, filler, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
+function load(R) {
+  R.ready ??= fetch(R.border).then((r) => r.json()).then((g) => {
+    R.rings = ringsOf(g).filter((r) => r.length > 2).map((r) => {
+      const pts = r.map(merc), b = [1, 1, 0, 0];
+      for (const [x, y] of pts) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+      return { pts, b };
+    });
+    R.b = R.rings.reduce((a, r) => [Math.min(a[0], r.b[0]), Math.min(a[1], r.b[1]), Math.max(a[2], r.b[2]), Math.max(a[3], r.b[3])], [1, 1, 0, 0]);
+    bordered();
+  }).catch((e) => { R.ready = null; throw e; });
+  return R.ready;
+}
+const meets = (b, t) => b[0] <= t[2] && b[2] >= t[0] && b[1] <= t[3] && b[3] >= t[1];
+// whether the segment p-q passes through the box t (Liang-Barsky)
+function crosses([px, py], [qx, qy], t) {
+  let lo = 0, hi = 1;
+  const dx = qx - px, dy = qy - py;
+  for (const [p, q] of [[-dx, px - t[0]], [dx, t[2] - px], [-dy, py - t[1]], [dy, t[3] - py]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > hi) return false; if (r > lo) lo = r; } else { if (r < lo) return false; if (r < hi) hi = r; }
+  }
+  return true;
+}
+// "in", "out" or "edge" for the tile's box t
+function classify(R, t) {
+  if (!meets(R.b, t)) return "out";
+  for (const r of R.rings) {
+    if (!meets(r.b, t)) continue;
+    const p = r.pts;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (crosses(p[j], p[i], t)) return "edge";
+  }
+  // no border through it: the tile's middle tells (even-odd over all rings)
+  const cx = (t[0] + t[2]) / 2, cy = (t[1] + t[3]) / 2;
+  let inside = false;
+  for (const r of R.rings) {
+    if (cx < r.b[0] || cx > r.b[2] || cy < r.b[1] || cy > r.b[3]) continue;
+    const p = r.pts;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+      if ((p[i][1] > cy) !== (p[j][1] > cy) && cx < ((p[j][0] - p[i][0]) * (cy - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+  }
+  return inside ? "in" : "out";
+}
+async function empty() {
+  if (!EMPTY) EMPTY = await (await new OffscreenCanvas(1, 1).convertToBlob({ type: "image/png" })).arrayBuffer();
+  return EMPTY.slice(0);
+}
+// a tile of (nearly) one colour: what a service sends where it has no photo
+function blank(bmp) {
+  const c = new OffscreenCanvas(8, 8), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, 8, 8);
+  const d = g.getImageData(0, 0, 8, 8).data;
+  let lo = 765, hi = 0;
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return hi - lo < 9;
+}
+async function cut(bmp, R, t) {
+  const w = bmp.width, h = bmp.height, c = new OffscreenCanvas(w, h), g = c.getContext("2d");
+  const sx = w / (t[2] - t[0]), sy = h / (t[3] - t[1]), mx = (t[2] - t[0]) * 0.5, my = (t[3] - t[1]) * 0.5, near = [t[0] - mx, t[1] - my, t[2] + mx, t[3] + my];
+  g.beginPath();
+  for (const r of R.rings) {
+    if (!meets(r.b, near)) continue;
+    r.pts.forEach(([x, y], i) => (i ? g.lineTo((x - t[0]) * sx, (y - t[1]) * sy) : g.moveTo((x - t[0]) * sx, (y - t[1]) * sy)));
+    g.closePath();
+  }
+  g.clip("evenodd");
+  g.drawImage(bmp, 0, 0);
+  return (await c.convertToBlob({ type: "image/webp", quality: 0.9 })).arrayBuffer();
+}
+let protocol = false;
+function clipProtocol(addProtocol) {
+  if (protocol || !addProtocol) return protocol;
+  protocol = true;
+  addProtocol("mini-clip", async (params, abort) => {
+    const m = /^mini-clip:\/\/([\w-]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url), R = m && REGIONS.get(m[1]);
+    if (!R) throw new Error("no such region");
+    await load(R);
+    const z = +m[2], x = +m[3], y = +m[4], n = 2 ** z, t = [x / n, y / n, (x + 1) / n, (y + 1) / n];
+    const kind = classify(R, t);
+    if (kind === "out") return { data: await empty() };
+    const W = 20037508.342789244, box = [t[0] * 2 * W - W, W - t[3] * 2 * W, t[2] * 2 * W - W, W - t[1] * 2 * W].join(",");
+    const res = await fetch(R.url.replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{bbox-epsg-3857}", box), { signal: abort?.signal });
+    // (no photo there: a 404, a 400 or an error page instead of a picture; the picture under it shows)
+    if (!res.ok || !/^image\//.test(res.headers.get("content-type") || "")) return { data: await empty() };
+    const buf = await res.arrayBuffer();
+    if (kind === "in" && !R.filler) return { data: buf };
+    const bmp = await createImageBitmap(new Blob([buf], { type: res.headers.get("content-type") }));
+    try {
+      if (R.filler && blank(bmp)) return { data: await empty() };
+      return { data: kind === "in" ? buf : await cut(bmp, R, t) };
+    } finally { bmp.close?.(); }
+  });
+  return true;
+}
+
 // outside: on the world map, which has no sea around Austria of its own (Austria's pages have "aussen"), the land
 // beyond the border as { data, color }: drawn flat over the photo there (basemap.at has none outside Austria), so the
 // neighbours read as plain map with their roads and names
-export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onWien = () => {}, outside = null } = {}) {
+// world: the whole world in the look (the world map), see BLUE_MARBLE. onSources: which pictures are on the screen
+// ({ at, wien, s2, bm }: basemap.at, the City of Vienna, Sentinel-2, Blue Marble), for their credits (app.js)
+// addProtocol (maplibregl's) and border (Austria's outline, GeoJSON): basemap.at cut to Austria on the world map
+// data: a file of site/data/ by its path, as the deploy's address (the borders of NATIONAL)
+export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onSources = () => {}, outside = null, world = false, addProtocol = null, border = null, data = (p) => `/data/${p}` } = {}) {
+  // (basemap.at's tiles reach beyond Austria, white there: on the world map cut to the border, see region)
+  const clip = world && border && clipProtocol(addProtocol);
+  const AT_TILES = clip ? region("at", BASEMAP, border) : BASEMAP;
+  const nat = clip ? NATIONAL.map((r) => ({ ...r, tiles: region(r.id, r.url, data(`ortho/${r.id}.json`), r.filler) })) : [];
   const low = () => tier() === "eco";
-  let on = false, paint, roof;
+  let on = false, paint, roof, fly = false;
+  /* flying along with an aircraft (app.js flyQuiet): the map's middle is up at the aircraft, so the map's zoom tells
+     how near the camera is to the aircraft, not to the ground: at cruise it reads 18 with the fields ten kilometres
+     below, and a wheel or a pinch moved it by several levels while the ground hardly changed. Everything here that
+     goes by the zoom then flipped as one zoomed: basemap.at's coarse and fine layers took turns (15 to 15.5), the
+     City of Vienna's photo came and went (18.6), the brush grew fourfold past 18 and smeared the photo, the roads
+     faded in and out. So while flying: one photo, basemap.at, at every zoom (its tiles still finer near the camera,
+     as MapLibre picks them by distance), the roads at one strength, and the passes go by the zoom of the ground at
+     the bottom of the screen, the nearest the camera sees (it changes smoothly with the camera's distance) */
+  const zoomNow = () => {
+    const z = map.getZoom();
+    if (!fly) return z;
+    try {
+      const pos = map.getFreeCameraOptions().position, cam = pos.toLngLat(), alt = pos.toAltitude();
+      const c = map.getCenter(), ce = map.getCenterElevation?.() ?? 0, cv = map.getCanvas();
+      const g = map.unproject([cv.clientWidth / 2, cv.clientHeight - 1]);
+      const flat = (a, b) => Math.hypot((b.lng - a.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180), (b.lat - a.lat) * 111320);
+      const dc = Math.hypot(flat(cam, c), alt - ce), dg = Math.hypot(flat(cam, g), alt);
+      if (dc > 1 && dg > dc && Number.isFinite(dg)) return z - Math.log2(dg / dc);
+    } catch { /* as the map has it */ }
+    return z;
+  };
   const st1 = {};
   const st3 = {}, st4 = {};
   // (only while lids are on the screen: the blocks are put away when the map looks straight down)
@@ -242,11 +432,12 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // (added again after the WebGL context was lost: the old textures are void, new ones are made on first use)
     onAdd(_, gl) { paint = program(gl, PAINT); forget(st1); forget(st3); },
     render(gl) {
-      if (map.getZoom() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
+      // (all Austria from afar: the map's own picture, nothing to paint. The world's satellite picture at every zoom)
+      if (!world && zoomNow() < 8) return;
       const [w, h] = grab(gl, st1, false);
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
-      const z = map.getZoom(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
+      const z = zoomNow(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
       // (the driver's view: pitch past the map's usual 62)
       const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
@@ -265,7 +456,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       // far out (all Austria) the photo is a patchwork of flights: there the map keeps its own picture; red rock is no roof
       gl.uniform1f(paint.u.city, Math.min(1, Math.max(0, (z - 11.5) / 2)));
       gl.uniform1f(paint.u.cheap, low() ? 1 : 0);
-      gl.uniform1f(paint.u.amount, Math.min(1, Math.max(0, (z - 8) / 1.5)));
+      gl.uniform1f(paint.u.amount, world ? 1 : Math.min(1, Math.max(0, (z - 8) / 1.5)));
       done(gl);
       // the painted ground, for the roofs to take theirs from
       if (roofsOn()) { grab(gl, st3, false); gl.bindTexture(gl.TEXTURE_2D, null); }
@@ -337,12 +528,13 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     keep("bach", "paint", "line-color", PAL.see);
     keep("bach", "paint", "line-opacity", 0.55);
     // the big roads stay as soft painted lines from afar; up close the photo's own streets are the streets
-    keep("strasse", "paint", "line-opacity", fade(13, 0.35, 15.5));
-    keep("haupt", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
+    // (flying along: at one strength, see fly)
+    keep("strasse", "paint", "line-opacity", fly ? 0 : fade(13, 0.35, 15.5));
+    keep("haupt", "paint", "line-opacity", fly ? 0.4 : ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
     // the U-Bahn lines from afar only: close up the model shows the city as it is, and the trains ride on top. (A line
     // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
     // (and, as in the game look, only from the zoom where the U-Bahn blips come in: none on the map of all Austria)
-    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
+    keep("ubahn", "paint", "line-opacity", fly ? 0 : ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
@@ -385,25 +577,57 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // in Wien the City's photo takes over close up, so basemap.at's tiles are not fetched under it as well
   const onMove = () => {
     if (!on || !map.getLayer("ortho")) return;
-    const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
-    map.setLayerZoomRange("ortho", NEAR, wien ? WIEN_FROM + 0.4 : 24);
-    // (whether the City of Vienna's photo is on the screen: its credit shows with it, see app.js)
-    const b = map.getBounds();
-    onWien(map.getZoom() >= WIEN_FROM && b.getEast() > WB[0] && b.getWest() < WB[2] && b.getNorth() > WB[1] && b.getSouth() < WB[3]);
+    // (flying along: basemap.at alone, at every zoom, see fly)
+    const vis = (id, v) => { if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") !== v) map.setLayoutProperty(id, "visibility", v); };
+    vis("ortho-far", fly ? "none" : "visible"); vis("ortho-wien", fly ? "none" : "visible");
+    // (moveend comes with every frame while flying along: the range set only when it changes)
+    const range = (lo, hi) => { const l = map.getLayer("ortho"); if (l.minzoom !== lo || l.maxzoom !== hi) map.setLayerZoomRange("ortho", lo, hi); };
+    const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
+    if (fly) range(0, 24);
+    else {
+      const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
+      range(NEAR, wien ? WIEN_FROM + 0.4 : 24);
+    }
+    // which pictures are on the screen: their credits show with them (see app.js). (On the globe the bounds are the
+    // whole visible side.) A photo cut to a border is on it where its border meets the view (its box until the border
+    // is loaded); Sentinel-2 is not where one such photo, fully in, covers the whole view. Flying along, moveend comes
+    // with every frame: looked at twice a second
+    if (fly && performance.now() - (onMove.at || 0) < 500) { syncHouses(); return; }
+    onMove.at = performance.now();
+    const [x0, y1] = merc([b.getWest(), b.getSouth()]), [x1, y0] = merc([b.getEast(), b.getNorth()]), view = [x0, y0, x1, y1];
+    const meet = (id, box) => { const R = REGIONS.get(id); return R?.rings ? classify(R, view) !== "out" : over(box); };
+    const fills = (id) => { const R = REGIONS.get(id); return !!R?.rings && classify(R, view) === "in"; };
+    const shown = world ? nat.filter((r) => z >= NAT_FROM && meet(r.id, r.box)).map((r) => r.id) : [];
+    const covered = world && ((z >= 9.5 && fills("at")) || (z >= NAT_FROM + 1 && shown.some(fills)));
+    tell({ at: !world || (z >= 7.9 && meet("at", AT)), wien: !fly && z >= WIEN_FROM && over(WB), s2: world && (fly || z >= 5.5) && !covered, bm: world && !fly && z < 7.2, nat: shown });
     syncHouses();
   };
+  bordered = () => { if (on) { onMove.at = 0; onMove(); } };
+  let told = "";
+  const tell = (s) => { const k = JSON.stringify(s); if (k !== told) { told = k; onSources(s); } };
 
   // (also after a lost WebGL context: the map keeps the photo layers and the lids, only the passes are gone; each
   // layer is added only where it is missing, the listeners never twice)
   function add() {
+    if (world && !map.getSource("sat-bm")) {
+      map.addSource("sat-bm", { type: "raster", tiles: [BLUE_MARBLE], tileSize: 256, maxzoom: 8, attribution: "" });
+      map.addSource("sat-s2", { type: "raster", tiles: [S2], tileSize: 256, maxzoom: S2_MAX, attribution: "" });
+    }
     if (!map.getSource("ortho")) {
-      map.addSource("ortho", { type: "raster", tiles: [BASEMAP], tileSize: 256, maxzoom: 19, bounds: AT, attribution: "" });
-      map.addSource("ortho-far", { type: "raster", tiles: [BASEMAP], tileSize: 512, maxzoom: 19, bounds: AT, attribution: "" });
+      map.addSource("ortho", { type: "raster", tiles: [AT_TILES], tileSize: 256, maxzoom: 19, bounds: AT, attribution: "" });
+      map.addSource("ortho-far", { type: "raster", tiles: [AT_TILES], tileSize: 512, maxzoom: 19, bounds: AT, attribution: "" });
       map.addSource("ortho-wien", { type: "raster", tiles: [WIEN], tileSize: 256, minzoom: 15, maxzoom: 21, bounds: WB, attribution: "" });
     }
     const before = map.getLayer("block") ? "block" : undefined;
     const put = (layer, at) => { if (!map.getLayer(layer.id)) map.addLayer(layer, at); };
     // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
+    if (world) {
+      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.max, bounds: r.box, attribution: "" });
+      if (REGIONS.has("at")) load(REGIONS.get("at")).catch(() => {});
+      put({ id: "sat-bm", type: "raster", source: "sat-bm", maxzoom: 7.2, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
+      put({ id: "sat-s2", type: "raster", source: "sat-s2", minzoom: 5.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1] } }, before);
+      for (const r of nat) put({ id: "nat-" + r.id, type: "raster", source: "nat-" + r.id, minzoom: NAT_FROM, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], NAT_FROM, 0, NAT_FROM + 1, 1] } }, before);
+    }
     put({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
     put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
     put({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
@@ -423,14 +647,30 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...nat.map((r) => "nat-" + r.id), "sat-s2", "sat-bm", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
-    onWien(false);
+    tell({ at: false, wien: false, s2: false, bm: false, nat: [] });
   }
   return {
     // (on again while on: its passes are put back where a lost WebGL context took them, see add)
     set(v) { if (v === on && !(v && !map.getLayer("mini-paint"))) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    // whether a place has sharp photos (Austria's or one of NATIONAL's): close up there the look stays (app.js). Before
+    // its border is loaded, a region's box answers, and the border is asked for
+    sharp(lng, lat) {
+      const [x, y] = merc([lng, lat]), t = [x, y, x, y];
+      for (const [id, box] of [["at", AT], ...nat.map((r) => [r.id, r.box])]) {
+        if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) continue;
+        const R = REGIONS.get(id);
+        if (!R) continue;
+        if (!R.rings) { load(R).catch(() => {}); return true; }
+        if (classify(R, t) !== "out") return true;
+      }
+      return false;
+    },
+    national: nat,
+    // flying along with an aircraft or not (app.js flyQuiet): see zoomNow
+    fly(v) { v = !!v; if (v === fly) return; fly = v; if (on) { restyle(); onMove(); map.triggerRepaint(); } },
     // whether the look has this property of the map in hand (kept to give back when it is switched off): then others
     // leave it alone, and a value given here is what it comes back to (app.js dimForTrip, the U-Bahn during a trip)
     owns(id, kind, prop, original) {

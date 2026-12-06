@@ -102,3 +102,110 @@ and roof grey #B9BDC0. Bus red was not seen in any source: use the tram red.
 31. vienna.at, history of Vienna buses: https://www.vienna.at/geschichte-der-wiener-oeffis-busse-von-omnibus-bis-mercedes-gelenkbus/4125976
 32. en.wikipedia, Badner Bahn: https://en.wikipedia.org/wiki/Badner_Bahn
 33. de.wikipedia, Straßenbahn Wien Type E (section E2): https://de.wikipedia.org/wiki/Stra%C3%9Fenbahn_Wien_Type_E
+
+# Austria's trains (state late 2026)
+
+The trains of the ÖBB timetable, drawn by `site/rail.mjs` (a second set of `site/vehicles.mjs` beside the city's Öffis)
+with the models of `site/trains.mjs`. They run by timetable only: no open real-time feed exists for them, and every
+train's card says "Nach Fahrplan, nicht live". Sources as [Tn] below; "drawing" is read off a dimensioned maker's
+drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a source.
+
+## The timetable
+
+- "GTFS Fahrplan" of ÖBB-Personenverkehr AG, data.oebb.at [T1], licence CC BY 4.0. Covers ÖBB-Personenverkehr, City
+  Air Terminal (CAT) and Montafonerbahn; not WESTbahn, GySEV/Raaberbahn, GKB, StLB, Salzburger Lokalbahn or
+  Zillertalbahn (no open timetable of theirs exists; the full national feed of the Mobilitätsverbünde needs a
+  registration and has its own licence). The download page asks to accept the portal's terms of use (CC BY 4.0, no
+  unlawful, racist, discriminatory or pornographic use, ÖBB trademarks only with permission): accepted by the owner.
+- One file per timetable year at a fixed address, `GTFS_Fahrplan_<year>.zip`; the 2026 file runs from 14 Dec 2025
+  to 12 Dec 2026, about 175 MB, updated once a year. After its last day the map shows no trains and one quiet note
+  ("Heute gibt es keinen Zugfahrplan.") until the next file is built. To build it once it is published (around the
+  change of timetable in mid-December): `RAIL_DATA=/mnt/linux-data/tiny-maps/rail python3 -I scripts/fetch_rail.py`
+  (tries next year's file, then this year's), then deploy `site/data/rail/`. Build it on or after the new
+  timetable's first day: the map shows trains only from the file's first day on.
+- `scripts/rail.py` keeps the trains (route type 2; the rail replacement buses left out) and one ordinary week (the
+  first from today without an Austrian public holiday inside the feed, else the last before), each trip cut to
+  Austria's box plus one stop either side (Nightjets to Hamburg run as far as Passau). Patterns: trips with the same
+  line, category, headsign and stations, with the median times, the real dwell at each stop (arrival to departure)
+  and every trip's number. The feed's courses (shapes.txt, 666 MB) are routed on one network: kept once as stretches
+  between stations, each simplified to 2.5 m (`site/data/rail/net.json`, about 380 KB gzipped, loaded with the first
+  trains), the long-distance trains in one file (30 KB), the regional ones per one-degree region (up to 45 KB, Wien).
+  Tunnels: within 12 m of an OpenStreetMap railway tunnel. Diesel: a train whose course lies over 60 % on lines
+  OpenStreetMap has as `electrified=no`.
+- Motion: between stations a train speeds up and brakes at 0.5 m/s^2 with an even pace between, timed so it arrives
+  when its timetable says, and stands as long as the timetable's dwell.
+
+## Types
+
+| Type | Cars, length over couplers | Width, height, floor | Doors per side | Livery (colour zones) |
+|---|---|---|---|---|
+| Cityjet 4746 / 4744 (Siemens Desiro ML) [T2][T3] | 3 cars, 75.152 m; end cars about 24.6 m, middle about 26.0 m (drawing) | 2.82 m, 4.257 m, 600 mm | 4746: 2 per car, end car 8.1 and 17.3 m from the nose, middle car 7.3 m from its ends; 4744: 1 + 2 + 1, end car 8.0 m (drawing); double doors about 1.5 m | White, ÖBB red below the black window band, silver-grey doors, black skirt, light grey roof (photo) |
+| Cityjet 4748 [T2][T4] | 4 cars, 101.25 m | as 4746 | as 4746 | as 4746 |
+| Talent 4024 / 4124, 4023 (Bombardier) [T5] | 4 cars 66.87 m (end cars about 18.69 m, middle 14.75 m, Jakobs bogies); 4023: 3 cars 52.12 m | 2.925 m, height unverified (about 3.9 m), 590 mm | 1 per end car about 6.5 m from its joint, 2 per middle car about 4.5 m from its ends (photo, +-1 m) | Cityjet zones since 2024 [T4] |
+| Desiro Classic 5022 (Siemens, diesel) [T6] | 2 cars on a Jakobs bogie, 41.70 m | 2.83 m, height unverified, 575 mm | 1 per car about mid-car (photo) | Cityjet zones |
+| Taurus 1016 / 1116 / 1216 [T7] | 19.28 m (1216: 19.58 m), bogies 9.9 m apart | 3.0 m, 4.375 m | cab doors | Railjet's, Nightjet's or traffic red |
+| 1144 [T8] | 16.10 m, bogies 8.0 m apart | 2.95 m, 4.505 m | cab doors | Traffic red with a light grey band (details unverified) |
+| Railjet (1st generation) [T9] | Taurus + 7 cars: 26.45 m (end), 5 x 26.50 m, cab car 26.85 m; 205.08 m with a 1116; bogies 19.0 m apart | 2.825 m, 4.05 m, 1,250 mm | single-leaf 850 mm near the car ends (places unverified) | Wine red over a black window band, a thin bright red line, dark grey lower body, light grey sill (photo) |
+| Railjet new generation (Viaggio Comfort) [T10] | 9 cars in 2026 (end 26.45 m, 7 x 26.50 m, cab car 26.80 m), 258 m with the loco | 2.85 m | not found | as the Railjet |
+| Nightjet new generation [T11] | Taurus + 7 cars (2 sleepers, 3 couchettes, low-floor car, seating cab car), 185.75 m without loco | 2.825 / 4.05 m (unverified) | not found | Night blue, red line under the windows, light grey doors |
+| Nightjet classic coaches [T11] | about 26.4 m each (unverified) | unverified | unverified | Night blue, red line |
+| Double-deck push-pull set ("Wiesel") [T12] | cab car 27.1 m, intermediate cars 26.8 m, bogies 20 m apart | 2.8 m, 4.632 m | about 2, near the ends of the low section (unverified) | 42 of 67 in the Cityjet zones, the rest red and light grey (CRD 2000) |
+| CityShuttle single-level coaches [T13] | 26.40 m, bogies 18.30 m apart | height given as 3.70 m (the model keeps 4.02 m, a coach's usual) | about 2 near the ends (unverified) | Traffic red and light grey, white doors |
+| Cityjet double-deck 4734 / 4736 (Stadler KISS) [T14] | 4 cars 106.94 m, 6 cars 159.86 m (car split scaled from WESTbahn's drawing, unverified) | 2.8 m, 4.63 m, 440 mm | 2 per car: end car 8.2 and 18.0 m from the nose, middle cars 6.4 m from their ends (WESTbahn drawing) | Cityjet zones |
+| IC double-deck (ex WESTbahn KISS) [T15] | 6 cars, 150.0 m (end cars about 25.3 m, middle about 24.8 m, drawing) | 2.8 m, 4.595 m, 570 mm | as above | White with a red line along the lower deck (photo) |
+| WESTbahn KISS 3 [T15] | 6 cars, 150.0 m | as above | as above | White, sky blue below, sky blue doors (simplified: the diagonal and the lime band left out). Built, on no trip: no open WESTbahn timetable |
+| DB ICE | 7 cars after the ICE T, about 184 m (unverified) | unverified | unverified | White with a red line |
+
+In the models (`site/trains.mjs`): each car is its length over couplers less the 0.6 m gangway gap, so a train is
+its real length less the coupler heads at its two ends (within 0.6 m on every type; `scripts/trains_depot.mjs`
+draws each over its numbers, see Bogen file "tiny vienna", page "Züge"). Window bands, roof gear and noses are
+simplified, one colour per zone. ÖBB red is the shader's fixed red line colour, so the roof keeps its grey.
+Not modelled: the Raaberbahn's Desiro ML "Ventus" (not in the ÖBB timetable), Salzburger Lokalbahn, GKB, StLB,
+Montafonerbahn (its trips run as Talents), the ATB car-carrying shuttle (drawn as a Taurus with coaches).
+
+## Trains: which type where
+
+Estimated shares from ÖBB's fleet counts [T4] and the networks' pages; each trip gets one by its own number, so a
+shared link shows the same train.
+
+- RJ, RJX: Railjet; to and from Italy (the Brenner line) half the trips the new generation, elsewhere 6 %. Half of
+  them run with the cab car in front.
+- NJ: new Nightjet 55 % on the Hamburg, Rome, Amsterdam, Bregenz, Zürich and Innsbruck lines, else 25 %; EN: classic.
+- IC to and from Wien West, Linz, Salzburg, the Tauern line and Kärnten: IC double-deck 60 %, else Taurus with
+  coaches; EC, D, IR: Taurus with coaches. ICE: the ICE.
+- Any train running mostly on lines without wire: Desiro Classic 5022.
+- CJX 9: Cityjet KISS (65 %) and double-deck sets; other CJX in Tirol and Vorarlberg: 4748; elsewhere double-deck
+  sets and two coupled 4744.
+- S-Bahn Wien (the Ostregion): 4746 (45 % single, 35 % two coupled), Talent 10 %, double-deck 10 %; S45, S50, S60,
+  S80: Talent 60 %, 4746 20 %, double-deck 20 %. Tirol: 4748 50 %, Talent 50 %. Vorarlberg: 4748 85 %, double-deck
+  15 %. Steiermark: 4744, Talent, double-deck, CityShuttle. Kärnten: Talent, 4746, CityShuttle. Elsewhere: Talent,
+  4744, CityShuttle.
+- R and REX in the Ostregion: double-deck sets 55 %, 4744 25 %, Talent 15 %, CityShuttle 5 %; to Znojmo, Retz and
+  Břeclav the Cityjet KISS 70 %. Tirol and Vorarlberg: 4748 and Talent. Elsewhere: 4744, Talent, CityShuttle,
+  double-deck.
+
+## Train sources
+
+T1. ÖBB Open Data, GTFS Fahrplan: https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~
+T2. Siemens Mobility, Desiro ML ÖBB Cityjet data sheet and drawing: https://assets.new.siemens.com/siemens/assets/api/uuid:83670034-3a02-48be-9453-e48c8097f155/version:1536773689/desiro-ml-oebb-cityjet-en.pdf
+T3. de.wikipedia, ÖBB 4744: https://de.wikipedia.org/wiki/ÖBB_4744
+T4. ÖBB, Flotte (Dec 2025): https://presse.oebb.at/dam/jcr:f341a57e-8ccb-4122-bed2-0e34f35546f3/OEBB_Flotte_2025.pdf
+T5. de.wikipedia, ÖBB 4024 and Bombardier Talent: https://de.wikipedia.org/wiki/ÖBB_4024 , https://de.wikipedia.org/wiki/Bombardier_Talent
+T6. de.wikipedia, ÖBB 5022: https://de.wikipedia.org/wiki/ÖBB_5022
+T7. de.wikipedia, Siemens ES64U2 and ES64U4: https://de.wikipedia.org/wiki/Siemens_ES64U2 , https://de.wikipedia.org/wiki/Siemens_ES64U4
+T8. de.wikipedia, ÖBB 1144: https://de.wikipedia.org/wiki/ÖBB_1144
+T9. de.wikipedia, Railjet 1. Generation: https://de.wikipedia.org/wiki/Railjet_1._Generation
+T10. de.wikipedia, Railjet 2. Generation; Siemens Viaggio Comfort Railjet data sheet: https://de.wikipedia.org/wiki/Railjet_2._Generation , https://assets.new.siemens.com/siemens/assets/api/uuid:ab1e5333-84c6-4a40-84ad-ad60781ef609/siemens-mobility-viaggio-comfort-railjet-en.pdf
+T11. de.wikipedia, Nightjet; Railvolution, new Nightjet design: https://de.wikipedia.org/wiki/Nightjet , https://www.railvolution.net/news/exterior-design-of-the-new-nightjet-trains
+T12. de.wikipedia, ÖBB Nahverkehrs-Doppelstockwagen: https://de.wikipedia.org/wiki/%C3%96BB_Nahverkehrs-Doppelstockwagen
+T13. de.wikipedia, ÖBB Inlandsreisezugwagen: https://de.wikipedia.org/wiki/ÖBB_Inlandsreisezugwagen
+T14. de.wikipedia, ÖBB 4705/4706/4734/4736: https://de.wikipedia.org/wiki/ÖBB_4705/4706/4734/4736
+T15. Stadler, KISS WESTbahn data sheet; de.wikipedia, Westbahn: https://stadlerrail.com/api/docs/x/331bca26ce/kiss_westbahn_de.pdf , https://de.wikipedia.org/wiki/Westbahn_(Unternehmen)
+
+## The city's models against their sizes (checked with the trains, December 2026)
+
+`scripts/trains_depot.mjs` over the published lengths: U-Bahn X and V 111.30 m (real 111.25 m), Flexity 33.90 m
+(33.80 m), ULF A 24.05 m (24.21 m), ULF B 35.30 m (35.47 m), two TW 500 55.90 m (55.64 m): all within 0.3 m. Off:
+the U6 T1 train is 109.65 m against four units of 26.8 m (107.2 m), 2.45 m too long (its gaps), and 3.40 m high
+against the T1's 3.65 m; the U11 Silberpfeil is 111.40 m against three pairs of 36.8 m (110.4 m), 1 m too long. The
+U-Bahn body is 3.55 m high against 3.626 m. Not changed yet.

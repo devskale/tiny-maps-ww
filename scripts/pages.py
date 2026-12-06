@@ -238,7 +238,7 @@ for C in CAPITALS:
 src_js = " ".join(f"'sha256-{x}'" for x in sorted(hashes["js"]))
 src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
-       "connect-src 'self' https://air.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob: https://mapsneu.wien.gv.at; style-src 'self' " + src_css + "; font-src 'self'; "
+       "connect-src 'self' https://air.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self' " + src_css + "; font-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 # world.nenaj.at's hand-over page (site/move.html, move.js): every capital's page must keep its path there, and the
 # page has the policy the Worker gives it (MOVE_CSP in worker.js), here for its address as a file, /move
