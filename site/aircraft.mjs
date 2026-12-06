@@ -174,7 +174,7 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
   const air = alt != null;
   const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon };
+    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
   if (!air && was && !was.air) {

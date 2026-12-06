@@ -177,14 +177,28 @@ export function createGround(load) {
   const xy = (G, lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
   const ll = (G, q) => ({ lat: G.lat + q[1] / 111320, lon: G.lon + q[0] / G.kx });
   // the runway logic has it: the take-off roll, a landing still fast on the runway
-  const runwayHas = (p, b) => p.rw?.target && p.rw.K > 0.3 && (p.rw.mode === "to" || p.rw.mode === "out" || p.rw.mode === "climb") && (b.gs > 13 || p.rw.mode === "climb");
+  // (the runway logic has it: a take-off roll or a roll-out it follows, or simply faster than any aircraft taxis (over
+  // 22 m/s, about 43 kt): a roll on a runway, whatever the runway logic made of it, never held to taxi speed)
+  // (once the network took it off its landing roll, a late reading still from the roll-out does not hand it back:
+  // `landed` until a reading at taxi speed)
+  const runwayHas = (p, b) => (b.gs > 22 && !p.gr?.landed) || (p.rw?.target && p.rw.K > 0.3 && (p.rw.mode === "to" || p.rw.mode === "out" || p.rw.mode === "climb") && (b.gs > 13 || p.rw.mode === "climb"));
 
   // a ground reading: where it is heading for along the network
+  // standing on a runway: lined up along it, the way the aircraft reports it faces (its own track as sent: the
+  // course from where it went since the last reading may still be the taxiway it came along, turned round onto the
+  // runway since), else the way it went
+  const lineUp = (st, G, ei, b) => {
+    const e = G.edges[ei];
+    if (e.k !== 2 || b.gs >= 1.5) { st.lineHd = null; return; }
+    const h = (Math.atan2(e.ux, e.uy) / R + 360) % 360, f = b.rtrk ?? b.trk;
+    st.lineHd = Math.abs(wrap(f - h)) < 90 ? h : (h + 180) % 360;
+  };
   function reading(p, b, nowMs) {
     const g = p.gr;
-    if (b.air) { if (g) g.active = false; return; }
+    if (b.air) { if (g) { g.active = false; g.landed = false; } return; }
     const G = graphOf(p.near?.icao);
     if (!G) return;
+    if (g?.landed && b.gs < 15) g.landed = false;
     if (runwayHas(p, b)) { if (g?.active) handOff(p, nowMs, "runway"); return; }
     const [rx, ry] = xy(G, b.lat, b.lon), moving = b.gs > 2;
     const hit = snap(G, rx, ry, 60, moving ? b.trk : null);
@@ -207,16 +221,17 @@ export function createGround(load) {
     // on the way already planned (from 40 m back to its end): the reading only says how far along it is; behind
     // where it is drawn it waits for it (scatter along the way is no reason to turn round)
     if (st.active && st.G === G && st.path && !(stand && st.stand?.n !== stand.n)) {
-      const q = project(st.path, hit.x, hit.y, Math.max(0, st.s - 40), st.path.len);
+      const q = project(st.path, hit.x, hit.y, Math.max(0, st.s - (b.gs < 1.5 ? 150 : 40)), st.path.len);
       if (q.d < 25) {
         Object.assign(st, { sTo: Math.max(st.s, q.s), t0: b.t0, gs: b.gs, stop: b.gs < 1.5, exit: false });
+        lineUp(st, G, hit.e, b);
         return;
       }
     }
     // (a stop read close by but off the way planned, or behind it: it stops where it is, it does not turn round)
     if (st.active && st.G === G && b.gs < 1.5 && !stand && Math.hypot(hit.x - st.x, hit.y - st.y) < 80) {
       Object.assign(st, { sTo: st.s, t0: b.t0, gs: 0, stop: true, exit: false });
-      if (G.edges[hit.e].k === 2) { const e = G.edges[hit.e], h = (Math.atan2(e.ux, e.uy) / R + 360) % 360; st.lineHd = Math.abs(wrap(b.trk - h)) < 90 ? h : (h + 180) % 360; }
+      lineUp(st, G, hit.e, b);
       return;
     }
     // where it starts from: where it is drawn (on the network), else the reading itself (a new aircraft)
@@ -257,10 +272,7 @@ export function createGround(load) {
     if (!stand) pts = pts.concat(onward(G, to, ux, uy, moving ? 300 : 60));
     const path = makePath(pts);
     // (standing on a runway: lined up, facing along it the way the reading faces)
-    if (!stand && b.gs < 1.5 && G.edges[to.e].k === 2) {
-      const e = G.edges[to.e], h = (Math.atan2(e.ux, e.uy) / R + 360) % 360;
-      st.lineHd = Math.abs(wrap(b.trk - h)) < 90 ? h : (h + 180) % 360;
-    } else st.lineHd = null;
+    if (!stand) lineUp(st, G, to.e, b); else st.lineHd = null;
     const wasActive = st.active;
     const drawnAt = st.active ? [st.x + (st.oAt != null ? st.ox : 0), st.y + (st.oAt != null ? st.oy : 0)] : null;
     Object.assign(st, { active: true, G, path, s: 0, sTo, t0: b.t0, gs: b.gs, stop: b.gs < 1.5, stand, standHd: stand && stand.hd >= 0 ? stand.hd : null, exit: false,
@@ -301,7 +313,7 @@ export function createGround(load) {
           if (from) {
             const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), pts = [[from.x, from.y], ...onward(G, from, ux, uy, 900)];
             const v = p.fol?.v ?? 10, path = makePath(pts);
-            p.gr = { active: true, G, path, s: 0, sTo: 0, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true };
+            p.gr = { active: true, G, path, s: 0, sTo: 0, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true, landed: true };
             p.rw = null; p.fol = null;
           }
         }
