@@ -758,7 +758,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       let fastest = 0;
       // (far out, below zoom 6, one aircraft per small square of the screen, the others faded out softly over a third of
       // a second: the whole of Europe holds thousands; the one flown along with or whose card is open always shows)
-      const thinPx = z < 3 ? 26 : z < 5 ? 20 : 14, thin = z < 6 ? new Set() : null, W0 = map.getCanvas().clientWidth, H0 = map.getCanvas().clientHeight;
+      const thinPx = z < 3 ? 34 : z < 5 ? 28 : 22, thin = z < 6 ? new Set() : null, W0 = map.getCanvas().clientWidth, H0 = map.getCanvas().clientHeight;
       const fdt = Math.min(0.2, (now - (lastRenderAt || now)) / 1000); lastRenderAt = now;
       const stalks = pitch > 20 && z >= 9;
       // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
