@@ -309,8 +309,8 @@ if (out) {
     const d = D.get(s.hex), h = d.hist.filter((q) => q[3] < 1 && (s.t == null || Math.abs(q[0] - s.t) < 35));
     if (h.length < 5) continue;
     const rs = d.reads.filter((r) => s.t == null || Math.abs(r[0] - s.t) < 35);
-    let x0 = Math.min(...h.map((q) => q[1]), ...rs.map((r) => r[1])) - 80, x1 = Math.max(...h.map((q) => q[1]), ...rs.map((r) => r[1])) + 80;
-    let y0 = Math.min(...h.map((q) => q[2]), ...rs.map((r) => r[2])) - 80, y1 = Math.max(...h.map((q) => q[2]), ...rs.map((r) => r[2])) + 80;
+    const x0 = Math.min(...h.map((q) => q[1]), ...rs.map((r) => r[1])) - 80, x1 = Math.max(...h.map((q) => q[1]), ...rs.map((r) => r[1])) + 80;
+    const y0 = Math.min(...h.map((q) => q[2]), ...rs.map((r) => r[2])) - 80, y1 = Math.max(...h.map((q) => q[2]), ...rs.map((r) => r[2])) + 80;
     const W = 1000, k = W / Math.max(x1 - x0, y1 - y0), H = W;
     const X = (x) => ((x - x0) * k).toFixed(1), Y = (y) => (H - (y - y0) * k).toFixed(1);
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + 30}" viewBox="0 0 ${W} ${H + 30}"><rect width="100%" height="100%" fill="#f4f1ea"/>`;
