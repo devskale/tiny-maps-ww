@@ -138,6 +138,7 @@ export function createRelay(opts = {}) {
     log: opts.log ?? ((...a) => console.error(new Date().toISOString(), ...a)),
   };
   const store = new Map();                 // hex -> the aircraft's latest reading
+  const farShown = new Map();   // zoom -> hex -> when it was last handed out far out (see the cells below)
   const wantedAt = new Map();              // region -> when someone last looked at it
   const readAt = new Map();                // region -> when it was last read
   const stats = { primary: 0, fallback: 0, fails: 0, replay: 0, lastError: "", lolRemaining: null };
@@ -484,12 +485,18 @@ export function createRelay(opts = {}) {
     if (e <= w || n <= s) return null;
     const z = Math.max(0, Math.min(22, Number(q.get("z")) || 10));
     for (const g of regionsFor(w, s, e, n)) wantedAt.set(g.id, Date.now());
-    // far out: one aircraft per cell of the view, those in the air and the larger first
-    const cell = z < 8 ? 0.25 * 2 ** (8 - z) : 0, taken = new Set(), rank = { W: 0, N: 1, R: 2, S: 3, H: 4 };
+    // far out: one aircraft per cell of the view, those in the air and the larger first. One already shown at this
+    // zoom in the last two minutes keeps its place before any other: as aircraft cross the cells' edges the choice
+    // would otherwise jump from one to the next, and on the map they vanished and came back
+    const cell = z < 8 ? 0.125 * 2 ** (8 - z) : 0, taken = new Set(), rank = { W: 0, N: 1, R: 2, S: 3, H: 4 };
     let list = [...store.values()].filter((a) => a.lon >= w && a.lon <= e && a.lat >= s && a.lat <= n);
     if (cell) {
-      list.sort((p, q2) => (p.ground - q2.ground) || rank[p.cls] - rank[q2.cls]);
+      const nowMs = Date.now(), shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
+      const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
+      list.sort((p, q2) => (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
       list = list.filter((a) => { const k = Math.floor(a.lon / cell) + ":" + Math.floor(a.lat / cell); if (taken.has(k)) return false; taken.add(k); return true; });
+      for (const a of list) shown.set(a.hex, nowMs);
+      if (shown.size > 20000) for (const [hex, t] of shown) if (nowMs - t > 120000) shown.delete(hex);
     }
     const now = Date.now() / 1000;
     const src = [...new Set(list.map((a) => a.src))];
