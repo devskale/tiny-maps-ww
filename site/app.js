@@ -534,6 +534,20 @@ try {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
   throw err;
 }
+// The Austria island: zoomed out all the way, its frame of sea fills the screen. Smaller than the screen, the map pins
+// a too-small frame to one side and the island slid off-centre to the left; so the farthest zoom out is the one at
+// which the frame just covers the screen, worked out for each size of window (MapLibre's world is 512 px wide at 0)
+if (ISLE && BOUNDS) {
+  const fitMin = () => {
+    const c = map.getCanvas(), W = c.clientWidth, H = c.clientHeight;
+    if (!W || !H) return;
+    const [[w, s], [e, n]] = BOUNDS, my = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    const zw = Math.log2((W * 360) / (512 * (e - w))), zh = Math.log2(H / ((512 * (my(n) - my(s))) / (2 * Math.PI)));
+    map.setMinZoom(Math.max(4.3, Math.min(zw, zh) > 0 ? Math.max(zw, zh) + 0.02 : 4.3));
+  };
+  fitMin();
+  map.on("resize", fitMin);
+}
 // MapLibre writes #map=... after every move and decodes the rest of the hash on the way: it keeps its number, the
 // rest is written by writeHash's rules
 if (map._hash && typeof map._hash.getHashString === "function") {
