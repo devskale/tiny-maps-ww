@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261205194604";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261205194604";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261205194604";
-const V = "20261205194604"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206015553";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206015553";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206015553";
+const V = "20261206015553"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "5f2e385c5e6c";
+const DV = "ea3ceee1ffc1";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -106,7 +106,8 @@ const MOVED_IN = (() => {
 let AC = CITY.mode ? null : CITY;
 const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
-const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .5]];
+// the coloured U-Bahn lines come in with the U-Bahn blips (zoom 10.5), not on the map of all Austria or the world
+const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, .85, 16, .85, 16.8, ["case", OG, 0, .5]];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
 const START = FOCUS?.start || CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
@@ -7431,13 +7432,7 @@ if (WORLD) {
 const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
 // (the towns and villages by name: on the world map and on all of Austria (maps.nenaj.at), not on the cities' own pages.
 // Waiting for the style, not for map.loaded(): that is false while tiles load, after "load" has long fired)
-// (on the Austria map only the names inside Austria: the land around is sea there, as on a game's map, and names on it
-// floated over the water and showed through the legend)
-if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => []),
-  WORLD ? null : fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).catch(() => null)]).then(([, cities, outline]) => {
-  const line = outline?.features?.[0]?.geometry?.coordinates?.[0];
-  const ring = line ? line.filter((_, i) => i % 3 === 0).concat([line[0]]) : null;
-  const home = ring ? ["within", { type: "Polygon", coordinates: [ring] }] : true;
+if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
   const early = innerWidth <= 640 ? 0.5 : 0;
   // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
   // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
@@ -7452,7 +7447,7 @@ if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? 
     .map(([x, y]) => { const dy = 0.27, dx = dy / Math.max(0.2, Math.cos(y * Math.PI / 180)); return [[[x - dx, y - dy], [x + dx, y - dy], [x + dx, y + dy], [x - dx, y + dy], [x - dx, y - dy]]]; }) }];
   const tagged = ["any", ["==", ["to-number", ["get", "capital"], 0], 2],
     ["all", ["any", named("name_en", cities.map((c) => c.en)), named("name_de", [...cities.map((c) => c.de), ...Object.values(CITIES).filter((c) => !c.mode).map((c) => c.name)])], near]];
-  const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]], home];
+  const kind = (...when) => ["all", ["any", ...when], ["any", [">=", ["zoom"], 11], ["!", tagged]]];
   const is = (cls) => ["==", ["get", "class"], cls];
   // the tiles' rank: up to 10 for the places Natural Earth lists (a town in the outback, the one village for hours
   // around), from 11 the order within a small square of the map. Those listed come a tier early, so an empty region

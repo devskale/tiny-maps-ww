@@ -5,7 +5,7 @@
 // sends) and the settings beside them, and opens the same place on the new address, which adds them once (app.js,
 // "the move from world.nenaj.at"). Nothing is deleted here. Once handed over, a later visit just goes on; ?nochmal
 // hands over again (adding twice changes nothing: places already saved there are kept as they are).
-import { packBytes, toBase64url, clean } from "./favpack.mjs?v=20261205194604";
+import { packBytes, toBase64url, clean } from "./favpack.mjs?v=20261206015553";
 
 // (run on your own computer, local/serve.mjs names its addresses on the page)
 const MAPS = document.documentElement.dataset.maps || "https://maps.nenaj.at";
