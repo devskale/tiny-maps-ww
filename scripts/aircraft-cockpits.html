@@ -26,6 +26,8 @@ const W = +(q.get("w") || 800), H = +(q.get("h") || 450), sun = +(q.get("sun") ?
 const look = { yaw: +(q.get("yaw") || 0), pitch: +(q.get("pitch") ?? -12) }, fov = +(q.get("fov") || 62) * Math.PI / 180;
 const wrap = document.getElementById("wrap");
 wrap.style.setProperty("--cols", q.get("cols") || 2);
+// (bare: no captions, no gaps, for cutting the grid into stills)
+if (q.has("bare")) document.head.insertAdjacentHTML("beforeend", "<style>#wrap{gap:0;padding:0} figcaption{display:none} canvas{border-radius:0}</style>");
 const dpr = Math.min(2, devicePixelRatio || 1);
 const gc = document.createElement("canvas");
 gc.width = W * dpr; gc.height = H * dpr;

@@ -472,6 +472,90 @@ it moves 0 to 25 m at VIE and up to 115 m at FRA with readings every 10 s (an ov
 readings every 30 s an aircraft may line up past the real place and turn round there; pushback is not drawn tail
 first; holding points are not stopped at unless the readings stop there.
 
+### Cockpits in 3D (2026-12-06)
+
+The fly-along cockpit view (`&cockpit`) draws the aircraft's own flight deck in 3D from the captain's seat, the map
+showing through the windows. Four modules, loaded only when someone takes the cockpit (nothing of it is fetched or
+built for anyone else):
+
+- `site/cockpit-kit.mjs`: the geometry kit. Frames, bevelled prisms over any outline (ear-clipped), rounded boxes,
+  cylinders, tubes, smoothed grids; per corner its place, normal, colour, how open it is to the windows' light, a
+  texture coordinate and a material (matte, painted panel, display, glass, lamp, metal, cloth).
+- `site/cockpit-decks.mjs`: the families as numbers (metres, x forward of the eyes, y left, z up, the origin on the
+  centreline at eye height) and the builder: the window ring from the posts (bars with depth, the glass, the top and
+  sill frames), the roof and ceiling, the side walls and consoles, the rear wall and door, the floor, the glareshield
+  (rounded lip, the autopilot panel with its knobs and windows, the EFIS panels), the main panel with every screen in
+  its bezel and the standby instruments, the pedestal (flight computers or keyboards or touch screens, the levers'
+  quadrant, the radio panels, trim wheels), the overhead panel, sidesticks and armrests or yokes on columns, the
+  Airbus tables, the 787's folded head-up displays, the sun visors and window handles, the seats.
+- `site/cockpit-paint.mjs`: the panels' faces painted into an atlas and its glow (switches, push buttons, toggles,
+  knobs, annunciators, keypads; legends are bars of light, never words or a maker's art), and the display pages drawn
+  from the flight: the flight display (attitude from the drawn pitch and bank, speed and height tapes, the climb, the
+  heading tape or arc, the modes for the phase), the navigation display (arc, range rings, track line, the route's
+  end on its bearing and distance), the engine display (fan speed, exhaust temperature, fuel flow: estimated from the
+  phase, the engines' own readings are not in the data), the systems page, the flight computer's plan, the autopilot
+  panel's windows, a small aircraft's six round instruments.
+- `site/cockpit3d.mjs`: the renderer and the camera maths. Drawn as the map's top custom layer in MapLibre's own
+  context, with its own projection (near plane 2 cm; the map's lies far beyond a cockpit) and its own cleared depth.
+  The map's camera stands at the captain's eye (`calculateCameraOptionsFromCameraLngLatAltRotation`), turned by the
+  aircraft's attitude (eased heading, pitch, bank) and the head's look (`camOrient`); the deck is drawn from the angles
+  the map actually got (`viewAxes`), so the two never part. The head turns about the neck 10 cm behind the eyes and
+  leans toward a side window: the near posts move against the far panel. The field of view is wider in the cockpit
+  (62 degrees high on a wide screen, up to 96 on an upright phone so the windscreen keeps some 52 degrees across), the
+  maximum pitch 150 so a drag up shows the overhead; both are put back on leaving. The flight and navigation displays
+  are drawn every frame from the pose the map draws the aircraft at (`air.poseNow`), smooth as in a simulator, the
+  climb from the drawn height's own change; the other pages a few times a second. Light from the sun at the
+  aircraft's place (`sunAt`): sky through the windows and the sun on what faces it by day, warm at dusk, at night only
+  the screens' glow, the backlit legends, faint floods, and the world outside darkened through the glass (the map
+  itself has no night). If anything fails (no WebGL2, a shader that does not compile) the drawn 2D frame of before
+  stays the fallback; `?cockpit=2d` forces it.
+
+Families and what defines them (studied from photos of the real decks on Wikimedia Commons; proportions, layout and
+colours only, nothing copied):
+
+| family | types | what makes it |
+| --- | --- | --- |
+| a320 | A319/320/321, neo | 6 windows (2 flat windscreen panes, a sliding and a fixed side window a side); 6 square screens: PFD outboard, ND inboard, engine display over systems display in the middle, standby instruments beside; FCU with EFIS panels; sidesticks on the consoles, pull-out tables; 2 levers in detents; slate blue-grey |
+| a330 | A330, A340 | the A320 layout wider, lighter blue-grey; 4 levers on the A340 |
+| a350 | A350 | 6 large landscape screens in one row (outer ones side displays); the windscreen in a dark mask; keyboards with trackballs on the pedestal |
+| a380 | A380 | 8 screens across, keyboards, 4 levers, sidesticks |
+| a220 | A220 | 5 large landscape screens, white-grey lining, light seats, sidesticks |
+| b737 | 737 NG, MD-80, 717, 707 | 3 windows a side; the deep glareshield hood with its ends curving down; MCP; 6 screens; yokes; black trim wheels with a white stripe each side of the pedestal; light Boeing grey |
+| b737max | 737 MAX | 4 large landscape screens |
+| b767 | 757, 767 | classic Boeing EFIS layout, round standby gauges, brown-grey |
+| b777 | 777, MD-11 | 6 large square screens, beige-grey MCP, brown-grey panels, 3 flight computers |
+| b747 | 747-400, -8, freighters | 6 screens, tan-brown, 4 levers, 3 flight computers, on the upper deck |
+| b787 | 787 | 2 windows a side (windscreen, one large side window); 5 large landscape screens; dark panels in a light lining; folded head-up displays |
+| ejet | E170 to E195-E2 | 5 screens in a row, grey-blue, yokes |
+| crj | CRJ, ERJ, RJ85 | narrow and low; 6 small screens; teal grey; yokes with horns |
+| atr, dh8 | ATR 42/72, Q400, C-130, A400M | 5 screens; power and condition levers on a broad pedestal; yokes |
+| biz | business jets | large landscape screens, dark panels, cream headliner and seats, touch controllers |
+| ga | Cessna 172 and kin (twins and helicopters share it) | one-piece windshield, the six round instruments live, radios' stack, yokes out of the panel |
+
+Measured (headless Chromium, software GL): 1,750 to 3,550 triangles a deck, 3 draw calls, the deck built in 60 to
+900 ms (mostly painting the atlas; 1024 px atlas and smaller pages on a phone). In the app on a phone-sized viewport
+(390 x 844, two device pixels) at night the cockpit layer took 1.2 ms a frame on average, 3.4 ms at most, painting the
+flight and map displays every frame included; the frame rate there is set by the map in software GL.
+
+Checking: `scripts/aircraft-cockpits.html` renders every family standalone over a painted sky and ground (`?f=a320`,
+`&sun=-20` night, `&sun=1` dusk, `&yaw=`, `&pitch=`, `&fov=`, `&eye=x,y,z` a free eye for looking at the whole deck,
+`&bare` for cutting stills). The Bogen file "tiny vienna", page "Cockpits 3D", keeps per family the notes, a drawn
+study of the captain's view from the deck's numbers (every screen by its page) and the day and night renders.
+
+Still missing (honestly): the overheads are painted modules, not each type's real layout; the side windows lack
+their rails and the sliding window's mechanism; no tillers, oxygen boxes or flight bags; the A350's and 787's sculpted
+glareshield ends, the E2's landscape screens, the Gulfstream's sidesticks, the Q400's striped lever gate, the
+Cessna's wing roots over the doors are not modelled; helicopters use the small aircraft's deck; no shadows inside
+(the light is per surface, an occlusion share per part and the glareshield's hood shading the panel).
+
+### The 747 outside (2026-12-06)
+
+The upper deck runs to about 40 % of the length on the -400 and the -8I and rises over the first six metres behind
+the nose. The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck (27 %), no cabin
+windows, the main deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type
+code, so the cargo airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux,
+Kalitta, Atlas, AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others).
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.

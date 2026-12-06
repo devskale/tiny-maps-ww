@@ -1,12 +1,8 @@
-// The flight deck in 3D for the fly-along cockpit view: per family of aircraft its windows and posts, the glareshield
-// with the autopilot's panel, the main panel with its displays, the pedestal, the overhead panel, sidesticks or yokes,
-// the side consoles and the seats, built here from numbers (metres, in the aircraft's frame: x forward, y left, z up;
-// the origin on the centreline at the pilots' eye height and station; the captain sits left, at +y). Studied from
-// photos of the real flight decks (docs/aircraft.md, "Cockpits in 3D"): proportions, layout and colours only. No photo,
-// texture, logo, placard or simulator art is copied; the panels' faces are painted here, the displays drawn live from
-// the flight's real values (attitude, speed, height, climb, track, where to). Loaded only when someone sits in the
-// cockpit, drawn as the top layer of the map's own WebGL context with its own near projection (MapLibre's near plane
-// sits far beyond a cockpit) and its own depth, the windows left open so the map shows through.
+// The geometry kit for the 3D flight decks (site/cockpit-decks.mjs, drawn by site/cockpit3d.mjs): small vector maths,
+// frames to build parts in, colours kept linear, a seeded random for the panels' layouts, ear-clipping for outlines,
+// and the mesh with its parts: flat faces, smoothed grids, bevelled prisms over any outline, boxes, cylinders and
+// tubes. Per corner its place, normal, colour, how open it is to the light through the windows, a texture coordinate
+// and its material. No DOM in here: the checks import it too.
 
 const R = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
