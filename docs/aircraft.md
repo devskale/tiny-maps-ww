@@ -240,6 +240,33 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   colour with a dashed centreline from zoom 14; `piste-linie` in `site/app.js` draws the tiles' taxiway lines at about
   their width from zoom 12 (not their runway lines: a grass strip would look paved). That is a change of the base
   map at every airport, made for the aircraft; it can go without them.
+- **Runway lights** (`site/runway-lights.mjs`, loaded by the aircraft module with its version once it has the
+  runways; a custom layer of its own, `runway-lights`, under the aircraft, drawn with or without aircraft in view).
+  The PAPI of both landing directions of every runway: four units in a row at right angles to the runway on its left,
+  the first 15 m from the edge, 9 m apart, 410 m past the threshold (the app's glide path crosses the threshold at
+  15 m and an airliner's cockpit eye is about 6 m above and 16 m ahead of its wheels: that eye's 3 degree line meets
+  the ground there; at most 30 % of the runway's length on short ones). Each unit is white above its angle and red
+  below it as seen from where the camera stands right now, read back from the view's matrix (in the cockpit the
+  captain's eye, in the chase view the chase camera): the ICAO settings for 3 degrees, 3.5, 3.17, 2.83 and 2.5 from
+  the runway outward (the highest nearest the runway, as ICAO and the FAA have it), so on the path two white outside
+  and two red by the runway, above all white, below all red; the change over 0.1 degree, pink in between. Each beam
+  faces its own approach (full within 10 degrees of the centreline and from 0.5 to 10 degrees up, gone by 30 and 25):
+  from behind only the unit's box shows, from the side or high above its lens faintly. At dusk and night (the sun at
+  the airport under 4 degrees and sinking, out by -4; the same formula as the cockpit's light, copied, the cockpit
+  module is too big to load for it) also the edge lights, white, every 60 m 1.5 m outside the paving, and a light every
+  3 m across each end, green seen from before the threshold and red from the runway (one fixture for both). Drawn as
+  small bright boxes (a metre for the PAPI, 35 cm for the others) with a glow that keeps a least size on screen (a core
+  of 2.2 CSS px for the PAPI, 1.3 for the others), so a PAPI still shows 4 to 7 km out on final; tested against the
+  map's depth, writing none. Only from zoom 12.5 or with the camera under 2.5 km, only for the airports within 25 km of
+  the camera or 8 km of the view's middle; positions and colours worked out per frame in JS, one instanced draw.
+  On the globe (the world map below zoom 12, where the cockpit lies 6 km out on final) their places are blended from
+  the flat map's and the globe's as MapLibre blends its tiles; the angles are the flat camera's (the earth's curve over
+  7 km lowers a PAPI 4 m, 0.03 degree). Not drawn: approach lights, centreline and touchdown zone
+  lights, the yellow last 600 m of the edges, the real PAPI places (OpenStreetMap rarely has them). `?test`:
+  `__papi()` lists each unit near the camera with its angle and share of white, `__lightStats` the time per frame,
+  `__lightsSun = -10` makes it night, `__lightsOff` switches them off. Measured 2026-12-06 (headless Chromium,
+  software GL, the cockpit on final to VIE 29): 0.08 ms per frame for VIE's 16 PAPI units by day, 0.09 ms for its 320
+  lights at night; the frame interval with them on and off within the noise (64 to 71 ms either way).
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
@@ -490,6 +517,37 @@ landing and rolled on past stops. Now nothing is guessed:
   braking), beside the taxiway and at barometric height, which drew the spike forward and back at taxi, take-off and
   landing.
 
+#### Behind real time in the air too, near the ground (2026-12-06, evening)
+
+The roll-out still went too far: the readings say "on the ground" up to 20 s after the drawn touchdown, and until
+then the runway logic carried the aircraft on at the readings' approach speed (its brake limit never braked: a `max`
+with the follower's own speed). Now the delayed playback reaches into the air:
+
+- A reading that comes while the aircraft is drawn behind waits in `p.q`; `advance` plays it when the drawn time
+  (real time less `p.dly`) reaches it. On an approach held by a runway's line, below 1200 m, the delay grows to 20 s,
+  the drawn time running 8 % slower (unseen at approach speed); otherwise it shrinks, the drawn time 6 % faster; in
+  cruise there is none (0.0 s above 3000 m in both recordings). So at touchdown the readings of the next 17 to 18 s
+  are already there: the roll-out follows them, and the network takes it at the first ground reading with the delay
+  it has, every later reading at once, so the exit it takes is known.
+- After touchdown the drawn speed is never above the last reading's less 1.8 m/s2 (1.5 long bodies, 2.1 small) from
+  2 s after it, and the follower never speeds up on the ground.
+- Rolling on a runway with no newer reading, the network brakes on along the runway (4 s at a time) instead of
+  holding there; a reading behind it on the runway lets it brake harder, one far ahead is reached along the runway.
+- A take-off handed to the runway logic keeps the network's delay: the readings after the drawn time are played again
+  (`p.rx`, the last two minutes of rows, `p.bh` of bases), the ground readings among them left to the runway logic;
+  the delay is worked off in the climb. No catching up while lining up any more.
+- The route ribbon's relay part (from before the page drew the aircraft): ground places only on a runway, on its
+  centreline (the taxi part scattered over the apron, the V in the user's screenshot), no place turning back by more
+  than 120 degrees, and climbing after a take-off never lower than the place before up to 2 km.
+
+Roll-outs on the two VIE recordings (14 landings on runway 34, `--roll`): U-turns 0, back onto the runway 0, delay at
+touchdown 17 to 18 s (6 s where the approach was short); the drawn exit against the readings' first place off the
+runway p50 -68 / +17 m (14 m to 323 m early in 4 cases, where the drawn aircraft left the line in a blend); largest
+acceleration within 15 s of touchdown p50 5.6 and 4.7 m/s2, of lift-off p50 4.5 m/s2. The drawn speed 500 m past the
+drawn touchdown is still 5 to 15 m/s above the readings' (the drawn touchdown is 400 m past the threshold, the real
+one often later). A still of a departure's card at VIE (local replay) shows the ribbon along the runway, no
+apron zigzag.
+
 Measured with `scripts/test_air_real.mjs REC.jsonl ICAO [--site DIR] [--sheets DIR] [--wrong]`: real adsb.fi
 answers recorded on 2026-12-06 (VIE 10 nm and FRA 6 nm, each every 4 s, 22 min; and a second 24 min VIE recording),
 played through the page's code at 10 frames a second, judged against the readings. Before = the round before
@@ -733,7 +791,9 @@ the lower edge falling aft from 0.43 to 0.22 m. Other families keep their older 
 - On the ground an aircraft is drawn 5 to 30 s behind real time (at VIE about 10 s) and holds when its next reading is
   late; where ground readings come a minute apart (FRA in the 2026-12-06 recording) it holds often and is re-anchored
   after long gaps; after landing at FRA (no ground readings during the roll-out there) it is still drawn back onto the
-  runway or turned now and then. Holds: 70 in 22 min at VIE (a late reading), each a few seconds. The card's speed is the reading's,
+  runway or turned now and then. Near the ground in the air it is drawn up to 20 s behind as well; take-offs still
+  show a hop now and then (up 20 m and down again before the climb: 3 per recording, on main before this round too),
+  and a departure's card can say "Going around" (seen once at VIE). Holds: 70 in 22 min at VIE (a late reading), each a few seconds. The card's speed is the reading's,
   not the delayed drawn one.
 - Only LOWW and EDDF have the taxiways' names in their network files; the classes come from the network's shape for
   all, but `python3 -I scripts/fetch_taxiways.py` (46 Overpass requests) would add names everywhere.

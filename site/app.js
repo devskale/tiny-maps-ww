@@ -518,6 +518,10 @@ const COUNTRY_BOX = VISIT_COUNTRY && COUNTRY_LIST ? (await COUNTRY_LIST).find((c
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
+// smoothed edges (the settings, "tv-aa"): unset, on computers and off on phones. Fixed when the WebGL context is made,
+// so a change applies after a reload
+const AA = (() => { let v = null; try { v = localStorage.getItem("tv-aa"); } catch {}
+  return v === "on" ? true : v === "off" ? false : matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches; })();
 let map;
 try {
   map = new maplibregl.Map({
@@ -536,7 +540,7 @@ try {
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
     // smoothed edges on computers (the planes' and houses' edges shimmered as they moved); phones, sharp at their
     // pixel density anyway, keep the cheaper plain edges
-    canvasContextAttributes: { antialias: matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches },
+    canvasContextAttributes: { antialias: AA },
     // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
     cancelPendingTileRequestsWhileZooming: true,
   });
@@ -3297,7 +3301,7 @@ function showAircraft(hex) {
       // (the relay still looking its route or airline up: asked again in five seconds)
       if (j.pending || (j.cs && !j.airline && !j.route)) infoAt = Date.now() - 25000;
       if (j.airline?.name) $("cardName").textContent = j.airline.name;
-      kindLine(j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t);
+      kindLine(typeName(j.desc, j.t, air?.get(hex)?.model));
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
       drawProfiles(j);
       prof.classList.remove("is-wait");
@@ -3771,6 +3775,9 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
+  try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  rideFoldButton();
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
@@ -3806,7 +3813,9 @@ function startRide(v) {
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
-      if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
+      // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
+      const pinching = performance.now() - (riding.pinchAt || 0) < 250;
+      if (riding.free || (pinching && (riding.ego || riding.side))) {}
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
@@ -3822,7 +3831,7 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
@@ -3840,10 +3849,15 @@ const SIDE_D = 11;
 function sideCam(r, now, dt) {
   const H = map.getContainer().clientHeight || 1, pad = cardPad(), f = (H / 2) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 360);
   // (above the card at least 5.5 m from top to bottom: the vehicle and some street)
-  const want = r.sideD || Math.max(SIDE_D, Math.min(30, (5.5 * f) / Math.max(1, H - pad)));
+  // (and the whole vehicle across the width the card leaves free, a tram 34 m long too, up to 70 m away; the houses
+  // beside it still bring the camera nearer where the street is narrow, see sideRoom)
+  const W = map.getContainer().clientWidth || 1, cardEl = $("card"), cw = !cardEl.hidden && innerWidth > 640 ? cardEl.offsetWidth + 24 : 0;
+  const lenW = r.len ? ((r.len / 2 + 2) * f) / Math.max(80, (W - cw) / 2 - 16) : 0;
+  const want = r.sideD || Math.max(SIDE_D, Math.min(70, Math.max((5.5 * f) / Math.max(1, H - pad), lenW)));
   r.sideAt = want;
   const s = vehicles?.side?.(r.key, want);
   if (!s) return;
+  r.len = s.len;
   if (r.sbear == null) r.sbear = s.bearing;
   else { const d = ((s.bearing - r.sbear + 540) % 360) - 180; r.sbear += d * Math.min(1, dt * 2); }
   const h = (r.sbear * Math.PI) / 180, kx = 111320 * Math.cos((s.lat * Math.PI) / 180), room = sideRoom(r, s, h, kx, want, now);
@@ -3995,6 +4009,7 @@ function setView(view) {
   const was = riding.ego ? "ego" : riding.side ? "side" : "top";
   if (was === view) return;
   riding.ego = view === "ego"; riding.side = view === "side";
+  rideBlips(view !== "top");
   if (!riding.side) vehicles?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
@@ -4003,7 +4018,10 @@ function setView(view) {
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
   // further); "Von oben" or getting off gives the map back
   riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; $("rideRecenter").hidden = true;
-  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[low ? "disable" : "enable"]();
+  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) {
+    // (back from the cab or the side: the zoom round the middle again, see startRide)
+    if (low) map[h]?.disable(); else map[h]?.enable(h === "scrollZoom" || h === "touchZoomRotate" ? { around: "center" } : undefined);
+  }
   if (low) {
     if (was === "top") {
       riding.sky = map.getSky?.();
@@ -4020,6 +4038,8 @@ function setView(view) {
    ridden along with) zoom 23, close enough to read the ads on a tram's side (see vehicles.mjs ADS); in the cab and
    beside the vehicle the camera's own place decides (zoom 24, up to the horizon) */
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
+// how far out the camera behind an aircraft may go: from its own length to some thousands of kilometres
+const FLY_FAR = 30000;
 function camLimits() {
   // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
   // (in the 3D cockpit up past the horizon: the overhead panel)
@@ -4029,6 +4049,35 @@ function camLimits() {
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
   if (map.getMaxPitch() !== p) map.setMaxPitch(p);
   if (map.getMaxZoom() !== z) map.setMaxZoom(z);
+}
+// riding along: the card's list of stops folds away with a tap on the chevron in its head (kept), so the view is free
+function rideFoldButton() {
+  const card = $("card");
+  let b = $("cardFold");
+  if (!b) {
+    b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
+    b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); setFold(k); });
+    $("cardClose").before(b);
+  }
+  const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
+  setFold(localStorage.getItem("tv-ride-fold") === "on");
+}
+// riding in the driver's or the side view: the blips and saved places off the map (drawn over everything, they shone
+// through the tram and the houses); back as they were after
+function rideBlips(on) {
+  try {
+    if (on && !rideBlips.was) {
+      rideBlips.was = new Map();
+      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+        rideBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && rideBlips.was) {
+      for (const [id, v] of rideBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      rideBlips.was = null;
+    }
+  } catch { /* the style is being replaced */ }
 }
 function stopRide() {
   if (!riding) return;
@@ -4040,6 +4089,8 @@ function stopRide() {
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
+  try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
+  rideBlips(false);
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
   camLimits();
@@ -4069,7 +4120,8 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointerdown", (e) => { if (!(riding?.ego || riding?.side) || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
-    riding.lookB = look.b - (e.clientX - look.x) * 0.25;
+    // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
   });
@@ -4158,6 +4210,12 @@ function flyQuiet(on) {
     } catch { /* as above */ }
   };
   const hash = map._hash;
+  // (and the map's own limits, Austria's box and the least zoom of a city page, lifted while flying along: a long
+  // flight leaves them, and far out the whole route is the point; put back after)
+  try {
+    if (on) { flyQuiet.lim = { b: map.getMaxBounds(), z: map.getMinZoom() }; map.setMaxBounds(null); map.setMinZoom(1.2); air?.setMinZoom?.(1); }
+    else if (flyQuiet.lim) { const l = flyQuiet.lim; flyQuiet.lim = null; air?.setMinZoom?.(null); map.setMinZoom(l.z); if (l.b) map.setMaxBounds(l.b); }
+  } catch { /* as before */ }
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
     flyGate(true); flyPixels(true);
@@ -4505,11 +4563,18 @@ function flyView(v) {
   cockpitOverlay(f);
 }
 // the strip: what it does now, the route and how far along, the times, height, speed, course
+// the type as the relay names it ("BOEING 747-8" made "Boeing 747-8"), an F added where the map draws the freighter
+// (a cargo airline's 747: Cargolux, Kalitta, Atlas... fly the F, the type code says only 747-8)
+function typeName(desc, code, model) {
+  let t = desc ? desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, c, r) => (w.length <= 3 ? w : c + r.toLowerCase())) : code || "";
+  if (t && /^(b74f|b48f)$/.test(model || "") && !/F$|freighter/i.test(t)) t += "F";
+  return t;
+}
 function flyStrip(a) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
   const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
-  const type = j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, c, r) => (w.length <= 3 ? w : c + r.toLowerCase())) : a.t;
+  const type = typeName(j.desc, a.t, a.model);
   f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
     : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
@@ -4684,6 +4749,9 @@ function flyStep() {
     } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    // (zoomed far out, on a long flight to see its whole route: the camera turns from behind the aircraft to above it,
+    // over a factor of 40 to 4,000 of the distance, the aircraft staying in the middle)
+    if ((f.far || 1) > 40) { const t = Math.min(1, Math.log(f.far / 40) / Math.log(100)); cam.pitch = cam.pitch + (20 - cam.pitch) * t; }
   }
   if (!cam) return;
   // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
@@ -4729,14 +4797,14 @@ function flyStep() {
     e.preventDefault(); e.stopPropagation();
     flying.dragAt = performance.now();
     if (flying.view === "cockpit") { flying.ckZoom = Math.max(1, Math.min(4, (flying.ckZoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)))); if (flying.ckZoom > 1.05) flying.back.hidden = false; return; }
-    flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
+    flying.far = Math.max(0.6, Math.min(FLY_FAR, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015) * (flying.far > 40 ? 1.6 : 1))));
   }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && flying && touches.size === 2) {
       flying.dragAt = performance.now();
       if (flying.view === "cockpit") flying.ckZoom = Math.max(1, Math.min(4, pinch.zoom * spread() / Math.max(10, pinch.d)));
-      else flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread())));
+      else flying.far = Math.max(0.6, Math.min(FLY_FAR, pinch.far * pinch.d / Math.max(10, spread())));
       return;
     }
     if (!look || !flying || !e.isPrimary) return;
@@ -5047,7 +5115,9 @@ function showPlace(c) {
     applyFilters();
   }
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
-  history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+  // (all of Austria is /oesterreich since the world became "/": with "/" here, a city page zoomed out wrote the world's
+  // address over the Austria view, and anything that reloaded it, or shared it, showed something else)
+  history.replaceState(history.state, "", (all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
@@ -7521,6 +7591,14 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setBauten").checked = bkmOn;
   $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); viaUpdate(); map.triggerRepaint(); });
+  // a word with a hyphen ("U-Bahn", "KI-Stimme") never breaks at it: the panel's hyphens between letters do not break
+  { const w = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (/\p{L}-\p{L}/u.test(n.data)) n.data = n.data.replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011"); }
+  // smoothed edges: the choice is kept now and used from the next start; until then a line offers the reload (the
+  // view stays, it is in the address)
+  $("setAA").checked = AA;
+  $("setAA").addEventListener("change", (e) => { try { localStorage.setItem("tv-aa", e.target.checked ? "on" : "off"); } catch {} $("aaReload").hidden = e.target.checked === AA; });
+  $("aaReloadBtn").addEventListener("click", () => location.reload());
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
@@ -7562,6 +7640,70 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
+  // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
+  // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,
+  // the closing one moving at the same time (the details' shared name is taken over here, so the closing one is not
+  // cut off at once). The opened group's title stays in view: the panel scrolls along with the fold, only as far as
+  // the title and the start of the group need, never so far that the title leaves the top. Reduced motion: at once
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const grps = [...panel.querySelectorAll(".set-grp")];
+  const fold = (g, show) => {
+    const body = g.querySelector(".set-gb");
+    const now = g.open ? body.offsetHeight : 0;   // (where it is now, also half-way through a fold)
+    g.fold?.cancel();
+    g.classList.toggle("is-closing", !show);
+    if (show) g.open = true;
+    // (the fold holds its last frame until the group is really shut, then lets go: no frame of the full height between)
+    const end = () => { const a = g.fold; body.style.overflow = ""; g.fold = null; if (!show) { g.open = false; g.classList.remove("is-closing"); } a?.cancel(); };
+    if (still.matches || !body.animate) { end(); return 0; }
+    const full = show ? body.offsetHeight : 0, pb = getComputedStyle(body).paddingBottom;
+    body.style.overflow = "hidden";
+    g.fold = body.animate([
+      { height: `${now}px`, paddingBottom: now ? pb : "0px", opacity: show && !now ? 0 : 1, translate: show && !now ? "0 -6px" : "0 0" },
+      { height: `${full}px`, paddingBottom: show ? pb : "0px", opacity: show ? 1 : 0, translate: show ? "0 0" : "0 -6px" },
+    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
+    g.fold.onfinish = end;
+    return full - now;
+  };
+  const follow = (g, grow, shut) => {
+    const pr = panel.getBoundingClientRect(), k = pr.height / panel.offsetHeight || 1;   // (rects are zoomed with the text size)
+    const shutBody = shut?.querySelector(".set-gb"), shutH = shutBody?.offsetHeight || 0;
+    const above = shut && shut.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING ? shutH : 0;
+    const start = panel.scrollTop, view = panel.clientHeight, pad = 8;
+    const r = g.getBoundingClientRect();
+    // (enough to see the title and the start of what it holds, not the whole group: the panel moves as little as it can)
+    const top = (r.top - pr.top) / k + start - above, bottom = top + g.querySelector("summary").offsetHeight + Math.min(grow, 160);
+    let to = start - above;
+    if (top - pad < to) to = top - pad;
+    else if (bottom + pad > to + view) to = Math.min(bottom + pad - view, top - pad);
+    to = Math.max(0, Math.min(to, panel.scrollHeight + grow - shutH - view));
+    if (still.matches || !g.fold) { panel.scrollTop = to; return; }
+    if (Math.abs(to - start) < 1 && (!above || !start)) return;
+    // the title glides from where it is to where it ends, in the fold's own time; with a group folding shut above it,
+    // in step with that fold (so the panel never scrolls against it)
+    const a = g.fold, y0 = (r.top - pr.top) / k, y1 = top - to;
+    const step = () => {
+      if (g.fold && g.fold !== a) return;   // (folded again meanwhile: that fold leads now)
+      const done = g.fold !== a || a.playState === "finished";
+      const p = done ? 1 : Math.min(1, (a.currentTime || 0) / 260);
+      const gone = above ? above - (shut.open ? shutBody.offsetHeight : 0) : 0;   // (what has folded away above so far)
+      const q = above ? (done ? 1 : gone / above) : 1 - (1 - p) ** 3;
+      panel.scrollTop = top + above - gone - (y0 + (y1 - y0) * q);
+      if (!done) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  for (const g of grps) {
+    g.removeAttribute("name");
+    g.querySelector("summary").addEventListener("click", (e) => {
+      e.preventDefault();
+      const show = !g.open || g.classList.contains("is-closing");
+      const shut = show ? grps.find((o) => o !== g && o.open && !o.classList.contains("is-closing")) : null;
+      if (shut) fold(shut, false);
+      const grow = fold(g, show);
+      if (show) follow(g, grow, shut);
+    });
+  }
 }
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, after) {
