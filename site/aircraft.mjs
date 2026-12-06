@@ -174,7 +174,10 @@ export function predict(b, T, mode = null) {
   // (25 s on at most, coming to that limit gently: no stop from one frame to the next. On a runway's approach
   // ("app") on for two and a half minutes, still coming down: low on final the readings thin out, and an aircraft
   // there must fly on to the runway, not stand in the air until the next one)
-  const raw = Math.max(0, T - b.t0), dt = mode === "app" ? Math.min(raw, 150) : raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
+  // (on the ground, not on a runway's roll: a few seconds on, easing to a stop. Ground readings are sparse and aircraft
+  // there stop often: run on along a stale heading, one ended up on the grass beside a taxiway at FRA)
+  const ground = !b.air && mode !== "out" && mode !== "to";
+  const raw = Math.max(0, T - b.t0), dt = ground ? 5 * (1 - Math.exp(-raw / 5)) : mode === "app" ? Math.min(raw, 150) : raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
   let acc = b.acc;
   if (mode === "out" && b.gs > TAXI) acc = Math.min(acc, b.air ? -1.2 : -1.5);
   if (!b.air && mode === "to") acc = Math.max(acc, 1.8);
@@ -376,6 +379,12 @@ export function advance(p, T, nowMs, dt, stats = null) {
   else if (F) Object.assign(p.free, { ve: F.ve, vn: F.vn, vz: F.vz, om: F.om });
   let P = { lat, lon, h, hdg, v: n.v };
   if (p.rw) P = onRunway(p, P, n, dt, nowMs);
+  // (the height drawn never moves faster than the reading's own climb or descent and 15 m/s more, except on a
+  // runway's line held fully: letting go of a glide path, a go-around seen late climbs away, it does not jump)
+  if (p.pose && dt > 0 && !(p.rw?.target && p.rw.K > 0.99)) {
+    const lim = (Math.abs(b.vr || 0) + 15) * dt, dh = P.h - p.pose.h;
+    if (Math.abs(dh) > lim) P = { ...P, h: p.pose.h + Math.sign(dh) * lim };
+  }
   attitude(p, P, dt);
 }
 

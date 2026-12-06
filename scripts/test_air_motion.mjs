@@ -104,7 +104,7 @@ if (!traceHex) {
   console.log(`${file.split("/").pop()} at ${fps} fps: ${planes.size} aircraft, ${frames.length} readings, backward holds ${stats.back}`);
   for (const [hex, m] of track) {
     const ms = m.modes.filter((x) => x[0] !== "-").map((x) => `${x[0]}@${x[1]}`).join(" ");
-    console.log(`${(m.cs || hex).padEnd(8)} ${m.model.padEnd(7)} accel p99 ${pct(m.accs, 0.99).toFixed(2)} max ${m.maxA.toFixed(1)} m/s2 (at ${(m.maxAt ?? 0).toFixed(1)} s), climb max ${m.maxVz.toFixed(1)} m/s (change max ${m.maxAz.toFixed(1)}), turn max ${m.maxTurn.toFixed(1)} deg/s, back ${m.back}, jumps ${m.jumps}, off runway ${m.offRw}${ms ? "  " + ms : ""}`);
+    console.log(`${(m.cs || hex).padEnd(8)} ${m.model.padEnd(7)} accel p99 ${pct(m.accs, 0.99).toFixed(2)} max ${m.maxA.toFixed(1)} m/s2 (at ${(m.maxAt ?? 0).toFixed(1)} s), climb max ${m.maxVz.toFixed(1)} m/s (change max ${m.maxAz.toFixed(1)}), turn max ${m.maxTurn.toFixed(1)} deg/s, back ${m.back}, jumps ${m.jumps}, off runway ${m.offRw}${planes.get(hex)?.goAround != null ? ", GO-AROUND" : ""}${ms ? "  " + ms : ""}`);
   }
   if (failures.length) { console.log("FAILED:\n  " + failures.join("\n  ")); Deno.exit(1); }
   console.log("ok");
