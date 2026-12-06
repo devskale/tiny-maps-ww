@@ -560,7 +560,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
   // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
-  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); }).catch(() => {});
+  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); lights(apts); }).catch(() => {});
+  // their lights (site/runway-lights.mjs, the same version): the PAPI of each landing direction, and at dusk and night
+  // the edges and ends; a layer of their own under the aircraft, drawn with or without aircraft in view
+  function lights(list) {
+    import(new URL("./runway-lights.mjs" + new URL(import.meta.url).search, import.meta.url).href)
+      .then((m) => m.startRunwayLights(map, list, { paused, beforeId: modelLayer.id })).catch(() => {});
+  }
   // the taxiway networks (OpenStreetMap, site/data/taxiways), an airport's when an aircraft is on the ground there
   const ver = new URL(import.meta.url).search;
   import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => useGround(m.createGround((icao) =>
