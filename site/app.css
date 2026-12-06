@@ -581,7 +581,7 @@ noscript .notice { z-index: 9; }
   /* one bottom sheet look for the place card and the trip */
   .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
-  .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; transition: max-height .25s cubic-bezier(.2, .8, .2, 1); }
+  .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
   /* folded to its title: the map above is free, a tap on it unfolds it again */
   .card.peek { max-height: calc(var(--peek, 96px) + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
   .card.peek > :not(.card-head) { visibility: hidden; }
@@ -698,16 +698,22 @@ noscript .notice { z-index: 9; }
 .city-mark::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
 @media (pointer: coarse) { .city-mark::before { inset: -18px; } }
 
-/* the place card and the trip planner come and go softly instead of popping: a short fade with a small rise (on
-   phones the sheet slides up from the bottom). translate/scale add to each layout's own transform. */
+/* the place card and the trip planner come and go softly instead of popping: a short fade with a small rise.
+   translate/scale add to each layout's own transform. On a phone they are sheets that app.js slides, in from below,
+   between their states and out down (Bogen "tiny vienna", page "Sheets motion"): here only the display flip waits
+   for the slide out, and a sheet on its way out takes no taps */
 .card, .trip { transition: opacity .2s ease, translate .26s cubic-bezier(.2, .8, .2, 1), scale .26s cubic-bezier(.2, .8, .2, 1), display .26s allow-discrete; }
 .card[hidden], .trip[hidden] { opacity: 0; translate: 0 10px; scale: .98; }
 @starting-style { .card, .trip { opacity: 0; translate: 0 10px; scale: .98; } }
 @media (max-width: 640px) {
-  .card[hidden], .trip[hidden] { translate: 0 40%; scale: 1; }
-  @starting-style { .card, .trip { opacity: .4; translate: 0 40%; scale: 1; } }
+  .card, .trip { transition: display .5s allow-discrete; }
+  /* (each sheet and the buttons on its bottom edge a layer of their own: the finger moves them without repainting) */
+  .card, .trip, .settings, .card-route, .card-ride-row { will-change: transform; }
+  .card[hidden], .trip[hidden] { opacity: 1; translate: none; scale: 1; pointer-events: none; }
+  @starting-style { .card, .trip { opacity: 1; translate: none; scale: 1; } }
 }
-@media (prefers-reduced-motion: reduce) { .card, .trip { transition: opacity .15s ease, display .15s allow-discrete; translate: none !important; scale: none !important; } }
+@media (prefers-reduced-motion: reduce) and (min-width: 641px) { .card, .trip { transition: opacity .15s ease, display .15s allow-discrete; translate: none !important; scale: none !important; } }
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) { .card, .trip { transition: none; } }
 
 /* settings: beside the buttons on a wide screen, a bottom sheet on a phone (Bogen "tiny vienna", page "Einstellungen
    und Themen", section "Einstellungen, ruhiger"). Calm to read: the rows and notes in the device's own reading face,
@@ -849,9 +855,10 @@ noscript .notice { z-index: 9; }
   .settings .switch { width: 50px; height: 30px; border-radius: 15px; background-image: radial-gradient(circle, #fff 12.6px, rgb(255 255 255 / 0) 13.2px); background-size: 30px 30px; }
   .settings .switch:checked { background-position: 20px 0; }
   .settings-open .foot, .settings-open .where, .settings-open .credit { display: none; }
-  .settings { transition: translate .3s cubic-bezier(.2, .8, .25, 1), display .3s allow-discrete; }
-  .settings[hidden] { opacity: 1; scale: 1; translate: 0 100%; transition: translate .22s cubic-bezier(.45, 0, .8, .45), display .22s allow-discrete; }
-  @starting-style { .settings:not([hidden]) { opacity: 1; scale: 1; translate: 0 100%; } }
+  /* (a sheet: app.js slides it in and out, Bogen "Sheets motion"; the display flip waits for the slide out) */
+  .settings { transition: display .5s allow-discrete; }
+  .settings[hidden] { opacity: 1; scale: 1; translate: none; pointer-events: none; transition: display .5s allow-discrete; }
+  @starting-style { .settings:not([hidden]) { opacity: 1; scale: 1; translate: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .settings, .settings[hidden], .set-chev, .set-grp.is-closing .set-chev { transition: none; }
