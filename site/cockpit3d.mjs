@@ -93,7 +93,7 @@ const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_atlas; uniform sampler2D u_glow; uniform sampler2D u_disp;
 uniform vec3 u_eye; uniform vec3 u_skyCol; uniform vec3 u_skyDir; uniform vec3 u_sunCol; uniform vec3 u_sunDir; uniform vec3 u_amb; uniform vec3 u_flood;
-uniform vec3 u_spill; uniform vec3 u_hood; uniform vec4 u_lights[8]; uniform int u_nl; uniform float u_backlit; uniform float u_dispK; uniform vec4 u_glass; uniform float u_expo;
+uniform vec3 u_spill; uniform vec3 u_hood; uniform float u_hole; uniform vec4 u_lights[8]; uniform int u_nl; uniform float u_backlit; uniform float u_dispK; uniform vec4 u_glass; uniform float u_expo;
 in vec3 v_p; in vec3 v_n; in vec4 v_c; in vec2 v_t; flat in int v_m; out vec4 o;
 vec3 lin(vec3 c) { return c * c * (c * 0.3 + 0.7); }
 vec3 tone(vec3 c) { c = 1.0 - exp(-c * u_expo); return pow(c, vec3(1.0 / 2.2)); }
@@ -105,6 +105,7 @@ void main() {
   if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.3, 1.0, smoothstep(0.0, 0.32, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
   if (v_m == 3) { float a = clamp(u_glass.a + fr * 0.12, 0.0, 0.92); o = vec4(u_glass.rgb * a, a); return; }
   if (v_m == 2) {
+    if (u_hole > 0.5) { o = vec4(0.0); return; }
     vec3 e = lin(texture(u_disp, v_t).rgb) * u_dispK * 1.3;
     o = vec4(tone(e + u_skyCol * (0.015 + 0.05 * fr) * occ), 1.0); return;
   }
@@ -128,6 +129,13 @@ void main() {
   o = vec4(tone(c), 1.0);
 }`;
 
+// (the cached deck put over the map and the screens: one texture over the whole view, its alpha premultiplied)
+const BLIT_VS = `#version 300 es
+in vec3 a_p; out vec2 v_t;
+void main() { v_t = a_p.xy * 0.5 + 0.5; gl_Position = vec4(a_p.xy, 0.0, 1.0); }`;
+const BLIT_FS = `#version 300 es
+precision mediump float; uniform sampler2D u_tex; in vec2 v_t; out vec4 o;
+void main() { o = texture(u_tex, v_t); }`;
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram(), v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
@@ -185,7 +193,9 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     px += w + 2; rowH = Math.max(rowH, h);
   }
   const TH = Math.max(256, 2 ** Math.ceil(Math.log2(py + rowH + 2)));
-  // each display a quad on its panel, its texture the page's place (or a share of it)
+  // each display a quad on its panel, its texture the page's place (or a share of it); made last, so drawn first (the
+  // triangles go out last made first): their range is the start of the list
+  const dispFirst = mesh.ix.length;
   for (const d of S.displays) {
     const pg = pages[d.page];
     let [u0, v0, u1, v1] = [pg.x / TW, 1 - (pg.y + pg.h) / TH, (pg.x + pg.w) / TW, 1 - pg.y / TH];
@@ -197,6 +207,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     const P = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => at(F, d.x + a, d.y + b, d.z));
     mesh.face(P, [0, 0, 0], { n, m: 2, occ: 0.6, uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] });
   }
+  const dispCount = mesh.ix.length - dispFirst;
   const data = mesh.data();
 
   /* GL objects */
@@ -303,14 +314,39 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     return [0.1 * (d[0] - 1) - smooth(1.2, 2.2, Math.abs(yaw)) * 0.05, spec.eyeY + 0.1 * d[1] + lean, 0.08 * d[2]];
   }
 
-  let L = lighting(30, norm([0.4, 0.3, 0.8])), lastPaint = 0;
+  let L = lighting(30, norm([0.4, 0.3, 0.8])), lastPaint = 0, lightV = 0;
+  /* the cache: the deck drawn into a texture only when what it shows changes (the look, the light, a lever, the size);
+     every frame only the screens and one copy of the texture over the whole view. The deck is fixed to the camera,
+     so a quiet cockpit costs a fraction of drawing it */
+  const blit = program(gl, BLIT_VS, BLIT_FS), bvao = gl.createVertexArray(), bvbo = gl.createBuffer();
+  gl.bindVertexArray(bvao); gl.bindBuffer(gl.ARRAY_BUFFER, bvbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+  gl.bindVertexArray(null);
+  const cache = { fb: null, tex: null, depth: null, w: 0, h: 0, key: "" };
+  function cacheSize(w, h) {
+    if (cache.w === w && cache.h === h && cache.fb) return;
+    if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
+    cache.w = w; cache.h = h; cache.key = "";
+    gl.activeTexture(gl.TEXTURE3);
+    cache.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, cache.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    cache.depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, cache.depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    cache.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, cache.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cache.tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, cache.depth);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("cockpit cache incomplete");
+  }
   const stats = { buildMs, tris: data.ix.length / 3, draws: 3, ms: 0, frames: 0 };
   return {
     id, spec, stats,
     // the flight's values this frame (smoothed into the displays) and where the sun is (degrees over the horizon,
     // its bearing): v = { pitch, roll, gs, alt (ft), hdg, trk, ground, phase, to, from, vsReported }
     values(v, now = performance.now()) { update(v, now); },
-    sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); },
+    sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++; },
     // draw: ax the view's axes in the aircraft's frame (viewAxes), fovy in radians, aspect, the middle's offset
     draw(ax, fovy, aspect, off = [0, 0], now = performance.now(), eyeAt = null) {
       const t = performance.now();
@@ -333,15 +369,36 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tGlow); gl.uniform1i(prog.u.u_glow, 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.uniform1i(prog.u.u_disp, 2);
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true);
-      gl.depthRange(0, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.BLEND);
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      const key = [...ax.r, ...ax.u, ...ax.d].map((v) => v.toFixed(4)).join() + `|${fovy.toFixed(4)}|${aspect.toFixed(4)}|${off}|${eye}|${lightV}|${leverKey}|${W}x${H}`;
+      if (key !== cache.key) {
+        // (the deck into the cache: the screens left as holes, the glass blended in; then back to the map's own target)
+        const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT);
+        cacheSize(W, H);
+        // (the cache's texture off every unit the deck's program reads while drawing into it)
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, cache.fb); gl.viewport(0, 0, W, H);
+        gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.depthRange(0, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+        gl.uniform1f(prog.u.u_hole, 1);
+        gl.bindVertexArray(vao);
+        gl.drawElements(gl.TRIANGLES, data.opaque, gl.UNSIGNED_INT, 0);
+        if (leverCount) { gl.bindVertexArray(lvao); gl.drawElements(gl.TRIANGLES, leverCount, gl.UNSIGNED_INT, 0); gl.bindVertexArray(vao); }
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
+        gl.depthMask(true);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+        cache.key = key; stats.cached = (stats.cached || 0) + 1;
+      }
+      // (every frame: the screens, then the cached deck over them and the map, its holes showing the screens)
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+      gl.uniform1f(prog.u.u_hole, 0);
       gl.bindVertexArray(vao);
-      gl.drawElements(gl.TRIANGLES, data.opaque, gl.UNSIGNED_INT, 0);
-      if (leverCount) { gl.bindVertexArray(lvao); gl.drawElements(gl.TRIANGLES, leverCount, gl.UNSIGNED_INT, 0); gl.bindVertexArray(vao); }
-      // (the glass last, blended over the map behind it, no depth written)
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
+      gl.drawElements(gl.TRIANGLES, dispCount, gl.UNSIGNED_INT, 0);
+      gl.useProgram(blit.p);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, cache.tex); gl.uniform1i(blit.u.u_tex, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindVertexArray(bvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
       stats.ms += performance.now() - t; stats.frames++;
     },
@@ -349,7 +406,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       for (const b of [vbo, ibo, lvbo, libo]) gl.deleteBuffer(b);
       gl.deleteVertexArray(vao); gl.deleteVertexArray(lvao);
       for (const t of [tAtlas, tGlow, tDisp]) gl.deleteTexture(t);
-      gl.deleteProgram(prog.p);
+      gl.deleteProgram(prog.p); gl.deleteProgram(blit.p); gl.deleteBuffer(bvbo); gl.deleteVertexArray(bvao);
+      if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
     },
   };
 }
