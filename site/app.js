@@ -4818,24 +4818,42 @@ function flyBlips(on) {
 }
 function flyGate(on) {
   if (!on) {
-    if (flyGate.own) { map.triggerRepaint = flyGate.own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0; }
+    if (flyGate.own) {
+      const own = flyGate.own;
+      map.triggerRepaint = own; clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0;
+      if (flyGate.held) { flyGate.held = false; own.call(map); }
+    }
     return;
   }
   if (flyGate.own) return;
   const own = (flyGate.own = map.triggerRepaint);
-  let last = 0;
-  map.on("render", (flyGate.mark = () => { last = performance.now(); }));
   map.triggerRepaint = function () {
-    const wait = last + (flying?.every || 0) - performance.now();
-    if (wait <= 1) return own.call(map);
-    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; own.call(map); }, wait);
+    if (!(flying?.every > 0)) return own.call(map);
+    // (held for the camera's next step, which draws it with its own frame (see flyPaint). Let through or drawn by a
+    // timer of its own, it came between the camera's frames: the camera's next frame then came a display frame early
+    // and the one after a frame late, a jerk each time (in the 3D cockpit, whose deck asks for a frame as it is drawn,
+    // every other frame). The timer only in case no step comes)
+    flyGate.held = true;
+    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; flyGate.held = false; own.call(map); }, flying.every + 100);
   };
 }
-function flyStep() {
+// the camera's own frame: drawn at the next display frame, past the gate (it holds the other requests between the
+// camera's steps until the next step, not the steps themselves). Held there too, at thirty a second its frame waited
+// for a timer and came a display frame late every other time: twenty frames a second, the aircraft moved on 67 and 33
+// ms by turns, and the ground beside it jerked to and fro by pixels (on a phone always, it keeps to thirty a second)
+function flyPaint() {
+  if (!flyGate.own) return;
+  clearTimeout(flyGate.timer); flyGate.timer = 0; flyGate.held = false;
+  flyGate.own.call(map);
+}
+function flyStep(ts) {
   const f = flying;
   if (!f) return;
   f.raf = requestAnimationFrame(flyStep);
-  const now = performance.now();
+  // (the display frame's own time, not the clock's reading now: the same for every frame's work and evenly spaced as
+  // the frames are shown, so the aircraft moves on by the same distance in each; the clock read here runs late by
+  // whatever ran before in the frame, a millisecond or two, a few centimetres more or less each frame)
+  const now = Number.isFinite(ts) && ts > 0 ? Math.max(ts, f.stepAt || 0) : performance.now();
   // (with "60 fps" chosen in the settings: every frame the screen has, also on a phone, the choice is the visitor's.
   // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
   // finger; on "eco" twenty)
@@ -4843,11 +4861,13 @@ function flyStep() {
   f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
-  const dt = Math.min(0.25, (now - f.t) / 1000);
+  // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
+  if (flyGate.held) flyPaint();
+  const dt = Math.max(0, Math.min(0.25, (now - f.t) / 1000));
   f.t = now;
   // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
   air?.step?.(now);
-  const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  const P = air?.poseNow(f.hex, now), a = air?.get(f.hex);
   if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
@@ -4941,7 +4961,7 @@ function flyStep() {
       ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     if (!blind) try { map.jumpTo(c); } catch {}
-    else map.triggerRepaint();
+    flyPaint();
     return;
   }
   if (f.view === "cockpit") {
@@ -4995,6 +5015,7 @@ function flyStep() {
     && same(last.zoom, cam.zoom) && same(last.pitch, cam.pitch) && same(last.bearing, cam.bearing) && same(last.roll, cam.roll) && !cam.padding) return;
   f.sent = { center: cam.center.slice(), elevation: cam.elevation, zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing, roll: cam.roll };
   try { map.jumpTo(cam); } catch {}
+  flyPaint();
 }
 // a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it
 {

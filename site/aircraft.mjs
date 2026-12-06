@@ -935,9 +935,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9, wallOff = null;
+  // (the relay's time at the frame's own moment, now: the wall clock's lead on the frame clock kept smooth, so every
+  // aircraft moves on by the frames' even time and not by the wall clock read during the frame, whole milliseconds and
+  // late by whatever ran before in it; a few centimetres more or less per frame, seen against the runway close by)
+  const relayAt = (now) => {
+    const w = Date.now() - now;
+    wallOff = wallOff == null || Math.abs(w - wallOff) > 250 ? w : wallOff + (w - wallOff) * 0.02;
+    return (wallOff + now) / 1000 + (offset ?? 0);
+  };
   function poses(now) {
-    const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
+    const T = relayAt(now), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
     for (const [hex, p] of planes) {
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
@@ -1608,13 +1616,18 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
-    step(now) { poses(now); stepped = true; stepAt = now; },
+    // (now: the display frame's time; never before the poses' last time, which a frame drawn just before may have set)
+    step(now) { now = Math.max(now, lastPoseAt); poses(now); stepped = true; stepAt = now; },
     // (flying along a long route the camera goes far out: the aircraft still drawn and read there; null: as started)
     setMinZoom(z) { minZoom = z ?? minZoom0; },
-    poseNow(hex) {
+    // (at: the moment the poses were stepped to (step(now)): the pose exactly as the layer draws it. Moved on to the clock's
+    // reading instead, the camera stood ahead of the model by the time the step itself took, a few centimetres to a few
+    // decimetres at cruise with the clock's ticks, different every frame: the aircraft jiggled along its path, most
+    // seen from the side, where that path runs across the screen)
+    poseNow(hex, at) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;
-      const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
+      const dt = Math.max(0, Math.min(0.1, ((at ?? performance.now()) - lastPoseAt) / 1000)), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
         scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0,
