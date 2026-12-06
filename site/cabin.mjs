@@ -378,7 +378,11 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   const setP = (param, v, t) => param.setTargetAtTime(v, t, 0.06);
   // view: "chase", "side" or "cockpit"; ear: the aircraft as seen from the camera, metres east, north and up; hdg: its
   // heading; bearing and pitch: the camera's (the map's: pitch 0 looks down, 90 at the horizon); v: its speed, m/s
-  function listen({ view = "chase", ear = null, hdg = 0, bearing = 0, pitch = 60, v = 0 } = {}) {
+  // size: the aircraft's length (m): a bigger aircraft's engines are louder, and the chase camera stands further back
+  // from it (an A380's 73 m put it 5 dB below an A320 by distance alone)
+  function listen({ view = "chase", ear = null, hdg = 0, bearing = 0, pitch = 60, v = 0, size = 38 } = {}) {
+    const ref = 150 * Math.max(1, Math.min(2.2, (size || 38) / 38));
+    if (panF.refDistance !== ref) for (const p of [panF, panB, panC]) p.refDistance = ref;
     if (muted || closed) return;
     const t = ctx.currentTime, inside = view === "cockpit";
     setMode(inside ? "inside" : "outside");
@@ -492,7 +496,10 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (on && !apu) {
       const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
       o.type = "triangle"; o.frequency.value = 430; o2.type = "sine"; o2.frequency.value = 862; bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = 1;
-      const og = ctx.createGain(); og.gain.value = 0.05; o.connect(og); o2.connect(og); og.connect(g); whiteSrc.connect(bp).connect(ng).connect(g); ng.gain.value = 0.12;
+      // (louder than before: with the engines off at the stand the APU and the air conditioning packs it feeds are
+      // all there is to hear, and at a tenth of the engines' level a phone gave nothing: "no sound" at the gate)
+      const og = ctx.createGain(); og.gain.value = 0.12; o.connect(og); o2.connect(og); og.connect(g); whiteSrc.connect(bp).connect(ng).connect(g); ng.gain.value = 0.3;
+      const pk = ctx.createBiquadFilter(), pg = ctx.createGain(); pk.type = "bandpass"; pk.frequency.value = 2600; pk.Q.value = 0.6; pg.gain.value = 0.22; whiteSrc.connect(pk).connect(pg).connect(g);
       g.gain.value = 0; g.gain.setTargetAtTime(1, at, 1); g.connect(engBody); o.start(); o2.start();
       apu = { g, o, o2 };
     } else if (!on && apu) {
