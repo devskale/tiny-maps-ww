@@ -50,7 +50,7 @@ export function inkOn(hex) {
    version: the .mjs files are cached for a year). SPEC per model id its numbers (kind, cls, L, S, sw, lof, fixed ...),
    modelOf an ICAO type code's model ---------- */
 const SHAPES = await import(new URL("./aircraft-shapes.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-export const { SPEC, modelOf } = SHAPES;
+export const { SPEC, modelOf, freighterOf } = SHAPES;
 // the models of site/aircraft-shapes.mjs, and on top: each model's shadow, its outline from above as flat triangles
 // (from its `plans`; the normal's z the strength there), and the strip a route is drawn with (material 10)
 export function geometry() {
@@ -182,7 +182,7 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     if (b.gs > 3 && Math.hypot(de, dn) > 20 && t0 - was.t0 > 0.8) { const c = (Math.atan2(de, dn) / R + 360) % 360; if (Math.abs(wrap(c - b.trk)) > 25) b.trk = c; }
     if (b.gs < 2) b.trk = was.trk;
   }
-  if (p.cls !== cls || p.t !== t) { p.cls = cls; p.t = t; p.model = modelOf(t, cls); p.spec = SPEC[p.model]; }
+  if (p.cls !== cls || p.t !== t || (cs && cs !== p.modelCs)) { p.cls = cls; p.t = t; p.modelCs = cs || p.modelCs; p.model = freighterOf(modelOf(t, cls), p.modelCs); p.spec = SPEC[p.model]; }
   if (was) {
     const dt = t0 - was.t0;
     if (dt > 0.8 && dt < 30) {
