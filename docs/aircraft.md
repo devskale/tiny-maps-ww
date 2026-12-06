@@ -143,8 +143,19 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
   vertical rate ft/min, seconds since the position (0 when the relay moved it on), class S/R/N/W/H, state
   "L:"/"D:"/"G:" (going around) + ICAO or "", ground height m, seconds since the real reading, route "FROM-TO" | "-"
   (none fits) | "" (not known yet), take-off seen (s) or null, 1 when that take-off was worked out, expected landing
-  (s) or null, usual landing time today (s) or null]`. The columns after the 14th are new; an older client ignores
-  them, a newer client copes without them.
+  (s) or null, usual landing time today (s) or null, with no callsign now its last airline callsign and when (s),
+  the airframe's learnt airline (three letters) or null, its transponder code while the reading is at most a minute
+  old or null]`. The columns after the 14th are new; an older client ignores them, a newer client copes without them.
+- **Take-offs and landings per leg**: a new leg at an airport starts when the airframe is on the ground there 20
+  minutes after it took off from there, or comes in to land there 10 minutes after (BUD-X-BUD-TLV kept its first
+  take-off); a take-off is sent only while it can belong to the flight now (not older than the route at 150 m/s and
+  an hour more).
+- **The airline of an airframe**: the airline callsign prefixes each transponder (hex) sent, a sighting a callsign
+  and at most one an hour (also the callsigns in an adsb.lol trace), each weighing half after three weeks; over 80 %
+  of the weight and two sightings make it the airframe's airline (`ownerFrom`), kept 90 days. A new owner (a sale,
+  a merger) after its newest three sightings on two days, the old one as `was`; one day under another callsign (a
+  wet lease) changes nothing and shows as "betrieben von". A live callsign always wins. `callsigns.json` (the last
+  callsign per hex, three days) and `owners.json` are kept in `AIR_STATE_DIR` next to the day files.
 - **Earlier flights today** (`/trace`): adsb.lol's `/1/trace/full/{hex}` (readsb's trace format) through the relay,
   once per card, kept ten minutes, at most `AIR_TRACE_PER_DAY` (400) a day, and never when adsb.lol says fewer than
   100 of the address's 500 are left: the fallback keeps those (`AIR_FALLBACK_PER_DAY` now 100 by default, was 400).
@@ -360,8 +371,20 @@ In the browser:
   relay is worked out from a typical speed for the kind (780 km/h jets, 500 turboprops, 250 small and helicopters,
   plus 4 minutes), not from the ground speed (on final it made a 2 h 30 flight 7 h 50). Against the usual landing
   time: "voraussichtlich 15:12 · ca. 20 min später als üblich" (or "pünktlich wie üblich" within 5 minutes) with a
-  "?"; nothing when the relay is not sure. "Heute schon geflogen" from the trace. "Position vor 40 s" once the
-  reading is over 20 s old.
+  "?"; nothing when the relay is not sure. "Heute schon geflogen" from the trace (the viewer's today only).
+- **Card, redesigned** (Bogen, six states): what it does now first and large ("Landet in Frankfurt in 1 min",
+  "Steigt nach dem Start in Wien", "Reiseflug", "Startet durch in Wien", "Parkt in Paris"); under it "aktualisiert vor
+  3 s" from the real reading's age, ticking (amber over 20 s "vor 40 s, letzte Messung", red past 2 min "keine
+  aktuellen Daten"); the route as one calm row; the values in a quiet grid (parked: no climb or course, the last
+  landing from the trace); the times; "Transponder 2000 · Kennung 3C6444", 7700 "allgemeiner Notfall" red (and the
+  badge's rim red), 7600 "Funkausfall" amber, 7500 "widerrechtlicher Eingriff". Without a callsign the airline comes
+  from the airframe ("laut letztem Flug (AFR1234, 08:40)", "laut früheren Flügen dieses Flugzeugs").
+- **The cabin's sound** (`site/cabin.mjs`, WebAudio only, no sound files): engines by type and phase (turbofan roar
+  and whine, the neo's buzz, a wide body deeper, a turboprop's blade-pass drone, a business jet's whine, a rotor's
+  thump; spool-up, cruise, idle, reverse on the roll-out, the A320ceo's PTU bark), a cabin hum, the two-tone chime,
+  announcements at the real phases with only known facts through a PA filter (German or English pages; others the
+  chime only), and in the cockpit view the autopilot's disconnect cue on final and height callouts as tones. Quiet;
+  off with the map's sound switch and the strip's own button. Not yet listened to on real speakers.
 - **Mitfliegen** (fly along): from the card (Mitfliegen, Cockpit, the side view) or a link `#...&flug=hex&mitfliegen`
   (`&cockpit`). The camera follows where the model is drawn (`air.poseNow`, a frame ahead), its heading eased:
   behind and above it, further back the faster and higher it flies; in the cockpit (model not drawn); or beside
@@ -420,4 +443,7 @@ aircraft standing in the air) on both recordings.
   none, and the grid leaves empty ocean out.
 - The usual times need three days of the same flight seen by the relay; the take-off where the relay did not see it
   is an estimate from a typical speed.
-- Ground positions of ADS-B are often tens of metres off (the taxiways are not snapped to yet).
+- Ground positions of ADS-B are often tens of metres off: taxiways are not snapped to yet, so a parked or
+  taxiing aircraft can stand on the grass beside one (as reported at FRA).
+- Far out with many aircraft the frame cost has not been profiled with the grid's extra aircraft (no point sprites
+  below a pixel size yet).
