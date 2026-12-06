@@ -3934,10 +3934,11 @@ function startRide(v) {
   };
   riding.raf = requestAnimationFrame(step);
 }
-/* the side view: the camera beside the vehicle on its right, SIDE_D metres from its middle, at a person's eye height
-   (2 m above its track, on a viaduct up there too), looking straight at its middle. Nearer where a house stands closer
-   (see sideRoom); on a phone, where the card covers the lower part of the screen, further, so the vehicle fits above
-   it; the wheel sets it (5 to 40 m). The way the vehicle points comes from its whole length (steady through a curve)
+/* the side view: the camera beside the vehicle on its right (on its left where that side has clearly more room),
+   SIDE_D metres from its middle, at a person's eye height (2 m above its track, on a viaduct up there too), looking
+   straight at its middle, far enough away for the whole of it to fit in the picture. Where a house stands closer it
+   goes up and looks down at the vehicle over the roofs rather than coming nearer (see sideRoom); on a phone, where the
+   card covers the lower part of the screen, further, so the vehicle fits above it; the wheel sets it (5 to 40 m). The way the vehicle points comes from its whole length (steady through a curve)
    and turns the camera round it gently; the place rides on the driver's view's smoothed path (egoSmooth), the
    distance eases to a new one. On the phone the camera also looks down a little more, so the vehicle stands in the
    middle of the part of the screen above the card */
@@ -3946,43 +3947,48 @@ function sideCam(r, now, dt) {
   const H = map.getContainer().clientHeight || 1, pad = cardPad(), f = (H / 2) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 360);
   // (above the card at least 5.5 m from top to bottom: the vehicle and some street)
   // (and the whole vehicle across the width the card leaves free, a tram 34 m long too, up to 70 m away; the houses
-  // beside it still bring the camera nearer where the street is narrow, see sideRoom)
+  // beside it lift the camera over their roofs, see sideRoom)
   const W = map.getContainer().clientWidth || 1, cardEl = $("card"), cw = !cardEl.hidden && innerWidth > 640 ? cardEl.offsetWidth + 24 : 0;
   const lenW = r.len ? ((r.len / 2 + 2) * f) / Math.max(80, (W - cw) / 2 - 16) : 0;
   const want = r.sideD || Math.max(SIDE_D, Math.min(70, Math.max((5.5 * f) / Math.max(1, H - pad), lenW)));
   r.sideAt = want;
-  const s = vehOf(r.key)?.side?.(r.key, want);
+  const s = vehOf(r.key)?.side?.(r.key, want, !!r.room?.flip);
   if (!s) return;
   r.len = s.len;
   if (r.sbear == null) r.sbear = s.bearing;
   else { const d = ((s.bearing - r.sbear + 540) % 360) - 180; r.sbear += d * Math.min(1, dt * 2); }
   const h = (r.sbear * Math.PI) / 180, kx = 111320 * Math.cos((s.lat * Math.PI) / 180), room = sideRoom(r, s, h, kx, want, now);
-  const k = Math.min(1, dt * 2.5), eye = r.room?.eye ?? 2;
+  // (on its left: the same turned round; to the other side in a cut, not round the vehicle's end through the houses)
+  const flip = !!r.room?.flip, g = flip ? -1 : 1;
+  if (flip !== !!r.sideFlip) { r.sideFlip = flip; r.sideNow = r.sideEye = null; r.cam = null; }
+  // (eased over about a second: up over the roofs as a house comes, see sideRoom, not in one jump)
+  const k = Math.min(1, dt * 1.5), eye = r.room?.eye ?? 2;
   r.sideNow = r.sideNow == null ? room : r.sideNow + (room - r.sideNow) * k;
   r.sideEye = r.sideEye == null ? eye : r.sideEye + (eye - r.sideEye) * k;
   const D = r.sideNow, E = r.sideEye;
-  const c = egoSmooth(r, { lng: s.lng + (Math.cos(h) * D) / kx, lat: s.lat - (Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
+  const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
   const pitch = Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0));
-  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
 }
-// (the room beside it: the first house to its right, along lines from its middle out to where the camera would stand,
-// there and up to 8 m behind and 16 m ahead (the camera moves on with it), looked for every second or 6 m. The camera
-// stays a metre and a half in front of the nearest, never nearer than 5.5 m to the vehicle; a house on pillars above the
-// camera's eyes does not count. The houses: the city's model where it is shown, else the map's own, only those of the
-// tiles the lines cross. Under a millisecond)
-const SIDE_AHEAD = [-8, -4, 0, 4, 8, 12, 16];
+// (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
+// there and from 16 m behind to 32 m ahead (the camera moves on with it: a house coming up lifts it in time, a cross
+// street does not let it down and up again), looked for every second or 6 m. Where the camera stands, how high and on
+// which side, in r.room (returned: how far out): never nearer than 5.5 m to the vehicle, a metre and a half in front of
+// a house; a house on pillars above the camera's eyes does not count. The houses: the city's model where it is shown,
+// else the map's own, only those of the tiles the lines cross)
+const SIDE_AHEAD = [-16, -8, 0, 8, 16, 24, 32], TEST_SIDE = new URLSearchParams(location.search).has("test");
 function sideRoom(r, s, h, kx, want, now) {
   const R = r.room;
   if (R && R.want === want && now - R.t < 1000 && Math.hypot((s.lng - R.x) * kx, (s.lat - R.y) * 110540) < 6) return R.d;
   const nx = Math.cos(h) / kx, ny = -Math.sin(h) / 110540, ax = Math.sin(h) / kx, ay = Math.cos(h) / 110540;
   const xs = [], ys = [];
-  for (const o of [SIDE_AHEAD[0], SIDE_AHEAD[SIDE_AHEAD.length - 1]]) for (const t of [0, want + 2]) { xs.push(s.lng + ax * o + nx * t); ys.push(s.lat + ay * o + ny * t); }
+  for (const o of [SIDE_AHEAD[0], SIDE_AHEAD[SIDE_AHEAD.length - 1]]) for (const t of [-want - 2, want + 2]) { xs.push(s.lng + ax * o + nx * t); ys.push(s.lat + ay * o + ny * t); }
   const w = Math.min(...xs) - 1e-5, e = Math.max(...xs) + 1e-5, so = Math.min(...ys) - 1e-5, no = Math.max(...ys) + 1e-5;
   const rings = [], box = (ring) => { let a = 180, b = 90, c = -180, d = -90; for (const [x, y] of ring) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; };
   // (only houses: a footprint under 30 m², an advertising column, a shaft, a kiosk, is passed by)
   const area = (ring) => { let A = 0; for (let i = 1; i < ring.length; i++) A += (ring[i - 1][0] - ring[i][0]) * (ring[i - 1][1] + ring[i][1]); return Math.abs(A / 2) * kx * 110540; };
-  const keep = (ring, b, top) => { if (b[0] <= e && b[2] >= w && b[1] <= no && b[3] >= so && area(ring) >= 30) rings.push([ring, top]); };
+  const keep = (ring, b, top) => { if (b[0] <= e && b[2] >= w && b[1] <= no && b[3] >= so && area(ring) >= 30) rings.push([ring, b, top]); };
   try {
     if (bkmActive) {
       for (const k of bkmIn.keys()) for (const f of bkmCells.get(k) || []) if (!(f.properties.b > 2.5)) keep(f.geometry.coordinates[0], (f.bb ||= box(f.geometry.coordinates[0])), f.properties.h);
@@ -3997,17 +4003,57 @@ function sideRoom(r, s, h, kx, want, now) {
       }
     }
   } catch {}
-  // (a low one, a shelter or a kiosk under 4.5 m, is looked over instead: the eyes a metre above its roof)
-  let d = want, low = 0;
-  if (rings.length) for (const o of SIDE_AHEAD) for (let t = 2; t <= Math.min(want, d) + 1.5; t += 0.5) {
-    const pt = [s.lng + ax * o + nx * t, s.lat + ay * o + ny * t], hit = rings.filter(([ring]) => inRing(pt, ring));
-    if (!hit.length) continue;
-    const top = Math.max(...hit.map(([, z]) => z || 10));
-    if (top < 4.5) { low = Math.max(low, top); continue; }
-    d = Math.max(5.5, Math.min(d, t - 1.5)); break;
-  }
-  r.room = { t: now, want, d, eye: Math.max(2, low + 1), x: s.lng, y: s.lat, h };
-  return d;
+  // one side (1 its right, -1 its left): the houses out from it, at every half metre (from 12 m on every metre) the
+  // highest one standing there on any of the lines, over its track (a low one, a shelter or a kiosk under 4.5 m, is
+  // looked over instead: the eyes a metre above its roof). Then where the camera goes: a house in the way, it goes up
+  // and looks down at the vehicle before it comes nearer (nearer, only part of a 34 m tram fits in the picture). Along
+  // a line from the vehicle's lower body up and out at an angle, from level to 80 degrees, it stands as far as the first
+  // house that line meets lets it (1.5 m in front of it), or the whole way where the line clears every roof by a metre.
+  // The lowest angle that lets it stand the whole way (a narrow street built up high: from above), else the one that
+  // lets it stand furthest away
+  const side = (sg) => {
+    const ts = [], tops = [];
+    let low = 0;
+    for (let t = 2; t <= want + 1.5; t += t < 12 ? 0.5 : 1) {
+      let top = 0;
+      if (rings.length) for (const o of SIDE_AHEAD) {
+        const x = s.lng + ax * o + nx * t * sg, y = s.lat + ay * o + ny * t * sg;
+        for (const [ring, b, z] of rings) {
+          if (x < b[0] || x > b[2] || y < b[1] || y > b[3] || !inRing([x, y], ring)) continue;
+          if ((z || 10) < 4.5) low = Math.max(low, z || 10); else top = Math.max(top, (z || 10) - s.alt);
+        }
+      }
+      ts.push(t); tops.push(top);
+    }
+    const eye0 = Math.max(2, low + 1);
+    let best = null;
+    for (let deg = 0; deg <= 80; deg += 5) {
+      const a = (deg * Math.PI) / 180, tan = Math.tan(a), cos = Math.cos(a);
+      let reach = want;
+      for (let i = 0; i < ts.length && ts[i] <= want * cos + 1.5; i++) {
+        if (tops[i] && tops[i] + (deg ? 1 : 0) > (deg ? 1 + ts[i] * tan : eye0)) { reach = Math.max(5.5, ts[i] - 1.5) / cos; break; }
+      }
+      if (!best || reach > best.reach + 0.5) best = { reach, a, deg };
+      if (reach >= want) break;
+    }
+    // (how it ranks: the angle it looks down at, whole; part of it only, after any whole one)
+    return { d: best.reach * Math.cos(best.a), eye: best.a ? Math.max(eye0, 1.6 + best.reach * Math.sin(best.a)) : eye0,
+             rank: best.reach >= want ? best.deg : 100 + 100 * (1 - best.reach / want) };
+  };
+  // the side: its right, unless its left has clearly more room (on the Ring the houses on one side, the park on the
+  // other), chosen as the side view starts (in its first 3 s: the houses' tiles may still be coming); on the way only
+  // to leave a side where it would look down steeply for one with a far freer view, at most every 20 s (a cut, see
+  // sideCam)
+  r.sideT0 ??= now;
+  const right = side(1), left = side(-1), was = !!R?.flip;
+  let flip = was;
+  if (now - r.sideT0 < 3000) flip = left.rank + 10 <= right.rank;
+  else if (now - (r.sideFlipAt || 0) > 20000) { const mine = was ? left : right, other = was ? right : left; if (mine.rank > 30 && other.rank + 25 <= mine.rank) flip = !was; }
+  if (flip !== was) r.sideFlipAt = now;
+  const pick = flip ? left : right;
+  r.room = { t: now, want, d: pick.d, eye: pick.eye, flip, x: s.lng, y: s.lat, h };
+  if (TEST_SIDE) window.__sideRoom = { right, left, flip: r.room.flip, ms: performance.now() - now };
+  return pick.d;
 }
 map.getCanvasContainer().addEventListener("wheel", (e) => {
   if (!riding?.side) return;
@@ -4117,7 +4163,7 @@ function setView(view) {
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
   // further); "Von oben" or getting off gives the map back
-  riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; $("rideRecenter").hidden = true;
+  riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; riding.sideFlip = false; riding.sideT0 = null; $("rideRecenter").hidden = true;
   if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) {
     // (back from the cab or the side: the zoom round the middle again, see startRide)
     if (low) map[h]?.disable(); else map[h]?.enable(h === "scrollZoom" || h === "touchZoomRotate" ? { around: "center" } : undefined);

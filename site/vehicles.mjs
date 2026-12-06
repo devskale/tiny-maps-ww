@@ -390,7 +390,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
   // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
   // visitor of the site shares: a tab left open must not use it up
-  let soloKey = null, soloD = 0;   // (the side view: the vehicle watched from beside it and the camera's distance, see buildModels)
+  let soloKey = null, soloD = 0, soloSide = 1;   // (the side view: the vehicle watched from beside it, the camera's distance and side (1 its right, -1 its left), see buildModels)
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
   // (the pace comes from the Worker with every answer, see pace(): known trips every two minutes, new ones after 25 s;
   // planOnly: readings stopped for now, the timetable's vehicles shown, one check every ten minutes)
@@ -1440,7 +1440,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
       if (S && q !== S) {
-        const dx = (q.x - S.x) * kx, dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = dx * hy - dy * hx;
+        const dx = (q.x - S.x) * kx, dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = (dx * hy - dy * hx) * soloSide;
         if (right > 1 && right < soloD + 3 && Math.abs(dx * hx + dy * hy) < 40) continue;
       }
       if (TEST) stats.models++;
@@ -2103,8 +2103,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     },
     // the side view of a vehicle (app.js): its middle on its course, the height of its track there (on a viaduct up
     // on it) and the way it points, from its back to its front (steady through a curve, as the whole length turns)
-    side(key, dist = 0) {
-      soloKey = dist > 0 ? key : null; soloD = dist;
+    // (left: the camera on its left)
+    side(key, dist = 0, left = false) {
+      soloKey = dist > 0 ? key : null; soloD = dist; soloSide = left ? -1 : 1;
       if (dist < 0) return null;
       const q = pose(key);
       if (!q) return null;
