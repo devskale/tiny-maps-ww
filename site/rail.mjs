@@ -16,7 +16,8 @@ const LAT = 47.6, KY = 110540, KX = 111320 * Math.cos((LAT * Math.PI) / 180);
 // start: the trains on this map. opts: what vehicles.mjs takes (now, onTap, beforeId, paused, fps), plus
 //   base: where the data lies ("/data/rail"), v: the data's version for the addresses, vehicles: the vehicles module,
 //   today: () => the day in Austria as YYYYMMDD (the timetable is only shown between its first and last day),
-//   onNone: (reason) => a quiet note when there is no timetable for today
+//   onNone: (reason) => a quiet note when there is no timetable for today, keep: (lon, lat) => whether a train there
+//   is drawn at all (an island page: only on the island)
 export async function startRail(map, maplibregl, opts) {
   // (minZoom: from which zoom they are drawn; on the world page's globe, flat only from 12; farZoom: from which the
   // long-distance trains are drawn already, as small badges between the cities, see vehicles.mjs)
@@ -76,7 +77,7 @@ export async function startRail(map, maplibregl, opts) {
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
     colour: (line, own) => own,
     now: opts.now, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
-    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, farZoom, lifted: () => false, trains: true,
+    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, farZoom, lifted: () => false, trains: true, keep: opts.keep || null,
   });
   const have = new Set(), busy = new Set();
   let longDone = false;

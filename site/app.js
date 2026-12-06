@@ -2961,6 +2961,21 @@ const openTrains = () => { if (trainsGate) return; trainsGate = true; maybeTrain
 map.once("idle", () => setTimeout(openTrains, 5000));
 for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (e.originalEvent) openTrains(); });
 map.on("click", openTrains);
+// (on an island the trains on it only, none over the sea around it: a train one stop past the border shows only where
+// that neighbour is part of the island; the countries lined up to compare their sizes: none, they lie elsewhere. Per
+// half a kilometre, looked up once)
+const trainKeepAt = new Map();
+let trainKeepFor = null;
+function trainKeep(lon, lat) {
+  if (WORLD && ISLAND.size && COMPARE.on) return false;
+  const src = ISLE ? AT_RING : WORLD ? ISLAND_RINGS : null;
+  if (!src) return true;
+  if (trainKeepFor !== src || trainKeepAt.size > 50000) { trainKeepFor = src; trainKeepAt.clear(); }
+  const k = Math.round(lon * 200) * 1e5 + Math.round(lat * 200);
+  let v = trainKeepAt.get(k);
+  if (v === undefined) trainKeepAt.set(k, (v = ISLE ? inRing([lon, lat], AT_RING) : onIsland([lon, lat])));
+  return v;
+}
 async function maybeTrains() {
   if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
   // (the view over Austria: its middle close up, any part of it far out)
@@ -2971,7 +2986,7 @@ async function maybeTrains() {
   const t = rail && mod ? await rail.startRail(map, maplibregl, {
     vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
+    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null) : null;
   trainsLoading = false;

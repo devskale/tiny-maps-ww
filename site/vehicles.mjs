@@ -19,7 +19,7 @@ const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).se
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
   lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
-  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false }) {
+  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false, keep: drawnAt = null }) {
   // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
   // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
   // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out; farZoom: from which
@@ -303,6 +303,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const add = (q) => {
         const [x, y, hx, hy] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
+        // (keep: where it may be drawn at all, the trains on an island page only on the island, see app.js)
+        if (drawnAt && !drawnAt(x, y)) return;
         // (q is made for this call: filled in, not copied)
         q.pi = pi; q.x = x; q.y = y; q.under = underAt(p, q.along);
         out.push(q);
