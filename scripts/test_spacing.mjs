@@ -1,7 +1,8 @@
 // Do the trams, buses and U-Bahn trains keep apart? Steps the vehicles' own clock in the browser (no frames drawn,
 // ?test hooks of site/vehicles.mjs) over a stretch of the timetable at a few busy places and checks every step:
 // the parts of two vehicles at one level (both in a tunnel or both on the street, at the same height) overlapping,
-// by class (same direction, opposite, at a terminus, crossing) and by kind pair; a vehicle drawn backwards; a step
+// by class (same direction, opposite, at a terminus, crossing, and at a junction: merge where one comes onto the
+// other's track, split where one turns off it) and by kind pair; a vehicle drawn backwards; a step
 // faster than its line may go; braking harder than 1.5 m/s² while it waits behind another; how long one waits;
 // a bus pulled out to pass that does not come back within 30 s. Then 20 s frame by frame (33 ms) for the gliding
 // between the rounds, and two trips of one course put on one spot (a reading) that must not jump onto each other.
@@ -20,11 +21,17 @@ const opt = (name, dflt) => { const i = rest.indexOf("--" + name); return i >= 0
 const minutes = Number(opt("minutes", 30)), step = Number(opt("step", 0.25)), which = opt("places", "wien"), jsonOut = opt("json", null);
 const pw = await import(pwPath), chromium = pw.chromium || pw.default?.chromium;
 const port = Number(new URL(base).port), world = base.replace(/:(\d+)/, `:${port + 1}`);
-// (Wien: the Ring at Schottentor, Praterstern, the bus hub at Floridsdorf; the capitals: their busiest corner)
+// (Wien: the Ring at Schottentor, Praterstern, the bus hub at Floridsdorf; the capitals: their busiest corner. And
+// junctions where trams of two lines join one track or cross it: the 1 coming onto the 2's track on the Ring at the
+// Parlament (in the afternoon), the 1 crossing the Ring at Schwarzenbergplatz where the 2, D and 71 turn off it; in
+// Helsinki the 1, 2, 9 and 10 crossing at Lasipalatsi (the 12 leaving its loop onto the 6's track by the Ateneum is in
+// the view at Rautatientori).
+// A fourth value: the hour to start at, else 7:30)
 const PLACES = {
-  wien: [["Schottentor", "/wien", [16.3614, 48.2152]], ["Praterstern", "/wien", [16.3920, 48.2186]], ["Floridsdorf", "/wien", [16.4006, 48.2566]]],
+  wien: [["Schottentor", "/wien", [16.3614, 48.2152]], ["Praterstern", "/wien", [16.3920, 48.2186]], ["Floridsdorf", "/wien", [16.4006, 48.2566]],
+         ["Parlament", "/wien", [16.3600, 48.2086], 16.25], ["Schwarzenbergplatz", "/wien", [16.3713, 48.2019]]],
   london: [["Oxford Circus", world + "/london", [-0.1417, 51.5152]]],
-  helsinki: [["Rautatientori", world + "/helsinki", [24.9441, 60.1712]]],
+  helsinki: [["Rautatientori", world + "/helsinki", [24.9441, 60.1712]], ["Lasipalatsi", world + "/helsinki", [24.9387, 60.1698]]],
   oslo: [["Jernbanetorget", world + "/oslo", [10.7514, 59.9115]]],
 };
 const places = which === "all" ? Object.values(PLACES).flat() : which.split(",").flatMap((w) => PLACES[w] || Object.values(PLACES).flat().filter(([n]) => n === w));
@@ -32,7 +39,7 @@ const places = which === "all" ? Object.values(PLACES).flat() : which.split(",")
 const browser = await launch(chromium, [port, port + 1]);
 const out = { minutes, step, places: [] };
 let page = null;
-for (const [name, path, centre] of places) {
+for (const [name, path, centre, hour = 7.5] of places) {
   const url = (path.startsWith("http") ? path : base + path) + "?test";
   // (a page of its own per place: the clock starts at 7:30 again, and a vehicle's clock never runs back)
   {
@@ -47,7 +54,7 @@ for (const [name, path, centre] of places) {
   await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 });
   // (Monday 7:30, the morning's dense service; the drawing clock on whole milliseconds, so every step of 250 ms is a
   // round: on fractions a step came out a hair short now and then, and a round was skipped)
-  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; });
+  await page.evaluate((hour) => { window.__vehClock = { day: 1, sec: hour * 3600 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; }, hour);
   const t0 = Date.now();
   const r = { name };
   r.main = await run(page, { seconds: minutes * 60, step, warm: 20 });
@@ -119,6 +126,18 @@ function simulate(secs) {
       }
       return true;
     };
+    // two of different courses where one of them is not on the other's course yet (or no more), by the courses, not
+    // by the way they point at that moment (one turning in points across the other): "merge" where their courses run
+    // on together 30 m ahead of the fronts (one coming onto the other's track, or both onto one), "split" where they
+    // came together 30 m behind the rears (one turning off it), else as they point
+    const junction = (A, B, dot) => {
+      if (A.pi === B.pi || dot < -0.7) return null;
+      const on = (V, W, d) => { const [x, y] = window.__vehShape(V.pi, d); return window.__vehOff(W.pi, x, y) < 2.5; };
+      if ([-0.5, 0, 0.5].every((f) => on(A, B, A.along + f * A.total) && on(B, A, B.along + f * B.total))) return null;
+      if (on(A, B, A.along + A.total / 2 + 30) || on(B, A, B.along + B.total / 2 + 30)) return "merge";
+      if (on(A, B, A.along - A.total / 2 - 30) || on(B, A, B.along - B.total / 2 - 30)) return "split";
+      return null;
+    };
     const hitPairs = new Set();
     for (const a of boxes) {
       const gx = Math.floor(a.x / 30), gy = Math.floor(a.y / 30);
@@ -130,7 +149,7 @@ function simulate(secs) {
         hitPairs.add(pk);
         const dot = A.hd[0] * B.hd[0] + A.hd[1] * B.hd[1];
         const end = (v) => v.along >= v.len - 1 || v.along <= 1;
-        const cls = end(A) || end(B) ? "terminus" : dot > 0.7 ? "same" : dot < -0.7 ? "opposite" : "crossing";
+        const cls = end(A) || end(B) ? "terminus" : junction(A, B, dot) || (dot > 0.7 ? "same" : dot < -0.7 ? "opposite" : "crossing");
         const kinds = [A.kind, B.kind].sort().join("-"), id = cls + " " + kinds;
         R.overlap[id] = (R.overlap[id] || 0) + 1;
         const set = (S.pairSet[id] ||= new Set()), pair = Math.min(A.key, B.key) + "|" + Math.max(A.key, B.key);

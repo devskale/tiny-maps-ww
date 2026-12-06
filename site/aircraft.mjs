@@ -779,6 +779,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       counts.fill(0);
       let fastest = 0;
       const stalks = pitch > 20 && z >= 9;
+      // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
+      const shadows = z >= 9;
       for (const p of planes.values()) {
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
@@ -804,7 +806,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (p.hex === hidden) continue;
         if (routeSel?.hex === p.hex || rideHex === p.hex) lastScale.set(p.hex, k);
         drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
-        counts[mi]++; counts[SH[p.model]] += 2;
+        counts[mi]++; if (shadows) counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
       }
@@ -834,16 +836,18 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
         inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
-        // the shadow straight under it: its own outline from above (wings, tail, engines), turned with its heading. Drawn
-        // twice: the core, darker, and a little wider and fainter for a soft edge; the higher it flies the more of it is
-        // edge (the core fades out by 3 km, the edge spreads to a third more), as a shadow from far up is softer
-        const kh = Math.min(1, h / 3000), si = SH[p.model];
-        for (const [spread, a] of [[1, 0.3 * (1 - kh)], [1.07 + 0.28 * kh, 0.1 + 0.05 * (1 - kh)]]) {
-          i = at[si]++ * ST;
-          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
-          inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
-          inst[i + 6] = spread; inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
-          inst[i + 11] = p.alpha * a; inst[i + 12] = 0; inst[i + 13] = 0;
+        // the shadow straight under it (from zoom 9: further out it is too small to see): its own outline from above
+        // (wings, tail, engines), turned with its heading. Drawn twice: the core, darker, and a little wider and
+        // fainter for a soft edge; the higher it flies the more of it is edge (the core fades out by 3 km)
+        if (shadows) {
+          const kh = Math.min(1, h / 3000), si = SH[p.model];
+          for (const [spread, a] of [[1, 0.3 * (1 - kh)], [1.07 + 0.28 * kh, 0.1 + 0.05 * (1 - kh)]]) {
+            i = at[si]++ * ST;
+            inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
+            inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
+            inst[i + 6] = spread; inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
+            inst[i + 11] = p.alpha * a; inst[i + 12] = 0; inst[i + 13] = 0;
+          }
         }
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
@@ -1043,7 +1047,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function pace(count, pxPerSec) {
     if (!count || nextFrame || document.hidden) return;
     let ms = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
-    if (pxPerSec > 0) ms = Math.max(ms, Math.min(1000, 1000 / pxPerSec));
+    // (slow on screen, far out: fewer frames, but never under 10 a second, so they still glide instead of stepping)
+    if (pxPerSec > 0) ms = Math.max(ms, Math.min(100, 1000 / pxPerSec));
     if (fpsMode === "eco" || calm.matches) ms = Math.max(ms, 100);
     nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, Math.max(0, ms - 4));
   }
