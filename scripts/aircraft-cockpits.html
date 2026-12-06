@@ -92,6 +92,8 @@ for (const id of fams) {
     const n = +q.get("bench"), v = { ...vals }, ts = [];
     for (let i = 0; i < n; i++) {
       v.pitch = 3 + Math.sin(i / 20); v.roll = 6 * Math.cos(i / 30); v.alt += 7; v.hdg = (v.hdg + 0.07) % 360; v.vsReported = 1800 + 100 * Math.sin(i / 10);
+      // (&leverflip: the worst case, the thrust levers moved every frame, so their mesh is made again every frame)
+      if (q.has("leverflip")) v.phase = i % 2 ? "takeoff" : "climb";
       const t0 = performance.now();
       ck.values(v, 2000 + i * 33.4); ck.draw(ax, fov, W / H, [0, 0], 2000 + i * 33.4); gl.finish();
       ts.push(performance.now() - t0);
