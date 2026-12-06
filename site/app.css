@@ -1307,3 +1307,5 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 /* riding along the ride buttons are the card's last row: with "route here" and "report" below them the sticky row slid up
    to its own place at the end of the list */
 .riding #cardRoute, .riding #cardReport { display: none !important; }
+/* the ride buttons' band across the whole card, over its side padding (it stopped 14 px short of either edge) */
+.card-ride-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
