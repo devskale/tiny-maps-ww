@@ -82,6 +82,15 @@ const src = path.join(ROOT, "scripts", "i18n", "source.json");
 if (fs.existsSync(src)) { const j = JSON.parse(fs.readFileSync(src, "utf8")); texts.push(...Object.keys(j.ui || {}), ...Object.keys(j.cats || {})); }
 const extra = path.join(ROOT, "scripts", "lexicon-extra.txt");
 if (fs.existsSync(extra)) texts.push(...fs.readFileSync(extra, "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#")));
+// the places flown to, as the cabin's announcements name them in German (site/cabin.mjs placeWords; the airports of
+// relay/airports.json and relay/world-airports.json)
+{
+  const { placeWords } = await import(path.join(ROOT, "site", "cabin.mjs"));
+  for (const f of ["airports.json", "world-airports.json"]) {
+    const p = path.join(ROOT, "relay", f);
+    if (fs.existsSync(p)) for (const a of JSON.parse(fs.readFileSync(p, "utf8"))) { const c = Array.isArray(a) ? a[3] : a.city; if (c) texts.push(placeWords(c, "de")); }
+  }
+}
 
 // 2. the words, cut exactly as the page cuts them (normalise, chunks, whitespace)
 const words = new Set();

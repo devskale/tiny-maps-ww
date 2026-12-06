@@ -4231,31 +4231,21 @@ function wakeCabin() {
   if (c.state !== "running") c.resume?.().catch(() => {});
 }
 // the cabin's announcements, at the real phases, with what is known and nothing made up: the airline, the
-// destination, the flight time left, the local time there where its time zone is known. German or English as the
-// page is; in other languages the chime only. Said by the map's own voice through the cabin's PA
-function cabinSay(f, key, vars) {
+// destination, the flight time left, the height, the local time there where its time zone is known. German or
+// English as the page is, the words from site/cabin.mjs (cabinWords: numbers and times written out, the places' and
+// airlines' names as a crew says them); in other languages the chime only. Said by the map's own voice through the
+// cabin's PA: the chime rings when the sentence is ready, the voice comes in as it fades
+function cabinSay(f, key, facts) {
   if (!f.cabin || f.said?.has(key)) return;
   (f.said ??= new Set()).add(key);
   if (!flySound()) return;
-  const at = f.cabin.chime();
-  const T = (LANG === "de" ? {
-    climb: "Meine Damen und Herren, willkommen an Bord{airline}{to}.{left}",
-    cruise: "Wir haben unsere Reiseflughöhe erreicht.{local}",
-    descent: "Wir haben den Sinkflug{toCity} begonnen.{left}",
-    approach: "Kabinenpersonal, bitte für die Landung vorbereiten.",
-    landed: "Willkommen in {city}.{local}",
-    goaround: "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
-  } : LANG === "en" ? {
-    climb: "Ladies and gentlemen, welcome aboard{airline}{to}.{left}",
-    cruise: "We have reached our cruising altitude.{local}",
-    descent: "We have begun our descent{toCity}.{left}",
-    approach: "Cabin crew, please prepare for landing.",
-    landed: "Welcome to {city}.{local}",
-    goaround: "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
-  } : null)?.[key];
-  if (!T || !voice.on || !HAS_VOICE) return;
-  const text = T.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
-  loadVoice()?.then(() => voice.engine?.synthesize(text, 0)).then((r) => { if (r && flying === f && flySound()) f.cabin.pa(r.audio, r.rate, Math.max(at, f.cabin.ctx.currentTime)); }).catch(() => {});
+  const text = voice.on && HAS_VOICE ? f.cabin.words(LANG, key, facts) : "";
+  if (!text) { f.cabin.announce(); return; }
+  // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
+  // may take a minute on a phone; the announcement waits for it)
+  let rung = false;
+  const ring = (r) => { if (rung || flying !== f || !flySound()) return; rung = true; f.cabin.announce(r?.audio, r?.rate); };
+  loadVoice()?.then(() => { setTimeout(ring, 15000); return voice.engine?.synthesize(text, 0); }).then(ring, () => ring());
 }
 // the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
 function flyPhase(f, a, P) {
@@ -4267,15 +4257,12 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground });
+  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h });
   if (!a.ground) f.wasAir = true;
-  // (the announcements: their words with what is known)
-  const city = r?.to ? placeName(r.to.city || r.to.name || r.to.icao) : "", tz = f.info?.route?.to?.tz;
-  const local = tz ? " " + (LANG === "de" ? "Die Ortszeit ist " : "The local time is ") + new Date().toLocaleTimeString(LANG === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }) + "." : "";
-  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : null;
-  const left = leftS && leftS > 300 ? " " + (LANG === "de" ? `Die restliche Flugzeit beträgt etwa ${sayTime(leftS)}.` : `The remaining flight time is about ${sayTime(leftS)}.`) : "";
-  const airline = a.airline ? (LANG === "de" ? ` von ${a.airline}` : ` this ${a.airline} flight`) : "";
-  const vars = { airline, to: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", toCity: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", city, local, left };
+  // (the announcements: what is known, put in words by cabinWords)
+  const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
+  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
+  const vars = { airline: a.airline || f.info?.airline?.name || "", city, tz: f.info?.route?.to?.tz, left: leftS, ft };
   if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
   if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
   if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
