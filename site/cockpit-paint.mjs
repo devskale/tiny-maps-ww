@@ -714,7 +714,6 @@ function airbusPfd(g, W, H, s) {
   g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, H * 0.004); g.beginPath(); g.moveTo(tx + tw, ty); g.lineTo(tx + tw, ty + th); g.stroke();
   g.fillStyle = yel; g.fillRect(tx, cy - H * 0.004, tw * 1.02, H * 0.008);
   g.beginPath(); g.moveTo(tx + tw * 1.02, cy); g.lineTo(tx + tw * 1.16, cy - H * 0.014); g.lineTo(tx + tw * 1.16, cy + H * 0.014); g.closePath(); g.fill();
-  if (ias < 30 && s.ground) txt(g, "SPD", tx + tw * 0.5, cy - H * 0.05, H * 0.036, C.red);
   // (the Mach number from .50, green, under the tape)
   if (A.mach >= 0.5 && !s.ground) txt(g, A.mach.toFixed(3).replace(/^0/, ""), tx + tw * 0.5, H * 0.86, H * 0.044, C.green);
   // (the altitude tape: grey, the hundreds' ticks, figures every 500 as hundreds; the window with the drum on the
@@ -937,7 +936,7 @@ export function ewd(g, w, h, s, style) {
     txt(g, "FOB", w * 0.86, h * 0.22, h * 0.035, C.white);
     txt(g, String(Math.round(4000 + (s.fob ?? 0.5) * 12000)), w * 0.86, h * 0.29, h * 0.045, C.green);
     const fs = s.flap ?? 0, det = s.flapDetent;
-    if (fs > 0.01 || (det && det !== "0")) {
+    if (fs > 0.01 || (det && det !== (s.flapUp ?? "0"))) {
       const x0 = w * 0.8, y0 = h * 0.47, sx = w * 0.12;
       g.strokeStyle = C.white; g.lineWidth = Math.max(2, h * 0.006);
       g.beginPath(); g.moveTo(x0 - sx * 0.12, y0); g.lineTo(x0 + sx * 0.12, y0); g.stroke();
@@ -956,7 +955,7 @@ export function ewd(g, w, h, s, style) {
     txt(g, `${Math.round(15 - (s.alt || 0) / 500)}c`, w * 0.86, h * 0.06, h * 0.035, C.green, "left");
     // (the flaps: the tape filled to the flaps as drawn, the detent's figure beside; hidden when up)
     const fs = s.flap ?? 0, det = s.flapDetent;
-    if (fs > 0.01 || (det && det !== "UP")) {
+    if (fs > 0.01 || (det && det !== (s.flapUp ?? "UP"))) {
       txt(g, "FLAPS", w * 0.86, h * 0.51, h * 0.032, C.white);
       g.strokeStyle = C.white; g.lineWidth = 1.5; g.strokeRect(w * 0.84, h * 0.55, w * 0.04, h * 0.3);
       g.fillStyle = C.green; g.fillRect(w * 0.84, h * 0.55, w * 0.04, h * 0.3 * clamp(fs, 0, 1));
