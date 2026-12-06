@@ -575,6 +575,8 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
     get stats() { return st.cab?.stats || null; },
     // the eye's place for the camera: at the driver's eye in the cab (or a passenger's), on the vehicle's course
     pose(veh) {
+      // (a cab that failed to draw: the driver's view as before, the camera ahead of the front)
+      if (st.dead) return null;
       const r = ride(), spec = FAMILIES[fam];
       const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : spec.eye);
       if (!p) return null;
@@ -590,6 +592,8 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const r = ride(), on = !!(r && r.ego && at && at === st.at && !at.under && !st.dead);
       if (on !== st.on) turn(on);
       if (!on) return;
+      // (the vehicle turned at its terminus into its next trip, another key: that one hidden instead)
+      const key = r.key; if (key !== st.hiddenKey) { const veh = vehicles(); veh?.hide?.(key); st.hiddenKey = key; }
       // (the speed from the eye's own way, eased; standing still a moment at a stop the doors open, they close as it
       // pulls away)
       if (st.last) {

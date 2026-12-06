@@ -13,7 +13,7 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
-  FLEX: "flexity", FLEXP: "flexity",
+  FLEX: "flexity",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -47,7 +47,7 @@ FAMILIES.flexity = {
   name: "Flexity Wien",
   eye: { back: 1.75, h: 2.05, right: 0 },
   rail: -2.05, floor: -1.58, ceil: 0.68, wall: 1.08, rear: -1.2, rest: -12, restUpright: -20,
-  ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.96, halfTop: 0.97, bow: 0.16, postD: 0.07 },
+  ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.88, halfTop: 0.95, bow: 0.16, postD: 0.07 },
   side: [[null, -0.3, -0.64, 0.56]],
   mullions: [[0.36, 0.045]],
   c: { wall: "#C3C6C9", ceil: "#D8DADB", post: "#8F949A", seal: "#141619", floor: "#4B4F54", desk: "#33373D", deskTop: "#2A2D32", panel: "#5F646B",
@@ -59,8 +59,8 @@ FAMILIES.flexity = {
     ["desk", { outline: [[1.1, 1.0], [1.22, 0.55], [1.27, 0], [1.22, -0.55], [1.1, -1.0], [0.36, -1.0], [0.34, -0.62], [0.46, -0.3], [0.42, 0.3], [0.36, 0.62], [0.42, 1.0]], z0: -1.58, z1: -0.8 }],
     // the screens' hood: a raised box on the desk's front, left of the middle, its face tilted back toward the eye,
     // the two screens in it (u across to the right, v up the face, from its middle)
-    ["hood", { y: 0.2, w: 0.66, x: 0.66, z0: -0.82, z1: -0.55, tilt: 22, depth: 0.14,
-      screens: [["speed", -0.165, 0.0, 0.235, 0.175], ["doors", 0.165, 0.0, 0.235, 0.175]] }],
+    ["hood", { y: 0.23, w: 0.74, x: 0.66, z0: -0.82, z1: -0.55, tilt: 22, depth: 0.14,
+      screens: [["speed", -0.135, 0.0, 0.235, 0.175], ["doors", 0.195, 0.0, 0.235, 0.175]] }],
     // the on-board computer's panel, right of the screens: painted, its display live, the emergency stop, lamps and
     // the rotary switches standing out of it (u, v on its face from its middle)
     ["panel", { tile: "ibis", y: -0.5, z: -0.7, x: 0.56, w: 0.5, h: 0.25, tilt: 38, frame: 0.012, items: [
@@ -74,7 +74,7 @@ FAMILIES.flexity = {
     // the speed controller left of the seat, the button box on the right armrest
     ["stick", { y: 0.42, x: 0.22, z: -0.8, len: 0.14, r: 0.012, knob: 0.02 }],
     ["armrest", { y: 0.34, x0: -0.25, x1: 0.18, z: -0.78 }],
-    ["armrest", { y: -0.34, x0: -0.25, x1: 0.18, z: -0.77, box: true }],
+    ["armrest", { y: -0.29, x0: -0.25, x1: 0.18, z: -0.77, box: true }],
     // the wiper parked upright left of the middle, the camera monitor at the top right
     ["wiper", { y: 0.27, z0: -0.78, z1: 0.3, gap: 0.05 }],
     ["monitor", { y: -0.88, x: 0.78, z: 0.42, w: 0.2, h: 0.13, d: 0.07 }],

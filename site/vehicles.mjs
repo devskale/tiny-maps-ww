@@ -2165,7 +2165,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     cabAt(key, eye) {
       const q = pose(key);
       if (!q) return null;
-      const p = P[q.pi], V = typeOf(q.pi, q.key), k = Math.min(eye.part || 0, V.parts.length - 1), ps = placeParts(p, V, q.along, q.side);
+      const p = P[q.pi], V = typeOf(q.pi, key), k = Math.min(eye.part || 0, V.parts.length - 1), ps = placeParts(p, V, q.along, q.side);
       const o = ps[k], part = V.parts[k], d = part.len - (eye.back || 0), r = eye.right || 0;
       const lng = o.bx + (o.ux * d + o.uy * r) / kx, lat = o.by + (o.uy * d - o.ux * r) / ky;
       // (each part's middle from the eye, metres east and north)

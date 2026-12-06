@@ -255,7 +255,7 @@ before (the camera just ahead of the front). In a tunnel the view is from above 
 
 | family | types | from what |
 | --- | --- | --- |
-| flexity | FLEX, FLEXP | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons; windscreen and body from the exterior model (FLEX_NOSE). The camera of one photo solved from 14 picked points, the hood, panel and armrest heights fitted to it (about 20 px left on 1280) |
+| flexity | FLEX (not FLEXP, the Helsinki and Oslo trams) | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons. The camera of each photo solved from 14 picked points: the close one 33 px rms on 1280 with the cab as committed, the wide HDR one 57 px (no roll or lens distortion in the solve). Fitted: desk height, screen hood, panel, armrests, the windscreen foot (0.88 m half width). From the exterior model (FLEX_NOSE): windscreen top and width at the front, body width. Estimated: the eye (2.05 m over the rail), the ceiling, the fuse board, the room's 2+1 seating |
 
 Measured (headless Chromium, software GL, 390 x 844 at two device pixels, riding a Flexity on line 31): the cab's
 JavaScript 0.23 ms a frame, 2,613 triangles, built in about 0.6 s on first use; a quiet ride of 5 s drew the cab from
