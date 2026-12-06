@@ -4143,7 +4143,9 @@ function flyQuiet(on) {
         if (!src || typeof src.calculateTileZoom !== "function" || src.calculateTileZoom.fly) continue;
         const own = src.calculateTileZoom, M = src.maxzoom ?? 14;
         src.flyLod = own;
-        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? Math.min(E, Math.max(M, Math.floor(n))) : E; };
+        // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
+        // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
+        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? M : E; };
         src.calculateTileZoom.fly = true; changed = true;
       }
       if (changed) map._update?.(true);
