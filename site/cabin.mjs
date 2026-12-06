@@ -338,9 +338,10 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     const d = Math.hypot(x, y, z), now = realtime ? performance.now() / 1000 : t;
     absorb.frequency.setTargetAtTime(Math.max(1500, 16000 * Math.exp(-d / 1100)), t, 0.1);
     // (Doppler on the tones: the rate the distance changes at, eased; a few cents to a few tens as the camera swings)
-    if (dPrev && now - dPrev[1] > 0.02) vr += (((d - dPrev[0]) / (now - dPrev[1])) - vr) * 0.5;
+    // (the rate held to what a camera does, 25 m/s: a wheel notch or a pinch moves it at once, and that is no Doppler)
+    if (dPrev && now - dPrev[1] > 0.02) vr += (Math.max(-25, Math.min(25, (d - dPrev[0]) / (now - dPrev[1]))) - vr) * 0.5;
     dPrev = [d, now];
-    const cents = Math.max(-300, Math.min(300, 1200 * Math.log2(343 / (343 + vr))));
+    const cents = 1200 * Math.log2(343 / (343 + vr));
     for (const w of [w1, w2, bz, dr]) w.detune.setTargetAtTime(cents, t, 0.1);
   }
 
@@ -610,7 +611,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     raIn.gain.value = 3.2;
     raIn.connect(f("highpass", 220)).connect(f("lowpass", 5200)).connect(f("peaking", 2200, 1, 4)).connect(comp).connect(master);
   }
-  let raFamily = "other", raFired = new Set(), raLast = null, raVs = 0, raSrc = null, raEnd = 0, raRetard = false, raNext = 0;
+  let raFamily = "other", raFired = new Set(), raLast = null, raVs = 0, raSrc = null, raEnd = 0, raRetard = false, raNext = 0, raRetards = 0;
   // the words of a family made once, in the order they are needed: synth(text) gives { audio, rate }
   async function prepareCallouts(family, synth) {
     raFamily = RA[family] ? family : "other";
@@ -664,11 +665,11 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       for (const [v, w] of RA[raFamily]) if (!raFired.has(v) && ahead <= v) { raFired.add(v); if (ft > v - (v >= 100 ? 120 : 8)) say = [v, w]; }
       if (say) {
         raSay(say[1], say[0]);
-        if (raFamily === "airbus" && say[0] === 20) { raRetard = true; raNext = 0; }
+        if (raFamily === "airbus" && say[0] === 20) { raRetard = true; raNext = 0; raRetards = 0; }
       }
     }
-    // (Airbus: "retard" after "twenty", again every second and a half until the wheels are down, never over a number)
-    if (raRetard && ctx.currentTime >= Math.max(raEnd + 0.08, raNext)) { raSay("retard", 0); raNext = ctx.currentTime + 1.5; }
+    // (Airbus: "retard" after "twenty", again every second and a half until the wheels are down (four at most), never over a number)
+    if (raRetard && ctx.currentTime >= Math.max(raEnd + 0.08, raNext)) { raSay("retard", 0); raNext = ctx.currentTime + 1.5; if (++raRetards >= 4) raRetard = false; }
   }
   let muted = false, closed = false;
   // (suspended while muted or the page is hidden, running otherwise)
