@@ -762,7 +762,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 
   /* ---------- the badges: the callsign in the airline's colour, above the model, from mid zoom ---------- */
   const SW = 128, SH = 32, COLS = 8, ROWS = 32, slots = new Map();
-  let atlas = null, atlasTex = null, atlasDirty = false, tagV = new Float32Array(64 * 32), slotUse = 0;
+  let atlas = null, atlasTex = null, atlasDirty = false, tagV = new Float32Array(64 * 32), slotUse = 0, groups = [];
+  const more = new Map();   // the "+3" badges, one per count
   function slotFor(p) {
     if (p.slot >= 0 && slots.get(p.slot)?.hex === p.hex && slots.get(p.slot)?.label === p.label) { slots.get(p.slot).seen = ++slotUse; return p.slot; }
     let slot = -1;
@@ -786,24 +787,54 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     id: "aircraft-badges", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 9 || !drawn.length || !progTag) return;
-      // (a badge only where it does not cover another, far out: on screen in a grid of 60 by 24 px)
-      const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, taken = new Set();
-      const list = drawn.slice().sort((a, b) => (b.p.base.air - a.p.base.air) || (a.p.hex < b.p.hex ? -1 : 1));
+      if (!on || z < 9 || !drawn.length || !progTag) { groups = []; return; }
+      // (a badge only where it does not cover another: those in the air first, then the ones shown last frame, so the
+      // set does not flicker as they move. Aircraft on the ground whose badge has no room join the nearest shown badge
+      // of one on the ground as a "+3" beside it, the crowd at a gate; a tap on that zooms in until they part)
+      const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, placed = [], ground = [];
+      const sc = z < 11 ? 0.62 : 0.72, hh = (SH * sc) / 2 - 1, lift = 22, pad = 3;
+      const free = (r) => r[0] >= -40 && r[2] <= W + 40 && !placed.some((q) => r[0] < q[2] + pad && r[2] + pad > q[0] && r[1] < q[3] + pad && r[3] + pad > q[1]);
+      const list = drawn.slice().sort((a, b) => (b.p.base.air - a.p.base.air) || ((b.p.tagOn ? 1 : 0) - (a.p.tagOn ? 1 : 0)) || (a.p.hex < b.p.hex ? -1 : 1));
       let n = 0;
-      if (tagV.length < list.length * 28) tagV = new Float32Array(list.length * 56);
-      for (const d of list) {
-        const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;
-        if (z < 12) { const k = Math.floor(px / 60) + ":" + Math.floor(py / 24); if (taken.has(k)) continue; taken.add(k); }
-        const slot = slotFor(d.p), w = d.p.tagW || 80, sc = z < 11 ? 0.62 : 0.72, hw = (w * sc) / 2, hh = (SH * sc) / 2 - 1, lift = 22;
+      groups = [];
+      if (tagV.length < list.length * 64) tagV = new Float32Array(list.length * 96);
+      const quad = (d, slot, w, dx, a) => {
+        const hw = (w * sc) / 2;
         const u0 = ((slot % COLS) * SW + 1) / atlas.width, u1 = ((slot % COLS) * SW + 1 + w) / atlas.width;
-        const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height, a = d.p.fade;
+        const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height;
         let i = n * 32;
-        for (const [ox, oy, u, v] of [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]) {
+        for (const [ox, oy, u, v] of [[dx - hw, -hh - lift, u0, v0], [dx + hw, -hh - lift, u1, v0], [dx + hw, hh - lift, u1, v1], [dx - hw, hh - lift, u0, v1]]) {
           tagV[i] = d.sx; tagV[i + 1] = d.sy; tagV[i + 2] = 0; tagV[i + 3] = ox; tagV[i + 4] = oy; tagV[i + 5] = u; tagV[i + 6] = v; tagV[i + 7] = a; i += 8;
         }
-        d.tag = [px - hw, py - hh - lift - hh, px + hw, py + hh - lift + hh];
         n++;
+      };
+      for (const d of list) {
+        const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;
+        d.px = px; d.py = py;
+        const slot = slotFor(d.p), w = d.p.tagW || 80, hw = (w * sc) / 2;
+        const r = [px - hw, py - lift - hh, px + hw, py - lift + hh];
+        if (!free(r)) { d.p.tagOn = false; if (!d.p.base.air) ground.push(d); continue; }
+        placed.push(r); d.p.tagOn = true;
+        quad(d, slot, w, 0, d.p.fade);
+        d.tag = [r[0], r[1] - hh, r[2], r[3] + hh];
+        if (!d.p.base.air) groups.push({ d, r, more: [] });
+      }
+      // (each crowded one to the nearest shown badge on the ground within a thumb's reach of it)
+      for (const d of ground) {
+        let best = null, bd = 90;
+        for (const g of groups) { const dd = Math.hypot(g.d.px - d.px, g.d.py - d.py); if (dd < bd) { bd = dd; best = g; } }
+        if (best) best.more.push(d);
+      }
+      groups = groups.filter((g) => g.more.length);
+      for (const g of groups) {
+        const k = "+" + g.more.length;
+        let q = more.get(k);
+        if (!q) more.set(k, (q = { hex: k, label: k, colour: "#26344A", slot: -1 }));
+        const slot = slotFor(q), w = q.tagW || 40, bw = (w * sc) / 2, dx = (g.r[2] - g.r[0]) / 2 + pad + 1 + bw;
+        const r = [g.d.px + dx - bw, g.r[1], g.d.px + dx + bw, g.r[3]];
+        if (!free(r)) { g.rect = null; continue; }
+        placed.push(r); g.rect = [r[0], r[1] - hh, r[2], r[3] + hh];
+        quad(g.d, slot, w, dx, g.d.p.fade);
       }
       if (!n) return;
       gl.bindVertexArray(null);
@@ -866,6 +897,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!on || !drawn.length) return false;
     const reach = matchMedia("(pointer: coarse)").matches ? 28 : 18;
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight;
+    // (a "+3" beside a badge: in on the crowd, until there is room for each of their badges)
+    for (const g of groups) {
+      const r = g.rect;
+      if (!r || point.x < r[0] || point.x > r[2] || point.y < r[1] || point.y > r[3]) continue;
+      const all = [g.d, ...g.more].map((d) => [d.p.pose.lon, d.p.pose.lat]);
+      const b = all.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
+      map.fitBounds(b, { padding: 120, maxZoom: Math.max(17, map.getZoom() + 1), duration: 700 });
+      return true;
+    }
     let best = null, bd = reach;
     for (const d of drawn) {
       const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;

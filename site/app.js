@@ -2193,8 +2193,10 @@ async function openCard(f) {
   plainCardHead();
   const cat = CATS[f.properties.c], card = $("card");
   card.dataset.kind = cat.key;
-  // at a police station quick taps are for the wanted level, not for zooming in
-  if (cat.key === "polizei") { copTap(f.geometry.coordinates); map.doubleClickZoom.disable(); } else map.doubleClickZoom.enable();
+  // quick taps on a blip are for the blip (the wanted level at a police station, the pokes on any other), not for
+  // zooming in: no double-tap zoom while its card is open (closeCard gives it back)
+  if (cat.key === "polizei") copTap(f.geometry.coordinates);
+  map.doubleClickZoom.disable();
   const me = cardPlace = { pos: f.geometry.coordinates.slice(), name: f.properties.name || cat.label, report: { kind: cat.key, kindLabel: cat.label, named: !!f.properties.name, ref: () => osmRefOf(f) } };
   $("cardReport").hidden = false;
   $("cardIcon").src = svgUrl(iconSvg(cat));
@@ -7036,8 +7038,8 @@ async function wail() {
     src.start(t); src.stop(t + 5);
   } catch (err) { console.warn("siren", err); }
 }
-// quick taps on a police blip must not zoom the map in (nor on any blip tapped more than twice)
-map.on("dblclick", (e) => { const f = blipAt(e.point); if (f && (CATS[f.properties.c]?.key === "polizei" || (poked.n >= 3 && poked.key === pokeKey(f)))) e.preventDefault(); });
+// a double click on a blip opens it, it never zooms the map in (quick taps are for the blip's own surprises)
+map.on("dblclick", (e) => { if (blipAt(e.point)) e.preventDefault(); });
 
 /* ---------- a route that leaves Austria: the land over there shows through a dark veil, like a game area you may not enter ---------- */
 let AT_RING = null;
