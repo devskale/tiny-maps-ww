@@ -17,6 +17,7 @@
 const R = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export function buildGraph(j) {
   const N = j.n.length / 2, x = new Float64Array(N), y = new Float64Array(N);
@@ -565,7 +566,7 @@ export function createGround(load) {
       // one rather than rolling on past its exit, and without stopping until the readings catch up)
       const q = project(st.path, rx, ry, 0, st.path.len);
       if (G.cls[hit.e] === 3 && q.d < 25 && q.s <= st.s + 5 && lk.v > 13.5) {
-        if (rollOn(st, G, Math.max(8, Math.min(lk.v - 6, b.gs - 4)))) return;
+        if (rollOn(st, G, Math.max(8, lk.v - 6))) return;
       }
       st.keys.pop(); cutTo(st, G, Math.max(st.s, st.keys.at(-1).s));
       if (st.s > st.keys.at(-1).s + 0.01) st.keys.push({ t: Math.max(st.tau, st.keys.at(-1).t + 0.1), s: st.s, v: st.v });
@@ -642,6 +643,11 @@ export function createGround(load) {
     st.active = false; p.fol = null;
     // (drawn behind on the ground and going up or off the network now: that delay is kept, see site/aircraft.mjs)
     st.handTau = st.tau;
+    // (a take-off roll from a line-up the network drew on the centreline: the runway logic holds it there at once)
+    if (why === "runway" && st.G && rwDist(st.G, st.x, st.y) < 10) {
+      st.handRoll = true;
+      if (p.rw?.target && (p.rw.mode === "to" || p.rw.mode === "climb")) { p.rw.K = 1; p.rw.fromGround = true; p.rw.wl = 1; }
+    }
     if (p.pose) {
       // (from where the network drew it, and the free way's last place too: the frame it is handed over, the free
       // prediction has already moved that on to real time, and "never backwards" would pull it there at once)
@@ -688,7 +694,13 @@ export function createGround(load) {
     st.v = dt > 0 ? (s - st.s) / dt : 0;
     st.s = s;
     // (the corners rounded by the aircraft's size: a turn's radius about 23 m for an A320, 35 m for a wide body)
-    const w = clamp(0.6 * L, 12, 35), q = smoothAt(path, s, w);
+    const w = clamp(0.6 * L, 12, 35);
+    // (on a runway the centreline itself, the rounding let go over the first 50 m after it came onto the runway: lined
+    // up and rolling, nose and wheels on the line, whatever the size of the aircraft)
+    const raw = at(path, s), onRw = rwDist(G, raw[0], raw[1]) < 3;
+    if (onRw && st.rwS == null) st.rwS = s; else if (!onRw) st.rwS = null;
+    const place = (u) => { const a = smoothAt(path, u, w); if (st.rwS == null) return a; const b2 = at(path, u), f = smooth(0, 50, u - st.rwS); return [a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f]; };
+    const q = place(s);
     // (a step much longer than its speed, the way ahead changed under it (a reading extended or cut it, within the
     // rounding's reach): only the step its speed makes, the rest taken in as an offset fading over a second)
     // (any step off the way it was going (beyond what a turn of 8 m radius makes): the rounded way moved under it as a
@@ -712,7 +724,7 @@ export function createGround(load) {
     } else st.qv = [0, 0];
     st.qr = q;
     // (the offset fades as it moves on, over about 10 m of its way: standing it stays where it is)
-    if (st.jx || st.jy) { const k2 = Math.exp(-ds / 10); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
+    if (st.jx || st.jy) { const k2 = st.rwS != null ? Math.exp(-ds / 3 - dt) : Math.exp(-ds / 10); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
     st.x = q[0] + (st.jx || 0); st.y = q[1] + (st.jy || 0);
     // (the offset from where it was drawn when the network took it, fading out)
     let qx = st.x, qy = st.y;
@@ -729,10 +741,10 @@ export function createGround(load) {
     let hd = st.hdg ?? P.hdg;
     st.steer = 0;
     if (st.v > 0.3) {
-      const a0 = smoothAt(path, s - 2, w), a1 = smoothAt(path, s + 2, w), t2 = bearingXY(a0, a1);
+      const a0 = place(s - 2), a1 = place(s + 2), t2 = bearingXY(a0, a1);
       const want2 = nk?.rev ? t2 + 180 : t2;
       if (path.len - s > 1) hd += clamp(wrap(want2 - hd), -30 * dt, 30 * dt);
-      const b0 = bearingXY(smoothAt(path, s - 4, w), a0), b1 = bearingXY(a1, smoothAt(path, s + 4, w)), k = (wrap(b1 - b0) * R) / 6;
+      const b0 = bearingXY(place(s - 4), a0), b1 = bearingXY(a1, place(s + 4)), k = (wrap(b1 - b0) * R) / 6;
       st.steer = clamp((Math.atan(0.36 * L * k) / R) * (nk?.rev ? -1 : 1), -70, 70);
     } else {
       const atEnd = path.len - s < 15;

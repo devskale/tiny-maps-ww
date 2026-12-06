@@ -334,6 +334,8 @@ function assoc(p, b, apts, nowMs) {
       } else if (x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post) {
         if (b.gs > 14 && off < 25 * k) mode = same && (cur.mode === "to" || cur.mode === "climb") ? "to" : same ? "out" : !(nowMs - (p.landedAt ?? -1e9) < 120000) && (b.acc > 0.3 || (b.gs < 40 && s < r.L * 0.5)) ? "to" : "out";
         else if (same && off < 30 && x < r.w / 2 + 15) mode = cur.mode === "app" ? "out" : cur.mode;
+        // (lined up by the network and rolling: kept whatever heading the readings send, often still the taxiway's)
+        else if (same && cur.fromGround && cur.mode === "to" && x < r.w / 2 + 15) mode = "to";
         else if (b.gs <= 14 && off < 25 && s < r.L * 0.35 && !(nowMs - (p.landedAt ?? -1e9) < 120000)) mode = "to";   // (lined up, or about to roll)
       }
       if (!mode) continue;
@@ -364,7 +366,25 @@ const rollMode = (p) => (!(p.rw?.K > 0) ? null : p.rw.mode === "app" ? (p.fol &&
 export function advance(p, T0, nowMs, dt, stats = null) {
   // (the drawn time: real time less the delay; the readings it has reached played now; on the ground the network
   // takes the delay over (its own drawn time starts where this one is) and gets every reading at once)
-  if (p.gr?.handTau != null) { const d = T0 - (p.dly || 0) - p.gr.handTau; p.gr.handTau = null; if (d > 1) holdBack(p, T0, d); }
+  if (p.gr?.handTau != null) {
+    const d = T0 - (p.dly || 0) - p.gr.handTau; p.gr.handTau = null;
+    // (handed over for a take-off roll on a runway: the runway logic takes it on that runway's centreline at once,
+    // even where the readings' heading (often still the taxiway's) gave it none)
+    if (p.gr.handRoll && p.pose && !(p.rw?.target && p.rw.mode === "to")) {
+      let best = null, bx = Infinity;
+      for (const ap of p.apts || []) {
+        if (Math.abs(ap.lat - p.pose.lat) > 0.1 || Math.abs(ap.lon - p.pose.lon) > 0.15) continue;
+        const e0 = (p.pose.lon - ap.lon) * ap.kx, n0 = (p.pose.lat - ap.lat) * ap.ky;
+        for (const r of ap.dirs) {
+          const dx = e0 - r.ax, dy = n0 - r.ay, sA = dx * r.ux + dy * r.uy, xA = Math.abs(dx * r.vx + dy * r.vy);
+          if (xA < r.w / 2 + 10 && sA > -150 && sA < r.L && Math.abs(wrap(p.hdg - r.hd)) < 60 && xA < bx) { bx = xA; best = r; }
+        }
+      }
+      if (best) { p.rw = { r: best, mode: "to", K: 1, target: 1, sLof: null, cap: 0, airAt: null, fromGround: true, wl: 1 }; p.fol = null; }
+    }
+    p.gr.handRoll = false;
+    if (d > 1) holdBack(p, T0, d);
+  }
   delayStep(p, T0, dt);
   if (p.gr?.active && (p.dly > 0 || p.q?.length)) { p.dly = 0; while (p.q?.length) { const e = p.q.shift(); apply(p, e.row, e.Tans, T0, nowMs, p.apts || []); } }
   let T = T0 - (p.dly || 0);
@@ -415,6 +435,20 @@ export function advance(p, T0, nowMs, dt, stats = null) {
   if (p.pose && dt > 0 && !(p.rw?.target && p.rw.K > 0.99)) {
     const lim = (Math.abs(b.vr || 0) + 15) * dt, dh = P.h - p.pose.h;
     if (Math.abs(dh) > lim) P = { ...P, h: p.pose.h + Math.sign(dh) * lim };
+  }
+  // (after a lift-off drawn on a take-off: for a minute and below 300 m the height never goes down again, unless the
+  // readings show it descending: no dip and no second touchdown as a ground reading, a stale one or the barometric
+  // heights' steps come in after the drawn lift-off)
+  if (p.pose) {
+    if (p.pose.h < 0.5 && P.h >= 0.5 && (p.rw?.mode === "to" || p.rw?.mode === "climb" || !p.rw)) p.liftT = T;
+    if (p.liftT != null && T - p.liftT < 60 && p.pose.h < 300 && P.h < p.pose.h && !(b.air && (b.vr || 0) < -2.5 && T - b.t0 < 10)) P = { ...P, h: p.pose.h };
+    if (p.liftT != null && T - p.liftT >= 60) p.liftT = null;
+    // (and after a touchdown drawn on a landing: for a minute on the ground, whatever height the readings still say
+    // "in the air" with (they do for up to 20 s, often tens of metres off): no hop back up; a go-around (climbing over
+    // 4 m/s and 60 m up in a fresh reading) lets go)
+    if (p.pose.h >= 0.5 && P.h < 0.5 && (p.rw?.mode === "app" || p.rw?.mode === "out")) p.tdT = T;
+    if (p.tdT != null && T - p.tdT < 60 && p.pose.h < 0.5 && !(b.air && (b.vr || 0) > 4 && b.h > 60 && T - b.t0 < 10)) P = { ...P, h: 0 };
+    if (p.tdT != null && T - p.tdT >= 60) p.tdT = null;
   }
   attitude(p, P, dt);
   drawnTrail(p, T);
@@ -539,7 +573,8 @@ function onRunway(p, P, n, dt, nowMs) {
     // takes it at the first ground reading, see site/ground.mjs, and turns it off where the readings did)
     if (landed) {
       const T = p.free?.T ?? 0, L = p.spec?.L || 38, aB = L > 50 ? 1.5 : L < 25 ? 2.1 : 1.8;
-      F.v = Math.min(F.v, Math.max(TAXI, b.gs - aB * Math.max(0, T - b.t0 - 2)));
+      // (braking towards that at most 3 m/s2: a reading slower than it is drawn is no step down in speed)
+      F.v = Math.max(F.v - 3 * dt, Math.min(F.v, Math.max(TAXI, b.gs - aB * Math.max(0, T - b.t0 - 2))));
     }
     F.s += F.v * h;
     sR = F.s;
@@ -553,7 +588,10 @@ function onRunway(p, P, n, dt, nowMs) {
   } else if (w.mode === "to" || w.mode === "climb") {
     const F = p.fol, small = p.spec.cls === "S";
     if (F && w.sLof == null && F.v >= p.spec.lof && w.mode === "to") w.sLof = F.s;
-    if (w.mode === "to" && P.v < 25 && !b.air) wl = 1 - smooth(6, 22, Math.abs(wrap(P.hdg - r.hd)));
+    // (lining up from a taxiway the line lets go as the heading turns away; handed over by the network already lined
+    // up on the centreline, it holds the line from the start: a reading's stale heading or scatter beside the line
+    // no longer swerves it off at the start of the roll)
+    if (w.mode === "to" && P.v < 25 && !b.air) wl = w.fromGround ? 1 : 1 - smooth(6, 22, Math.abs(wrap(P.hdg - r.hd)));
     if (b.air && w.airAt == null) w.airAt = nowMs; else if (w.airAt === -1) w.airAt = nowMs;
     // (lifted off before the readings say so: at most 25 m up; then on up with them, the profile fading in 10 s)
     // (no reading for a while after rotation: no reason to hold it down)
@@ -590,12 +628,33 @@ function onRunway(p, P, n, dt, nowMs) {
   // (the line's weight never changes faster than it can move the aircraft sideways at 40 % of its speed plus 6 m/s)
   w.wl = w.wl == null ? wl : w.wl + clamp(wl - w.wl, -1, 1) * Math.min(1, (dt * (0.4 * (P.v || 0) + 6)) / Math.max(1, Math.abs(x) * Math.abs(wl - w.wl)));
   wl = w.wl;
-  const s2 = s + (sR - s) * K, x2 = x * (1 - K * wl);
+  const s2 = s + (sR - s) * K;
+  let x2 = x * (1 - K * wl);
+  // (on the approach: once the drawn way has come within 5 m of the centreline it stays on it, settling there over
+  // 4 s: one capture, no S-turn across it as the readings scatter or the real aircraft corrects a little)
+  // (and on through the touchdown and the roll-out)
+  if (w.mode === "app" || w.mode === "out") {
+    if (!w.capt && !globalThis.__nocap && w.mode === "app" && K > 0.5 && Math.abs(x2) < 5) w.capt = true;
+    if (w.capt) { w.capK = Math.min(1, (w.capK || 0) + dt / 4); x2 *= 1 - smooth(0, 1, w.capK); }
+  } else w.capt = false;
   w.D = Math.abs(sR - s) + Math.abs(x * wl) + Math.abs(hT - P.h);
   const e = r.ax + r.ux * s2 + r.vx * x2, nn = r.ay + r.uy * s2 + r.vy * x2;
+  // (the heading on the approach: the drawn way's own direction, smoothed over a second (we cannot know the wind: the
+  // nose along the track), not a blend of the reading's heading and the runway's, which crabbed it sideways onto the
+  // line; elsewhere on the runway's line as before)
+  let hd = P.hdg + wrap(r.hd - P.hdg) * K * wl;
+  if (w.mode === "app" && w.ps2 != null && dt > 0) {
+    const ds = s2 - w.ps2, dx = x2 - w.px2;
+    if (ds > 0.5 * dt) {
+      const tr = r.hd - Math.atan2(dx, ds) / R;
+      w.trk = w.trk == null ? tr : w.trk + wrap(tr - w.trk) * Math.min(1, dt / 1);
+      hd = P.hdg + wrap(w.trk - P.hdg) * K;
+    }
+  }
+  if (w.mode === "app") { w.ps2 = s2; w.px2 = x2; } else { w.ps2 = null; w.trk = null; }
   p.onRw = { s: s2, x: x2, r, mode: w.mode, K, wl, sf: s, xf: x };
   if (w.mode === "out") p.landedAt = nowMs;
-  return { lat: ap.lat + nn / ap.ky, lon: ap.lon + e / ap.kx, h: P.h + (hT - P.h) * K, hdg: P.hdg + wrap(r.hd - P.hdg) * K * wl, v: P.v };
+  return { lat: ap.lat + nn / ap.ky, lon: ap.lon + e / ap.kx, h: P.h + (hT - P.h) * K, hdg: hd, v: P.v };
 }
 
 // pitch, bank and gear from the motion drawn: the path's angle plus the wing's angle of attack in the air (more when
