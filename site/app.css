@@ -725,12 +725,14 @@ noscript .notice { z-index: 9; }
 .set-gb > :nth-child(1 of :not([hidden])) { border-top: 0; padding-top: 0; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-top: 1px solid var(--hud-line); font: 600 16px/1.2 var(--font-ui); letter-spacing: .02em; }
 .set-row[hidden] { display: none; }
-.set-row > label { flex: 0 1 auto; min-width: 0; padding: 12px 0; cursor: pointer; }
+/* (a row with an (i): the (i) follows the last word, so a long word next to the switch has the room) */
+.set-lab { flex: 0 1 auto; min-width: 0; padding: 12px 0; }
+.set-lab > label { cursor: pointer; }
 .set-row > .switch { margin-inline-start: auto; }
 .set-row select { max-width: 60%; padding: 7px 8px; border: 1px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .1); color: var(--fg); font: 600 15px/1.2 var(--font-ui); }
 .set-row select option { color: #0A121E; }
 /* the little (i) beside a row: its longer explanation folds out under it */
-.set-info { flex: none; width: 32px; height: 32px; margin: 0; margin-inline-start: -8px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--dim); cursor: pointer; }
+.set-info { display: inline-grid; vertical-align: middle; width: 30px; height: 28px; margin: -6px 0; margin-inline-start: -2px; place-items: center; padding: 0; border: 0; background: none; color: var(--dim); cursor: pointer; }
 .set-info svg { width: 18px; height: 18px; }
 .set-info:hover, .set-info[aria-expanded="true"] { color: var(--fg); }
 /* three choices side by side instead of a list: the select stays (hidden) and keeps the value */
