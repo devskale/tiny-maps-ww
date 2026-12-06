@@ -401,6 +401,8 @@ function layers({ radar = false } = {}) {
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
     { id: "kueste", type: "line", source: "outline", layout: { "line-join": "round" }, paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 3] } });
+  // (track only under lines that run on rails: Salzburg's lines are trolleybuses, on the street under their wires)
+  const ON_RAILS = ["!=", ["coalesce", ["get", "kind"], ""], "trolleybus"];
   // close up the U-Bahn is track: a bed of grey ballast (darker in a tunnel), sleepers and two rails
   // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
   const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
@@ -412,12 +414,12 @@ function layers({ radar = false } = {}) {
     paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2, 16, 3.6, 18, 4.5] } });
   if (!radar) L.push(
-    { id: "ubahn-bett", type: "line", source: "ubahn", filter: ["!=", ["get", "via"], 1], minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
+    { id: "ubahn-bett", type: "line", source: "ubahn", filter: ["all", ["!=", ["get", "via"], 1], ON_RAILS], minzoom: 16, layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": ["case", OG, "#A9A69F", "#7D7A74"], "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", OG, .9, .16]], "line-width": M(3.4) } },
     // one track all along the line; in a tunnel only faint, as seen through the ground (the line's colour shows there)
-    { id: "ubahn-schwellen", type: "line", source: "ubahn", filter: ["!=", ["get", "via"], 1], minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
+    { id: "ubahn-schwellen", type: "line", source: "ubahn", filter: ["all", ["!=", ["get", "via"], 1], ON_RAILS], minzoom: 16.5, layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": "#5F5850", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, .9, .12]], "line-width": M(2.6), "line-dasharray": [0.1, 0.13] } },
-    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: ["!=", ["get", "via"], 1], layout: { "line-join": "round" },
+    ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: ["all", ["!=", ["get", "via"], 1], ON_RAILS], layout: { "line-join": "round" },
       paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .25]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
@@ -791,10 +793,11 @@ const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
 let viaIndex = null, viaRamps = null, viaGroundWas = null;
 // the U-Bahn's track on the ground leaves out the stretches up on a viaduct or ramp while those are shown
+const ON_RAILS_F = ["!=", ["coalesce", ["get", "kind"], ""], "trolleybus"];
 function viaGround(up) {
   if (up === viaGroundWas || !map.getLayer("ubahn-bett")) return;
   viaGroundWas = up;
-  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setFilter(id, up ? ["!=", ["get", "via"], 1] : null);
+  for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) if (map.getLayer(id)) map.setFilter(id, up ? ["all", ["!=", ["get", "via"], 1], ON_RAILS_F] : ON_RAILS_F);
 }
 async function viaUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = VIADUCTS && viaOn() && z >= 14.5 && map.getPitch() > 8 && inWien([c.lng, c.lat]);
