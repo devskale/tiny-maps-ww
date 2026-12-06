@@ -589,7 +589,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   function rails() {
     const P = PAL[curLook];
     const paint = (id, prop, v) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, v); };
-    paint("gleis-schwellen", "line-color", ["case", ["any", ["==", ["get", "subclass"], "narrow_gauge"], ["has", "service"]], P.sleeperWood, P.sleeper]);
+    // (a crossover is part of the main tracks it links, on their concrete sleepers: in wood it showed in a station's
+    // throat as a loose brown piece laid over them)
+    paint("gleis-schwellen", "line-color", ["case", ["any", ["==", ["get", "subclass"], "narrow_gauge"], ["in", ["get", "service"], ["literal", ["siding", "yard", "spur"]]]], P.sleeperWood, P.sleeper]);
     paint("gleis-schwellen", "line-width", M(2.6));
     paint("gleis-schwellen", "line-dasharray", [0.11, 0.12]);
     paint("schienen", "line-color", P.rail);

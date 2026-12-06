@@ -406,9 +406,11 @@ function layers({ radar = false } = {}) {
   // close up the U-Bahn is track: a bed of grey ballast (darker in a tunnel), sleepers and two rails
   // (in metres: the bed 3.4 m, the sleepers 2.6 m long every 0.6 m, the rails 1.435 m apart)
   const M = (m) => ["interpolate", ["exponential", 2], ["zoom"], 15, m * 0.6, 21, m * 38.4];
-  // the trams' rails, close up: two rails 1.435 m apart, set into the street (Wien, from the lines the trams run on)
-  if (!radar) L.push(...[-1, 1].map((side) => ({ id: `bim-schiene${side}`, type: "line", source: "bim", minzoom: 16.3, layout: { "line-join": "round" },
-    paint: { "line-color": "#4C535C", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.3, 0, 17, .95], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.3, 0.85, 21, 4],
+  // the trams' rails, close up: two rails 1.435 m apart, set into the street (Wien, from the lines the trams run on).
+  // From the zoom the tiles' rails ("schienen") come in: in Wien those step aside for these (boden.mjs trams), and
+  // starting later left the trams without rails between 15 and 16.3 while the railways had theirs
+  if (!radar) L.push(...[-1, 1].map((side) => ({ id: `bim-schiene${side}`, type: "line", source: "bim", minzoom: 15, layout: { "line-join": "round" },
+    paint: { "line-color": "#4C535C", "line-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.8, .95], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.6, 16.3, 0.85, 21, 4],
              "line-offset": M(side * 0.72) } })));
   L.push({ id: "ubahn", type: "line", source: "ubahn", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "colour"], "line-opacity": radar ? .9 : UBAHN_OPACITY,
@@ -3637,22 +3639,78 @@ async function ubahnFromTracks(T) {
   // few metres beside it is a track of its own
   {
     const RG = 0.00004, railGrid = new Map();
+    // A stretch of its own begins and ends at the switch where it leaves or joins a drawn track: from where it is
+    // 3 m off, it reaches back (and ahead) along its own course while that comes nearer the drawn track, at most
+    // 24 m, and meets it there. So the rails of a junction's curve, a turnout and a crossover run into the track
+    // they leave instead of ending 3 m beside it. A short stretch is kept when it links tracks that run different
+    // ways (the curve of a junction, often under 15 m where it is more than 3 m from both); a short one between
+    // tracks running the same way is the same track drawn a little apart by another line, and is left out
     const ownRails = (g) => {
       const pts = [];
       along3(g, (x, y) => pts.push([x, y]));
-      const runs = [];
-      let run = [];
-      pts.forEach(([x, y], i) => {
-        const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
+      const n = pts.length, near = new Uint8Array(n), dir = [];
+      // a drawn point in the same direction within 3 m (all: the nearest, with the distance across the drawn track,
+      // which does not jump with where the two courses' points lie along it, and the foot of the point on that track)
+      const nearest = (i, all) => {
+        const [x, y] = pts[i], [hx, hy] = dir[i], cx = Math.floor(x / RG), cy = Math.floor(y / RG);
+        let best = 3, at = null;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+          for (const o of railGrid.get(cx + dx + ":" + (cy + dy)) || []) {
+            const d = Math.hypot((o[0] - x) * TKX, (o[1] - y) * TKY);
+            if (d < best && o[2] * hx + o[3] * hy > 0.8) { best = d; at = o; if (!all) return [d, o]; }
+          }
+        if (!at) return [3, null];
+        const mx = (x - at[0]) * TKX, my = (y - at[1]) * TKY, s = mx * at[2] + my * at[3];
+        return [Math.abs(mx * at[3] - my * at[2]), [at[0] + (s * at[2]) / TKX, at[1] + (s * at[3]) / TKY, at[2], at[3]]];
+      };
+      for (let i = 0; i < n; i++) {
+        const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(n - 1, i + 1)];
         const hx = (bx - ax) * TKX, hy = (by - ay) * TKY, hl = Math.hypot(hx, hy) || 1;
-        const cx = Math.floor(x / RG), cy = Math.floor(y / RG);
-        let near = false;
-        for (let dx = -1; dx <= 1 && !near; dx++) for (let dy = -1; dy <= 1 && !near; dy++)
-          for (const o of railGrid.get(cx + dx + ":" + (cy + dy)) || [])
-            if (Math.hypot((o[0] - x) * TKX, (o[1] - y) * TKY) < 3 && (o[2] * hx + o[3] * hy) / hl > 0.8) { near = true; break; }
-        if (near) { if (run.length >= 5) runs.push(run); run = []; } else run.push([x, y, hx / hl, hy / hl]);
-      });
-      if (run.length >= 5) runs.push(run);
+        dir.push([hx / hl, hy / hl]);
+      }
+      for (let i = 0; i < n; i++) near[i] = nearest(i, false)[1] ? 1 : 0;
+      // (a track of its own that comes within 3 m of a drawn one for a point or three without running on it, a
+      // metre or more beside it all the way, stays a track of its own: split there, both halves bent onto the
+      // drawn track made a notch)
+      for (let i = 1; i < n - 1; i++) {
+        if (!near[i] || near[i - 1]) continue;
+        let j = i;
+        while (j + 1 < n && near[j + 1]) j++;
+        if (j < n - 1 && j - i < 3) { let on = false; for (let k = i; k <= j && !on; k++) on = nearest(k, true)[0] < 1; if (!on) near.fill(0, i, j + 1); }
+        i = j;
+      }
+      const runs = [];
+      for (let i = 0; i < n; i++) {
+        if (near[i]) continue;
+        let j = i;
+        while (j + 1 < n && !near[j + 1]) j++;
+        const q = (k) => [pts[k][0], pts[k][1], dir[k][0], dir[k][1]];
+        const run = [];
+        for (let k = i; k <= j; k++) run.push(q(k));
+        // reach to the drawn track at either end (onto: that track's direction there)
+        const onto = [];
+        for (const [from, step] of [[i, -1], [j, 1]]) {
+          let k = from + step, [d, at] = k >= 0 && k < n ? nearest(k, true) : [3, null];
+          if (!at) continue;
+          const ext = [];
+          for (let m = 0; m < 8; m++) {
+            ext.push([q(k), at]);
+            const k2 = k + step;
+            if (d < 0.25 || k2 < 0 || k2 >= n) break;
+            const [d2, at2] = nearest(k2, true);
+            if (!at2 || !near[k2] || d2 > d + 0.05) break;
+            k = k2; d = d2; at = at2;
+          }
+          // (still beside it: the reach bends across onto the drawn track, a little more at each point, so it
+          // meets it without a kink)
+          if (d >= 0.25) ext.forEach(([p, f], e) => { const t = (e + 1) / ext.length; p[0] += (f[0] - p[0]) * t; p[1] += (f[1] - p[1]) * t; });
+          for (const [p] of ext) step < 0 ? run.unshift(p) : run.push(p);
+          onto.push(at);
+        }
+        const [a, b] = onto;
+        if (run.length >= 2 && (j - i >= 4 || !a || !b || a[2] * b[2] + a[3] * b[3] < 0.9)) runs.push(run);
+        i = j;
+      }
       for (const r of runs) for (const q of r) { const k = Math.floor(q[0] / RG) + ":" + Math.floor(q[1] / RG); (railGrid.get(k) || railGrid.set(k, []).get(k)).push(q); }
       return runs.map((r) => r.map((q) => [q[0], q[1]]));
     };
@@ -3662,10 +3720,11 @@ async function ubahnFromTracks(T) {
       ps.sort((a, b) => b.s.length - a.s.length);
       for (const p of ps) for (const [g, og] of vehicles?.pieces(T.patterns.indexOf(p)) || [[p.g, true]]) {
         if (!og) continue;
-        for (const run of ownRails(g)) rails.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: run.filter((_, i) => i % 2 === 0 || i === run.length - 1) } });
+        for (const run of ownRails(g)) rails.push(run.filter((_, i) => i % 2 === 0 || i === run.length - 1));
       }
     }
-    map.getSource("bim")?.setData({ type: "FeatureCollection", features: rails });
+    // (all of them one feature: they carry nothing of their own, and the map tiles one feature for less than hundreds)
+    map.getSource("bim")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rails } });
     bimRails = rails.length > 0; boden?.trams();
   }
 
