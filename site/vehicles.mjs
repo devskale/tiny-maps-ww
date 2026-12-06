@@ -578,8 +578,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // its place at once, behind the one in front if that is taken
       const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
-      const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, look: Math.max(LOOK, ((st?.v || 0) ** 2) / (2 * BRAKE) + 10), lo: 0, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
+      // (vfree: as fast as it may go, by its line's pace where it is drawn and as far ahead as it needs to slow down:
+      // one far behind its own place catches up at the pace of the stretch it is on, not of the one its timetable has
+      // it on, and is down to a slower stretch's pace as it gets there)
+      const vnow = fresh ? 0 : st.v || 0, vhere = fresh ? vfree : 1.5 * Math.min(paceAt(p, ref), paceAt(p, ref + (vnow * vnow) / (2 * BRAKE) + 1)) + 2;
+      const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree: vhere,
+        L: pickType(p, q.key).total, W: pickType(p, q.key).w, gap: GAP[p.kind] ?? 3, look: Math.max(LOOK, ((st?.v || 0) ** 2) / (2 * BRAKE) + 10), lo: 0,
+        xcap: Infinity, xk: null, span: null, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
@@ -654,6 +659,63 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (let k = k0; k < 4; k++) { const o = probe(f, k), s = onCourse(f, o, r, side, turn); if (s != null) return { o, s }; }
       return null;
     };
+    // Two whose ways cross (a tram going straight on over a junction where another turns across its track, a bus
+    // across a tram's track): the one whose body stands on the crossing keeps it, the other stops short of it (by
+    // half a metre and their half widths there) until its back is off it. Where neither is on it yet the one
+    // nearer goes first, unless that one stands and the other moves. Trams and buses in the street only (the U-Bahn
+    // and trains keep to their own tracks, which cross others on bridges and in tunnels).
+    // A vehicle's way here: its course from its back to as far ahead as it looks, in metres east and north, with the
+    // distance along its course at each point
+    const spanOf = (v) => {
+      if (v.span) return v.span;
+      const p = v.p, c = p.cum, lo = v.ref - v.L / 2, hi = Math.min(totalOf(p), v.ref + v.L / 2 + v.look), out = [];
+      const put = (d) => { const pt = trackAt(p, d); out.push(pt[0] * kx, pt[1] * ky, d); };
+      put(lo);
+      let i = 1, j = c.length - 1;
+      while (i < j) { const m = (i + j) >> 1; if (c[m] <= lo) i = m + 1; else j = m; }
+      for (; i < c.length - 1 && c[i] < hi; i++) put(c[i]);
+      if (hi > lo) put(hi);
+      return (v.span = out);
+    };
+    // where the ways of a and b cross (at an angle of more than about 37 degrees): the distance along each, and the
+    // sine of the angle; the crossing nearest a's back
+    const crossing = (a, b) => {
+      const A = spanOf(a), B = spanOf(b);
+      for (let i = 0; i + 5 < A.length; i += 3) {
+        const ax = A[i], ay = A[i + 1], ux = A[i + 3] - ax, uy = A[i + 4] - ay;
+        for (let j = 0; j + 5 < B.length; j += 3) {
+          const bx = B[j], by = B[j + 1], vx = B[j + 3] - bx, vy = B[j + 4] - by, den = ux * vy - uy * vx;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((bx - ax) * vy - (by - ay) * vx) / den, u = ((bx - ax) * uy - (by - ay) * ux) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const sin = Math.abs(den) / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
+          if (sin < 0.6) continue;
+          return { sa: A[i + 2] + (A[i + 5] - A[i + 2]) * t, sb: B[j + 2] + (B[j + 5] - B[j + 2]) * u, sin };
+        }
+      }
+      return null;
+    };
+    const street = (v) => !v.under && (v.p.kind === "tram" || v.p.kind === "bus");
+    const crossed = (a, b) => {
+      const X = crossing(a, b);
+      if (!X) return;
+      // (on it: its body over the crossing, by both one's half widths either side of it, along its way at that angle)
+      const half = (v, w) => ((v.W + w.W) / 2) / X.sin + 0.5;
+      const on = (v, s, w) => s >= v.ref - v.L / 2 - half(v, w) && s <= v.ref + v.L / 2 + half(v, w);
+      const onA = on(a, X.sa, b), onB = on(b, X.sb, a);
+      const moving = (v) => !v.st || (v.st.v || 0) > 0.3;
+      let y;   // the one that waits
+      if (onA !== onB) y = onA ? b : a;
+      else if (a.st?.xk === b.q.key && (onA || moving(b))) y = a;
+      else if (b.st?.xk === a.q.key && (onB || moving(a))) y = b;
+      else if (onA) y = X.sa - (a.ref + a.L / 2) > X.sb - (b.ref + b.L / 2) ? a : b;   // (both on it: the one further through goes on)
+      else {
+        const da = X.sa - (a.ref + a.L / 2), db = X.sb - (b.ref + b.L / 2);
+        y = moving(a) !== moving(b) ? (moving(a) ? b : a) : da > db ? a : b;
+      }
+      const o = y === a ? b : a, s = y === a ? X.sa : X.sb, cap = s - half(y, o) - 0.5 - y.L / 2;
+      if (cap < y.xcap) { y.xcap = cap; y.xk = o.q.key; }
+    };
     // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
     // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
     // one behind braked and sped up by turns
@@ -686,11 +748,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (a.p === b.p) d = b.ref - a.ref;
         else {
           if (was) { side = 5; turn = 0.3; }
-          if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
+          if (a.dx * b.dx + a.dy * b.dy < -0.2) { if (street(a) && street(b) && Math.abs(a.lift - b.lift) <= 2 && Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10) crossed(a, b); continue; }
           // (all four points of each only for two of a kind near enough to meet before either could stop; a bus and a
           // tram by their middles and fronts, as two in one street: a tram does not queue behind a bus turning in)
           nk = a.p.kind === b.p.kind && Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10 ? 4 : 2;
-          if (!(r = rel(a, b, side, turn, nk))) continue;
+          if (!(r = rel(a, b, side, turn, nk))) { if (street(a) && street(b) && Math.abs(a.lift - b.lift) <= 2) crossed(a, b); continue; }
           d = r.d;
         }
         if (Math.abs(d) > need + 200) continue;
@@ -735,6 +797,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
         cap = at - need;
       }
+      cap = Math.min(cap, a.xcap);
       const st = a.st, prev = st ? st.sol : Math.max(a.floor, Math.min(a.raw, cap)), dt = a.dt;
       // a bus passes one that stands: pulled out first (a second and a half), then on past it, then back in
       let pass = st?.pass ?? null, passAt = st?.passAt ?? 0, passNeed = st?.passNeed ?? 0, passT = st?.passT ?? 0, side = st?.side || 0;
@@ -742,7 +805,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (b && a.p.kind === "bus" && a.term < 0 && (pass === b.q.key || (b.st && sec - b.st.moved > 20 && a.raw - at > 40 && !(b.lead && b.ld < 2 * need + 15)))) {
         if (pass !== b.q.key) { pass = b.q.key; passT = sec; }
         passAt = at; passNeed = need;
-        if (Math.abs(side) >= 2.9) cap = Infinity;
+        if (Math.abs(side) >= 2.9) cap = a.xcap;
       }
       let sol;
       if (!st) sol = prev;
@@ -769,7 +832,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       } else side = 0;
       a.sol = sol; a.capped = sol < a.raw - 0.5 && cap < a.raw - 0.5;
       a.state = { pi: a.q.pi, sol, sec, raw: a.raw, since, v: st && dt > 0 ? (sol - prev) / dt : 0, moved: !st || sol - prev > 0.02 ? sec : st.moved, lead: a.lead?.q.key ?? null, term: a.term,
-                  side, pass, passAt, passNeed, passT };
+                  side, pass, passAt, passNeed, passT, xk: a.xcap < a.raw - 0.5 ? a.xk : null };
       a.mark = 2;
     };
     for (const a of info) solve(a);
