@@ -12,16 +12,20 @@
 // Small bright boxes with a soft glow that keeps a least size on screen (a few pixels), so a PAPI still shows from a
 // few kilometres out on final. Only from zoom 12.5 or with the camera under 2.5 km, only for the airports within
 // 25 km of the camera (or 8 km of the view's middle); positions and colours worked out here per frame, one instanced
-// draw. Flat map only: on the globe (the world map below zoom 12) they are not drawn
-const R = Math.PI / 180, EARTH = 40075016.686;
+// draw; on the globe (the world map below zoom 12) and while it flattens blended as MapLibre blends its tiles
+const R = Math.PI / 180, EARTH = 40075016.686, RU = EARTH / (2 * Math.PI);
 // the PAPI: its place past the threshold (the app's glide path crosses the threshold at 15 m and an airliner's
 // cockpit eye is about 6 m over its wheels and 16 m ahead of them: that eye's 3 degree line meets the ground here),
 // the units' settings from the runway outward, the half width of the change in degrees, the lens height
 const PAPI_AT = 410, PAPI_SET = [3.5, 3 + 1 / 6, 3 - 1 / 6, 2.5], PAPI_EDGE = 0.05, LENS = 0.9;
 const RED = [1, 0.16, 0.1], WHITE = [1, 0.96, 0.9], GREEN = [0.15, 1, 0.45], EDGE = [1, 0.93, 0.78];
-const NF = 10;   // floats per light: x, y, lens height (Mercator units), Mercator units per metre; r, g, b, glow; box (m), least px
+// floats per light: x, y, lens height (Mercator units from the view's middle), Mercator units per metre; r, g, b, glow;
+// box (m), least px; on the globe its place on the unit sphere from the view's middle
+const NF = 13;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// (the globe as MapLibre draws it, as in site/aircraft.mjs: the unit sphere, up in earth radii)
+const sphere = (lon, lat, up) => { const a = lon * R, b = lat * R, k = (1 + up) * Math.cos(b); return [Math.sin(a) * k, Math.sin(b) * (1 + up), Math.cos(a) * k]; };
 const merc = (lon, lat) => [(180 + lon) / 360, (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360];
 
 // the sun's height in degrees at a place and time (the same approximation as sunAt in site/cockpit3d.mjs, copied:
@@ -92,11 +96,13 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
     render(g, o) {
       papiNow = [];
       if (paused() || (TEST && window.__lightsOff)) return;
-      const pd = o?.defaultProjectionData;
-      if (pd && pd.projectionTransition > 0) return;   // (the globe)
+      const pd = o?.defaultProjectionData, gt = pd && pd.projectionTransition > 0 ? Math.min(1, pd.projectionTransition) : 0;
       const t0 = TEST ? performance.now() : 0;
       const z = map.getZoom(), c = map.getCenter(), [ox, oy] = merc(c.lng, c.lat);
-      const M = fold(pd?.mainMatrix || o?.modelViewProjectionMatrix || o, ox, oy), cam = cameraOf(M);
+      // (flat: the view's matrix; on the globe the flat one MapLibre blends with, for the camera's place and the boxes'
+      // shape (the earth's curve over a few kilometres is a few metres), and the globe's for where they are drawn)
+      const M = fold((gt ? pd.fallbackMatrix : pd?.mainMatrix) || o?.modelViewProjectionMatrix || o, ox, oy), cam = cameraOf(M);
+      const O = gt ? sphere(c.lng, c.lat, 0) : null, MG = gt ? fold(pd.mainMatrix, O[0], O[1], O[2]) : null;
       if (!cam) return;
       const kc = 1 / (EARTH * Math.cos(c.lat * R)), camH = cam[2] / kc;
       if (!(z >= 12.5 || camH < 2500)) return;
@@ -107,6 +113,7 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
         const i = n++ * NF, k = A.k;
         inst[i] = A.mx - ox + e * k; inst[i + 1] = A.my - oy - nn * k; inst[i + 2] = h * k; inst[i + 3] = k;
         inst[i + 4] = col[0]; inst[i + 5] = col[1]; inst[i + 6] = col[2]; inst[i + 7] = glow; inst[i + 8] = box; inst[i + 9] = px;
+        if (gt) { const P = sphere(A.ap.lon + e / A.ap.kx, A.ap.lat + nn / A.ap.ky, h / RU); inst[i + 10] = P[0] - O[0]; inst[i + 11] = P[1] - O[1]; inst[i + 12] = P[2] - O[2]; }
       };
       for (const A of all) {
         const k = A.k, de = (cx - A.mx) / k, dn = -(cy - A.my) / k, dist = Math.hypot(de, dn);
@@ -124,7 +131,7 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
           const beam = ahead <= 0 ? 0 : smooth(30, 10, az) * smooth(25, 10, el) * smooth(-1, 0.5, el);
           const wh = papiWhite(el, u.set), col = [RED[0] + (WHITE[0] - RED[0]) * wh, RED[1] + (WHITE[1] - RED[1]) * wh, RED[2] + (WHITE[2] - RED[2]) * wh];
           // (seen from outside the beam: the lit lens still faintly, in front only)
-          const glow = Math.max(beam * (1 + 0.6 * night), ahead > 0 ? 0.12 : 0);
+          const glow = Math.max(beam * (1 + 0.6 * night), ahead > 0 ? 0.3 : 0);
           put(A, u.e, u.n, LENS, col, glow, 1, 2.2);
           if (TEST && hd < 30000) papiNow.push({ icao: A.ap.icao, ref: u.dir.ref, hd: Math.round(u.dir.hd), k: u.k, el, white: wh, beam, dist: hd, camH: ch });
         }
@@ -138,15 +145,17 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
         }
       }
       stats.drawn = n;
-      if (n) draw(M, n);
+      if (n) draw(M, MG, gt, n);
       if (TEST) { stats.frames++; stats.ms += performance.now() - t0; }
     },
   };
 
-  function draw(M, n) {
+  function draw(M, MG, gt, n) {
     if (!prog) setup();
     gl.useProgram(prog.p);
     gl.uniformMatrix4fv(prog.u.u_m, false, new Float32Array(M));
+    gl.uniform1f(prog.u.u_t, gt);
+    if (gt) gl.uniformMatrix4fv(prog.u.u_g, false, new Float32Array(MG));
     const cv = map.getCanvas();
     gl.uniform2f(prog.u.u_px, 2 / (cv.clientWidth || 1), 2 / (cv.clientHeight || 1));
     gl.bindVertexArray(vao);
@@ -173,7 +182,7 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
     a("a_c", 4, 4, 0, 0);
     instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-    a("i_p", 4, NF, 0, 1); a("i_c", 4, NF, 4, 1); a("i_s", 2, NF, 8, 1);
+    a("i_p", 4, NF, 0, 1); a("i_c", 4, NF, 4, 1); a("i_s", 2, NF, 8, 1); a("i_g", 3, NF, 10, 1);
     gl.bindVertexArray(null);
   }
   // (deleted when the layer leaves the map, or only forgotten when the context was lost: made anew on first use)
@@ -191,10 +200,11 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
   return { layer };
 }
 
-// the view's matrix with the middle of the view (Mercator ox, oy) moved into it, in doubles
-function fold(M, ox, oy) {
+// the view's matrix with the middle of the view (Mercator ox, oy; on the globe its place on the sphere) moved into it,
+// in doubles
+function fold(M, ox, oy, oz = 0) {
   const out = Array.from(M);
-  for (let i = 0; i < 4; i++) out[12 + i] = M[i] * ox + M[4 + i] * oy + M[12 + i];
+  for (let i = 0; i < 4; i++) out[12 + i] = M[i] * ox + M[4 + i] * oy + M[8 + i] * oz + M[12 + i];
   return out;
 }
 // a 4x4 matrix's inverse (column-major), in doubles
@@ -230,27 +240,28 @@ const MESH_N = MESH.length / 4;
 // a box: its corners about the lens's place on the ground (i_p: Mercator from the view's middle, its height and
 // Mercator units per metre), i_s.x metres wide; lit by its own colour, the top brightest. The glow: the lens's place on
 // the screen, a square of three times the core's radius round it, the core i_s.x * 0.6 metres or i_s.y CSS pixels,
-// whichever is bigger (u_px: clip units per CSS pixel)
+// whichever is bigger (u_px: clip units per CSS pixel). On the globe (u_t over 0) the lens's place is the flat one
+// blended with the globe's (i_g, by u_g) as MapLibre blends its tiles, the box's shape and the glow's size the flat ones
 const VS = `#version 300 es
-uniform mat4 u_m; uniform vec2 u_px;
-in vec4 a_c; in vec4 i_p; in vec4 i_c; in vec2 i_s;
+uniform mat4 u_m; uniform mat4 u_g; uniform float u_t; uniform vec2 u_px;
+in vec4 a_c; in vec4 i_p; in vec4 i_c; in vec2 i_s; in vec3 i_g;
 out vec3 v_c; out vec2 v_uv; out float v_g;
 void main() {
   float k = i_p.w;
   v_c = i_c.rgb; v_g = i_c.a; v_uv = vec2(0.0);
-  if (i_c.a <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  vec4 f = u_m * vec4(i_p.xyz, 1.0), c = u_t > 0.0 ? mix(f, u_g * vec4(i_g, 1.0), u_t) : f;
   if (a_c.w < 0.5) {
-    gl_Position = u_m * vec4(i_p.x + a_c.x * i_s.x * k, i_p.y - a_c.y * i_s.x * k, a_c.z * i_p.z, 1.0);
+    // (the box shows from every side, lit or not)
+    gl_Position = c + u_m * vec4(i_p.x + a_c.x * i_s.x * k, i_p.y - a_c.y * i_s.x * k, a_c.z * i_p.z, 1.0) - f;
     v_c = i_c.rgb * (0.45 + 0.55 * min(i_c.a * 2.0, 1.0)) * (a_c.z > 0.99 ? 1.0 : 0.75);
     v_g = -1.0;
     return;
   }
-  vec4 c = u_m * vec4(i_p.xyz, 1.0);
-  if (c.w <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  if (i_c.a <= 0.0 || c.w <= 0.0 || f.w <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   float rw = i_s.x * 0.6 * k;
   vec4 a = u_m * vec4(i_p.x + rw, i_p.y, i_p.z, 1.0), b = u_m * vec4(i_p.x, i_p.y, i_p.z + rw, 1.0);
-  vec2 s = c.xy / c.w;
-  float pa = a.w > 0.0 ? length((a.xy / a.w - s) / u_px) : 0.0, pb = b.w > 0.0 ? length((b.xy / b.w - s) / u_px) : 0.0;
+  vec2 s = c.xy / c.w, sf = f.xy / f.w;
+  float pa = a.w > 0.0 ? length((a.xy / a.w - sf) / u_px) : 0.0, pb = b.w > 0.0 ? length((b.xy / b.w - sf) / u_px) : 0.0;
   float r = max(i_s.y, max(pa, pb)) * 3.0;
   v_uv = a_c.xy * 3.0;
   gl_Position = vec4((s + a_c.xy * r * u_px) * c.w, c.z, c.w);
