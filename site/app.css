@@ -463,6 +463,45 @@ body.taking .trip { display: none !important; }
 .air-val dt { font: 700 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .air-val dd { margin: 4px 0 0; font: 700 20px/1.1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .air-val small { font-size: 15px; font-weight: 500; color: var(--dim); }
+/* an aircraft's card: its airline's livery as the whole head (white or ink on it, whichever reads: aircraft.mjs inkOn),
+   the route as two airport codes with the way flown between them, the take-off and the landing, and the profiles */
+.card.is-livery .card-head { margin: -14px -14px 0; padding: 14px; background: var(--livery); color: var(--livery-ink); }
+.card.is-livery .card-title p, .card.is-livery .card-head button, .card.is-livery .card-head button:hover { color: inherit; }
+.air-trip { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.air-ends { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.air-end { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.air-end.is-to { align-items: flex-end; text-align: end; }
+.air-code { font: 700 34px/1 var(--font-ui); letter-spacing: .02em; }
+.air-city { font: 600 15px/1.2 var(--font-ui); }
+.air-apt { font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
+.air-track { position: relative; height: 24px; margin: 0 4px; }
+.air-track::before, .air-done { content: ""; position: absolute; inset-inline-start: 0; top: 10px; height: 4px; }
+.air-track::before { inset-inline-end: 0; background: rgb(255 255 255 / .18); }
+.air-done { width: 0; background: var(--fg); }
+.air-plane { position: absolute; top: 0; inset-inline-start: 0; width: 24px; height: 24px; margin-inline-start: -12px; fill: var(--fg); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+[dir="rtl"] .air-plane { transform: scaleX(-1); }
+.air-times { display: flex; justify-content: space-between; gap: 12px; }
+.air-when { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.air-when.is-to { align-items: flex-end; text-align: end; }
+.air-when b { font: 700 18px/1.15 var(--font-ui); font-variant-numeric: tabular-nums; }
+.air-when span { font: 500 14px/1.2 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.air-when span:empty { display: none; }
+.air-unknown { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.air-unknown b { font: 700 18px/1.15 var(--font-ui); }
+.air-unknown span { font: 500 14px/1.35 var(--font-ui); color: var(--dim); }
+.card-status.air-chips { margin: 0 0 10px; }
+.air-prof { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .14); }
+.air-prof-sum { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font: 700 15px/1.2 var(--font-ui); cursor: pointer; list-style: none; }
+.air-prof-sum::-webkit-details-marker { display: none; }
+.air-prof-sum::after { content: ""; width: 8px; height: 8px; margin-inline-end: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.air-prof[open] .air-prof-sum::after { transform: translateY(2px) rotate(-135deg); }
+.air-prof-body { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; }
+.air-chart { display: flex; flex-direction: column; gap: 4px; }
+.air-chart svg { display: block; width: 100%; height: 56px; }
+.air-chart-head, .air-chart-axis { display: flex; justify-content: space-between; align-items: baseline; font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
+.air-chart-head b { font: 700 14px/1.2 var(--font-ui); color: var(--fg); font-variant-numeric: tabular-nums; }
+.air-chart-fill { fill: rgb(245 248 252 / .14); }
+.air-chart-line { fill: none; stroke: var(--fg); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .live-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; background: rgb(242 163 27 / .14); }
 .live-note[data-kind="lift"] { background: rgb(255 138 138 / .14); }
 .live-note .line { min-width: 0; padding: 3px 5px; font-size: 13px; }
@@ -542,6 +581,7 @@ noscript .notice { z-index: 9; }
   /* folded to its title: the map above is free, a tap on it unfolds it again */
   .card.peek { max-height: calc(var(--peek, 96px) + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
   .card.peek > :not(.card-head) { visibility: hidden; }
+  .card.is-livery .card-head { margin: 0 -14px; }
   /* pulled up: nearly the whole screen, below the top bar */
   .card.expanded, .trip.expanded { max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
   /* without the route button at the bottom (a vehicle's stops): room for the home bar and the rounded corners */

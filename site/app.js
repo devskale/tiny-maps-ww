@@ -2138,6 +2138,7 @@ let goSeq = 0;   // (a vehicle asked for from a station's departures is still wa
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
   $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; adLine(null);
+  $("card").classList.remove("is-livery"); $("card").style.removeProperty("--livery"); $("card").style.removeProperty("--livery-ink");
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
@@ -2888,8 +2889,9 @@ map.once("idle", maybeVehicles);
 }
 
 /* ---------- aircraft over the map (site/aircraft.mjs), from the aircraft relay (relay/air.mjs, docs/aircraft.md) ---------- */
-// (all Austria and the cities from zoom 6, the whole country in view; the world from far out, thinned by the relay)
-const AIR_MIN = WORLD ? 2 : 6;
+// (all Austria and the cities from zoom 6, the whole country in view; the world at every zoom, from its least (1.2),
+// thinned by the relay)
+const AIR_MIN = WORLD ? 1 : 6;
 async function maybeAircraft() {
   if (air || airLoading || !AIR_BASE || !airOn() || map.getZoom() < AIR_MIN) return;
   airLoading = true;
@@ -2921,8 +2923,39 @@ function airCredit(src) {
   parts.forEach((a, i) => { if (i) p.append(", "); p.append(a); });
   return p;
 }
-// an aircraft's card: its callsign as the badge, the airline, type and registration, landing or taking off nearby,
-// where from and where to (when the route fits where it flies), its height, speed, climb and course, every second
+// an aircraft's card: its airline's livery as the head (the airline, its callsign, type and registration, in white or
+// ink, whichever reads on that colour), where from and where to (when the route fits where it flies) with the take-off
+// and the landing and how far along it is, landing or taking off nearby, its height, speed, climb and course every
+// second, and folded away its height and speed over the last half hour (from the relay, see /flight in relay/air.mjs)
+const KN = 1852 / 3600;
+const gcm = (a, b) => {   // (metres between two places on the earth)
+  const R = Math.PI / 180, dLat = (b.lat - a.lat) * R, dLon = (b.lon - a.lon) * R;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLon / 2) ** 2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+const PLANE_SVG = '<svg class="air-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12c0-.8-.7-1.3-1.5-1.3h-5.2L10 3.5H8l2.4 7.2H5.8L4 8.4H2.5l1.2 3.6-1.2 3.6H4l1.8-2.3h4.6L8 20.5h2l4.8-7.2H20c.8 0 1.5-.5 1.5-1.3z"/></svg>';
+// a small chart of one value over time: a line with a faint fill under it, as wide as the card
+function airChart(points, label, unit, conv) {
+  const box = el("div", "air-chart"), head = el("div", "air-chart-head");
+  const pts = points.filter((p) => p[1] != null);
+  // (the range it went through in that time; the value now is in the tiles above)
+  const r = pts.map((p) => Math.round(conv(p[1]))), rlo = Math.min(...r), rhi = Math.max(...r);
+  head.append(el("span", "", label), el("b", "", !r.length ? "–" : (rlo === rhi ? fmt(rhi) : `${fmt(rlo)}–${fmt(rhi)}`) + " " + unit));
+  box.append(head);
+  if (pts.length > 1) {
+    // (from a little under the lowest to the highest: a climb fills the height, level flight is a line near the top)
+    const W = 300, H = 56, t0 = pts[0][0], t1 = pts[pts.length - 1][0], ys = pts.map((p) => p[1]);
+    const top = Math.max(1, ...ys), low = Math.min(...ys), lo = Math.max(0, low - Math.max((top - low) * 0.3, top * 0.08)), hi = top + (top - low) * 0.05;
+    const xy = pts.map((p) => [((p[0] - t0) / Math.max(1, t1 - t0)) * W, H - 2 - ((p[1] - lo) / Math.max(1e-9, hi - lo)) * (H - 8)]);
+    const line = xy.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+    box.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="air-chart-fill" d="${line} L${W} ${H} L0 ${H} Z"/><path class="air-chart-line" d="${line}"/></svg>`);
+    const axis = el("div", "air-chart-axis");
+    axis.append(el("span", "", tr("vor {n} min", { n: Math.max(1, Math.round((t1 - t0) / 60)) })), el("span", "", tr("Jetzt")));
+    box.append(axis);
+  }
+  return box;
+}
 function showAircraft(hex) {
   const a = air?.get(hex);
   if (!a) return;
@@ -2933,22 +2966,25 @@ function showAircraft(hex) {
   $("cardIcon").hidden = true;
   // (no link to share: by the time it is opened the aircraft is elsewhere)
   $("cardShare").hidden = true;
-  const head = card.querySelector(".card-head"), big = badge(a.label, a.colour);
-  big.classList.add("card-badge");
-  head.insertBefore(big, head.querySelector(".card-title"));
+  // the head in the airline's colour (no airline known: the slate the map's badge has too)
+  card.classList.add("is-livery");
+  card.style.setProperty("--livery", a.colour);
+  card.style.setProperty("--livery-ink", air.ink?.(a.colour) || "#FFFFFF");
   $("cardName").textContent = a.label;
-  $("cardKind").hidden = !(a.t || a.r);
-  $("cardKind").textContent = [a.t, a.r].filter(Boolean).join(" · ");
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  const kindLine = (type) => { const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean); $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · "); };
+  kindLine(a.t);
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
-  const box = $("cardAir"), route = el("div", "air-route"), vals = el("dl", "air-vals"), credit = el("div");
-  route.hidden = true;
+  const box = $("cardAir"), trip = el("div", "air-trip"), chipsEl = el("p", "card-status air-chips"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
+  trip.hidden = true; prof.hidden = true;
+  const sum = el("summary", "air-prof-sum"), profBody = el("div", "air-prof-body");
+  prof.append(sum, profBody);
   const tile = (label) => { const d = el("div", "air-val"), dt = el("dt", "", label), dd = el("dd"); d.append(dt, dd); vals.append(d); return { dt, dd }; };
   const T = { h: tile(tr("Höhe")), v: tile(tr("Tempo")), c: tile(tr("Steigt")), k: tile(tr("Kurs")) };
   const put = (t, big, small) => { t.dd.replaceChildren(document.createTextNode(big), ...(small ? [" ", el("small", "", small)] : [])); };
-  box.replaceChildren(route, vals, credit);
+  box.replaceChildren(trip, chipsEl, vals, prof, credit);
   box.hidden = false;
-  let info = null, infoAt = 0, chips = "";
+  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "";
   const status = (s) => {
     // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
     const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
@@ -2958,9 +2994,81 @@ function showAircraft(hex) {
     const sig = bits.map((b) => b.join()).join("|");
     if (sig === chips) return;
     chips = sig;
-    const st = $("cardStatus");
-    st.hidden = false; st.dataset.open = "true";
-    st.replaceChildren(...bits.map(([t, c]) => el("span", "chip" + c, t)));
+    chipsEl.dataset.open = "true";
+    chipsEl.replaceChildren(...bits.map(([t, c]) => el("span", "chip" + c, t)));
+  };
+  // the route: both ends, how far along (the share of the way flown along the great circle), the take-off (seen by
+  // the relay, else worked out from the way flown at about 85 % of today's speed: climbing out is slower) and the
+  // landing (the relay's, or the way left at that speed); every estimate says so ("ca.")
+  const end = (p, to) => {
+    const d = el("div", "air-end" + (to ? " is-to" : ""));
+    d.append(el("b", "air-code", p.iata || p.icao), el("span", "air-city", placeName(p.city || p.name || p.icao)));
+    if (p.name && p.name !== p.city) d.append(el("span", "air-apt", p.name));
+    return d;
+  };
+  const when = (cls, big, small) => { const d = el("div", "air-when" + cls); d.append(el("b", "", big), el("span", "", small)); return d; };
+  const drawTrip = (s) => {
+    const j = info;
+    if (!j) return;
+    if (!j.route) {
+      // (no route: said so for an airline's flight, once the relay has had its time to look it up; nothing for others)
+      const sure = !j.pending && (j.airline || tries >= 2);
+      trip.hidden = !(sure && /^[A-Z]{3}\d/.test(j.cs || ""));
+      if (trip.hidden || tripSig === "none") return;
+      tripSig = "none";
+      trip.className = "air-trip is-unknown";
+      const p = el("p", "air-unknown");
+      p.append(el("b", "", tr("Route nicht bekannt")), el("span", "", tr("Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.", { cs: j.cs }) + (j.first ? " " + tr("Seit {time} im Empfang", { time: clockAt((j.first - off) * 1000) }) + "." : "")));
+      trip.replaceChildren(p);
+      return;
+    }
+    const { from, to } = j.route, here = { lat: s.lat, lon: s.lon };
+    // (a relay from before 2026-12-06 sends the airports without their places: only the two ends then)
+    const placed = [from.lat, from.lon, to.lat, to.lon].every(Number.isFinite);
+    const flown = gcm(from, here), left = gcm(here, to), v = (s.gs || 0) * KN, now = Date.now();
+    const atStart = s.ground && flown < 8000, landed = s.ground && left < 8000;
+    const share = landed ? 1 : atStart ? 0 : Math.max(0, Math.min(1, flown / Math.max(1, flown + left)));
+    let a1, a2, b1, b2;
+    if (atStart) { a1 = tr("Noch am Boden"); a2 = ""; }
+    else {
+      const dep = j.dep ? (j.dep.t - off) * 1000 : v > 30 ? now - (flown / (0.85 * v)) * 1000 : null, est = !j.dep || j.dep.est;
+      if (dep) {
+        a1 = tr(est ? "Start ca. {time}" : "Start {time}", { time: clockAt(dep) });
+        a2 = tr(est ? "vor ca. {d}" : "vor {d}", { d: fmtTime((now - dep) / 1000) });
+      }
+    }
+    if (landed) { b1 = tr("gelandet"); b2 = ""; }
+    else if (!atStart) {
+      // (the relay's, while it is still ahead; else the way left at about 85 % of today's speed)
+      const seen = j.eta && (j.eta - off) * 1000 > now ? (j.eta - off) * 1000 : null;
+      const eta = seen || (v > 30 ? now + (left / (0.85 * v)) * 1000 : null);
+      if (eta && eta > now) { b1 = tr("Landung ca. {time}", { time: clockAt(eta) }); b2 = tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }); }
+    }
+    trip.hidden = false;
+    if (tripSig !== j.route.from.icao + j.route.to.icao) {
+      tripSig = j.route.from.icao + j.route.to.icao;
+      trip.className = "air-trip";
+      const ends = el("div", "air-ends"), track = el("div", "air-track"), times = el("div", "air-times");
+      ends.append(end(from, false), end(to, true));
+      track.append(el("span", "air-done"));
+      track.insertAdjacentHTML("beforeend", PLANE_SVG);
+      trip.replaceChildren(ends, track, times);
+    }
+    const track = trip.querySelector(".air-track"), pct = (share * 100).toFixed(1) + "%";
+    track.hidden = !placed; trip.querySelector(".air-times").hidden = !placed;
+    if (!placed) return;
+    track.querySelector(".air-done").style.width = pct;
+    track.querySelector(".air-plane").style.insetInlineStart = pct;
+    trip.querySelector(".air-times").replaceChildren(when("", a1 || "", a2 || ""), when(" is-to", b1 || "", b2 || ""));
+  };
+  // the profiles: height (m) and speed (km/h) since the relay has the aircraft, half an hour at most
+  const drawProfiles = (j) => {
+    const h = j.hist || [];
+    prof.hidden = h.length < 3;
+    if (prof.hidden) return;
+    const span = Math.max(1, Math.round((h[h.length - 1][0] - h[0][0]) / 60));
+    sum.textContent = tr("Höhe und Tempo, letzte {n} min", { n: span });
+    profBody.replaceChildren(airChart(h.map((p) => [p[0], p[1]]), tr("Höhe"), "m", (ft) => ft * 0.3048), airChart(h.map((p) => [p[0], p[2]]), tr("Tempo"), "km/h", (kn) => kn * 1.852));
   };
   const draw = async () => {
     const s = air?.get(hex);
@@ -2974,25 +3082,23 @@ function showAircraft(hex) {
     put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.abs(vr)) + " ft/min");
     if (s.trk != null) put(T.k, Math.round(s.trk) + "°");
     status(s);
-    // the flight's details (airline, route, the airport it lands at or leaves): now and then again
+    drawTrip(s);
+    // the flight's details (airline, route, take-off, the airport it lands at or leaves, the profiles): now and then again
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
       const j = await airJson(`/flight?hex=${hex}`);
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
-      info = j; chips = "";
+      info = j; chips = ""; if (!j.pending) tries++;
+      // (the relay's clock against ours, for its times)
+      if (j.now) off = j.now - Date.now() / 1000;
       // (the relay still looking its route or airline up: asked again in five seconds)
-      if (j.cs && !j.airline && !j.route) infoAt = Date.now() - 25000;
+      if (j.pending || (j.cs && !j.airline && !j.route)) infoAt = Date.now() - 25000;
       if (j.airline?.name) $("cardName").textContent = j.airline.name;
-      const kind = [j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t, j.r].filter(Boolean);
-      if (kind.length) { $("cardKind").hidden = false; $("cardKind").textContent = kind.join(" · "); }
-      route.hidden = !j.route;
-      if (j.route) {
-        const row = (p, label) => [el("span", "air-dot"), el("span", "air-name", airPlace(p)), el("span", "air-lab", label)];
-        route.style.setProperty("--lc", a.colour);
-        route.replaceChildren(...row(j.route.from, tr("Von")), ...row(j.route.to, tr("Nach")));
-      }
+      kindLine(j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t);
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
+      drawProfiles(j);
       status(s);
+      drawTrip(s);
     }
   };
   draw();
@@ -3028,7 +3134,7 @@ async function showAirBoard(place) {
         const cells = [el("span", "air-time" + (past ? " is-past" : ""), time(r.time)),
           badge(r.cs || r.hex.toUpperCase(), null), el("span", "air-place" + (r.place ? "" : " is-none"), r.place ? airPlace(r.place) : tr(none)),
           el("span", "air-st" + (past ? " is-past" : r.st === "taxi" ? "" : " is-soon"), st)];
-        cells[1].style.background = AIRLINE_BADGE(r.cs);
+        cells[1].style.background = AIRLINE_BADGE(r.cs); cells[1].style.color = air?.ink?.(AIRLINE_BADGE(r.cs)) || "#FFFFFF";
         // one still in the air or on the field: a tap goes to it and opens its card
         if (air?.get(r.hex)) for (const c of cells) { c.classList.add("is-link"); c.addEventListener("click", () => { const s = air.get(r.hex); if (!s) return; map.easeTo({ center: [s.lon, s.lat], zoom: Math.max(map.getZoom(), 11), duration: reduceMotion ? 0 : 900 }); showAircraft(r.hex); }); }
         grid.append(...cells);

@@ -101,7 +101,13 @@ Deno, no dependencies, one file plus `relay/airports.json`.
   (1,100 ms) to adsb.fi. When many regions are wanted at once they are simply read less often.
 - **Answers**: `GET /air?b=west,south,east,north&z=zoom` the aircraft in that box (far out, below zoom 8, one per grid
   cell, those in the air and the larger first; at most 800), `GET /air/board?apt=LOWW` or `?lat=&lon=` an airport's
-  board, `GET /air/flight?hex=` one aircraft's airline, type, route and state, `GET /air/health`. JSON, gzip when
+  board, `GET /air/flight?hex=` one aircraft's airline, type, route (both airports with their place), state, the
+  relay's clock (`now`), since when it is in the readings (`first`), its take-off where the relay saw it at the
+  airport it came from (`dep: {t, est}`, est when worked out from how far it had come when first seen climbing out),
+  the landing it expects when it is coming down at the one it goes to (`eta`), and its height and speed over the last
+  half hour (`hist`: [time, ft, kn], one every 30 s at most, 60 at most, kept with the aircraft and gone with it),
+  and `pending` while its route and airline files are still being fetched (the card then asks again, and says no
+  route only once it is not pending), `GET /air/health`. JSON, gzip when
   asked, `Cache-Control: public, max-age=1` (board 5 s, flight 10 s), the same question within a second answered from
   memory, CORS only for the origins in `AIR_ORIGINS`, at most 10 questions a second per address.
 - **Row**: `[hex, callsign, type, registration, lat, lon, altitude ft (null on the ground), ground speed kt, track,
@@ -143,10 +149,12 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
 
 ## In the browser (`site/aircraft.mjs`)
 
-- Loaded once the map is at zoom 6 or closer (all Austria in view), on the world map from zoom 2. Not while
+- Loaded once the map is at zoom 6 or closer (all Austria in view), on the world map at every zoom (from its least,
+  1.2). Not while
   navigating, not while the page is hidden, not after a quarter of an hour untouched.
 - **Readings**: the view plus a quarter on each side, snapped to a quarter degree (nearby views ask the same question
-  and the relay answers it once); every 2 s from zoom 9, 4 s from zoom 6, 8 s further out; after a failure less often,
+  and the relay answers it once); on the globe the bounds can run past 180 degrees or across the date line: such a
+  view asks for the whole width, still one question (the relay thins it); every 2 s from zoom 9, 4 s from zoom 6, 8 s further out; after a failure less often,
   up to once a minute.
 - **Movement**: each reading is a base (place at the relay's time minus the position's age, speed, track, vertical
   rate, and from the reading before: the turn rate and the change of speed). In between the aircraft flies on round
@@ -202,7 +210,30 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   as wide as its wings, fainter the higher it flies, and in a tilted view a dashed line from the shadow up to the
   aircraft. All drawn instanced: per model in view two draws (outline, body), plus shadows and lines, one buffer
   upload a frame, written straight into one array.
-- **Badges**: the callsign (else the registration, else the hex code) in white on the airline's colour, an ink rim,
+- **Globe**: the world map is MapLibre's "globe" (the sphere up to zoom 11, blended into the flat map between 11 and
+  12, flat from 12). Its custom-layer matrix then takes the unit sphere, not Mercator (until 2026-12-06 the aircraft
+  were drawn through it in Mercator units: shrunk to nothing near the globe's middle, so none showed). On the globe
+  each instance is placed on the unit sphere at its height (relative to the view's middle, for float precision) and
+  carries its longitude and latitude, from which the vertex shader takes east, north and up there; between zoom 11
+  and 12 the same point on the flat map is blended in by the projection's share, as MapLibre blends its tiles. An
+  aircraft behind the globe's horizon (the projection's clipping plane) is left out. The badges are drawn at the
+  screen place the models' pass worked out, flat or round. Far out on the world map the least size shrinks to 60 % at
+  zoom 2 (the whole globe is a few hundred pixels wide then). Checked against `map.project` with aircraft standing
+  on the ground: 0 px off on the sphere, at most 1.5 px while it blends (zoom 11.5 to 11.9, also tilted). Cost about
+  as flat: 0.52 ms CPU a frame for 215 aircraft drawn at zoom 7 on the world map, 0.48 ms for 206 on the Austria map
+  at the same view (a replay with 400 cloned aircraft, headless Chromium with software GL).
+- **Airline colours**: 90 airline codes by the callsign's first three letters, each its livery's colour (Austrian
+  red, Ryanair blue, easyJet orange, Wizz magenta, DHL yellow, FedEx purple ...); the text on it is white where that
+  reads at WCAG AA (4.5:1), else ink (`inkOn`). Used for the fin, the badge, the card's head and the board's badges.
+- **Card**: the airline's colour as the whole head (the airline, the callsign, type and registration on it, in white or
+  ink), no coloured edge. Under it the route: both airports' codes large with their city and name, the way flown as a
+  bar with the aircraft on it (the share of the great circle flown), the take-off (seen by the relay, else worked out
+  from the way flown at 85 % of today's ground speed, climbing out is slower) and the landing (the relay's when it is
+  coming down, else the way left at that speed); every estimate says "ca.". No route that fits its course (the
+  relay's checks): said so for an airline's callsign, with since when it is received; nothing for other aircraft.
+  Then the live values and, folded away, its height and speed over the last half hour as two small charts. Design:
+  Bogen page "Flugzeuge", "Flugzeug-Karte nach Airline" (desktop and phone).
+- **Badges**: the callsign (else the registration, else the hex code) in white or ink on the airline's colour, an ink rim,
   from zoom 9; below zoom 12 only where it does not cover another. Drawn from one texture of 256 slots, a slot written
   when a new callsign shows.
 - **Frames**: while aircraft are on screen about 30 a second (60 at the 60 fps setting), but never more often than the
@@ -212,7 +243,8 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   vehicles).
 
 Setting: "Flugzeuge auf der Karte" in the settings (on by default, shown only when a relay is configured), stored
-as `tv-air`; the motion setting ("Bewegung der Öffis") applies to aircraft too. 25 new texts in all 53 languages.
+as `tv-air`; the motion setting ("Bewegung der Öffis") applies to aircraft too. 25 new texts in all 53 languages, 11
+more for the card's route and profiles (2026-12-06).
 
 ## Measured (local, replaying the 2026-12-05 reading, headless Chromium with software GL)
 

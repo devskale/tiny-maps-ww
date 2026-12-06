@@ -11,21 +11,39 @@
 // Far out a model keeps a least size on screen, so a jet stays a jet and not a dot.
 
 const R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600, EARTH = 40075016.686, G = 9.81;
-// how many pixels long a model is at least, by its class from the relay
+// the globe as MapLibre draws it: the unit sphere (y to the north pole, z to 0 degrees east on the equator, x to 90
+// degrees east), one unit the earth's radius RU; up: the height over the ground in those units
+const RU = EARTH / (2 * Math.PI);
+const sphere = (lon, lat, up) => { const a = lon * R, b = lat * R, k = (1 + up) * Math.cos(b); return [Math.sin(a) * k, Math.sin(b) * (1 + up), Math.cos(a) * k]; };
+const ST = 20;   // floats per drawn instance (see INST)
+// how many pixels long a model is at least, by its class from the relay (on the world map further out than zoom 6
+// less, down to 60 % at 2: the whole globe is then only a few hundred pixels wide)
 const MIN_PX = { S: 20, H: 22, R: 28, N: 32, W: 40 };
-// the airlines' colours (by the callsign's first three letters): the tail and the badge; white text must stay readable
+const farScale = (z) => Math.min(1, Math.max(0.6, 0.6 + (z - 2) * 0.1));
+// the airlines' colours (by the callsign's first three letters), their livery's own: the tail, the badge over the map
+// and the head of the aircraft's card. The text on them is white or ink, whichever reads (inkOn)
 const AIRLINE = {
-  AUA: "#C8102E", DLH: "#05164D", GEC: "#05164D", RYR: "#073590", RUK: "#073590", MAY: "#073590", EZY: "#E05A00", EJU: "#E05A00", EZS: "#E05A00",
-  EIN: "#006E4A", SHT: "#1B3A70", WZZ: "#C6007E", WMT: "#C6007E", WUK: "#C6007E", BAW: "#1B3A70", AFR: "#002157", KLM: "#0077B6", SWR: "#D5001F", EDW: "#D5001F", AEE: "#0B3E7B",
-  TAP: "#C8102E", IBE: "#C8102E", VLG: "#8A6D00", SAS: "#000F4D", FIN: "#0B1560", LOT: "#1A3B73", CSA: "#B0001A", TRA: "#00804A", TVF: "#00804A",
-  TVS: "#0071A4", THY: "#C8102E", UAE: "#B5121B", QTR: "#5C0632", ETD: "#7A5C12", EVA: "#00704A", ELY: "#003F87", CFG: "#8A6500", SXS: "#9A6A00",
-  BTI: "#4F6B08", ROT: "#002B7F", ASL: "#1E3C78", CTN: "#00337F", ITY: "#0A3279", EWG: "#8A1550", OCN: "#13294B", BEL: "#B5121B", LDM: "#B5121B",
-  ENT: "#B5121B", NOZ: "#B5121B", NAX: "#B5121B", DAL: "#003268", UAL: "#002244", AAL: "#36495A", AIC: "#B5121B", CCA: "#B5121B", SIA: "#0A2E6E",
+  AUA: "#C8102E", DLH: "#05164D", GEC: "#05164D", RYR: "#073590", RUK: "#073590", MAY: "#073590", LDM: "#D81E05", EZY: "#FF6600", EJU: "#FF6600", EZS: "#FF6600",
+  EIN: "#006E4A", SHT: "#1B3A70", WZZ: "#C6007E", WMT: "#C6007E", WUK: "#C6007E", BAW: "#075AAA", AFR: "#002157", KLM: "#00A1DE", SWR: "#E2001A", EDW: "#E2001A", AEE: "#0B3E7B",
+  TAP: "#C8102E", IBE: "#D7192D", VLG: "#FFCC00", SAS: "#000F4D", FIN: "#0B1560", LOT: "#1A3B73", CSA: "#B0001A", TRA: "#00D66C", TVF: "#00D66C",
+  TVS: "#0071A4", THY: "#C70A0C", UAE: "#D71921", QTR: "#5C0632", ETD: "#BD8B13", EVA: "#00704A", ELY: "#003F87", CFG: "#FFCC00", SXS: "#FBB900",
+  BTI: "#4F6B08", ROT: "#002B7F", ASL: "#1E3C78", CTN: "#00337F", ITY: "#0A3279", EWG: "#A6005B", OCN: "#13294B", BEL: "#B5121B", NOZ: "#D81939", NAX: "#D81939",
+  ENT: "#B5121B", DAL: "#003268", UAL: "#002244", AAL: "#36495A", AIC: "#B5121B", CCA: "#B5121B", SIA: "#0A2E6E",
   ICE: "#003A70", AEA: "#0B2C5F", VOE: "#B00045", AHY: "#3A3A3A", MSR: "#002F6C", RJA: "#7A1F2B", KAL: "#1E5AA8", JAL: "#B5121B", ANA: "#13448F",
-  SVA: "#00573F", GWI: "#8A1550", HOP: "#002157", CLH: "#05164D", DLA: "#05164D", WIF: "#9E1B32", NSZ: "#B5121B", SBI: "#4F6B08", PGT: "#B5121B",
+  SVA: "#00573F", GWI: "#A6005B", HOP: "#002157", CLH: "#05164D", DLA: "#05164D", WIF: "#9E1B32", NSZ: "#D81939", SBI: "#4F6B08", PGT: "#FDC400",
   ABY: "#B5121B", LGL: "#B5121B", KZR: "#4A2A6A", UZB: "#0068A8", FDB: "#0A4D8C", OAW: "#00337F", TOM: "#0076B6", EXS: "#B5121B", BBD: "#3A3A3A",
+  // cargo: FedEx, DHL (its airlines: DHL Air UK, European Air Transport Leipzig, Aero Express, DHL Aviation), UPS
+  FDX: "#4D148C", DHK: "#FFCC00", BCS: "#FFCC00", DAE: "#FFCC00", DHX: "#FFCC00", DHL: "#FFCC00", UPS: "#644117",
 };
 const NONE = "#556479";
+// an airline's colour by a callsign (an airline's: three letters and a number), else the slate of no airline
+export const airlineColour = (cs) => AIRLINE[/^[A-Z]{3}\d/.test(cs || "") ? cs.slice(0, 3) : ""] || NONE;
+// the text on a colour: white where it reads at WCAG AA (4.5:1), else ink
+export function inkOn(hex) {
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const n = parseInt(hex.slice(1), 16), L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (L + 0.05) >= 4.5 ? "#FFFFFF" : "#0A121E";
+}
 
 /* ---------- the models: real dimensions per type (metres), built procedurally in geometry() ----------
    L length, S span, D fuselage diameter; eng: wing (n under the wings at the span shares ey), rear (two on the tail),
@@ -499,11 +517,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (busy) return schedule();
     busy = true;
     try {
-      const b = map.getBounds(), z = Math.round(map.getZoom());
+      const z = Math.round(map.getZoom());
       // the view and a quarter more on each side, on a grid of a quarter degree: the same question for nearby views
-      const padX = (b.getEast() - b.getWest()) / 4, padY = (b.getNorth() - b.getSouth()) / 4, q = 4;
-      const box = [Math.floor((b.getWest() - padX) * q) / q, Math.floor((b.getSouth() - padY) * q) / q, Math.ceil((b.getEast() + padX) * q) / q, Math.ceil((b.getNorth() + padY) * q) / q];
-      box[0] = Math.max(-180, box[0]); box[2] = Math.min(180, box[2]); box[1] = Math.max(-85, box[1]); box[3] = Math.min(85, box[3]);
+      const q = 4, v = viewBox(0.25);
+      const box = [Math.floor(v[0] * q) / q, Math.floor(v[1] * q) / q, Math.ceil(v[2] * q) / q, Math.ceil(v[3] * q) / q];
       want = box;
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
       const r = await fetch(`${base}?b=${box.join(",")}&z=${z}`, { signal: ctl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
@@ -516,6 +533,20 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     schedule(failing ? Math.min(60000, every() * 2 ** failing) : every());
   }
   function clear() { if (planes.size) { planes.clear(); map.triggerRepaint(); } }
+  // the view as one box west, south, east, north (and pad of its size more on each side) within -180..180 and -85..85.
+  // On the globe the bounds can run past 180 degrees (a view across the date line, or turned round the world) or
+  // span it whole: a view across the date line asks for the whole width, still one question (the relay thins it)
+  function viewBox(pad = 0) {
+    const b = map.getBounds();
+    let w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
+    if (e < w) e += 360;
+    const px = (e - w) * pad, py = (n - s) * pad;
+    w -= px; e += px; s = Math.max(-85, s - py); n = Math.min(85, n + py);
+    const k = Math.floor((w + 180) / 360) * 360;
+    w -= k; e -= k;
+    if (e > 180) { w = -180; e = 180; }
+    return [w, s, e, n];
+  }
   // a reading: each aircraft's new base and the error to where it is drawn (see ingest)
   function take(j, box) {
     const localNow = Date.now() / 1000, off = j.now - localNow;
@@ -530,7 +561,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       let p = planes.get(hex);
       if (!p) { p = newPlane(hex); planes.set(hex, p); }
       ingest(p, row, j.now, T, nowMs, apts);
-      Object.assign(p, { cs, r, st, alt, gsKt: gs, vrFpm: vr, seen: Date.now(), miss: 0, colour: AIRLINE[/^[A-Z]{3}\d/.test(cs) ? cs.slice(0, 3) : ""] || NONE });
+      Object.assign(p, { cs, r, st, alt, gsKt: gs, vrFpm: vr, seen: Date.now(), miss: 0, colour: airlineColour(cs) });
       if (p.label !== (cs || r || hex.toUpperCase())) { p.label = cs || r || hex.toUpperCase(); p.slot = -1; }
     }
     // one in the asked box but not in the answer: gone from the readings (landed out of reach, out of range); after
@@ -558,18 +589,32 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   /* ---------- drawing ---------- */
-  let geo = null, prog = null, progTag = null, vao = null, inst = new Float32Array(16 * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
-  let lastMatrix = null, origin = [0, 0], nextFrame = 0, drawn = [], counts = null, starts = null;
+  let geo = null, prog = null, progTag = null, vao = null, inst = new Float32Array(ST * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
+  let origin = [0, 0], nextFrame = 0, drawn = [], counts = null, starts = null;
   const t0Clock = performance.now();
-  const matrixOf = (o) => {
-    const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
-    const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0);
-    origin = [c.x, c.y];
+  // the view's matrices, each with the middle of the view moved into it (the positions are written relative to it:
+  // float32 is too coarse for whole coordinates close up). Flat (Mercator): m takes Mercator units. On the globe (the
+  // world map below zoom 12, MapLibre's "globe": the sphere up to 11, blended into the flat map by 12) g takes the unit
+  // sphere, t is the globe's share (1 the sphere, 0 flat; in between both are blended as MapLibre blends its tiles), m is
+  // then the flat one to blend with, and plane the horizon: what lies behind it is on the far side
+  const view = { t: 0, m: null, g: null, O: [0, 0, 0], plane: null };
+  const fold = (M, c) => {
     const out = new Float64Array(M);
-    for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c.x + M[4 + i] * c.y + M[12 + i];
+    for (let i = 0; i < 4; i++) out[12 + i] = M[i] * c[0] + M[4 + i] * c[1] + M[8 + i] * c[2] + M[12 + i];
     return new Float32Array(out);
   };
+  const viewOf = (o) => {
+    const pd = o?.defaultProjectionData, t = pd && pd.projectionTransition > 0 ? Math.min(1, pd.projectionTransition) : 0;
+    const ctr = map.getCenter(), c = maplibregl.MercatorCoordinate.fromLngLat(ctr, 0);
+    origin = [c.x, c.y];
+    view.t = t;
+    view.m = fold((t ? pd.fallbackMatrix : pd?.mainMatrix) || o?.modelViewProjectionMatrix || o, [c.x, c.y, 0]);
+    if (t) { view.O = sphere(ctr.lng, ctr.lat, 0); view.g = fold(pd.mainMatrix, view.O); view.plane = pd.clippingPlane || null; }
+    return view;
+  };
   const merc = (lon, lat) => [(180 + lon) / 360, (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360];
+  // (the clip coordinates x, y, w of a point by a matrix)
+  const clip = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15]];
   // the height drawn: true up to 1000 m, above that 40 % of the rest (a jet at 11 km is drawn at 5 km, still below the
   // camera of a tilted city view; an approach looks as it is)
   const drawnHeight = (h) => (h < 1000 ? h : 1000 + (h - 1000) * 0.4);
@@ -587,11 +632,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const t0 = TEST ? performance.now() : 0;
       const now = performance.now();
       poses(now);
-      const m = matrixOf(o);
-      lastMatrix = m;
+      const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
       const pitch = map.getPitch(), c = map.getCenter();
-      const mpp = metresPerPx(c.lat, z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk;
+      const mpp = metresPerPx(c.lat, z), far = farScale(z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk;
       // first which mesh each aircraft takes (its model, in detail once it is 70 px long or more), then the instances
       // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
       counts.fill(0);
@@ -601,15 +645,25 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
-        const k = Math.max(1, ((MIN_PX[sp.cls] || 28) * mpp) / sp.L), s = k / mpu, hz = drawnHeight(h) / mpu;
+        const k = Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
+        // flat: in Mercator units from the middle of the view; on the globe on the unit sphere from the view's middle
+        let x = mx - origin[0], y = my - origin[1], hz = drawnHeight(h) / mpu, s = k / mpu, u = 0;
+        let [cx, cy, cw] = clip(m, x, y, hz);
+        if (gt) {
+          u = drawnHeight(h) / RU;
+          const P = sphere(lon, lat, u);
+          // (on the far side of the globe: behind the horizon)
+          if (pl && P[0] * pl[0] + P[1] * pl[1] + P[2] * pl[2] + pl[3] < 0) continue;
+          const [gx, gy, gw] = clip(gm, P[0] - O[0], P[1] - O[1], P[2] - O[2]);
+          cx += (gx - cx) * gt; cy += (gy - cy) * gt; cw += (gw - cw) * gt;
+          s = k / RU;
+        }
         // out of sight: behind the camera or well beyond the screen's edges
-        const x = mx - origin[0], y = my - origin[1];
-        const w = m[3] * x + m[7] * y + m[11] * hz + m[15];
-        if (w <= 0) continue;
-        const sx = (m[0] * x + m[4] * y + m[8] * hz + m[12]) / w, sy = (m[1] * x + m[5] * y + m[9] * hz + m[13]) / w;
+        if (cw <= 0) continue;
+        const sx = cx / cw, sy = cy / cw;
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
-        drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu });
+        drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
         counts[mi]++; counts[SHADOW]++;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
@@ -617,34 +671,47 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       stats.drawn = drawn.length;
       let n = 0;
       for (let i = 0; i < NM; i++) { starts[i] = n; n += counts[i]; }
-      if (inst.length < n * 16) inst = new Float32Array(n * 32);
+      if (inst.length < n * ST) inst = new Float32Array(n * ST * 2);
       const at = starts.slice();
       const tm = (now - t0Clock) / 1000;
+      // (the unit of the positions: Mercator units flat, the earth's radius on the globe)
+      const unit = gt ? RU : EARTH * Math.cos(c.lat * R);
       for (const d of drawn) {
-        const { p, x, y, hz, s, mi, mpu } = d, sp = p.spec, h = p.pose.h;
+        const { p, x, y, hz, s, mi, mpu, u } = d, sp = p.spec, h = p.pose.h, lon = p.pose.lon * R, lat = p.pose.lat * R;
         const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), [cr, cg, cb] = hex3(p.colour);
-        let i = at[mi]++ * 16;
-        inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
+        // (on the globe: the place on the sphere at that height from the view's middle, and per instance its longitude,
+        // latitude and that height, for the frame of east, north and up there and the flat map it is blended with)
+        const put = (i, up) => {
+          if (gt) { const P = sphere(p.pose.lon, p.pose.lat, up); inst[i] = P[0] - O[0]; inst[i + 1] = P[1] - O[1]; inst[i + 2] = P[2] - O[2]; }
+          inst[i + 16] = lon; inst[i + 17] = lat; inst[i + 18] = up;
+        };
+        let i = at[mi]++ * ST;
+        inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
+        inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.fade;
         inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
         // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
-        i = at[SHADOW]++ * 16;
-        inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
+        i = at[SHADOW]++ * ST;
+        inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
+        inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
         inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
         inst[i + 11] = p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
         if (stalks && h > 30) {
-          i = at[STALK]++ * 16;
-          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / mpu;
-          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.fade * 0.55; inst[i + 12] = hz; inst[i + 13] = 0;
+          i = at[STALK]++ * ST;
+          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
+          inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / (gt ? RU : mpu);
+          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.fade * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
         }
       }
       if (n) {
         gl.bindVertexArray(null);
-        gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, n * 16), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, n * ST), gl.DYNAMIC_DRAW);
         gl.useProgram(prog.p);
-        gl.uniformMatrix4fv(prog.u.u_matrix, false, m);
-        gl.uniform1f(prog.u.u_dash, (7 * mpp) / (EARTH * Math.cos(c.lat * R)));
-        gl.uniform1f(prog.u.u_pxm, mpp / (EARTH * Math.cos(c.lat * R)));
+        gl.uniformMatrix4fv(prog.u.u_matrix, false, gt ? gm : m);
+        gl.uniform1f(prog.u.u_globe, gt);
+        if (gt) { gl.uniformMatrix4fv(prog.u.u_flat, false, m); gl.uniform2f(prog.u.u_morg, origin[0], origin[1]); }
+        gl.uniform1f(prog.u.u_dash, (7 * mpp) / unit);
+        gl.uniform1f(prog.u.u_pxm, mpp / unit);
         if (prog.u.u_time) gl.uniform1f(prog.u.u_time, tm % 600);
         gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
         gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -668,15 +735,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function drawMesh(mi, start, count) {
     if (!count) return;
     const g = geo.meshes[mi];
-    const baseOff = start * 16 * 4;
+    const baseOff = start * ST * 4;
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     for (const [name, size, off] of INST) {
       const loc = prog.a[name];
-      if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 64, baseOff + off * 4);
+      if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, ST * 4, baseOff + off * 4);
     }
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, g.first * 2, count);
   }
-  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13]];
+  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_ll", 3, 16]];
   let planeVb = null, planeIb = null;
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
@@ -734,7 +801,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     p.tagW = w;
     g.fillStyle = "#0A121E"; rr(g, x + 1, y + 1, w, SH - 2, 6); g.fill();
     g.fillStyle = p.colour; rr(g, x + 3.5, y + 3.5, w - 5, SH - 7, 4); g.fill();
-    g.fillStyle = "#FFFFFF"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(p.label, x + 1 + w / 2, y + SH / 2 + 1, w - 8);
+    g.fillStyle = inkOn(p.colour); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(p.label, x + 1 + w / 2, y + SH / 2 + 1, w - 8);
     atlasDirty = true;
     p.slot = slot;
     return slot;
@@ -744,7 +811,6 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     render(g, o) {
       const z = map.getZoom();
       if (!on || z < 9 || !drawn.length || !progTag) return;
-      const m = lastMatrix || matrixOf(o);
       // (a badge only where it does not cover another, far out: on screen in a grid of 60 by 24 px)
       const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, taken = new Set();
       const list = drawn.slice().sort((a, b) => (b.p.base.air - a.p.base.air) || (a.p.hex < b.p.hex ? -1 : 1));
@@ -758,7 +824,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height, a = d.p.fade;
         let i = n * 32;
         for (const [ox, oy, u, v] of [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]) {
-          tagV[i] = d.x; tagV[i + 1] = d.y; tagV[i + 2] = d.hz; tagV[i + 3] = ox; tagV[i + 4] = oy; tagV[i + 5] = u; tagV[i + 6] = v; tagV[i + 7] = a; i += 8;
+          tagV[i] = d.sx; tagV[i + 1] = d.sy; tagV[i + 2] = 0; tagV[i + 3] = ox; tagV[i + 4] = oy; tagV[i + 5] = u; tagV[i + 6] = v; tagV[i + 7] = a; i += 8;
         }
         d.tag = [px - hw, py - hh - lift - hh, px + hw, py + hh - lift + hh];
         n++;
@@ -773,7 +839,6 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       } else gl.bindTexture(gl.TEXTURE_2D, atlasTex);
       if (atlasDirty) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); atlasDirty = false; }
       gl.useProgram(progTag.p);
-      gl.uniformMatrix4fv(progTag.u.u_matrix, false, m);
       gl.uniform2f(progTag.u.u_px, (2 * devicePixelRatio) / gl.drawingBufferWidth, (2 * devicePixelRatio) / gl.drawingBufferHeight);
       gl.uniform1i(progTag.u.u_tex, 0);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -812,9 +877,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); if (!pollTimer && !busy) schedule(0); });
   // a view somewhere else (a jump, a search): read at once, not after the pause
   map.on("moveend", () => {
-    const b = map.getBounds();
+    const b = viewBox();
     // (or no reading under way at all: zoomed in from too far out, the readings had stopped)
-    if (!want || b.getWest() < want[0] || b.getEast() > want[2] || b.getSouth() < want[1] || b.getNorth() > want[3] || (!pollTimer && !busy)) schedule(150);
+    if (!want || b[0] < want[0] || b[2] > want[2] || b[1] < want[1] || b[3] > want[3] || (!pollTimer && !busy)) schedule(150);
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { schedule(0); map.triggerRepaint(); } });
   schedule(0);
@@ -852,7 +917,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     sources: () => sources,
-    colour: (cs) => AIRLINE[/^[A-Z]{3}\d/.test(cs || "") ? cs.slice(0, 3) : ""] || NONE,
+    colour: airlineColour, ink: inkOn,
     ok: () => Date.now() - lastOk < 30000,
   };
 }
@@ -861,17 +926,34 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 // one corner of a model: in its own metres (x forward, y left, z up; the origin on the ground under the main gear),
 // banked (roll about x), pitched (about y), turned to its heading (i_dir: east and north of its nose) and moved to its
 // place (i_pos: Mercator, relative to the middle of the view; i_s: Mercator units per model metre, already enlarged far
-// out). The gear (material 8) folds to its bay (a_o) as i_h goes to 0; a propeller or rotor disc (9) carries its own
+// out; on the globe i_pos is on the unit sphere, i_s in its units, and east, north and up are those at i_ll, its
+// longitude and latitude, see place()). The gear (material 8) folds to its bay (a_o) as i_h goes to 0; a propeller or rotor disc (9) carries its own
 // flat coordinates and blade count in a_o. The shadow is a quad stretched to the wings' width (i_att.x); the line down
 // to the shadow a unit box stretched to the height (i_h). The outline pass pushes every corner out along its normal and
 // paints it in ink (not the gear, not the discs)
 const PLANE_VS = `#version 300 es
 uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm;
+uniform float u_globe; uniform mat4 u_flat; uniform vec2 u_morg;
 in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o;
-in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph;
+in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph; in vec3 i_ll;
 out vec3 v_n; out vec3 v_c; out float v_a; out float v_m; out float v_z; out vec2 v_uv; out float v_bl;
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 ry(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+// a point L east, north and up of i_pos (in i_pos's units) on the screen. Flat: Mercator (y to the south). On the
+// globe: along east, north and up at i_ll on the unit sphere; while the globe turns into the flat map (u_globe between
+// 0 and 1) blended with the same point on the flat map (Mercator units are the sphere's over 2 pi cos(latitude); i_ll.z
+// the height of i_pos), as MapLibre blends its tiles
+vec4 place(vec3 L) {
+  if (u_globe <= 0.0) return u_matrix * vec4(i_pos.x + L.x, i_pos.y - L.y, i_pos.z + L.z, 1.0);
+  float co = cos(i_ll.x), so = sin(i_ll.x), cl = cos(i_ll.y), sl = sin(i_ll.y);
+  vec3 E = vec3(co, 0.0, -so), N = vec3(-sl * so, cl, -sl * co), U = vec3(so * cl, sl, co * cl);
+  vec4 g = u_matrix * vec4(i_pos + E * L.x + N * L.y + U * L.z, 1.0);
+  if (u_globe >= 0.999) return g;
+  float k = 1.0 / (6.2831853 * cl);
+  vec2 m = vec2(i_ll.x / 6.2831853 + 0.5, 0.5 - log(tan(0.78539816 + i_ll.y * 0.5)) / 6.2831853) - u_morg;
+  vec4 f = u_flat * vec4(m.x + L.x * k, m.y - L.y * k, (i_ll.z + L.z) * k, 1.0);
+  return mix(f, g, u_globe);
+}
 void main() {
   vec3 p = a_p, n = a_n;
   v_m = a_m; v_uv = a_p.xy; v_bl = 0.0; v_z = 0.0;
@@ -879,16 +961,15 @@ void main() {
   vec2 f = i_dir, l = vec2(-i_dir.y, i_dir.x);
   if (a_m > 6.5 && a_m < 7.5) {
     // the line from the ground up to the aircraft
-    vec3 q = vec3(i_pos.xy + vec2(p.x, -p.y) * i_s, p.z * i_h);
     v_z = p.z * i_h; v_n = vec3(0.0, 0.0, 1.0);
-    gl_Position = u_matrix * vec4(q, 1.0);
+    gl_Position = place(vec3(p.x * i_s, p.y * i_s, p.z * i_h));
     return;
   }
   if (a_m > 4.5 && a_m < 5.5) {
     p.y *= i_att.x;
     vec2 en = f * p.x + l * p.y;
     v_n = vec3(0.0, 0.0, 1.0);
-    gl_Position = u_matrix * vec4(i_pos.xy + vec2(en.x, -en.y) * i_s, i_pos.z, 1.0);
+    gl_Position = place(vec3(en * i_s, 0.0));
     return;
   }
   if (u_outline > 0.5 && a_m > 7.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
@@ -901,10 +982,9 @@ void main() {
   p = att * p; n = att * n;
   vec2 en = f * p.x + l * p.y;
   vec2 ne = f * n.x + l * n.y;
-  vec3 q = vec3(i_pos.xy + vec2(en.x, -en.y) * i_s, i_pos.z + p.z * i_s);
   v_n = vec3(ne, n.z);
   if (u_outline > 0.5) v_m = -1.0;
-  gl_Position = u_matrix * vec4(q, 1.0);
+  gl_Position = place(vec3(en * i_s, p.z * i_s));
 }`;
 // the paint: white body, the airline's colour on the tail and the winglets, dark windows and intakes, grey engines, a
 // light belly, dark grey gear; the sun from the north-east and high as on the vehicles; the shadow a soft dark patch,
@@ -942,13 +1022,12 @@ void main() {
   float lit = 0.58 + 0.42 * max(dot(N, L), 0.0) + 0.08 * N.z;
   o = vec4(c * lit, 1.0) * v_a;
 }`;
+// (a badge: at its aircraft's place on the screen as the models' frame projected it, flat or on the globe)
 const TAG_VS = `#version 300 es
-uniform mat4 u_matrix; uniform vec2 u_px; in vec3 a_pos; in vec2 a_off; in vec2 a_uv; in float a_alpha; out vec2 v_uv; out float v_alpha;
+uniform vec2 u_px; in vec3 a_pos; in vec2 a_off; in vec2 a_uv; in float a_alpha; out vec2 v_uv; out float v_alpha;
 void main() {
   v_uv = a_uv; v_alpha = a_alpha;
-  vec4 c = u_matrix * vec4(a_pos, 1.0);
-  c.xy += vec2(a_off.x, -a_off.y) * u_px * c.w;
-  gl_Position = c;
+  gl_Position = vec4(a_pos.xy + vec2(a_off.x, -a_off.y) * u_px, 0.0, 1.0);
 }`;
 const TAG_FS = `#version 300 es
 precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;

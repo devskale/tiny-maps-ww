@@ -182,6 +182,15 @@ export function createRelay(opts = {}) {
       if (was && was.pt > a.pt) continue;
       if (was && !a.cs) a.cs = was.cs;
       a.seenAt = Date.now();
+      // its height and speed over the last half hour, a reading every 30 s at most (60 at most, for the card's
+      // profiles), and since when it is in the readings; gone with it from the store
+      a.first = was?.first ?? a.pt;
+      a.hist = was?.hist || [];
+      const last = a.hist[a.hist.length - 1];
+      if (!last || a.pt - last[0] >= 30) {
+        a.hist.push([Math.round(a.pt), a.ground ? 0 : a.alt ?? null, a.gs == null ? null : Math.round(a.gs)]);
+        if (a.hist.length > 60) a.hist.shift();
+      }
       store.set(a.hex, a);
     }
   }
@@ -541,10 +550,15 @@ export function createRelay(opts = {}) {
       if (!a) return reply(req, { hex: null }, 5);
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
       const both = Promise.all([a.cs ? route(a) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3)) : null]);
-      const [rt, al] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null]), 2500))]);
-      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city };
+      const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
+      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon };
+      // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
+      // when first seen climbing out; and the landing it expects when it is coming down at the one it goes to)
+      const off = rt && boards.get(rt.from.icao)?.get(a.hex), on = rt && boards.get(rt.to.icao)?.get(a.hex);
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
-        at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src }, 10);
+        at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(Date.now() / 1000),
+        first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
+        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, hist: a.hist || [], pending: !!pending }, pending ? 1 : 10);
     }
     if (path === "/health") {
       const wanted = [...wantedAt].filter(([, t]) => Date.now() - t < 60000).map(([id]) => id);
