@@ -4602,8 +4602,13 @@ function flyStrip(a) {
   }
   f.over.hidden = f.view !== "cockpit" || !below;
   if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
-  f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
-  f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
+  // (as pilots read them: feet and knots, the metres and km/h small under them)
+  const two = (big, small) => [document.createTextNode(big), el("small", "fly-sub", small)];
+  if (a.ground) f.vh.replaceChildren(tr("Am Boden"));
+  else if (a.alt != null) f.vh.replaceChildren(...two(fmt(Math.round(a.alt / 10) * 10) + " ft", fmt(Math.round(a.alt * 0.3048)) + " m"));
+  else f.vh.replaceChildren("–");
+  if (a.gs != null) f.vv.replaceChildren(...two(fmt(Math.round(a.gs)) + " kt", fmt(Math.round(a.gs * 1.852)) + " km/h"));
+  else f.vv.replaceChildren("–");
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
 }
 // flying along, frames as the view needs them: every display frame while looking round (and a second after), in turns,
