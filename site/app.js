@@ -3771,6 +3771,7 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  rideFoldButton();
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
@@ -3840,10 +3841,15 @@ const SIDE_D = 11;
 function sideCam(r, now, dt) {
   const H = map.getContainer().clientHeight || 1, pad = cardPad(), f = (H / 2) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 360);
   // (above the card at least 5.5 m from top to bottom: the vehicle and some street)
-  const want = r.sideD || Math.max(SIDE_D, Math.min(30, (5.5 * f) / Math.max(1, H - pad)));
+  // (and the whole vehicle across the width the card leaves free, a tram 34 m long too, up to 70 m away; the houses
+  // beside it still bring the camera nearer where the street is narrow, see sideRoom)
+  const W = map.getContainer().clientWidth || 1, cardEl = $("card"), cw = !cardEl.hidden && innerWidth > 640 ? cardEl.offsetWidth + 24 : 0;
+  const lenW = r.len ? ((r.len / 2 + 2) * f) / Math.max(80, (W - cw) / 2 - 16) : 0;
+  const want = r.sideD || Math.max(SIDE_D, Math.min(70, Math.max((5.5 * f) / Math.max(1, H - pad), lenW)));
   r.sideAt = want;
   const s = vehicles?.side?.(r.key, want);
   if (!s) return;
+  r.len = s.len;
   if (r.sbear == null) r.sbear = s.bearing;
   else { const d = ((s.bearing - r.sbear + 540) % 360) - 180; r.sbear += d * Math.min(1, dt * 2); }
   const h = (r.sbear * Math.PI) / 180, kx = 111320 * Math.cos((s.lat * Math.PI) / 180), room = sideRoom(r, s, h, kx, want, now);
@@ -3995,6 +4001,7 @@ function setView(view) {
   const was = riding.ego ? "ego" : riding.side ? "side" : "top";
   if (was === view) return;
   riding.ego = view === "ego"; riding.side = view === "side";
+  rideBlips(view !== "top");
   if (!riding.side) vehicles?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
@@ -4030,6 +4037,35 @@ function camLimits() {
   if (map.getMaxPitch() !== p) map.setMaxPitch(p);
   if (map.getMaxZoom() !== z) map.setMaxZoom(z);
 }
+// riding along: the card's list of stops folds away with a tap on the chevron in its head (kept), so the view is free
+function rideFoldButton() {
+  const card = $("card");
+  let b = $("cardFold");
+  if (!b) {
+    b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
+    b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); setFold(k); });
+    $("cardClose").before(b);
+  }
+  const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
+  setFold(localStorage.getItem("tv-ride-fold") === "on");
+}
+// riding in the driver's or the side view: the blips and saved places off the map (drawn over everything, they shone
+// through the tram and the houses); back as they were after
+function rideBlips(on) {
+  try {
+    if (on && !rideBlips.was) {
+      rideBlips.was = new Map();
+      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+        rideBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && rideBlips.was) {
+      for (const [id, v] of rideBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      rideBlips.was = null;
+    }
+  } catch { /* the style is being replaced */ }
+}
 function stopRide() {
   if (!riding) return;
   setView("top");
@@ -4040,6 +4076,7 @@ function stopRide() {
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
+  rideBlips(false);
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
   camLimits();

@@ -1297,3 +1297,13 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
   .fly-deck button { padding: 0 7px; font-size: 13px; }
   .fly-row { gap: 6px; }
 }
+
+/* riding along: the card's fold chevron (only then), and the folded card: its head and the ride buttons, no stops */
+.card-fold { display: none; }
+.riding .card-fold { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.card-fold svg { width: 20px; height: 20px; transition: transform .2s; }
+.card.ride-fold .card-fold svg { transform: rotate(180deg); }
+.riding .card.ride-fold .stops, .riding .card.ride-fold .card-status, .riding .card.ride-fold .card-lines, .riding .card.ride-fold .veh-ad { display: none; }
+/* riding along the ride buttons are the card's last row: with "route here" and "report" below them the sticky row slid up
+   to its own place at the end of the list */
+.riding #cardRoute, .riding #cardReport { display: none !important; }
