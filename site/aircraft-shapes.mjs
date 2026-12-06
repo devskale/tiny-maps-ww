@@ -1120,13 +1120,23 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   return c;
 }
 #endif
+// the light on a paint colour c: the sky from all round (a white fuselage's shaded side a light grey, 0.77, its belly
+// 0.7) and the sun from the north-east and high, a little warm; then a soft shoulder from 0.85 so white in the sun stays
+// just under one (no flat burnt patch) and colours below it keep their value
+vec3 shoulder(vec3 x) { return mix(x, 0.85 + 0.15 * (1.0 - exp(-(x - 0.85) / 0.15)), step(0.85, x)); }
+vec3 sunLit(vec3 c, vec3 N, out float d, out float sky) {
+  vec3 L = normalize(vec3(0.45, 0.62, 0.68));
+  d = max(dot(N, L), 0.0); sky = 0.5 + 0.5 * N.z;
+  return c * (vec3(0.7 + 0.14 * sky) + vec3(1.0, 0.96, 0.88) * 0.36 * d);
+}
 // far out: the fuselage's top and belly, its nose and the tail's colour on it, the fin's main colour, the engines'
 // and winglets' colours; none of the windows or lines, no shine
 vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
+  float d, sky;
   vec3 c = vec3(0.8, 0.82, 0.85);
   vec4 A = T(lv, 5);
   vec3 tail = A.r < -0.5 ? icol : A.rgb;
-  if (lv == 0 && T(int(z.w + 0.5), 13).z > 0.5) return vec3(0.5, 0.54, 0.57) * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
+  if (lv == 0 && T(int(z.w + 0.5), 13).z > 0.5) return shoulder(sunLit(vec3(0.5, 0.54, 0.57), N, d, sky));
   if (m == 0) {
     vec4 T0 = T(lv, 0), T1 = T(lv, 1), T11 = T(lv, 11), T12 = T(lv, 12);
     float hgt = z.z > 0.5 && z.z < 1.5 ? 1.0 : cos(z.y), xn = z.x / max(T(int(z.w + 0.5), 0).x, 1.0);
@@ -1137,7 +1147,7 @@ vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
   else if (m == 1 || m == 12) c = tail;
   else if (m == 3) c = T(lv, 9).rgb;
   else if (m == 2 || m == 6 || m == 8 || m == 11) c = vec3(0.2, 0.22, 0.25);
-  return c * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
+  return shoulder(sunLit(c, N, d, sky));
 }
 // (FAR defined: the program for far out, below zoom 9, where each aircraft is a few dozen pixels: the plain paint
 // only, a short shader)
@@ -1172,14 +1182,13 @@ vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
   else if (m == 12) { vec4 Wl = T(lv, 10); c = Wl.r < -0.5 ? (T(lv, 5).r < -0.5 ? icol : T(lv, 5).rgb) : Wl.rgb; }
   else if (m == 11) c = vec3(0.56, 0.58, 0.61);   // (the core and plug: metal)
   gloss = glass > 0.5 ? 1.0 : m == 0 || m == 1 || m == 3 || m == 12 ? 0.4 : 0.15;
-  vec3 L = normalize(vec3(0.45, 0.62, 0.68));
-  float d = max(dot(N, L), 0.0), sky = 0.5 + 0.5 * N.z;
-  vec3 lit = c * (0.5 + 0.42 * d + 0.12 * sky);
+  float d, sky;
+  vec3 lit = sunLit(c, N, d, sky);
   // the sky in the glass, and a little shine on the paint
   if (glass > 0.0) lit = mix(lit, lit + vec3(0.16, 0.2, 0.26) * sky, glass * 0.8);
-  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  vec3 H = normalize(normalize(vec3(0.45, 0.62, 0.68)) + vec3(0.0, 0.0, 1.0));
   lit += vec3(1.0) * pow(max(dot(N, H), 0.0), 28.0) * 0.18 * gloss;
-  return lit;
+  return shoulder(lit);
 }
 #endif
 `;
