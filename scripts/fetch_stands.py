@@ -11,7 +11,8 @@ Data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/cop
 A file: { icao, p: [lon, lat, ref, gate, ...] }: aeroway=parking_position (gate 0) and aeroway=gate (gate 1) with a
 ref, within 6 km of the airport's reference point. A stand mapped as its lead-in line is placed where the aircraft
 stops: the line's end that site/data/taxiways/<ICAO>.json has as a stand (else its last point); a stand
-mapped as an area at its middle. A gate whose ref a stand within 80 m has too is left out: one number per spot.
+mapped as an area at its middle. Of one stand mapped several times (a point, the pieces of its line) only the surest
+spot stays. A gate whose ref a stand within 80 m has too is left out: one number per spot.
 """
 import json, math, os, sys, time, urllib.parse, urllib.request
 
@@ -82,19 +83,30 @@ def main():
         per[ap["icao"]].append((t.get("aeroway") == "gate", ref, pts))
     for ap in AIRPORTS:
         known = taxiway_stands(ap["icao"])
-        stands, gates = [], []
+        cands, gates = [], []
         for gate, ref, pts in per[ap["icao"]]:
+            # how sure the spot is: 0 a point, 1 an area's middle, 2 a lead-in line's end the taxiway file has as a
+            # stand (where the aircraft stops), 3 a lead-in line's last point
             if len(pts) == 1:
-                lat, lon = pts[0]
+                (lat, lon), rank = pts[0], 0
             elif el_closed(pts):
-                # (an area: its middle)
-                lat, lon = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+                lat, lon, rank = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), 1
             else:
-                # a lead-in line: where the aircraft stops, the end the taxiway file has as a stand, else its last point
                 ends = [pts[0], pts[-1]]
                 near = [min((math.hypot(x - sx, y - sy) for sx, sy in known), default=1e9) for x, y in (metres(ap, *e) for e in ends)]
-                lat, lon = ends[0] if near[0] < near[1] and near[0] < 20 else ends[1]
-            (gates if gate else stands).append((round(lon, 6), round(lat, 6), ref))
+                i = 0 if near[0] < near[1] else 1
+                (lat, lon), rank = (ends[i], 2) if near[i] < 20 else (ends[1], 3)
+            if gate:
+                gates.append((round(lon, 6), round(lat, 6), ref))
+            else:
+                cands.append((rank, round(lon, 6), round(lat, 6), ref))
+        # one number per stand: a stand is often mapped as a point and its lead-in line in several pieces, all with
+        # its ref; of those within 300 m of each other only the surest spot stays
+        stands = []
+        for rank, lon, lat, ref in sorted(cands, key=lambda c: c[0]):
+            x, y = metres(ap, lat, lon)
+            if not any(r == ref and math.hypot(x - sx, y - sy) < 300 for sx, sy, r in ((*metres(ap, la, lo), rr) for lo, la, rr in stands)):
+                stands.append((lon, lat, ref))
         out = [v for lon, lat, ref in stands for v in (lon, lat, ref, 0)]
         kept_gates = 0
         for lon, lat, ref in gates:
