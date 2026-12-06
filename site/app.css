@@ -1020,6 +1020,12 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-follow svg .dot { fill: currentColor; stroke: none; }
 .card-follow.tight { width: 44px; padding: 0; }
 .card-follow.tight span { display: none; }
+/* still no room (a long word for Mitfliegen on a narrow phone): the words a little smaller, then on two lines at their spaces */
+.card-ride-row.snug { gap: 6px; }
+.card-ride-row.snug .card-ride { padding-left: 8px; padding-right: 8px; font-size: 14px; letter-spacing: .03em; }
+.card-ride-row.snug .card-ego:not(.card-side):not(.card-follow) { padding: 0 8px; font-size: 13px; letter-spacing: .02em; }
+.card-ride-row.wrap .card-ride, .card-ride-row.wrap .card-ego { min-width: 0; white-space: normal; line-height: 1.1; overflow-wrap: normal; hyphens: manual; }
+.card-ride-row.wrap .card-ego:not(.card-side):not(.card-follow) { flex: 0 1 auto; }
 .card-ride-row .card-follow[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
 .card-ride-row { margin-top: 12px; }
 /* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */

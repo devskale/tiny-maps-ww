@@ -3875,12 +3875,19 @@ function stopFollow(note = "") {
   map.setTransformCameraUpdate?.(null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   // (an aircraft held in the air: the camera stays where it is, the map's middle back down on the ground)
+  // The middle slides down the same line of sight to the ground (further on along the bearing the more tilted) and the
+  // zoom goes out by the longer way to it: the picture does not move
   if (f.hex) {
     try {
-      const at = map.getCameraLngLat?.(), alt = map.getCameraAltitude?.();
+      const e = map.getCenterElevation?.() ?? 0;
       map.setCenterClampedToGround?.(f.clamp);
-      if (at && Number.isFinite(alt)) { const c = map.calculateCameraOptionsFromCameraLngLatAltRotation(at, alt, map.getBearing(), map.getPitch()); map.jumpTo({ ...c, elevation: c.elevation ?? 0 }); }
-      else map.jumpTo({ elevation: 0 });
+      if (e > 0.5) {
+        const c = map.getCenter(), R = Math.PI / 180, pr = Math.min(85, map.getPitch()) * R, br = map.getBearing() * R;
+        const k = (0.5 * map.getCanvas().clientHeight) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * R) / 2);
+        const D = (k * 40075016.686 * Math.cos(c.lat * R)) / (512 * 2 ** map.getZoom()), along = e * Math.tan(pr), D2 = D + e / Math.cos(pr);
+        const lat = c.lat + (Math.cos(br) * along) / 111320, lng = c.lng + (Math.sin(br) * along) / (111320 * Math.cos(c.lat * R));
+        map.jumpTo({ center: [lng, lat], zoom: Math.log2((k * 40075016.686 * Math.cos(lat * R)) / (512 * D2)), elevation: 0 });
+      } else map.jumpTo({ elevation: 0 });
     } catch { map.setCenterClampedToGround?.(f.clamp); }
   }
   restorePadding(f.pad);
@@ -3894,15 +3901,22 @@ function followButton() {
   if (!b) return;
   const show = !card.hidden && !riding && !document.body.classList.contains("riding") && (kind === "flugzeug" ? !!b.dataset.hex : kind === "fahrzeug" && !!shownVehicle && !!vehOf(shownVehicle.key));
   b.hidden = !show;
+  b.parentElement.classList.remove("snug", "wrap");
   if (!show) return;
   const on = !!following && (kind === "flugzeug" ? following.hex === b.dataset.hex : following.key === shownVehicle.key);
   b.setAttribute("aria-pressed", String(on));
   const label = tr("Folgen");
   b.querySelector("span").textContent = label; b.setAttribute("aria-label", label); b.title = `${label} (${keyName(keyBinds().follow || "v")})`;
+  // (still no room, a long word for Mitfliegen on a narrow phone: the row's words a little smaller, then on two lines
+  // at their spaces, never broken inside a word)
   b.classList.remove("tight");
   const row = b.parentElement, r = row.getBoundingClientRect();
-  if (r.width && b.getBoundingClientRect().right > r.right - parseFloat(getComputedStyle(row).paddingRight || 0) + 0.5) b.classList.add("tight");
+  if (!r.width) return;
+  const over = () => b.getBoundingClientRect().right > r.right - parseFloat(getComputedStyle(row).paddingRight || 0) + 0.5
+    || [...row.children].some((x) => !x.hidden && x.scrollWidth > x.clientWidth + 1);
+  if (over()) { b.classList.add("tight"); if (over()) { row.classList.add("snug"); if (over()) row.classList.add("wrap"); } }
 }
+if (new URLSearchParams(location.search).has("test")) window.__followFit = followButton;
 function toggleFollow() {
   const b = $("cardFollow");
   if (!b || b.hidden) return;
