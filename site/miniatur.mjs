@@ -341,7 +341,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     keep("haupt", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
     // the U-Bahn lines from afar only: close up the model shows the city as it is, and the trains ride on top. (A line
     // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
-    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 12, 0.8, 13.2, 0.5, 13.6, 0]);
+    // (and, as in the game look, only from the zoom where the U-Bahn blips come in: none on the map of all Austria)
+    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
