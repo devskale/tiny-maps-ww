@@ -735,6 +735,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // flickered; up there nothing on the map stands in front of them (no houses that far out), and the far side of
         // the globe is left out before. Each plane still hides its own far wing)
         if (!shadows) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); }
+        // (far out the outline is layered too, so it writes its depth: a lower plane's body then stays under it)
+        gl.uniform1f(prog.u.u_sep, shadows ? 0 : 1);
+        // (the map gives each of its layers a thin slice of the depth range; far out the planes take all of it, the
+        // depth already cleared, so their layers stay apart)
+        const range = shadows ? null : gl.getParameter(gl.DEPTH_RANGE);
+        if (!shadows) { gl.depthRange(0, 1); gl.depthMask(true); }
         gl.uniform1f(prog.u.u_outline, 1);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.uniform1f(prog.u.u_outline, 0);
@@ -743,6 +749,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(false);
         drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
         drawMesh(STALK, starts[STALK], counts[STALK]);
+        if (range) gl.depthRange(range[0], range[1]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
       }
@@ -952,7 +959,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 // to the shadow a unit box stretched to the height (i_h). The outline pass pushes every corner out along its normal and
 // paints it in ink (not the gear, not the discs)
 const PLANE_VS = `#version 300 es
-uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm;
+uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm; uniform float u_sep;
 uniform float u_globe; uniform mat4 u_flat; uniform vec2 u_morg;
 in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o;
 in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph; in vec3 i_ll;
@@ -1005,6 +1012,14 @@ void main() {
   v_n = vec3(ne, n.z);
   if (u_outline > 0.5) v_m = -1.0;
   gl_Position = place(vec3(en * i_s, p.z * i_s));
+  // (far out each plane is drawn many times its size, and two near each other then cut through one another in space,
+  // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
+  // the higher one in front (a little spread for the same height), its own shape kept inside it, the outline just behind)
+  if (u_sep > 0.5) {
+    float hm = i_ll.z * 6378137.0 + fract(sin(dot(i_ll.xy, vec2(127.1, 311.7))) * 43758.5453) * 30.0;
+    float d = 0.9 - clamp(hm / 16000.0, 0.0, 1.0) * 0.8 - clamp(p.z / 40.0, -0.5, 0.5) * 4e-5 + (u_outline > 0.5 ? 4e-5 : 0.0);
+    gl_Position.z = d * gl_Position.w;
+  }
 }`;
 // the paint: white body, the airline's colour on the tail and the winglets, dark windows and intakes, grey engines, a
 // light belly, dark grey gear; the sun from the north-east and high as on the vehicles; the shadow a soft dark patch,
