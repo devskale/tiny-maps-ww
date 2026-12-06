@@ -114,6 +114,8 @@ export function normalise(a, now, src) {
     // seen on 2026-12-06 at VIE, an A319 turning off the runway kept "track 295.66" for half a minute)
     alt, gs: num(a.gs), trk: ground ? num(a.true_heading) ?? num(a.track) : num(a.track) ?? num(a.true_heading), vr: num(a.baro_rate) ?? num(a.geom_rate),
     pt: now - age, cat: a.category || "", cls: modelClass(t, a.category), src,
+    // (the transponder code it sends, four octal digits)
+    sq: typeof a.squawk === "string" && /^[0-7]{4}$/.test(a.squawk) ? a.squawk : "",
   };
 }
 
@@ -267,6 +269,26 @@ export function usualTime(events, from, to, nowS, near = nowS) {
   return { t: Math.round(best), n: use.length, mad: Math.round(mad) };
 }
 
+// an airframe's airline from its sightings [[prefix, t (s)], ...] (a sighting a callsign, at most one an hour):
+// each weighs less the older it is (half after three weeks); the airline with over 80 % of the weight and two
+// sightings or more is its airline. A new owner (a sale, a lease return, a merger as Lauda into Ryanair): when the
+// newest three or more sightings, on two days at least, all name another airline, that one, and the old one as
+// `was`. One day under another callsign (a wet lease, a charter) changes nothing. Returns { owner, was } or null
+export function ownerFrom(sightings, now) {
+  if (!sightings?.length) return null;
+  const w = new Map(), n = new Map();
+  for (const [k, t] of sightings) { w.set(k, (w.get(k) || 0) + 0.5 ** ((now - t) / (21 * 86400))); n.set(k, (n.get(k) || 0) + 1); }
+  let best = null, bw = 0, all = 0;
+  for (const [k, v] of w) { all += v; if (v > bw) { bw = v; best = k; } }
+  let owner = (n.get(best) || 0) >= 2 && bw > 0.8 * all ? best : null;
+  // (the newest run of one airline, if it is not the owner: three sightings on two days or more switch it)
+  const last = sightings[sightings.length - 1][0];
+  let run = 0, days = new Set();
+  for (let i = sightings.length - 1; i >= 0 && sightings[i][0] === last; i--) { run++; days.add(Math.floor(sightings[i][1] / 86400)); }
+  if (last !== owner && run >= 3 && days.size >= 2) return { owner: last, was: owner && owner !== last ? owner : best !== last ? best : null };
+  return owner ? { owner, was: null } : null;
+}
+
 // an aircraft's state at an airport: "L" clearly landing there (on the runway's line, coming down along a glide
 // path), "D" just taken off from there (climbing away, still low), "T" rolling on the ground there, "G" standing
 // there; null for anything else. A light aircraft low near the field but not on a runway's line is none of them
@@ -380,6 +402,9 @@ export function createRelay(opts = {}) {
       const was = store.get(a.hex);
       if (was && was.pt > a.pt) continue;
       if (was && !a.cs) a.cs = was.cs;
+      // (its last airline callsign, kept three days with the learnt times: parked aircraft often send none, and the
+      // card still knows whose it is: "laut letztem Flug")
+      if (/^[A-Z]{3}\d/.test(a.cs)) { lastCs.set(a.hex, { cs: a.cs, t: Math.round(a.pt) }); sightAirline(a.hex, a.cs, a.pt, a.r); }
       // (from the ground into the air, or back, between two readings at most 90 s apart, at one of the world's
       // airports that has no board of its own: a take-off or a landing, learnt; the boards' airports learn above)
       if (was && was.ground !== a.ground && a.pt - was.pt < 90) {
@@ -716,6 +741,37 @@ export function createRelay(opts = {}) {
     if (O.stateDir) { stateLines.push(e); if (!stateTimer) stateTimer = setTimeout(flushState, 10000); }
   }
   const dayFile = (t) => `${O.stateDir}/events-${new Date(t * 1000).toISOString().slice(0, 10)}.ndjson`;
+  // hex -> { cs, t }: the last airline callsign each aircraft sent; with AIR_STATE_DIR kept in callsigns.json (every
+  // ten minutes, three days)
+  const lastCs = new Map();
+  let csSavedAt = 0;
+  // the airline of each airframe (hex): the three-letter prefixes of the airline callsigns it sent, a sighting a
+  // callsign (and at most one an hour); once one has two sightings or more and over 80 % of them, that is its airline,
+  // also when it sends no callsign or another (a ferry, a test flight). Never over a live callsign: a different one
+  // is a wet lease, the card then says whose aircraft it is. Kept 90 days, 200,000 airframes at most, in owners.json
+  const owners = new Map();   // hex -> { s: [[prefix, t], ...] (the newest 40), cs, t, r }
+  function sightAirline(hex, cs, t, reg = "") {
+    const o = owners.get(hex) || { s: [], cs: "", t: 0, r: "" };
+    if (o.cs !== cs || t - o.t > 3600) { o.s.push([cs.slice(0, 3), Math.round(t)]); o.s.sort((p, q) => p[1] - q[1]); if (o.s.length > 40) o.s.shift(); }
+    o.cs = cs; o.t = Math.max(o.t, Math.round(t));
+    // (a new registration for the same transponder: re-registered in another country; the newest one counts)
+    if (reg) o.r = reg;
+    owners.set(hex, o);
+    if (owners.size > 200000) owners.delete(owners.keys().next().value);
+  }
+  const ownerInfo = (hex) => ownerFrom(owners.get(hex)?.s, clock() / 1000);
+  const ownerOf = (hex) => ownerInfo(hex)?.owner || null;
+  async function saveCallsigns() {
+    if (!O.stateDir || clock() - csSavedAt < 600000) return;
+    csSavedAt = clock();
+    const old = clock() / 1000 - 3 * 86400, gone = clock() / 1000 - 90 * 86400;
+    for (const [k, v] of lastCs) if (v.t < old) lastCs.delete(k);
+    for (const [k, v] of owners) if (v.t < gone) owners.delete(k);
+    try {
+      await Deno.writeTextFile(`${O.stateDir}/callsigns.json`, JSON.stringify([...lastCs]));
+      await Deno.writeTextFile(`${O.stateDir}/owners.json`, JSON.stringify([...owners]));
+    } catch (err) { stats.lastError = "state: " + err.message; }
+  }
   async function flushState() {
     stateTimer = 0;
     const lines = stateLines; stateLines = [];
@@ -744,7 +800,11 @@ export function createRelay(opts = {}) {
       }
     } catch (err) { stats.lastError = "state: " + err.message; }
   }
-  const stateReady = loadState();
+  const stateReady = loadState().then(async () => {
+    if (!O.stateDir) return;
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/callsigns.json`))) lastCs.set(k, v); } catch { /* none yet */ }
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/owners.json`))) owners.set(k, v); } catch { /* none yet */ }
+  });
   // the usual landing time of an aircraft's flight today (s), for its route now; null when the checks are not met
   const usualCache = new Map();
   function usualOf(a, r, k = "L") {
@@ -792,6 +852,9 @@ export function createRelay(opts = {}) {
           tr = await r.json();
         } catch { return off("error"); } finally { clearTimeout(timer); }
       }
+      // (the callsigns it flew under today: each a sighting of its airline)
+      const seen = new Set();
+      for (const q of tr?.trace || []) { const f = typeof q?.[8]?.flight === "string" ? q[8].flight.trim().toUpperCase() : ""; if (/^[A-Z]{3}\d[A-Z0-9]*$/.test(f) && !seen.has(f)) { seen.add(f); sightAirline(hex, f, (tr.timestamp || 0) + q[0]); } }
       const place = (x) => x && { icao: x.icao, iata: x.iata, city: apByIcao.get(x.icao)?.city || x.city || x.name };
       // (the flights done today; the one under way is the card's own)
       const legs = legsOf(tr).filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
@@ -1117,6 +1180,8 @@ export function createRelay(opts = {}) {
     // a row: as before, and last the seconds since its real reading. A row moved on by the relay (that reading more than
     // STALE s old) has the place, height and track of now and the age 0: the client carries it on from there and fades it
     // the older its reading is
+    saveCallsigns();
+    for (const [a] of list) for (const c of [lastCs.get(a.hex)?.cs?.slice(0, 3), ownerOf(a.hex)]) { const al = c && airlines?.get(c); if (al) als[c] = al.name; }
     const ac = list.slice(0, 800).map(([a, p, age]) => {
       const moved = p !== a, vr = moved ? p.vr : a.vr, hit = a.cs && routeCache.get(a.cs), r = routeOf(a);
       // (its take-off as the relay saw it at the airport it came from, est. when worked out; the landing it expects)
@@ -1125,7 +1190,11 @@ export function createRelay(opts = {}) {
         a.gs == null ? null : Math.round(a.gs), p.trk == null ? null : Math.round(p.trk * 10) / 10, vr == null ? null : Math.round(vr),
         moved ? 0 : Math.round(age * 100) / 100, a.cls, a.st || "", groundOf(a), Math.round(age * 10) / 10,
         r ? r.from.icao + "-" + r.to.icao : hit ? "-" : "", off?.departed ? Math.round(off.departed) : null, off?.departed && off.est ? 1 : 0,
-        on?.eta && !on.landed ? Math.round(on.eta) : null, (!a.ground && usualOf(a, r)?.t) || null];
+        on?.eta && !on.landed ? Math.round(on.eta) : null, (!a.ground && usualOf(a, r)?.t) || null,
+        // (no callsign now: the last one it sent, and when)
+        !a.cs && lastCs.has(a.hex) ? lastCs.get(a.hex).cs : null, !a.cs && lastCs.has(a.hex) ? lastCs.get(a.hex).t : null, ownerOf(a.hex),
+        // (its transponder code, only while the reading is at most a minute old)
+        a.sq && age <= 60 ? a.sq : null];
     });
     return { now: Math.round(now * 1000) / 1000, src, ac, ap: aps, al: als };
   }
@@ -1176,7 +1245,10 @@ export function createRelay(opts = {}) {
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
-        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending }, pending ? 1 : 10);
+        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending,
+        squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
+        owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
+          was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending ? 1 : 10);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();

@@ -1211,3 +1211,37 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
   .fly-views button { flex: 1; padding: 12px 0; }
   .fly-out { padding: 16px 12px; }
 }
+/* the aircraft card, 2026-12-06: what it does now first and large, how fresh the reading is (ticking: green, amber
+   over 20 s, red past 2 min), the route as one calm row (codes, the bar between them, the cities under them), the
+   values in a quiet grid, then the times */
+.air-state { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.air-state b { font: 700 22px/1.15 var(--font-ui); }
+.air-state b.is-late { color: #FFC24A; }
+.air-fresh { display: flex; align-items: center; gap: 6px; font: 500 13px/1.2 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.air-fresh i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #7CE6A2; }
+.air-fresh.is-old { color: #FFC24A; } .air-fresh.is-old i { background: #FFC24A; }
+.air-fresh.is-none { color: #FF8A8A; } .air-fresh.is-none i { background: #FF8A8A; }
+.air-trip:not(.is-unknown) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.air-trip:not(.is-unknown) .air-ends { display: contents; }
+.air-trip:not(.is-unknown) .air-end { grid-row: 1; grid-column: 1; }
+.air-trip:not(.is-unknown) .air-end.is-to { grid-column: 3; align-items: flex-end; text-align: end; }
+.air-trip:not(.is-unknown) .air-track { grid-row: 1; grid-column: 2; margin: 0; height: 20px; }
+.air-trip .air-code { font-size: 20px; }
+.air-trip .air-city { font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
+.air-trip .air-apt { display: none; }
+.air-vals { gap: 1px; background: rgb(255 255 255 / .08); }
+.air-val { background: var(--hud-solid); padding: 8px 10px; }
+.air-val[hidden] { display: none; }
+.air-val dt { font-size: 11px; letter-spacing: .08em; }
+.air-val dd { font-size: 17px; }
+.air-val small { font-size: 13px; }
+.air-times-box { margin-top: 12px; }
+.air-times-box .air-when b { font-size: 15px; }
+.air-times-box .air-when span { font-size: 13px; }
+.air-infer { display: block; margin-top: 4px; font: 600 12px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; opacity: .85; }
+/* the card's quiet row: transponder code and Mode-S address; a special code under it, plainly */
+.air-ids { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 0; font: 500 13px/1.3 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.air-sq { align-self: flex-start; padding: 3px 8px; font: 700 13px/1.3 var(--font-ui); color: #F5F8FC; background: rgb(255 255 255 / .1); }
+.air-sq[hidden] { display: none; }
+.air-sq.is-sos { background: #E0242B; color: #fff; }
+.air-sq.is-late { background: #FFC24A; color: #0A121E; }

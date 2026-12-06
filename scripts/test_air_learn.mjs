@@ -5,7 +5,7 @@
 // 2. The relay itself learning take-offs and landings from replayed readings over several days (its own clock), keeping
 //    them in a state directory and reading them back after a restart.
 // 3. legsOf on a readsb trace of three flights; parseAvinor on a sample of the feed.
-import { usualTime, legsOf, parseAvinor, createRelay, airportNear } from "../relay/air.mjs";
+import { usualTime, legsOf, parseAvinor, createRelay, airportNear, ownerFrom } from "../relay/air.mjs";
 
 let fails = 0;
 const ok = (cond, what) => { console.log((cond ? "ok   " : "FAIL ") + what); if (!cond) fails++; };
@@ -78,7 +78,7 @@ ok(L.filter((e) => e.k === "L" && e.a === "LOWW").length === 5, `learnt ${L.leng
 await relay._flushState();
 relay.close();
 const files = [...Deno.readDirSync(dir)].map((f) => f.name).sort();
-ok(files.length === 5, `state files: ${files.join(" ")}`);
+ok(files.filter((f) => f.startsWith("events-")).length === 5 && files.includes("owners.json") && files.includes("callsigns.json"), `state files: ${files.join(" ")}`);
 now = (D0 + 5 * day + 9 * 3600) * 1000;
 relay = mk();
 await relay._stateReady;
@@ -113,6 +113,27 @@ const xml = `<?xml version="1.0" encoding="ISO-8859-1"?><airport name="OSL"><fli
 const F = parseAvinor(xml);
 ok(F.length === 3 && F[0].id === "SK4035" && F[0].st === "E" && hm(F[0].at) === "12:58" && F[1].dir === "D" && F[1].st === "" && F[2].st === "C",
   `Avinor: ${F.map((f) => `${f.id} ${f.dir} ${hm(f.sched)} ${f.st}${f.at ? " " + hm(f.at) : ""}`).join(", ")}`);
+
+// 4. an airframe's airline: sightings [prefix, t], a few a day
+const sight = (k, days, perDay = 3, from = 0) => Array.from({ length: days * perDay }, (_, i) => [k, D0 + (from + Math.floor(i / perDay)) * day + 3600 * (6 + (i % perDay) * 4)]);
+// Austrian for three weeks, then one day under Lufthansa (a wet lease): still Austrian
+let S = [...sight("AUA", 20), ...sight("DLH", 1, 3, 20)];
+let o = ownerFrom(S, D0 + 21 * day + 3600);
+ok(o?.owner === "AUA", `a day's wet lease keeps the owner: ${o?.owner}`);
+// sold: Eurowings for two weeks, then Lufthansa on three days: Lufthansa, once Eurowings
+S = [...sight("EWG", 14), ...sight("DLH", 3, 2, 14)];
+o = ownerFrom(S, D0 + 17 * day);
+ok(o?.owner === "DLH" && o.was === "EWG", `a new owner after three days: ${o?.owner}, was ${o?.was}`);
+// two sightings on one day only: not yet
+S = [...sight("EWG", 14), ...sight("DLH", 1, 3, 14)];
+o = ownerFrom(S, D0 + 15 * day);
+ok(o?.owner === "EWG", `three sightings on one day do not switch: ${o?.owner}`);
+// a merger: Lauda (LDM) for a month, then Ryanair (RYR) every day: Ryanair from the second day on
+S = [...sight("LDM", 30), ...sight("RYR", 2, 2, 30)];
+o = ownerFrom(S, D0 + 32 * day);
+ok(o?.owner === "RYR" && o.was === "LDM", `the merger: ${o?.owner}, was ${o?.was}`);
+// a single sighting: no owner
+ok(ownerFrom([["AFR", D0]], D0 + 3600) === null, "one sighting: none");
 
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

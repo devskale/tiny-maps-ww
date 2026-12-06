@@ -617,7 +617,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       ingest(p, row, j.now, T, nowMs, apts);
       Object.assign(p, { cs, r, st, alt, gsKt: gs, vrFpm: vr, seen: Date.now(), miss: 0, colour: airlineColour(cs) });
       // (the route the relay worked out ahead, its take-off and landing: an older relay sends none of these)
-      if (row.length > 15) { p.rt = row[15]; p.dep = row[16]; p.depEst = row[17]; p.eta = row[18]; p.usual = row[19] ?? null; }
+      if (row.length > 15) { p.rt = row[15]; p.dep = row[16]; p.depEst = row[17]; p.eta = row[18]; p.usual = row[19] ?? null; p.lastCs = row[20] || null; p.lastCsT = row[21] || null; p.owner = row[22] || null; p.sq = row[23] || null; }
+      // (no callsign now, parked: the airline's colour by the airframe's own airline, else by the last callsign)
+      if (!cs && (p.owner || p.lastCs)) p.colour = airlineColour(p.owner || p.lastCs);
       if (p.label !== (cs || r || hex.toUpperCase())) { p.label = cs || r || hex.toUpperCase(); p.slot = -1; }
     }
     // one in the asked box but not in the answer: gone from the readings (landed out of reach, out of range); after
@@ -954,18 +956,20 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   const SW = 128, SH = 32, COLS = 8, ROWS = 32, slots = new Map();
   let atlas = null, atlasTex = null, atlasDirty = false, tagV = new Float32Array(64 * 32), slotUse = 0;
   function slotFor(p) {
-    if (p.slot >= 0 && slots.get(p.slot)?.hex === p.hex && slots.get(p.slot)?.label === p.label) { slots.get(p.slot).seen = ++slotUse; return p.slot; }
+    const sos = p.sq === "7700";
+    if (p.slot >= 0 && slots.get(p.slot)?.hex === p.hex && slots.get(p.slot)?.label === p.label && slots.get(p.slot)?.sos === sos) { slots.get(p.slot).seen = ++slotUse; return p.slot; }
     let slot = -1;
     if (slots.size < COLS * ROWS) slot = slots.size;
     else { let old = Infinity; for (const [k, v] of slots) if (v.seen < old) { old = v.seen; slot = k; } }
-    slots.set(slot, { hex: p.hex, label: p.label, seen: ++slotUse });
+    slots.set(slot, { hex: p.hex, label: p.label, seen: ++slotUse, sos });
     if (!atlas) { atlas = document.createElement("canvas"); atlas.width = SW * COLS; atlas.height = SH * ROWS; }
     const g = atlas.getContext("2d"), x = (slot % COLS) * SW, y = Math.floor(slot / COLS) * SH;
     g.clearRect(x, y, SW, SH);
     g.font = '700 22px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
     const w = Math.min(SW - 2, Math.ceil(g.measureText(p.label).width) + 16);
     p.tagW = w;
-    g.fillStyle = "#0A121E"; rr(g, x + 1, y + 1, w, SH - 2, 6); g.fill();
+    // (squawking 7700, a general emergency: the rim red)
+    g.fillStyle = sos ? "#E0242B" : "#0A121E"; rr(g, x + 1, y + 1, w, SH - 2, 6); g.fill();
     g.fillStyle = p.colour; rr(g, x + 3.5, y + 3.5, w - 5, SH - 7, 4); g.fill();
     g.fillStyle = inkOn(p.colour); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(p.label, x + 1 + w / 2, y + SH / 2 + 1, w - 8);
     atlasDirty = true;
@@ -1091,7 +1095,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const route = f && place(f) && place(t) ? { from: place(f), to: place(t) } : null;
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
-      route, routeKnown: p.rt === "-" || !!route, airline: p.cs ? alInfo.get(p.cs.slice(0, 3)) || null : null, prop: p.spec.eng === "prop" || p.spec.kind !== "jet",
+      route, routeKnown: p.rt === "-" || !!route, airline: (p.cs || p.owner || p.lastCs) ? alInfo.get((p.cs || p.owner || p.lastCs).slice(0, 3)) || null : null,
+      lastCs: p.cs ? null : p.lastCs || null, lastCsT: p.cs ? null : p.lastCsT || null, owner: p.owner || null, squawk: p.sq || null,
+      // (another airline flying the airframe: a wet lease, whose aircraft it is)
+      operator: p.owner && /^[A-Z]{3}\d/.test(p.cs || "") && p.cs.slice(0, 3) !== p.owner ? alInfo.get(p.owner) || p.owner : null, prop: p.spec.eng === "prop" || p.spec.kind !== "jet",
       dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0,
       goAround: performance.now() - (p.goAround ?? -1e9) < 90000 };
   }
