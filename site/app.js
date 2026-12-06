@@ -4158,6 +4158,7 @@ function stopFly(quiet = false, note = "") {
   cancelAnimationFrame(f.raf);
   flying = null;
   f.ctlSize?.disconnect();
+  f.over?.remove();
   f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
@@ -4194,8 +4195,8 @@ function flyRoute() {
 function buildFlyHud() {
   const f = flying;
   const hud = el("header", "fly-strip"), head = el("div", "fly-head"), cs = el("span", "fly-cs", f.label), text = el("div", "fly-text");
-  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label); f.over = el("span", "fly-over"); f.over.hidden = true;
-  text.append(f.phase, f.title, f.over); head.append(cs, text);
+  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label); f.over = el("div", "fly-over"); f.over.hidden = true;
+  text.append(f.phase, f.title); head.append(cs, text);
   // (a tap on the strip folds it to one slim line, the windscreen free; again opens it. Remembered; with nothing
   // remembered it starts folded in the cockpit on a phone)
   const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
@@ -4236,11 +4237,12 @@ function buildFlyHud() {
   snd.setAttribute("aria-pressed", String(flySound()));
   snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); if (flySound()) wakeCabin(); });
   const back = el("button", "fly-back", tr("Ansicht zurücksetzen")); back.type = "button"; back.hidden = true;
-  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
+  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; f.ckZoom = 1; f.far = 1; back.hidden = true; });
   f.back = back;
   ctl.append(back, el("div", "fly-row"), out);
   ctl.querySelector(".fly-row").append(views, deck, rb, snd);
-  $("app").append(hud, ctl);
+  // (the place below, in the cockpit only: a calm line of its own in the sky under the strip, not in the strip)
+  $("app").append(hud, ctl, f.over);
   // (the place's name, bottom right, stands above the buttons while flying along: see app.css .flying .where)
   f.ctlSize = new ResizeObserver(() => document.documentElement.style.setProperty("--fly-ctl-h", ctl.offsetHeight + "px"));
   f.ctlSize.observe(ctl);
@@ -4484,8 +4486,14 @@ function flyStrip(a) {
   }
   // (the map's place name; over open country it falls back to the map's own name, "World": then none)
   const shown = $("bezirk")?.textContent.trim() || "", below = shown && ![CITY.name, placeName(CITY.name), tr(CITY.name)].includes(shown) ? shown : "";
-  f.over.textContent = below ? tr("über {place}", { place: below }) : "";
+  if (f.overText !== below) {
+    f.overText = below;
+    f.over.classList.remove("on"); void f.over.offsetWidth;
+    f.over.replaceChildren(...(below ? [el("small", "", tr("über")), el("span", "", below)] : []));
+    if (below) f.over.classList.add("on");
+  }
   f.over.hidden = f.view !== "cockpit" || !below;
+  if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
   f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
   f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
@@ -4569,7 +4577,8 @@ function flyStep() {
   if (f.view === "cockpit" && f.ck3) {
     // (in the 3D cockpit: the camera at the captain's eye, turned with the aircraft's attitude and the head's look;
     // the deck drawn from the same angles the map was given, so the two never part)
-    const cv = map.getCanvas(), k = cv.clientWidth / Math.max(1, cv.clientHeight), fov = ck3Fov(k);
+    // (zoomed as in a flight simulator: a wheel or a pinch narrows the field of view, the eye stays where it is)
+    const cv = map.getCanvas(), k = cv.clientWidth / Math.max(1, cv.clientHeight), fov = Math.max(14, ck3Fov(k) / (f.ckZoom || 1));
     if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
     f.att = { hdg: f.bear, pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 };
     if (CK3_TEST && window.__ck3att) Object.assign(f.att, window.__ck3att);
@@ -4653,27 +4662,35 @@ function flyStep() {
   box.addEventListener("pointerdown", (e) => {
     if (!flying) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1 }; e.stopPropagation(); return; }
+    if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1, zoom: flying.ckZoom || 1 }; e.stopPropagation(); return; }
     if (!e.isPrimary) return;
     look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation();
   }, true);
   const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
   addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
   box.addEventListener("wheel", (e) => {
-    if (!flying || flying.view === "cockpit") return;
+    if (!flying) return;
     e.preventDefault(); e.stopPropagation();
     flying.dragAt = performance.now();
+    if (flying.view === "cockpit") { flying.ckZoom = Math.max(1, Math.min(4, (flying.ckZoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)))); if (flying.ckZoom > 1.05) flying.back.hidden = false; return; }
     flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
   }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.dragAt = performance.now(); flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
+    if (pinch && flying && touches.size === 2) {
+      flying.dragAt = performance.now();
+      if (flying.view === "cockpit") flying.ckZoom = Math.max(1, Math.min(4, pinch.zoom * spread() / Math.max(10, pinch.d)));
+      else flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread())));
+      return;
+    }
     if (!look || !flying || !e.isPrimary) return;
     // (in the cockpit as turning one's head: a drag right looks right; behind or beside the aircraft the view is
     // pulled round with the finger, as before)
     flying.dragAt = performance.now();
-    flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25;
-    flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15));
+    // (zoomed in, the head turns as much less as the view is narrower)
+    const zk = flying.view === "cockpit" ? flying.ckZoom || 1 : 1;
+    flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
+    flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
   });
   addEventListener("pointerup", () => { look = null; });
