@@ -4187,8 +4187,15 @@ function flyRoute() {
 function buildFlyHud() {
   const f = flying;
   const hud = el("header", "fly-strip"), head = el("div", "fly-head"), cs = el("span", "fly-cs", f.label), text = el("div", "fly-text");
-  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label);
-  text.append(f.phase, f.title); head.append(cs, text);
+  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label); f.over = el("span", "fly-over"); f.over.hidden = true;
+  text.append(f.phase, f.title, f.over); head.append(cs, text);
+  // (a tap on the strip folds it to one slim line, the windscreen free; again opens it. Remembered; with nothing
+  // remembered it starts folded in the cockpit on a phone)
+  const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
+  fold.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9 L7 5 L11 9"/></svg>';
+  head.append(fold);
+  hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k); });
+  f.fold = fold;
   cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
   const prog = el("div", "fly-prog"); f.from = el("span", "fly-code"); f.to = el("span", "fly-code"); const bar = el("span", "fly-bar"); f.done = el("span");
   bar.append(f.done); prog.append(f.from, bar, f.to);
@@ -4202,6 +4209,15 @@ function buildFlyHud() {
   for (const [v, label] of [["chase", "Verfolger"], ["cockpit", "Cockpit"], ["side", "Seite"]]) {
     const b = el("button", "", tr(label)); b.type = "button"; b.addEventListener("click", () => flyView(v)); views.append(b); f.viewBtns[v] = b;
   }
+  // (the cockpit's deck in 3D or the drawn frame: shown while the cockpit is chosen, remembered)
+  const deck = el("div", "fly-deck"); deck.setAttribute("role", "group"); deck.setAttribute("aria-label", tr("Cockpit"));
+  f.deckBtns = {};
+  for (const k of ["3d", "2d"]) {
+    const b = el("button", "", k.toUpperCase()); b.type = "button";
+    b.addEventListener("click", () => { localStorage.setItem("tv-cockpit", k); flyDeckButtons(); cockpitOverlay(f); });
+    deck.append(b); f.deckBtns[k] = b;
+  }
+  f.deck = deck;
   const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
   rb.querySelector(".fly-dot").style.background = f.colour;
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
@@ -4216,7 +4232,7 @@ function buildFlyHud() {
   back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
   f.back = back;
   ctl.append(back, el("div", "fly-row"), out);
-  ctl.querySelector(".fly-row").append(views, rb, snd);
+  ctl.querySelector(".fly-row").append(views, deck, rb, snd);
   $("app").append(hud, ctl);
   // (the place's name, bottom right, stands above the buttons while flying along: see app.css .flying .where)
   f.ctlSize = new ResizeObserver(() => document.documentElement.style.setProperty("--fly-ctl-h", ctl.offsetHeight + "px"));
@@ -4283,7 +4299,7 @@ function flyPhase(f, a, P) {
 const CK3_TEST = new URLSearchParams(location.search).has("test");
 if (CK3_TEST) window.__fly = (hex, view) => startFly(hex, { view });
 async function cockpit3d(f) {
-  if (cockpit3d.failed || /[?&]cockpit=2d/.test(location.search)) return false;
+  if (cockpit3d.failed || deckWanted() === "2d") return false;
   const m = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return false;
   try {
@@ -4389,11 +4405,30 @@ function cockpitValues(f, a) {
   P.dist.textContent = r?.to ? `${Math.round(gcm(a, r.to) / 1852)} NM` : "";
   P.trk.textContent = a.trk != null ? `TRK ${String(Math.round(a.trk) % 360).padStart(3, "0")}` : "";
 }
+// the strip folded or open; the deck's switch (3D or the drawn frame) as chosen
+function flyFold(k) {
+  const f = flying;
+  if (!f?.hud) return;
+  f.hud.classList.toggle("folded", k);
+  f.fold?.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen"));
+  f.fold?.setAttribute("aria-expanded", String(!k));
+}
+const deckWanted = () => (/[?&]cockpit=2d/.test(location.search) || localStorage.getItem("tv-cockpit") === "2d" ? "2d" : "3d");
+function flyDeckButtons() {
+  const f = flying;
+  if (!f?.deck) return;
+  f.deck.hidden = f.view !== "cockpit";
+  for (const [k, b] of Object.entries(f.deckBtns)) b.setAttribute("aria-pressed", String(k === deckWanted()));
+}
 function flyView(v) {
   const f = flying;
   if (!f) return;
   f.view = v; f.lookB = 0; f.lookP = 0; f.cam = null; f.back.hidden = true;
   for (const [k, b] of Object.entries(f.viewBtns)) b.setAttribute("aria-pressed", String(k === v));
+  flyDeckButtons();
+  const kept = localStorage.getItem("tv-fly-strip");
+  flyFold(kept ? kept === "folded" : v === "cockpit" && innerWidth < 700);
+  f.over.hidden = v !== "cockpit" || !f.over.textContent;
   air.hide(v === "cockpit" ? f.hex : null);
   cockpitOverlay(f);
 }
@@ -4420,6 +4455,9 @@ function flyStrip(a) {
     f.t1.textContent = depMs ? tr(dep && !dep.est ? "Start {time}" : "Start ca. {time}", { time: clockAt(depMs) }) : "";
     f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
   }
+  const below = $("bezirk")?.textContent.trim() || "";
+  f.over.textContent = below ? tr("über {place}", { place: below }) : "";
+  f.over.hidden = f.view !== "cockpit" || !below;
   f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
   f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
@@ -4554,7 +4592,9 @@ function flyStep() {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
     if (!look || !flying || !e.isPrimary) return;
-    flying.lookB = look.b - (e.clientX - look.x) * 0.25;
+    // (in the cockpit as turning one's head: a drag right looks right; behind or beside the aircraft the view is
+    // pulled round with the finger, as before)
+    flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25;
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
   });

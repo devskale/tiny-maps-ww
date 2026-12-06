@@ -1263,4 +1263,25 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-cockpit svg { width: 100%; height: 100%; display: block; }
 /* (the side windows are open too: the legend would show through them) */
 /* (in the cockpit the map shows only through the windows: no place pins or names floating over the deck) */
-body.in-cockpit .legend, body.in-cockpit #bezirk, body.in-cockpit .maplibregl-marker { visibility: hidden; }
+body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-marker { visibility: hidden; }
+/* the place below as a third line in the strip (cockpit view), the strip folding to one slim line by a tap */
+.fly-strip { pointer-events: auto; cursor: pointer; }
+.fly-over { display: flex; align-items: center; gap: 6px; font: 600 17px/1.2 var(--font-ui); color: #D9E2EA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-over::before { content: ""; flex: none; width: 12px; height: 14px; background: #FF3D8B; clip-path: path("M6 13.5 C 2.5 9.5, 1 7.2, 1 5.2 A 5 5 0 0 1 11 5.2 C 11 7.2, 9.5 9.5, 6 13.5 Z"); }
+.fly-over[hidden] { display: none; }
+.fly-fold { margin-left: auto; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: #F2F5F8; cursor: pointer; }
+.fly-fold svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.fly-strip.folded { flex-direction: row; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; width: auto; max-width: calc(100vw - 24px); }
+.fly-strip.folded .fly-times, .fly-strip.folded .fly-vals, .fly-strip.folded .fly-bar, .fly-strip.folded .fly-text b { display: none; }
+.fly-strip.folded .fly-head { gap: 10px; min-width: 0; }
+.fly-strip.folded .fly-cs { font-size: 17px; padding: 5px 6px; }
+.fly-strip.folded .fly-text { flex-direction: row; align-items: center; gap: 10px; }
+.fly-strip.folded .fly-over { font-size: 15px; }
+.fly-strip.folded .fly-prog { order: 2; gap: 4px; }
+.fly-strip.folded .fly-fold { order: 3; }
+.fly-strip.folded .fly-fold svg { transform: rotate(180deg); }
+/* the cockpit's deck switch: 3D or the drawn frame, only while the cockpit is chosen */
+.fly-deck { display: flex; border: 2px solid #F2F5F8; }
+.fly-deck[hidden] { display: none; }
+.fly-deck button { padding: 0 10px; min-height: 40px; border: 0; background: transparent; color: #F2F5F8; font: 700 15px/1 var(--font-ui); cursor: pointer; }
+.fly-deck button[aria-pressed="true"] { background: #F2F5F8; color: #0E141B; }
