@@ -4245,6 +4245,7 @@ function flyPhase(f, a, P) {
 // displays live from the drawn pose every frame, the light from the sun where the aircraft is. Loaded only here; on
 // any failure (no WebGL2, a shader that does not compile) the drawn frame of before (cockpitOverlay below) instead
 const CK3_TEST = new URLSearchParams(location.search).has("test");
+if (CK3_TEST) window.__fly = (hex, view) => startFly(hex, { view });
 async function cockpit3d(f) {
   if (cockpit3d.failed || /[?&]cockpit=2d/.test(location.search)) return false;
   const m = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
