@@ -1149,10 +1149,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // otherwise lie over them, a station's symbol over a badge, a café's blip over a "+3")
   map.on("styledata", () => {
     try {
-      const order = map.getLayersOrder();
-      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only)
-      const top = order.at(-1) === "cockpit3d" ? order.at(-2) : order.at(-1);
-      if (top !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id, map.getLayer("cockpit3d") ? "cockpit3d" : undefined);
+      if (!map.getLayer(badgeLayer.id)) return;
+      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only. Moved
+      // only when not already in that exact place: with any third layer on top it moved on every change of the style,
+      // each move one more change, and the page hung while looking round in the cockpit)
+      const order = map.getLayersOrder(), i = order.indexOf(badgeLayer.id), deck = map.getLayer("cockpit3d") ? "cockpit3d" : null;
+      if (deck ? order[i + 1] !== deck : i !== order.length - 1) map.moveLayer(badgeLayer.id, deck || undefined);
     } catch { /* the style is being replaced */ }
   });
 
