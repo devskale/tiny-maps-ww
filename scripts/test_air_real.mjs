@@ -57,11 +57,14 @@ function stepTo(Tf) {
     for (const [hex, p] of planes) {
       A.advance(p, T, (T - T0) * 1000, step);
       if (!p.pose) continue;
+      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K }, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
       if (Math.hypot(x, y) > 7000 || p.pose.h > 600) continue;
       const d = data(hex);
-      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, p.gr?.reverse ? 1 : 0]);
+      // (pushed back: the drawn segment's key, or the older version's flag; the delay the newer version keeps)
+      const rev = p.gr?.active ? (p.gr.reverse || p.gr.keys?.[Math.min(p.gr.keys.length - 1, (p.gr.ki ?? 0) + 1)]?.rev) : false;
+      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, rev ? 1 : 0, ground.delay ? ground.delay(p, T) : 0]);
       // (the ribbon every 5 s while low near the airport)
       if (frames10 % 50 === 0 && p.pose.h < 400) d.ribbon.push({ T, pts: ribbonOf(p, d.trail) });
     }
@@ -96,8 +99,8 @@ for (const f of frames) {
     const fresh = A.ingest(p, row, f.t, f.t, (f.t - T0) * 1000, apts);
     if (fresh && a.ground) { const [x, y] = xy(a.lat, a.lon); d.reads.push([a.pt, x, y, (a.gs || 0) * 0.5144, a.trk]); }
     if (fresh && TRACE === a.hex && p.pose) {
-      const g = p.gr, [x, y] = xy(a.lat, a.lon), [px, py] = xy(p.pose.lat, p.pose.lon), fk = g?.forks?.find((q) => q > g.sTo + 1), sp = g?.stops?.find((q) => q > g.sTo + 1);
-      console.log((f.t - T0).toFixed(1), "age", age.toFixed(1), "gs", ((a.gs || 0) * 0.5144).toFixed(1), "trk", a.trk, "| drawn off", Math.hypot(x - px, y - py).toFixed(0), "| gr", g?.active ? `s ${g.s.toFixed(0)} sTo ${g.sTo.toFixed(0)} len ${g.path.len.toFixed(0)} v ${g.v.toFixed(1)} fork ${fk?.toFixed(0) ?? "-"} stopAt ${sp?.toFixed(0) ?? "-"} stop ${g.stop} rev ${!!g.reverse}` : "off", "rw", p.rw?.mode ?? "-", JSON.stringify(p.grWhy || {}));
+      const g = p.gr, [x, y] = xy(a.lat, a.lon), [px, py] = xy(p.pose.lat, p.pose.lon), lk = g?.keys?.at(-1);
+      console.log((f.t - T0).toFixed(1), "age", age.toFixed(1), "gs", ((a.gs || 0) * 0.5144).toFixed(1), "trk", a.trk, a.ground ? "ground" : "air", "| drawn off", Math.hypot(x - px, y - py).toFixed(0), "| gr", g?.active ? `s ${g.s.toFixed(0)}/${g.path.len.toFixed(0)} v ${g.v.toFixed(1)} delay ${(f.t - g.tau).toFixed(1)} keys ${g.keys.length} last ${(lk.t - T0).toFixed(1)} s ${lk.s.toFixed(0)} v ${lk.v.toFixed(1)} roll ${!!g.roll} catch ${!!g.catchUp}` : "off", "rw", p.rw?.mode ?? "-", JSON.stringify(p.grWhy || {}));
     }
   }
 }
@@ -116,12 +119,15 @@ function nearestOn(h, x, y, t0, t1) {
   return best;
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
-const bfAt = [], allD = [], landAt = [];
+const bfAt = [], allD = [], landAt = [], passD = [], unshownAt = [], liftA = [], touchA = [];
+let unshown = 0, holds = 0, maxDelay = 0;
+const holdAt = [];
 let landings = 0, landUturn = 0, landBack = 0;
 let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
 for (const [hex, d] of D) {
   const h = d.hist;
+  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(0), h[i][2].toFixed(0), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
   if (h.length < 20) continue;
   const cum = [0];
   for (let i = 1; i < h.length; i++) cum.push(cum[i - 1] + Math.hypot(h[i][1] - h[i - 1][1], h[i][2] - h[i - 1][2]));
@@ -155,6 +161,42 @@ for (const [hex, d] of D) {
       if (m > 1) { if (winD && (dx * winD[0] + dy * winD[1]) / (m * Math.hypot(winD[0], winD[1])) < -0.5 && !q[7]) { backForth++; bfAt.push(`${hex}@${(q[0] - T0).toFixed(0)}`); } winD = [dx, dy]; }
     }
     win = q;
+  }
+  // every moving ground reading: how near the drawn way (over 30 s before to 90 s after it) comes to it; and the
+  // drawn way's stretches over 30 m long that no reading within 60 s lies near (a way the data does not show)
+  for (const r of d.reads) {
+    if (r[3] < 1.5 || r[3] > 18 || r[0] < h[0][0] + 20 || r[0] > h.at(-1)[0] - 90) continue;
+    passD.push(nearestOn(h, r[1], r[2], r[0] - 30, r[0] + 90).d);
+  }
+  let run = 0;
+  for (let i = 1; i < h.length; i++) {
+    const q = h[i], o = h[i - 1], v = Math.hypot(q[1] - o[1], q[2] - o[2]) / step;
+    if (q[3] > 0.5 || v < 0.5 || v > 25) { run = 0; continue; }
+    const tq = q[0] - (q[8] || 0);
+    const near = d.reads.some((r) => Math.abs(r[0] - tq) < 60 && Math.hypot(r[1] - q[1], r[2] - q[2]) < 30 + 2.5 * v);
+    if (near) { run = 0; continue; }
+    run += v * step;
+    if (run >= 30 && run - v * step < 30) { unshown++; unshownAt.push(`${hex}@${(q[0] - T0).toFixed(0)}`); }
+  }
+  // holds: drawn standing for a second or more while the readings at the drawn time show it moving
+  for (let i = 10, held = 0; i < h.length; i++) {
+    const q = h[i], o = h[i - 10], v = Math.hypot(q[1] - o[1], q[2] - o[2]);
+    if (q[3] > 0.5) { held = 0; continue; }
+    const tq = q[0] - (q[8] || 0), mv = d.reads.some((r) => Math.abs(r[0] - tq) < 6 && r[3] > 2);
+    if (v < 0.3 && mv) { if (!held) { holds++; holdAt.push(`${hex}@${(q[0] - T0).toFixed(0)}`); } held = 1; } else held = 0;
+    if (v > 0.05) maxDelay = Math.max(maxDelay, q[8] || 0);
+  }
+  // the switches between air and ground: the largest acceleration drawn (over half seconds, height too) within 15 s
+  for (let i = 1; i < h.length; i++) {
+    if ((h[i][3] > 0.5) === (h[i - 1][3] > 0.5)) continue;
+    const kind = h[i][3] > 0.5 ? "lift" : "touch";
+    let amax = 0;
+    for (let k = i - 150; k <= i + 150; k++) {
+      if (k < 10 || k + 5 >= h.length) continue;
+      const a = h[k - 5], b0 = h[k], c = h[k + 5], va = [(b0[1] - a[1]) / 0.5, (b0[2] - a[2]) / 0.5, (b0[3] - a[3]) / 0.5], vc = [(c[1] - b0[1]) / 0.5, (c[2] - b0[2]) / 0.5, (c[3] - b0[3]) / 0.5];
+      amax = Math.max(amax, Math.hypot(vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]) / 0.5);
+    }
+    (kind === "lift" ? liftA : touchA).push(amax);
   }
   // the readings, judged against the drawn way
   // (not the first 10 s it is drawn, nor the last 90 s: what comes after a reading decides how it is judged)
@@ -249,6 +291,9 @@ console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
+console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);
+if (args.includes("--wrong")) console.log("   holds", holdAt.join(" "));
+console.log(`  holds ${holds}, largest delay ${f1(maxDelay)} s; largest acceleration within 15 s of touchdown p50 ${f1(pct(touchA, 0.5))} max ${f1(mx(touchA))}, of lift-off p50 ${f1(pct(liftA, 0.5))} max ${f1(mx(liftA))} m/s2`);
 console.log(`  ribbon: ${ribbonN} points, off the drawn way p95 ${f1(pct(ribbonSide, 0.95))} max ${f1(mx(ribbonSide))} m, height off p95 ${f1(pct(ribbonUp, 0.95))} max ${f1(mx(ribbonUp))} m, ${ribbonAhead} over 15 m off`);
 if (args.includes("--wrong")) { for (const w of wrong) console.log("   wrong", w.hex, w.t.toFixed(0), w.d.toFixed(0)); console.log("   back and forth", bfAt.join(" ")); }
 
