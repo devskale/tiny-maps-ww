@@ -443,17 +443,23 @@ stand's lead-in line) are joined to it.
 - Between readings it rolls on at the reading's speed, easing off over 30 s, slower in curves (1.5 m/s2 sideways),
   never backwards; standing it stays put. Its nose looks along the line ahead.
 - A slow reading within 45 m of a stand: onto the stand and turned to its heading. Stopped on a runway: lined up
-  along it, facing the way the reading faces.
+  along it, facing the way the aircraft reports it faces (its own track as sent, not the course since the last
+  reading, which may still be the taxiway it came along). A stop read up to 150 m behind where it is drawn on the way
+  planned: it stops where it is (no turning round to it).
 - The take-off roll and a fast roll-out stay with the runway logic (which waits while the network has the aircraft
-  and starts afresh from where it is drawn). Below 12 m/s after landing the network takes it to the next exit ahead.
-  Every hand-over blends from where it is drawn.
+  and starts afresh from where it is drawn); any ground reading over 22 m/s (43 kt) is a roll, never held to taxi
+  speed. Below 12 m/s after landing the network takes it to the next exit ahead (and a late roll-out reading does not
+  hand it back). Every hand-over blends from where it is drawn.
 
 Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
 FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
 centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
-1.7 m and 0 degrees, parked on the stand. Weak: with readings every 30 s it lags the truth by 100 to 200 m and can
-hesitate at a junction; at FRA a few runs still let go of the network for a while (off p95 up to 26 m); pushback is
-not drawn tail first; holding points are not stopped at unless the readings stop there.
+1.7 m and 0 degrees, parked on the stand. Weak: with readings every 10 to 30 s it lags the truth by 100 to 465 m and
+moves on while the real one already stands (up to 316 m "moved while standing" in the worst run); at FRA a few runs
+let go of the network for a while (off the centreline p95 up to 26 m, max 90 m; one landing parked 67 m and 10 degrees
+off its stand); "noroute" hand-offs in 6 of 12 runs; the top-down frame sheets show tangles at the VIE runway exit and
+a middle junction; with readings every 30 s an aircraft may line up 90 m past the real place and turn round there;
+pushback is not drawn tail first; holding points are not stopped at unless the readings stop there.
 
 ## Weak points
 
