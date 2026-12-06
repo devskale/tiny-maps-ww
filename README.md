@@ -61,7 +61,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands.
 - **Tap an aircraft** for its route, its scheduled and estimated times, height, speed and climb, and its track so
   far. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
-- **Fly along**, behind the aircraft or from its cockpit.
+- **Fly along**, behind it, beside it or from its cockpit: a 3D flight deck for 17 aircraft families, from the A320 and
+  737 to the 787, A350, 747 and A380, the ATR, the Dash 8 and the Cessna, with the instruments moving live and the
+  light following the sun. A wheel or a pinch zooms out, the aircraft staying in the middle.
 - The positions come from the community ADS-B networks adsb.fi and adsb.lol through one small relay, which asks only
   for the areas someone is looking at (see [docs/aircraft.md](docs/aircraft.md)).
 
