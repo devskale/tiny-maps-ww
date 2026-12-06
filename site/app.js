@@ -7743,6 +7743,18 @@ document.addEventListener("visibilitychange", async () => {
   if (!nav.lastFix || performance.now() - nav.lastFix > 5000) navWatch();
   if (!nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} }
 });
+// every sound quiet as soon as the page goes to the background, and shut on leaving it: the cabin's context does this
+// itself, the voice's and the sirens' did not (an iPhone kept speaking with the app swiped away or hanging)
+const allAudio = () => [voice.ctx, sirenState.ctx, flying?.cabin?.ctx].filter((c) => c && c.state !== "closed");
+document.addEventListener("visibilitychange", () => {
+  for (const c of allAudio()) (document.hidden ? c.suspend() : c.resume())?.catch?.(() => {});
+  if (document.hidden) try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
+});
+addEventListener("pagehide", () => {
+  try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
+  for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
+  try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
+});
 // (a closed window: no other one asks about it; a reload brings it back from the address)
 addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
 

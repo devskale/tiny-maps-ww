@@ -785,6 +785,26 @@ Spinning on the ground: 1 to 0 in the three VIE recordings, 1 to 0 in the made-u
 it moves (p95) 4.4 to 4.9, 7.9 to 8.3 and 16.6 to 20.4 degrees: an aircraft whose standing heading was wrong (none
 read at the stand) now turns to its way over its radius as it starts, not on the spot.
 
+#### The gear once up stays up (2026-12-06, late)
+
+Reported: the gear came up after take-off and then retracted a second time passing 2,500 ft. Not in the recordings
+as played (0 in 20 lift-offs), but at once when an aircraft is taken in afresh in the climb, as the page does after
+missed answers or on opening, flying along anew: a new aircraft had no gear state, the "stays up" rule did not hold,
+the gear was drawn down below 760 m (2,500 ft) near the airport and went up again there (`RENEW=40` in
+`scripts/test_air_real.mjs`, the aircraft dropped and taken in again 40 s after lift-off: 11 of 12 and 5 of 8
+departures).
+
+- Taken in afresh in the air and not descending (nor on an approach a runway holds), or above 2,500 ft: drawn with
+  the gear up at once, no movement, no sound.
+- Once up it comes down only after descending for 4 s or more (smoothed under -1.5 m/s), on an approach a runway
+  holds, or drawn on the ground for over 2 s (a frame's touch of the ground in the hand-overs around lift-off no
+  longer counts).
+
+Gear commanded down within 5 minutes of a lift-off: 0 in both VIE recordings, as played and with the aircraft taken
+in afresh 10, 20, 40 or 90 s after lift-off (before, at 40 s: 11 of 12 and 5 of 8), 0 in the made-up EDDF departure; the gear down
+at every drawn touchdown (7 and 6). The cabin's sounds follow p.gearDown and p.gearT, which no longer change on
+such a re-take.
+
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).
@@ -1090,7 +1110,7 @@ folder, not in the repository.
   by the fuselage, stowed the folded leg and door lay on top of the wing root (A320 family 0.27 m, A330 1 m, 777 and
   A380 0.8 m and more). Now the hinge lies in the wing box: under the upper skin over the strut door's width and,
   folded, 0.16 m under it all the way across to the fuselage (`wingCap`, from the airfoil as the mesh has it). The
-  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it in the last eighth of the fold
+  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it over the second half of the fold
   (packed in `a_z.w`, see `GEAR_GLSL`), so the wheels stow where the high hinge had them. The A380's body gear lies
   its six-wheel bogie flat as it folds aft (a stowing tilt over 45 degrees turns with the leg; standing on end its
   wheels came out of the fuselage's sides) and the body gear's doors are hinged under the belly, not on its side. The
@@ -1116,6 +1136,13 @@ folder, not in the repository.
   atan(wheelbase / turn radius), with the radius from the drawn turn rate and speed. It stops at the tiller's limit
   (A320 75, 737 78, 777/747/A380/787/A350 70 degrees), keeps its angle standing, turns the other way when pushed
   back, and is none in the air. `p.steerT`, set by the ground code, wins.
+- Steered rear axles (2026-12-07): the 777's main bogies' aft axle (up to 8 degrees) and the A380's body gear's aft
+  axle (up to 15) turn the other way from the nose wheels, by atan(the axle's distance behind the turn's centre line
+  times tan(the nose wheel's angle) / the wheelbase) (`aftSteer` in site/aircraft-shapes.mjs: the 777-300ER 4.6
+  degrees at 60 of nose wheel, 7.3 at 70; the A380 10.9 and 15). Real systems switch in only above 13 (777) or 20
+  (A380) degrees of nose wheel; drawn from the start they are under a degree there. The angle rides in the instance
+  with the share off the ground (`i_x.x` plus 2 x tenths of a degree), its wheels are flagged in `a_z.w` (5e6). The
+  hangar page turns them with `steer=` and has a view from below (`view=below&zoom=4&at=-2`).
 - The wing's moving parts (`SURF_GLSL`, detail models; materials 14 to 18; the instance is 24 floats with `i_ms`):
   - Fowler flaps in two panels a wing, sliding aft and down, then turning down.
   - Slats forward and drooping.
@@ -1124,6 +1151,17 @@ folder, not in the repository.
   - Ailerons: the outboard trailing edge (the wing ends at 78 % of its chord there), deflecting with the roll rate.
   - Reversers: the sleeves slide aft by 16 % of the cowl and open the dark cascades. The A320's CFM pivoting doors
     are drawn as sleeves too.
+  - Elevators (material 19, 2026-12-07): the tailplane's rear 30 % from the fuselage's side (a T-tail's fin) to the
+    tip, up to 20 degrees, both up for the nose up: full up at 3 degrees a second of pitching up (the rotation, about
+    0.9 of it on the VIE departure), part of it in the flare, down as the nose is lowered (at most 0.6), none
+    standing or taxiing slowly.
+  - Rudder (material 20): the fin's rear 30 % from just above its root (the MD-11 above its engine, the ATR above
+    its tailplane) to under the tip (a T-tail's tailplane), up to 25 degrees about its leaning hinge line. A quarter
+    at 3 degrees a second of turn in the air, more on the runway above 25 m/s where the centreline is held with it,
+    none taxiing (the nose wheel steers). Painted as the fin (its `a_z` keeps the fin's chord and height shares, the
+    hinge's lean in `a_z.z`), outlined along its own normals. The wind is not known, so no crosswind rudder or de-crab.
+  - Both packed into the instance without growing it: `i_ms.y` the spoilers plus 2 x the elevator in fiftieths,
+    `i_ms.w` the reversers plus 2 x the rudder (see `SURF_GLSL`). The hangar page takes `elev=` and `rud=` (-1 to 1).
 - Scheduled as crews use them (`moving()` in site/aircraft.mjs):
   - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
     an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
