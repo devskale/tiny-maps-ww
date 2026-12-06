@@ -4106,7 +4106,8 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointerdown", (e) => { if (!(riding?.ego || riding?.side) || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
-    riding.lookB = look.b - (e.clientX - look.x) * 0.25;
+    // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
   });
