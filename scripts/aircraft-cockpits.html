@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- The cockpit frames of site/aircraft-shapes.mjs (cockpit(family)) for checking: every family over a plain sky and
+     ground, the live-value spots filled with sample values. Serve the repository's root (python3 -m http.server) and
+     open /scripts/aircraft-cockpits.html (?f=a320,b737 for some; ?w=800 the width of each) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tiny maps, cockpit frames</title>
+<style>
+  body { margin: 0; background: #1E252D; font: 600 14px/1.2 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; color: #E8ECF0; }
+  #wrap { display: grid; grid-template-columns: repeat(var(--cols, 3), var(--w, 640px)); gap: 16px; padding: 16px; }
+  figure { margin: 0; }
+  figcaption { padding: 6px 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .view { position: relative; width: var(--w, 640px); aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px;
+    background: linear-gradient(#5C8FC9 0%, #A9C7E6 52%, #8E9C7A 52.2%, #6F7F5A 100%); }
+  .view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import { cockpit, COCKPIT_FAMILIES } from "../site/aircraft-shapes.mjs";
+const q = new URLSearchParams(location.search);
+const fams = q.get("f") ? q.get("f").split(",") : COCKPIT_FAMILIES;
+const wrap = document.getElementById("wrap");
+wrap.style.setProperty("--w", (q.get("w") || 640) + "px");
+wrap.style.setProperty("--cols", q.get("cols") || 3);
+// sample instruments in a spot: a PFD (sky over ground, the pitch ladder, speed and height tapes) and an ND (the
+// compass arc, the track line)
+const pfd = ([x, y, w, h]) => `<g><clipPath id="c${x}${y}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#c${x}${y})">
+  <rect x="${x}" y="${y}" width="${w}" height="${h * 0.5}" fill="#2C78C8"/><rect x="${x}" y="${y + h * 0.5}" width="${w}" height="${h * 0.5}" fill="#8A5A2B"/>
+  <line x1="${x}" y1="${y + h * 0.5}" x2="${x + w}" y2="${y + h * 0.5}" stroke="#fff" stroke-width="2"/>
+  ${[-2, -1, 1, 2].map((k) => `<line x1="${x + w * 0.4}" x2="${x + w * 0.6}" y1="${y + h * 0.5 + k * h * 0.09}" y2="${y + h * 0.5 + k * h * 0.09}" stroke="#fff" stroke-width="1.5"/>`).join("")}
+  <rect x="${x}" y="${y + h * 0.15}" width="${w * 0.16}" height="${h * 0.7}" fill="#0008"/><rect x="${x + w * 0.84}" y="${y + h * 0.15}" width="${w * 0.16}" height="${h * 0.7}" fill="#0008"/>
+  <text x="${x + w * 0.08}" y="${y + h * 0.52}" fill="#fff" font-size="${h * 0.09}" text-anchor="middle">248</text>
+  <text x="${x + w * 0.92}" y="${y + h * 0.52}" fill="#fff" font-size="${h * 0.09}" text-anchor="middle">3200</text>
+  <path d="M${x + w * 0.36} ${y + h * 0.5} h${w * 0.1} l${w * 0.04} ${h * 0.04} l${w * 0.04} ${-h * 0.04} h${w * 0.1}" stroke="#FFD400" stroke-width="3" fill="none"/></g></g>`;
+const nd = ([x, y, w, h]) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#05070A"/>
+  <path d="M${x + w * 0.1} ${y + h * 0.75} A${w * 0.4} ${w * 0.4} 0 0 1 ${x + w * 0.9} ${y + h * 0.75}" stroke="#fff" stroke-width="1.5" fill="none"/>
+  <line x1="${x + w * 0.5}" y1="${y + h * 0.9}" x2="${x + w * 0.62}" y2="${y + h * 0.25}" stroke="#E040FB" stroke-width="2"/>
+  <path d="M${x + w * 0.5} ${y + h * 0.82} l-8 14 h16 Z" fill="#FFD400"/>
+  <text x="${x + w * 0.5}" y="${y + h * 0.18}" fill="#fff" font-size="${h * 0.1}" text-anchor="middle">293</text></g>`;
+for (const f of fams) {
+  const { svg, spots } = cockpit(f);
+  const fig = document.createElement("figure");
+  const fill = (spots.pfd ? pfd(spots.pfd) : "") + (spots.nd ? nd(spots.nd) : "");
+  fig.innerHTML = `<div class="view">${svg.replace("</svg>", fill + "</svg>")}</div><figcaption>${f}</figcaption>`;
+  wrap.append(fig);
+}
+document.body.dataset.done = "1";
+</script>
+</body>
+</html>
