@@ -31,6 +31,8 @@ await new Promise((r) => setTimeout(r, 20));
 const G = (await import("../site/ground.mjs")).buildGraph(json);
 const xy = (lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
 const mx = (L) => L.reduce((a, b) => Math.max(a, b), 0);
+const f1 = (v) => v.toFixed(1);
+let cruiseDly = 0;
 const pct = (L, q) => { if (!L.length) return 0; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 function nearestEdge(x, y) {
@@ -57,6 +59,7 @@ function stepTo(Tf) {
     for (const [hex, p] of planes) {
       A.advance(p, T, (T - T0) * 1000, step);
       if (!p.pose) continue;
+      if (p.pose.h > 3000) cruiseDly = Math.max(cruiseDly, p.dly || 0);
       if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K }, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
@@ -64,7 +67,7 @@ function stepTo(Tf) {
       const d = data(hex);
       // (pushed back: the drawn segment's key, or the older version's flag; the delay the newer version keeps)
       const rev = p.gr?.active ? (p.gr.reverse || p.gr.keys?.[Math.min(p.gr.keys.length - 1, (p.gr.ki ?? 0) + 1)]?.rev) : false;
-      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, rev ? 1 : 0, ground.delay ? ground.delay(p, T) : 0]);
+      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, rev ? 1 : 0, (p.dly || 0) + (ground.delay ? ground.delay(p, T) : 0)]);
       // (the ribbon every 5 s while low near the airport)
       if (frames10 % 50 === 0 && p.pose.h < 400) d.ribbon.push({ T, pts: ribbonOf(p, d.trail) });
     }
@@ -103,6 +106,9 @@ for (const f of frames) {
     if (!p) { p = A.newPlane(a.hex); planes.set(a.hex, p); }
     const row = [a.hex, a.cs, a.t, a.r, Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt == null ? null : Math.round(a.alt),
       a.gs == null ? null : Math.round(a.gs), a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), carried ? 0 : Math.round(age * 100) / 100, a.cls, "", fieldM, Math.round(age * 10) / 10];
+    // (where the readings first say "in the air" after the ground: the real lift-off, give or take a reading)
+    if (!a.ground && d.lastGround && !d.liftR) { const [x, y] = xy(a.lat, a.lon); d.liftR = [a.pt, x, y]; }
+    if (a.ground) d.lastGround = true;
     const fresh = A.ingest(p, row, f.t, f.t, (f.t - T0) * 1000, apts);
     if (fresh && a.ground && !carried) { const [x, y] = xy(a.lat, a.lon); d.reads.push([a.pt, x, y, (a.gs || 0) * 0.5144, a.trk]); }
     if (fresh && TRACE === a.hex && p.pose) {
@@ -126,6 +132,10 @@ function nearestOn(h, x, y, t0, t1) {
   return best;
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
+const rollLines = [], exitDiff = [], delayLines = [];
+
+// (how far a place is from the nearest runway)
+const rwOff = (x, y) => { let bd = Infinity; for (const e of G.edges) if (e.k === 2) { const ax = G.x[e.a], ay = G.y[e.a], t = Math.max(0, Math.min(1, ((x - ax) * e.ux + (y - ay) * e.uy) / e.len)); bd = Math.min(bd, Math.hypot(x - ax - e.ux * e.len * t, y - ay - e.uy * e.len * t)); } return bd; };
 const bfAt = [], allD = [], landAt = [], passD = [], unshownAt = [], liftA = [], touchA = [];
 let unshown = 0, holds = 0, maxDelay = 0, netMax = 0, netAt = "";
 const holdAt = [], delays = [];
@@ -205,6 +215,11 @@ for (const [hex, d] of D) {
       amax = Math.max(amax, Math.hypot(vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]) / 0.5);
     }
     (kind === "lift" ? liftA : touchA).push(amax);
+    const dl = h[i][8] || 0, later = (s) => h.find((q) => q[0] >= h[i][0] + s)?.[8];
+    if (kind === "lift") {
+      const lr = d.liftR, off = lr ? Math.hypot(h[i][1] - lr[1], h[i][2] - lr[2]) : null;
+      delayLines.push(`   lift-off ${hex} at ${(h[i][0] - T0).toFixed(0)} s: delay ${f1(dl)} s, 30 s on ${f1(later(30) ?? NaN)}, 60 s on ${f1(later(60) ?? NaN)}; ${off == null ? "" : "drawn lift-off " + Math.round(off) + " m from the readings' first in the air"}`);
+    } else delayLines.push(`   touchdown ${hex} at ${(h[i][0] - T0).toFixed(0)} s: delay ${f1(dl)} s, 30 s on ${f1(later(30) ?? NaN)}, 60 s on ${f1(later(60) ?? NaN)}`);
   }
   // the readings, judged against the drawn way
   // (not the first 10 s it is drawn, nor the last 90 s: what comes after a reading decides how it is judged)
@@ -273,6 +288,28 @@ for (const [hex, d] of D) {
     if (!air || h[i][3] > 0.5) continue;
     air = false; landings++;
     const td = h[i][0];
+    {
+      // the roll-out: where the drawn aircraft leaves the runway (three samples running nearer a taxiway than a runway)
+      // and where the readings do (the first ground reading after touchdown over 25 m from every runway), both from
+      // the drawn touchdown; the drawn speed and the readings' speed 500, 1000, 1500 and 2000 m on
+      const x0 = h[i][1], y0 = h[i][2], far = (q) => Math.hypot(q[1] - x0, q[2] - y0);
+      let dEx = null, vEx = null, run2 = 0;
+      for (let k = i + 1; k < h.length && h[k][0] < td + 240 && dEx == null; k++) {
+        const de = nearestEdge(h[k][1], h[k][2]);
+        run2 = de < 15 && G.cls[nearestEdge.id] !== 3 && rwOff(h[k][1], h[k][2]) > 12 ? run2 + 1 : 0;
+        if (run2 >= 3) { dEx = far(h[k - 2]); vEx = Math.hypot(h[k][1] - h[k - 5][1], h[k][2] - h[k - 5][2]) / (5 * step); }
+      }
+      const rr = d.reads.filter((r) => r[0] > td - 30 && r[0] < td + 240);
+      const rEx = rr.find((r) => rwOff(r[1], r[2]) > 25), dR = rEx ? Math.hypot(rEx[1] - x0, rEx[2] - y0) : null;
+      const prof = [500, 1000, 1500, 2000].map((D) => {
+        const k = h.findIndex((q, j) => j > i + 5 && q[0] < td + 240 && far(q) >= D);
+        const vd = k > 5 ? Math.hypot(h[k][1] - h[k - 5][1], h[k][2] - h[k - 5][2]) / (5 * step) : null;
+        const r = rr.find((q) => Math.hypot(q[1] - x0, q[2] - y0) >= D);
+        return `${D}: ${vd == null ? "-" : Math.round(vd)}/${r ? Math.round(r[3]) : "-"}`;
+      });
+      rollLines.push(`   roll-out ${hex} at ${(td - T0).toFixed(0)} s: drawn exit ${dEx == null ? "-" : Math.round(dEx) + " m at " + Math.round(vEx) + " m/s"}, readings' exit ${dR == null ? "-" : Math.round(dR) + " m"}; speed drawn/read m/s at ${prof.join(", ")}`);
+      if (dEx != null && dR != null) exitDiff.push(dEx - dR);
+    }
     let off = 0, uturn = null, back = null;
     for (let k = i + 10; k < h.length && h[k][0] < td + 300; k++) {
       if (h[k][3] > 0.5) break;
@@ -291,7 +328,6 @@ for (const [hex, d] of D) {
   }
   if (moved > 600 && sheets.filter((s) => s.hex === hex).length === 0 && sheets.length < 40) sheets.push({ hex, why: `taxi ${moved.toFixed(0)} m`, t: null });
 }
-const f1 = (v) => v.toFixed(1);
 console.log(`${label || SITE.pathname} ${ICAO} ${((frames.at(-1).t - T0) / 60).toFixed(1)} min, ${planes.size} aircraft`);
 console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m; driven ${(groundM / 1000).toFixed(1)} km, on ways off or onto runways ${(exitM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedM)} m), on runways ${(rwM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedRw)} m)`);
 console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its time p50 ${f1(pct(allD, 0.5))} p90 ${f1(pct(allD, 0.9))} m; ${nOk} within 30 m, ${nBehind} behind (lag p50 ${f1(pct(lagD, 0.5))} p95 ${f1(pct(lagD, 0.95))} m), ${nPast} past (p50 ${f1(pct(past, 0.5))} max ${f1(mx(past))} m), ${nWrong} wrong way`);
@@ -299,6 +335,9 @@ console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s, fastest drawn on the network ${f1(netMax)} m/s ${netAt}; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
+console.log(`  roll-outs: drawn exit minus the readings' exit p50 ${f1(pct(exitDiff, 0.5))} min ${f1(Math.min(0, ...exitDiff))} max ${f1(mx(exitDiff))} m (${exitDiff.length} with both)`);
+if (args.includes("--roll")) for (const l of rollLines.concat(delayLines)) console.log(l);
+console.log(`  largest delay above 3000 m (cruise): ${f1(cruiseDly)} s`);
 console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);
 if (args.includes("--wrong")) console.log("   holds", holdAt.join(" "));
 console.log(`  holds ${holds}, delay while moving p50 ${f1(pct(delays, 0.5))} p95 ${f1(pct(delays, 0.95))} max ${f1(maxDelay)} s; largest acceleration within 15 s of touchdown p50 ${f1(pct(touchA, 0.5))} max ${f1(mx(touchA))}, of lift-off p50 ${f1(pct(liftA, 0.5))} max ${f1(mx(liftA))} m/s2`);
@@ -314,7 +353,9 @@ for (const w of (Deno.env.get("SHEET") || "").split(",").filter(Boolean).reverse
 if (out) {
   Deno.mkdirSync(out, { recursive: true });
   for (const s of sheets.slice(0, 30)) {
-    const d = D.get(s.hex), h = d.hist.filter((q) => q[3] < 1 && (s.t == null || Math.abs(q[0] - s.t) < 35));
+    const d = D.get(s.hex);
+    if (!d) continue;
+    const h = d.hist.filter((q) => q[3] < 1 && (s.t == null || Math.abs(q[0] - s.t) < 35));
     if (h.length < 5) continue;
     const rs = d.reads.filter((r) => s.t == null || Math.abs(r[0] - s.t) < 35);
     const x0 = Math.min(...h.map((q) => q[1]), ...rs.map((r) => r[1])) - 80, x1 = Math.max(...h.map((q) => q[1]), ...rs.map((r) => r[1])) + 80;

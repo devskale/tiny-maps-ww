@@ -2,7 +2,7 @@
 // before the threshold (climbing at 1,500 ft a minute, speeding up, then turning), with a reading every 2 s and every
 // 30 s. Checks that no touchdown is drawn after the readings show the climb, that the drawn height never dips under
 // the reading's path by more than it was drawn before, never jumps (a frame's step under 1.5 m at 30 frames a second
-// above what the climb itself makes) and follows the climb-out within 50 m after 40 s.
+// above what the climb itself makes) and follows the climb-out within 50 m after 40 s (all at the time it is drawn at).
 //   deno run -A scripts/test_air_goaround.mjs
 import { ingest, advance, newPlane, prepareRunways } from "../site/aircraft.mjs";
 import RUNWAYS from "../site/runways.mjs";
@@ -36,15 +36,17 @@ for (const [name, thr0, far0, field] of CASES) for (const every of [2, 30]) {
       ingest(p, ["ga0001", "AUA9GA", "A320", "OE-LBX", pos.lat, pos.lon, Math.round((q.h + field) / FT), Math.round(q.gs / (1852 / 3600)), q.trk, Math.round((q.vr / FT) * 60), 0.5, "N", "", field], t + 0.5, t + 0.5, ms, apts);
     }
     advance(p, t, ms, 1 / 30);
-    const h = p.pose.h, q = real(t);
-    if (t > tGA + every + 1) {
+    // (compared with the real path at the time the aircraft is drawn at: near an airport it is drawn a little behind
+    // real time on purpose, see ingest in site/aircraft.mjs)
+    const td = t - (p.dly || 0), h = p.pose.h, q = real(td);
+    if (td > tGA + every + 1) {
       // (once a reading has shown the climb: no touchdown, never far under the real path, no jump)
       if (p.rw?.mode === "out" || h < 1) touched = true;
       worstLow = Math.max(worstLow, q.h - h);
       if (lastH != null) maxStep = Math.max(maxStep, Math.abs(h - lastH) - q.vr / 30);
     }
     if (p.goAround) ga = true;
-    if (Math.abs(t - (tGA + 40)) < 0.02) after40 = Math.abs(h - q.h);
+    if (after40 == null && td >= tGA + 40) after40 = Math.abs(h - q.h);
     lastH = h;
   }
   const ok = !touched && maxStep < 1.5 && after40 < 50;

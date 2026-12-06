@@ -362,7 +362,7 @@ export function createGround(load) {
     Object.assign(st, { active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
       end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
     st.hdg = p.hdg;
-    if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = 3000; }
+    if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = clamp(1000 * Math.hypot(st.ox, st.oy) / 15, 3000, 20000); }
     if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
     // (just landed, still rolling along the runway: drawn from where it is, on along the runway at its speed for a
     // few seconds, the delay building up while it slows down a little more than it does; the next reading shows the
@@ -370,9 +370,9 @@ export function createGround(load) {
     if (G.cls[to.e] === 3 && b.gs > 2 && p.pose) {
       const [px, py] = xy(G, p.pose.lat, p.pose.lon), at0 = snap(G, px, py, 30, p.hdg);
       if (at0 && G.cls[at0.e] === 3) {
-        // (its speed as drawn, braking at 2.5 m/s2 for the 4 s guessed along the runway; the drawn time at real time
+        // (its speed as drawn, braking at 1.5 m/s2 for the 4 s guessed along the runway; the drawn time at real time
         // first, slowing to build the delay up gently, see step)
-        const v = Math.max(3, p.free?.v ?? b.gs), v1 = Math.max(3, v - 10), L0 = ((v + v1) / 2) * 4;
+        const v = Math.max(3, p.vh ?? p.free?.v ?? b.gs), v1 = Math.max(3, v - 6), L0 = ((v + v1) / 2) * 4;
         const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, at0, ux, uy, L0 + 20);
         const pts = [[at0.x, at0.y], ...on], P = makePath(pts), L = Math.min(P.len, L0);
         Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 4, s: L, v: v1, soft: true }], tau: nowT, r: 1, re: 1, x: at0.x, y: at0.y, v,
@@ -380,6 +380,14 @@ export function createGround(load) {
         st.end = { pt: snap(G, at(P, L)[0], at(P, L)[1], 3) || at0, dir: dirOn(G, at0.e, pts.length > 1 ? pts : [[at0.x, at0.y]]) };
         st.oAt = null;
         if (pts.length > 1) st.end.dir = dirOn(G, st.end.pt.e, [at(P, Math.max(0, L - 2)), at(P, L)]);
+        // (the reading already well ahead along the runway, the drawn roll-out slower than the real one: on to it along the
+        // runway at once, a little faster, not slid across to it)
+        const ahead0 = (to.x - at0.x) * ux + (to.y - at0.y) * uy, e0 = G.edges[at0.e], d0 = ux * e0.ux + uy * e0.uy >= 0 ? 1 : -1;
+        const r0 = ahead0 > 30 ? route(G, at0, to, d0, 95) : null;
+        if (r0 && r0.len < 1.3 * ahead0 + 60) {
+          const P0 = makePath(r0);
+          Object.assign(st, { path: P0, keys: [{ t: nowT, s: 0, v }, { t: nowT + P0.len / (1.3 * Math.max(v, b.gs, 3)), s: P0.len, v: b.gs }], end: { pt: to, dir: dirOn(G, to.e, r0) } });
+        }
       }
     }
   }
@@ -397,9 +405,28 @@ export function createGround(load) {
     if (e) st.end = { pt: e, dir: dirOn(G, e.e, pts.length > 1 ? pts : [q, q]) };
   }
 
+  // rolling out along a runway: 4 s more of it guessed (a soft key, given up for the next reading), braking from the
+  // last key's speed to v1, the way on along the runway; false where the way does not go on along a runway
+  function rollOn(st, G, v1) {
+    const lk = st.keys.at(-1), add = ((lk.v + v1) / 2) * 4, P = st.path, n = P.pts.length;
+    const a = P.pts[n - 2], z = P.pts[n - 1], end = a && snap(G, z[0], z[1], 3, bearingXY(a, z));
+    if (!end || G.cls[end.e] !== 3) return false;
+    const l = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1, on = lk.s + add + 20 > P.len ? onward(G, end, (z[0] - a[0]) / l, (z[1] - a[1]) / l, lk.s + add + 20 - P.len) : [];
+    if (on.length && Math.hypot(on[0][0] - z[0], on[0][1] - z[1]) < 0.01) on.shift();
+    if (on.length) st.path = makePath(P.pts.concat(on));
+    const s1 = Math.min(st.path.len, lk.s + add);
+    if (s1 <= lk.s + 0.5) return false;
+    st.keys.push({ t: lk.t + 4, s: s1, v: v1, soft: true });
+    lk.soft = false;
+    const ez = at(st.path, s1), e2 = snap(G, ez[0], ez[1], 3);
+    if (e2) st.end = { pt: e2, dir: dirOn(G, e2.e, [at(st.path, Math.max(0, s1 - 2)), ez]) };
+    return true;
+  }
   function reading(p, b, nowMs) {
     const g = p.gr, was = p.base;
     if (b.air) { if (g?.active) handOff(p, nowMs, "air"); return; }
+    // (readings played again after a take-off was handed over with its delay: the runway logic's, see site/aircraft.mjs)
+    if (g && !g.active && b.t0 < (g.noUntil ?? -1e9)) return;
     const G = graphOf(p.near?.icao);
     if (!G) return;
     // (the runway logic has it while it rolls fast after landing or before take-off, unless the reading is off the
@@ -455,7 +482,7 @@ export function createGround(load) {
     if (!st.active || st.G !== G) {
       // (drawn moving already, rolling out after landing or taxiing freely: on from where it is drawn, forward along
       // the network to this reading, never back to it; a reading behind where it is drawn waits for the next)
-      const dv = p.free?.v ?? 0;
+      const dv = p.vh ?? p.free?.v ?? 0;
       if (p.pose && dv > 3 && G.cls[hit.e] !== 3) {
         const [px, py] = xy(G, p.pose.lat, p.pose.lon), at0 = snap(G, px, py, 40);
         if (at0) {
@@ -515,7 +542,7 @@ export function createGround(load) {
     // getting faster. Not within three minutes of a landing, nor while it has not left the runway it landed on: a
     // roll-out is no take-off, and is never handed back to the runway logic)
     const recent = nowMs - (p.landedAt ?? -1e9) < 180000 || (p.grTouch != null && b.t0 - p.grTouch < 180), onRw = G.cls[hit.e] === 3 && hit.d < 25 && !st.landed && !recent;
-    if (onRw && (b.gs > 13 || b.gs < 1.5)) st.catchUp = true;
+    // (the delay is kept through the take-off and worked off in the climb, see site/aircraft.mjs: no catching up here)
     if (b.gs > 22 && onRw && b.acc > 0.2) st.roll = true;
     if (G.cls[hit.e] !== 3 && b.gs > 2 && b.gs < 15) st.landed = false;
     if (G.cls[hit.e] !== 3 && b.gs > 2) { st.catchUp = false; st.roll = false; }
@@ -523,6 +550,13 @@ export function createGround(load) {
     // way to this reading, and so does the way beyond where it is drawn
     const lk = st.keys.at(-1);
     if (lk.soft) {
+      // (the readings still behind where it is drawn, on the runway: it brakes on along the runway as a roll-out does,
+      // 4 s more, braking at 1.5 m/s2 or more, to a little under the reading's speed, so that it falls behind the real
+      // one rather than rolling on past its exit, and without stopping until the readings catch up)
+      const q = project(st.path, rx, ry, 0, st.path.len);
+      if (G.cls[hit.e] === 3 && q.d < 25 && q.s <= st.s + 5 && lk.v > 13.5) {
+        if (rollOn(st, G, Math.max(8, Math.min(lk.v - 6, b.gs - 4)))) return;
+      }
       st.keys.pop(); cutTo(st, G, Math.max(st.s, st.keys.at(-1).s));
       if (st.s > st.keys.at(-1).s + 0.01) st.keys.push({ t: Math.max(st.tau, st.keys.at(-1).t + 0.1), s: st.s, v: st.v });
     }
@@ -532,8 +566,10 @@ export function createGround(load) {
     const dir = prev.v < 0.5 || push !== !!prev.rev ? 0 : st.end.dir;
     const key = (s, v) => {
       // (drawn on past the last key standing: this one later than the drawn time, by the time the way takes)
-      let tk = t;
-      if (st.tau > prev.t + 0.01) { st.keys.push({ t: st.tau, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); tk = Math.max(t, st.tau + clamp((s - prev.s) / Math.max(b.gs, 2), 1, 20)); }
+      // (and never sooner than the way can be gone at 1.3 times the faster of the two speeds: a reading far ahead of
+      // where the aircraft is drawn, the roll-out drawn slower than the real one, is no dash)
+      let tk = Math.max(t, prev.t + (s - prev.s) / (1.3 * Math.max(prev.v, b.gs, 3)));
+      if (st.tau > prev.t + 0.01) { st.keys.push({ t: st.tau, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); tk = Math.max(tk, st.tau + clamp((s - prev.s) / Math.max(b.gs, 2), 1, 20)); }
       st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand });
       st.lost = 0;
     };
@@ -571,11 +607,11 @@ export function createGround(load) {
     if (!pts) {
       // (no way along the network explains it: the second such reading in a row, over 30 m off, starts it afresh at
       // the reading's place, blended over five seconds; else it is left out)
-      if (++st.lost >= 2 && straight > 30) { (p.grWhy ??= {}).anchor = (p.grWhy.anchor || 0) + 1; const tau = st.tau; begin(p, st, G, b, to, nowT, nowMs, stand); st.tau = Math.min(st.keys[0].t, tau); st.keys[0].t = st.tau; st.oDur = 5000; }
+      if (++st.lost >= 2 && straight > 30) { (p.grWhy ??= {}).anchor = (p.grWhy.anchor || 0) + 1; const tau = st.tau; begin(p, st, G, b, to, nowT, nowMs, stand); st.tau = Math.min(st.keys[0].t, tau); st.keys[0].t = st.tau; st.oDur = Math.max(5000, st.oDur); }
       return;
     }
     // (a reading after a long gap, far along the network (over 400 m, 40 s at its speed): started afresh there)
-    if (pts.len > Math.max(400, 40 * b.gs) && t - prev.t > 20) { (p.grWhy ??= {}).gap = (p.grWhy.gap || 0) + 1; begin(p, st, G, b, to, nowT, nowMs, stand); st.oDur = 5000; return; }
+    if (pts.len > Math.max(400, 40 * b.gs) && t - prev.t > 20) { (p.grWhy ??= {}).gap = (p.grWhy.gap || 0) + 1; begin(p, st, G, b, to, nowT, nowMs, stand); st.oDur = Math.max(5000, st.oDur); return; }
     // (the readings far apart, over 20 s: it stood, or went slowly, and set off for this one only shortly before it; the
     // drawn time skips the wait, unseen, instead of spreading the way over the whole gap or dashing it)
     if (t - prev.t > 20) {
@@ -594,6 +630,8 @@ export function createGround(load) {
     const st = p.gr;
     if (!st?.active) return;
     st.active = false; p.fol = null;
+    // (drawn behind on the ground and going up or off the network now: that delay is kept, see site/aircraft.mjs)
+    st.handTau = st.tau;
     if (p.pose) {
       // (from where the network drew it, and the free way's last place too: the frame it is handed over, the free
       // prediction has already moved that on to real time, and "never backwards" would pull it there at once)
@@ -621,11 +659,14 @@ export function createGround(load) {
     const G = st.G, path = st.path, L = p.spec?.L || 38;
     // the drawn time: about the delay behind, faster where nothing moves, never past the last reading (braking
     // towards it: a hold until the next comes)
+    // (rolling out fast on a runway after landing and the next reading not there yet: on along the runway, braking,
+    // instead of holding on the runway)
+    if (st.landed && !last.soft && last.v > 13 && st.tau > last.t - 1.5 && G.cls[st.end.pt.e] === 3) rollOn(st, G, Math.max(13, last.v - 6));
     const D = st.catchUp ? 0 : clamp(1.6 * (st.gap ?? 4) + (st.age ?? 1) + 3, 5, 30), d = T - st.tau;
     const still = sAt(st, st.tau + 1.5) - sAt(st, st.tau) < 0.05;
     // (after landing gently: the drawn time at least 0.75 of real time and changing slowly, the roll-out a little
     // longer than the real one, no sudden braking)
-    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : 1.35), rr = st.landed ? 0.1 : 0.4;
+    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : st.landed ? 1.05 : 1.35), rr = st.landed ? 0.1 : 0.4;
     st.r = still ? want : st.r + clamp(want - st.r, -rr * dt, rr * dt);
     // (standing at the last reading: on in time at the same place, the delay worked off unseen; a reading moving on
     // from there gets its time after the drawn one, see reading)
@@ -668,6 +709,21 @@ export function createGround(load) {
   }
   // a place on the ground put onto the airport's network (within tol metres), for the route drawn on the map; null
   // without one
+  // a place on the ground put onto a runway's centreline (within tol metres); null when no runway is that near
+  function runwayLL(icao, lat, lon, tol = 40) {
+    const G = graphOf(icao);
+    if (!G) return null;
+    const [x, y] = xy(G, lat, lon);
+    let best = null, bd = tol;
+    for (let i = Math.floor((x - tol) / G.C); i <= Math.floor((x + tol) / G.C); i++) for (let k = Math.floor((y - tol) / G.C); k <= Math.floor((y + tol) / G.C); k++)
+      for (const id of G.grid.get(i + ":" + k) || []) {
+        const e = G.edges[id];
+        if (e.k !== 2) continue;
+        const ax = G.x[e.a], ay = G.y[e.a], t = clamp(((x - ax) * e.ux + (y - ay) * e.uy) / e.len, 0, 1), qx = ax + e.ux * e.len * t, qy = ay + e.uy * e.len * t, d = Math.hypot(x - qx, y - qy);
+        if (d < bd) { bd = d; best = [qx, qy]; }
+      }
+    return best ? ll(G, best) : null;
+  }
   function snapLL(icao, lat, lon, tol = 40) {
     const G = graphOf(icao);
     if (!G) return null;
@@ -676,5 +732,5 @@ export function createGround(load) {
   }
   // (how far behind real time it is drawn, in seconds; 0 when the network does not have it)
   const delay = (p, T) => (p.gr?.active ? Math.max(0, T - p.gr.tau) : 0);
-  return { reading, step, graphOf, snapLL, delay, _graphs: graphs };
+  return { reading, step, graphOf, snapLL, runwayLL, delay, _graphs: graphs };
 }
