@@ -28,3 +28,15 @@ Das klappt übrigens auch mit der Weltkarte. Kostenlos und ohne Konto.
 # charging stations on the way (site/charging.mjs)
 Du hast die Ladestation erreicht.
 Die Ladestation ist jetzt besetzt.
+# flying along: the cabin's announcements (site/cabin.mjs cabinWords), their numbers already in words, and the places
+# they name with their German names
+Meine Damen und Herren, willkommen an Bord von Austrian Airlines, auf unserem Flug nach Paris.
+Die restliche Flugzeit beträgt etwa eine Stunde und fünfundzwanzig Minuten.
+Wir haben unsere Reiseflughöhe von rund elftausendfünfhundert Metern erreicht. Die Ortszeit ist vierzehn Uhr fünf.
+Wir haben den Sinkflug nach München begonnen.
+Kabinenpersonal, bitte für die Landung vorbereiten.
+Willkommen in Wien.
+Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.
+Ka Ell Emm Ess A De Ha U Pe Te
+eintausendfünfhundert zweitausend zweitausendfünfhundert dreitausend dreitausendfünfhundert viertausend viertausendfünfhundert fünftausend fünftausendfünfhundert sechstausend sechstausendfünfhundert siebentausend siebentausendfünfhundert achttausend achttausendfünfhundert neuntausend neuntausendfünfhundert zehntausend zehntausendfünfhundert elftausend elftausendfünfhundert zwölftausend zwölftausendfünfhundert dreizehntausend dreizehntausendfünfhundert vierzehntausend
+Prag Mailand Rom Venedig Brüssel Kopenhagen Lissabon Athen Bukarest Warschau Kiew Belgrad Frankfurt Chisinau Köln Nürnberg Hannover Moskau Neapel Florenz Genf Turin Krakau Göteborg Sevilla Kairo Teneriffa Larnaka Korfu Rhodos Peking Tokio Luxemburg Den Haag Zürich Düsseldorf Stuttgart Hamburg Berlin Leipzig Dresden Bremen Amsterdam Madrid Barcelona Palma de Mallorca Málaga Valencia Lyon Nizza Marseille Bologna Catania Split Dubrovnik Pula Zadar Sarajevo Skopje Tirana Podgorica Sofia Varna Burgas Antalya Izmir Dalaman Bodrum Hurghada Tel Aviv Amman Beirut Dubai Abu Dhabi Doha Bangkok Singapur New York Chicago Washington Toronto Kreta Heraklion Thessaloniki Mykonos Santorin Kos Zakynthos Faro Porto Funchal Lanzarote Fuerteventura Gran Canaria Ibiza Menorca Malta Paphos Riga Vilnius Tallinn Helsinki Stockholm Oslo Dublin Manchester Edinburgh Birmingham Eindhoven Charleroi Basel Bern Bratislava Budapest Ljubljana Zagreb Istanbul Ankara Danzig Breslau Kattowitz Posen
