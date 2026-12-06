@@ -19,7 +19,7 @@ const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).se
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
   lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
-  layer = "vehicles", keyBase = 0, minZoom = 13 }) {
+  layer = "vehicles", keyBase = 0, minZoom = 13, trains = false }) {
   // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
   // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
   // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out)
@@ -1425,7 +1425,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     instN.fill(0);
     anyMetro = false;
     signFrame++;
-    if (!geo) geo = geometry();
+    if (!geo) geo = geometry(trains);
     const detail = map.getZoom() >= DETAIL_FROM;
     // (the side view, see side(): the vehicle watched from beside it. Another one passing between it and the camera
     // would fill the picture, so a vehicle whose middle is on the camera's side of it, closer than the camera and
@@ -1988,7 +1988,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();
-    geo = geometry();
+    geo = geometry(trains);
     if (gl) progCar = program(gl, CAR_VS, CAR_FS);
     if (TEST) stats.setupMs = performance.now() - t0;
   }
@@ -2882,8 +2882,14 @@ const TYPES = {
   DD: { kind: "bus", label: "Double-decker", w: BUS.w, h: DDK.H + 0.4, parts: [part(DD, 10.6, { sign: true, axle: 0.2264 })], c1: COL.red, c2: COL.red, c3: COL.red },
   MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
 };
-// the trains, built with the same tools (site/trains.mjs)
-Object.assign(TYPES, TRAINS.define({ MT, rgb, shape, both, part, body, box, bar, wheel, bogie, sideSign, pantograph, tank, joint, shifted, quad, lod: () => LOD }));
+// the trains, built with the same tools (site/trains.mjs): their shapes and types marked, built only for the trains'
+// own set (see geometry)
+{
+  const trainShape = (n, b, o = {}) => shape(n, b, { ...o, train: true }), trainBoth = (n, sh, d, o = {}) => both(n, sh, d, { ...o, train: true });
+  const own = TRAINS.define({ MT, rgb, shape: trainShape, both: trainBoth, part, body, box, bar, wheel, bogie, sideSign, pantograph, tank, joint, shifted, quad, lod: () => LOD });
+  for (const t of Object.values(own)) t.train = true;
+  Object.assign(TYPES, own);
+}
 for (const [name, T] of Object.entries(TYPES)) {
   // (written above with the part behind each joint; drawn with the part in front of it, in the gap behind that one)
   const js = T.parts.map((p) => p.joint);
@@ -2968,12 +2974,17 @@ function pickType(p, key) {
   return T;
 }
 // every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
-function geometry() {
+// (trains: the trains' shapes alone, for their own set; else every other, for a city's. Each kind built once a page:
+// the parts keep their shapes' places in the one built for them)
+const GEOS = {};
+function geometry(trains = false) {
+  if (GEOS[trains]) return GEOS[trains];
   const G = { v: [], ix: [] }, meshes = [], index = new Map();
   // (the U-Bahn's shapes, which the x-ray draws: those of every metro type)
   for (const T of Object.values(TYPES)) if (T.kind === "metro") for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
   // (every body twice: as it is, and plainer for further out, see LOD)
   for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
+    if (!!S.train !== trains) continue;
     const v0 = G.v.length / VS, i0 = G.ix.length;
     LOD = lod;
     S.build(G);
@@ -2995,18 +3006,18 @@ function geometry() {
     }
     return index.get(key);
   };
-  for (const T of Object.values(TYPES)) for (const p of T.parts) {
+  for (const T of Object.values(TYPES)) for (const p of !!T.train === trains ? T.parts : []) {
     p.di = p.detail ? index.get(p.detail) : null;
     if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
     else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
   }
   // the ads' two shapes once more per campaign (the same corners: only the picture differs, bound per draw, see carPass)
   const ad = { panel: [], band: [] };
-  for (let c = 0; c < ADS.length; c++) for (const [name, list] of [[AD_PANEL, ad.panel], [AD_BAND, ad.band]]) {
+  for (let c = 0; c < (trains ? 0 : ADS.length); c++) for (const [name, list] of [[AD_PANEL, ad.panel], [AD_BAND, ad.band]]) {
     list.push(meshes.length);
     meshes.push({ ...meshes[index.get(name)], name: name + "#" + c, ad: c });
   }
-  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad };
+  return (GEOS[trains] = { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad });
 }
 
 // (for scripts/trains_depot.mjs: every type and its shapes without the map, to lay a model's side over its drawing)

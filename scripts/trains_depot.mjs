@@ -16,7 +16,7 @@ const { TYPES, geometry, MT, VS } = DEPOT;
 export const REF = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "trains_ref.json"), "utf8"));
 const [out, ...want] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const geo = geometry();
+const GEO = { city: geometry(false), trains: geometry(true) };
 const PX = 40, PAD = 60;
 const hex = (c) => "#" + c.map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, "0")).join("");
 const shade = (c, k) => c.map((x) => x * k);
@@ -41,7 +41,7 @@ function colourOf(m, V) {
   }
 }
 function render(name) {
-  const V = TYPES[name], R = REF[name];
+  const V = TYPES[name], R = REF[name], geo = V.train ? GEO.trains : GEO.city;
   const tris = [], realLen = R?.cars?.reduce((t, c) => t + c.len, 0) || 0, L = Math.max(V.total, realLen), H = 6;
   // (model and drawing both centred: a vehicle stands by its middle)
   let front = (L + V.total) / 2;
@@ -55,8 +55,8 @@ function render(name) {
         let s = 0, mat = 0;
         for (let k = 0; k < 3; k++) {
           const o = geo.ix[i + k] * VS, a = geo.v[o], sv = geo.v[o + 1], z = geo.v[o + 2];
-          const local = flip && a >= 0 ? p.len - a : a;
-          pts.push([x0 + local, z]); s += flip && a >= 0 ? -sv : sv; ns[0] += geo.v[o + 3]; ns[1] += geo.v[o + 4]; ns[2] += geo.v[o + 5]; mat = geo.v[o + 6];
+          const local = flip ? p.len - a : a;
+          pts.push([x0 + local, z]); s += flip ? -sv : sv; ns[0] += geo.v[o + 3]; ns[1] += geo.v[o + 4]; ns[2] += geo.v[o + 5]; mat = geo.v[o + 6];
         }
         const c = colourOf(mat, V);
         if (!c) continue;

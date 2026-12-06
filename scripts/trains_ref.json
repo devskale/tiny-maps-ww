@@ -1,1 +1,844 @@
-{"CJ": {"H": 4.18, "floor": 0.6, "cars": [{"len": 25.6, "label": "end", "doors": []}, {"len": 24.0, "label": "middle"}, {"len": 25.6, "label": "end"}]}}
+{
+ "rlCJ46": {
+  "H": 4.257,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     8.1,
+     17.3
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.0,
+    "doors": [
+     7.3,
+     18.7
+    ]
+   },
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     7.28,
+     16.48
+    ]
+   }
+  ]
+ },
+ "rlCJ44": {
+  "H": 4.257,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     8.0
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.0,
+    "doors": [
+     7.3,
+     18.7
+    ]
+   },
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     16.58
+    ]
+   }
+  ]
+ },
+ "rlCJ48": {
+  "H": 4.257,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     8.1,
+     17.3
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.05,
+    "doors": [
+     7.3,
+     18.75
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.05,
+    "doors": [
+     7.3,
+     18.75
+    ]
+   },
+   {
+    "label": "end",
+    "len": 24.576,
+    "doors": [
+     7.28,
+     16.48
+    ]
+   }
+  ]
+ },
+ "rlTAL4": {
+  "H": 3.9,
+  "floor": 0.59,
+  "cars": [
+   {
+    "label": "end",
+    "len": 18.685,
+    "doors": [
+     12.18
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 14.75,
+    "doors": [
+     4.5,
+     10.25
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 14.75,
+    "doors": [
+     4.5,
+     10.25
+    ]
+   },
+   {
+    "label": "end",
+    "len": 18.685,
+    "doors": [
+     6.5
+    ]
+   }
+  ]
+ },
+ "rlTAL3": {
+  "H": 3.9,
+  "floor": 0.59,
+  "cars": [
+   {
+    "label": "end",
+    "len": 18.685,
+    "doors": [
+     12.18
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 14.75,
+    "doors": [
+     4.5,
+     10.25
+    ]
+   },
+   {
+    "label": "end",
+    "len": 18.685,
+    "doors": [
+     6.5
+    ]
+   }
+  ]
+ },
+ "rlDC": {
+  "H": 3.85,
+  "floor": 0.575,
+  "cars": [
+   {
+    "label": "car",
+    "len": 20.85,
+    "doors": [
+     10.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 20.85,
+    "doors": [
+     10.4
+    ]
+   }
+  ]
+ },
+ "rlRJ": {
+  "H": 4.05,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1116",
+    "len": 19.28,
+    "doors": []
+   },
+   {
+    "label": "Bmpvz",
+    "len": 26.45,
+    "doors": [
+     24.45
+    ]
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": [
+     2.0,
+     24.5
+    ]
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": [
+     2.0,
+     24.5
+    ]
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": [
+     2.0,
+     24.5
+    ]
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": [
+     2.0,
+     24.5
+    ]
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": [
+     2.0,
+     24.5
+    ]
+   },
+   {
+    "label": "cab",
+    "len": 26.85,
+    "doors": [
+     24.85
+    ]
+   }
+  ]
+ },
+ "rlRJNG": {
+  "H": 4.05,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1116",
+    "len": 19.28,
+    "doors": []
+   },
+   {
+    "label": "end",
+    "len": 26.45,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "Bfmpz cab",
+    "len": 26.8,
+    "doors": []
+   }
+  ]
+ },
+ "rlNJ": {
+  "H": 4.05,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1116",
+    "len": 19.28,
+    "doors": []
+   },
+   {
+    "label": "WLAmz",
+    "len": 26.45,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "26.5",
+    "len": 26.5,
+    "doors": []
+   },
+   {
+    "label": "Bfmpz cab",
+    "len": 26.8,
+    "doors": []
+   }
+  ]
+ },
+ "rlDD": {
+  "H": 4.632,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "1116",
+    "len": 19.28,
+    "doors": []
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "cab car",
+    "len": 27.1,
+    "doors": [
+     4.75,
+     22.35
+    ]
+   }
+  ]
+ },
+ "rlDDr": {
+  "H": 4.632,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "1144",
+    "len": 16.1,
+    "doors": []
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "26.8",
+    "len": 26.8,
+    "doors": [
+     4.75,
+     22.05
+    ]
+   },
+   {
+    "label": "cab car",
+    "len": 27.1,
+    "doors": [
+     4.75,
+     22.35
+    ]
+   }
+  ]
+ },
+ "rlCS": {
+  "H": 3.7,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1144",
+    "len": 16.1,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   }
+  ]
+ },
+ "rlIC": {
+  "H": 3.7,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1116",
+    "len": 19.28,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "26.4",
+    "len": 26.4,
+    "doors": []
+   }
+  ]
+ },
+ "rlKS6": {
+  "H": 4.63,
+  "floor": 0.44,
+  "cars": [
+   {
+    "label": "end",
+    "len": 27.53,
+    "doors": [
+     8.2,
+     18.0
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "end",
+    "len": 27.53,
+    "doors": [
+     9.53,
+     19.33
+    ]
+   }
+  ]
+ },
+ "rlKS4": {
+  "H": 4.63,
+  "floor": 0.44,
+  "cars": [
+   {
+    "label": "end",
+    "len": 27.27,
+    "doors": [
+     8.2,
+     18.0
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 26.2,
+    "doors": [
+     6.4,
+     19.8
+    ]
+   },
+   {
+    "label": "end",
+    "len": 27.27,
+    "doors": [
+     9.27,
+     19.07
+    ]
+   }
+  ]
+ },
+ "rlICD": {
+  "H": 4.595,
+  "floor": 0.57,
+  "cars": [
+   {
+    "label": "end",
+    "len": 25.3,
+    "doors": [
+     8.2,
+     18.0
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "end",
+    "len": 25.3,
+    "doors": [
+     7.3,
+     17.1
+    ]
+   }
+  ]
+ },
+ "rlWB": {
+  "H": 4.595,
+  "floor": 0.57,
+  "cars": [
+   {
+    "label": "end",
+    "len": 25.3,
+    "doors": [
+     8.2,
+     18.0
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 24.85,
+    "doors": [
+     6.4,
+     18.45
+    ]
+   },
+   {
+    "label": "end",
+    "len": 25.3,
+    "doors": [
+     7.3,
+     17.1
+    ]
+   }
+  ]
+ },
+ "X": {
+  "H": 3.626,
+  "floor": 1.0,
+  "cars": [
+   {
+    "label": "end",
+    "len": 19.125,
+    "doors": []
+   },
+   {
+    "label": "middle",
+    "len": 18.25,
+    "doors": []
+   },
+   {
+    "label": "middle",
+    "len": 18.25,
+    "doors": []
+   },
+   {
+    "label": "middle",
+    "len": 18.25,
+    "doors": []
+   },
+   {
+    "label": "middle",
+    "len": 18.25,
+    "doors": []
+   },
+   {
+    "label": "end",
+    "len": 19.125,
+    "doors": []
+   }
+  ]
+ },
+ "FLEX": {
+  "H": 3.4,
+  "floor": 0.215,
+  "cars": [
+   {
+    "label": "Flexity",
+    "len": 33.8,
+    "doors": []
+   }
+  ]
+ },
+ "ULFB": {
+  "H": 3.615,
+  "floor": 0.197,
+  "cars": [
+   {
+    "label": "ULF B",
+    "len": 35.47,
+    "doors": []
+   }
+  ]
+ },
+ "ULFA": {
+  "H": 3.615,
+  "floor": 0.197,
+  "cars": [
+   {
+    "label": "ULF A",
+    "len": 24.21,
+    "doors": []
+   }
+  ]
+ },
+ "T1": {
+  "H": 3.65,
+  "floor": 0.42,
+  "cars": [
+   {
+    "label": "T1",
+    "len": 26.8,
+    "doors": []
+   },
+   {
+    "label": "T1",
+    "len": 26.8,
+    "doors": []
+   },
+   {
+    "label": "T1",
+    "len": 26.8,
+    "doors": []
+   },
+   {
+    "label": "T1",
+    "len": 26.8,
+    "doors": []
+   }
+  ]
+ },
+ "U11": {
+  "H": 3.6,
+  "floor": 1.0,
+  "cars": [
+   {
+    "label": "U11 pair",
+    "len": 36.8,
+    "doors": []
+   },
+   {
+    "label": "U11 pair",
+    "len": 36.8,
+    "doors": []
+   },
+   {
+    "label": "U11 pair",
+    "len": 36.8,
+    "doors": []
+   }
+  ]
+ },
+ "TW500": {
+  "H": 3.4,
+  "floor": 0.3,
+  "cars": [
+   {
+    "label": "TW 500",
+    "len": 27.82,
+    "doors": []
+   },
+   {
+    "label": "TW 500",
+    "len": 27.82,
+    "doors": []
+   }
+  ]
+ }
+}
