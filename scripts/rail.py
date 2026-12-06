@@ -135,6 +135,88 @@ def label(cat, route_short):
     return cat or "Zug"
 
 
+def platforms(out, stops):
+    """No two trains at one platform at the same time. The timetable names each train's platform (its stop's own
+    point, the course runs through it); where two trains would stand at the same one at the same time going opposite
+    ways (a platform missing in the timetable, or two trains given the same), the later one (by its time, then its
+    number) is moved to the nearest free platform of the same station, or, with none free, to a track of its own
+    beside the station's platforms. Trains going the same way may share one: the one behind stops short of the one in
+    front (site/vehicles.mjs, space), and two run as one coupled train end to end. A train turning at its terminus
+    shares its platform with the trip it becomes. Per pattern "lo": [[stop, metres to the left of its course], ...],
+    trips of one pattern with different moves split into patterns of their own."""
+    runs = {}   # platform point -> [(start, end, mask, pattern, trip, stop)]
+    for pi, p in enumerate(out):
+        last = len(p["o"]) - 1
+        for j, (t0, m) in enumerate(p["t"]):
+            for k in range(len(p["o"])):
+                dep = t0 + p["o"][k]
+                arr = dep - p["w"][k]
+                a, b = (dep - 120, dep + 20) if k == 0 else (arr - 20, arr + 90) if k == last else (arr - 30, dep + 20)
+                key = (round(p["pts"][k][0]), round(p["pts"][k][1]))
+                runs.setdefault(key, []).append((a, b, m, pi, j, k))
+    # the platform points of each station (by its parent stop), for a train that must move
+    station_pts = {}
+    for key, rl in runs.items():
+        _, _, _, pi, _, k = rl[0]
+        station_pts.setdefault(stops[out[pi]["sids"][k]][3], set()).add(key)
+    moved = {}   # (pattern, trip) -> {stop: lateral metres}
+    taken = {}   # platform point -> the runs standing there after the moves
+
+    def clash(r, s):
+        if not (r[2] & s[2]) or r[1] <= s[0] or s[1] <= r[0]:
+            return False
+        pr, ps = out[r[3]], out[s[3]]
+        dr, ds = pr["dirs"][r[5]], ps["dirs"][s[5]]
+        if dr[0] * ds[0] + dr[1] * ds[1] > 0.3:
+            return False   # (the same way: one behind the other)
+        lr, ls = len(pr["o"]) - 1, len(ps["o"]) - 1
+        if pr["lab"] == ps["lab"] and ((r[5] == lr and s[5] == 0) or (s[5] == lr and r[5] == 0)):
+            return False   # (turning at the terminus into the next trip)
+        return True
+
+    order = sorted(((r, key) for key, rl in runs.items() for r in rl), key=lambda x: (x[0][0], out[x[0][3]]["n"][x[0][4]], x[0][3]))
+    for r, key in order:
+        here = taken.setdefault(key, [])
+        if not any(clash(r, s) for s in here):
+            here.append(r)
+            continue
+        p = out[r[3]]
+        (px, py), (dx, dy) = p["pts"][r[5]], p["dirs"][r[5]]
+        cands = []
+        for other in station_pts.get(stops[p["sids"][r[5]]][3], ()):
+            if other == key:
+                continue
+            ox, oy = other[0] - px, other[1] - py
+            lat, along = dx * oy - dy * ox, dx * ox + dy * oy
+            if abs(lat) <= 60 and abs(along) <= 200:
+                cands.append((abs(lat), lat, other))
+        cands.sort()
+        busy = lambda pt: any((r[2] & s[2]) and r[0] < s[1] and s[0] < r[1] for s in taken.get(pt, []))
+        pick = next(((lat, pt) for _, lat, pt in cands if not busy(pt)), None)
+        if pick is None:
+            # (a track of its own beside the station's platforms: 5 m past the outermost on the left, then further)
+            lats = [lat for _, lat, _ in cands] + [0]
+            n = 1
+            while busy(("beside", key, n)):
+                n += 1
+            pick = (max(lats) + 5 * n, ("beside", key, n))
+        taken.setdefault(pick[1], []).append(r)
+        moved.setdefault((r[3], r[4]), {})[r[5]] = round(pick[0], 1)
+    print(len(moved), "trips moved to another platform at", sum(len(v) for v in moved.values()), "stops", flush=True)
+    res = []
+    for pi, p in enumerate(out):
+        groups = {}
+        for j in range(len(p["t"])):
+            lo = tuple(sorted(moved.get((pi, j), {}).items()))
+            groups.setdefault(lo, []).append(j)
+        for lo, js in groups.items():
+            q = dict(p)
+            q["t"], q["n"] = [p["t"][j] for j in js], [p["n"][j] for j in js]
+            q["lo"] = [list(x) for x in lo]
+            res.append(q)
+    return res
+
+
 def main():
     args = sys.argv[1:]
     zpath = args[0]
@@ -197,7 +279,8 @@ def main():
             return
         rid, m, shape, cat, num, head = trips[tid]
         lab = label(cat, routes[rid]["route_short_name"])
-        key = (lab, cat, nice(head), tuple(stops[x[1]][3] for x in part))
+        # (by the platforms the timetable gives, not only the stations: a train stands at its own platform)
+        key = (lab, cat, nice(head), tuple(x[1] for x in part))
         t0 = part[0][3]
         p = patterns.setdefault(key, {"trips": {}, "offs": [], "dwell": [], "shape": shape, "dists": None, "sids": [x[1] for x in part]})
         # (a trip that goes on past its last kept stop, abroad: it does not end there, see "e")
@@ -346,9 +429,18 @@ def main():
         trips_sorted = sorted(((t0, m, num) for (t0, num), m in p["trips"].items()), key=lambda t: (t[0], t[1]))
         xs = [n[0] / QS for n in nodes]
         ys = [n[1] / QS for n in nodes]
-        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc,
+        # (each stop's point on the course and the way the course runs there, in metres: for the platforms below)
+        pts, dirs = [], []
+        for i in gi:
+            a, b = nodes[max(0, i - 1)], nodes[min(len(nodes) - 1, i + 1)]
+            dx, dy = (b[0] - a[0]) / QS * KX, (b[1] - a[1]) / QS * KY
+            ln = math.hypot(dx, dy) or 1
+            pts.append((nodes[i][0] / QS * KX, nodes[i][1] / QS * KY))
+            dirs.append((dx / ln, dy / ln))
+        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc, "pts": pts, "dirs": dirs,
                     "box": (min(xs), min(ys), max(xs), max(ys)),
                     "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted]})
+    out = platforms(out, stops)
     # a number per pattern, the same in every file of this build: in a fixed order
     out.sort(key=lambda p: (p["lab"], p["head"], p["t"][0][0], p["sids"][0]))
     for i, p in enumerate(out):
@@ -448,7 +540,8 @@ def main():
                     sidx[k] = len(st)
                     st.append([k[0], round(x, 5), round(y, 5)])
                 si.append(sidx[k])
-            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
+            extra = {"lo": p["lo"]} if p.get("lo") else {}
+            res.append({**extra, "id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
         return {"stops": st, "pats": res}
 
     os.makedirs(os.path.join(OUT, "r"), exist_ok=True)

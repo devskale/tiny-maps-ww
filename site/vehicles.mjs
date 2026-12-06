@@ -36,7 +36,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // (a train's own stops (sr: [name, lon, lat] per stop) and where it goes (dest: its headsign, as a train leaving
     // Austria is cut one stop past the border), see site/rail.mjs)
     return { ...p, dest: p.dest || stopOf(p, p.s.length - 1)[0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2], kind, p), c,
-             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null };
+             starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null,
+             // (a train moved to another platform at some stops, see scripts/rail.py platforms: [metres along, metres
+             // to the left of its course])
+             lat: p.lo?.length ? p.lo.map(([k, o]) => [cum[p.gi[k]], o]) : null };
   };
   // a stop of a pattern: [name, lon, lat]
   const stopOf = (p, i) => (p.sr ? p.sr[i] : T.stops[p.s[i]]);
@@ -189,6 +192,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     while (lo < hi) { const mid = (lo + hi) >> 1; if (p.cum[mid] < d) lo = mid + 1; else hi = mid; }
     const a = p.g[lo - 1], b = p.g[lo], u = (d - p.cum[lo - 1]) / Math.max(1e-6, p.cum[lo] - p.cum[lo - 1]);
     const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = Math.hypot(dx, dy) || 1;
+    if (p.lat) {
+      // on another platform's track there: moved across in full within 170 m of the stop (a whole train stands on
+      // it), easing back to its own course over the 250 m beyond
+      let sum = 0, wsum = 0;
+      for (const [at, off] of p.lat) {
+        const e = Math.abs(d - at), w = e <= 170 ? 1 : e >= 420 ? 0 : (1 - (e - 170) / 250) ** 2 * (3 - 2 * (1 - (e - 170) / 250));
+        sum += w * off; wsum += w;
+      }
+      const o = wsum > 1 ? sum / wsum : sum;
+      if (o) return [a[0] + (b[0] - a[0]) * u - (dy / l) * o / kx, a[1] + (b[1] - a[1]) * u + (dx / l) * o / ky, dx / l, dy / l];
+    }
     return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, dx / l, dy / l];
   }
   // the same for the axles of a model, which may lie past the line's ends: a vehicle's place is its middle, and every
