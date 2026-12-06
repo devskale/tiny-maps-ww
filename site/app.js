@@ -94,7 +94,8 @@ const MOVED_IN = (() => {
 let AC = CITY.mode ? null : CITY;
 const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
-const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 16, .85, 16.8, ["case", OG, 0, .5]];
+// the coloured U-Bahn lines come in with the U-Bahn blips (zoom 10.5), not on the map of all Austria or the world
+const UBAHN_OPACITY = ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, .85, 16, .85, 16.8, ["case", OG, 0, .5]];
 const D = (name) => `/data/${(AC || CITY).slug}/${name}.json?v=${DV}`;
 const START = FOCUS?.start || CITY.start;
 const FLAT = CITY.mode === "tiles" || CITY.mode === "world";
