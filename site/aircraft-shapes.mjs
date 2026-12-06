@@ -64,7 +64,8 @@ const FAM = {
   b707: { nose: "boeing", cockpit: "b737", D: 3.76, Dh: 4.0, hb: 1.3, H: 12.7, sw: 35, A: 226, taper: 0.25, dih: 7, ey: [0.36, 0.64], tip: "none", eng: "wing", engT: { d: 2.0, l: 4.0, core: 0.6 }, tail: "conv", finSw: 35, tpS: 13.4, main: 0.52, wheels: 4, pitch: 0.508, winZ: 0.22, winH: 0.33, winW: 0.24, doorW: 0.86, doorH: 1.83, doors: [0.1], exits: [], lt: 0.26, ln: 1.5, mil: 1 },
   biz: { nose: "biz", cockpit: "biz", D: 2.0, Dh: 2.0, hb: 0.75, sw: 25, taper: 0.35, dih: 3, tip: "blended", eng: "rear", engT: "pw300", tail: "T", finSw: 45, main: 0.6, wheels: 1, pitch: 0.9, winZ: 0.1, winH: 0.32, winW: 0.32, oval: 1, doorW: 0.65, doorH: 1.6, doors: [0.2], exits: [], lt: 0.3, ln: 1.7 },
 };
-// the types: model id -> family and its own numbers (Wikipedia's figures for the variant)
+// the types: model id -> family and its own numbers (the variant's published figures, as remembered: worth checking
+// against the manufacturers' airport planning documents)
 const TYPES = {
   a319: ["a320", { L: 33.84, S: 34.1, A: 122.6, main: 0.45, doors: [0.15, 0.78], exits: [0.45] }],
   a320: ["a320", { L: 37.57, S: 34.1 }],
@@ -108,7 +109,7 @@ const TYPES = {
   a359: ["a350", { L: 66.8, S: 64.75 }],
   a35k: ["a350", { L: 73.79, S: 64.75, H: 17.08, A: 464.3, wheels: 6, doors: [0.09, 0.28, 0.6, 0.72, 0.88] }],
   b772: ["b777", { L: 63.73, S: 60.93, A: 427.8, tip: "none", engT: "ge90_94", doors: [0.1, 0.3, 0.62, 0.86] }],
-  b77l: ["b777", { L: 63.73, S: 64.8, doors: [0.1, 0.3, 0.62, 0.86] }],
+  b77l: ["b777", { L: 63.73, S: 64.8, doors: [0.1, 0.3, 0.62, 0.86], freighter: 1 }],
   b773: ["b777", { L: 73.86, S: 60.93, A: 427.8, tip: "none", engT: "ge90_94" }],
   b77w: ["b777", { L: 73.86, S: 64.8 }],
   b779: ["b777", { L: 76.72, S: 71.75, H: 19.68, A: 516.7, engT: "ge9x", sw: 32, cockpit: "b777", winH: 0.42 }],
@@ -118,7 +119,7 @@ const TYPES = {
   b744: ["b747", { L: 70.66, S: 64.44 }],
   b748: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.33 }],
   a388: ["a380", { L: 72.72, S: 79.75 }],
-  md11: ["md11", { L: 61.6, S: 51.97 }],
+  md11: ["md11", { L: 61.6, S: 51.97, freighter: 1 }],
   dh8d: ["dh8", { L: 32.83, S: 28.42 }],
   dh8c: ["dh8", { L: 25.68, S: 27.43, H: 7.49, A: 56.2, props: 4, pd: 3.96, engT: { d: 1.15, l: 6.2 } }],
   atr72: ["atr", { L: 27.17, S: 27.05 }],
@@ -166,8 +167,8 @@ Object.assign(SPEC, {
   heliM: { kind: "heli", fam: "heli", cls: "H", L: 13.8, S: 13.8, D: 2.1, rotor: 5, fixed: true, lof: 0 },
 });
 // far out, close variants share one plain model (fewer draws)
-const LOW_OF = { a19n: "a319", a20n: "a320", a21n: "a321", b37m: "b737", b38m: "b738", b39m: "b739", b3xm: "b739", e170: "e175", e290: "e190", e295: "e195",
-  crj7: "crj9", crjx: "crj9", a338: "a332", a339: "a333", b77l: "b772", b773: "b77w", b748: "b744", a221: "a223", dh8c: "dh8d" };
+const LOW_OF = { a19n: "a319", a20n: "a320", a21n: "a321", b37m: "b737", b38m: "b738", b39m: "b739", b3xm: "b739", e170: "e175", e290: "e190",
+  a338: "a332", a339: "a333", b77l: "b772", b773: "b77w" };
 
 // ICAO type codes to models (types not listed fall back by the relay's class)
 const BY_TYPE = {};
@@ -294,7 +295,7 @@ function liveryRow(L) {
   r.set([c1?.[2] || 0, c2?.[2] || 0, c1?.[3] || 0, c1?.[4] || 0], 16);
   put(5, hx(t[1]), t[0]); put(6, hx(t[2] || t[1]), t[5] || 0); put(7, hx(t[3]), t[6] || 0); put(8, hx(t[4]), t[7] || 0);
   put(9, hx(L.eng || ENGW), L.eng ? 1 : 0);
-  put(10, hx(L.wl || null), 0);
+  put(10, hx(L.wl || null), c2 ? c2[3] : 0);   // (alpha: the second line's start)
   put(11, hx(L.nose?.[0] || W), L.nose?.[1] || 0);
   put(12, hx(L.wrap?.[0] || W), L.wrap?.[1] || 0);
   put(13, hx(L.wrap?.[3] || null), L.wrap?.[4] || 0);
@@ -302,8 +303,6 @@ function liveryRow(L) {
   r.set([L.wrap?.[2] || 0, L.nose?.[2] || 0, L.stripes?.[1] || 0, L.cargo ? 1 : 0], 60);
   if (L.stripes) put(2, hx(L.stripes[0]), -9);
   if (c2) r[17] = c2[2];
-  r[56 + 3] = c2 ? c2[3] : 0;   // (texel 14's spare: the second line's start)
-  if (L.acc) r.set(hx(L.acc[2] || W), 52);
   return r;
 }
 export const LIVERY_ROWS = LIVERY_IDS.length;
@@ -368,7 +367,7 @@ function modelRow(sp) {
   r.set([c.pf, c.post, c.cpost, c.drop], 44);
   r.set([c.htf, 0, c.mask || 0, sp.hump ? 1 : 0], 48);
   if (sp.nowin) r.set([0, 0], 4);
-  r.set([L * (1 - sp.lt), sp.D, sp.mil ? 1 : 0, 0], 52);
+  r.set([L * (1 - sp.lt), sp.D, sp.mil ? 1 : 0, sp.freighter ? 1 : 0], 52);
   return r;
 }
 
@@ -883,7 +882,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   if (T15.z > 0.5) c = mix(c, T2.rgb, step(0.5, fract(hgt * T15.z * 0.5 + 0.25)));
   // cheatlines
   if (T2.a > -5.0 && T15.z < 0.5) { float y = T2.a + T4.w * (xn - T4.z); c = mix(c, T2.rgb, cov(T4.x - abs(hgt - y), fh) * cov(xn - T4.z, fx / L)); }
-  if (T3.a > -5.0) { float y = T3.a; c = mix(c, T3.rgb, cov(T4.y - abs(hgt - y), fh) * cov(xn - T(lv, 14).a * 0.0 - 0.0, fx / L) * cov(xn - T(lv, 14).w, fx / L)); }
+  if (T3.a > -5.0) { float y = T3.a; c = mix(c, T3.rgb, cov(T4.y - abs(hgt - y), fh) * cov(xn - T(lv, 10).a, fx / L)); }
   // the tail's colour wrapping onto the rear fuselage, along a slanted line, with an edge in another colour
   vec4 T12 = T(lv, 12), T13 = T(lv, 13);
   if (T12.a > 0.0) {
@@ -909,7 +908,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   vec3 body = c;
   vec3 dark = vec3(0.06, 0.08, 0.11), light = vec3(0.62, 0.68, 0.76), gl = lum(body) < 0.33 ? light : dark;
   vec4 W1 = T(mr, 1), W2 = T(mr, 2), W3 = T(mr, 3);
-  bool cargo = T15.w > 0.5;
+  bool cargo = T15.w > 0.5 || T(mr, 13).w > 0.5;
   float pitch = W3.x, ww = W3.y;
   // the doors: their outlines, and the windows kept clear of them
   // (only close up: from 35 cm a pixel they are gone)
@@ -998,6 +997,7 @@ vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
   vec3 c = vec3(0.8, 0.82, 0.85);
   vec4 A = T(lv, 5);
   vec3 tail = A.r < -0.5 ? icol : A.rgb;
+  if (lv == 0 && T(int(z.w + 0.5), 13).z > 0.5) return vec3(0.5, 0.54, 0.57) * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
   if (m == 0) {
     vec4 T0 = T(lv, 0), T1 = T(lv, 1), T11 = T(lv, 11), T12 = T(lv, 12);
     float hgt = z.z > 0.5 && z.z < 1.5 ? 1.0 : cos(z.y), xn = z.x / max(T(int(z.w + 0.5), 0).x, 1.0);
