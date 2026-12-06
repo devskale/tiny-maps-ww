@@ -66,11 +66,14 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
   // (the world at "/" and the capitals are world pages: data-city "welt")
   const expected = sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
-  if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
+  // (twice at most: the first reload can still be answered by the old service worker, which keeps the page it controls
+  // even after it is unregistered and knows nothing of "fresh"; by the second it is gone. Never more, so never a loop)
+  const tries = Number(new URLSearchParams(location.search).get("fresh") || 0);
+  if (expected && expected !== document.documentElement.dataset.city && tries < 2) {
     (async () => {
       try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
       try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
-      const u = new URL(location.href); u.searchParams.set("fresh", "1"); location.replace(u.toString());
+      const u = new URL(location.href); u.searchParams.set("fresh", String(tries + 1)); location.replace(u.toString());
     })();
   }
 }
