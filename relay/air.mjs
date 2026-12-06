@@ -885,7 +885,7 @@ export function createRelay(opts = {}) {
         sdLast = Date.now();
         files.set(job.path, { at: clock(), rows });
         stats.standingData = (stats.standingData || 0) + 1;
-        if (files.size > 1500) files.delete(files.keys().next().value);
+        if (files.size > 600) files.delete(files.keys().next().value);
         sdWaiting.delete(job.path); sdQueued--;
         job.res(rows);
       }

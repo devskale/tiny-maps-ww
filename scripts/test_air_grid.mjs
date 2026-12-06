@@ -94,6 +94,7 @@ async function run(name) {
     const iv2 = at.slice(1).map((t, i) => t - at[i]).filter((_, i) => at[i] - T0 > 70000);
     console.log(`                ride circle ${id}: read ${at.length} times, interval median ${fmt(pct(iv2, 0.5))}, p90 ${fmt(pct(iv2, 0.9))}`);
   }
+  if (Deno.env.get("MEM")) console.log(`                memory after ${name}: rss ${Math.round(Deno.memoryUsage().rss / 1e6)} MB, heap ${Math.round(Deno.memoryUsage().heapUsed / 1e6)} MB, aircraft kept ${relay._store.size}`);
   return { name, log, per };
 }
 
