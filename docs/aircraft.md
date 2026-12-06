@@ -722,6 +722,54 @@ the exit after landing, without the spike.
 `scripts/test_air_ground.mjs` (made-up readings) still runs; its "behind the truth" and the line-up and parking
 checks are taken at the truth's moment and now count the delay.
 
+#### Final approach, line-up and the hand-overs at touchdown and take-off (2026-12-06, night)
+
+- On the final approach the runway logic captures the centreline once within 5 m (its offset damped out over 4 s and
+  kept at zero while the runway holds it); the nose follows the drawn track there. Finals in both VIE recordings: 0 m
+  and 0 degrees off from 2 NM in. The damping held the offset at zero even after the runway let go at the end of the
+  roll-out, so the free place came back in one frame (the motion test's "440cab jump 28.8 m" and "4d22af jump 20.3
+  m", from the same commit as the capture): it is now in proportion to the runway's hold.
+- Lined up by the network the aircraft is drawn on the runway's centreline itself, the taxi rounding let go over the
+  first 50 m on the runway; a take-off roll handed from there is held on that runway at once (taken off in both
+  recordings within 1.5 m of the centreline from 50 m on, 20 take-offs). After lift-off the drawn height never goes down for 60 s
+  (unless a fresh reading sinks over 2.5 m/s), after a drawn touchdown it stays on the ground for 60 s (unless a
+  fresh one climbs over 4 m/s and is above 60 m).
+- Touchdown, where the network takes the roll-out: the rounding of the taxi way's corners (a mean of places over a
+  reach of 12 to 35 m, since the turns were drawn as arcs) held to the way's start drew the aircraft up to a quarter
+  of that reach ahead of where the runway logic left it: a jump forward of about 6 m at every touchdown (22 to 47
+  m/s2 within 15 s of touchdown, 5.6 before the arcs). A way begun rolling now goes on straight back before its start
+  (not one begun standing: there the place would lie behind a short first piece). Older, from before the arcs: a
+  reading behind the drawn place on the runway (the approach drawn behind is blended, not replayed) moves the drawn
+  time on, up to 6 s, rather than braking hard to keep to it, and the key the roll-out's guess leaves is kept in the
+  drawn time's speed (those two were the 14 to 25 m/s2 landings left).
+- A flare's barometric blip (up to 1,500 ft a minute while losing speed fast, seen on two A320s at VIE 34) no longer
+  counts as a go-around (one never slows down) and no longer lets go of the approach; that let go of the runway at
+  touchdown and the aircraft sped up again on it. First seen in the air over the runway and gaining speed past the
+  threshold is a take-off's climb, not an approach.
+- Transponders that say "in the air" from the start of the take-off roll (an A320 at 42 kt and -100 ft at VIE): a jet
+  or airliner turboprop below 78 kt at the field's height, after a ground reading, is still on the ground. With
+  readings missing while it lined up, the network plays the aircraft on from the holding point onto the runway and
+  30 m along it before the runway logic takes the roll (up to a minute), from the first reading ahead of it, not from
+  the older ones at the holding point. That case at VIE: 20 m off the centreline before, 9 m with the first rule
+  alone, 0.1 m with both.
+
+| VIE, both recordings (22 and 24 min) | before | after |
+|---|---|---|
+| `test_air_motion.mjs` on the 2026-12-06 slice, 30 and 60 fps | 2 jumps (20 and 29 m) | ok |
+| largest acceleration within 15 s of touchdown, p50 / max | 29 / 47 and 3.9 / 50 m/s2 | 3.9 / 5.6 and 3.9 / 4.0 m/s2 |
+| largest acceleration within 15 s of lift-off, max | 19 and 224 m/s2 | 4.5 and 8.8 m/s2 |
+| off the centreline from 50 m into the take-off roll, max | 1.1 and 20 m | 0.8 and 1.5 m |
+| back and forth; ribbon points over 15 m off (max 17 m) | 3 and 9; 4 and 5 | 3 and 9; 5 and 1 |
+
+The 233 m "off again after capture" of one final (4bcdee) was the real aircraft overshooting the localizer by 196 m
+at 10 NM and coming back; the drawn one passed within 15 m of the centreline on the way through. Captured now means
+10 s within 15 m (the readings: three in a row); measured so, the code before this round has 0 crossings and 8.6 and
+7.7 m too: a change of the measure, not of the motion.
+
+Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
+its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
+recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).
+
 ### Cockpits in 3D (2026-12-06)
 
 The fly-along cockpit view (`&cockpit`) draws the aircraft's own flight deck in 3D from the captain's seat, the map

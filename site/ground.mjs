@@ -272,9 +272,18 @@ function at(P, s) {
 // a place on a path with its corners rounded: the mean of nine places over w metres back and on, so a junction
 // taken at an angle (and the network's small kinks) becomes an arc of a radius about w, as an aircraft's wheels turn
 // through it; on a straight way the place itself
-function smoothAt(P, s, w) {
+function smoothAt(P, s, w, ext = false) {
   let x = 0, y = 0;
-  for (let k = -4; k <= 4; k++) { const q = at(P, s + (w * k) / 4); x += q[0]; y += q[1]; }
+  // (ext: before the way's start straight back along its first piece. A way begun where the aircraft is drawn rolling
+  // (a hand-over from the runway logic) has nothing behind it, and the mean held to the start drew it up to a quarter
+  // of the reach ahead of it: a jump forward at every hand-over. Not from standing: there the way's start is often
+  // a short stub, and the place would lie behind it)
+  const n = P.pts.length, a = P.pts[0], b0 = P.pts[1] || a, l = Math.hypot(b0[0] - a[0], b0[1] - a[1]);
+  for (let k = -4; k <= 4; k++) {
+    const u = s + (w * k) / 4;
+    const q = ext && u < 0 && n > 1 && l > 0.5 ? [a[0] + ((b0[0] - a[0]) / l) * u, a[1] + ((b0[1] - a[1]) / l) * u] : at(P, u);
+    x += q[0]; y += q[1];
+  }
   return [x / 9, y / 9];
 }
 // the nearest point of a path to (x, y) between running lengths s0 and s1
@@ -370,7 +379,7 @@ export function createGround(load) {
   // a new aircraft on the network, or one taken over afresh: from this reading (blended from where it is drawn)
   function begin(p, st, G, b, to, nowT, nowMs, stand) {
     const t = Math.min(b.t0, nowT);
-    Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
+    Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, ext: false, airWait: null, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
       end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
     st.hdg = p.hdg;
     if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = clamp(1000 * Math.hypot(st.ox, st.oy) / 15, 3000, 20000); }
@@ -386,7 +395,7 @@ export function createGround(load) {
         const v = Math.max(3, p.vh ?? p.free?.v ?? b.gs), v1 = Math.max(3, v - 6), L0 = ((v + v1) / 2) * 4;
         const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, at0, ux, uy, L0 + 20);
         const pts = [[at0.x, at0.y], ...on], P = makePath(pts), L = Math.min(P.len, L0);
-        Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 4, s: L, v: v1, soft: true }], tau: nowT, r: 1, re: 1, x: at0.x, y: at0.y, v,
+        Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 4, s: L, v: v1, soft: true }], tau: nowT, r: 1, re: 1, x: at0.x, y: at0.y, v, ext: true,
           end: { pt: at0, dir: 0 }, landed: true });
         st.end = { pt: snap(G, at(P, L)[0], at(P, L)[1], 3) || at0, dir: dirOn(G, at0.e, pts.length > 1 ? pts : [[at0.x, at0.y]]) };
         st.oAt = null;
@@ -435,7 +444,16 @@ export function createGround(load) {
   }
   function reading(p, b, nowMs) {
     const g = p.gr, was = p.base;
-    if (b.air) { if (g?.active) handOff(p, nowMs, "air"); return; }
+    if (b.air) {
+      if (!g?.active) return;
+      // (in the air while drawn behind still short of the runway, the way it was shown taking ending on it (readings
+      // missed while it lined up and rolled): the network plays on to there and hands the roll over then, see step;
+      // handed over from the holding point the runway logic swerved it onto the runway)
+      const e = at(g.path, g.path.len);
+      if (g.G && rwDist(g.G, g.x, g.y) > 10 && rwDist(g.G, e[0], e[1]) < 10 && g.tau < g.keys.at(-1).t - 0.5) { g.airWait ??= nowMs; return; }
+      handOff(p, nowMs, "air");
+      return;
+    }
     // (readings played again after a take-off was handed over with its delay: the runway logic's, see site/aircraft.mjs)
     if (g && !g.active && b.t0 < (g.noUntil ?? -1e9)) return;
     const G = graphOf(p.near?.icao);
@@ -539,7 +557,7 @@ export function createGround(load) {
           if (!best) { begin(p, st, G, b, standPt || hit, nowT, nowMs, stand); return; }
           const { r, c } = best, P = makePath(r), s0 = Math.min(skip, P.len * 0.8), v0 = Math.min(dv, b.gs + 6);
           const tk = nowT + clamp((2 * (P.len - s0)) / Math.max(1, v0 + b.gs), 1, 30), q0 = at(P, s0);
-          Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, active: true, G, path: P, keys: [{ t: nowT, s: s0, v: v0 }, { t: tk, s: P.len, v: b.gs, line: lineOf(G, c.e, b) }], ki: 0, tau: nowT, r: 0.6, re: 1,
+          Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, ext: v0 > 1, airWait: null, active: true, G, path: P, keys: [{ t: nowT, s: s0, v: v0 }, { t: tk, s: P.len, v: b.gs, line: lineOf(G, c.e, b) }], ki: 0, tau: nowT, r: 0.6, re: 1,
             end: { pt: c, dir: dirOn(G, c.e, r) }, s: s0, v: v0, x: q0[0], y: q0[1], hdg: p.hdg, catchUp: false, roll: false, lost: 0, off: 0, landed: !!p.rw, oAt: null });
           st.ox = px - q0[0]; st.oy = py - q0[1]; st.oAt = nowMs; st.oDur = skip ? 3000 : 2000;
           if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
@@ -569,7 +587,7 @@ export function createGround(load) {
         if (rollOn(st, G, Math.max(8, lk.v - 6))) return;
       }
       st.keys.pop(); cutTo(st, G, Math.max(st.s, st.keys.at(-1).s));
-      if (st.s > st.keys.at(-1).s + 0.01) st.keys.push({ t: Math.max(st.tau, st.keys.at(-1).t + 0.1), s: st.s, v: st.v });
+      if (st.s > st.keys.at(-1).s + 0.01) st.keys.push({ t: Math.max(st.tau, st.keys.at(-1).t + 0.1), s: st.s, v: st.v / Math.max(st.re || 1, 0.3) });
     }
     const t = Math.max(b.t0, st.keys.at(-1).t + 0.2), from = st.end.pt, prev = st.keys.at(-1);
     // (from standing, or pushed back to rolling forward and the other way round: either way along the edge; else on
@@ -581,7 +599,15 @@ export function createGround(load) {
       // where the aircraft is drawn, the roll-out drawn slower than the real one, is no dash)
       let tk = Math.max(t, prev.t + (s - prev.s) / (1.3 * Math.max(prev.v, b.gs, 3)));
       if (st.tau > prev.t + 0.01) { st.keys.push({ t: st.tau, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); tk = Math.max(tk, st.tau + clamp((s - prev.s) / Math.max(b.gs, 2), 1, 20)); }
-      st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand });
+      // (rolling out, drawn at that key: the reading reached later than braking evenly from the drawn speed to its
+      // own would get there means the place drawn at touchdown was ahead of the readings' time line (the approach
+      // drawn behind is blended, not replayed): the drawn time moves on by the difference, up to 6 s, rather than
+      // the roll-out braking hard to keep to it)
+      else if (st.landed && !push && prev.v > 8 && s > prev.s && st.tau >= prev.t - 0.05) {
+        const tc = prev.t + (2 * (s - prev.s)) / (prev.v + Math.max(v, 0)), d = Math.min(tk - tc, 6, b.t0 - 1 - st.tau);
+        if (d > 0.2) { prev.t += d; st.tau = Math.max(st.tau, prev.t); }
+      }
+      st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand, rt: b.t0 });
       st.lost = 0;
     };
     let to = standPt || hit;
@@ -643,6 +669,9 @@ export function createGround(load) {
     st.active = false; p.fol = null;
     // (drawn behind on the ground and going up or off the network now: that delay is kept, see site/aircraft.mjs)
     st.handTau = st.tau;
+    // (played on to the runway after the readings had gone ahead (see step): the runway logic from the first reading
+    // ahead of where it is drawn, not from the older ones still at the holding point)
+    if (st.airWait != null) for (const k of st.keys) if (k.rt != null && k.s >= st.s - 1) { st.handTau = Math.max(st.tau, k.rt); break; }
     // (a take-off roll from a line-up the network drew on the centreline: the runway logic holds it there at once)
     if (why === "runway" && st.G && rwDist(st.G, st.x, st.y) < 10) {
       st.handRoll = true;
@@ -667,8 +696,16 @@ export function createGround(load) {
     const K = st.keys, last = K[K.length - 1];
     // (in the air, or rolling for take-off: the runway logic, blended from where it is drawn into real time, a little
     // quicker a roll than the real one; the delay was mostly worked off lining up, see D below)
+    // (rolling for take-off or in the air while drawn behind still short of the runway, the way shown ending on it:
+    // played on onto the runway and 30 m along its centreline first, for up to a minute)
+    let wait = false;
     if (b.air || (st.roll && runwayHas(p, b))) {
-      handOff(p, nowMs, b.air ? "air" : "runway");
+      const e = at(st.path, st.path.len);
+      const lined = rwDist(st.G, st.x, st.y) < 3 && st.rwS != null && st.s - st.rwS > 30;
+      wait = !lined && (st.airWait != null || rwDist(st.G, st.x, st.y) > 10) && rwDist(st.G, e[0], e[1]) < 10 && st.tau < last.t - 0.05 && nowMs - (st.airWait ??= nowMs) < 60000;
+    }
+    if (!wait && (b.air || (st.roll && runwayHas(p, b)))) {
+      handOff(p, nowMs, b.air && st.airWait == null ? "air" : "runway");
       const pos = ll(st.G, [st.x, st.y]);
       return { lat: pos.lat, lon: pos.lon, h: P.h, hdg: st.hdg ?? P.hdg, v: st.v };
     }
@@ -699,7 +736,7 @@ export function createGround(load) {
     // up and rolling, nose and wheels on the line, whatever the size of the aircraft)
     const raw = at(path, s), onRw = rwDist(G, raw[0], raw[1]) < 3;
     if (onRw && st.rwS == null) st.rwS = s; else if (!onRw) st.rwS = null;
-    const place = (u) => { const a = smoothAt(path, u, w); if (st.rwS == null) return a; const b2 = at(path, u), f = smooth(0, 50, u - st.rwS); return [a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f]; };
+    const place = (u) => { const a = smoothAt(path, u, w, !!st.ext); if (st.rwS == null) return a; const b2 = at(path, u), f = smooth(0, 50, u - st.rwS); return [a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f]; };
     const q = place(s);
     // (a step much longer than its speed, the way ahead changed under it (a reading extended or cut it, within the
     // rounding's reach): only the step its speed makes, the rest taken in as an offset fading over a second)

@@ -17,7 +17,6 @@ import AIRPORTS from "../relay/airports.json" with { type: "json" };
 const args = Deno.args, opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const [REC, ICAO] = args, TRACE = Deno.env.get("TRACE");
 if (TRACE) globalThis.__grDebug = 1;
-if (Deno.env.get("NOCAP")) globalThis.__nocap = 1;
 const SITE = new URL(opt("--site", new URL("../site/", import.meta.url).pathname).replace(/\/?$/, "/"), "file:///");
 const A = await import(new URL("aircraft.mjs", SITE).href), GR = await import(new URL("ground.mjs", SITE).href);
 const RUNWAYS = (await import(new URL("runways.mjs", SITE).href)).default;
@@ -73,7 +72,7 @@ function stepTo(Tf) {
         if (pv && pv[3] === false && p.gearDown === true && p.pose.h > 30 && (p.vz ?? 0) > -1) { gearFlips++; gearAt.push(`${hex}@${(T - T0).toFixed(0)}`); }
         p.__prev = [x1, y1, p.pose.h, p.gearDown];
       }
-      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K }, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
+      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K, lnd: p.rw.landed, x: p.fol?.x, s: p.fol?.s, v: p.fol?.v }, dly: p.dly, h: p.pose?.h, gt: p.grTouch && p.grTouch - T0, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
       if (Math.hypot(x, y) > 25000 || p.pose.h > 1500) continue;
@@ -159,7 +158,7 @@ let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
 for (const [hex, d] of D) {
   const h = d.hist;
-  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(0), h[i][2].toFixed(0), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
+  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(1), h[i][2].toFixed(1), "v", (h[i][5] || 0).toFixed(1), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
   if (h.length < 20) continue;
   const cum = [0];
   for (let i = 1; i < h.length; i++) cum.push(cum[i - 1] + Math.hypot(h[i][1] - h[i - 1][1], h[i][2] - h[i - 1][2]));
@@ -244,7 +243,7 @@ for (const [hex, d] of D) {
       if (acc2 > amax) { amax = acc2; amaxAt = [(b0[0] - T0).toFixed(1), (vc[0] - va[0]).toFixed(1), (vc[1] - va[1]).toFixed(1), (vc[2] - va[2]).toFixed(1)]; }
     }
     (kind === "lift" ? liftA : touchA).push(amax);
-    if (Deno.env.get("ACC") && amax > 10) console.log("  acc", kind, hex, amax.toFixed(1), amaxAt?.join(" "));
+    if (Deno.env.get("ACC") && amax > +(Deno.env.get("ACCMIN") || 10)) console.log("  acc", kind, hex, amax.toFixed(1), amaxAt?.join(" "));
     const dl = h[i][8] || 0, later = (s) => h.find((q) => q[0] >= h[i][0] + s)?.[8];
     if (kind === "lift") {
       // the take-off: on the runway it lifted off from, the drawn place's distance off the centreline from 50 m after
@@ -334,7 +333,7 @@ for (const [hex, d] of D) {
       if (bi < 4) continue;
       ribbonN++;
       ribbonSide.push(bd); ribbonUp.push(Math.abs(hh - bh));
-      if (bd > 15) ribbonAhead++;
+      if (bd > 15) { ribbonAhead++; if (Deno.env.get("RIB") && bd > 100) console.log("  rib", hex, (rb.T - T0).toFixed(0), bd.toFixed(0), x.toFixed(0), y.toFixed(0), hh.toFixed(0)); }
     }
     void t0;
   }
@@ -364,12 +363,14 @@ for (const [hex, d] of D) {
         for (let k = Math.max(0, i - 6000); k <= i; k++) { const [sA, xA] = fr(h[k]); if (sA > -20000 && sA <= 0) { const o = h[k - 5] ? fr(h[k - 5]) : null, crabH = o && Math.hypot(sA - o[0], xA - o[1]) > 5 ? Math.abs(wrap(h[k][4] - r.hd - Math.atan2(xA - o[1], sA - o[0]) / R)) : 0; app.push([sA, xA, Math.abs(wrap(h[k][4] - r.hd)), crabH]); } }
         const atS = (S) => app.reduce((b2, q) => (Math.abs(q[0] - S) < Math.abs((b2?.[0] ?? 1e9) - S) ? q : b2), null);
         const cols = [14816, 11112, 9260, 7408, 5556, 3704, 1852, 926, 0].map((D) => { const q = atS(-D); return q && Math.abs(q[0] + D) < 300 ? `${(D / 1852).toFixed(1)}: ${Math.round(q[1])} m ${q[2].toFixed(1)}deg` : `${(D / 1852).toFixed(1)}: -`; });
-        let mxX = 0, mxH = 0, cross = 0, captured = false, side = 0, over = 0, crabM = 0;
+        let mxX = 0, mxH = 0, cross = 0, captured = false, side = 0, over = 0, crabM = 0, inN = 0;
         for (const q of app) {
           if (q[0] >= -3704) { mxX = Math.max(mxX, Math.abs(q[1])); mxH = Math.max(mxH, q[2]); }
           if (captured) over = Math.max(over, Math.abs(q[1]));
           if (q[0] > -15000) crabM = Math.max(crabM, q[3]);
-          if (!captured && Math.abs(q[1]) < 15) captured = true;
+          // (captured: within 15 m for 10 s on end, not passing through on an intercept the real one overshot too)
+          inN = Math.abs(q[1]) < 15 ? inN + 1 : 0;
+          if (!captured && inN >= 100) captured = true;
           if (captured && Math.abs(q[1]) > 3) { const sg = Math.sign(q[1]); if (side && sg !== side) cross++; side = sg; }
         }
         if (Deno.env.get("FINAL") === hex) {
@@ -377,11 +378,12 @@ for (const [hex, d] of D) {
           for (const rd of (d.allReads || []).filter((q) => q[0] < td + 5 && q[0] > td - 600)) { const [sA, xA] = fr([0, rd[1], rd[2]]); if (sA > -20000 && sA < 0) console.log("  read", (rd[0] - T0).toFixed(0), Math.round(sA), Math.round(xA)); }
         }
         // (the readings' own: crossings and the largest distance off once within 15 m)
-        let rc = 0, rcap = false, rside = 0, rover = 0;
+        let rc = 0, rcap = false, rside = 0, rover = 0, rin = 0;
         for (const rd of (d.allReads || []).filter((q) => q[0] < td + 5 && q[0] > td - 600)) {
           const [sA, xA] = fr([0, rd[1], rd[2]]);
           if (sA < -20000 || sA > 0) continue;
-          if (!rcap && Math.abs(xA) < 15) rcap = true;
+          rin = Math.abs(xA) < 15 ? rin + 1 : 0;
+          if (!rcap && rin >= 3) rcap = true;
           if (rcap) { rover = Math.max(rover, Math.abs(xA)); if (Math.abs(xA) > 3) { const sg = Math.sign(xA); if (rside && sg !== rside) rc++; rside = sg; } }
         }
         finalLines[finalLines.length] = `     readings: crossings ${rc}, off again after capture ${Math.round(rover)} m`;
