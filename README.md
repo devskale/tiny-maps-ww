@@ -53,6 +53,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
+- **Follow.** The Folgen button on any vehicle's or aircraft's card keeps it in the middle of the map as it moves,
+  with your own zoom, tilt and turn; the card stays open and the map works as usual. A drag lets go (on a computer
+  the V key starts and stops it).
 - **Austria's trains, by timetable.** S-Bahn, regional and long-distance trains (Cityjet, Railjet, Nightjet and the
   rest) run all over Austria on their real tracks, at their timetable's pace, stopping as long as it says. Their card
   says it plainly: by timetable, not live (no open real-time feed for them yet). Ride along, the driver's and the side

@@ -2191,6 +2191,7 @@ function plainCardHead() {
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   chargeMod?.cardOff();
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardSide").hidden = true; $("cardShare").hidden = false;
+  $("cardFollow").hidden = true; $("cardFollow").setAttribute("aria-pressed", "false");
   $("cardReport").hidden = true; reportMod?.close();
 }
 // The card's title never splits a word: each word (a hyphenated name counts as one) is kept whole, a line may break
@@ -3391,6 +3392,8 @@ function showAircraft(hex) {
   card.hidden = false;
   placeCard();
   document.body.classList.add("card-open");
+  // (following: the fourth button of the row, see followButton)
+  $("cardFollow").dataset.hex = hex; followButton();
 }
 // an airport's card: its arrivals and departures as the relay saw them come down and go up (no timetable: the
 // times are estimates, the callsign not always the flight number), every ten seconds for ten minutes
@@ -3709,6 +3712,7 @@ function showVehicle(v) {
   renderSave();
   document.body.classList.add("card-open");
   queueMicrotask(camLimits);
+  followButton();
   veh?.follow(v.key);
   // the network's own line of this U-Bahn steps aside while its train is shown: one line, the train's, not two side by side
   if (map.getLayer("ubahn")) map.setFilter("ubahn", v.kind === "metro" ? ["!=", ["get", "ref"], v.line] : null);
@@ -3767,39 +3771,164 @@ function cardPad() {
   const top = card._sheetTop ?? card.getBoundingClientRect().top;
   return Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - top)));
 }
-function followVehicle(key) {
+// the room the card leaves on a computer: a card over the middle of the map (moved there, or a narrow window) pushes the
+// followed vehicle into the free part on its left
+function deskPad() {
+  const card = $("card");
+  if (card.hidden || innerWidth <= 640) return 0;
+  const box = map.getContainer().getBoundingClientRect(), r = card.getBoundingClientRect();
+  if (r.left > box.left + box.width / 2 + 40 || r.right < box.left + box.width / 2) return 0;
+  return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
+}
+/* ---------- following ("Folgen"): a vehicle or an aircraft stays in the middle of the map, drawn where the layers draw
+   it, while the zoom, the tilt and the turn stay the person's own. Started from its card's button (or the key, or a
+   departure's vehicle, see goToVehicle); ended by the button, a drag or the moving keys ("Folgen beendet"), the card
+   closed or another opened, riding or flying along, or the vehicle gone from the map (a note). Nothing runs while
+   not following; while following one camera step per frame at the frame rate chosen in the settings ---------- */
+// (a vehicle: key; an aircraft: hex)
+function startFollow(what) {
   stopFollow();
-  following = { key, raf: 0, lost: 0, pad: map.getPadding() };
-  const step = () => {
-    if (!following) return;
-    // (turned at its terminus and gone on as its line's next trip: on with that one, its card too)
-    const vehicles = vehOf(following.key), next = vehicles?.turnedInto?.(following.key);
-    // (only once its card has opened: the trip is drawn then. Until then the map stays with where it is)
-    if (next != null) { const f = following; following = null; const ok = vehicles.open(next); following = f; if (ok) f.key = next; }
-    const at = vehicles?.where(following.key) || (next != null ? vehicles.where(next) : null);
-    if (at) {
-      following.lost = 0;
-      const pad = cardPad();
-      map.jumpTo({ center: at, padding: { top: 0, bottom: pad, left: 0, right: 0 } });
-    } else if (++following.lost > 300) { stopFollow(); return; }
-    following.raf = requestAnimationFrame(step);
-  };
-  following.raf = requestAnimationFrame(step);
+  if (riding || flying) return false;
+  const now = performance.now();
+  following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
+    pad: map.getPadding(), padB: null, padR: null, clamp: map.getCenterClampedToGround?.() ?? true, want: null, sent: null };
+  // (an aircraft is held at the height it is drawn, not at its shadow: tilted, it stays in the middle as it climbs)
+  if (following.hex) map.setCenterClampedToGround?.(false);
+  // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
+  // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
+  try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  map.setTransformCameraUpdate?.(followHold);
+  followButton();
+  following.raf = requestAnimationFrame(followStep);
+  return true;
 }
-function stopFollow() {
-  if (!following) return;
-  cancelAnimationFrame(following.raf);
-  const pad = following.pad;
+// a vehicle asked for from a station's departures (goToVehicle): followed as from its card's button
+function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? shownVehicle.line : "" }); }
+function followHold() {
+  const w = following?.want;
+  return w ? (following.hex ? { center: w.center, elevation: w.elevation } : { center: w.center }) : {};
+}
+// where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
+// camera and the layer agree (as when flying along); a vehicle where its layer drew it last
+function followAt(f, now) {
+  if (f.hex) {
+    const a = air?.get(f.hex);
+    if (!a || a.age > 45000) return null;
+    air.step?.(now);
+    const P = air.poseNow?.(f.hex, now);
+    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0) } : null;
+  }
+  // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
+  // has opened, the trip is drawn then)
+  const vehicles = vehOf(f.key), next = vehicles?.turnedInto?.(f.key);
+  if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = shownVehicle?.line || f.name; followButton(); } }
+  const at = vehicles?.where(f.key);
+  return at ? { lng: at[0], lat: at[1], h: 0 } : null;
+}
+function followStep(ts) {
+  const f = following;
+  if (!f) return;
+  f.raf = requestAnimationFrame(followStep);
+  // (the display frame's own time, as flyStep takes it: evenly spaced as the frames are shown)
+  const now = Number.isFinite(ts) && ts > 0 ? Math.max(ts, f.stepAt || 0) : performance.now();
+  // (at the frame rate chosen in the settings; every frame while a hand or an ease moves the map)
+  const fps = localStorage.getItem("tv-fps"), moving = map.isMoving();
+  if (moving) f.handAt = now;
+  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  if (f.stepAt && now - f.stepAt < f.every - 4) return;
+  const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
+  f.stepAt = now;
+  const T = followAt(f, now);
+  if (following !== f) return;
+  if (!T) {
+    // (gone from the map, its trip ended or out of range: out after three seconds, with a note)
+    f.lostAt ||= now;
+    if (now - f.lostAt > 3000) stopFollow(f.name ? tr("{name} ist nicht mehr auf der Karte. Folgen beendet.", { name: f.name }) : tr("Folgen beendet"));
+    return;
+  }
+  f.lostAt = 0;
+  // (from where the map was to the vehicle in 0.6 s: the distance still to go shrinks to nothing, so once there the
+  // middle is exactly where it is drawn, at any speed)
+  if (!f.from) { const c = map.getCenter(); f.from = { lng: c.lng - T.lng, lat: c.lat - T.lat, h: (map.getCenterElevation?.() ?? 0) - T.h }; }
+  const u = reduceMotion ? 1 : Math.min(1, (now - f.t0) / 600), k = 1 - u * u * (3 - 2 * u);
+  const center = [T.lng + f.from.lng * k, T.lat + f.from.lat * k], elevation = Math.max(0, T.h + f.from.h * k);
+  // (on a phone in the middle of the map above the card, wherever it is pulled; on a computer left of a card that
+  // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
+  const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
+  f.padB = ease(f.padB ?? f.pad?.bottom ?? 0, cardPad()); f.padR = ease(f.padR ?? f.pad?.right ?? 0, deskPad());
+  f.want = { center, elevation };
+  // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle)
+  if (moving) return;
+  // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map)
+  const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
+  if (last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - elevation) < 0.005 && Math.abs(last[3] - f.padB) < 0.05 && Math.abs(last[4] - f.padR) < 0.05) return;
+  f.sent = [center[0], center[1], elevation, f.padB, f.padR];
+  try { map.jumpTo({ center, ...(f.hex ? { elevation } : {}), padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+}
+function stopFollow(note = "") {
+  const f = following;
+  if (!f) return;
+  cancelAnimationFrame(f.raf);
   following = null;
-  restorePadding(pad);
+  map.setTransformCameraUpdate?.(null);
+  if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
+  // (an aircraft held in the air: the camera stays where it is, the map's middle back down on the ground)
+  if (f.hex) {
+    try {
+      const at = map.getCameraLngLat?.(), alt = map.getCameraAltitude?.();
+      map.setCenterClampedToGround?.(f.clamp);
+      if (at && Number.isFinite(alt)) { const c = map.calculateCameraOptionsFromCameraLngLatAltRotation(at, alt, map.getBearing(), map.getPitch()); map.jumpTo({ ...c, elevation: c.elevation ?? 0 }); }
+      else map.jumpTo({ elevation: 0 });
+    } catch { map.setCenterClampedToGround?.(f.clamp); }
+  }
+  restorePadding(f.pad);
+  followButton();
+  if (note) flash(note);
 }
+// the card's Folgen button: shown on a vehicle's or an aircraft's card (not while riding along), pressed while following
+// the one the card shows; its word left out when the row has no room for it (an aircraft's four buttons on a phone)
+function followButton() {
+  const b = $("cardFollow"), card = $("card"), kind = card.dataset.kind;
+  if (!b) return;
+  const show = !card.hidden && !riding && !document.body.classList.contains("riding") && (kind === "flugzeug" ? !!b.dataset.hex : kind === "fahrzeug" && !!shownVehicle && !!vehOf(shownVehicle.key));
+  b.hidden = !show;
+  if (!show) return;
+  const on = !!following && (kind === "flugzeug" ? following.hex === b.dataset.hex : following.key === shownVehicle.key);
+  b.setAttribute("aria-pressed", String(on));
+  const label = tr("Folgen");
+  b.querySelector("span").textContent = label; b.setAttribute("aria-label", label); b.title = `${label} (${keyName(keyBinds().follow || "v")})`;
+  b.classList.remove("tight");
+  const row = b.parentElement, r = row.getBoundingClientRect();
+  if (r.width && b.getBoundingClientRect().right > r.right - parseFloat(getComputedStyle(row).paddingRight || 0) + 0.5) b.classList.add("tight");
+}
+function toggleFollow() {
+  const b = $("cardFollow");
+  if (!b || b.hidden) return;
+  if (b.getAttribute("aria-pressed") === "true") { stopFollow(); return; }
+  if ($("card").dataset.kind === "flugzeug") { const hex = b.dataset.hex, a = air?.get(hex); if (a) startFollow({ hex, name: a.label }); }
+  else if (shownVehicle) startFollow({ key: shownVehicle.key, name: shownVehicle.line });
+}
+$("cardFollow")?.addEventListener("click", toggleFollow);
+addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, padB: following.padB, padR: following.padR, every: following.every };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
 // screen stays there)
 function restorePadding(pad) {
   const box = map.getContainer();
   try { map.jumpTo({ center: map.unproject([box.clientWidth / 2, box.clientHeight / 2]), padding: pad || { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
 }
-map.on("dragstart", (e) => { if (e.originalEvent) goSeq++; if (following && e.originalEvent) stopFollow(); });
+// a drag by hand ends following (one finger or the mouse; two fingers only zoom, turn and tilt round the vehicle. A
+// pinch begins with one finger: a drag with one finger down ends it only if no second one follows within 150 ms)
+let touchN = 0;
+for (const ev of ["touchstart", "touchend", "touchcancel"]) map.getCanvasContainer().addEventListener(ev, (e) => { touchN = e.touches.length; }, { capture: true, passive: true });
+map.on("dragstart", (e) => {
+  if (e.originalEvent) goSeq++;
+  if (!following || !e.originalEvent) return;
+  const f = following;
+  if (!(typeof TouchEvent !== "undefined" && e.originalEvent instanceof TouchEvent)) { stopFollow(tr("Folgen beendet")); return; }
+  if (touchN >= 2) return;
+  setTimeout(() => { if (following === f && touchN === 1) stopFollow(tr("Folgen beendet")); }, 150);
+});
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
 let riding = null;
@@ -3864,6 +3993,7 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  followButton();
   // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   rideFoldButton();
@@ -4184,6 +4314,7 @@ function stopRide() {
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
   camLimits();
+  followButton();
 }
 // a drag, a turn or a tilt by hand lets the camera go: the person looks around, the ride and its announcements go on,
 // and "Zurück zum Fahrzeug" brings the camera back (the camera's own moves have no original event). Getting off is
@@ -6928,6 +7059,7 @@ const KEY_ACTIONS = [
   ["zin", "+", "Näher", () => map.zoomIn()],
   ["zout", "-", "Weiter weg", () => map.zoomOut()],
   ["settings", ",", "Einstellungen", () => $("settingsBtn").click()],
+  ["follow", "v", "Folgen", () => toggleFollow()],
 ];
 const KMOVE = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const KTURN = { q: -1, e: 1 }, KTILT = { r: 1, f: -1 };
@@ -6955,6 +7087,8 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase(), key = k === "=" ? "+" : k === "_" ? "-" : k;
   if (k in KMOVE || k in KTURN || k in KTILT) {
     e.preventDefault(); held.add(k);
+    // (moving the map by the keys is a drag: it ends following; turning and tilting go round the vehicle)
+    if (k in KMOVE && following) stopFollow(tr("Folgen beendet"));
     if (!keyRaf) { keyAt = performance.now(); keyRaf = requestAnimationFrame(keyLoop); }
     return;
   }

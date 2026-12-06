@@ -1013,6 +1013,14 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-side { display: flex; align-items: center; justify-content: center; width: 44px; padding: 0; }
 .card-side svg { width: 22px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .card-ride-row .card-side[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
+/* following: a crosshair and the word, the word left out when the row has no room for it (app.js followButton);
+   pressed white as the side view's square while following */
+.card-follow { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.card-follow svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.card-follow svg .dot { fill: currentColor; stroke: none; }
+.card-follow.tight { width: 44px; padding: 0; }
+.card-follow.tight span { display: none; }
+.card-ride-row .card-follow[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
 .card-ride-row { margin-top: 12px; }
 /* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */
 .card-ride-row { position: sticky; bottom: -14px; z-index: 1; padding-bottom: 14px; background: var(--hud-solid); box-shadow: 0 -10px 0 var(--hud-solid); }
