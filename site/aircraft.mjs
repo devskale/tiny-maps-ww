@@ -744,7 +744,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.uniform1f(prog.u.u_sep, sep ? 1 : 0);
         // (the map gives each of its layers a thin slice of the depth range; far out the planes take all of it, the
         // depth already cleared, so their layers stay apart)
-        const range = sep ? gl.getParameter(gl.DEPTH_RANGE) : null;
+        // (no need to put the map's range back, and no asking the GPU for it, which made every frame wait: the map
+        // sets its whole state afresh after a layer of its own)
         if (sep) { gl.depthRange(0, 1); gl.depthMask(true); }
         gl.uniform1f(prog.u.u_outline, 1);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
@@ -754,7 +755,6 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(false);
         drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
         drawMesh(STALK, starts[STALK], counts[STALK]);
-        if (range) gl.depthRange(range[0], range[1]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
       }
