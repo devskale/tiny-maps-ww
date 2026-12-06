@@ -3831,7 +3831,9 @@ function followPaint() {
   g.own.call(map);
 }
 // a vehicle asked for from a station's departures (goToVehicle): followed as from its card's button
-function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? shownVehicle.line : "" }); }
+function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? followName(shownVehicle) : "" }); }
+// (its name in the note when it is gone: "D Richtung Nußdorf")
+const followName = (v) => (v ? `${v.line} ${tr("Richtung {to}", { to: v.towards })}` : "");
 // (the padding from before following, kept while the card stays open after following ended: put back at once, a tilted
 // picture moved by tens of pixels as it was let go; closeCard puts it back)
 let followPad = null;
@@ -3864,7 +3866,7 @@ function followAt(f, now) {
   // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
   // has opened, the trip is drawn then)
   const vehicles = vehOf(f.key), next = vehicles?.turnedInto?.(f.key);
-  if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = shownVehicle?.line || f.name; followButton(); } }
+  if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = followName(shownVehicle) || f.name; followButton(); } }
   // (its next trip not drawn yet: where the timetable has that one, as before)
   const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
   return at ? { lng: at[0], lat: at[1], h: 0 } : null;
@@ -3954,7 +3956,7 @@ function toggleFollow() {
   if (!b || b.hidden) return;
   if (b.getAttribute("aria-pressed") === "true") { stopFollow(); return; }
   if ($("card").dataset.kind === "flugzeug") { const hex = b.dataset.hex, a = air?.get(hex); if (a) startFollow({ hex, name: a.label }); }
-  else if (shownVehicle) startFollow({ key: shownVehicle.key, name: shownVehicle.line });
+  else if (shownVehicle) startFollow({ key: shownVehicle.key, name: followName(shownVehicle) });
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
