@@ -496,6 +496,8 @@ body.taking .trip { display: none !important; }
 .air-prof-sum::after { content: ""; width: 8px; height: 8px; margin-inline-end: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 .air-prof[open] .air-prof-sum::after { transform: translateY(2px) rotate(-135deg); }
 .air-prof-body { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; }
+/* (its line keeps its place while the profiles are on their way: the card does not jump when they come) */
+.air-prof.is-wait { visibility: hidden; pointer-events: none; }
 .air-chart { display: flex; flex-direction: column; gap: 4px; }
 .air-chart svg { display: block; width: 100%; height: 56px; }
 .air-chart-head, .air-chart-axis { display: flex; justify-content: space-between; align-items: baseline; font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
@@ -1104,3 +1106,23 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .photo-acts .photo-save { background: var(--route); color: var(--ink); }
 .photo-acts svg { width: 18px; height: 18px; }
 .photo :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* the aircraft card: against the usual time (learnt by the relay), its "?" and the flights already flown today */
+.air-usual { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 12px; background: rgb(255 255 255 / .06); font: 600 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.air-usual[hidden], .air-usual-note[hidden], .air-today[hidden] { display: none; }
+.air-usual-text { flex: 1; min-width: 0; }
+.air-usual-text .is-late { color: #FFC24A; }
+.air-usual-text .is-ok { color: #7CE6A2; }
+.air-usual-why { flex: none; width: 28px; height: 28px; margin: -4px 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 50%; background: transparent; color: inherit; font: 700 14px/1 var(--font-ui); cursor: pointer; }
+.air-usual-why[aria-expanded="true"] { background: #F5F8FC; color: rgb(9 15 26); }
+.air-usual-note { margin: 8px 0 0; padding: 8px 12px; background: rgb(255 255 255 / .04); color: var(--dim); font: 400 13px/1.35 var(--font-ui); }
+.air-today { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .14); }
+.air-today-head { margin: 0 0 8px; font: 700 15px/1.2 var(--font-ui); }
+.air-today-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font: 400 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.air-today-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.air-today-none { margin: 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
+/* a board's moved times (Avinor): the planned one struck through, small, the new one under it */
+.air-time.is-moved { display: flex; flex-direction: column; line-height: 1.05; }
+.air-time.is-moved s { color: var(--dim); font-weight: 500; font-size: 13px; }
+.air-time.is-moved b { color: #FFC24A; }
+.air-time.is-moved b.is-off, .air-st.is-off { color: #FF8A8A; }
+.air-st.is-moved { color: #FFC24A; }

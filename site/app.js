@@ -2899,6 +2899,7 @@ async function maybeAircraft() {
   airLoading = false;
   if (!mod || air) return;
   air = mod.startAircraft(map, maplibregl, { base: AIR_BASE, fps: localStorage.getItem("tv-fps") || "30", paused: () => nav.on, onTap: showAircraft, minZoom: AIR_MIN,
+    onHover: (hex) => flightInfo(hex, true),
     // (on the Austria island page only the aircraft over Austria: around it is sea, as for the place names; the cities' pages lie in the world)
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
@@ -2956,6 +2957,16 @@ function airChart(points, label, unit, conv) {
   }
   return box;
 }
+// /flight asked ahead: when the pointer rests on an aircraft (and by the tap itself), kept ten seconds, so the card's
+// extras come with it or soon after
+const flightAhead = new Map();
+function flightInfo(hex, ahead = false) {
+  const k = flightAhead.get(hex);
+  if (k && Date.now() - k.at < 10000) { if (!ahead) flightAhead.delete(hex); return k.p; }
+  const p = airJson(`/flight?hex=${hex}`);
+  if (ahead) { flightAhead.set(hex, { at: Date.now(), p }); if (flightAhead.size > 20) flightAhead.delete(flightAhead.keys().next().value); }
+  return p;
+}
 function showAircraft(hex) {
   const a = air?.get(hex);
   if (!a) return;
@@ -2976,15 +2987,56 @@ function showAircraft(hex) {
   for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), chipsEl = el("p", "card-status air-chips"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
-  trip.hidden = true; prof.hidden = true;
-  const sum = el("summary", "air-prof-sum"), profBody = el("div", "air-prof-body");
+  // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
+  trip.hidden = true; prof.classList.add("is-wait");
+  const sum = el("summary", "air-prof-sum", tr("Höhe und Tempo, letzte {n} min", { n: 30 })), profBody = el("div", "air-prof-body");
   prof.append(sum, profBody);
   const tile = (label) => { const d = el("div", "air-val"), dt = el("dt", "", label), dd = el("dd"); d.append(dt, dd); vals.append(d); return { dt, dd }; };
   const T = { h: tile(tr("Höhe")), v: tile(tr("Tempo")), c: tile(tr("Steigt")), k: tile(tr("Kurs")) };
   const put = (t, big, small) => { t.dd.replaceChildren(document.createTextNode(big), ...(small ? [" ", el("small", "", small)] : [])); };
-  box.replaceChildren(trip, chipsEl, vals, prof, credit);
+  // the usual time (learnt by the relay from earlier days; quietly left out when it is not sure) with its "?", and the
+  // flights this aircraft already flew today (adsb.lol's trace, asked once per card)
+  const usual = el("div", "air-usual"), usualText = el("span", "air-usual-text"), why = el("button", "air-usual-why", "?"), whyText = el("p", "air-usual-note",
+    tr("Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke)."));
+  why.type = "button"; why.setAttribute("aria-label", tr("Wie das Übliche entsteht")); why.setAttribute("aria-expanded", "false");
+  whyText.hidden = true; usual.hidden = true;
+  why.addEventListener("click", () => { whyText.hidden = !whyText.hidden; why.setAttribute("aria-expanded", String(!whyText.hidden)); });
+  usual.append(usualText, why);
+  const today = el("section", "air-today");
+  today.hidden = true;
+  box.replaceChildren(trip, usual, whyText, chipsEl, vals, today, prof, credit);
+  airJson(`/trace?hex=${hex}`).then((j) => {
+    if (cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
+    const legs = j?.legs || [];
+    if (j?.unavailable === "offline" || (j && !j.unavailable && !legs.length)) return;
+    const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
+    if (!j || j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
+    const list = el("ol", "air-today-list"), span = (t) => (t ? clockAt(t * 1000) : "?");
+    for (const l of legs) {
+      const li = el("li");
+      li.append(el("b", "", `${span(l.off)}–${span(l.on)}`), el("span", "", `${l.from ? airPlace(l.from) : "?"} – ${l.to ? airPlace(l.to) : "?"}`));
+      list.append(li);
+    }
+    const c = el("p", "air-credit", tr("Daten") + ": ");
+    c.append(Object.assign(el("a", "", "adsb.lol (ODbL)"), { href: "https://adsb.lol", target: "_blank", rel: "noopener" }));
+    today.replaceChildren(head, list, c);
+    today.hidden = false;
+  });
   box.hidden = false;
   let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "";
+  // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
+  // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
+  // brings the rest (the profiles, the type's full name) and corrects it
+  const fromRow = (s) => {
+    if (!s?.routeKnown && !s?.airline) return;
+    const r = { hex, cs: s.cs, t: s.t, airline: s.airline ? { name: s.airline } : info?.airline || null, route: s.route || info?.route || null,
+      dep: s.dep || info?.dep || null, eta: s.eta ?? info?.eta ?? null, at: info?.at || {}, first: info?.first, hist: info?.hist || [], src: info?.src, pending: !s.routeKnown,
+      usual: s.usual ? { t: s.usual } : info?.usual || null };
+    info = { ...info, ...r };
+    if (!infoAt) off = s.relayOffset || 0;
+    if (s.airline) $("cardName").textContent = s.airline;
+  };
+  fromRow(a);
   const status = (s) => {
     // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
     const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
@@ -3039,11 +3091,20 @@ function showAircraft(hex) {
     }
     if (landed) { b1 = tr("gelandet"); b2 = ""; }
     else if (!atStart) {
-      // (the relay's, while it is still ahead; else the way left at about 85 % of today's speed)
+      // (the relay's, while it is still ahead (its runway logic, near the field); else the way left at today's speed,
+      // plus the slower descent and approach: the last 150 km at about two thirds of it)
       const seen = j.eta && (j.eta - off) * 1000 > now ? (j.eta - off) * 1000 : null;
-      const eta = seen || (v > 30 ? now + (left / (0.85 * v)) * 1000 : null);
+      const eta = seen || (v > 30 ? now + ((left + Math.min(left, 150000) * 0.5) / v) * 1000 : null);
       if (eta && eta > now) { b1 = tr("Landung ca. {time}", { time: clockAt(eta) }); b2 = tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }); }
-    }
+      // (against the usual landing time: only within the relay's checks, else nothing)
+      const ut = j.usual?.t ? (j.usual.t - off) * 1000 : null;
+      if (eta && eta > now && ut && !s.ground) {
+        const d = Math.round((eta - ut) / 60000);
+        usualText.replaceChildren(document.createTextNode(tr("voraussichtlich {time}", { time: clockAt(eta) }) + " · "),
+          el("span", Math.abs(d) <= 5 ? "is-ok" : "is-late", Math.abs(d) <= 5 ? tr("pünktlich wie üblich") : tr(d > 0 ? "ca. {n} min später als üblich" : "ca. {n} min früher als üblich", { n: Math.abs(d) })));
+        usual.hidden = false;
+      } else { usual.hidden = true; whyText.hidden = true; }
+    } else { usual.hidden = true; whyText.hidden = true; }
     trip.hidden = false;
     if (tripSig !== j.route.from.icao + j.route.to.icao) {
       tripSig = j.route.from.icao + j.route.to.icao;
@@ -3081,14 +3142,17 @@ function showAircraft(hex) {
     T.c.dt.textContent = tr(vr < -50 ? "Sinkt" : "Steigt");
     put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.abs(vr)) + " ft/min");
     if (s.trk != null) put(T.k, Math.round(s.trk) + "°");
+    if (!info?.route && s.route) fromRow(s);
     status(s);
     drawTrip(s);
     // the flight's details (airline, route, take-off, the airport it lands at or leaves, the profiles): now and then again
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
-      const j = await airJson(`/flight?hex=${hex}`);
+      const j = await flightInfo(hex);
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
-      info = j; chips = ""; if (!j.pending) tries++;
+      // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
+      info = { ...j, route: j.route || info?.route || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
+        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
       if (j.now) off = j.now - Date.now() / 1000;
       // (the relay still looking its route or airline up: asked again in five seconds)
@@ -3097,6 +3161,7 @@ function showAircraft(hex) {
       kindLine(j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t);
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
       drawProfiles(j);
+      prof.classList.remove("is-wait");
       status(s);
       drawTrip(s);
     }
@@ -3122,6 +3187,32 @@ async function showAirBoard(place) {
     if (!j.apt) { box.hidden = true; return; }
     tz = j.apt.tz || tz;
     const now = j.now, kids = [];
+    // Norway's airports: Avinor's own times (planned, new, cancelled) with what the relay saw of each flight
+    if (j.avinor && (j.avinor.arr.length || j.avinor.dep.length)) {
+      for (const [rows, head] of [[j.avinor.arr, "Ankünfte"], [j.avinor.dep, "Abflüge"]]) {
+        if (!rows.length) continue;
+        kids.push(el("div", "deps-head", tr(head)));
+        const grid = el("div", "air-board");
+        for (const r of rows) {
+          const moved = r.at && Math.abs(r.at - r.sched) >= 60 && r.st !== "C", done = r.st === "A" || r.st === "D" || r.seen === "landed" || r.seen === "departed";
+          const t = el("span", "air-time" + (done ? " is-past" : ""));
+          if (moved || r.st === "C") { t.classList.add("is-moved"); t.append(el("s", "", time(r.sched)), el("b", r.st === "C" ? "is-off" : "", r.st === "C" ? "–" : time(r.at))); }
+          else t.textContent = time(r.sched);
+          const st = r.st === "C" ? [tr("gestrichen"), " is-off"] : r.st === "A" || r.seen === "landed" ? [tr("gelandet"), " is-past"] : r.st === "D" || r.seen === "departed" ? [tr("gestartet"), " is-past"]
+            : r.seen === "approach" ? [tr("im Anflug"), " is-soon"] : r.st === "E" ? [tr("neue Zeit"), " is-moved"] : [tr("planmäßig"), ""];
+          const b = badge(r.flight, null);
+          b.style.background = AIRLINE_BADGE(r.cs); b.style.color = air?.ink?.(AIRLINE_BADGE(r.cs)) || "#FFFFFF";
+          grid.append(t, b, el("span", "air-place", airPlace(r.place)), el("span", "air-st" + st[1], st[0]));
+        }
+        kids.push(grid);
+      }
+      const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
+      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: j.avinor.credit.href, target: "_blank", rel: "noopener" }));
+      kids.push(p, airCredit(air?.sources()));
+      box.replaceChildren(...kids);
+      box.hidden = false;
+      return;
+    }
     for (const [rows, head, none] of [[j.arr, "Ankünfte", "Herkunft offen"], [j.dep, "Abflüge", "Ziel offen"]]) {
       if (!rows.length) continue;
       kids.push(el("div", "deps-head", tr(head)));

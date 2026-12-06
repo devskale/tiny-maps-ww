@@ -474,11 +474,12 @@ function attitude(p, P, dt) {
 
 // keep(lon, lat): which aircraft to show at all (the Austria map: only those over Austria, the land around is sea there);
 // one that leaves that area fades out like one gone from the readings
-export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, minZoom = 6, beforeId, keep = null } = {}) {
+export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, onHover = () => {}, minZoom = 6, beforeId, keep = null } = {}) {
   let on = true, fpsMode = fps, gl = null;
   const planes = new Map();              // hex -> its state, see newPlane()
   let offset = null;                     // the relay's clock minus ours, in seconds
   let sources = [], lastOk = 0, failing = 0, apts = [];
+  const apInfo = new Map(), alInfo = new Map();   // ICAO -> { iata, city, name, lat, lon }; airline code -> its name
   const TEST = new URLSearchParams(location.search).has("test");
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
@@ -575,6 +576,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const localNow = Date.now() / 1000, off = j.now - localNow;
     offset = offset == null || Math.abs(off - offset) > 5 ? off : offset + (off - offset) * 0.2;
     sources = j.src || [];
+    // (the airports and airlines the rows name: kept, a card needs them at once)
+    for (const [k, v] of Object.entries(j.ap || {})) apInfo.set(k, v);
+    for (const [k, v] of Object.entries(j.al || {})) alInfo.set(k, v);
+    if (apInfo.size > 3000) apInfo.clear();
     stats.readings++;
     const seen = new Set(), T = relayNow(), nowMs = performance.now();
     for (const row of j.ac || []) {
@@ -585,6 +590,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (!p) { p = newPlane(hex); planes.set(hex, p); }
       ingest(p, row, j.now, T, nowMs, apts);
       Object.assign(p, { cs, r, st, alt, gsKt: gs, vrFpm: vr, seen: Date.now(), miss: 0, colour: airlineColour(cs) });
+      // (the route the relay worked out ahead, its take-off and landing: an older relay sends none of these)
+      if (row.length > 15) { p.rt = row[15]; p.dep = row[16]; p.depEst = row[17]; p.eta = row[18]; p.usual = row[19] ?? null; }
       if (p.label !== (cs || r || hex.toUpperCase())) { p.label = cs || r || hex.toUpperCase(); p.slot = -1; }
     }
     // one in the asked box but not in the answer: gone from the readings (landed out of reach, out of range); after
@@ -913,8 +920,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   schedule(0);
 
   // a tap: the nearest aircraft (its model or its badge) within a finger's width
-  function hit(point) {
-    if (!on || !drawn.length) return false;
+  function nearest(point) {
+    if (!on || !drawn.length) return null;
     const reach = matchMedia("(pointer: coarse)").matches ? 28 : 18;
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight;
     let best = null, bd = reach;
@@ -924,14 +931,35 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (d.tag && point.x >= d.tag[0] && point.x <= d.tag[2] && point.y >= d.tag[1] && point.y <= d.tag[3]) dd = 0;
       if (dd < bd) { bd = dd; best = d.p; }
     }
+    return best;
+  }
+  function hit(point) {
+    const best = nearest(point);
     if (best) onTap(best.hex);
     return !!best;
   }
+  // the pointer resting on an aircraft (a mouse, not a finger): its details asked for ahead of a click
+  let hoverAt = 0, hovered = null;
+  map.on("mousemove", (e) => {
+    const now = performance.now();
+    if (now - hoverAt < 150) return;
+    hoverAt = now;
+    const p = nearest(e.point);
+    if (p && p.hex !== hovered) onHover(p.hex);
+    hovered = p?.hex ?? null;
+  });
   function get(hex) {
     const p = planes.get(hex);
     if (!p || !p.pose) return null;
+    // (its route as the relay worked it out ahead: both airports with their places, or none that fits ("-"), or not
+    // known yet (""); its take-off as seen by the relay and the landing it expects, in the relay's seconds)
+    const [f, t] = p.rt && p.rt !== "-" ? p.rt.split("-") : [];
+    const place = (icao) => (apInfo.has(icao) ? { icao, ...apInfo.get(icao) } : null);
+    const route = f && place(f) && place(t) ? { from: place(f), to: place(t) } : null;
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
-      lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real };
+      lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
+      route, routeKnown: p.rt === "-" || !!route, airline: p.cs ? alInfo.get(p.cs.slice(0, 3)) || null : null,
+      dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0 };
   }
   // (?test: every aircraft, and where those drawn are on screen)
   if (TEST) window.__aircraft = () => {
