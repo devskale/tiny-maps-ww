@@ -1,0 +1,94 @@
+// The routes the relay works out without a callsign's route file: the destination guessed from the course, height and
+// the airline's network, the start it saw, and the flights it saw whole learnt as routes. Made-up data, no network.
+//   deno run -A scripts/test_air_routes.mjs
+// (Measured against a real recording: scripts/air_route_eval.mjs.)
+import { guessRoute, createRelay, dist, bearing, travel, WORLD } from "../relay/air.mjs";
+
+let fails = 0;
+const ok = (cond, what) => { console.log((cond ? "ok   " : "FAIL ") + what); if (!cond) fails++; };
+const AP = new Map(WORLD.map((a) => [a.icao, a]));
+const at = (from, to, share) => { const A = AP.get(from), B = AP.get(to); return travel(A.lat, A.lon, bearing(A.lat, A.lon, B.lat, B.lon), share * dist(A.lat, A.lon, B.lat, B.lon)); };
+const plane = (p, trk, alt, vr, extra = {}) => ({ lat: p.lat, lon: p.lon, trk, alt, vr, gs: 440, cls: "N", ground: false, pt: 1000, trail: [], ...extra });
+const toward = (p, icao) => bearing(p.lat, p.lon, AP.get(icao).lat, AP.get(icao).lon);
+
+// 1. guessRoute on a small network: Vienna and Budapest to Palma, Rome, Barcelona, London
+const pairs = new Map([["LOWW-LEPA", 3], ["LOWW-LIRF", 2], ["LOWW-EGKK", 2], ["LHBP-LEPA", 1], ["LHBP-LEBL", 2], ["LOWW-LEBL", 1]]);
+const ports = new Map();
+for (const [k, c] of pairs) for (const x of k.split("-")) ports.set(x, (ports.get(x) || 0) + c);
+// cruising halfway from Vienna to Palma, on course
+let p = at("LOWW", "LEPA", 0.5), g = guessRoute(plane(p, toward(p, "LEPA"), 37000, 0), { pairs, ports });
+ok(g?.to?.icao === "LEPA" && g.from?.icao === "LOWW", `cruise VIE-PMI halfway: ${g?.from?.icao}-${g?.to?.icao} p ${g?.p?.toFixed(2)} pf ${g?.pf?.toFixed(2)}`);
+// coming down 100 nautical miles before Palma (FL300, sinking): Palma, sure
+p = at("LOWW", "LEPA", 0.85);
+g = guessRoute(plane(p, toward(p, "LEPA"), 30000, -2000), { pairs, ports });
+ok(g?.to?.icao === "LEPA" && g.p >= 0.6, `descent into PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)}`);
+// the start seen in Budapest: only its legs (Palma, Barcelona lie close together on that course): not sure enough
+p = at("LHBP", "LEBL", 0.3);
+g = guessRoute(plane(p, toward(p, "LEBL"), 37000, 0), { pairs, ports, from: AP.get("LHBP") });
+ok(g && g.from.icao === "LHBP" && g.pf === 1, `start known: from ${g?.from?.icao}`);
+ok(g && (g.to.icao === "LEBL" || g.p < 0.6), `start known, BUD towards BCN or PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)} (not shown when under 0.6)`);
+// flying away from every airport of the network (north over Germany): nothing sure
+p = at("LOWW", "EDDH", 0.4);
+g = guessRoute(plane(p, toward(p, "EDDH"), 37000, 0), { pairs, ports });
+ok(!g || g.p < 0.6, `off the network: ${g?.to?.icao ?? "none"} p ${g?.p?.toFixed(2) ?? "-"}`);
+// level at FL370 only 120 km before Rome: too close to be its destination at that height
+p = at("LOWW", "LIRF", 0.86);
+g = guessRoute(plane(p, toward(p, "LIRF"), 37000, 0), { pairs, ports: new Map([["LIRF", 5], ["LOWW", 5]]), world: false });
+ok(!g || g.to.icao !== "LIRF" || g.p < 0.6, `level FL370 120 km before FCO: not sure of FCO (p ${g?.p?.toFixed(2) ?? "-"})`);
+// on the ground, too slow, no track: none
+ok(guessRoute({ ...plane(p, 90, 0, 0), ground: true }, { pairs, ports }) === null, "on the ground: none");
+// a wide body is not guessed onto a 300 km hop
+p = at("LOWW", "LIRF", 0.2);
+const wide = guessRoute(plane(p, toward(p, "LIRF"), 37000, 0, { cls: "W" }), { pairs: new Map([["LOWW-LIRF", 3], ["LOWW-FAOR", 1]]), ports: new Map() });
+const narrow = guessRoute(plane(p, toward(p, "LIRF"), 37000, 0), { pairs: new Map([["LOWW-LIRF", 3], ["LOWW-FAOR", 1]]), ports: new Map() });
+ok(wide && narrow && wide.p < narrow.p, `wide body less sure of a short hop: ${wide?.p?.toFixed(2)} < ${narrow?.p?.toFixed(2)}`);
+
+// 2. the relay: an aircraft seen taking off in Vienna and on the ground in Palma is a flight seen whole; the next day
+// the same callsign, without any route file, gets that route where it fits; the start is kept; all of it read back
+// from the state directory after a restart
+const dir = await Deno.makeTempDir({ prefix: "air-routes-" });
+const D0 = Date.UTC(2026, 11, 1, 9) / 1000;
+let now = D0 * 1000;
+const mk = () => createRelay({ manual: true, clock: () => now, origins: "", noRoutes: true, stateDir: dir, log: () => {}, grid: "off" });
+let relay = mk();
+await relay._stateReady;
+const VIE = AP.get("LOWW"), PMI = AP.get("LEPA");
+const row = (hex, cs, q, ground, alt, vr, trk) => ({ hex, flight: cs, lat: q.lat, lon: q.lon, alt_baro: ground ? "ground" : alt, gs: ground ? 140 : 300, track: trk, baro_rate: vr, t: "A321", category: "A3", seen_pos: 0 });
+const feed = (t, list) => { now = t * 1000; relay._merge(list, t, "test", null); relay._track(); };
+const away = (A, km, b) => travel(A.lat, A.lon, b, km * 1000);
+const out = bearing(VIE.lat, VIE.lon, PMI.lat, PMI.lon);
+// rolling on the runway, then in the air 30 s later, climbing away
+feed(D0, [row("4b1a01", "WZZ7EH", away(VIE, 0.5, out), true, 0, 0, out)]);
+feed(D0 + 30, [row("4b1a01", "WZZ7EH", away(VIE, 3, out), false, 1200, 2500, out)]);
+let d = relay._depOf(relay._store.get("4b1a01"));
+ok(d?.icao === "LOWW" && d.how === "D", `take-off seen at ${d?.icao} (${d?.how})`);
+// two hours later on the ground in Palma
+feed(D0 + 7200, [row("4b1a01", "WZZ7EH", away(PMI, 1, 0), true, 0, 0, 240)]);
+const flown = relay._flownOf("WZZ7EH");
+ok(flown.length === 1 && flown[0].f === "LOWW" && flown[0].o === "LEPA", `flight seen whole: ${flown.map((e) => e.f + "-" + e.o).join(", ")}`);
+await relay._flushState(); await relay._saveCallsigns();
+relay.close();
+// the next day, after a restart: the same callsign over northern Italy on that course
+now = (D0 + 86400) * 1000;
+relay = mk();
+await relay._stateReady;
+const mid = at("LOWW", "LEPA", 0.45);
+feed(D0 + 86400, [row("4b1a02", "WZZ7EH", mid, false, 37000, 0, toward(mid, "LEPA"))]);
+let rt = await relay._route(relay._store.get("4b1a02"));
+ok(rt?.from?.icao === "LOWW" && rt?.to?.icao === "LEPA" && rt.src === "seen", `next day, read back: route ${rt?.from?.icao}-${rt?.to?.icao} (${rt?.src})`);
+// the other way round it does not fit
+feed(D0 + 86410, [row("4b1a03", "WZZ7EH", { lat: mid.lat + 0.01, lon: mid.lon }, false, 37000, 0, (toward(mid, "LEPA") + 180) % 360)]);
+rt = await relay._route(relay._store.get("4b1a03"));
+ok(rt === null, `heading back to Vienna: no route (${rt?.from?.icao}-${rt?.to?.icao})`);
+// /flight for an aircraft seen on the ground in Vienna and now in the air: its start, a guess field (null or one)
+feed(D0 + 86420, [row("4b1a04", "WZZ1AB", away(VIE, 0.8, out), true, 0, 0, out)]);
+feed(D0 + 86520, [row("4b1a04", "WZZ1AB", away(VIE, 25, out), false, 9000, 2200, out)]);
+const res = await relay.handle(new Request("http://x/flight?hex=4b1a04"), { remoteAddr: { hostname: "t" } });
+const j = await res.json();
+ok(j.route === null && j.seenFrom?.icao === "LOWW" && "guess" in j, `/flight: no route, seen from ${j.seenFrom?.icao} (est ${j.seenFrom?.est}), guess ${JSON.stringify(j.guess)}`);
+// the old answer's fields are all still there
+ok(["hex", "cs", "route", "dep", "eta", "usual", "hist", "trail", "pending", "owner"].every((k) => k in j), "/flight keeps its old fields");
+relay.close();
+await Deno.remove(dir, { recursive: true });
+console.log(fails ? `${fails} failed` : "all passed");
+if (fails) Deno.exit(1);

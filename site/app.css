@@ -489,6 +489,8 @@ body.taking .trip { display: none !important; }
 .air-unknown { display: flex; flex-direction: column; gap: 4px; margin: 0; }
 .air-unknown b { font: 700 18px/1.15 var(--font-ui); }
 .air-unknown span { font: 500 14px/1.35 var(--font-ui); color: var(--dim); }
+/* a guessed destination: a small "estimated" tag after it, never mistaken for a known route */
+.air-unknown .air-est { display: inline-block; padding: 2px 7px; border-radius: 999px; background: rgb(255 255 255 / .12); font: 600 12px/1.3 var(--font-ui); color: var(--dim); vertical-align: 2px; white-space: nowrap; }
 .card-status.air-chips { margin: 0 0 10px; }
 .air-prof { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .14); }
 .air-prof-sum { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font: 700 15px/1.2 var(--font-ui); cursor: pointer; list-style: none; }

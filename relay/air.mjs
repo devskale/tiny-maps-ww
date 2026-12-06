@@ -119,6 +119,8 @@ export function normalise(a, now, src) {
     // (what the crew set on the autopilot, where it is sent: the selected altitude and heading, the pressure set, the
     // engaged modes, and the barometric altitude as the altimeter reads it; for the cockpit's instruments, see /flight)
     nav: navOf(a, num),
+    // (the cruise level its flight management system has, where it is sent: how far it means to fly, see guessRoute)
+    fms: num(a.nav_altitude_fms),
   };
 }
 
@@ -301,6 +303,95 @@ export function ownerFrom(sightings, now) {
   return owner ? { owner, was: null } : null;
 }
 
+// where an aircraft most likely flies to (and comes from) when no checked route is known. The hypotheses: every leg
+// of its airline's network (pairs "FROM-TO" -> how many of its callsigns fly it), every airport the airline serves
+// (ports icao -> weight) with an unknown start, and, for an airline with no network known, the world's airports. Each
+// scored by how well the aircraft fits it: its track pointing at the destination (looser the nearer it is), the way it
+// came (its trail) pointing there too, its distance from the leg's great circle, its height against the distance left
+// (coming down: about 3 nautical miles per 1,000 ft, the top of descent rule; level at height: not that close yet), the
+// range of its kind. A known start (`from`, seen by the relay) keeps only the legs from there. Returns the best
+// destination and start with their share of all the weight (p, pf; a fixed weight stands for "somewhere else"), or
+// null. G holds the weights (tuned on the 2026-12-06 recording, scripts/air_route_eval.mjs)
+const WORLD_ONE = new Map(WORLD.map((x) => [x.icao, 1]));
+export const GUESS = { single: 0.15, other: 0.6, otherFrom: 0.25, show: 0.6, showFrom: 0.7, sx: 0.05, sxMin: 30000, ang: 2500, angMin: 15, trail: 0.25, desc: 0.5, tod: 1.0, cauchy: 1 };
+export function guessRoute(a, { pairs = new Map(), ports = new Map(), from = null, place = (icao) => worldByIcao.get(icao) || null, world = true, G = GUESS } = {}) {
+  if (a.ground || a.trk == null || !(a.gs > 80) || a.alt == null) return null;
+  const maxKm = { R: 3000, N: 7500, W: 17000, S: 3000, H: 600 }[a.cls] || 7500, vr = a.vr ?? 0;
+  // (the height it means to fly at: its own, or the cruise level set when it is higher)
+  const top = Math.max(a.alt, vr > -700 && a.fms > 0 && a.fms < 45000 ? a.fms : 0);
+  // (the length of a flight for the kind: a wide body seldom flies under 2,500 km, a regional seldom over 1,500, a
+  // narrow body seldom over 4,500)
+  const stage = (km) => (a.cls === "W" && km < 2500 ? -0.5 * (Math.log(km / 2500) / 0.5) ** 2 : a.cls === "R" && km > 1500 ? -0.5 * (Math.log(km / 1500) / 0.4) ** 2
+    : a.cls === "N" && km > 4500 ? -0.5 * (Math.log(km / 4500) / 0.3) ** 2 : 0);
+  // (the way it came: the oldest place in the air of the last 25 minutes, 4 minutes back at least, 20 km away at least)
+  let p0 = null;
+  for (const q of a.trail || []) if (q[3] > 0 && a.pt - q[0] <= 1500 && a.pt - q[0] >= 240) { p0 = { lat: q[1], lon: q[2] }; break; }
+  if (p0 && dist(p0.lat, p0.lon, a.lat, a.lon) < 20000) p0 = null;
+  const seen = new Map();
+  // (one destination's fit, without the leg: track, trail, height against the distance left, range)
+  const dest = (icao) => {
+    if (seen.has(icao)) return seen.get(icao);
+    let out = null;
+    const B = place(icao);
+    if (B) {
+      const d = dist(a.lat, a.lon, B.lat, B.lon), km = d / 1000, ang = angle(a.trk, bearing(a.lat, a.lon, B.lat, B.lon));
+      const sg = Math.min(60, Math.max(G.angMin, G.ang / km));
+      const pen = (x) => (G.cauchy ? Math.log1p(x * x) : 0.5 * x * x);
+      if (km >= 15 && km <= maxKm && ang <= Math.min(100, (G.cauchy ? 6 : 3) * sg + 10)) {
+        let s = -pen(ang / sg);
+        if (p0) {
+          const d0 = dist(p0.lat, p0.lon, B.lat, B.lon) / 1000, s2 = Math.min(60, Math.max(G.angMin - 2, (0.8 * G.ang) / d0));
+          s -= 2 * G.trail * pen(angle(bearing(p0.lat, p0.lon, a.lat, a.lon), bearing(p0.lat, p0.lon, B.lat, B.lon)) / s2);
+        }
+        const h = Math.max(0, a.alt - (B.ft || 0)), tod = 3 * (h / 1000) * NM + 15000, ht = Math.max(0, top - (B.ft || 0)), todt = 3 * (ht / 1000) * NM + 15000;
+        if (vr < -700) s -= 0.5 * (Math.log(d / tod) / G.desc) ** 2;
+        else if (ht > 12000 && d < G.tod * todt) s -= 0.5 * (Math.log(d / (G.tod * todt)) / 0.3) ** 2;
+        out = { B, d, s };
+      }
+    }
+    seen.set(icao, out);
+    return out;
+  };
+  const to = new Map(), fr = new Map();
+  const add = (M, k, s, x) => { const o = M.get(k); if (!o) M.set(k, { w: Math.exp(s), x }); else o.w += Math.exp(s); };
+  // (a leg: its great circle within a tenth of its length, 30 km at least, of the aircraft, which has not passed its end)
+  const leg = (A, D, s0) => {
+    const { xt, along, len } = crossTrack(a.lat, a.lon, A, D.B);
+    const sx = Math.max(G.sxMin, G.sx * len);
+    if (along > len + 30000 || xt > 4 * sx || len / 1000 > maxKm || D.B.icao === A.icao) return null;
+    return s0 - 0.5 * (xt / sx) ** 2 - Math.log(sx / G.sxMin) + D.s + stage(len / 1000);
+  };
+  for (const [k, c] of pairs) {
+    const [fi, ti] = k.split("-");
+    if (from && fi !== from.icao) continue;
+    const D = dest(ti), A = D && (from?.icao === fi ? from : place(fi));
+    if (!D || !A) continue;
+    const s = leg(A, D, Math.log(c));
+    if (s == null) continue;
+    add(to, ti, s, D.B); add(fr, fi, s, A);
+  }
+  // (an airport with the start unknown, or from the known start on a leg not in the network): weighed by its share of
+  // the airline's network, or the same for each of the world's airports when the network is unknown
+  let all = 0;
+  for (const v of ports.values()) all += v;
+  const singles = all > 0 ? ports : world ? WORLD_ONE : new Map();
+  // (all of them together weigh `single` times the legs that count: those from the known start, else all)
+  let legs = 0;
+  for (const [k, c] of pairs) if (!from || k.startsWith(from.icao + "-")) legs += c;
+  const tot = all > 0 ? all : singles.size || 1, n = Math.max(1, legs);
+  for (const [icao, w] of singles) {
+    const D = dest(icao);
+    if (!D) continue;
+    let s = Math.log(G.single * n * (w / tot));
+    if (from) { s = leg(from, D, s); if (s == null) continue; } else s += D.s - 2.5 + stage(D.d / 1000);
+    add(to, icao, s, D.B);
+  }
+  const best = (M) => { let b = null, sum = 0; for (const [k, o] of M) { sum += o.w; if (!b || o.w > b.w) b = { k, ...o }; } return b && { k: b.k, x: b.x, p: b.w / (sum + (from ? G.otherFrom : G.other)) }; };
+  const bt = best(to), bf = from ? null : best(fr);
+  if (!bt) return null;
+  return { to: bt.x, p: bt.p, from: from || bf?.x || null, pf: from ? 1 : bf?.p ?? 0 };
+}
+
 // an aircraft's state at an airport: "L" clearly landing there (on the runway's line, coming down along a glide
 // path), "D" just taken off from there (climbing away, still low), "T" rolling on the ground there, "G" standing
 // there; null for anything else. A light aircraft low near the field but not on a runway's line is none of them
@@ -423,6 +514,7 @@ export function createRelay(opts = {}) {
         const ap = airportNear(a.lat, a.lon, 6000);
         if (ap && !apByIcao.has(ap.icao)) learn(a, a.ground ? "L" : "D", ap.icao, (a.pt + was.pt) / 2);
       }
+      observeDep(a, was);
       a.seenAt = clock();
       // its height and speed over the last half hour, a reading every 30 s at most (60 at most, for the card's
       // profiles), and since when it is in the readings; gone with it from the store
@@ -691,6 +783,7 @@ export function createRelay(opts = {}) {
         // (a landing or a take-off seen here, not worked out backwards: learnt, see the usual times below)
         if (x.landed && !wasL) learn(a, "L", ap.icao, x.landed);
         if (x.departed && !wasD && !x.est) learn(a, "D", ap.icao, x.departed);
+        if (x.departed && !wasD && x.est && !depOf(a)) setDep(a, ap.icao, x.departed, "E");
       }
     }
     for (const B of boards.values()) for (const [k, x] of B) if (now - x.at > 3600) B.delete(k);
@@ -750,6 +843,7 @@ export function createRelay(opts = {}) {
     if (L.length > 120) L.shift();
   }
   function learn(a, k, icao, t) {
+    if (Number.isFinite(t)) { if (k === "D") setDep(a, icao, t, "D"); else if (k === "L") arrive(a, icao, t); }
     if (!a.cs || !/^[A-Z]{3}\d/.test(a.cs) || !Number.isFinite(t)) return;
     const was = lastEvent.get(a.hex);
     if (was && was.k === k && Math.abs(was.t - t) < 1200) return;
@@ -791,6 +885,8 @@ export function createRelay(opts = {}) {
     try {
       await Deno.writeTextFile(`${O.stateDir}/callsigns.json`, JSON.stringify([...lastCs]));
       await Deno.writeTextFile(`${O.stateDir}/owners.json`, JSON.stringify([...owners]));
+      for (const [k, v] of deps) if (v.t < clock() / 1000 - 86400) deps.delete(k);
+      await Deno.writeTextFile(`${O.stateDir}/deps.json`, JSON.stringify([...deps]));
     } catch (err) { stats.lastError = "state: " + err.message; }
   }
   async function flushState() {
@@ -825,6 +921,7 @@ export function createRelay(opts = {}) {
     if (!O.stateDir) return;
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/callsigns.json`))) lastCs.set(k, v); } catch { /* none yet */ }
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/owners.json`))) owners.set(k, v); } catch { /* none yet */ }
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/deps.json`))) if (!deps.has(k)) deps.set(k, v); } catch { /* none yet */ }
   });
   // the usual landing time of an aircraft's flight today (s), for its route now; null when the checks are not met
   const usualCache = new Map();
@@ -837,6 +934,123 @@ export function createRelay(opts = {}) {
     usualCache.set(key, { at: now, u });
     if (usualCache.size > 20000) usualCache.clear();
     return u;
+  }
+
+  /* ---------- where it took off, flights seen whole, and the destination guessed ---------- */
+  // Per aircraft (hex) the airport it was last seen at or leaving: standing or rolling there ("G", the time the last
+  // such reading), taking off there ("D"), first seen climbing out low near it ("E", the time worked out), or its trace's
+  // flight under way ("T", adsb.lol). It counts as this flight's start once the aircraft is in the air, not longer than
+  // the way from there at 100 m/s and half an hour more, and gone with the next landing. Kept a day, in deps.json
+  const deps = new Map();   // hex -> { icao, t, how, cs, air }
+  const placeOf = (icao) => apByIcao.get(icao) || worldByIcao.get(icao) || null;
+  function setDep(a, icao, t, how) {
+    deps.set(a.hex, { icao, t: Math.round(t), how, cs: a.cs || "", air: how !== "G" });
+    if (deps.size > 50000) deps.delete(deps.keys().next().value);
+  }
+  function depOf(a) {
+    const d = deps.get(a.hex), A = d && d.air && placeOf(d.icao);
+    if (!A || a.ground) return null;
+    const D = dist(A.lat, A.lon, a.lat, a.lon), now = clock() / 1000;
+    if (now - d.t > D / 100 + 1800 || d.t > now + 60) return null;
+    // (flying away from there, unless still close)
+    if (D > 30000 && a.trk != null && angle(a.trk, bearing(A.lat, A.lon, a.lat, a.lon)) > 100) return null;
+    return { ...d, ap: A };
+  }
+  // a reading: standing or rolling at an airport (after flying from another one: a flight seen whole, see arrive),
+  // in the air after that, or first seen climbing out low near one
+  function observeDep(a, was) {
+    const d = deps.get(a.hex);
+    if (a.ground) {
+      const ap = airportNear(a.lat, a.lon, 5000);
+      if (!ap) return;
+      if (d && d.air && d.icao !== ap.icao) arrive(a, ap.icao, a.pt);
+      const e = deps.get(a.hex);
+      if (e && e.icao === ap.icao && !e.air) { e.t = Math.round(a.pt); e.cs = a.cs || e.cs; } else setDep(a, ap.icao, a.pt, "G");
+      return;
+    }
+    if (d && !d.air && a.pt - d.t < 6 * 3600) { d.air = true; return; }
+    if (depOf(a) || a.alt == null || (a.vr ?? 0) < 500 || (was && (was.vr ?? 0) < -300)) return;
+    const ap = airportNear(a.lat, a.lon, 25000);
+    if (!ap || a.alt - ap.ft > 4000 || a.trk == null || angle(a.trk, bearing(ap.lat, ap.lon, a.lat, a.lon)) > 60) return;
+    setDep(a, ap.icao, a.pt - dist(ap.lat, ap.lon, a.lat, a.lon) / Math.max(60, (a.gs ?? 150) * KT) - 30, "E");
+  }
+  // a landing (or a reading on the ground) at an airport: with a start seen at another one before, in a plausible time
+  // for the way between, a flight seen whole: learnt as its callsign's route ("F" events, with the usual times' files;
+  // a relay from before ignores them), used for the next seven days where it fits (see route)
+  function arrive(a, icao, t) {
+    const d = deps.get(a.hex);
+    deps.delete(a.hex);
+    if (!d || !d.air || d.icao === icao) return;
+    const A = placeOf(d.icao), B = placeOf(icao), cs = a.cs || d.cs;
+    if (!A || !B || !/^[A-Z]{3}\d/.test(cs) || (d.cs && a.cs && d.cs !== a.cs)) return;
+    const D = dist(A.lat, A.lon, B.lat, B.lon);
+    if (t - d.t > D / 100 + 3600 || t - d.t < D / 350) return;
+    const e = { c: cs, k: "F", a: icao, t: Math.round(t), f: d.icao, o: icao };
+    remember(e);
+    stats.flights = (stats.flights || 0) + 1;
+    if (O.stateDir) { stateLines.push(e); if (!stateTimer) stateTimer = setTimeout(flushState, 10000); }
+  }
+  // the flights seen whole under a callsign in the last seven days, the newest first
+  const flownOf = (cs) => (learnt.get(cs) || []).filter((e) => e.k === "F" && clock() / 1000 - e.t < 7 * 86400).sort((p, q) => q.t - p.t);
+  // an airline's network: every leg of its route files held (how many callsigns fly it) and the flights seen whole, and
+  // how often each airport comes up there and in the take-offs and landings seen; files not held yet are asked for
+  const nets = new Map();
+  function networkOf(code, prio = 0) {
+    const paths = [`routes/schema-01/${code[0]}/${code}-all.csv`], missing = [], held = [];
+    const fa = files.get(paths[0]);
+    if (!fa) missing.push(paths[0]);
+    else if (fa.rows) held.push(fa.rows);
+    else for (let i = 0; i <= 9; i++) {
+      const p = `routes/schema-01/${code[0]}/${code}-${i}.csv`, f = files.get(p);
+      if (!f) missing.push(p); else if (f.rows) held.push(f.rows);
+    }
+    const waits = O.routes ? missing.map((p) => sdFile(p, routeParse, prio)) : [];
+    const key = held.length + ":" + missing.length, c = nets.get(code);
+    if (c && c.key === key && clock() - c.at < 600000) return { ...c, waits };
+    const pairs = new Map(), ports = new Map(), inc = (M, k, v) => M.set(k, (M.get(k) || 0) + v);
+    for (const rows of held) for (const codes of rows.values()) {
+      const L = (codes || "").split("-");
+      for (let i = 0; i + 1 < L.length; i++) { inc(pairs, L[i] + "-" + L[i + 1], 1); inc(ports, L[i], 1); inc(ports, L[i + 1], 1); }
+    }
+    for (const [cs, L] of learnt) {
+      if (!cs.startsWith(code)) continue;
+      for (const e of L) {
+        if (e.k === "F") { inc(pairs, e.f + "-" + e.o, 1); inc(ports, e.f, 1); inc(ports, e.o, 1); }
+        else if (e.a) inc(ports, e.a, 0.5);
+      }
+    }
+    const n = { at: clock(), key, pairs, ports };
+    nets.set(code, n);
+    if (nets.size > 300) nets.delete(nets.keys().next().value);
+    return { ...n, waits };
+  }
+  // the guess for an aircraft without a checked route: its start where the relay saw it, its destination (and start)
+  // from guessRoute over its airline's network. Worked out when a card asks (/flight), kept while its reading is the
+  // same. o.withhold: its own callsign's legs left out of the network (for the checks: no guessing what is known)
+  const guessed = new Map();
+  async function guess(a, o = {}) {
+    const c = guessed.get(a.hex);
+    if (c && c.pt === a.pt && !o.withhold) return c.g;
+    const code = /^[A-Z]{3}\d/.test(a.cs) ? a.cs.slice(0, 3) : "";
+    let net = code ? networkOf(code, o.prio ?? 0) : null;
+    if (o.wait && net?.waits.length) { await Promise.all(net.waits); net = networkOf(code, o.prio ?? 0); }
+    let pairs = net?.pairs;
+    if (pairs && o.withhold) {
+      pairs = new Map(pairs);
+      const legs = new Set();
+      for (const f of files.values()) { const v = f.rows?.get?.(a.cs); if (typeof v === "string") { const L = v.split("-"); for (let i = 0; i + 1 < L.length; i++) legs.add(L[i] + "-" + L[i + 1]); } }
+      for (const e of flownOf(a.cs)) legs.add(e.f + "-" + e.o);
+      for (const k of legs) { const v = (pairs.get(k) || 0) - 1; if (v > 0) pairs.set(k, v); else pairs.delete(k); }
+    }
+    // (o.fromIcao, for the checks: the start taken as known, as a trace would give it)
+    const d = o.fromIcao ? { ap: placeOf(o.fromIcao), t: 0, how: "T" } : depOf(a);
+    const r = guessRoute(a, { pairs, ports: net?.ports, from: d?.ap || null, place: placeOf, G: o.G || GUESS });
+    const G = o.G || GUESS;
+    const g = { seen: d ? { ap: d.ap, t: d.t, est: d.how !== "D" } : null, to: r && r.p >= G.show ? r.to : null, p: r ? Math.round(r.p * 100) / 100 : 0,
+      from: r && !d && r.pf >= G.showFrom ? r.from : null, pf: r ? Math.round(r.pf * 100) / 100 : 0, best: r?.to || null, bestFrom: r?.from || null };
+    guessed.set(a.hex, { pt: a.pt, g });
+    if (guessed.size > 5000) guessed.delete(guessed.keys().next().value);
+    return g;
   }
 
   /* ---------- earlier flights today: adsb.lol's trace of an aircraft, asked for by its card ---------- */
@@ -880,7 +1094,10 @@ export function createRelay(opts = {}) {
       for (const q of tr?.trace || []) { const f = typeof q?.[8]?.flight === "string" ? q[8].flight.trim().toUpperCase() : ""; if (/^[A-Z]{3}\d[A-Z0-9]*$/.test(f) && !seen.has(f)) { seen.add(f); sightAirline(hex, f, (tr.timestamp || 0) + q[0]); } }
       const place = (x) => x && { icao: x.icao, iata: x.iata, city: apByIcao.get(x.icao)?.city || x.city || x.name };
       // (the flights done today; the one under way is the card's own)
-      const legs = legsOf(tr).filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
+      const all = legsOf(tr), cur = all.at(-1);
+      // (the flight under way: where it took off, as this aircraft's start when the relay saw none later)
+      if (cur?.now && cur.from && cur.off) { const d = deps.get(hex); if (!d || d.t < cur.off - 600) setDep({ hex, cs: "" }, cur.from.icao, cur.off, "T"); }
+      const legs = all.filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
         .map((l) => ({ from: place(l.from), to: place(l.to), off: l.off && Math.round(l.off), on: l.on && Math.round(l.on) }));
       return { hex, legs, src: "adsb.lol" };
     })();
@@ -960,13 +1177,17 @@ export function createRelay(opts = {}) {
         let k = 0;
         for (let i = 1; i < sdQueue.length; i++) if (sdQueue[i].prio > sdQueue[k].prio) k = i;
         const job = sdQueue.splice(k, 1)[0];
-        const wait = 1000 - (Date.now() - sdLast);
+        const wait = opts.sdSource ? 0 : 1000 - (Date.now() - sdLast);
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         let rows = null;
         try {
-          const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua } });
-          if (r.ok) rows = job.parse(await r.text());
-          else await r.body?.cancel();
+          // (for the checks: opts.sdSource(path) answers the file's text, or null for one that is not there)
+          if (opts.sdSource) { const t = await opts.sdSource(job.path); if (t != null) rows = job.parse(t); }
+          else {
+            const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua } });
+            if (r.ok) rows = job.parse(await r.text());
+            else await r.body?.cancel();
+          }
         } catch (e) { stats.lastError = "standing-data: " + e.message; }
         sdLast = Date.now();
         files.set(job.path, { at: clock(), rows });
@@ -999,34 +1220,49 @@ export function createRelay(opts = {}) {
     if (hit && clock() - hit.at < 600000 && hit.pt === a.pt) return hit.route;
     const m = /^([A-Z]{3})(\d)[A-Z0-9]*$/.exec(cs);
     let out = null;
-    if (m) {
+    // (a flight the relay saw whole under this callsign in the last seven days, the newest first, where it fits: callsigns
+    // repeat on schedules, and these are newer than any file)
+    for (const e of m ? flownOf(cs) : []) {
+      const p = placeOf(e.f), q = placeOf(e.o);
+      if (p && q && fitsLeg(a, p, q)) { out = { from: p, to: q, src: "seen" }; break; }
+    }
+    if (m && !out) {
       let rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`, routeParse, prio);
       if (!rows) rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-${m[2]}.csv`, routeParse, prio);
       const codes = rows?.get(cs)?.split("-") || [];
       for (let i = 0; i + 1 < codes.length && !out; i++) {
         const [p, q] = await Promise.all([airport(codes[i], prio), airport(codes[i + 1], prio)]);
-        if (!p || !q) continue;
-        const { xt, along, len } = crossTrack(a.lat, a.lon, p, q);
-        if (xt > Math.max(50 * NM, 0.2 * len) || along > len + 50 * NM) continue;
-        const dq = dist(a.lat, a.lon, q.lat, q.lon);
-        if (a.trk != null && dq > 30000 && angle(a.trk, bearing(a.lat, a.lon, q.lat, q.lon)) > 90 && !a.ground) continue;
-        // (near the leg's end and climbing, or near its start and coming down: the other way round, not this leg)
-        // (a steady climb of over 1,000 ft a minute: a few hundred up or down is level flight's noise, or an
-        // arrival levelling off for the runway's line)
-        if (!a.ground && dq < 60000 && (a.vr ?? 0) > 1000) continue;
-        if (!a.ground && dist(a.lat, a.lon, p.lat, p.lon) < 60000 && (a.vr ?? 0) < -1000 && dq > 60000) continue;
-        out = { from: p, to: q };
+        if (p && q && fitsLeg(a, p, q)) out = { from: p, to: q };
       }
+    }
+    if (out) {
       // (taken off here but the route ends here, or landing here and it starts here: the wrong way round)
       const st = a.st || "";
-      if (out && st.startsWith("D:") && out.from.icao !== st.slice(2)) out = null;
+      if (st.startsWith("D:") && out.from.icao !== st.slice(2)) out = null;
       if (out && st.startsWith("L:") && out.to.icao !== st.slice(2)) out = null;
+      // (seen taking off, standing or in its trace at another airport, over 30 km from the route's start: not this route)
+      const d = out && depOf(a);
+      if (d && d.how !== "E" && d.icao !== out.from.icao && dist(d.ap.lat, d.ap.lon, out.from.lat, out.from.lon) > 30000) out = null;
     }
     routeCache.set(cs, { at: clock(), pt: a.pt, route: out });
     if (routeCache.size > 30000) routeCache.delete(routeCache.keys().next().value);
     return out;
   }
   const routeParse = (t) => new Map(csvRows(t).map((c) => [c[0], c[4]]));
+  // whether the aircraft flies the leg p to q now: within 50 nautical miles (or a fifth of the leg) of its great circle,
+  // not past its end, heading towards its end
+  function fitsLeg(a, p, q) {
+    const { xt, along, len } = crossTrack(a.lat, a.lon, p, q);
+    if (xt > Math.max(50 * NM, 0.2 * len) || along > len + 50 * NM) return false;
+    const dq = dist(a.lat, a.lon, q.lat, q.lon);
+    if (a.trk != null && dq > 30000 && angle(a.trk, bearing(a.lat, a.lon, q.lat, q.lon)) > 90 && !a.ground) return false;
+    // (near the leg's end and climbing, or near its start and coming down: the other way round, not this leg)
+    // (a steady climb of over 1,000 ft a minute: a few hundred up or down is level flight's noise, or an
+    // arrival levelling off for the runway's line)
+    if (!a.ground && dq < 60000 && (a.vr ?? 0) > 1000) return false;
+    if (!a.ground && dist(a.lat, a.lon, p.lat, p.lon) < 60000 && (a.vr ?? 0) < -1000 && dq > 60000) return false;
+    return true;
+  }
   // routes ahead of time: every aircraft with an airline's callsign gets its route worked out in the background as
   // soon as it is seen (again after a new reading, at most once a minute), those handed out in an answer lately first,
   // so that its card has the route at once. Worked out from the files already here; a file not here yet is fetched as
@@ -1259,8 +1495,15 @@ export function createRelay(opts = {}) {
       const a = store.get((url.searchParams.get("hex") || "").toLowerCase());
       if (!a) return reply(req, { hex: null }, 5);
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
-      const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null]);
-      const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
+      // (no checked route: the start the relay saw and the destination guessed, see guess)
+      const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null])
+        .then(async ([rt, al]) => {
+          if (rt || a.ground) return [rt, al, false, null];
+          // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf)
+          if (!depOf(a) && traces.has(a.hex)) await traces.get(a.hex).p;
+          return [rt, al, false, await guess(a, { prio: 2, wait: true })];
+        });
+      const [rt, al, pending, gs] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true, null]), 2500))]);
       // (the time zone where it is known: the airports with boards; never guessed)
       const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon, tz: apByIcao.get(p.icao)?.tz || null };
       // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
@@ -1270,6 +1513,11 @@ export function createRelay(opts = {}) {
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
         eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending,
+        // (with a checked route: whether it comes from a flight the relay saw whole; without: where the relay saw it take
+        // off or stand (est. when not the take-off itself), and the destination (and start) guessed, only when sure
+        // enough, with the share p of the guess's weight; a page from before ignores these)
+        routeSeen: rt?.src === "seen", seenFrom: gs?.seen ? { ...pl(gs.seen.ap), t: gs.seen.t, est: gs.seen.est } : null,
+        guess: gs?.to ? { to: pl(gs.to), p: gs.p, from: gs.from ? pl(gs.from) : null, pf: gs.from ? gs.pf : null } : null,
         squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
         // (the autopilot's settings, while the reading is at most a minute old: the cockpit's instruments)
         nav: a.nav && clock() / 1000 - a.pt <= 60 ? a.nav : null,
@@ -1293,7 +1541,7 @@ export function createRelay(opts = {}) {
   }
   return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
-    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache };
+    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _saveCallsigns: saveCallsigns };
 }
 
 if (import.meta.main) {

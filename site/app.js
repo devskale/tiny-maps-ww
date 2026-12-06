@@ -3121,6 +3121,8 @@ function showAircraft(hex) {
     // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
     // without /trace yet)
     const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
+    // (no route yet: /flight asked again, the trace has told the relay where this flight started)
+    if (j?.legs && !info?.route) infoAt = Math.min(infoAt, Date.now() - 29000);
     if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
     const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
     if (j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
@@ -3138,7 +3140,7 @@ function showAircraft(hex) {
     today.hidden = false;
   });
   box.hidden = false;
-  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "";
+  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "", asked = false;
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -3194,14 +3196,23 @@ function showAircraft(hex) {
     const j = info;
     if (!j) return;
     if (!j.route) {
-      // (no route: said so for an airline's flight, once the relay has had its time to look it up; nothing for others)
-      const sure = !j.pending && (j.airline || tries >= 2);
+      // (no route: said so for an airline's flight, once the relay has had its time to look it up and /flight has
+      // answered (it may bring a guess); nothing for others. What the relay saw or guessed instead: where it took off,
+      // the destination it most likely flies to, marked as estimated; a relay from before sends neither)
+      const sure = !j.pending && asked && (j.airline || tries >= 2);
       trip.hidden = !(sure && /^[A-Z]{3}\d/.test(j.cs || ""));
-      if (trip.hidden || tripSig === "none") return;
-      tripSig = "none";
+      const g = j.guess, sf = j.seenFrom, sig = "none" + (g?.to?.icao || "") + (g?.from?.icao || "") + (sf?.icao || "");
+      if (trip.hidden || tripSig === sig) return;
+      tripSig = sig;
       trip.className = "air-trip is-unknown";
-      const p = el("p", "air-unknown");
-      p.append(el("b", "", tr("Route nicht bekannt")), el("span", "", tr("Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.", { cs: j.cs }) + (j.first ? " " + tr("Seit {time} im Empfang", { time: clockAt((j.first - off) * 1000) }) + "." : "")));
+      const p = el("p", "air-unknown"), city = (q) => placeName(q.city || q.name || q.icao);
+      const est = el("span", "air-est", tr("geschätzt"));
+      const head = g?.to ? el("b", "", tr("Ziel vermutlich {place}", { place: city(g.to) }) + " ") : el("b", "", tr("Route nicht bekannt"));
+      if (g?.to) head.append(est);
+      // (the time only when the relay saw the take-off itself)
+      const from = sf ? tr("Gestartet in {place}", { place: city(sf) }) + (sf.t && !sf.est ? " · " + clockAt((sf.t - off) * 1000) : "")
+        : g?.from ? tr("vermutlich aus {place}", { place: city(g.from) }) : "";
+      p.append(head, el("span", "", from || tr("Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.", { cs: j.cs }) + (j.first ? " " + tr("Seit {time} im Empfang", { time: clockAt((j.first - off) * 1000) }) + "." : "")));
       trip.replaceChildren(p);
       return;
     }
@@ -3296,6 +3307,7 @@ function showAircraft(hex) {
       const j = await flightInfo(hex);
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
+      asked = true;
       info = { ...j, route: j.route || info?.route || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
         usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
