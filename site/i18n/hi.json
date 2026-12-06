@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "संभवतः {place} से",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "सीमा से बाहर: नक्शा केवल वही विमान जानता है जहाँ अभी कोई देख रहा है।",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} के कॉलसाइन फ़्लाइट नंबर नहीं हैं: ये रहे उसके पास के विमान।",
+  "Strecke davor geschätzt": "पहले का हिस्सा अनुमानित",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs} के लिए समय-सारणी के डेटा में कोई ऐसा रूट नहीं है जो उसकी दिशा से मेल खाए।",
   "Seit {time} im Empfang": "{time} से सिग्नल मिल रहा है",
   "Höhe und Tempo, letzte {n} min": "ऊँचाई और गति, पिछले {n} मिनट",

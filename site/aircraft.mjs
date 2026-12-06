@@ -749,7 +749,9 @@ function moving(p, P, sp, dt, up, first) {
   if (!up) {
     // (on the ground: after a landing up once off the runway and slow; before a departure the take-off setting once it moves)
     if (p.tAcc - (p.outAt ?? -1e9) < 900) st = !rolling && p.vh < 14 ? 0 : st ?? 5;
-    else if (p.vh > 1 || mode === "to") st = 2;
+    // (departing: the route starts here, or it is lined up or rolling; first seen taxiing in, or nothing known: up)
+    else if (mode === "to" || (p.vh > 1 && p.near?.icao && (p.rt || "").startsWith(p.near.icao + "-"))) st = 2;
+    else if (p.vh > 1 && p.near?.icao && (p.rt || "").endsWith("-" + p.near.icao)) st = 0;
     else st ??= 0;
   } else {
     const climbing = mode === "climb" || mode === "to" || (vz > 4 && mode !== "app");
@@ -954,11 +956,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // The flown part: its way as the relay kept it (half an hour, /flight's trail) and as this page read it since, at the
   // heights flown, a ribbon in the airline's colour four pixels wide with a line down to the ground now and then, up to
   // where it is drawn now. The rest, when its destination is known: the great circle on to it, dashed, rising to a
-  // cruise level when it is climbing and coming down on a 3 degree path into the field. Nothing guessed beyond that
+  // cruise level when it is climbing and coming down on a 3 degree path into the field. Before the flown part, when it
+  // begins over 50 km from the airport the flight started at (no readings nor trace from there: the sea, Asia, the
+  // traces' budget spent): the great circle from that airport to the flown part's first place, thin and dashed, rising
+  // from the field; the card says it is estimated. Nothing guessed beyond that
   let routeSel = null, routeMpp = 1, hidden = null;
   const lastScale = new Map();
   function showRoute(sel) {
-    routeSel = sel && sel.hex ? { hex: sel.hex, trail: sel.trail || [], to: sel.to || null } : null;
+    routeSel = sel && sel.hex ? { hex: sel.hex, trail: sel.trail || [], to: sel.to || null, from: sel.from || null } : null;
     map.triggerRepaint();
   }
   const NONE_ROUTE = { pieces: [], drops: [] };
@@ -983,6 +988,22 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       along += seg(last, q, 4, 0.92 * (p.alpha ?? 1), false, along);
       if (++every % dropEvery === 0 && q.h > 30) drops.push({ lat: q.lat, lon: q.lon, h: q.h, col });
       last = q;
+    }
+    // (the way before, estimated: from the start's airport to the flown part's first place, dashed and thinner)
+    const fr = routeSel.from, p0 = pts[0];
+    if (fr && p0 && Number.isFinite(fr.lat) && p.base?.air && map.getZoom() < 12) {
+      const d = gcDist(fr, p0);
+      if (d > 50000) {
+        const n = Math.min(120, Math.max(4, Math.ceil(d / 60000)));
+        let prev = { lat: fr.lat, lon: fr.lon, h: 0 }, at0 = 0;
+        for (let k = 1; k <= n; k++) {
+          const f = k / n, q = gcAt(fr, p0, f, d);
+          // (climbing out at about 1 in 20 until the flown part's height)
+          const next = { lat: q[0], lon: q[1], h: Math.min(p0.h, f * d * 0.05) };
+          at0 += seg(prev, next, 2, 0.6 * (p.alpha ?? 1), true, at0);
+          prev = next;
+        }
+      }
     }
     // the rest: the great circle to the destination in pieces of at most 60 km, the height along a plausible profile
     // (only in the air above 1,000 m and on an overview, below zoom 12: on the ground, on take-off and landing and close

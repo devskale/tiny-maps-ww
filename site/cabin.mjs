@@ -179,6 +179,15 @@ export function cabinWords(lang, key, facts = {}) {
   if (key === "landed" && !x.city) return "";
   return S[key](x).replace(/\s+/g, " ").trim();
 }
+// V1 and VR, knots, typical for a type at a usual take-off weight (round figures of the kind published for these
+// types; not this flight's, which depend on its weight, the runway and the weather)
+const VSPEEDS = [[/^(A318|A319|A320|A20N|A19N)$/, 140, 145], [/^(A321|A21N)$/, 150, 155], [/^(B736|B737|B738|B38M|B37M)$/, 145, 150],
+  [/^(B739|B39M|B3XM)$/, 150, 155], [/^(B77|B78|A35)/, 152, 158], [/^(A33|A34)/, 145, 150], [/^(B74|A38)/, 160, 165], [/^(B75|B76)/, 140, 145],
+  [/^(BCS1|BCS3)$/, 125, 130], [/^(E17|E19|E29|E75)/, 125, 130], [/^CRJ/, 135, 140], [/^DH8/, 110, 115], [/^AT[47]/, 105, 110]];
+export function takeoffSpeeds(type = "", kind = "fan") {
+  for (const [re, v1, vr] of VSPEEDS) if (re.test(type)) return { v1, vr };
+  return kind === "prop" ? { v1: 100, vr: 105 } : kind === "biz" ? { v1: 120, vr: 125 } : { v1: 140, vr: 145 };
+}
 // which of the cabin's announcements are due, twice a second (pure: s keeps what was said and when, as app.js's
 // cabinSay writes it: said, saidAt, paAt; and its own climbLow, levelFor). In the air, spaced as on a real flight, at
 // least 75 s apart, about six on an hour's flight: the seat belt sign off after the climb through 10,000 ft, the
@@ -369,7 +378,11 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   const setP = (param, v, t) => param.setTargetAtTime(v, t, 0.06);
   // view: "chase", "side" or "cockpit"; ear: the aircraft as seen from the camera, metres east, north and up; hdg: its
   // heading; bearing and pitch: the camera's (the map's: pitch 0 looks down, 90 at the horizon); v: its speed, m/s
-  function listen({ view = "chase", ear = null, hdg = 0, bearing = 0, pitch = 60, v = 0 } = {}) {
+  // size: the aircraft's length (m): a bigger aircraft's engines are louder, and the chase camera stands further back
+  // from it (an A380's 73 m put it 5 dB below an A320 by distance alone)
+  function listen({ view = "chase", ear = null, hdg = 0, bearing = 0, pitch = 60, v = 0, size = 38 } = {}) {
+    const ref = 150 * Math.max(1, Math.min(2.2, (size || 38) / 38));
+    if (panF.refDistance !== ref) for (const p of [panF, panB, panC]) p.refDistance = ref;
     if (muted || closed) return;
     const t = ctx.currentTime, inside = view === "cockpit";
     setMode(inside ? "inside" : "outside");
@@ -483,7 +496,10 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (on && !apu) {
       const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
       o.type = "triangle"; o.frequency.value = 430; o2.type = "sine"; o2.frequency.value = 862; bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = 1;
-      const og = ctx.createGain(); og.gain.value = 0.05; o.connect(og); o2.connect(og); og.connect(g); whiteSrc.connect(bp).connect(ng).connect(g); ng.gain.value = 0.12;
+      // (louder than before: with the engines off at the stand the APU and the air conditioning packs it feeds are
+      // all there is to hear, and at a tenth of the engines' level a phone gave nothing: "no sound" at the gate)
+      const og = ctx.createGain(); og.gain.value = 0.12; o.connect(og); o2.connect(og); og.connect(g); whiteSrc.connect(bp).connect(ng).connect(g); ng.gain.value = 0.3;
+      const pk = ctx.createBiquadFilter(), pg = ctx.createGain(); pk.type = "bandpass"; pk.frequency.value = 2600; pk.Q.value = 0.6; pg.gain.value = 0.22; whiteSrc.connect(pk).connect(pg).connect(g);
       g.gain.value = 0; g.gain.setTargetAtTime(1, at, 1); g.connect(engBody); o.start(); o2.start();
       apu = { g, o, o2 };
     } else if (!on && apu) {
@@ -856,15 +872,24 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     raSrc = s; raEnd = t + b.duration;
   }
   // every frame: the drawn height above the ground (metres), on the ground or not
-  function radioAlt(h, { ground = false } = {}) {
+  // (armed only for an approach: after the aircraft was above 2,500 ft, or after a minute coming down on the approach
+  // or with the gear down; never on the take-off or the climb, nor within two minutes of a lift-off, whatever the drawn
+  // height does then)
+  let raArmed = false, raHigh = false, raDescFor = 0;
+  function radioAlt(h, { ground = false, phase = "", gearDown = null } = {}) {
     if (muted || h == null) return;
-    const t = realtime ? performance.now() / 1000 : ctx.currentTime, ft = h / 0.3048;
+    const t = realtime ? performance.now() / 1000 : ctx.currentTime, ft = h / 0.3048, dt = raLast ? Math.max(0, Math.min(1, t - raLast.t)) : 0;
     if (raLast && t - raLast.t > 0.005) raVs += (((ft - raLast.ft) / (t - raLast.t)) - raVs) * Math.min(1, (t - raLast.t) * 4);
     raLast = { t, ft };
-    // (down: the retard calls end; climbing away above 100 ft: armed again for the next approach)
-    if (ground || h < 0.3) { raRetard = false; return; }
-    if (raVs > 8 && ft > 100) { raFired.clear(); raRetard = false; return; }
-    if (raVs < -1) {
+    // (down: the retard calls end, disarmed; climbing away above 100 ft: the values said again on the next approach)
+    if (ground || h < 0.3) { raRetard = false; raArmed = false; raHigh = false; raDescFor = 0; return; }
+    if (raVs > 8 && ft > 100) { raFired.clear(); raRetard = false; raArmed = false; raDescFor = 0; return; }
+    if (ft > 2500) raHigh = true;
+    const sinceOff = offAt >= 0 ? (realtime ? performance.now() / 1000 : t) - offAt : 1e9, takeoff = phase === "takeoff" || phase === "climb" || sinceOff < 120;
+    raDescFor = raVs < -3 && (phase === "approach" || phase === "descent" || gearDown) ? raDescFor + dt : 0;
+    if (!raArmed && !takeoff && raVs < -1 && (raHigh || raDescFor >= 60)) raArmed = true;
+    if (raArmed && takeoff) raArmed = false;
+    if (raArmed && raVs < -1) {
       const ahead = ft + raVs * 0.1;
       // (the lowest value crossed this frame is said; the ones above it, passed meanwhile, count as said; a value
       // crossed long ago, as when flying along starts low, is not said at all)
@@ -877,6 +902,64 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     }
     // (Airbus: "retard" after "twenty", again every second and a half until the wheels are down (four at most), never over a number)
     if (raRetard && ctx.currentTime >= Math.max(raEnd + 0.08, raNext)) { raSay("retard", 0); raNext = ctx.currentTime + 1.5; if (++raRetards >= 4) raRetard = false; }
+  }
+
+  /* the take-off's speed calls in the cockpit: the pilot monitoring's "one hundred knots" (Airbus) or "eighty knots"
+     (Boeing and others), the automatic "V1" in the flight deck's synthetic voice, "rotate" as the drawn nose comes up
+     (or 4 kt past VR where the drawing shows no pitch), "positive rate" once climbing and the pilot flying's "gear
+     up". Speeds from the drawn ground speed (no airspeed is known on the ground), V1 and VR typical for the type at a
+     usual weight (takeoffSpeeds), not this flight's. Armed only at the start of a roll (under 30 kt); a roll that
+     has passed 60 kt and slows by 20 kt is a rejected take-off, and nothing more is said */
+  const crewIn = ctx.createGain();
+  {
+    const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    hp.type = "highpass"; hp.frequency.value = 150; lp.type = "lowpass"; lp.frequency.value = 6500; crewIn.gain.value = 2.4;
+    crewIn.connect(hp).connect(lp).connect(master);
+  }
+  const toWords = new Map();
+  let toSt = null;
+  async function prepareTakeoff(synth) {
+    for (const k of ["speed", "v1", "rotate", "positive", "gearup"]) {
+      if (toWords.has(k) || closed) continue;
+      try {
+        const r = await synth(k);
+        if (!r?.audio?.length) continue;
+        const b = ctx.createBuffer(1, r.audio.length, r.rate);
+        b.copyToChannel(r.audio instanceof Float32Array ? r.audio : Float32Array.from(r.audio), 0);
+        toWords.set(k, trimBuffer(b));
+      } catch {}
+    }
+  }
+  function toSay(k) {
+    const b = toWords.get(k);
+    if (!b) return;
+    const s = ctx.createBufferSource();
+    s.buffer = b; s.connect(k === "v1" ? raIn : crewIn); s.start();
+  }
+  // every frame in the cockpit: ground (the drawn wheels on the runway), kt (drawn ground speed), pitch (drawn, deg),
+  // h (drawn height, m), family ("airbus", "boeing", "other"), type (ICAO type designator)
+  function takeoffCalls({ ground = true, kt = 0, pitch = 0, h = 0, family = "other", type = "" } = {}) {
+    if (muted) return;
+    const t = realtime ? performance.now() / 1000 : ctx.currentTime;
+    if (ground && kt < 30) { toSt = { max: kt, said: new Set(), abort: false, pitch0: Number.isFinite(pitch) ? pitch : 0, lastH: h, lastT: t, ...takeoffSpeeds(type, kind) }; return; }
+    if (!toSt || toSt.abort) return;
+    toSt.max = Math.max(toSt.max, kt);
+    // (rejected: a roll that has passed 60 kt and slows by 20 kt; the readings' ground speed jumps by 8 kt and more
+    // early in a roll, which is no braking)
+    // (and only before V1: past it a take-off goes on; the drawn speed may dip at the hand-over to the air)
+    if (ground && !toSt.said.has("v1") && toSt.max >= 60 && kt < toSt.max - 20) { toSt.abort = true; return; }
+    const say = (k) => { if (!toSt.said.has(k)) { toSt.said.add(k); toSay(k); } };
+    if (ground || h < 5) {
+      if (kt >= (family === "airbus" ? 100 : 80)) say("speed");
+      if (kt >= toSt.v1 - 2 || (Number.isFinite(pitch) && pitch - toSt.pitch0 > 1.5)) { if (!toSt.said.has("v1")) toSt.v1At = t; say("v1"); }
+      // (rotate a second after V1 at the soonest: the drawing may lift the nose before the typical V1)
+      if (toSt.said.has("v1") && t - toSt.v1At >= 1 && ((Number.isFinite(pitch) && pitch - toSt.pitch0 > 1.5) || kt >= toSt.vr + 4)) say("rotate");
+    }
+    const climb = t > toSt.lastT ? (h - toSt.lastH) / (t - toSt.lastT) : 0;
+    toSt.lastH = h; toSt.lastT = t;
+    if (!ground && h > 10 && climb > 1 && toSt.said.has("rotate") && !toSt.said.has("positive")) { say("positive"); toSt.gearAt = t + 1.3; }
+    if (toSt.gearAt && t >= toSt.gearAt) { toSt.gearAt = null; say("gearup"); }
+    if (!ground && h > 300) toSt = null;
   }
   let muted = false, closed = false;
   // (suspended while muted or the page is hidden, running otherwise)
@@ -892,7 +975,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   return {
     ctx,
     setKind(k) { kind = k; startFor(k); },
-    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, listen, enginesOff, enginesOn, engineStart, radio, paStop,
+    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, prepareTakeoff, takeoffCalls, listen, enginesOff, enginesOn, engineStart, radio, paStop,
     pa: say,
     words: cabinWords, names: cabinNames, next: cabinNext,
     // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)

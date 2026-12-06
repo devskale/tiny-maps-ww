@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "على الأرجح من {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "خارج النطاق: الخريطة تعرف الطائرات فقط حيث ينظر أحد الآن.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "رموز النداء لدى {airline} ليست أرقام رحلات: هذه طائراتها القريبة.",
+  "Strecke davor geschätzt": "الجزء السابق تقديري",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "لا يوجد في بيانات الجدول مسار لـ {cs} يطابق اتجاهه.",
   "Seit {time} im Empfang": "يُستقبل منذ {time}",
   "Höhe und Tempo, letzte {n} min": "الارتفاع والسرعة، آخر {n} دقيقة",

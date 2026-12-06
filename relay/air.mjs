@@ -237,8 +237,23 @@ export function legsOf(tr, near = airportNear) {
     return {
       from: offAt && near(offAt.lat, offAt.lon, L.before ? 8000 : 25000), off: offAt ? a.t : null,
       to: onAt && near(onAt.lat, onAt.lon, L.after ? 8000 : 25000), on: onAt ? (L.after ? L.after.t : b.t) : null, now: last,
+      // (its places in the air: { t, lat, lon, alt (ft) }, see pathOfLeg)
+      pts: L.pts,
     };
   });
+}
+
+// a flight's way from its trace, for the map's route: [t (s), lat, lon, ft] as the relay's trail, a place every 90 s
+// or when the height changed by 1,000 ft, the last one always, 900 at most (a 13-hour flight at 90 s is 520)
+export function pathOfLeg(pts) {
+  const out = [];
+  for (let i = 0; i < (pts || []).length; i++) {
+    const q = pts[i], l = out[out.length - 1];
+    if (l && i < pts.length - 1 && q.t - l[0] < 90 && Math.abs(q.alt - l[3]) < 1000) continue;
+    out.push([Math.round(q.t), Math.round(q.lat * 1e4) / 1e4, Math.round(q.lon * 1e4) / 1e4, Math.round(q.alt)]);
+  }
+  while (out.length > 900) for (let i = out.length - 2; i > 0; i -= 2) out.splice(i, 1);
+  return out;
 }
 
 // Avinor's flight feed (https://asrv.avinor.no/XmlFeed/v1.0, NLOD 2.0) as a list: flight number, airline, scheduled
@@ -429,6 +444,8 @@ export function createRelay(opts = {}) {
     stateDir: opts.stateDir ?? env("AIR_STATE_DIR", ""),
     lolKey: opts.lolKey ?? env("ADSBLOL_KEY", ""),
     replay: opts.replay ?? env("AIR_REPLAY", ""),
+    // (for tests on your own computer: adsb.lol traces from files, <dir>/<hex>.json, in place of adsb.lol)
+    traceDir: opts.traceDir ?? env("AIR_TRACE_DIR", ""),
     routes: !(opts.noRoutes ?? env("AIR_NO_ROUTES", "") === "1"),
     grid: (opts.grid ?? env("AIR_GRID", "on")) !== "off",
     synth: opts.synth ?? env("AIR_SYNTH", ""),
@@ -984,7 +1001,7 @@ export function createRelay(opts = {}) {
   // a relay from before ignores them), used for the next seven days where it fits (see route)
   function arrive(a, icao, t) {
     const d = deps.get(a.hex);
-    deps.delete(a.hex);
+    deps.delete(a.hex); paths.delete(a.hex);
     // (an estimated start, the airport nearest a first reading low and climbing, is no start seen: nothing learnt)
     if (!d || !d.air || d.icao === icao || d.how === "E") return;
     const A = placeOf(d.icao), B = placeOf(icao), cs = a.cs || d.cs;
@@ -1070,6 +1087,10 @@ export function createRelay(opts = {}) {
   // day per address without a key, and the fallback keeps its 100 of them), never when adsb.lol says fewer than 100 are
   // left. ODbL: the card says "adsb.lol (ODbL)" with a link
   const traces = new Map();
+  // the way of each aircraft's flight under way from its trace (pathOfLeg), kept for the flight (until it lands, a day
+  // at most), so the map draws its route from the take-off and not only from where the relay first read it
+  const paths = new Map();   // hex -> { at, off, pts }
+  const traceSrc = opts.traceSource || (O.traceDir ? async (hex) => { try { return JSON.parse(await Deno.readTextFile(`${O.traceDir}/${hex}.json`)); } catch { return null; } } : null);
   let traceDay = "", traceN = 0, traceStop = 0;
   async function traceOf(hex) {
     const c = traces.get(hex), now = clock();
@@ -1077,13 +1098,13 @@ export function createRelay(opts = {}) {
     const today = new Date(now).toISOString().slice(0, 10);
     if (today !== traceDay) { traceDay = today; traceN = 0; }
     const off = (why) => ({ hex, legs: null, unavailable: why });
-    if (!opts.traceSource && (O.replay || source)) return off("offline");
+    if (!traceSrc && (O.replay || source)) return off("offline");
     if (traceN >= O.tracePerDay) return off("budget");
     if (stats.lolRemaining != null && stats.lolRemaining < 100 && now < traceStop) return off("budget");
     traceN++; stats.traces = (stats.traces || 0) + 1;
     const p = (async () => {
       let tr = null;
-      if (opts.traceSource) tr = await opts.traceSource(hex);
+      if (traceSrc) tr = await traceSrc(hex);
       else {
         const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
         if (O.lolKey) headers["api-auth"] = O.lolKey;
@@ -1107,6 +1128,8 @@ export function createRelay(opts = {}) {
       const place = (x) => x && { icao: x.icao, iata: x.iata, city: apByIcao.get(x.icao)?.city || x.city || x.name };
       // (the flights done today; the one under way is the card's own)
       const all = legsOf(tr), cur = all.at(-1);
+      paths.set(hex, { at: clock(), off: cur?.now ? cur.off : null, pts: cur?.now ? pathOfLeg(cur.pts) : [] });
+      if (paths.size > 3000) paths.delete(paths.keys().next().value);
       // (the flight under way: where it took off, as this aircraft's start when the relay saw none later)
       if (cur?.now && cur.from && cur.off) { const d = deps.get(hex); if (!d || d.t < cur.off - 600) setDep({ hex, cs: "" }, cur.from.icao, cur.off, "T"); }
       const legs = all.filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
@@ -1588,6 +1611,22 @@ export function createRelay(opts = {}) {
         if (!depOf(a) && traces.has(a.hex)) await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(r, 1500))]);
         gs = await guess(a, { prio: 2 });
       }
+      // (path=1: the way before the relay's trail, from the flight's trace, when its trail begins far from the start
+      // (over 50 km) or high (over 5,000 ft): the trace the card asked for (/trace), waited for 2 s at most; path=2 (a
+      // ride along) asks adsb.lol for it as well, within the traces' budget, once per aircraft and flight)
+      let before = null;
+      const want = url.searchParams.get("path");
+      if (want && !a.ground && a.trail?.length) {
+        const t0 = a.trail[0], dep = rt?.from || depOf(a)?.ap || null;
+        const far = t0[3] > 5000 || (dep && dist(dep.lat, dep.lon, t0[1], t0[2]) > 50000);
+        let c = paths.get(a.hex);
+        if (c && clock() - c.at > (c.pts.length ? 86400000 : 1800000)) { paths.delete(a.hex); c = null; }
+        if (!c && far) {
+          const p = traces.has(a.hex) ? traces.get(a.hex).p : want === "2" ? traceOf(a.hex) : null;
+          if (p) { await Promise.race([p, new Promise((r) => setTimeout(r, 2000))]); c = paths.get(a.hex); }
+        }
+        if (c?.pts.length) before = c.pts.filter((q) => q[0] < t0[0] - 5);
+      }
       // (the time zone where it is known: the airports with boards; never guessed)
       const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon, tz: apByIcao.get(p.icao)?.tz || null };
       // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
@@ -1597,6 +1636,8 @@ export function createRelay(opts = {}) {
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
         eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending || !!gs?.waiting,
+        // (asked with path=: its way before the trail, from its trace, as the trail's places; a page from before ignores it)
+        ...(before ? { before } : {}),
         // (with a checked route: whether it comes from a flight the relay saw whole; without: where the relay saw it take
         // off or stand (est. when not the take-off itself), and the destination (and start) guessed, only when sure
         // enough, with the share p of the guess's weight; a page from before ignores these)

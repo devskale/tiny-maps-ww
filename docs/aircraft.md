@@ -259,6 +259,32 @@ The flights seen whole are not in these numbers (24 minutes), nor is the trace's
 recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
 estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
 
+### The route from the take-off (2026-12-06)
+
+The relay's trail is only what it read itself, in the areas someone looked at: a flight from Bangkok to Frankfurt
+opened over Vienna drew its flown part from Budapest on. Now:
+
+- **The way before the trail, from the trace**: whenever the relay reads an aircraft's adsb.lol trace (`/trace`, which
+  the card asks for anyway, within `AIR_TRACE_PER_DAY`), it keeps the flight under way's places (`pathOfLeg`: a place
+  every 90 s or 1,000 ft, 900 at most) for that flight, until it lands, a day at most. `GET /air/flight?hex=&path=1`
+  (the card) sends them as `before` (the trail's form, only those older than the trail's first place) when the trail
+  begins over 50 km from the start's airport or above 5,000 ft; it waits up to 2 s for a trace the card has asked for
+  and asks adsb.lol nothing itself. `path=2` (flying along, which does not ask for the trace) lets it ask once, within
+  the same budget; one trace per aircraft serves every visitor (kept ten minutes, the way for the flight). A page from
+  before asks without `path` and gets the answer as before. The card asks /flight again once the trace has answered.
+- **Where there is still nothing** (no receivers over the sea or much of Asia, the budget spent, a relay without
+  traces): the map draws the stretch from the start's airport (the checked route's, else the one the relay saw) to
+  the flown part's first place as a thin dashed great circle rising from the field, and the route row of the card
+  adds "Strecke davor geschätzt". It is never drawn over a stretch the trace has: it only fills from the airport to
+  the first place known. The flown part ends where the aircraft is drawn and the dashed way ahead starts there, so
+  the two meet.
+
+Checked in `scripts/test_air_routes.mjs` (a made-up Bangkok to Frankfurt trace, eleven hours: `path=1` asks nothing,
+`path=2` asks once and sends 310 places from 15 km off Bangkok, a second ask uses the kept way, 14 kB answer) and in a
+local replay with a made-up partial trace for QTR76W (Doha, nothing over the Gulf and Iraq, then readings to Austria;
+`AIR_TRACE_DIR=<dir>` plays traces from `<dir>/<hex>.json` for such tests): solid from Iraq over Ankara to Austria,
+dashed from Doha to there and on to Montreal, the card saying "Strecke davor geschätzt".
+
 ### Finding an aircraft in the search (2026-12-06)
 
 The map's search field (the magnifier, "/") lists aircraft above the places, at most six, each with its flight number
@@ -1022,6 +1048,33 @@ folder, not in the repository.
   `air=`, `steer=`, `flap=`, `slat=`, `spoiler=`, `ail=`, `rev=`.
 - Checked on the 2026-12-05 VIE recording, headless: landings at FULL or 30 with spoilers and reversers, departures
   at 1+F or 5, then 1, then 0.
+
+### Proportions of the airliner families (2026-12-07)
+
+Measured off the same drawings, with the printed dimensions taken where they are printed (gear track, wheelbase,
+door positions). Two kinds of number go into site/aircraft-shapes.mjs:
+
+- **Family-wide, so every variant gets them** (the A320's and 737's forms): the nose gear from the nose (`ngx`), the
+  engines' inlets ahead of the main gear (`exm`) with their span share and height (`ey`, `ez`), nacelle size and core
+  (`engT`), the tail cone's length and end (`ltm`, `tailZ`), the fuselage's end short of the overall length
+  (`fusOver`), fin and tailplane from the fuselage's end (`finE`, `tpE`), the tailplane's span and dihedral (`tpS`,
+  `tpDih`), wheel sizes (`wd`, `nwd`), the belly over the ground (`hb`) and the wing's dihedral.
+- **Only the measured variant**, in its TYPES entry: the wing as drawn (`wg`), the gear's stations and track (`gx`,
+  `gy`), the tail cone's top and bottom per station (`tcT`, `tcB`, new), the engines' inlets (`ex`), the tailplane
+  (`tp`) and the doors. The measured variants are the A330-300, A350-900, A380, 777-300ER, 767-300ER, 757-200, E190,
+  CRJ900, ATR 72 and Dash 8-400.
+- New code for this, used only where a family has the numbers: `tcT`/`tcB`, `wd`/`nwd`, `tpDih`, turboprop nacelles
+  at `ex`/`ez`, rear engines at `ex`/`ez`/`ery`.
+
+Each family was checked side by side with its drawing (hangar side view over the measured drawing):
+
+- On the drawn lines: the A330, A350, 757, 767, 777, A380, E190 and CRJ900.
+- Close: the ATR.
+- The Dash 8's nacelle height is as unsure as its drawing.
+- The 777's and 787's raked tips are not drawn on a measured wing (`tipDy` needs no `wg`).
+
+The sibling variants (A332, A346, 772, 788, E175, CRJ7 and so on) take the family-wide numbers. Their wing, track and
+tail cone still follow the rules of thumb.
 
 ## Weak points
 

@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "troligen från {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Utom räckvidd: kartan känner bara till flygplan där någon tittar just nu.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Hos {airline} är anropssignaler inte flightnummer: här är dess flygplan i närheten.",
+  "Strecke davor geschätzt": "Tidigare sträcka uppskattad",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Ingen rutt i tidtabellsdata för {cs} passar dess kurs.",
   "Seit {time} im Empfang": "Tas emot sedan {time}",
   "Höhe und Tempo, letzte {n} min": "Höjd och fart, senaste {n} min",
