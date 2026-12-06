@@ -81,7 +81,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // reads them (the favourites follow once the map is up, see "the move from world.nenaj.at" below). Only when the visit
 // really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
 // asked about as any favourites link's are.
-const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -2813,8 +2813,10 @@ const blitzerWarn = () => localStorage.getItem("tv-blitzer") === "on";
 let blitzerStand = "", blitzerSections = [];
 const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
+// (the speed cameras on the map can be switched off in the settings, "Radarstandorte"; the warning is apart)
+const radarShown = () => localStorage.getItem("tv-radar") !== "off";
 function maybeBlitzer() {
-  if (blitzerShown || flying || map.getZoom() < 12.5) return;
+  if (blitzerShown || flying || !radarShown() || map.getZoom() < 12.5) return;
   const c = map.getCenter();
   if (c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1]) return;
   blitzerShown = true;
@@ -8577,6 +8579,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
+  $("setRadar").checked = radarShown();
+  $("setRadar").addEventListener("change", (e) => {
+    localStorage.setItem("tv-radar", e.target.checked ? "on" : "off");
+    if (map.getLayer("blitzer")) map.setLayoutProperty("blitzer", "visibility", e.target.checked ? "visible" : "none");
+    else if (e.target.checked) maybeBlitzer();
+  });
   $("setBlitzer").addEventListener("change", (e) => { localStorage.setItem("tv-blitzer", e.target.checked ? "on" : "off"); if (e.target.checked) loadBlitzer(); });
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
