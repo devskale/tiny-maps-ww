@@ -7622,11 +7622,11 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
-  // the groups fold open and shut with their height (260 ms out, 220 ms in), the content fading in from a little
-  // above; one open at a time, the closing one moving at the same time (the details' shared name is taken over
-  // here, so the closing one is not cut off at once). The opened group's title stays in view: the panel scrolls along
-  // with the fold, as far as needed to show the group, never so far that its title leaves the top. Reduced motion:
-  // at once
+  // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
+  // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,
+  // the closing one moving at the same time (the details' shared name is taken over here, so the closing one is not
+  // cut off at once). The opened group's title stays in view: the panel scrolls along with the fold, only as far as
+  // the title and the start of the group need, never so far that the title leaves the top. Reduced motion: at once
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const grps = [...panel.querySelectorAll(".set-grp")];
   const fold = (g, show) => {
@@ -7643,7 +7643,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     g.fold = body.animate([
       { height: `${now}px`, paddingBottom: now ? pb : "0px", opacity: show && !now ? 0 : 1, translate: show && !now ? "0 -6px" : "0 0" },
       { height: `${full}px`, paddingBottom: show ? pb : "0px", opacity: show ? 1 : 0, translate: show ? "0 0" : "0 -6px" },
-    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.45, 0, .8, .45)", fill: "forwards" });
+    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
     g.fold.onfinish = end;
     return full - now;
   };

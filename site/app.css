@@ -744,7 +744,7 @@ noscript .notice { z-index: 9; }
 .set-chev { flex: none; width: 14px; height: 14px; color: var(--set-note); transition: rotate .26s cubic-bezier(.2, .8, .25, 1); }
 .set-grp[open] .set-chev { rotate: 180deg; }
 /* (folding shut: the arrow turns back at once, while the group is still open; app.js folds the height) */
-.set-grp.is-closing .set-chev { rotate: 0deg; transition-duration: .22s; transition-timing-function: cubic-bezier(.45, 0, .8, .45); }
+.set-grp.is-closing .set-chev { rotate: 0deg; transition-duration: .22s; transition-timing-function: cubic-bezier(.4, 0, .6, 1); }
 .set-grp > summary:hover .set-chev { color: var(--fg); }
 .set-gb { padding: 0 12px 8px; }
 /* rows: a hairline only between two rows of one group; a row's note belongs to it, under its label */
