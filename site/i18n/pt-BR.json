@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Som no avião",
   "Züge auf der Karte": "Trens no mapa",
   "Nach Fahrplan, nicht live": "Conforme o horário, não ao vivo",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Uma parte para {a} e uma parte para {b}, separação em {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Uma parte de {a} e uma parte de {b}, união em {at}",
   "Zugfahrpläne": "Horários de trens",
   "verändert": "modificados",
   "Heute gibt es keinen Zugfahrplan.": "Não há horário de trens para hoje.",

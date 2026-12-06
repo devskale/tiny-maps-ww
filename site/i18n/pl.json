@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Dźwięk w samolocie",
   "Züge auf der Karte": "Pociągi na mapie",
   "Nach Fahrplan, nicht live": "Według rozkładu, nie na żywo",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Część do {a} i część do {b}, rozłączenie w {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Część z {a} i część z {b}, połączenie w {at}",
   "Zugfahrpläne": "Rozkłady jazdy pociągów",
   "verändert": "zmienione",
   "Heute gibt es keinen Zugfahrplan.": "Na dziś nie ma rozkładu jazdy pociągów.",

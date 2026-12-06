@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Sunet în avion",
   "Züge auf der Karte": "Trenuri pe hartă",
   "Nach Fahrplan, nicht live": "După orar, nu în timp real",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "O parte spre {a} și o parte spre {b}, despărțire la {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "O parte din {a} și o parte din {b}, unire la {at}",
   "Zugfahrpläne": "Mersul trenurilor",
   "verändert": "modificat",
   "Heute gibt es keinen Zugfahrplan.": "Pentru azi nu există mersul trenurilor.",

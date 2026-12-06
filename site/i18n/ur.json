@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "جہاز میں آواز",
   "Züge auf der Karte": "نقشے پر ٹرینیں",
   "Nach Fahrplan, nicht live": "ٹائم ٹیبل کے مطابق، لائیو نہیں",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "ایک حصہ {a} اور ایک حصہ {b} جائے گا، {at} میں الگ ہوں گے",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "ایک حصہ {a} سے اور ایک حصہ {b} سے، {at} میں جڑیں گے",
   "Zugfahrpläne": "ٹرینوں کے ٹائم ٹیبل",
   "verändert": "ترمیم شدہ",
   "Heute gibt es keinen Zugfahrplan.": "آج کے لیے ٹرینوں کا کوئی ٹائم ٹیبل نہیں ہے۔",

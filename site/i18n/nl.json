@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Geluid in het vliegtuig",
   "Züge auf der Karte": "Treinen op de kaart",
   "Nach Fahrplan, nicht live": "Volgens dienstregeling, niet live",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Deel naar {a} en deel naar {b}, gesplitst in {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Deel uit {a} en deel uit {b}, gekoppeld in {at}",
   "Zugfahrpläne": "Dienstregelingen van treinen",
   "verändert": "aangepast",
   "Heute gibt es keinen Zugfahrplan.": "Er is geen treindienstregeling voor vandaag.",

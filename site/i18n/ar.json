@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "الصوت في الطائرة",
   "Züge auf der Karte": "القطارات على الخريطة",
   "Nach Fahrplan, nicht live": "حسب الجدول، ليس مباشرًا",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "جزء إلى {a} وجزء إلى {b}، يُفصلان في {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "جزء من {a} وجزء من {b}، يُوصلان في {at}",
   "Zugfahrpläne": "جداول القطارات",
   "verändert": "معدّلة",
   "Heute gibt es keinen Zugfahrplan.": "لا يوجد جدول قطارات لهذا اليوم.",

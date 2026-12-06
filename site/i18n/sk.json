@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Zvuk v lietadle",
   "Züge auf der Karte": "Vlaky na mape",
   "Nach Fahrplan, nicht live": "Podľa cestovného poriadku, nie naživo",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Časť do {a} a časť do {b}, rozpojenie v {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Časť z {a} a časť z {b}, spojenie v {at}",
   "Zugfahrpläne": "Cestovné poriadky vlakov",
   "verändert": "upravené",
   "Heute gibt es keinen Zugfahrplan.": "Na dnes nie je k dispozícii cestovný poriadok vlakov.",

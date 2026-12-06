@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "שמע במטוס",
   "Züge auf der Karte": "רכבות על המפה",
   "Nach Fahrplan, nicht live": "לפי לוח הזמנים, לא בזמן אמת",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "חלק ל{a} וחלק ל{b}, פיצול ב{at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "חלק מ{a} וחלק מ{b}, חיבור ב{at}",
   "Zugfahrpläne": "לוחות זמנים של רכבות",
   "verändert": "שונו",
   "Heute gibt es keinen Zugfahrplan.": "אין היום לוח זמנים של רכבות.",

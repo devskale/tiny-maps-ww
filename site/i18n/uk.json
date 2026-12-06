@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Звук у літаку",
   "Züge auf der Karte": "Потяги на карті",
   "Nach Fahrplan, nicht live": "За розкладом, не наживо",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Частина до {a} і частина до {b}, розчеплення в {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Частина з {a} і частина з {b}, зчеплення в {at}",
   "Zugfahrpläne": "Розклади потягів",
   "verändert": "змінено",
   "Heute gibt es keinen Zugfahrplan.": "На сьогодні немає розкладу потягів.",

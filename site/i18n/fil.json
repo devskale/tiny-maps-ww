@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Tunog sa eroplano",
   "Züge auf der Karte": "Mga tren sa mapa",
   "Nach Fahrplan, nicht live": "Ayon sa iskedyul, hindi live",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Bahaging papuntang {a} at bahaging papuntang {b}, maghihiwalay sa {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Bahaging galing {a} at bahaging galing {b}, magdudugtong sa {at}",
   "Zugfahrpläne": "Mga iskedyul ng tren",
   "verändert": "binago",
   "Heute gibt es keinen Zugfahrplan.": "Walang iskedyul ng tren para ngayong araw.",

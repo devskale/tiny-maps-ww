@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Skaņa lidmašīnā",
   "Züge auf der Karte": "Vilcieni kartē",
   "Nach Fahrplan, nicht live": "Pēc saraksta, nevis tiešraidē",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Daļa uz {a} un daļa uz {b}, atdala {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Daļa no {a} un daļa no {b}, savieno {at}",
   "Zugfahrpläne": "Vilcienu saraksti",
   "verändert": "mainīts",
   "Heute gibt es keinen Zugfahrplan.": "Šodienai vilcienu saraksta nav.",

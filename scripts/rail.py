@@ -20,7 +20,9 @@ Each file: {stops: [[name, lon, lat], ...], pats: [pattern, ...]} with a pattern
   whole and the rest as differences, gi: [the course's point at each stop], u: [[from point, to point], ...] where it
   runs in a tunnel (OpenStreetMap's railway tunnels, data/rail/tunnels.osm.json when it is there, see fetch_rail.py),
   t: [[first departure in seconds of the day, weekday mask (bit 0 Monday)], ...] sorted, n: [train number per trip, in
-  the order of t], x: 1 a diesel train, e: 1 a train that goes on beyond its last stop here (abroad)
+  the order of t], x: 1 a diesel train, e: 1 a train that goes on beyond its last stop here (abroad); per trip in the
+  order of t, only where one of the pattern has them, 0 for none (see coupled): al: its second number, cp: the trips
+  it runs coupled behind, pt: the card's words on its portions
 The reference week is the given Monday, else the first one from today whose seven days lie in the feed and hold no
 Austrian public holiday, else the last such one before today. The map shows trains only on the days between from and
 to (site/rail.mjs): after the feed's last day none, with a quiet note, until the next year's feed is built."""
@@ -247,10 +249,137 @@ def platforms(out, stops):
             groups.setdefault(lo, []).append(j)
         for lo, js in groups.items():
             q = dict(p)
-            q["t"], q["n"] = [p["t"][j] for j in js], [p["n"][j] for j in js]
+            for f in ("t", "n", "uid", "al"):
+                q[f] = [p[f][j] for j in js]
             q["lo"] = [list(x) for x in lo]
             res.append(q)
     return res
+
+
+def coupled(out, tinfo, stops):
+    """Trains run coupled: two portions of one train going to two places (a "Flügelzug": REX 63 and REX 64 from Wien
+    to Neusiedl am See, then one to Pamhagen, the other to Eisenstadt), or coming from two and joined on the way. The
+    timetable lists each portion as a trip of its own, with the same times. Found here: two trips on the same day that
+    leave the same station at the same platform within a minute of each other and reach the next one so too; their
+    run together goes on as long as both keep stopping at the same stations at the same times (within a minute: at
+    the first station of the run only their departures need to agree, at the last only their arrivals). Confirmed by
+    the same platform at every station of the run, or by the feed's block_id, and both long-distance or both regional
+    trains. One train listed twice (two numbers, every stop shown on the map the same, or one number twice, one trip
+    inside the other: IR 872 and D 872 from Šentilj to Spielfeld) is kept once, the other number beside its own (al), on the days both run.
+    Per trip of a pair the one behind gets "cp": [[pattern, trip, from stop, to stop, the pattern's stop at from], ...]
+    of the one in front (several where that runs as different trips on different days), which it follows end to end
+    from the stop where they join (or start) to the one where they part (or end). In front: of two joining, the one there first (it stands at the platform, the other comes and couples
+    on); of two parting, the one that leaves first. Both get "pt": [["s", own destination, the other's, the station
+    where they part], ["j", own origin, the other's, where they join]] for the card (abroad too: a train parting in
+    Salzburg after the border is cut at its first stop past it). Changes out in place; returns the pairs."""
+    TOL = 60
+    at = {}
+    for pi, p in enumerate(out):
+        for j, u in enumerate(p["uid"]):
+            at[u] = (pi, j)
+    mask = lambda u: out[at[u][0]]["t"][at[u][1]][1]
+    idx = {}
+    for u in at:
+        f = tinfo[u]["full"]
+        for k in range(len(f) - 1):
+            idx.setdefault((f[k][0], f[k][3] // 60), []).append((u, k))
+    runs = {}
+    for (par, mnt), lst in idx.items():
+        cands = lst + idx.get((par, mnt + 1), [])
+        for ua, ka in lst:
+            for ub, kb in cands:
+                if ua == ub or (ua, ub) in runs or (ub, ua) in runs or not (mask(ua) & mask(ub)):
+                    continue
+                A, B = tinfo[ua]["full"], tinfo[ub]["full"]
+                if abs(A[ka][3] - B[kb][3]) > TOL or A[ka + 1][0] != B[kb + 1][0] or abs(A[ka + 1][2] - B[kb + 1][2]) > TOL:
+                    continue
+                a0, b0 = ka, kb
+                while a0 > 0 and b0 > 0 and A[a0 - 1][0] == B[b0 - 1][0] and abs(A[a0 - 1][3] - B[b0 - 1][3]) <= TOL and abs(A[a0][2] - B[b0][2]) <= TOL:
+                    a0 -= 1
+                    b0 -= 1
+                a1, b1 = ka + 1, kb + 1
+                while a1 + 1 < len(A) and b1 + 1 < len(B) and A[a1 + 1][0] == B[b1 + 1][0] and abs(A[a1 + 1][2] - B[b1 + 1][2]) <= TOL and abs(A[a1][3] - B[b1][3]) <= TOL:
+                    a1 += 1
+                    b1 += 1
+                plat = all(A[a0 + i][1] == B[b0 + i][1] for i in range(a1 - a0 + 1))
+                block = tinfo[ua]["block"] and tinfo[ua]["block"] == tinfo[ub]["block"]
+                # (a long-distance train with a long-distance one, a regional one with a regional one: an EC and an
+                # S-Bahn leaving Wien Hbf together for Meidling run on two tracks the timetable gives as one platform)
+                if (plat or block) and (tinfo[ua]["cat"] in LONG) == (tinfo[ub]["cat"] in LONG):
+                    runs[(ua, ub)] = (a0, a1, b0, b1)
+    name = lambda sid: nice(stops[sid][0])
+    pairs, drop, texts = [], {}, {}
+    for (ua, ub), (a0, a1, b0, b1) in runs.items():
+        TA, TB = tinfo[ua], tinfo[ub]
+        A, B = TA["full"], TB["full"]
+        shift = b0 - a0
+        # (the run as far as both are kept, in A's stops)
+        lo, hi = max(a0, TA["a"], TB["a"] - shift), min(a1, TA["a"] + TA["n"] - 1, TB["a"] + TB["n"] - 1 - shift)
+        if hi - lo < 1:
+            continue
+        txt = []
+        if (a1 < len(A) - 1 or b1 < len(B) - 1) and TA["head"] != TB["head"]:
+            txt.append(("s", TA["head"], TB["head"], name(A[a1][1])))
+        if (a0 > 0 or b0 > 0) and name(A[0][1]) != name(B[0][1]):
+            txt.append(("j", name(A[0][1]), name(B[0][1]), name(A[a0][1])))
+        # (all of a trip's stops on the map inside the run: it is never apart from the other there)
+        a_in = lo == TA["a"] and hi == TA["a"] + TA["n"] - 1
+        b_in = lo + shift == TB["a"] and hi + shift == TB["a"] + TB["n"] - 1
+        same = TA["num"] and TA["num"] == TB["num"]
+        if same and not (a_in or b_in):
+            continue   # (one train listed in two overlapping pieces: left as it was, one behind the other)
+        if (a_in and b_in) or same:
+            # one train twice on the map (both all along the run, or one number twice, IR 872 and D 872): kept as
+            # the one that covers the other, else that runs further (then the long-distance number)
+            if same:
+                txt = []
+            ka, kb = (not a_in or b_in, len(A), TA["cat"] in LONG, str(ua)), (not b_in or a_in, len(B), TB["cat"] in LONG, str(ub))
+            keep, gone = (ua, ub) if ka >= kb else (ub, ua)
+            drop[gone] = drop.get(gone, 0) | mask(keep)
+            pk, pj = at[keep]
+            alias = tinfo[gone]["cat"] + " " + tinfo[gone]["num"]
+            was = out[pk]["al"][pj]
+            if alias != tinfo[keep]["cat"] + " " + tinfo[keep]["num"] and (not was or alias not in was.split(" / ")):
+                out[pk]["al"][pj] = (was + " / " if was else "") + alias
+            for t in txt:
+                texts.setdefault(keep, []).append(list(t) if keep == ua else [t[0], t[2], t[1], t[3]])
+            continue
+        # who is in front: of two joining the one there first; of two starting together the one that leaves first
+        # where they part (none: it ends there), then the one at its next stop first
+        inf = float("inf")
+        if a0 > 0 or b0 > 0:
+            pres = lambda F, k: F[k][2] if k > 0 else F[k][3] - 120
+            first = (pres(A, a0), 0) <= (pres(B, b0), 1)
+        else:
+            dep = lambda F, k: (F[k][3] if k < len(F) - 1 else inf, F[k + 1][2] if k < len(F) - 1 else inf)
+            first = (*dep(A, a1), 0) <= (*dep(B, b1), 1)
+        front, rear = (ua, ub) if first else (ub, ua)
+        # (the run in each one's kept stops)
+        ka0, ka1, kb0 = lo - TA["a"], hi - TA["a"], lo + shift - TB["a"]
+        span = ka1 - ka0
+        r0, f0 = (kb0, ka0) if rear == ub else (ka0, kb0)
+        pairs.append((front, rear, r0, r0 + span, f0))
+        for t in txt:
+            texts.setdefault(ua, []).append(list(t))
+            texts.setdefault(ub, []).append([t[0], t[2], t[1], t[3]])
+    # the ones in front of each trip behind another (one per day of the week: the one in front may run as two trips on
+    # different days; of three portions the map takes the one that is behind another itself, see vehicles.mjs)
+    lead = {}
+    for pr in pairs:
+        if pr[1] not in drop and pr[0] not in drop:
+            lead.setdefault(pr[1], []).append(pr)
+    # the twice-listed trips dropped on the days the one kept runs
+    for u, m in drop.items():
+        pi, j = at[u]
+        out[pi]["t"][j][1] &= ~m
+    for p in out:
+        keep = [j for j in range(len(p["t"])) if p["t"][j][1]]
+        if len(keep) < len(p["t"]):
+            for f in ("t", "n", "uid", "al"):
+                p[f] = [p[f][j] for j in keep]
+    out[:] = [p for p in out if p["t"]]
+    print(len(runs), "pairs of trips run together;", len(drop), "trips listed twice,", len(lead), "coupled behind another", flush=True)
+    return {"lead": lead, "texts": texts}
 
 
 def main():
@@ -295,11 +424,11 @@ def main():
             tsn = (r.get("trip_short_name") or "").split()
             cat = tsn[0] if tsn else ""
             num = tsn[1] if len(tsn) > 1 else ""
-            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, r.get("trip_headsign") or "")
+            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, r.get("trip_headsign") or "", r.get("block_id") or "")
     print(len(stops), "stops,", len(routes), "train routes,", len(trips), "trips in the week", flush=True)
 
     inside = lambda sid: W <= stops[sid][1] <= E and S <= stops[sid][2] <= N
-    patterns, shapes_needed = {}, set()
+    patterns, shapes_needed, tinfo = {}, set(), {}
 
     def flush(tid, seq):
         if tid not in trips or len(seq) < 2:
@@ -313,11 +442,18 @@ def main():
         part = seq[a: b + 1]
         if len(part) < 2:
             return
-        rid, m, shape, cat, num, head = trips[tid]
+        rid, m, shape, cat, num, head, block = trips[tid]
         lab = label(cat, routes[rid]["route_short_name"])
         # (by the platforms the timetable gives, not only the stations: a train stands at its own platform)
         key = (lab, cat, nice(head), tuple(x[1] for x in part))
         t0 = part[0][3]
+        # (each trip whole, abroad too, for the coupled trains below: its stops, times, where it is cut)
+        uid = (key, t0, num)
+        if uid in tinfo:
+            tinfo[uid]["m"] |= m
+        else:
+            tinfo[uid] = {"m": m, "full": [(stops[x[1]][3], x[1], x[2], x[3]) for x in seq if x[1] in stops], "a": a - sum(1 for x in seq[:a] if x[1] not in stops),
+                          "n": len(part), "block": block, "lab": lab, "cat": cat, "num": num, "head": nice(head)}
         p = patterns.setdefault(key, {"trips": {}, "offs": [], "dwell": [], "shape": shape, "dists": None, "sids": [x[1] for x in part]})
         # (a trip that goes on past its last kept stop, abroad: it does not end there, see "e")
         p["beyond"] = p.get("beyond", False) or b < len(ids) - 1
@@ -475,12 +611,46 @@ def main():
             dirs.append((dx / ln, dy / ln))
         out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc, "pts": pts, "dirs": dirs,
                     "box": (min(xs), min(ys), max(xs), max(ys)),
-                    "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted]})
+                    "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted],
+                    "uid": [(key, t0, num) for t0, _, num in trips_sorted], "al": [0] * len(trips_sorted)})
+    couples = coupled(out, tinfo, stops)
     out = platforms(out, stops)
     # a number per pattern, the same in every file of this build: in a fixed order
     out.sort(key=lambda p: (p["lab"], p["head"], p["t"][0][0], p["sids"][0]))
     for i, p in enumerate(out):
         p["id"] = i
+    # the coupled trains by these numbers (see coupled)
+    where = {u: (p["id"], j) for p in out for j, u in enumerate(p["uid"])}
+    for p in out:
+        p["cp"], p["pt"] = [0] * len(p["t"]), [0] * len(p["t"])
+    # (only where the map draws them so: a pattern's times are the median of its trips, which for a few differ from
+    # the trip found coupled; the two must stand at the same stations at the same times within a minute and a half)
+    by_id = {p["id"]: p for p in out}
+
+    def together(ri, rj, fi, fj, r0, r1, f0):
+        R, F = by_id[ri], by_id[fi]
+        for i in range(r1 - r0 + 1):
+            rd, fd = R["t"][rj][0] + R["o"][r0 + i], F["t"][fj][0] + F["o"][f0 + i]
+            if i < r1 - r0 and abs(rd - fd) > 90:
+                return False
+            if i > 0 and abs((rd - R["w"][r0 + i]) - (fd - F["w"][f0 + i])) > 90:
+                return False
+        return True
+    for r, prs in couples["lead"].items():
+        if r in where:
+            ri, rj = where[r]
+            cps = [[*where[f], r0, r1, f0] for f, _, r0, r1, f0 in prs if f in where and together(ri, rj, *where[f], r0, r1, f0)]
+            if cps:
+                out[ri]["cp"][rj] = cps
+    for u, ts in couples["texts"].items():
+        if u in where:
+            i, j = where[u]
+            seen = []
+            for t in ts:
+                if t not in seen:
+                    seen.append(t)
+            out[i]["pt"][j] = seen
+    print(sum(1 for p in out for c in p["cp"] if c), "trips drawn coupled behind another,", sum(1 for p in out for a in p["al"] if a), "with a second number", flush=True)
     # the stretches numbered along the lines (the longest patterns first, each stretch turned the way it is first run):
     # a pattern's list of stretches is then mostly runs of numbers one after another, kept as [first, how many] (a
     # negative count: the numbers going down, a line run the other way)
@@ -577,6 +747,11 @@ def main():
                     st.append([k[0], round(x, 5), round(y, 5)])
                 si.append(sidx[k])
             extra = {"lo": p["lo"]} if p.get("lo") else {}
+            # (per trip, in the order of t, 0 for none: the second number, the one it runs coupled behind, the card's
+            # words on its portions; only where a trip of the pattern has one)
+            for f in ("al", "cp", "pt"):
+                if any(p.get(f) or ()):
+                    extra[f] = p[f]
             res.append({**extra, "id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
         return {"stops": st, "pats": res}
 

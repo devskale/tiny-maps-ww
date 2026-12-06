@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "So a l'avió",
   "Züge auf der Karte": "Trens al mapa",
   "Nach Fahrplan, nicht live": "Segons l'horari, no en directe",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Una part cap a {a} i una part cap a {b}, es separen a {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Una part des de {a} i una part des de {b}, s'uneixen a {at}",
   "Zugfahrpläne": "Horaris de trens",
   "verändert": "modificats",
   "Heute gibt es keinen Zugfahrplan.": "Avui no hi ha horari de trens.",

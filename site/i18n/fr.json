@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Son dans l'avion",
   "Züge auf der Karte": "Trains sur la carte",
   "Nach Fahrplan, nicht live": "Selon l'horaire, pas en direct",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Une partie vers {a} et une partie vers {b}, séparation à {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Une partie depuis {a} et une partie depuis {b}, jonction à {at}",
   "Zugfahrpläne": "Horaires des trains",
   "verändert": "modifiés",
   "Heute gibt es keinen Zugfahrplan.": "Il n'y a pas d'horaire de trains pour aujourd'hui.",

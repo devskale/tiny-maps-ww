@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Tingulli në avion",
   "Züge auf der Karte": "Trenat në hartë",
   "Nach Fahrplan, nicht live": "Sipas orarit, jo drejtpërdrejt",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Një pjesë për {a} dhe një pjesë për {b}, ndarje në {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Një pjesë nga {a} dhe një pjesë nga {b}, bashkim në {at}",
   "Zugfahrpläne": "Oraret e trenave",
   "verändert": "ndryshuar",
   "Heute gibt es keinen Zugfahrplan.": "Për sot nuk ka orar trenash.",

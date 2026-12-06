@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Lyd i flyet",
   "Züge auf der Karte": "Tog på kortet",
   "Nach Fahrplan, nicht live": "Efter køreplan, ikke live",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Del til {a} og del til {b}, deles i {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Del fra {a} og del fra {b}, samles i {at}",
   "Zugfahrpläne": "Togkøreplaner",
   "verändert": "ændret",
   "Heute gibt es keinen Zugfahrplan.": "Der er ingen togkøreplan for i dag.",

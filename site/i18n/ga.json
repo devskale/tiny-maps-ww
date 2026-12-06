@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Fuaim san eitleán",
   "Züge auf der Karte": "Traenacha ar an léarscáil",
   "Nach Fahrplan, nicht live": "De réir an amchláir, ní beo",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Cuid go {a} agus cuid go {b}, scarúint ag {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Cuid ó {a} agus cuid ó {b}, ceangal ag {at}",
   "Zugfahrpläne": "Amchláir traenach",
   "verändert": "athraithe",
   "Heute gibt es keinen Zugfahrplan.": "Níl amchlár traenach ann don lá inniu.",

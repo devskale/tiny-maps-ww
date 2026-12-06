@@ -2964,6 +2964,21 @@ const openTrains = () => { if (trainsGate) return; trainsGate = true; maybeTrain
 map.once("idle", () => setTimeout(openTrains, 5000));
 for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (e.originalEvent) openTrains(); });
 map.on("click", openTrains);
+// (on an island the trains on it only, none over the sea around it: a train one stop past the border shows only where
+// that neighbour is part of the island; the countries lined up to compare their sizes: none, they lie elsewhere. Per
+// half a kilometre, looked up once)
+const trainKeepAt = new Map();
+let trainKeepFor = null;
+function trainKeep(lon, lat) {
+  if (WORLD && ISLAND.size && COMPARE.on) return false;
+  const src = ISLE ? AT_RING : WORLD ? ISLAND_RINGS : null;
+  if (!src) return true;
+  if (trainKeepFor !== src || trainKeepAt.size > 50000) { trainKeepFor = src; trainKeepAt.clear(); }
+  const k = Math.round(lon * 200) * 1e5 + Math.round(lat * 200);
+  let v = trainKeepAt.get(k);
+  if (v === undefined) trainKeepAt.set(k, (v = ISLE ? inRing([lon, lat], AT_RING) : onIsland([lon, lat])));
+  return v;
+}
 async function maybeTrains() {
   if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
   // (the view over Austria: its middle close up, any part of it far out)
@@ -2974,7 +2989,7 @@ async function maybeTrains() {
   const t = rail && mod ? await rail.startRail(map, maplibregl, {
     vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
+    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null) : null;
   trainsLoading = false;
@@ -3701,6 +3716,14 @@ function showVehicle(v) {
       const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
       list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
       const notes = [];
+      // (a train running in two portions, coupled for part of the way, see scripts/rail.py coupled: where they part,
+      // said until it has left there; where they join, always)
+      for (const [kind, a, b, at] of (train?.parts || []).slice(0, 2)) {
+        const si = v.stops.findIndex((x) => x.name === at);
+        if (kind === "s" && si >= 0 && si < st.k) continue;
+        notes.push(Object.assign(document.createElement("p"), { className: "stop-parts",
+          textContent: tr(kind === "s" ? "Teil nach {a} und Teil nach {b}, Trennung in {at}" : "Teil aus {a} und Teil aus {b}, vereint in {at}", { a, b, at }) }));
+      }
       // (a train going on abroad has no terminus here: its last stop in Austria, or one past the border, is not its end)
       if (ahead.length <= 1 && !v.beyond) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
       // (a train: whose timetable it is, as its licence asks)

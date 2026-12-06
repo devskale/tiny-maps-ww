@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "เสียงในเครื่องบิน",
   "Züge auf der Karte": "รถไฟบนแผนที่",
   "Nach Fahrplan, nicht live": "ตามตารางเวลา ไม่ใช่แบบสด",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "ส่วนหนึ่งไป {a} และอีกส่วนไป {b} แยกที่ {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "ส่วนหนึ่งจาก {a} และอีกส่วนจาก {b} ต่อกันที่ {at}",
   "Zugfahrpläne": "ตารางเวลารถไฟ",
   "verändert": "มีการแก้ไข",
   "Heute gibt es keinen Zugfahrplan.": "วันนี้ไม่มีตารางเวลารถไฟ",

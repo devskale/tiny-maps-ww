@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Ljud i planet",
   "Züge auf der Karte": "Tåg på kartan",
   "Nach Fahrplan, nicht live": "Enligt tidtabell, inte live",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Del till {a} och del till {b}, delas i {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Del från {a} och del från {b}, kopplas ihop i {at}",
   "Zugfahrpläne": "Tågtidtabeller",
   "verändert": "ändrade",
   "Heute gibt es keinen Zugfahrplan.": "Det finns ingen tågtidtabell för i dag.",

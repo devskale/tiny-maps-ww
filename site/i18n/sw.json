@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Sauti ndani ya ndege",
   "Züge auf der Karte": "Treni kwenye ramani",
   "Nach Fahrplan, nicht live": "Kwa ratiba, si moja kwa moja",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Sehemu kwenda {a} na sehemu kwenda {b}, kutenganishwa {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Sehemu kutoka {a} na sehemu kutoka {b}, kuunganishwa {at}",
   "Zugfahrpläne": "Ratiba za treni",
   "verändert": "zimebadilishwa",
   "Heute gibt es keinen Zugfahrplan.": "Hakuna ratiba ya treni kwa leo.",

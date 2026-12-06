@@ -547,6 +547,8 @@
   "Ton im Flugzeug": "Garsas lėktuve",
   "Züge auf der Karte": "Traukiniai žemėlapyje",
   "Nach Fahrplan, nicht live": "Pagal tvarkaraštį, ne realiuoju laiku",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Dalis į {a} ir dalis į {b}, atskiriama {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Dalis iš {a} ir dalis iš {b}, sujungiama {at}",
   "Zugfahrpläne": "Traukinių tvarkaraščiai",
   "verändert": "pakeista",
   "Heute gibt es keinen Zugfahrplan.": "Šiandienai traukinių tvarkaraščio nėra.",
