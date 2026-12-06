@@ -5,6 +5,7 @@ data/<slug>/*.osm.json (scripts/fetch_city.py, fetch_extra.py, fetch_churches.py
 data/at/*.osm.json (scripts/fetch_austria.py) -> site/data/at/ (all Austria in cells)
 data/wien/districts.ogd.json, wl-haltestellen.csv (Stadt Wien, Wiener Linien) -> Wien's Bezirke and stop numbers
 data/bus/*.osm.json (scripts/fetch_bus.py) -> the bus stops, with the lines that call there
+data/at/extra-taxi.osm.json, data/<slug>/taxi.osm.json (scripts/fetch_taxi.py) -> the taxi ranks
 Lucide icons + own -> site/icons.js
 """
 import json
@@ -68,6 +69,7 @@ CATS = [
     ("tram", "Straßenbahn", "tram-front", 0),
     ("bus", "Bus", "bus-front", 0),
     ("flughafen", "Flughäfen", "A", 0),
+    ("taxi", "Taxistandplätze", "car-taxi-front", 0),
     ("restaurant", "Restaurants", "utensils", 1),
     ("wirtshaus", "Wirtshäuser", "soup", 1),
     ("kaffeehaus", "Kaffeehäuser", "coffee", 1),
@@ -165,7 +167,7 @@ def category(t):
         "fuel": "tanke", "public_bath": "bad", "pharmacy": "apotheke", "bicycle_rental": "citybike",
         "ice_cream": "eis", "drinking_water": "trinkbrunnen", "toilets": "wc", "atm": "bankomat",
         "library": "bibliothek", "place_of_worship": "kirche", "post_office": "post", "university": "uni",
-        "charging_station": "laden",
+        "charging_station": "laden", "taxi": "taxi",
     }
     if amen in simple:
         return simple[amen]
@@ -197,6 +199,11 @@ def details(t):
     hours = t.get("opening_hours", "")
     cuisine = t.get("cuisine", "").replace("_", " ").replace(";", ", ")
     row = [hours, addr, web, phone, cuisine, t.get("wheelchair", "")]
+    # a taxi rank: who runs it and how many taxis wait there (at 9 and 10, after a station's lines, number and buses)
+    if t.get("amenity") == "taxi":
+        cap = t.get("capacity", "").strip()
+        if t.get("operator") or cap.isdigit():
+            row += ["", "", "", t.get("operator", "").strip(), cap if cap.isdigit() else ""]
     return row if any(row) else None
 
 
@@ -423,12 +430,22 @@ def add_bus_lines(row, b):
     row[8] = " ".join(sorted(have | set(b["lines"].split()), key=line_order))
 
 
+def taxi_elements(path):
+    """The taxi ranks (scripts/fetch_taxi.py): data/at/extra-taxi.osm.json for Austria, data/<slug>/taxi.osm.json per city."""
+    if not os.path.exists(path):
+        # (said loudly, as for the bus stops: a build without them would quietly take every taxi rank off the map)
+        print(f"WARNING taxi: no {os.path.relpath(path, ROOT)}, this build has no taxi ranks there (scripts/fetch_taxi.py)", file=sys.stderr)
+        return []
+    return json.load(open(path))["elements"]
+
+
 def pois():
     elements = json.load(open(os.path.join(DATA, "pois.osm.json")))["elements"]
     extra = os.path.join(DATA, "extra.osm.json")  # kinds added later (scripts/fetch_extra.py)
     if os.path.exists(extra):
         elements += json.load(open(extra))["elements"]
     elements += bus_elements(CITY["slug"])
+    elements += taxi_elements(os.path.join(DATA, "taxi.osm.json"))
     lines = ubahn_lines()
     stops = wl_stops()
     pts, seen, det, det_idx, stations = [], set(), [], {}, []
@@ -764,6 +781,7 @@ def austria():
     refs = {}  # cell key (or "top") -> one OSM element per point, in the order of its "p"
     counts = {k: 0 for k in KEYS}
     stations, buses = [], []
+    taxi_elements(os.path.join(src, "extra-taxi.osm.json"))  # (only the warning: the file is one of the chunks above)
     files.append(os.path.join(BUS, "at.osm.json"))
     if not os.path.exists(files[-1]):
         print("WARNING bus: no data/bus/at.osm.json, this build has no bus stops in Austria (scripts/fetch_bus.py)", file=sys.stderr)
