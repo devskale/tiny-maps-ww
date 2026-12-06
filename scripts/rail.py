@@ -236,28 +236,36 @@ def main():
         v.sort()
     print(len(shapes), "courses read", flush=True)
 
-    # railway tunnels from OpenStreetMap (fetch_rail.py), as a grid of their segments
-    tgrid, TC = {}, 0.002
-    tpath = os.path.join(os.environ.get("RAIL_DATA") or os.path.join(ROOT, "data", "rail"), "tunnels.osm.json")
-    if os.path.exists(tpath):
-        for w in json.load(open(tpath)).get("elements", []):
-            g = w.get("geometry") or []
-            for a, b in zip(g, g[1:]):
-                seg = (a["lon"], a["lat"], b["lon"], b["lat"])
-                for gx in range(int(min(seg[0], seg[2]) / TC), int(max(seg[0], seg[2]) / TC) + 1):
-                    for gy in range(int(min(seg[1], seg[3]) / TC), int(max(seg[1], seg[3]) / TC) + 1):
-                        tgrid.setdefault((gx, gy), []).append(seg)
-        print("tunnels:", sum(len(v) for v in tgrid.values()), "segment cells", flush=True)
+    # from OpenStreetMap (fetch_rail.py), each as a grid of its ways' segments: the railway tunnels, and the lines
+    # without overhead wire (a train running mostly on those is a diesel one)
+    TC = 0.002
+    folder = os.environ.get("RAIL_DATA") or os.path.join(ROOT, "data", "rail")
 
-    def in_tunnel(x, y):
-        for ax, ay, bx, by in tgrid.get((int(x / TC), int(y / TC)), ()):
+    def grid_of(name):
+        grid, path = {}, os.path.join(folder, name)
+        if os.path.exists(path):
+            for w in json.load(open(path)).get("elements", []):
+                g = w.get("geometry") or []
+                for a, b in zip(g, g[1:]):
+                    seg = (a["lon"], a["lat"], b["lon"], b["lat"])
+                    for gx in range(int(min(seg[0], seg[2]) / TC), int(max(seg[0], seg[2]) / TC) + 1):
+                        for gy in range(int(min(seg[1], seg[3]) / TC), int(max(seg[1], seg[3]) / TC) + 1):
+                            grid.setdefault((gx, gy), []).append(seg)
+            print(name + ":", sum(len(v) for v in grid.values()), "segment cells", flush=True)
+        return grid
+
+    def near(grid, x, y, within):
+        for ax, ay, bx, by in grid.get((int(x / TC), int(y / TC)), ()):
             dx, dy = (bx - ax) * KX, (by - ay) * KY
             px, py = (x - ax) * KX, (y - ay) * KY
             l2 = dx * dx + dy * dy
             t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
-            if math.hypot(px - dx * t, py - dy * t) < 12:
+            if math.hypot(px - dx * t, py - dy * t) < within:
                 return True
         return False
+
+    tgrid, dgrid = grid_of("tunnels.osm.json"), grid_of("diesel.osm.json")
+    in_tunnel = lambda x, y: near(tgrid, x, y, 12)
 
     # Every course of the feed is routed on one network of tracks: of its ten million points about 200,000 differ. So
     # the courses are kept once, as the network's stretches between junctions (and stations, and where a course
@@ -368,7 +376,7 @@ def main():
         p["ch"] = runs
     # each stretch simplified, its tunnels (runs within 12 m of an OSM railway tunnel, checked every 20 m: gaps under
     # 200 m closed, runs under 60 m dropped) as metres from its start
-    net, tun, npts = [], {}, 0
+    net, tun, npts, dsl = [], {}, 0, {}
     for c, piece in enumerate(chains):
         x0, y0 = piece[0]
         m = [((x - x0) / QS * KX, (y - y0) / QS * KY) for x, y in piece]
@@ -402,6 +410,29 @@ def main():
             runs = [[max(0, round(a - 10)), min(round(cum[-1]), round(b + 10))] for a, b in runs if b - a >= 40 or (a <= 0 and b >= cum[-1] - 1)]
             if runs:
                 tun[c] = runs
+        if dgrid:
+            # (how much of it runs without overhead wire, looked at every 50 m)
+            g = [(X / 1e5, Y / 1e5) for X, Y in pts]
+            n = d = 0
+            for (ax, ay), (bx, by) in zip(g, g[1:]):
+                L = math.hypot((bx - ax) * KX, (by - ay) * KY)
+                steps = max(1, int(L / 50))
+                for k in range(steps):
+                    f2 = (k + 0.5) / steps
+                    n += 1
+                    d += near(dgrid, ax + (bx - ax) * f2, ay + (by - ay) * f2, 6)
+            dsl[c] = (d, n)
+    # a diesel train: one whose course runs mostly (over 60 %) on lines without wire
+    for p in out:
+        d = n = 0
+        for i in range(0, len(p["ch"]), 2):
+            r, cnt = p["ch"][i], p["ch"][i + 1]
+            for k in range(abs(cnt)):
+                a, b = dsl.get(abs(r + k * (1 if cnt > 0 else -1)) - 1, (0, 0))
+                d += a
+                n += b
+        p["diesel"] = n > 0 and d / n > 0.6
+    print(sum(p["diesel"] for p in out), "diesel patterns", flush=True)
     print(len(out), "patterns on", len(chains), "stretches of", npts, "points;", len(tun), "stretches with tunnels", flush=True)
 
     def pack(pats):
@@ -415,7 +446,7 @@ def main():
                     sidx[k] = len(st)
                     st.append([k[0], round(x, 5), round(y, 5)])
                 si.append(sidx[k])
-            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"]})
+            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {})})
         return {"stops": st, "pats": res}
 
     os.makedirs(os.path.join(OUT, "r"), exist_ok=True)

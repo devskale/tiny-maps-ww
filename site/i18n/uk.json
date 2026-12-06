@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Зазвичай: медіанний час посадки цього рейсу за останні дні, як його бачив сам цей сервіс (щонайменше тричі за два тижні, той самий маршрут).",
   "Verfolger": "Ззаду",
   "Seite": "Збоку",
-  "Ton im Flugzeug": "Звук у літаку"
+  "Ton im Flugzeug": "Звук у літаку",
+  "Züge auf der Karte": "Потяги на карті",
+  "Nach Fahrplan, nicht live": "За розкладом, не наживо",
+  "Zugfahrpläne": "Розклади потягів",
+  "verändert": "змінено",
+  "Heute gibt es keinen Zugfahrplan.": "На сьогодні немає розкладу потягів.",
+  "Nächster Halt": "Наступна зупинка",
+  "Fahrplan: {source}": "Розклад: {source}"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

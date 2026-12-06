@@ -534,7 +534,14 @@
   "ca. {n} min früher als üblich": "about {n} min earlier than usual",
   "ca. {n} min später als üblich": "about {n} min later than usual",
   "Wie das Übliche entsteht": "How the usual time is worked out",
-  "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Usual: the median landing time of this flight on recent days, as this service saw it itself (at least three times in two weeks, same route)."
+  "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Usual: the median landing time of this flight on recent days, as this service saw it itself (at least three times in two weeks, same route).",
+  "Züge auf der Karte": "Trains on the map",
+  "Nach Fahrplan, nicht live": "By timetable, not live",
+  "Zugfahrpläne": "Train timetables",
+  "verändert": "modified",
+  "Heute gibt es keinen Zugfahrplan.": "There is no train timetable for today.",
+  "Nächster Halt": "Next stop",
+  "Fahrplan: {source}": "Timetable: {source}"
  },
  "cats": {
   "sehenswert": "Sights",

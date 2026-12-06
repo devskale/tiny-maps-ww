@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Szokásos: a járat leszállási idejének mediánja az elmúlt napokban, ahogy ez a szolgáltatás maga látta (legalább háromszor két hét alatt, ugyanazon az útvonalon).",
   "Verfolger": "Hátulról",
   "Seite": "Oldalról",
-  "Ton im Flugzeug": "Hang a gépen"
+  "Ton im Flugzeug": "Hang a gépen",
+  "Züge auf der Karte": "Vonatok a térképen",
+  "Nach Fahrplan, nicht live": "Menetrend szerint, nem élő",
+  "Zugfahrpläne": "Vonatmenetrendek",
+  "verändert": "módosítva",
+  "Heute gibt es keinen Zugfahrplan.": "Mára nincs vonatmenetrend.",
+  "Nächster Halt": "Következő megálló",
+  "Fahrplan: {source}": "Menetrend: {source}"
  },
  "cats": {
   "sehenswert": "Látnivalók",

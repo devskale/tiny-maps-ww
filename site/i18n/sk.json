@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Obvyklé: medián času pristátia tohto letu v posledných dňoch, ako ho táto služba sama videla (aspoň trikrát za dva týždne, rovnaká trasa).",
   "Verfolger": "Zozadu",
   "Seite": "Zboku",
-  "Ton im Flugzeug": "Zvuk v lietadle"
+  "Ton im Flugzeug": "Zvuk v lietadle",
+  "Züge auf der Karte": "Vlaky na mape",
+  "Nach Fahrplan, nicht live": "Podľa cestovného poriadku, nie naživo",
+  "Zugfahrpläne": "Cestovné poriadky vlakov",
+  "verändert": "upravené",
+  "Heute gibt es keinen Zugfahrplan.": "Na dnes nie je k dispozícii cestovný poriadok vlakov.",
+  "Nächster Halt": "Ďalšia zastávka",
+  "Fahrplan: {source}": "Cestovný poriadok: {source}"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

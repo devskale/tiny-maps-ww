@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Biasanya: median waktu mendarat penerbangan ini dalam beberapa hari terakhir, seperti yang dilihat sendiri oleh layanan ini (setidaknya tiga kali dalam dua minggu, rute yang sama).",
   "Verfolger": "Dari belakang",
   "Seite": "Samping",
-  "Ton im Flugzeug": "Suara di pesawat"
+  "Ton im Flugzeug": "Suara di pesawat",
+  "Züge auf der Karte": "Kereta di peta",
+  "Nach Fahrplan, nicht live": "Menurut jadwal, bukan langsung",
+  "Zugfahrpläne": "Jadwal kereta",
+  "verändert": "diubah",
+  "Heute gibt es keinen Zugfahrplan.": "Tidak ada jadwal kereta untuk hari ini.",
+  "Nächster Halt": "Pemberhentian berikutnya",
+  "Fahrplan: {source}": "Jadwal: {source}"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "المعتاد: الوسيط لوقت هبوط هذه الرحلة في الأيام الأخيرة، كما رصدته هذه الخدمة بنفسها (ثلاث مرات على الأقل خلال أسبوعين، على المسار نفسه).",
   "Verfolger": "من الخلف",
   "Seite": "من الجانب",
-  "Ton im Flugzeug": "الصوت في الطائرة"
+  "Ton im Flugzeug": "الصوت في الطائرة",
+  "Züge auf der Karte": "القطارات على الخريطة",
+  "Nach Fahrplan, nicht live": "حسب الجدول، ليس مباشرًا",
+  "Zugfahrpläne": "جداول القطارات",
+  "verändert": "معدّلة",
+  "Heute gibt es keinen Zugfahrplan.": "لا يوجد جدول قطارات لهذا اليوم.",
+  "Nächster Halt": "المحطة التالية",
+  "Fahrplan: {source}": "الجدول: {source}"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

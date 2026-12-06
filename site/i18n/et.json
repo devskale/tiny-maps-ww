@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Tavaline: selle lennu maandumisaja mediaan viimastel päevadel, nagu see teenus seda ise nägi (vähemalt kolm korda kahe nädala jooksul, sama marsruut).",
   "Verfolger": "Tagant",
   "Seite": "Küljelt",
-  "Ton im Flugzeug": "Heli lennukis"
+  "Ton im Flugzeug": "Heli lennukis",
+  "Züge auf der Karte": "Rongid kaardil",
+  "Nach Fahrplan, nicht live": "Sõiduplaani järgi, mitte reaalajas",
+  "Zugfahrpläne": "Rongide sõiduplaanid",
+  "verändert": "muudetud",
+  "Heute gibt es keinen Zugfahrplan.": "Tänaseks pole rongide sõiduplaani.",
+  "Nächster Halt": "Järgmine peatus",
+  "Fahrplan: {source}": "Sõiduplaan: {source}"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

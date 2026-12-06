@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Karaniwan: ang median na oras ng paglapag ng flight na ito nitong mga nakaraang araw, ayon sa sariling nakita ng serbisyong ito (hindi bababa sa tatlong beses sa loob ng dalawang linggo, parehong ruta).",
   "Verfolger": "Mula sa likod",
   "Seite": "Gilid",
-  "Ton im Flugzeug": "Tunog sa eroplano"
+  "Ton im Flugzeug": "Tunog sa eroplano",
+  "Züge auf der Karte": "Mga tren sa mapa",
+  "Nach Fahrplan, nicht live": "Ayon sa iskedyul, hindi live",
+  "Zugfahrpläne": "Mga iskedyul ng tren",
+  "verändert": "binago",
+  "Heute gibt es keinen Zugfahrplan.": "Walang iskedyul ng tren para ngayong araw.",
+  "Nächster Halt": "Susunod na hintuan",
+  "Fahrplan: {source}": "Iskedyul: {source}"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

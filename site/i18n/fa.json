@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "معمول: میانهٔ زمان فرود این پرواز در روزهای اخیر، همان‌طور که این سرویس خودش دیده است (دست‌کم سه بار در دو هفته، همان مسیر).",
   "Verfolger": "از پشت",
   "Seite": "از کنار",
-  "Ton im Flugzeug": "صدای داخل هواپیما"
+  "Ton im Flugzeug": "صدای داخل هواپیما",
+  "Züge auf der Karte": "قطارها روی نقشه",
+  "Nach Fahrplan, nicht live": "طبق جدول زمانی، نه زنده",
+  "Zugfahrpläne": "جدول زمانی قطارها",
+  "verändert": "تغییریافته",
+  "Heute gibt es keinen Zugfahrplan.": "برای امروز جدول زمانی قطار وجود ندارد.",
+  "Nächster Halt": "ایستگاه بعدی",
+  "Fahrplan: {source}": "جدول زمانی: {source}"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

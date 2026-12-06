@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Abituale: l'orario mediano di atterraggio di questo volo negli ultimi giorni, come lo ha visto questo servizio (almeno tre volte in due settimane, stessa rotta).",
   "Verfolger": "Dietro",
   "Seite": "Lato",
-  "Ton im Flugzeug": "Audio dell'aereo"
+  "Ton im Flugzeug": "Audio dell'aereo",
+  "Züge auf der Karte": "Treni sulla mappa",
+  "Nach Fahrplan, nicht live": "Secondo l'orario, non in tempo reale",
+  "Zugfahrpläne": "Orari dei treni",
+  "verändert": "modificati",
+  "Heute gibt es keinen Zugfahrplan.": "Per oggi non c'è un orario dei treni.",
+  "Nächster Halt": "Prossima fermata",
+  "Fahrplan: {source}": "Orario: {source}"
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "معمول: پچھلے دنوں میں اس پرواز کا درمیانی (میڈین) لینڈنگ وقت، جیسا اس سروس نے خود دیکھا (دو ہفتوں میں کم از کم تین بار، اسی راستے پر)۔",
   "Verfolger": "پیچھے سے",
   "Seite": "پہلو سے",
-  "Ton im Flugzeug": "جہاز میں آواز"
+  "Ton im Flugzeug": "جہاز میں آواز",
+  "Züge auf der Karte": "نقشے پر ٹرینیں",
+  "Nach Fahrplan, nicht live": "ٹائم ٹیبل کے مطابق، لائیو نہیں",
+  "Zugfahrpläne": "ٹرینوں کے ٹائم ٹیبل",
+  "verändert": "ترمیم شدہ",
+  "Heute gibt es keinen Zugfahrplan.": "آج کے لیے ٹرینوں کا کوئی ٹائم ٹیبل نہیں ہے۔",
+  "Nächster Halt": "اگلا اسٹاپ",
+  "Fahrplan: {source}": "ٹائم ٹیبل: {source}"
  },
  "cats": {
   "sehenswert": "دیکھنے کی جگہیں",

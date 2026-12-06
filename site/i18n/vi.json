@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Thường lệ: giờ hạ cánh trung vị của chuyến bay này trong những ngày gần đây, theo những gì dịch vụ này tự ghi nhận (ít nhất ba lần trong hai tuần, cùng tuyến bay).",
   "Verfolger": "Phía sau",
   "Seite": "Bên hông",
-  "Ton im Flugzeug": "Âm thanh trên máy bay"
+  "Ton im Flugzeug": "Âm thanh trên máy bay",
+  "Züge auf der Karte": "Tàu hỏa trên bản đồ",
+  "Nach Fahrplan, nicht live": "Theo lịch trình, không trực tiếp",
+  "Zugfahrpläne": "Lịch trình tàu hỏa",
+  "verändert": "đã chỉnh sửa",
+  "Heute gibt es keinen Zugfahrplan.": "Hôm nay không có lịch trình tàu hỏa.",
+  "Nächster Halt": "Ga tiếp theo",
+  "Fahrplan: {source}": "Lịch trình: {source}"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

@@ -47,6 +47,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
+- **Austria's trains, by timetable.** S-Bahn, regional and long-distance trains (Cityjet, Railjet, Nightjet and the
+  rest) run all over Austria on their real tracks, at their timetable's pace, stopping as long as it says. Their card
+  says it plainly: by timetable, not live (no open real-time feed for them yet). Ride along, the driver's and the side
+  view work as for the trams.
 - **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
   Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
@@ -204,7 +208,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered
-  by TfL Open Data (OGL).
+  by TfL Open Data (OGL). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
+  ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
+  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap.
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports

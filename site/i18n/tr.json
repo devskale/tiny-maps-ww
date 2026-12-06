@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Olağan: bu uçuşun son günlerdeki medyan iniş saati, bu hizmetin kendisinin gördüğü şekliyle (iki haftada en az üç kez, aynı rota).",
   "Verfolger": "Arkadan",
   "Seite": "Yandan",
-  "Ton im Flugzeug": "Uçaktaki ses"
+  "Ton im Flugzeug": "Uçaktaki ses",
+  "Züge auf der Karte": "Haritada trenler",
+  "Nach Fahrplan, nicht live": "Tarifeye göre, canlı değil",
+  "Zugfahrpläne": "Tren tarifeleri",
+  "verändert": "değiştirildi",
+  "Heute gibt es keinen Zugfahrplan.": "Bugün için tren tarifesi yok.",
+  "Nächster Halt": "Sonraki durak",
+  "Fahrplan: {source}": "Tarife: {source}"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

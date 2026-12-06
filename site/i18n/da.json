@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Normalt: flyvningens mediane landingstid de seneste dage, som denne tjeneste selv har set den (mindst tre gange på to uger, samme rute).",
   "Verfolger": "Bagfra",
   "Seite": "Fra siden",
-  "Ton im Flugzeug": "Lyd i flyet"
+  "Ton im Flugzeug": "Lyd i flyet",
+  "Züge auf der Karte": "Tog på kortet",
+  "Nach Fahrplan, nicht live": "Efter køreplan, ikke live",
+  "Zugfahrpläne": "Togkøreplaner",
+  "verändert": "ændret",
+  "Heute gibt es keinen Zugfahrplan.": "Der er ingen togkøreplan for i dag.",
+  "Nächster Halt": "Næste stop",
+  "Fahrplan: {source}": "Køreplan: {source}"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "평소: 최근 며칠 동안 이 항공편의 착륙 시각 중앙값으로, 이 서비스가 직접 본 것입니다(2주 동안 최소 세 번, 같은 경로).",
   "Verfolger": "뒤에서",
   "Seite": "옆에서",
-  "Ton im Flugzeug": "기내 소리"
+  "Ton im Flugzeug": "기내 소리",
+  "Züge auf der Karte": "지도 위 열차",
+  "Nach Fahrplan, nicht live": "시간표 기준, 실시간 아님",
+  "Zugfahrpläne": "열차 시간표",
+  "verändert": "수정됨",
+  "Heute gibt es keinen Zugfahrplan.": "오늘의 열차 시간표가 없습니다.",
+  "Nächster Halt": "다음 정차역",
+  "Fahrplan: {source}": "시간표: {source}"
  },
  "cats": {
   "sehenswert": "명소",

@@ -1648,7 +1648,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   let atlasTex = null, atlasW = 1, atlasH = 1;
   function buildAtlas() {
     atlas.clear();
-    const lines = [...new Set(P.map((p) => p.line + "|" + p.hex))];
+    const lines = [...new Set(P.filter(Boolean).map((p) => p.line + "|" + p.hex))];
     const c = document.createElement("canvas"), g = c.getContext("2d");
     const font = '700 26px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
     g.font = font;
@@ -2091,7 +2091,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], front = q.along + pickType(p, q.key).total / 2;
       // (on the course the model stands on: a bus in its own lane)
       const [x, y] = courseAt(p, front + 0.8), [ax, ay] = courseAt(p, front + 30);
-      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
+      // (a train's driver sits higher: about 3.2 m over the rail in a Cityjet or a Taurus)
+      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : p.cat ? 3.2 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
     // the side view of a vehicle (app.js): its middle on its course, the height of its track there (on a viaduct up
@@ -3007,6 +3008,9 @@ function geometry() {
   }
   return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad };
 }
+
+// (for scripts/trains_depot.mjs: every type and its shapes without the map, to lay a model's side over its drawing)
+export const DEPOT = { TYPES, geometry, MT, VS };
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };

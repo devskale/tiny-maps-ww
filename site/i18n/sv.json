@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Vanligt: flygningens mediana landningstid de senaste dagarna, så som tjänsten själv har sett den (minst tre gånger på två veckor, samma rutt).",
   "Verfolger": "Bakifrån",
   "Seite": "Från sidan",
-  "Ton im Flugzeug": "Ljud i planet"
+  "Ton im Flugzeug": "Ljud i planet",
+  "Züge auf der Karte": "Tåg på kartan",
+  "Nach Fahrplan, nicht live": "Enligt tidtabell, inte live",
+  "Zugfahrpläne": "Tågtidtabeller",
+  "verändert": "ändrade",
+  "Heute gibt es keinen Zugfahrplan.": "Det finns ingen tågtidtabell för i dag.",
+  "Nächster Halt": "Nästa station",
+  "Fahrplan: {source}": "Tidtabell: {source}"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

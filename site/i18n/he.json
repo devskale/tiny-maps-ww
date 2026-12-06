@@ -534,7 +534,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "רגיל: זמן הנחיתה החציוני של הטיסה הזו בימים האחרונים, כפי שהשירות הזה ראה בעצמו (לפחות שלוש פעמים בשבועיים, אותו מסלול).",
   "Verfolger": "מאחור",
   "Seite": "מהצד",
-  "Ton im Flugzeug": "שמע במטוס"
+  "Ton im Flugzeug": "שמע במטוס",
+  "Züge auf der Karte": "רכבות על המפה",
+  "Nach Fahrplan, nicht live": "לפי לוח הזמנים, לא בזמן אמת",
+  "Zugfahrpläne": "לוחות זמנים של רכבות",
+  "verändert": "שונו",
+  "Heute gibt es keinen Zugfahrplan.": "אין היום לוח זמנים של רכבות.",
+  "Nächster Halt": "התחנה הבאה",
+  "Fahrplan: {source}": "לוח זמנים: {source}"
  },
  "cats": {
   "sehenswert": "אתרים",
