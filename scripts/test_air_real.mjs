@@ -121,7 +121,7 @@ function nearestOn(h, x, y, t0, t1) {
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
 const bfAt = [], allD = [], landAt = [], passD = [], unshownAt = [], liftA = [], touchA = [];
 let unshown = 0, holds = 0, maxDelay = 0;
-const holdAt = [];
+const holdAt = [], delays = [];
 let landings = 0, landUturn = 0, landBack = 0;
 let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
@@ -184,7 +184,7 @@ for (const [hex, d] of D) {
     if (q[3] > 0.5) { held = 0; continue; }
     const tq = q[0] - (q[8] || 0), mv = d.reads.some((r) => Math.abs(r[0] - tq) < 6 && r[3] > 2);
     if (v < 0.3 && mv) { if (!held) { holds++; holdAt.push(`${hex}@${(q[0] - T0).toFixed(0)}`); } held = 1; } else held = 0;
-    if (v > 0.05) maxDelay = Math.max(maxDelay, q[8] || 0);
+    if (v > 0.05) { maxDelay = Math.max(maxDelay, q[8] || 0); delays.push(q[8] || 0); }
   }
   // the switches between air and ground: the largest acceleration drawn (over half seconds, height too) within 15 s
   for (let i = 1; i < h.length; i++) {
@@ -293,7 +293,7 @@ console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
 console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);
 if (args.includes("--wrong")) console.log("   holds", holdAt.join(" "));
-console.log(`  holds ${holds}, largest delay ${f1(maxDelay)} s; largest acceleration within 15 s of touchdown p50 ${f1(pct(touchA, 0.5))} max ${f1(mx(touchA))}, of lift-off p50 ${f1(pct(liftA, 0.5))} max ${f1(mx(liftA))} m/s2`);
+console.log(`  holds ${holds}, delay while moving p50 ${f1(pct(delays, 0.5))} p95 ${f1(pct(delays, 0.95))} max ${f1(maxDelay)} s; largest acceleration within 15 s of touchdown p50 ${f1(pct(touchA, 0.5))} max ${f1(mx(touchA))}, of lift-off p50 ${f1(pct(liftA, 0.5))} max ${f1(mx(liftA))} m/s2`);
 console.log(`  ribbon: ${ribbonN} points, off the drawn way p95 ${f1(pct(ribbonSide, 0.95))} max ${f1(mx(ribbonSide))} m, height off p95 ${f1(pct(ribbonUp, 0.95))} max ${f1(mx(ribbonUp))} m, ${ribbonAhead} over 15 m off`);
 if (args.includes("--wrong")) { for (const w of wrong) console.log("   wrong", w.hex, w.t.toFixed(0), w.d.toFixed(0)); console.log("   back and forth", bfAt.join(" ")); }
 

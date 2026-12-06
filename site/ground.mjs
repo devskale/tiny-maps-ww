@@ -1,16 +1,16 @@
 // Aircraft on the ground at an airport, moved along its taxiway network (site/data/taxiways/<ICAO>.json, from
 // OpenStreetMap, ODbL, built by scripts/fetch_taxiways.py) instead of in a straight line between readings.
-// ADS-B ground positions are off by metres to tens of metres and come seldom, so a reading is a hint, not a place:
-// - it is snapped to the network (within 60 m, edges along its track first); two readings in a row far off it
-//   (a tow to a hangar, a taxiway OSM lacks) are believed instead, and the aircraft moves freely, blended in
-// - between readings the aircraft follows the shortest way along the network from where it is drawn to where the
-//   reading puts it, no U-turns, then on in the direction it moves; its speed eases towards the reading's, slower in
-//   the curves (sideways at most 1.5 m/s2), never backwards; standing it stays put: a reading close by does not move it
-// - a slow reading near a stand: it rolls onto the stand and turns to the stand's heading; pushed back it moves
-//   tail first
-// - lining up: on a runway it turns onto the centreline in the direction it will take off; the take-off roll itself
-//   (and a landing's roll-out while fast) belongs to the runway logic in site/aircraft.mjs; slowed down after landing
-//   the network takes over and it leaves the runway by the next exit ahead
+// ADS-B ground positions are off by metres to tens of metres and come every few seconds to every minute, so the
+// aircraft is drawn a little behind real time (see createGround), along the way between two readings already known:
+// - each reading is put on the network where the way to it from the last one costs least (see route: main taxiways
+//   before exits, runways and stands' lead-ins, few turns, no U-turn), so a reading beside a junction is not put on
+//   the exit next to it; between two readings the aircraft runs smoothly at their speeds, never back; without the
+//   next one yet it brakes and holds at the last, as one holding short; standing it is wound forward unseen
+// - a slow reading near a stand: it rolls onto the stand and turns to the stand's heading; pushed back (moving
+//   slowly against the heading it reports) it moves tail first
+// - lining up: standing on a runway it turns onto the centreline the way it faces, and the delay is worked off; the
+//   take-off roll and the landing's roll-out belong to the runway logic in site/aircraft.mjs; after landing the
+//   network takes over from where that drew it, forward only
 // Hand-overs in both directions start from where the aircraft is drawn: no jump.
 // Places here are metres east (x) and north (y) of the airport's reference point.
 
@@ -301,7 +301,7 @@ export function createGround(load) {
   // the places on the network a reading may stand for (within tol metres, the nearest point of each edge), best
   // first: by how far off it is, how far off its track the edge runs when it moves, and what the edge is (a stand's
   // lead-in or a runway only when the reading is clearly on it)
-  function candidates(G, px, py, tol, trk, slow) {
+  function candidates(G, px, py, tol, trk, slow, onRw = false) {
     const C = G.C, seen = new Set(), out = [];
     for (let i = Math.floor((px - tol) / C); i <= Math.floor((px + tol) / C); i++) for (let k = Math.floor((py - tol) / C); k <= Math.floor((py + tol) / C); k++) {
       for (const id of G.grid.get(i + ":" + k) || []) {
@@ -311,7 +311,7 @@ export function createGround(load) {
         const t = clamp(((px - ax) * e.ux + (py - ay) * e.uy) / e.len, 0, 1), qx = ax + e.ux * e.len * t, qy = ay + e.uy * e.len * t, d = Math.hypot(px - qx, py - qy);
         if (d > tol) continue;
         const along = trk == null ? 1 : 1 - Math.abs(Math.sin(R * (trk - Math.atan2(e.ux, e.uy) / R)));
-        const c = G.cls[id], score = d + 25 * (1 - along) + (c === 4 ? (slow ? 4 : 20) : c === 3 ? 8 : c === 2 ? 4 : c === 1 ? 2 : 0);
+        const c = G.cls[id], score = d + 25 * (1 - along) + (c === 4 ? (slow ? 4 : 20) : c === 3 ? (onRw ? 0 : 8) : c === 2 ? (onRw ? 8 : 4) : c === 1 ? 2 : 0);
         out.push({ e: id, t, x: qx, y: qy, d, score });
       }
     }
@@ -370,9 +370,12 @@ export function createGround(load) {
     if (G.cls[to.e] === 3 && b.gs > 2 && p.pose) {
       const [px, py] = xy(G, p.pose.lat, p.pose.lon), at0 = snap(G, px, py, 30, p.hdg);
       if (at0 && G.cls[at0.e] === 3) {
-        const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), v = Math.min(p.free?.v ?? b.gs, b.gs + 4), on = onward(G, at0, ux, uy, v * 5);
-        const pts = [[at0.x, at0.y], ...on], P = makePath(pts), L = Math.min(P.len, v * 5);
-        Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 5, s: L, v: Math.max(1, v - 2 * 5) * 0.8, soft: true }], tau: nowT, r: 0.6, re: 0.8, x: at0.x, y: at0.y, v,
+        // (its speed as drawn, braking at 2.5 m/s2 for the 4 s guessed along the runway; the drawn time at real time
+        // first, slowing to build the delay up gently, see step)
+        const v = Math.max(3, p.free?.v ?? b.gs), v1 = Math.max(3, v - 10), L0 = ((v + v1) / 2) * 4;
+        const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, at0, ux, uy, L0 + 20);
+        const pts = [[at0.x, at0.y], ...on], P = makePath(pts), L = Math.min(P.len, L0);
+        Object.assign(st, { path: P, keys: [{ t: nowT, s: 0, v, soft: false }, { t: nowT + 4, s: L, v: v1, soft: true }], tau: nowT, r: 1, re: 1, x: at0.x, y: at0.y, v,
           end: { pt: at0, dir: 0 }, landed: true });
         st.end = { pt: snap(G, at(P, L)[0], at(P, L)[1], 3) || at0, dir: dirOn(G, at0.e, pts.length > 1 ? pts : [[at0.x, at0.y]]) };
         st.oAt = null;
@@ -402,7 +405,14 @@ export function createGround(load) {
     // (the runway logic has it while it rolls fast after landing or before take-off, unless the reading is off the
     // runway already (a rapid exit taken at speed); once the network has it, only a take-off roll (see step) goes back)
     const [rx, ry] = xy(G, b.lat, b.lon), moving = b.gs > 2, nowT = p.free?.T ?? b.t0;
-    if (!g?.active && runwayHas(p, b) && !(b.gs <= 22 && rwDist(G, rx, ry) > 20)) return;
+    // (rolling out after touchdown, drawn on the ground: the network takes it now, at any speed, so the exit it takes is
+    // known before it gets there: it is drawn behind, slowing down to the exit the readings show, never past it)
+    // (touched down: the runway logic's roll-out, or simply the first ground readings after air ones, whatever mode
+    // the runway logic made of it)
+    if (was?.air) p.grTouch = b.t0;
+    const touched = p.rw?.mode === "out" || (p.grTouch != null && b.t0 - p.grTouch < 120);
+    const rollOut = touched && p.pose && p.pose.h < 1 && b.gs < 80;
+    if (!g?.active && runwayHas(p, b) && !rollOut && !(b.gs <= 22 && rwDist(G, rx, ry) > 20)) return;
     const st = p.gr || (p.gr = { active: false, off: 0, lost: 0 });
     // (how far apart its readings on the ground come, and how old they are when they come)
     if (st.active && was && !was.air) st.gap = st.gap == null ? Math.min(60, b.t0 - was.t0) : 0.7 * st.gap + 0.3 * Math.min(60, b.t0 - was.t0);
@@ -418,7 +428,9 @@ export function createGround(load) {
       if (b.gs > 0.3 && m > 3 && a > 120 && (lastRev || was.gs < 0.6)) push = true;
       else if (lastRev && b.gs > 0.3) push = true;
     }
-    const cands = candidates(G, rx, ry, 60, moving && !push ? b.trk : null, b.gs < 1.5), hit = cands[0];
+    // (on a runway now, rolling along it: the runway is no worse a place for a reading than an exit beside it)
+    const rolling = !!(st.active && st.G === G && G.cls[st.end?.pt?.e] === 3 && b.gs > 8) || (!st.active && rollOut);
+    const cands = candidates(G, rx, ry, 60, moving && !push ? b.trk : null, b.gs < 1.5, rolling), hit = cands[0];
     if (!hit) {
       // (far off the network: once may be the scatter, twice running is believed (a tow to a hangar, a taxiway OSM
       // lacks): the aircraft is then moved freely, blended from where it is drawn)
@@ -494,11 +506,14 @@ export function createGround(load) {
       begin(p, st, G, b, standPt || hit, nowT, nowMs, stand);
       return;
     }
-    // (a take-off roll ahead: the delay is worked off, see step; standing lined up on the runway or rolling on it)
-    const onRw = G.cls[hit.e] === 3 && hit.d < 25 && !(st.landed && b.acc <= 0.3);
+    // (a take-off roll ahead: the delay is worked off, see step; standing lined up on the runway, or rolling on it and
+    // getting faster. Not within three minutes of a landing, nor while it has not left the runway it landed on: a
+    // roll-out is no take-off, and is never handed back to the runway logic)
+    const recent = nowMs - (p.landedAt ?? -1e9) < 180000 || (p.grTouch != null && b.t0 - p.grTouch < 180), onRw = G.cls[hit.e] === 3 && hit.d < 25 && !st.landed && !recent;
     if (onRw && (b.gs > 13 || b.gs < 1.5)) st.catchUp = true;
-    if (b.gs > 22 && onRw) st.roll = true;
-    if (!onRw && b.gs > 2) { st.landed = false; st.catchUp = false; st.roll = false; }
+    if (b.gs > 22 && onRw && b.acc > 0.2) st.roll = true;
+    if (G.cls[hit.e] !== 3 && b.gs > 2 && b.gs < 15) st.landed = false;
+    if (G.cls[hit.e] !== 3 && b.gs > 2) { st.catchUp = false; st.roll = false; }
     // where the drawn aircraft can still change its way: soft keys (the guess along the runway after landing) give
     // way to this reading, and so does the way beyond where it is drawn
     const lk = st.keys.at(-1);
@@ -546,6 +561,8 @@ export function createGround(load) {
       const j = back && back.length > 2 ? Math.hypot(back[1][0] - from.x, back[1][1] - from.y) : Infinity;
       if (!tooLong(back) && j <= 40 && st.path.len - j >= st.s - 0.5) { cutTo(st, G, st.path.len - j); pts = back.slice(1); pts.len = back.len - j; }
     }
+    // (behind the end of its way, on it: a reading late or scattered back; left out, no reason to turn round)
+    if (!pts && project(st.path, rx, ry, 0, st.path.len).d < 20) return;
     if (!pts) {
       // (no way along the network explains it: the second such reading in a row, over 30 m off, starts it afresh at
       // the reading's place, blended over five seconds; else it is left out)
@@ -601,8 +618,10 @@ export function createGround(load) {
     // towards it: a hold until the next comes)
     const D = st.catchUp ? 0 : clamp(1.6 * (st.gap ?? 4) + (st.age ?? 1) + 3, 5, 30), d = T - st.tau;
     const still = sAt(st, st.tau + 1.5) - sAt(st, st.tau) < 0.05;
-    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : 0.6, still ? 6 : st.catchUp ? 1.6 : 1.35);
-    st.r = still ? want : st.r + clamp(want - st.r, -0.4 * dt, 0.4 * dt);
+    // (after landing gently: the drawn time at least 0.75 of real time and changing slowly, the roll-out a little
+    // longer than the real one, no sudden braking)
+    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : 1.35), rr = st.landed ? 0.1 : 0.4;
+    st.r = still ? want : st.r + clamp(want - st.r, -rr * dt, rr * dt);
     // (standing at the last reading: on in time at the same place, the delay worked off unseen; a reading moving on
     // from there gets its time after the drawn one, see reading)
     const standing = last.v < 0.5, cap = standing ? Infinity : Math.max(0, (last.t - st.tau) / 1.5), goal = Math.min(st.r, cap);

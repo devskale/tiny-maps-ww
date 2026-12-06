@@ -428,49 +428,93 @@ aircraft standing in the air) on both recordings.
 ### On the ground: the taxiway network (2026-12-06)
 
 ADS-B positions on the ground are tens of metres off and come seldom; drawn straight between them aircraft stood and
-slid on the grass beside the taxiways. Now `site/ground.mjs` moves a ground aircraft along its airport's network:
+slid on the grass beside the taxiways. `site/ground.mjs` moves a ground aircraft along its airport's network:
 `site/data/taxiways/<ICAO>.json` (OpenStreetMap, ODbL: taxiways, taxilanes, runways, stands' lead-in lines with their
-heading, holding points; per airport 20 to 210 KB before compression, in decimetres from the airport), built offline
-by `scripts/fetch_taxiways.py` for the relay's 46 airports (Austria's six, the European capitals' and hubs'); the site
-only serves the files, nothing asks Overpass when a page is open. Ways that end a few metres short of another (a
-stand's lead-in line) are joined to it.
+heading, holding points; per airport 20 to 235 KB before compression, in decimetres from the airport), built offline
+by `scripts/fetch_taxiways.py` for the relay's 46 airports; the site only serves the files, nothing asks Overpass when
+a page is open. Ways that end a few metres short of another (a stand's lead-in line) are joined to it. Since
+2026-12-06 (later) a file also has the taxiways' names (`r`, and `w` per edge); only LOWW and EDDF are fetched again
+so far, the other 44 work without them.
 
-- A reading is snapped within 60 m (edges along its track first). On the way already planned it only says how far
-  along it is (behind where it is drawn: it waits). Else the shortest way from where it is drawn (A*, no U-turns),
-  from the junction behind it when it went the other way there (moved across over 3 s), never a long detour. Once
-  unexplained a reading is left out; twice running it is followed freely, blended (a tow to a hangar, a taxiway OSM
-  lacks).
-- Between readings it rolls on at the reading's speed, easing off over 30 s, slower in curves (1.5 m/s2 sideways),
-  never backwards; standing it stays put. Its nose looks along the line ahead.
-- A slow reading within 45 m of a stand: onto the stand and turned to its heading. Stopped on a runway: lined up
-  along it, facing the way the aircraft reports it faces (its own track as sent, not the course since the last
-  reading, which may still be the taxiway it came along). A stop read up to 150 m behind where it is drawn on the way
-  planned: it stops where it is (no turning round to it).
-- The take-off roll and a fast roll-out stay with the runway logic (which waits while the network has the aircraft
-  and starts afresh from where it is drawn); any ground reading over 22 m/s (43 kt) is a roll, never held to taxi
-  speed. Below 12 m/s after landing the network takes it to the next exit ahead (and a late roll-out reading does not
-  hand it back). Every hand-over blends from where it is drawn.
+#### Drawn a little behind real time (2026-12-06, later)
 
-Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
-FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
-centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
-1.7 m and 0 degrees, parked on the stand.
+The first version guessed: between readings it ran on along the network and picked a branch at every fork. With
+readings every 4 s at VIE it still took wrong exits ("er fährt da irgendwelche Ausfahrten"), turned round after
+landing and rolled on past stops. Now nothing is guessed:
 
-Since: beyond the last reading it never runs past a fork the readings have not shown (two or more ways on within 70
-degrees, stand lead-ins not counted), braking for it; after landing the guessed way leaves the runway at the first
-rapid exit; a reading the network cannot explain keeps the way it has, and only the second one over 30 m off moves
-it onto the network at the reading's place (blended over 5 s): it never leaves the network for this (off the
-network p95 0 m in every run). Standing under 1 kt on a taxiway it brakes to a stop where it is (2 m/s2); a stop on
-its way nearer the way than a stand is a hold, not parking. The VIE runway-exit zig-zag and middle knot and the FRA
-exit, crossing and stand tangles are gone from the frame sheets.
+- What each edge is, from the network's shape for every airport (`buildGraph`, `cls`): taxiway, apron taxilane (or a
+  taxiway named "TL ..."), a way off or onto a runway (a run of taxiway under 900 m between junctions that ends on a
+  runway: exits, rapid exits, entries, crossings), runway, stand lead-in. Not by the name "Exit": at VIE OSM names the
+  bends between the two parallel taxiways so.
+- Each ground reading becomes a key on the way the aircraft took: the cheapest route from the last key (`route`: a
+  metre of taxiway costs 1, taxilane 1.2, way to a runway 1.7, runway or lead-in 4 (a runway 1 when the way starts or
+  ends on it), every turn over 35 degrees 0.25 m a degree; no U-turn: no turn over 135 degrees at a junction, over 100
+  at speed; no detour over 1.6 times the straight line plus 40 m). The reading's place is chosen with the way: each
+  edge within 60 m is scored by its distance, its angle to the track and its kind, plus half the route's cost beyond
+  the straight line, so a reading beside a junction goes on the way the aircraft can come along.
+- The aircraft is drawn at a time `tau` behind real time: 1.6 times the gap between its ground readings plus their
+  age plus 3 s (5 to 30 s; at VIE 7 to 10 s). Between keys the distance runs as a cubic with the readings' speeds as
+  slopes (never back); the drawn time runs at 0.6 to 1.35 times real time to keep the delay, up to 6 times where the
+  readings show it standing (unseen); it never passes the last key: the aircraft brakes and holds there until the next
+  reading. A standing aircraft is wound on in time at its place, and a reading that moves on gets its key after the
+  drawn time.
+- After landing the network takes the roll-out at the first ground reading after touchdown (the runway logic's
+  roll-out, or simply the first ground reading after air ones: at VIE the runway logic sometimes called a landing a
+  take-off), at any speed, from where the aircraft is drawn: 4 s guessed on along the runway braking at 2.5 m/s2,
+  then the readings. The drawn time slows to 0.75 of real time over a few seconds, so the roll-out is drawn a little
+  longer and gentler than the real one while the delay builds up, and the exit is known from the readings before the
+  aircraft gets there: it turns off where the readings did, never rolls past it and never turns round on the runway.
+  Rolling on the runway a reading counts on the runway rather than on an exit beside it. A reading behind where it is
+  drawn on its own way is left out. When the network takes an aircraft from a free or runway-logic drawing past the
+  exit it took (a page opened mid roll-out), it starts from the junction behind it (up to 80 m), as far along the exit
+  as it had come, moved across over 3 s. Once the network has it, only a take-off roll (getting faster on a runway,
+  not within 3 minutes of a landing) gives it back to the runway logic.
+- Lining up (standing on a runway, or rolling on it over 13 m/s) the delay is worked off; the take-off roll goes to
+  the runway logic from where it is drawn, blended into real time over 4 to 12 s (a slightly quicker roll). The hand-
+  over sets the free prediction's last place to the drawn one too: before, the free prediction had already moved on
+  to real time and "never backwards" pulled the aircraft there in one frame (a jump of up to 360 m at lift-off).
+- Pushback: slowly (0.3 to 4 m/s) against the heading it reports (the relay sends the heading on the ground), from
+  standing: drawn tail first until it stands again. A slow reading within 45 m of a stand: onto the stand, turned to
+  its heading. Standing on a runway: lined up the way it faces. The nose turns at most 25 degrees a second.
+- A reading after a long gap far along the network (over 400 m, or 40 s at its speed) starts it afresh there,
+  blended over 5 s; one the network cannot explain is left out, the second running over 30 m off starts it afresh.
+- The route ribbon's flown part (`flown()` in site/aircraft.mjs) is the way the aircraft was drawn (a place whenever
+  the heading turned 3 degrees, the height changed 25 m or 15 s went by), after the relay's trail up to where the page
+  started drawing it (its ground points put on the network, its heights eased into the drawn one over 4 km). Before,
+  this page's readings were drawn into it: they lie ahead of the aircraft (seconds old, the aircraft drawn behind or
+  braking), beside the taxiway and at barometric height, which drew the spike forward and back at taxi, take-off and
+  landing.
 
-Weak: the back-and-forth count (a half second's move against the one before) is 0 to 3 per run, not 0 (re-anchoring
-after a wrong branch, and once a spur up a taxilane past the turn to the VIE apron); with readings every 10 to 30 s
-it lags the truth by 50 to 200 m (median), more than before at forks (it waits there for a reading), and it still
-rolls on to a stand or a line-up the real one already stands at (200 m in the worst run); in the 20 s mid-taxi hold
-it moves 0 to 25 m at VIE and up to 115 m at FRA with readings every 10 s (an overshoot, then a re-anchor); with
-readings every 30 s an aircraft may line up past the real place and turn round there; pushback is not drawn tail
-first; holding points are not stopped at unless the readings stop there.
+Measured with `scripts/test_air_real.mjs REC.jsonl ICAO [--site DIR] [--sheets DIR] [--wrong]`: real adsb.fi
+answers recorded on 2026-12-06 (VIE 10 nm and FRA 6 nm, each every 4 s, 22 min; and a second 24 min VIE recording),
+played through the page's code at 10 frames a second, judged against the readings. Before = the round before
+(2026-12-06, commit e2dd8bbc), after = now.
+
+| VIE, 22 min, 36 aircraft | before | after |
+| --- | --- | --- |
+| drawn way to each taxiing reading (30 s before to 90 s after it), p95 / max | 13 / 57 m | 5 / 28 m |
+| stretches of 30 m that no reading within 60 s shows | 19 | 8 |
+| U-turns / back onto the runway, 7 landings | 2 / 0 | 0 / 0 |
+| back and forth (a half second's move against the one before) | 34 | 4 |
+| rolled past a stop, max | 67 m | 0.3 m |
+| pushbacks drawn tail first | 0 of 3 | 2 of 3 |
+| heading rate max | 540 deg/s | 54 deg/s |
+| ribbon off the drawn way p95 / max, height off max | 16 / 537 m, 108 m | 4 / 29 m, 2.5 m |
+| largest acceleration within 15 s of touchdown, p50 / max | 5.5 / 51 m/s2 | 7.1 / 57 m/s2 |
+| largest acceleration within 15 s of lift-off, p50 / max | 4.5 / 76 m/s2 | 4.5 / 59 m/s2 |
+| delay while moving p50 / p95 | 0 | 10 / 22 s |
+
+Second VIE recording (24 min, 49 aircraft, 7 landings on 34): U-turns after landing 4 to 0, back onto the runway 0
+to 0, back and forth 31 to 11, stretches no reading shows 20 to 8, rolled past a stop max 51 to 12 m, ribbon max 520
+to 24 m, delay p50 7.5 s. FRA (readings on the ground 20 to 60 s apart): drawn way to each reading p95 170 to 23 m,
+stretches no reading shows 50 to 22, U-turns after landing 2 to 1, back onto the runway 2 to 2, delay p50 20 s.
+
+Stills of flying along at VIE with the route on (local replay of the recording): the ribbon comes along the entry
+taxiway onto the runway and ends at the aircraft at line-up, climbs with it after lift-off, and follows runway 34 and
+the exit after landing, without the spike.
+
+`scripts/test_air_ground.mjs` (made-up readings) still runs; its "behind the truth" and the line-up and parking
+checks are taken at the truth's moment and now count the delay.
 
 ## Weak points
 
@@ -495,5 +539,12 @@ first; holding points are not stopped at unless the readings stop there.
   is an estimate from a typical speed.
 - On the ground at airports without a network file (beyond the relay's 46) aircraft are still drawn straight
   between readings.
+- On the ground an aircraft is drawn 5 to 30 s behind real time (at VIE about 10 s) and holds when its next reading is
+  late; where ground readings come a minute apart (FRA in the 2026-12-06 recording) it holds often and is re-anchored
+  after long gaps; after landing at FRA (no ground readings during the roll-out there) it is still drawn back onto the
+  runway or turned now and then. Holds: 70 in 22 min at VIE (a late reading), each a few seconds. The card's speed is the reading's,
+  not the delayed drawn one.
+- Only LOWW and EDDF have the taxiways' names in their network files; the classes come from the network's shape for
+  all, but `python3 -I scripts/fetch_taxiways.py` (46 Overpass requests) would add names everywhere.
 - Far out with many aircraft the frame cost has not been profiled with the grid's extra aircraft (no point sprites
   below a pixel size yet).
