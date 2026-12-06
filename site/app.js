@@ -4761,7 +4761,7 @@ function flyStep() {
   f.t = now;
   // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
   air?.step?.(now);
-  const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  const P = air?.poseNow(f.hex, now), a = air?.get(f.hex);
   if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {

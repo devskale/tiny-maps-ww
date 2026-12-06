@@ -1525,10 +1525,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     step(now) { poses(now); stepped = true; stepAt = now; },
     // (flying along a long route the camera goes far out: the aircraft still drawn and read there; null: as started)
     setMinZoom(z) { minZoom = z ?? minZoom0; },
-    poseNow(hex) {
+    // (at: the moment the poses were stepped to (step(now)): the pose exactly as the layer draws it. Moved on to the clock's
+    // reading instead, the camera stood ahead of the model by the time the step itself took, a few centimetres to a few
+    // decimetres at cruise with the clock's ticks, different every frame: the aircraft jiggled along its path, most
+    // seen from the side, where that path runs across the screen)
+    poseNow(hex, at) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;
-      const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
+      const dt = Math.max(0, Math.min(0.1, ((at ?? performance.now()) - lastPoseAt) / 1000)), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
         scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0,
