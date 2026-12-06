@@ -530,6 +530,9 @@ try {
     hash: "map", attributionControl: false, fadeDuration: 200,
     // sharp enough on any phone, without drawing 3x3 pixels per point
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
+    // smoothed edges on computers (the planes' and houses' edges shimmered as they moved); phones, sharp at their
+    // pixel density anyway, keep the cheaper plain edges
+    canvasContextAttributes: { antialias: matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches },
     // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
     cancelPendingTileRequestsWhileZooming: true,
   });
