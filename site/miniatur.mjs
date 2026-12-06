@@ -39,7 +39,8 @@ const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries
    own, uncut, so the service's own 404s or filler draw the coast (its 1:50m line is off by up to a kilometre or two),
    and only tiles clearly beyond it are not fetched; cut: such a tile is cut along the outline widened by loose km
    instead (Uruguay's service answers outside its photos with a coarse patchwork, not one colour). from: the zoom its
-   photos begin at (Japan's service shows Landsat below 14, with credits of its own) */
+   photos begin at, as the service counts its tiles (Japan's shows Landsat below 14, with credits of its own); its
+   256-point tiles of zoom 14 are drawn from the map's zoom 13 on, so the layer starts one zoom earlier */
 const LAND = (...ids) => ids.map((id) => `welt/land/${id}.json`);
 export const NATIONAL = [
   { id: "by", url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", box: [8.9, 47.2, 13.9, 50.6], max: 19,
@@ -525,7 +526,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // (basemap.at's tiles reach beyond Austria, white there: on the world map cut to the border, see region)
   const clip = world && border && clipProtocol(addProtocol);
   const AT_TILES = clip ? region("at", BASEMAP, border) : BASEMAP;
-  const nat = clip ? NATIONAL.map((r) => ({ ...r, from: r.from || NAT_FROM,
+  const nat = clip ? NATIONAL.map((r) => ({ ...r, tileFrom: r.from || 0, from: r.from ? r.from - 1 : NAT_FROM,
     tiles: region(r.id, r.url, (r.border || [`ortho/${r.id}.json`]).map(data), r.filler, { loose: r.loose, cut: r.cut, box: r.loose && r.box, from: r.from }) })) : [];
   const low = () => tier() === "eco";
   let on = false, paint, roof, fly = false;
@@ -750,7 +751,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     const put = (layer, at) => { if (!map.getLayer(layer.id)) map.addLayer(layer, at); };
     // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
     if (world) {
-      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, minzoom: r.from, maxzoom: r.max, bounds: r.box, attribution: "" });
+      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, minzoom: r.tileFrom, maxzoom: r.max, bounds: r.box, attribution: "" });
       if (REGIONS.has("at")) load(REGIONS.get("at")).catch(() => {});
       put({ id: "sat-bm", type: "raster", source: "sat-bm", maxzoom: 7.2, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
       put({ id: "sat-s2", type: "raster", source: "sat-s2", minzoom: 5.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1] } }, before);
