@@ -1,19 +1,34 @@
-// The aircraft relay: one small server that asks an open ADS-B service for the aircraft around a few fixed regions,
-// at most once a second for everyone, and hands the map's visitors what lies in their view, plus a board of the
-// arrivals and departures it saw at an airport. No visitor ever asks the ADS-B service directly (docs/aircraft.md).
+// The aircraft relay: one small server that asks an open ADS-B service for the aircraft around fixed circles, at most
+// once per AIR_GAP_MS for everyone, and hands the map's visitors what lies in their view, plus a board of the arrivals
+// and departures it saw at an airport. No visitor ever asks the ADS-B service directly (docs/aircraft.md).
+//
+// What it reads: the fast regions (Vienna's airport, Austria and its neighbours, 22 European capitals) at their own
+// rates while someone looks at them closely, and in the gaps between those the circles of a fixed world grid
+// (relay/grid.json, scripts/air_grid.py) that someone's view covers, the busiest and those nearest the view's middle
+// first. Between readings it keeps every aircraft and moves it on along its track (or its known route), for a few
+// minutes. Nobody looking: no request at all.
 //
 //   deno run --allow-net --allow-env --allow-read relay/air.mjs
 //   AIR_PORT=8790                         port (127.0.0.1 unless AIR_HOST says otherwise)
 //   AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at   the pages allowed to read it (CORS)
 //   AIR_ALWAYS=wien                       regions read even when nobody looks (their boards keep their history)
 //   AIR_GAP_MS=1100                       the least time between two requests to the primary source
-//   AIR_FALLBACK_PER_DAY=400              how many requests a day the fallback may take (adsb.lol: 500 a day per address)
+//   AIR_GRID=off                          no world grid: only the fast regions, as before 2026-12-06
+//   AIR_FALLBACK_PER_DAY=100              how many requests a day the fallback may take (adsb.lol: 500 a day per address,
+//                                         shared with the traces below: these keep 100 of them)
+//   AIR_TRACE_PER_DAY=400                 how many aircraft traces a day the cards may ask adsb.lol for (earlier legs today)
+//   AIR_STATE_DIR=/var/lib/air            where the relay keeps what it learns (take-off and landing times, 45 days);
+//                                         none: kept in memory only
 //   ADSBLOL_KEY=...                       a key for adsb.lol, if one was given (more requests a day, see its terms)
 //   AIR_REPLAY=reading.json               no network: a recorded reading (adsb.fi's format), moved on along each track
+//   AIR_SYNTH=world                       no network: made-up traffic between the world's hubs (relay/synth.mjs), for tests
 //   AIR_NO_ROUTES=1                       no route lookups (standing-data files from GitHub)
+//   AIR_GLOBAL=                           a source of all aircraft worldwide in one call (none yet: see GLOBAL below)
 // local/serve.mjs runs the same code inside the portable app, under /air on its own address.
 
 import AIRPORTS from "./airports.json" with { type: "json" };
+import GRID from "./grid.json" with { type: "json" };
+import WORLD_AIRPORTS from "./world-airports.json" with { type: "json" };
 
 const R = Math.PI / 180, NM = 1852, FT = 0.3048, KT = NM / 3600;
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
@@ -31,10 +46,28 @@ export const REGIONS = [
     ["kyjiw", 50.45, 30.52], ["istanbul", 41.0, 28.98], ["riga", 56.95, 24.1], ["budapest", 47.5, 19.04], ["zuerich", 47.4, 8.55]]
     .map(([id, lat, lon]) => ({ id, lat, lon, nm: 200, every: 15000 })),
 ];
-for (const g of REGIONS) {
-  const dLat = (g.nm * NM) / 111320, dLon = dLat / Math.cos(g.lat * R);
+// the world grid: circles of 250 nautical miles over land with cities, busy airspace and busy sea lanes (no empty
+// ocean, no polar caps, no empty deserts), each with a prior weight of the traffic to expect there. Made once by
+// scripts/air_grid.py. Read only while a view covers a circle and in the gaps the fast regions leave
+export const CELLS = GRID.map(([lat, lon, w], i) => ({ id: "g" + i, lat, lon, nm: 250, prior: w, cell: true }));
+for (const g of [...REGIONS, ...CELLS]) {
+  const dLat = (g.nm * NM) / 111320, dLon = dLat / Math.max(0.05, Math.cos(g.lat * R));
   g.box = [g.lon - dLon, g.lat - dLat, g.lon + dLon, g.lat + dLat];
 }
+// a fast region counts as close-up demand only from a view at this zoom or closer: a world or continent view would
+// otherwise want all 24 at their rates (1.5 requests a second, three times the budget); far out the grid covers them
+export const FAST_ZOOM = 5;
+// a grid circle: read at most every CELL_MIN ms (one a ride along is in: RIDE_MIN), at least every CELL_MAX ms while
+// it is wanted (then before any busier one), and one whose middle lies this deep inside a fast region that is read
+// is left to that region (150 nm deep: most of the circle inside it; one at a region's edge, as Frankfurt in the
+// Austria and Zurich regions, is read on its own)
+const CELL_MIN = 6000, RIDE_MIN = 3000, CELL_MAX = 600000, COVER_NM = 150, SPARSE = 10;
+// how long an aircraft is kept without a reading: moved on along its way meanwhile. A fast region's aircraft that
+// its region's next readings no longer have is gone after MISSING s (as before: the boards' landings rely on it); any
+// other after KEEP s (the grid's circles come round every few minutes); one standing on the ground after GROUND_KEEP s
+export const MISSING = 60, KEEP = 270, GROUND_KEEP = 90, MISSING_LOW = 25;
+// (low near an airport: under 3,000 ft within 15 km of one: an aircraft gone from a reading there has most likely
+// landed or dropped below the receivers; it goes after MISSING_LOW s, not flown on at its last height)
 
 // what kind of model an aircraft gets: S small (propeller, business jet), R regional, N narrow body, W wide body,
 // H helicopter. By its type code first, by its emitter category only where the type says nothing (a Cessna 441
@@ -81,6 +114,8 @@ export function normalise(a, now, src) {
     // seen on 2026-12-06 at VIE, an A319 turning off the runway kept "track 295.66" for half a minute)
     alt, gs: num(a.gs), trk: ground ? num(a.true_heading) ?? num(a.track) : num(a.track) ?? num(a.true_heading), vr: num(a.baro_rate) ?? num(a.geom_rate),
     pt: now - age, cat: a.category || "", cls: modelClass(t, a.category), src,
+    // (the transponder code it sends, four octal digits)
+    sq: typeof a.squawk === "string" && /^[0-7]{4}$/.test(a.squawk) ? a.squawk : "",
   };
 }
 
@@ -101,6 +136,157 @@ function crossTrack(lat, lon, a, b) {
   const xt = Math.asin(Math.sin(d13) * Math.sin(t13 - t12)) * 6371000;
   const along = Math.acos(Math.max(-1, Math.min(1, Math.cos(d13) / Math.cos(xt / 6371000)))) * 6371000;
   return { xt: Math.abs(xt), along, len: dist(a.lat, a.lon, b.lat, b.lon) };
+}
+
+// the point a distance d (metres) from a place along the great circle that starts out on bearing b (degrees)
+export function travel(lat, lon, b, d) {
+  const k = d / 6371000, p1 = lat * R, l1 = lon * R, t = b * R;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(k) + Math.cos(p1) * Math.sin(k) * Math.cos(t));
+  const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(k) * Math.cos(p1), Math.cos(k) - Math.sin(p1) * Math.sin(p2));
+  return { lat: p2 / R, lon: ((l2 / R + 540) % 360) - 180 };
+}
+
+// where an aircraft is s seconds after its reading, as far as can be told without a new one: standing on the ground
+// it stays; in the air it flies on at its ground speed, along the great circle to its destination when its checked
+// route is known and it is heading there (within 30 degrees), else along the great circle its track starts; climbing or
+// sinking at its rate for at most two minutes (then level), never below 2,000 ft unless it was lower, never above its
+// height or 41,000 ft, whichever is more; and never past its destination. Returns place, height (ft) and track
+export function moveOn(a, s, route = null) {
+  if (!(s > 0) || a.ground || !(a.gs > 30)) return { lat: a.lat, lon: a.lon, alt: a.alt, trk: a.trk };
+  // (low and coming down: about to land; not flown on past half a minute, it would sail over the field at its height)
+  if (a.alt != null && a.alt < 3000 && (a.vr ?? 0) < -300) s = Math.min(s, 30);
+  let d = a.gs * KT * s, trk = a.trk ?? 0, at;
+  const to = route?.to;
+  if (to && Number.isFinite(to.lat) && a.trk != null) {
+    const left = dist(a.lat, a.lon, to.lat, to.lon), b0 = bearing(a.lat, a.lon, to.lat, to.lon);
+    if (left > 20000 && angle(a.trk, b0) < 30) {
+      d = Math.min(d, left * 0.97);
+      at = travel(a.lat, a.lon, b0, d);
+      trk = bearing(at.lat, at.lon, to.lat, to.lon);
+    }
+  }
+  if (!at) {
+    at = travel(a.lat, a.lon, trk, d);
+    // (the bearing at the end of that great circle: the track it then flies)
+    trk = (bearing(at.lat, at.lon, a.lat, a.lon) + 180) % 360;
+  }
+  let alt = a.alt;
+  if (alt != null && a.vr) {
+    alt += (a.vr / 60) * Math.min(s, 120);
+    alt = Math.max(Math.min(a.alt, 2000), Math.min(Math.max(a.alt, 41000), alt));
+  }
+  return { lat: at.lat, lon: at.lon, alt, trk };
+}
+
+// the world's airports with scheduled service (relay/world-airports.json, OurAirports, public domain; written by
+// scripts/air_airports.py), by squares of a degree: the airport an aircraft took off from or landed at anywhere
+export const WORLD = WORLD_AIRPORTS.map(([icao, iata, name, city, lat, lon, ft]) => ({ icao, iata, name, city, lat, lon, ft }));
+const worldGrid = new Map(), worldByIata = new Map(), worldByIcao = new Map();
+for (const a of WORLD) {
+  const k = Math.floor(a.lat) + ":" + Math.floor(a.lon);
+  (worldGrid.get(k) || worldGrid.set(k, []).get(k)).push(a);
+  worldByIata.set(a.iata, a); worldByIcao.set(a.icao, a);
+}
+export function airportNear(lat, lon, within = 8000) {
+  let best = null, bd = within;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const a of worldGrid.get((Math.floor(lat) + i) + ":" + (Math.floor(lon) + j)) || []) {
+    const d = dist(lat, lon, a.lat, a.lon);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
+// an aircraft's flights in a readsb trace (adsb.lol's /1/trace/full: { timestamp, trace: [[s after timestamp, lat, lon,
+// altitude ft or "ground", ground speed, track, flags, ...]] }): each stretch in the air is a flight, split where the
+// trace marks a new leg (flag 2) or where it was out of reach for over 20 minutes while low on both sides. Its take-off
+// and landing at the airport nearest the last point on the ground before (the first after) it, or the first (last)
+// point in the air when low. Times in seconds (UTC). The flight still under way (in the air at the trace's end) is last
+export function legsOf(tr, near = airportNear) {
+  const t0 = Number(tr?.timestamp) || 0, pts = Array.isArray(tr?.trace) ? tr.trace : [];
+  const P = pts.filter((p) => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]))
+    .map((p) => ({ t: t0 + p[0], lat: p[1], lon: p[2], ground: p[3] === "ground", alt: p[3] === "ground" ? 0 : Number(p[3]) || 0, leg: (p[6] & 2) !== 0 }));
+  const legs = [];
+  let cur = null, prev = null;
+  for (const p of P) {
+    const split = prev && (p.leg || (!p.ground && !prev.ground && p.t - prev.t > 1200 && p.alt < 10000 && prev.alt < 10000));
+    if (!p.ground) {
+      if (!cur || split || prev?.ground) { cur = { pts: [], before: prev?.ground && !split ? prev : null, after: null }; legs.push(cur); }
+      cur.pts.push(p);
+    } else if (cur && !cur.after && prev && !prev.ground) cur.after = p;
+    prev = p;
+  }
+  return legs.map((L, i) => {
+    const a = L.pts[0], b = L.pts.at(-1), last = i === legs.length - 1 && !L.after;
+    const offAt = L.before || (a.alt < 3000 ? a : null), onAt = L.after || (!last && b.alt < 3000 ? b : null);
+    return {
+      from: offAt && near(offAt.lat, offAt.lon, L.before ? 8000 : 25000), off: offAt ? a.t : null,
+      to: onAt && near(onAt.lat, onAt.lon, L.after ? 8000 : 25000), on: onAt ? (L.after ? L.after.t : b.t) : null, now: last,
+    };
+  });
+}
+
+// Avinor's flight feed (https://asrv.avinor.no/XmlFeed/v1.0, NLOD 2.0) as a list: flight number, airline, scheduled
+// time, A(rrival) or D(eparture), the other airport (IATA), and its status: N new information, E new time, D departed,
+// A arrived, C cancelled, with the status's time
+export function parseAvinor(xml) {
+  const out = [], tag = (s, n) => (new RegExp(`<${n}>([^<]*)</${n}>`).exec(s) || [])[1] || "";
+  for (const m of xml.matchAll(/<flight\b[^>]*>([\s\S]*?)<\/flight>/g)) {
+    const f = m[1], st = /<status\s+code="([A-Z])"(?:\s+time="([^"]+)")?/.exec(f);
+    const sched = Date.parse(tag(f, "schedule_time"));
+    if (!Number.isFinite(sched)) continue;
+    out.push({ id: tag(f, "flight_id"), airline: tag(f, "airline"), sched: sched / 1000, dir: tag(f, "arr_dep"), other: tag(f, "airport"),
+      st: st?.[1] || "", at: st?.[2] ? Date.parse(st[2]) / 1000 : null });
+  }
+  return out;
+}
+
+// the usual time of a flight's take-off or landing, from what the relay saw on earlier days: events [{ t (s, UTC), f,
+// o (the route then) }] of one callsign, one kind, one airport. Only those on the same route as now: at least three in
+// the last 14 days (the newest not older than 21 days); the same weekday's of the last three weeks when there are three
+// of them, else those of the 14 days. Their middle (median) time of day, their spread (median distance from it) under
+// 15 minutes. A new schedule: when the newest three all lie over half an hour from that middle on the same side, only
+// they count; when the newest two do, it is not clear yet (none). One late day on its own changes nothing. Returns that
+// time of day on the day nearest `near` (s), or null
+export function usualTime(events, from, to, nowS, near = nowS) {
+  const day = 86400, route = events.filter((e) => e.f === from && e.o === to && e.t <= nowS && nowS - e.t < 21 * day).sort((p, q) => p.t - q.t);
+  const list = route.filter((e) => nowS - e.t < 14 * day);
+  if (list.length < 3) return null;
+  const wd = new Date(near * 1000).getUTCDay(), same = route.filter((e) => new Date(e.t * 1000).getUTCDay() === wd);
+  let use = same.length >= 3 ? same : list;
+  // (times of day as seconds from the first one's, within half a day either way: a flight round midnight stays together)
+  const ref = use[0].t % day, off = (e) => ((((e.t % day) - ref) % day) + day * 1.5) % day - day / 2;
+  const mid = (L) => (L.length % 2 ? L[(L.length - 1) / 2] : (L[L.length / 2 - 1] + L[L.length / 2]) / 2);
+  const middle = (L) => mid(L.map(off).sort((p, q) => p - q));
+  let med = middle(use);
+  const away = use.slice(-3).map((e) => off(e) - med), side = (L) => L.every((v) => v > 1800) || L.every((v) => v < -1800);
+  if (away.length === 3 && side(away)) { use = use.slice(-3); med = middle(use); }
+  else if (side(away.slice(-2))) return null;
+  const x = use.map(off), mad = mid(x.map((v) => Math.abs(v - med)).sort((p, q) => p - q));
+  if (mad >= 900) return null;
+  const tod = (((ref + med) % day) + day) % day, base = Math.floor(near / day) * day;
+  let best = base + tod;
+  for (const k of [-1, 1]) if (Math.abs(base + k * day + tod - near) < Math.abs(best - near)) best = base + k * day + tod;
+  return { t: Math.round(best), n: use.length, mad: Math.round(mad) };
+}
+
+// an airframe's airline from its sightings [[prefix, t (s)], ...] (a sighting a callsign, at most one an hour):
+// each weighs less the older it is (half after three weeks); the airline with over 80 % of the weight and two
+// sightings or more is its airline. A new owner (a sale, a lease return, a merger as Lauda into Ryanair): when the
+// newest three or more sightings, on two days at least, all name another airline, that one, and the old one as
+// `was`. One day under another callsign (a wet lease, a charter) changes nothing. Returns { owner, was } or null
+export function ownerFrom(sightings, now) {
+  if (!sightings?.length) return null;
+  const w = new Map(), n = new Map();
+  for (const [k, t] of sightings) { w.set(k, (w.get(k) || 0) + 0.5 ** ((now - t) / (21 * 86400))); n.set(k, (n.get(k) || 0) + 1); }
+  let best = null, bw = 0, all = 0;
+  for (const [k, v] of w) { all += v; if (v > bw) { bw = v; best = k; } }
+  let owner = (n.get(best) || 0) >= 2 && bw > 0.8 * all ? best : null;
+  // (the newest run of one airline, if it is not the owner: three sightings on two days or more switch it)
+  const last = sightings[sightings.length - 1][0];
+  let run = 0, days = new Set();
+  for (let i = sightings.length - 1; i >= 0 && sightings[i][0] === last; i--) { run++; days.add(Math.floor(sightings[i][1] / 86400)); }
+  if (last !== owner && run >= 3 && days.size >= 2) return { owner: last, was: owner && owner !== last ? owner : best !== last ? best : null };
+  return owner ? { owner, was: null } : null;
 }
 
 // an aircraft's state at an airport: "L" clearly landing there (on the runway's line, coming down along a glide
@@ -130,19 +316,41 @@ export function createRelay(opts = {}) {
     origins: (opts.origins ?? env("AIR_ORIGINS", "https://maps.nenaj.at,https://world.nenaj.at")).split(",").map((s) => s.trim()).filter(Boolean),
     always: new Set((opts.always ?? env("AIR_ALWAYS", "")).split(",").map((s) => s.trim()).filter(Boolean)),
     gap: Math.max(1000, Number(opts.gap ?? env("AIR_GAP_MS", "1100")) || 1100),
-    fallbackPerDay: Math.max(0, Math.min(7000, Number(opts.fallbackPerDay ?? env("AIR_FALLBACK_PER_DAY", "400")) || 0)),
+    fallbackPerDay: Math.max(0, Math.min(7000, Number(opts.fallbackPerDay ?? env("AIR_FALLBACK_PER_DAY", "100")) || 0)),
+    tracePerDay: Math.max(0, Math.min(7000, Number(opts.tracePerDay ?? env("AIR_TRACE_PER_DAY", "400")) || 0)),
+    stateDir: opts.stateDir ?? env("AIR_STATE_DIR", ""),
     lolKey: opts.lolKey ?? env("ADSBLOL_KEY", ""),
     replay: opts.replay ?? env("AIR_REPLAY", ""),
     routes: !(opts.noRoutes ?? env("AIR_NO_ROUTES", "") === "1"),
+    grid: (opts.grid ?? env("AIR_GRID", "on")) !== "off",
+    synth: opts.synth ?? env("AIR_SYNTH", ""),
+    global: opts.global ?? env("AIR_GLOBAL", ""),
     ua: "tiny-maps-air-relay/1 (+https://github.com/marselnenaj/tiny-maps)",
     log: opts.log ?? ((...a) => console.error(new Date().toISOString(), ...a)),
   };
+  // (the clock and, for the checks, a source in place of the network: opts.clock() in ms, opts.source(circle, which)
+  // answering as adsb.fi does, { now, ac })
+  const clock = opts.clock || (() => Date.now());
   const store = new Map();                 // hex -> the aircraft's latest reading
   const farShown = new Map();   // zoom -> hex -> when it was last handed out far out (see the cells below)
-  const wantedAt = new Map();              // region -> when someone last looked at it
-  const readAt = new Map();                // region -> when it was last read
-  const stats = { primary: 0, fallback: 0, fails: 0, replay: 0, lastError: "", lolRemaining: null };
+  const wantedAt = new Map();              // region or grid circle -> when someone last looked at it
+  const readAt = new Map();                // region or grid circle -> when it was last read
+  // per grid circle: how near the middle of a view it lay (1 in the middle, less to the view's edge; the most of the
+  // last minute's views), when a ride along was in it, and how many aircraft its readings had (learnt, see merge)
+  const centralOf = new Map(), rideAt = new Map(), traffic = new Map();
+  // the last few minutes of readings: which circle, when (the pruning asks whether a circle was read again without
+  // an aircraft it had)
+  const reads = [];
+  const stats = { primary: 0, fallback: 0, fails: 0, replay: 0, synth: 0, grid: 0, fast: 0, global: 0, lastError: "", lolRemaining: null };
   let primaryDownUntil = 0, primaryFails = 0, lastPrimary = 0, lastFallback = 0, lolResetAt = 0, busy = false, stopped = false;
+  const cellsOn = O.grid ? CELLS : [];
+  // (made-up world traffic in place of the network, AIR_SYNTH=world: relay/synth.mjs, loaded only then)
+  let synth = null;
+  const source = opts.source || (O.synth ? async (g) => {
+    synth ||= (await import("./synth.mjs")).createSynth();
+    stats.synth++;
+    return synth.query(g.lat, g.lon, g.nm, clock() / 1000);
+  } : null);
 
   /* ---------- the sources ---------- */
   const SOURCES = {
@@ -153,6 +361,12 @@ export function createRelay(opts = {}) {
   };
   async function fetchRegion(g, which) {
     const s = SOURCES[which];
+    if (source) {
+      const j = await source(g, which);
+      merge(j.ac || [], Number(j.now) || clock() / 1000, s.name, g);
+      readAt.set(g.id, clock());
+      return true;
+    }
     const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
     if (which === "adsblol" && O.lolKey) headers["api-auth"] = O.lolKey;
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
@@ -161,27 +375,43 @@ export function createRelay(opts = {}) {
       if (which === "adsblol") {
         const rem = Number(r.headers.get("x-ratelimit-remaining")), reset = Number(r.headers.get("x-ratelimit-reset"));
         if (Number.isFinite(rem)) stats.lolRemaining = rem;
-        if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = Date.now() + reset * 1000;
+        if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
       }
-      if (r.status === 429) { const ra = Number(r.headers.get("Retry-After")) || 60; if (which === "adsblol") lolResetAt = Date.now() + ra * 1000; throw new Error("429"); }
+      if (r.status === 429) { const ra = Number(r.headers.get("Retry-After")) || 60; if (which === "adsblol") lolResetAt = clock() + ra * 1000; throw new Error("429"); }
       if (!r.ok) throw new Error("HTTP " + r.status);
       const j = await r.json();
-      let now = Number(j.now) || Date.now() / 1000;
+      let now = Number(j.now) || clock() / 1000;
       if (now > 1e12) now /= 1000;
       const list = j.ac || j.aircraft || [];
-      merge(list, now, s.name);
-      readAt.set(g.id, Date.now());
+      merge(list, now, s.name, g);
+      readAt.set(g.id, clock());
       return true;
     } finally { clearTimeout(timer); }
   }
-  function merge(list, now, src) {
+  // a reading of the circle g (a fast region, a grid circle; none for a worldwide source): its aircraft into the store,
+  // and for a grid circle how many it had, learnt (half the old number, half the new: a circle that keeps coming back
+  // empty is soon read seldom)
+  function merge(list, now, src, g = null) {
+    let n = 0;
+    if (g) { reads.push({ g, at: clock() / 1000 }); while (reads.length && reads[0].at < clock() / 1000 - KEEP - 30) reads.shift(); }
     for (const raw of list) {
       const a = normalise(raw, now, src);
       if (!a) continue;
+      n++;
+      a.via = g ? (g.cell ? "grid" : "fast") : "global";
       const was = store.get(a.hex);
       if (was && was.pt > a.pt) continue;
       if (was && !a.cs) a.cs = was.cs;
-      a.seenAt = Date.now();
+      // (its last airline callsign, kept three days with the learnt times: parked aircraft often send none, and the
+      // card still knows whose it is: "laut letztem Flug")
+      if (/^[A-Z]{3}\d/.test(a.cs)) { lastCs.set(a.hex, { cs: a.cs, t: Math.round(a.pt) }); sightAirline(a.hex, a.cs, a.pt, a.r); }
+      // (from the ground into the air, or back, between two readings at most 90 s apart, at one of the world's
+      // airports that has no board of its own: a take-off or a landing, learnt; the boards' airports learn above)
+      if (was && was.ground !== a.ground && a.pt - was.pt < 90) {
+        const ap = airportNear(a.lat, a.lon, 6000);
+        if (ap && !apByIcao.has(ap.icao)) learn(a, a.ground ? "L" : "D", ap.icao, (a.pt + was.pt) / 2);
+      }
+      a.seenAt = clock();
       // its height and speed over the last half hour, a reading every 30 s at most (60 at most, for the card's
       // profiles), and since when it is in the readings; gone with it from the store
       a.first = was?.first ?? a.pt;
@@ -191,8 +421,18 @@ export function createRelay(opts = {}) {
         a.hist.push([Math.round(a.pt), a.ground ? 0 : a.alt ?? null, a.gs == null ? null : Math.round(a.gs)]);
         if (a.hist.length > 60) a.hist.shift();
       }
+      // (and its way over the last half hour, a place every 8 s at most or sooner in a turn, 240 at most: the flown
+      // part of its route on the map, at the heights flown: [time, lat, lon, ft above the sea, 0 on the ground])
+      a.trail = was?.trail || [];
+      const lt = a.trail[a.trail.length - 1];
+      if (!lt || a.pt - lt[0] >= 8 || (a.pt - lt[0] >= 2 && was?.trk != null && a.trk != null && angle(a.trk, was.trk) > 4)) {
+        a.trail.push([Math.round(a.pt), Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? 0 : Math.round(a.alt ?? 0)]);
+        while (a.trail.length > 240 || (a.trail.length && a.pt - a.trail[0][0] > 1800)) a.trail.shift();
+      }
       store.set(a.hex, a);
     }
+    if (g?.cell) traffic.set(g.id, traffic.has(g.id) ? 0.5 * traffic.get(g.id) + 0.5 * n : n);
+    if (g) stats[g.cell ? "grid" : "fast"]++;
   }
 
   // a recorded reading played back: every aircraft moves on along its track at its speed (and climbs or sinks at
@@ -202,7 +442,7 @@ export function createRelay(opts = {}) {
   async function replayRegion(g) {
     if (!replayBase) {
       const text = await Deno.readTextFile(O.replay);
-      replayStart = Date.now() - (Number(opts.replayAt ?? env("AIR_REPLAY_AT", "0")) || 0) * 1000;   // (AIR_REPLAY_AT: start that many seconds in)
+      replayStart = clock() - (Number(opts.replayAt ?? env("AIR_REPLAY_AT", "0")) || 0) * 1000;   // (AIR_REPLAY_AT: start that many seconds in)
       // a recording of many readings, one answer a line (JSON Lines, as adsb.fi gave them): played as it was
       const lines = text.split("\n").filter((l) => l.trim());
       if (lines.length > 1) {
@@ -214,7 +454,7 @@ export function createRelay(opts = {}) {
     }
     replayN++;
     if (replayFrames) return replayRecording(g);
-    const dt = ((Date.now() - replayStart) / 1000) % 900, now = Date.now() / 1000;
+    const dt = ((clock() - replayStart) / 1000) % 900, now = clock() / 1000;
     const late = replayN % 7 === 0 ? 4 : 0;
     const out = [];
     for (const a of replayBase) {
@@ -237,46 +477,79 @@ export function createRelay(opts = {}) {
       b.seen_pos = late + 0.3;
       if (dist(g.lat, g.lon, b.lat, b.lon) <= g.nm * NM) out.push(b);
     }
-    merge(out, now, "replay");
-    readAt.set(g.id, Date.now());
+    merge(out, now, "replay", g);
+    readAt.set(g.id, clock());
     stats.replay++;
   }
   // a recording of many readings: the one it had at this moment (from its start, round and round), each aircraft as
   // old as it was then. Its clock is moved to now: a lap later every time is a lap's length on, so nothing goes back
   function replayRecording(g) {
     const F = replayFrames, first = F[0].t, span = F.at(-1).t - first + 2;
-    const run = (Date.now() - replayStart) / 1000, lap = Math.floor(run / span), into = run - lap * span;
+    const run = (clock() - replayStart) / 1000, lap = Math.floor(run / span), into = run - lap * span;
     let i = 0;
     while (i + 1 < F.length && F[i + 1].t - first <= into) i++;
     const f = F[i], now = replayStart / 1000 + lap * span + (f.t - first);
     const out = f.ac.filter((a) => Number.isFinite(a.lat) && dist(g.lat, g.lon, a.lat, a.lon) <= g.nm * NM);
-    merge(out, now, "replay");
-    readAt.set(g.id, Date.now());
+    merge(out, now, "replay", g);
+    readAt.set(g.id, clock());
     stats.replay++;
   }
 
-  // which region next: the one wanted (looked at in the last minute, or always read) that is most overdue
-  function pick() {
-    const now = Date.now();
+  // which fast region next: the one wanted (looked at closely in the last minute, or always read) that is most overdue
+  const wanted = (g, now) => O.always.has(g.id) || now - (wantedAt.get(g.id) ?? -1e15) < 60000;
+  function pickFast(now) {
     let best = null, bs = 1;
     for (const g of REGIONS) {
-      const wanted = O.always.has(g.id) || now - (wantedAt.get(g.id) || 0) < 60000;
-      if (!wanted) continue;
-      const due = (now - (readAt.get(g.id) || 0)) / g.every;
+      if (!wanted(g, now)) continue;
+      const due = (now - (readAt.get(g.id) ?? -1e15)) / g.every;
       if (due >= bs) { bs = due; best = g; }
     }
     return best;
   }
+  // (a grid circle whose middle lies well inside a fast region that is wanted and read: left to that region)
+  for (const g of CELLS) g.inside = REGIONS.filter((r) => dist(g.lat, g.lon, r.lat, r.lon) <= (r.nm - COVER_NM) * NM);
+  const coveredByFast = (g, now) => g.inside.some((r) => wanted(r, now) && now - (readAt.get(r.id) ?? -1e15) < 3 * r.every);
+  // how much traffic a circle has: what its readings had (learnt), else its prior
+  const busyness = (g) => (traffic.has(g.id) ? 0.25 + Math.sqrt(traffic.get(g.id)) / 3 : 0.25 + g.prior / 2);
+  // which grid circle next, in a gap the fast regions leave: of those a view covered in the last minute (not read in
+  // the last CELL_MIN ms, not left to a fast region) the one with the most time since its reading times its traffic
+  // times how near a view's middle it lay; a circle with a ride along in it thirty times that; one never read, or not
+  // read for CELL_MAX, before all others
+  function pickCell(now) {
+    if (globalOn(now)) return null;
+    let best = null, bs = 0;
+    for (const g of cellsOn) {
+      const w = wantedAt.get(g.id);
+      if (w == null || now - w >= 60000) continue;
+      const ride = now - (rideAt.get(g.id) ?? -1e15) < 60000, last = readAt.get(g.id);
+      const age = last == null ? Infinity : now - last;
+      if (age < (ride ? RIDE_MIN : CELL_MIN)) continue;
+      if (!ride && coveredByFast(g, now)) continue;
+      const k = busyness(g) * (centralOf.get(g.id)?.k ?? 0.5) * (ride ? 30 : 1);
+      const score = (age >= CELL_MAX ? 1e9 : age) * k;
+      if (score > bs) { bs = score; best = g; }
+    }
+    return best;
+  }
+  // the next circle to read: a fast region that is due, else a grid circle; during the fallback only fast regions
+  // (adsb.lol's 400 a day are for them alone)
+  function pick(fallback = false) {
+    const now = clock();
+    return pickFast(now) || (fallback ? null : pickCell(now));
+  }
+  let lastExpire = 0;
   async function tick() {
     if (stopped || busy) return;
-    const now = Date.now();
+    const now = clock();
+    if (now - lastExpire > 5000) { lastExpire = now; expire(); }
     const usePrimary = now >= primaryDownUntil;
     const fallbackGap = O.fallbackPerDay ? 86400000 / O.fallbackPerDay : Infinity;
     if (O.replay) { if (now - lastPrimary < O.gap) return; }
     else if (usePrimary ? now - lastPrimary < O.gap : now - lastFallback < fallbackGap || now < lolResetAt) return;
-    const g = pick();
+    const g = pick(!O.replay && !usePrimary);
     if (!g) return;
     busy = true;
+    opts.onRequest?.(g, O.replay ? "replay" : usePrimary ? "adsbfi" : "adsblol", now);
     try {
       if (O.replay) { lastPrimary = now; await replayRegion(g); }
       else if (usePrimary) {
@@ -285,7 +558,7 @@ export function createRelay(opts = {}) {
         catch (e) {
           stats.fails++; stats.lastError = "adsb.fi: " + e.message; primaryFails++;
           // three failures running (or a refusal): the fallback for five minutes
-          if (primaryFails >= 3 || e.message === "429") { primaryDownUntil = Date.now() + 300000; primaryFails = 0; O.log("adsb.fi failing, fallback for 5 min:", e.message); }
+          if (primaryFails >= 3 || e.message === "429") { primaryDownUntil = clock() + 300000; primaryFails = 0; O.log("adsb.fi failing, fallback for 5 min:", e.message); }
         }
       } else {
         lastFallback = now;
@@ -295,11 +568,64 @@ export function createRelay(opts = {}) {
     expire();
     track();
   }
+  // an aircraft without a reading for MISSING s is gone once a circle that had it was read again without it (it landed
+  // out of reach, or left the receivers' range: what the fast regions did before, the boards rely on it); without such
+  // a reading it is kept, moved on, for KEEP s (GROUND_KEEP s standing on the ground)
   function expire() {
-    const now = Date.now() / 1000;
-    for (const [hex, a] of store) if (now - a.pt > 60) { gone(a); store.delete(hex); }
+    const now = clock() / 1000;
+    for (const [hex, a] of store) {
+      const s = now - a.pt;
+      const low = !a.ground && a.alt != null && a.alt < 3000 && airportNear(a.lat, a.lon, 15000);
+      if (s <= (low ? MISSING_LOW : MISSING)) continue;
+      let out = s > (a.ground ? GROUND_KEEP : KEEP);
+      for (let i = reads.length - 1; i >= 0 && !out; i--) {
+        const r = reads[i], gb = r.g.box;
+        if (r.at < a.pt + 20) break;
+        if (a.lon < gb[0] || a.lon > gb[2] || a.lat < gb[1] || a.lat > gb[3]) continue;
+        if (dist(r.g.lat, r.g.lon, a.lat, a.lon) < r.g.nm * NM * 0.85) out = true;
+      }
+      if (out) { gone(a); store.delete(hex); }
+    }
   }
-  const loop = setInterval(() => tick().catch((e) => O.log("tick", e)), 200);
+  const loop = opts.manual ? 0 : setInterval(() => tick().catch((e) => O.log("tick", e)), 200);
+
+  /* ---------- a worldwide source (none yet) ---------- */
+  // A source that answers all aircraft worldwide in one call can stand in for the grid: polled at most every 60 s, and
+  // only while some view wants a grid circle; the fast regions are still read from adsb.fi. Each entry: { name, every
+  // (ms, 60,000 at least), fetchAll() -> { now (s), ac: [aircraft in adsb.fi's form] } }. OpenSky's /states/all would
+  // be one, but its terms need a written agreement for a live product: the adapter is here, switched off, and nothing
+  // calls it unless AIR_GLOBAL=opensky is set (and --allow-net names its host).
+  const GLOBAL = {
+    opensky: {
+      name: "OpenSky", every: 60000,
+      async fetchAll() {
+        const r = await fetch("https://opensky-network.org/api/states/all", { headers: { "User-Agent": O.ua } });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        // (a state vector: icao24, callsign, country, time_position, last_contact, lon, lat, baro_altitude m,
+        // on_ground, velocity m/s, true_track, vertical_rate m/s, sensors, geo_altitude m, squawk, spi, source, category)
+        const ac = (j.states || []).map((v) => ({ hex: v[0], flight: v[1] || "", lon: v[5], lat: v[6], alt_baro: v[8] ? "ground" : v[7] == null ? undefined : v[7] / FT,
+          alt_geom: v[13] == null ? undefined : v[13] / FT + 150, gs: v[9] == null ? undefined : v[9] / KT, track: v[10] ?? undefined,
+          baro_rate: v[11] == null ? undefined : (v[11] / FT) * 60, seen_pos: v[3] ? Math.max(0, j.time - v[3]) : 0 }));
+        return { now: j.time, ac };
+      },
+    },
+  };
+  const globalSrc = opts.globalSource || GLOBAL[O.global] || null;
+  let globalOkAt = -1e15, globalAt = -1e15, globalBusy = false;
+  // (it stands in for the grid while its answers are fresh)
+  function globalOn(now) { return !!globalSrc && now - globalOkAt < 3 * Math.max(60000, globalSrc.every || 0); }
+  async function globalTick() {
+    if (!globalSrc || stopped || globalBusy) return;
+    const now = clock();
+    if (now - globalAt < Math.max(60000, globalSrc.every || 0)) return;
+    if (!cellsOn.some((g) => now - (wantedAt.get(g.id) ?? -1e15) < 60000)) return;
+    globalAt = now; globalBusy = true;
+    try { const j = await globalSrc.fetchAll(); merge(j.ac || [], Number(j.now) || now / 1000, globalSrc.name); globalOkAt = clock(); stats.global++; }
+    catch (e) { stats.lastError = globalSrc.name + ": " + e.message; }
+    finally { globalBusy = false; }
+  }
+  const globalLoop = globalSrc && !opts.manual ? setInterval(() => globalTick().catch(() => {}), 5000) : 0;
 
   /* ---------- the boards: what landed and took off at each airport, as the relay saw it ---------- */
   // per airport: per aircraft its state as last seen and what happened (landed, took off), kept for an hour
@@ -307,7 +633,7 @@ export function createRelay(opts = {}) {
   const apByIcao = new Map(AIRPORTS.map((ap) => [ap.icao, ap]));
   const near = (a, km) => AIRPORTS.filter((ap) => Math.abs(ap.lat - a.lat) < km / 111 && Math.abs(ap.lon - a.lon) < km / 60);
   function track() {
-    const now = Date.now() / 1000;
+    const now = clock() / 1000;
     for (const a of store.values()) {
       if (a.trackedPt === a.pt) continue;
       a.trackedPt = a.pt;
@@ -322,13 +648,25 @@ export function createRelay(opts = {}) {
         const d = dist(a.lat, a.lon, ap.lat, ap.lon);
         const x = e || { hex: a.hex, first: now, firstS: s, landed: 0, departed: 0, est: false, last: null };
         x.cs = a.cs || x.cs; x.t = a.t; x.at = now;
+        const wasL = x.landed, wasD = x.departed;
+        // (going around: it was coming down to land here and now climbs away low and close: no landing, no departure;
+        // its state says so for two minutes)
+        if (x.last === "L" && !x.landed && !a.ground && (a.vr ?? 0) > 500 && d < 15000 && s !== "L") x.goAround = now;
         if (s === "L" || s === "D") a.st = s + ":" + ap.icao;
+        if (x.goAround && now - x.goAround < 120 && s !== "L") a.st = "G:" + ap.icao;
         const onGround = s === "T" || s === "G" || s === "R";
+        // (a new leg at this airport: on the ground here again 20 minutes after it took off from here, or coming in to
+        // land here after it took off from here: the old take-off and landing belong to an earlier leg; the same
+        // airframe flies BUD-X-BUD-TLV, and its first take-off was shown hours later as the last one)
+        if (x.departed && ((onGround && now - x.departed > 1200) || (s === "L" && now - x.departed > 600))) {
+          if (x.landed && x.landed < x.departed) x.landed = 0;
+          x.departed = 0; x.est = false; x.goAround = 0;
+        }
         if (onGround && x.last && (x.last === "L" || x.lastAir) && !x.landed && d < 6000) x.landed = now;
         // (first seen rolling fast on the runway, nothing known before: landing or taking off, not told apart yet)
         if (s === "R" && !x.last && (a.vr ?? 0) <= 0) x.firstS = "R";
-        if (!s && x.last === "L" && a.alt != null && (a.alt - ap.ft) * FT < 150 && d < 5000) x.landed = now;
-        if (s === "D" && !x.departed) {
+        if (!s && x.last === "L" && a.alt != null && (a.alt - ap.ft) * FT < 150 && d < 5000 && (a.vr ?? 0) <= 300) x.landed = now;
+        if (s === "D" && !x.departed && !(x.goAround && now - x.goAround < 600)) {
           // seen on the ground here before: it took off now; else when it would have, from how far it has come
           if (x.last === "T" || x.last === "G" || x.last === "R") x.departed = now;
           else { x.departed = now - d / Math.max(60, (a.gs ?? 150) * KT); x.est = true; }
@@ -338,20 +676,23 @@ export function createRelay(opts = {}) {
         if (s) x.last = s;
         x.gs = a.gs;
         B.set(a.hex, x);
+        // (a landing or a take-off seen here, not worked out backwards: learnt, see the usual times below)
+        if (x.landed && !wasL) learn(a, "L", ap.icao, x.landed);
+        if (x.departed && !wasD && !x.est) learn(a, "D", ap.icao, x.departed);
       }
     }
     for (const B of boards.values()) for (const [k, x] of B) if (now - x.at > 3600) B.delete(k);
   }
   // an aircraft that left the readings: one that was coming down onto the runway, low and close, has landed
   function gone(a) {
-    const now = Date.now() / 1000;
+    const now = clock() / 1000;
     for (const ap of near(a, 10)) {
       const x = boards.get(ap.icao).get(a.hex);
-      if (x && x.last === "L" && !x.landed && a.alt != null && (a.alt - ap.ft) * FT < 300 && dist(a.lat, a.lon, ap.lat, ap.lon) < 8000) { x.landed = now; x.est = true; }
+      if (x && x.last === "L" && !x.landed && a.alt != null && (a.alt - ap.ft) * FT < 300 && dist(a.lat, a.lon, ap.lat, ap.lon) < 8000) { x.landed = now; x.est = true; learn(a, "L", ap.icao, a.pt + 30); }
     }
   }
   async function board(ap) {
-    const now = Date.now() / 1000, B = boards.get(ap.icao), arr = [], dep = [];
+    const now = clock() / 1000, B = boards.get(ap.icao) || new Map(), arr = [], dep = [];
     for (const x of B.values()) {
       const a = store.get(x.hex);
       if (x.landed && now - x.landed < 2400) arr.push({ x, st: "landed", time: x.landed });
@@ -374,66 +715,284 @@ export function createRelay(opts = {}) {
       x[side] = other;
       return { hex: x.hex, cs: x.cs || "", t: x.t || "", st, time: Math.round(time), est: !!x.est || st === "approach", place: other ? { icao: other.icao, iata: other.iata, city: other.city } : null };
     }));
-    return { apt: { icao: ap.icao, iata: ap.iata, name: ap.name, city: ap.city, tz: ap.tz }, tracked: REGIONS.some((g) => Date.now() - (readAt.get(g.id) || 0) < 120000 && dist(g.lat, g.lon, ap.lat, ap.lon) < g.nm * NM),
-      now: Math.round(now), arr: await rows(arr, "arr"), dep: await rows(dep, "dep") };
+    return { apt: { icao: ap.icao, iata: ap.iata, name: ap.name, city: ap.city, tz: ap.tz }, tracked: REGIONS.some((g) => clock() - (readAt.get(g.id) || 0) < 120000 && dist(g.lat, g.lon, ap.lat, ap.lon) < g.nm * NM),
+      now: Math.round(now), arr: await rows(arr, "arr"), dep: await rows(dep, "dep"), avinor: avinorBoard(ap, B, now) };
   }
   const regionOf = (ap) => REGIONS.find((g) => dist(g.lat, g.lon, ap.lat, ap.lon) < g.nm * NM * 0.8);
+  // (a take-off that can belong to the leg flown now: not older than the whole route at 150 m/s and an hour more)
+  const legOk = (x, r, now) => !!x?.departed && now - x.departed < dist(r.from.lat, r.from.lon, r.to.lat, r.to.lon) / 150 + 3600;
+
+  /* ---------- the usual times: take-offs and landings seen, per callsign, kept 45 days ---------- */
+  // Nothing is asked for this: it is what the readings already show. An event: callsign, D (take-off) or L (landing),
+  // the airport, the time (s, UTC) and the route the callsign had then. With AIR_STATE_DIR a file a day of them
+  // (JSON Lines, events-YYYY-MM-DD.ndjson), those older than 45 days deleted; read back at start
+  const learnt = new Map();        // callsign -> [events]
+  const lastEvent = new Map();     // hex -> { k, t }: one take-off or landing is learnt once
+  const KEEP_DAYS = 45;
+  let stateLines = [], stateTimer = 0;
+  function remember(e) {
+    const L = learnt.get(e.c) || learnt.set(e.c, []).get(e.c);
+    L.push(e);
+    const old = clock() / 1000 - 21 * 86400;
+    while (L.length && L[0].t < old) L.shift();
+    if (L.length > 120) L.shift();
+  }
+  function learn(a, k, icao, t) {
+    if (!a.cs || !/^[A-Z]{3}\d/.test(a.cs) || !Number.isFinite(t)) return;
+    const was = lastEvent.get(a.hex);
+    if (was && was.k === k && Math.abs(was.t - t) < 1200) return;
+    lastEvent.set(a.hex, { k, t });
+    if (lastEvent.size > 50000) lastEvent.delete(lastEvent.keys().next().value);
+    const r = routeCache.get(a.cs)?.route;
+    const e = { c: a.cs, k, a: icao, t: Math.round(t), f: r?.from?.icao || "", o: r?.to?.icao || "" };
+    remember(e);
+    stats.learnt = (stats.learnt || 0) + 1;
+    if (O.stateDir) { stateLines.push(e); if (!stateTimer) stateTimer = setTimeout(flushState, 10000); }
+  }
+  const dayFile = (t) => `${O.stateDir}/events-${new Date(t * 1000).toISOString().slice(0, 10)}.ndjson`;
+  // hex -> { cs, t }: the last airline callsign each aircraft sent; with AIR_STATE_DIR kept in callsigns.json (every
+  // ten minutes, three days)
+  const lastCs = new Map();
+  let csSavedAt = 0;
+  // the airline of each airframe (hex): the three-letter prefixes of the airline callsigns it sent, a sighting a
+  // callsign (and at most one an hour); once one has two sightings or more and over 80 % of them, that is its airline,
+  // also when it sends no callsign or another (a ferry, a test flight). Never over a live callsign: a different one
+  // is a wet lease, the card then says whose aircraft it is. Kept 90 days, 200,000 airframes at most, in owners.json
+  const owners = new Map();   // hex -> { s: [[prefix, t], ...] (the newest 40), cs, t, r }
+  function sightAirline(hex, cs, t, reg = "") {
+    const o = owners.get(hex) || { s: [], cs: "", t: 0, r: "" };
+    if (o.cs !== cs || t - o.t > 3600) { o.s.push([cs.slice(0, 3), Math.round(t)]); o.s.sort((p, q) => p[1] - q[1]); if (o.s.length > 40) o.s.shift(); }
+    o.cs = cs; o.t = Math.max(o.t, Math.round(t));
+    // (a new registration for the same transponder: re-registered in another country; the newest one counts)
+    if (reg) o.r = reg;
+    owners.set(hex, o);
+    if (owners.size > 200000) owners.delete(owners.keys().next().value);
+  }
+  const ownerInfo = (hex) => ownerFrom(owners.get(hex)?.s, clock() / 1000);
+  const ownerOf = (hex) => ownerInfo(hex)?.owner || null;
+  async function saveCallsigns() {
+    if (!O.stateDir || clock() - csSavedAt < 600000) return;
+    csSavedAt = clock();
+    const old = clock() / 1000 - 3 * 86400, gone = clock() / 1000 - 90 * 86400;
+    for (const [k, v] of lastCs) if (v.t < old) lastCs.delete(k);
+    for (const [k, v] of owners) if (v.t < gone) owners.delete(k);
+    try {
+      await Deno.writeTextFile(`${O.stateDir}/callsigns.json`, JSON.stringify([...lastCs]));
+      await Deno.writeTextFile(`${O.stateDir}/owners.json`, JSON.stringify([...owners]));
+    } catch (err) { stats.lastError = "state: " + err.message; }
+  }
+  async function flushState() {
+    stateTimer = 0;
+    const lines = stateLines; stateLines = [];
+    const byFile = new Map();
+    for (const e of lines) { const f = dayFile(e.t); byFile.set(f, (byFile.get(f) || "") + JSON.stringify(e) + "\n"); }
+    for (const [f, text] of byFile) {
+      try { await Deno.writeTextFile(f, text, { append: true }); } catch (err) { stats.lastError = "state: " + err.message; }
+    }
+  }
+  async function loadState() {
+    if (!O.stateDir) return;
+    try {
+      const now = clock() / 1000, files = [];
+      for await (const f of Deno.readDir(O.stateDir)) {
+        const m = /^events-(\d{4}-\d{2}-\d{2})\.ndjson$/.exec(f.name);
+        if (!m) continue;
+        const t = Date.parse(m[1] + "T00:00:00Z") / 1000;
+        if (now - t > KEEP_DAYS * 86400) { await Deno.remove(`${O.stateDir}/${f.name}`).catch(() => {}); continue; }
+        if (now - t <= 22 * 86400) files.push(f.name);
+      }
+      for (const name of files.sort()) {
+        for (const l of (await Deno.readTextFile(`${O.stateDir}/${name}`)).split("\n")) {
+          if (!l.trim()) continue;
+          try { const e = JSON.parse(l); if (e.c && e.k && Number.isFinite(e.t)) remember(e); } catch { /* a torn line */ }
+        }
+      }
+    } catch (err) { stats.lastError = "state: " + err.message; }
+  }
+  const stateReady = loadState().then(async () => {
+    if (!O.stateDir) return;
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/callsigns.json`))) lastCs.set(k, v); } catch { /* none yet */ }
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/owners.json`))) owners.set(k, v); } catch { /* none yet */ }
+  });
+  // the usual landing time of an aircraft's flight today (s), for its route now; null when the checks are not met
+  const usualCache = new Map();
+  function usualOf(a, r, k = "L") {
+    if (!a.cs || !r) return null;
+    const key = a.cs + k + r.from.icao + r.to.icao, now = clock() / 1000, c = usualCache.get(key);
+    if (c && now - c.at < 300) return c.u;
+    const L = (learnt.get(a.cs) || []).filter((e) => e.k === k && e.a === (k === "L" ? r.to.icao : r.from.icao));
+    const u = usualTime(L, r.from.icao, r.to.icao, now, now + (k === "L" ? dist(a.lat, a.lon, r.to.lat, r.to.lon) / Math.max(60, (a.gs || 200) * KT) : 0));
+    usualCache.set(key, { at: now, u });
+    if (usualCache.size > 20000) usualCache.clear();
+    return u;
+  }
+
+  /* ---------- earlier flights today: adsb.lol's trace of an aircraft, asked for by its card ---------- */
+  // Once per card per aircraft at most, kept ten minutes, at most AIR_TRACE_PER_DAY a day (400: adsb.lol allows 500 a
+  // day per address without a key, and the fallback keeps its 100 of them), never when adsb.lol says fewer than 100 are
+  // left. ODbL: the card says "adsb.lol (ODbL)" with a link
+  const traces = new Map();
+  let traceDay = "", traceN = 0, traceStop = 0;
+  async function traceOf(hex) {
+    const c = traces.get(hex), now = clock();
+    if (c && now - c.at < 600000) return c.p;
+    const today = new Date(now).toISOString().slice(0, 10);
+    if (today !== traceDay) { traceDay = today; traceN = 0; }
+    const off = (why) => ({ hex, legs: null, unavailable: why });
+    if (!opts.traceSource && (O.replay || source)) return off("offline");
+    if (traceN >= O.tracePerDay) return off("budget");
+    if (stats.lolRemaining != null && stats.lolRemaining < 100 && now < traceStop) return off("budget");
+    traceN++; stats.traces = (stats.traces || 0) + 1;
+    const p = (async () => {
+      let tr = null;
+      if (opts.traceSource) tr = await opts.traceSource(hex);
+      else {
+        const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
+        if (O.lolKey) headers["api-auth"] = O.lolKey;
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+        try {
+          const r = await fetch(`https://api.adsb.lol/1/trace/full/${hex}`, { headers, signal: ctl.signal });
+          const rem = Number(r.headers.get("x-ratelimit-remaining")), reset = Number(r.headers.get("x-ratelimit-reset"));
+          if (Number.isFinite(rem)) stats.lolRemaining = rem;
+          // (its own stop: the fallback's (lolResetAt) only when fewer than 20 are left or adsb.lol refuses, as before)
+          if (Number.isFinite(rem) && Number.isFinite(reset)) traceStop = clock() + reset * 1000;
+          if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
+          if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol" }; }
+          if (r.status === 429) { await r.body?.cancel(); lolResetAt = clock() + (Number(r.headers.get("Retry-After")) || 3600) * 1000; stats.lolRemaining = 0; return off("budget"); }
+          if (!r.ok) { await r.body?.cancel(); return off("error"); }
+          tr = await r.json();
+        } catch { return off("error"); } finally { clearTimeout(timer); }
+      }
+      // (the callsigns it flew under today: each a sighting of its airline)
+      const seen = new Set();
+      for (const q of tr?.trace || []) { const f = typeof q?.[8]?.flight === "string" ? q[8].flight.trim().toUpperCase() : ""; if (/^[A-Z]{3}\d[A-Z0-9]*$/.test(f) && !seen.has(f)) { seen.add(f); sightAirline(hex, f, (tr.timestamp || 0) + q[0]); } }
+      const place = (x) => x && { icao: x.icao, iata: x.iata, city: apByIcao.get(x.icao)?.city || x.city || x.name };
+      // (the flights done today; the one under way is the card's own)
+      const legs = legsOf(tr).filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
+        .map((l) => ({ from: place(l.from), to: place(l.to), off: l.off && Math.round(l.off), on: l.on && Math.round(l.on) }));
+      return { hex, legs, src: "adsb.lol" };
+    })();
+    traces.set(hex, { at: now, p });
+    if (traces.size > 500) traces.delete(traces.keys().next().value);
+    return p;
+  }
+
+  /* ---------- Avinor: the Norwegian airports' own times (NLOD 2.0) ---------- */
+  // Scheduled and new times and the status of every flight, per airport (IATA), asked for only while someone looks at
+  // that airport's board, at most every three minutes, kept. The board says "Flight data from Avinor." with a link
+  const avinor = new Map();
+  function avinorOf(iata) {
+    const c = avinor.get(iata), now = clock();
+    if (c && (now - c.at < 180000 || c.busy)) return c.flights;
+    const e = c || { at: 0, flights: null };
+    e.at = now; e.busy = true;
+    avinor.set(iata, e);
+    (async () => {
+      try {
+        const text = opts.avinorSource ? await opts.avinorSource(iata) : await (async () => {
+          const r = await fetch(`https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=${iata}`, { headers: { "User-Agent": O.ua } });
+          if (!r.ok) { await r.body?.cancel(); throw new Error("HTTP " + r.status); }
+          return new TextDecoder("iso-8859-1").decode(await r.arrayBuffer());
+        })();
+        e.flights = parseAvinor(text); stats.avinor = (stats.avinor || 0) + 1;
+      } catch (err) { stats.lastError = "avinor: " + err.message; }
+      finally { e.busy = false; }
+    })();
+    return e.flights;
+  }
+  // the board's Avinor part: the hour before to the two hours after, by scheduled time, each with what the relay saw
+  // of it (landed, departed, coming in) when its callsign matches the flight number
+  function avinorBoard(ap, B, now) {
+    const L = ap.icao.startsWith("EN") ? avinorOf(ap.iata) : null;
+    if (!L) return null;
+    const icaoOf = (iata) => { if (!airlines) return null; for (const [k, v] of airlines) if (v.iata === iata) return k; return null; };
+    const seen = new Map();
+    for (const x of B?.values() || []) if (x.cs) seen.set(x.cs, x);
+    const rows = (dir) => L.filter((f) => f.dir === dir && f.sched > now - 3600 && f.sched < now + 7200)
+      .sort((p, q) => p.sched - q.sched).slice(0, 10).map((f) => {
+        const m = /^([A-Z0-9]{2})(\d+)([A-Z]?)$/.exec(f.id), icao = m && icaoOf(m[1]);
+        const cs = icao ? icao + m[2] + m[3] : "", x = cs && seen.get(cs), o = worldByIata.get(f.other);
+        return { flight: f.id, cs, sched: Math.round(f.sched), st: f.st, at: f.at && Math.round(f.at),
+          seen: x ? (dir === "A" ? (x.landed ? "landed" : x.last === "L" ? "approach" : "") : x.departed ? "departed" : "") : "",
+          place: { iata: f.other, city: apByIcao.get(o?.icao)?.city || o?.city || f.other } };
+      });
+    return { arr: rows("A"), dep: rows("D"), credit: { text: "Flight data from Avinor.", href: "https://avinor.no" } };
+  }
 
   /* ---------- routes and names: vradarserver's standing data (CC0), one file per airline, fetched when needed ---------- */
   const SD = "https://raw.githubusercontent.com/vradarserver/standing-data/main";
   const files = new Map();         // path -> { at, rows: Map | null } (null: not there)
   const routeCache = new Map();    // callsign -> { at, route }
-  let sdChain = Promise.resolve(), airlines = null, airlinesAt = 0;
-  // one file at a time, a second apart at least; kept a day (a missing one six hours)
-  function sdFile(path, parse) {
+  let airlines = null, airlinesAt = 0, sdQueued = 0, sdRunning = false, sdLast = 0;
+  const sdWaiting = new Map();     // path -> its job while it waits (asked twice: queued once, at the higher priority)
+  const sdQueue = [];
+  // one file at a time, a second apart at least; kept a day (a missing one six hours). Waiting files go by priority:
+  // 2 for a card that is open, 1 for an aircraft handed out lately, 0 for the warm-up and the rest; else in order
+  function sdFile(path, parse, prio = 0) {
     const f = files.get(path);
-    if (f && Date.now() - f.at < (f.rows ? 86400000 : 21600000)) return f.rows;
+    if (f && clock() - f.at < (f.rows ? 86400000 : 21600000)) return f.rows;
     if (!O.routes) return null;
-    const job = sdChain.then(async () => {
-      const again = files.get(path);
-      if (again && Date.now() - again.at < 60000) return again.rows;
-      await new Promise((r) => setTimeout(r, 1000));
-      let rows = null;
-      try {
-        const r = await fetch(`${SD}/${path}`, { headers: { "User-Agent": O.ua } });
-        if (r.ok) rows = parse(await r.text());
-      } catch (e) { stats.lastError = "standing-data: " + e.message; }
-      files.set(path, { at: Date.now(), rows });
-      if (files.size > 400) files.delete(files.keys().next().value);
-      return rows;
-    });
-    sdChain = job.catch(() => null);
-    return job;
+    const w = sdWaiting.get(path);
+    if (w) { w.prio = Math.max(w.prio, prio); return w.p; }
+    const job = { path, parse, prio };
+    job.p = new Promise((res) => { job.res = res; });
+    sdWaiting.set(path, job); sdQueue.push(job); sdQueued++;
+    sdPump();
+    return job.p;
+  }
+  async function sdPump() {
+    if (sdRunning) return;
+    sdRunning = true;
+    try {
+      while (sdQueue.length && !stopped) {
+        let k = 0;
+        for (let i = 1; i < sdQueue.length; i++) if (sdQueue[i].prio > sdQueue[k].prio) k = i;
+        const job = sdQueue.splice(k, 1)[0];
+        const wait = 1000 - (Date.now() - sdLast);
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        let rows = null;
+        try {
+          const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua } });
+          if (r.ok) rows = job.parse(await r.text());
+          else await r.body?.cancel();
+        } catch (e) { stats.lastError = "standing-data: " + e.message; }
+        sdLast = Date.now();
+        files.set(job.path, { at: clock(), rows });
+        stats.standingData = (stats.standingData || 0) + 1;
+        if (files.size > 600) files.delete(files.keys().next().value);
+        sdWaiting.delete(job.path); sdQueued--;
+        job.res(rows);
+      }
+    } finally { sdRunning = false; }
   }
   const csvRows = (text) => text.replace(/^﻿/, "").split(/\r?\n/).slice(1).filter(Boolean).map((l) => l.split(","));
-  async function airport(icao) {
+  async function airport(icao, prio = 0) {
     if (apByIcao.has(icao)) return apByIcao.get(icao);
     if (!/^[A-Z0-9]{4}$/.test(icao)) return null;
-    const rows = await sdFile(`airports/schema-01/${icao[0]}/${icao.slice(0, 2)}.csv`, (t) => new Map(csvRows(t).map((c) => [c[2] || c[0], c])));
+    const rows = await sdFile(`airports/schema-01/${icao[0]}/${icao.slice(0, 2)}.csv`, (t) => new Map(csvRows(t).map((c) => [c[2] || c[0], c])), prio);
     const c = rows?.get(icao);
     return c ? { icao, iata: c[3], name: c[1], city: c[4], lat: Number(c[6]), lon: Number(c[7]) } : null;
   }
-  async function airline(code) {
-    if (!airlines || Date.now() - airlinesAt > 86400000) {
-      const rows = await sdFile("airlines/schema-01/airlines.csv", (t) => new Map(csvRows(t).filter((c) => c[2]).map((c) => [c[2], { name: c[1], iata: c[3] }])));
-      if (rows) { airlines = rows; airlinesAt = Date.now(); }
+  async function airline(code, prio = 0) {
+    if (!airlines || clock() - airlinesAt > 86400000) {
+      const rows = await sdFile("airlines/schema-01/airlines.csv", (t) => new Map(csvRows(t).filter((c) => c[2]).map((c) => [c[2], { name: c[1], iata: c[3] }])), prio);
+      if (rows) { airlines = rows; airlinesAt = clock(); }
     }
     return airlines?.get(code) || null;
   }
   // a callsign's route, checked against where the aircraft is: within 50 nautical miles (or a fifth of the leg) of
   // the great circle of one of its legs, flying that leg's way. A route that does not fit is no route
-  async function route(a) {
+  async function route(a, prio = 0) {
     const cs = a.cs, hit = routeCache.get(cs);
-    if (hit && Date.now() - hit.at < 600000 && hit.pt === a.pt) return hit.route;
+    if (hit && clock() - hit.at < 600000 && hit.pt === a.pt) return hit.route;
     const m = /^([A-Z]{3})(\d)[A-Z0-9]*$/.exec(cs);
     let out = null;
     if (m) {
-      const parse = (t) => new Map(csvRows(t).map((c) => [c[0], c[4]]));
-      let rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`, parse);
-      if (!rows) rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-${m[2]}.csv`, parse);
+      let rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`, routeParse, prio);
+      if (!rows) rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-${m[2]}.csv`, routeParse, prio);
       const codes = rows?.get(cs)?.split("-") || [];
       for (let i = 0; i + 1 < codes.length && !out; i++) {
-        const [p, q] = await Promise.all([airport(codes[i]), airport(codes[i + 1])]);
+        const [p, q] = await Promise.all([airport(codes[i], prio), airport(codes[i + 1], prio)]);
         if (!p || !q) continue;
         const { xt, along, len } = crossTrack(a.lat, a.lon, p, q);
         if (xt > Math.max(50 * NM, 0.2 * len) || along > len + 50 * NM) continue;
@@ -451,9 +1010,49 @@ export function createRelay(opts = {}) {
       if (out && st.startsWith("D:") && out.from.icao !== st.slice(2)) out = null;
       if (out && st.startsWith("L:") && out.to.icao !== st.slice(2)) out = null;
     }
-    routeCache.set(cs, { at: Date.now(), pt: a.pt, route: out });
-    if (routeCache.size > 5000) routeCache.delete(routeCache.keys().next().value);
+    routeCache.set(cs, { at: clock(), pt: a.pt, route: out });
+    if (routeCache.size > 30000) routeCache.delete(routeCache.keys().next().value);
     return out;
+  }
+  const routeParse = (t) => new Map(csvRows(t).map((c) => [c[0], c[4]]));
+  // routes ahead of time: every aircraft with an airline's callsign gets its route worked out in the background as
+  // soon as it is seen (again after a new reading, at most once a minute), those handed out in an answer lately first,
+  // so that its card has the route at once. Worked out from the files already here; a file not here yet is fetched as
+  // ever, one a second, and no more than three wait at a time
+  let resolving = false;
+  function resolveRoutes() {
+    if (!O.routes || resolving || stopped) return;
+    resolving = true;
+    try {
+      const now = clock(), todo = [];
+      for (const a of store.values()) {
+        if (!/^[A-Z]{3}\d/.test(a.cs)) continue;
+        const hit = routeCache.get(a.cs);
+        if (hit && (hit.pt === a.pt || now - hit.at < 60000)) continue;
+        todo.push(a);
+      }
+      todo.sort((p, q) => (q.shownAt || 0) - (p.shownAt || 0));
+      for (const a of todo.slice(0, 2000)) {
+        const lately = now - (a.shownAt || -1e15) < 30000;
+        if (sdQueued > (lately ? 40 : 3)) break;
+        route(a, lately ? 1 : 0).catch(() => {});
+      }
+    } finally { resolving = false; }
+  }
+  const resolveLoop = opts.manual ? 0 : setInterval(resolveRoutes, 2000);
+  // the files most needed, fetched once someone first looks (not at start: the portable app starts without anyone
+  // looking at aircraft): the airlines' names, the routes of the airlines seen most over Austria and Europe, and the
+  // airports of Europe, the Gulf and North Africa by their first two letters. Some seventy files, a second apart
+  let warmed = false;
+  const WARM_AIRLINES = "AUA DLH RYR EZY WZZ EWG EJU SWR AFR KLM BAW THY LOT SAS IBE VLG TAP AEE BEL FIN CSA TVS ITY UAE QTR".split(" ");
+  const WARM_AIRPORTS = "LO ED ET LI LF EG LE EH EB LS EP LK LH LR LB LG LT EK EN ES EF EI LP LD LJ LY LZ LW LQ LA UK OM OT OE LL HE GM DT".split(" ");
+  function warm() {
+    if (warmed || !O.routes) return;
+    warmed = true;
+    airline("AUA").catch(() => {});
+    for (const c of WARM_AIRLINES) sdFile(`routes/schema-01/${c[0]}/${c}-all.csv`, routeParse);
+    for (let d = 0; d <= 9; d++) sdFile(`routes/schema-01/R/RYR-${d}.csv`, routeParse);
+    for (const p of WARM_AIRPORTS) sdFile(`airports/schema-01/${p[0]}/${p}.csv`, (t) => new Map(csvRows(t).map((c) => [c[2] || c[0], c])));
   }
 
   /* ---------- the answers ---------- */
@@ -486,32 +1085,129 @@ export function createRelay(opts = {}) {
   function regionsFor(w, s, e, n) {
     return REGIONS.filter((g) => !(g.box[2] < w || g.box[0] > e || g.box[3] < s || g.box[1] > n));
   }
+  // (a circle's box against a view's, also one round the world either way: circles at the date line reach past it)
+  const hits = (gb, w, s, e, n) => gb[3] >= s && gb[1] <= n && [-360, 0, 360].some((k) => gb[2] + k >= w && gb[0] + k <= e);
+  // where an aircraft is now: its reading, or after STALE s without one where it has flown since (moveOn, along its
+  // route only when that is already known: no lookups for the world's aircraft). Worked out once a second at most
+  const STALE = 15;
+  function now_(a, now) {
+    const s = now - a.pt;
+    if (s <= STALE) return null;
+    if (a.mv && Math.abs(a.mv.at - now) < 1) return a.mv.p;
+    const p = moveOn(a, s, a.cs ? routeCache.get(a.cs)?.route : null);
+    p.vr = s < 120 ? a.vr : 0;
+    a.mv = { at: now, p };
+    return p;
+  }
   function inView(q) {
     const b = (q.get("b") || "").split(",").map(Number);
     if (b.length !== 4 || !b.every(Number.isFinite)) return null;
     let [w, s, e, n] = b;
     w = Math.max(-180, w); e = Math.min(180, e); s = Math.max(-85, s); n = Math.min(85, n);
     if (e <= w || n <= s) return null;
-    const z = Math.max(0, Math.min(22, Number(q.get("z")) || 10));
-    for (const g of regionsFor(w, s, e, n)) wantedAt.set(g.id, Date.now());
+    const z = Math.max(0, Math.min(22, Number(q.get("z")) || 10)), nowMs = clock(), now = nowMs / 1000;
+    // the fast regions: only for a view this close (see FAST_ZOOM), and not much larger than the region (Vienna's
+    // airport is no close-up of a view of half of Europe)
+    const vr = Number(q.get("r")) * 1000;
+    if (z >= FAST_ZOOM) for (const g of regionsFor(w, s, e, n)) if (!(vr > 6 * g.nm * NM)) wantedAt.set(g.id, nowMs);
+    // the grid's circles in the view: in its box and, on the globe, on the side turned to the viewer: within the
+    // view's radius (c=lon,lat its middle, r= km to its farthest corner; else the box's) of its middle, at most 9,000 km
+    if (cellsOn.length) {
+      const c = (q.get("c") || "").split(",").map(Number);
+      const [clon, clat] = c.length === 2 && c.every(Number.isFinite) ? c : [(w + e) / 2, (s + n) / 2];
+      let rad = Number(q.get("r")) * 1000;
+      if (!(rad > 0)) rad = Math.max(...[[w, s], [w, n], [e, s], [e, n]].map(([x, y]) => dist(clat, clon, y, x)));
+      // (the whole globe in view: what lies beyond 8,000 km of its middle is a thin rim at its edge, 4 % of its radius)
+      rad = Math.min(8000000, rad);
+      // (far out the answer holds one aircraft per square of the thinning below, 8 degrees at zoom 2 and less: then one
+      // circle per square of SPARSE degrees is enough, the busiest whose middle lies in it; a hemisphere is some 80 of
+      // them instead of 150 circles, so a global view comes round in two to three minutes. The same for any view of
+      // over 5,000 km round its middle: at zoom 3 the globe still fills the screen)
+      const sq = z < 8 ? 0.125 * 2 ** (8 - z) : 0, best = new Map();
+      for (const g of cellsOn) {
+        if (!hits(g.box, w, s, e, n)) continue;
+        const d = dist(clat, clon, g.lat, g.lon);
+        if (d > rad + g.nm * NM * 0.5) continue;
+        const k = 1 - 0.7 * Math.min(1, d / Math.max(rad, 1));
+        if (sq >= 8 || rad >= 5000000) {
+          const sq = SPARSE;
+          const key = Math.floor(g.lon / sq) + ":" + Math.floor(g.lat / sq), o = best.get(key);
+          if (!o || busyness(g) > busyness(o.g)) best.set(key, { g, k });
+        } else best.set(g.id, { g, k });
+      }
+      for (const { g, k } of best.values()) {
+        wantedAt.set(g.id, nowMs);
+        const was = centralOf.get(g.id);
+        centralOf.set(g.id, { k: was && nowMs - was.at < 60000 ? Math.max(was.k, k) : k, at: nowMs });
+      }
+    }
+    // riding along with an aircraft (ride=hex): its fast region read at that region's rate, else the grid circle nearest
+    // it before any other (within the same budget)
+    const rideHex = (q.get("ride") || "").toLowerCase(), ra = rideHex && store.get(rideHex);
+    if (ra) {
+      const p = now_(ra, now) || ra, fast = REGIONS.find((g) => dist(g.lat, g.lon, p.lat, p.lon) < g.nm * NM * 0.85);
+      if (fast) wantedAt.set(fast.id, nowMs);
+      else if (cellsOn.length) {
+        let best = null, bd = Infinity;
+        for (const g of cellsOn) { const d = dist(g.lat, g.lon, p.lat, p.lon); if (d < bd) { bd = d; best = g; } }
+        if (best && bd < best.nm * NM) { rideAt.set(best.id, nowMs); wantedAt.set(best.id, nowMs); centralOf.set(best.id, { k: 1, at: nowMs }); }
+      }
+    }
+    // every aircraft where it is now (moved on when its reading is old), those not kept any longer left out
+    let list = [];
+    for (const a of store.values()) {
+      const age = now - a.pt;
+      if (age > (a.ground ? GROUND_KEEP : KEEP)) continue;
+      const p = now_(a, now) || a;
+      if (p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n) list.push([a, p, age]);
+    }
     // far out: one aircraft per cell of the view, those in the air and the larger first. One already shown at this
     // zoom in the last two minutes keeps its place before any other: as aircraft cross the cells' edges the choice
     // would otherwise jump from one to the next, and on the map they vanished and came back
     const cell = z < 8 ? 0.125 * 2 ** (8 - z) : 0, taken = new Set(), rank = { W: 0, N: 1, R: 2, S: 3, H: 4 };
-    let list = [...store.values()].filter((a) => a.lon >= w && a.lon <= e && a.lat >= s && a.lat <= n);
     if (cell) {
-      const nowMs = Date.now(), shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
+      const shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
       const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
-      list.sort((p, q2) => (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
-      list = list.filter((a) => { const k = Math.floor(a.lon / cell) + ":" + Math.floor(a.lat / cell); if (taken.has(k)) return false; taken.add(k); return true; });
-      for (const a of list) shown.set(a.hex, nowMs);
+      list.sort(([p], [q2]) => (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
+      list = list.filter(([a, p]) => { const k = Math.floor(p.lon / cell) + ":" + Math.floor(p.lat / cell); if (taken.has(k)) return false; taken.add(k); return true; });
+      for (const [a] of list) shown.set(a.hex, nowMs);
       if (shown.size > 20000) for (const [hex, t] of shown) if (nowMs - t > 120000) shown.delete(hex);
     }
-    const now = Date.now() / 1000;
-    const src = [...new Set(list.map((a) => a.src))];
-    return { now: Math.round(now * 1000) / 1000, src, ac: list.slice(0, 800).map((a) => [a.hex, a.cs, a.t, a.r,
-      Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt, a.gs == null ? null : Math.round(a.gs),
-      a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round((now - a.pt) * 100) / 100, a.cls, a.st || "", groundOf(a)]) };
+    const src = [...new Set(list.map(([a]) => a.src))];
+    warm();
+    // (the route as far as worked out: "FROM-TO" when one fits, "-" when none does, "" not known yet; the airports
+    // and airlines the rows name, once each, so a card has all it shows at once)
+    const aps = {}, als = {};
+    const routeOf = (a) => {
+      a.shownAt = nowMs;
+      const hit = a.cs && routeCache.get(a.cs);
+      if (!hit) return null;
+      const r = hit.route;
+      if (r) for (const x of [r.from, r.to]) aps[x.icao] ||= { iata: x.iata || "", city: x.city || "", name: x.name || "", lat: x.lat, lon: x.lon };
+      const al = airlines?.get(a.cs.slice(0, 3));
+      if (al) als[a.cs.slice(0, 3)] = al.name;
+      return r;
+    };
+    // a row: as before, and last the seconds since its real reading. A row moved on by the relay (that reading more than
+    // STALE s old) has the place, height and track of now and the age 0: the client carries it on from there and fades it
+    // the older its reading is
+    saveCallsigns();
+    for (const [a] of list) for (const c of [lastCs.get(a.hex)?.cs?.slice(0, 3), ownerOf(a.hex)]) { const al = c && airlines?.get(c); if (al) als[c] = al.name; }
+    const ac = list.slice(0, 800).map(([a, p, age]) => {
+      const moved = p !== a, vr = moved ? p.vr : a.vr, hit = a.cs && routeCache.get(a.cs), r = routeOf(a);
+      // (its take-off as the relay saw it at the airport it came from, est. when worked out; the landing it expects)
+      const off0 = r && boards.get(r.from.icao)?.get(a.hex), on = r && boards.get(r.to.icao)?.get(a.hex), off = legOk(off0, r, now) ? off0 : null;
+      return [a.hex, a.cs, a.t, a.r, Math.round(p.lat * 1e5) / 1e5, Math.round(p.lon * 1e5) / 1e5, a.ground ? null : p.alt == null ? null : Math.round(p.alt),
+        a.gs == null ? null : Math.round(a.gs), p.trk == null ? null : Math.round(p.trk * 10) / 10, vr == null ? null : Math.round(vr),
+        moved ? 0 : Math.round(age * 100) / 100, a.cls, a.st || "", groundOf(a), Math.round(age * 10) / 10,
+        r ? r.from.icao + "-" + r.to.icao : hit ? "-" : "", off?.departed ? Math.round(off.departed) : null, off?.departed && off.est ? 1 : 0,
+        on?.eta && !on.landed ? Math.round(on.eta) : null, (!a.ground && usualOf(a, r)?.t) || null,
+        // (no callsign now: the last one it sent, and when)
+        !a.cs && lastCs.has(a.hex) ? lastCs.get(a.hex).cs : null, !a.cs && lastCs.has(a.hex) ? lastCs.get(a.hex).t : null, ownerOf(a.hex),
+        // (its transponder code, only while the reading is at most a minute old)
+        a.sq && age <= 60 ? a.sq : null];
+    });
+    return { now: Math.round(now * 1000) / 1000, src, ac, ap: aps, al: als };
   }
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
@@ -523,16 +1219,16 @@ export function createRelay(opts = {}) {
     // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
     const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
     const ip = proxied || info?.remoteAddr?.hostname || "?";
-    const sec = Math.floor(Date.now() / 1000), c = perIp.get(ip);
+    const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();
     const key = path + url.search, kept = answers.get(key);
-    if (kept && Date.now() - kept.at < 1000 && path === "/") return reply(req, kept.body, 1);
+    if (kept && clock() - kept.at < 1000 && path === "/") return reply(req, kept.body, 1);
     if (path === "/" || path === "") {
       const body = inView(url.searchParams);
       if (!body) return reply(req, { error: "b=west,south,east,north" }, 60, 400);
       const text = JSON.stringify(body);
-      answers.set(key, { at: Date.now(), body: text });
+      answers.set(key, { at: clock(), body: text });
       if (answers.size > 500) answers.delete(answers.keys().next().value);
       return reply(req, text, 1);
     }
@@ -540,33 +1236,50 @@ export function createRelay(opts = {}) {
       let ap = apByIcao.get((url.searchParams.get("apt") || "").toUpperCase());
       const lat = Number(url.searchParams.get("lat")), lon = Number(url.searchParams.get("lon"));
       if (!ap && Number.isFinite(lat) && Number.isFinite(lon)) ap = AIRPORTS.find((x) => dist(lat, lon, x.lat, x.lon) < 8000);
+      // (Norway's other airports: Avinor's times only; the relay keeps no board of its own there)
+      if (!ap && Number.isFinite(lat) && Number.isFinite(lon)) { const w = airportNear(lat, lon, 8000); if (w?.icao.startsWith("EN")) ap = { ...w, tz: "Europe/Oslo" }; }
       if (!ap) return reply(req, { apt: null }, 300);
       // looking at a board keeps its region read
-      const g = regionOf(ap); if (g) wantedAt.set(g.id, Date.now());
+      const g = regionOf(ap); if (g) wantedAt.set(g.id, clock());
       return reply(req, await board(ap), 5);
     }
     if (path === "/flight") {
       const a = store.get((url.searchParams.get("hex") || "").toLowerCase());
       if (!a) return reply(req, { hex: null }, 5);
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
-      const both = Promise.all([a.cs ? route(a) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3)) : null]);
+      const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null]);
       const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
-      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon };
+      // (the time zone where it is known: the airports with boards; never guessed)
+      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon, tz: apByIcao.get(p.icao)?.tz || null };
       // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
       // when first seen climbing out; and the landing it expects when it is coming down at the one it goes to)
-      const off = rt && boards.get(rt.from.icao)?.get(a.hex), on = rt && boards.get(rt.to.icao)?.get(a.hex);
+      const off0 = rt && boards.get(rt.from.icao)?.get(a.hex), on = rt && boards.get(rt.to.icao)?.get(a.hex), off = legOk(off0, rt, clock() / 1000) ? off0 : null;
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
-        at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(Date.now() / 1000),
+        at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
-        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, hist: a.hist || [], pending: !!pending }, pending ? 1 : 10);
+        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending,
+        squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
+        owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
+          was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending ? 1 : 10);
+    }
+    if (path === "/trace") {
+      const hex = (url.searchParams.get("hex") || "").toLowerCase();
+      if (!/^[0-9a-f]{6}$/.test(hex)) return reply(req, { error: "hex=" }, 60, 400);
+      return reply(req, await traceOf(hex), 60);
     }
     if (path === "/health") {
-      const wanted = [...wantedAt].filter(([, t]) => Date.now() - t < 60000).map(([id]) => id);
-      return reply(req, { ok: true, aircraft: store.size, wanted, always: [...O.always], primaryDown: Date.now() < primaryDownUntil, ...stats }, 1);
+      const now = clock(), wanted = [...wantedAt].filter(([id, t]) => now - t < 60000 && !id.startsWith("g")).map(([id]) => id);
+      // the grid: how many circles a view wants now, and how long since each of those was read (s; null never)
+      const cells = cellsOn.filter((g) => now - (wantedAt.get(g.id) ?? -1e15) < 60000);
+      const ages = cells.map((g) => (readAt.has(g.id) ? Math.round((now - readAt.get(g.id)) / 1000) : null));
+      return reply(req, { ok: true, aircraft: store.size, wanted, always: [...O.always], primaryDown: now < primaryDownUntil,
+        grid: { circles: cellsOn.length, wanted: cells.length, ages, global: globalOn(now) }, ...stats }, 1);
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); }, _store: store, _boards: boards, _tick: tick, _track: track };
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
+    _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
+    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache };
 }
 
 if (import.meta.main) {
