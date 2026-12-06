@@ -8758,7 +8758,9 @@ if (WORLD) {
 
 /* ---------- the world: capitals and big cities as the same markers as Austria's Landeshauptstädte ----------
    pin and dark name tag, shown by importance and only where they do not cover each other; a click flies in. */
-if (WORLD) {
+// (on every page, not only the world's: a city page zoomed far out showed Austria's capitals alone. There Austria's own
+// come from the city pages' markers, cityMarks, so only the rest of the world is added)
+{
   const marks = [];
   const add = (c) => {
     const el = document.createElement("button");
@@ -8773,9 +8775,9 @@ if (WORLD) {
   fetchWorld("staedte.json", "cities").then((list) => {
     const seen = new Set();
     // every capital from the globe view on; how important it is (c.z) only decides who gets the space when it is tight
-    for (const c of list) { const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en; seen.add(name); add({ ...c, name, rank: c.z, z: c.cap ? 1.5 : c.z }); }
+    for (const c of list) { if (!WORLD && c.c === "AUT") continue; const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en; seen.add(name); add({ ...c, name, rank: c.z, z: c.cap ? 1.5 : c.z }); }
     // Austria's Landeshauptstädte too
-    for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 1, z: 5.2 });
+    if (WORLD) for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 1, z: 5.2 });
     place();
   });
   const rad = Math.PI / 180;
