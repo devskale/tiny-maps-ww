@@ -4144,11 +4144,11 @@ function flyQuiet(on) {
   const hash = map._hash;
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
-    flyGate(true);
+    flyGate(true); flyPixels(true);
     try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
-    flyGate(false);
+    flyGate(false); flyPixels(false);
     try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
   }
 }
@@ -4486,6 +4486,17 @@ function flyStrip(a) {
 // low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
 // gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
 // whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+// a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
+// (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
+const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+function flyPixels(on) {
+  try {
+    if (!PHONE_COOL || !map.setPixelRatio) return;
+    const full = Math.min(devicePixelRatio || 1, 2);
+    if (full <= 1.5) return;
+    map.setPixelRatio(on ? 1.5 : full);
+  } catch { /* an older MapLibre: as before */ }
+}
 function flyGate(on) {
   if (!on) {
     if (flyGate.own) { map.triggerRepaint = flyGate.own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0; }
@@ -4506,7 +4517,8 @@ function flyStep() {
   if (!f) return;
   f.raf = requestAnimationFrame(flyStep);
   const now = performance.now();
-  f.every = now - (f.dragAt || 0) < 1000 || f.busy ? 0 : 33;
+  // (on a phone, to keep it cool: thirty a second also in turns and low over the ground, faster only under a finger)
+  f.every = now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   const dt = Math.min(0.25, (now - f.t) / 1000);
