@@ -4118,17 +4118,21 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
 // seconds, with this 84, the picture the same). (2) The address bar not rewritten three times a second (the view is
 // written once the flight ends). Every source is wrapped, also those added during the flight
 function flyQuiet(on) {
-  const wrap = () => {
+  // (MapLibre's own defaults put in place once, on entry: called again they replaced every wrapped function with a fresh
+  // default, and the cap was gone within the first second of a flight. After that only what is not wrapped yet)
+  const wrap = (reset) => {
     try {
-      map.setSourceTileLodParams?.(9.314, 3);   // (MapLibre's own defaults: it puts each source's calculateTileZoom in place)
+      if (reset) map.setSourceTileLodParams?.(9.314, 3);
+      let changed = false;
       for (const id of Object.keys(map.style?.tileManagers || {})) {
         const src = map.getSource(id);
-        if (!src || typeof src.calculateTileZoom !== "function" || src.flyLod) continue;
+        if (!src || typeof src.calculateTileZoom !== "function" || src.calculateTileZoom.fly) continue;
         const own = src.calculateTileZoom, M = src.maxzoom ?? 14;
         src.flyLod = own;
         src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? Math.min(E, Math.max(M, Math.floor(n))) : E; };
+        src.calculateTileZoom.fly = true; changed = true;
       }
-      map._update?.(true);
+      if (changed) map._update?.(true);
     } catch { /* an older MapLibre: everything as before */ }
   };
   const unwrap = () => {
@@ -4139,10 +4143,12 @@ function flyQuiet(on) {
   };
   const hash = map._hash;
   if (on) {
-    wrap(); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(); });
+    wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
+    flyGate(true); flyPixels(true);
     try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
+    flyGate(false); flyPixels(false);
     try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
   }
 }
@@ -4469,22 +4475,58 @@ function flyStrip(a) {
     f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
   }
   // (the map's place name; over open country it falls back to the map's own name, "World": then none)
-  const shown = $("bezirk")?.textContent.trim() || "", below = shown && shown !== CITY.name ? shown : "";
+  const shown = $("bezirk")?.textContent.trim() || "", below = shown && ![CITY.name, placeName(CITY.name), tr(CITY.name)].includes(shown) ? shown : "";
   f.over.textContent = below ? tr("über {place}", { place: below }) : "";
   f.over.hidden = f.view !== "cockpit" || !below;
   f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
   f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
 }
+// flying along, frames as the view needs them: every display frame while looking round (and a second after), in turns,
+// low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
+// gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
+// whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+// a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
+// (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
+const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+function flyPixels(on) {
+  try {
+    if (!PHONE_COOL || !map.setPixelRatio) return;
+    const full = Math.min(devicePixelRatio || 1, 2);
+    if (full <= 1.5) return;
+    map.setPixelRatio(on ? 1.5 : full);
+  } catch { /* an older MapLibre: as before */ }
+}
+function flyGate(on) {
+  if (!on) {
+    if (flyGate.own) { map.triggerRepaint = flyGate.own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0; }
+    return;
+  }
+  if (flyGate.own) return;
+  const own = (flyGate.own = map.triggerRepaint);
+  let last = 0;
+  map.on("render", (flyGate.mark = () => { last = performance.now(); }));
+  map.triggerRepaint = function () {
+    const wait = last + (flying?.every || 0) - performance.now();
+    if (wait <= 1) return own.call(map);
+    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; own.call(map); }, wait);
+  };
+}
 function flyStep() {
   const f = flying;
   if (!f) return;
   f.raf = requestAnimationFrame(flyStep);
-  const now = performance.now(), dt = Math.min(0.1, (now - f.t) / 1000);
+  const now = performance.now();
+  // (on a phone, to keep it cool: thirty a second also in turns and low over the ground, faster only under a finger)
+  f.every = now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : 33;
+  if (now - (f.stepAt || 0) < f.every - 4) return;
+  f.stepAt = now;
+  const dt = Math.min(0.25, (now - f.t) / 1000);
   f.t = now;
   // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
   air?.step?.(now);
   const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
     f.lostAt ||= now;
@@ -4612,14 +4654,16 @@ function flyStep() {
   box.addEventListener("wheel", (e) => {
     if (!flying || flying.view === "cockpit") return;
     e.preventDefault(); e.stopPropagation();
+    flying.dragAt = performance.now();
     flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
   }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
+    if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.dragAt = performance.now(); flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
     if (!look || !flying || !e.isPrimary) return;
     // (in the cockpit as turning one's head: a drag right looks right; behind or beside the aircraft the view is
     // pulled round with the finger, as before)
+    flying.dragAt = performance.now();
     flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25;
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
