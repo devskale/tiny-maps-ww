@@ -939,7 +939,8 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     toSt.max = Math.max(toSt.max, kt);
     // (rejected: a roll that has passed 60 kt and slows by 20 kt; the readings' ground speed jumps by 8 kt and more
     // early in a roll, which is no braking)
-    if (ground && toSt.max >= 60 && kt < toSt.max - 20) { toSt.abort = true; return; }
+    // (and only before V1: past it a take-off goes on; the drawn speed may dip at the hand-over to the air)
+    if (ground && !toSt.said.has("v1") && toSt.max >= 60 && kt < toSt.max - 20) { toSt.abort = true; return; }
     const say = (k) => { if (!toSt.said.has(k)) { toSt.said.add(k); toSay(k); } };
     if (ground || h < 5) {
       if (kt >= (family === "airbus" ? 100 : 80)) say("speed");
