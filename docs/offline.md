@@ -73,8 +73,14 @@ do not count against its 100,000 requests a day), at most 25 MiB a file and 20,0
 the packages, 100 package files with the capitals, about 700 MB). Static assets ignore byte ranges, so a package is read in
 whole files, and a stopped download goes on from the last whole file. wrangler sends a list of every file's hash and uploads only
 those Cloudflare asks for (`syncAssets`: "No updated asset files to upload"): a deploy without new packages uploads
-none of them. It does not follow a linked folder, so
-`site/offline/t` must hold real files when deploying (`scripts/deploy.sh` checks).
+none of them.
+
+The package files need not sit on the disk of the repository: `site/offline/t` can be a link to them
+(`$OFFLINE_HOME/t`). wrangler does not follow a linked folder, so `scripts/deploy.sh` then puts the deploy together on
+that disk, `$OFFLINE_HOME/deploy-site` (site/ copied with rsync, the package files beside it; a second deploy copies
+only what changed), checks the 20,000 files and 25 MiB per file, and runs `wrangler deploy --assets` on that folder.
+`wrangler deploy --assets` only replaces the folder: the binding, `run_worker_first` and the 404 page stay as in
+`wrangler.jsonc`.
 
 `site/offline/` is kept out of the repository (about 700 MB a month).
 
