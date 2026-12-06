@@ -2346,7 +2346,7 @@ let depTimer = 0;
 // The aircraft relay's address (see the aircraft further down). On your own computer local/serve.mjs names it on the
 // page (data-air); online the relay runs outside Cloudflare, and its address goes here (and into the pages'
 // connect-src, see docs/aircraft.md). Empty: no aircraft, no setting, nothing is asked
-const AIR_ONLINE = "";
+const AIR_ONLINE = "https://air.nenaj.at";
 const AIR_BASE = document.documentElement.dataset.air || AIR_ONLINE;
 let air = null, airLoading = false, airTimer = 0;
 const airOn = () => localStorage.getItem("tv-air") !== "off";
@@ -7361,9 +7361,10 @@ if (WORLD) {
    reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
    stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
 const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
-// (the towns and villages by name: on the world map and on all of Austria (maps.nenaj.at), not on the cities' own pages.
+// (the towns and villages by name: on the world map, on all of Austria (maps.nenaj.at) and on the cities' own pages,
+// which since one map reaches all of Austria show the towns around the city too (the city's own name stays its tag).
 // Waiting for the style, not for map.loaded(): that is false while tiles load, after "load" has long fired)
-if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
+Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
   const early = innerWidth <= 640 ? 0.5 : 0;
   // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
   // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
