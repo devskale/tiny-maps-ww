@@ -1202,6 +1202,50 @@ Each family was checked side by side with its drawing (hangar side view over the
 The sibling variants (A332, A346, 772, 788, E175, CRJ7 and so on) take the family-wide numbers. Their wing, track and
 tail cone still follow the rules of thumb.
 
+### Engine ground clearance (2026-12-07)
+
+A user asked whether the A320neo's engines touch the ground. They nearly did: the nacelles' lowest point stood 0.23 m
+over the ground (A20N, A19N) and 0.17 m (A21N), not the printed 0.46 to 0.56 m. The cause was the nacelle's height
+rule, not the gear or the ground placement. Types without measured engine heights hung the nacelle a share of its own
+diameter under the wing, so the neo's larger LEAP-1A and PW1100G (2.4 and 2.45 m against the CFM56's 2.0 m) came out
+0.4 m lower. On the real aircraft they sit higher and further forward on new pylons.
+
+Now `eg` (the nacelle's lowest point over the ground, inboard and outboard, metres) places the nacelle where the maker
+prints it, standing at a usual weight. That is the middle of Boeing's minimum and maximum, or Airbus's MRW and light
+figures. The nacelle's axis lies `eg` plus its largest radius under it (a flattened inlet's, or the reverser sleeve's)
+over the ground; the pylon follows it. Measured in the model: the ground is z = 0 with the gear down (wheels on it).
+
+| type | printed (source) | was | now |
+| --- | --- | --- | --- |
+| A320ceo CFM | MRW 0.58 to 0.59, light 0.67 (Airbus AC A320 2-3-0) | 0.61 | 0.62 |
+| A320neo LEAP-1A and PW1100G | MRW 0.46 to 0.47, light 0.56 (same) | 0.23 | 0.50 (A19N, A20N, A21N) |
+| 737-800, -900 | 0.48 to 0.64 (D6-58325-7 2.3.2) | 0.37 | 0.56 |
+| 737-700 | 0.46 to 0.61 | 0.37 | 0.54 |
+| 737 MAX 7, 8, 9, 10 | 0.43 to 0.56 (D6-38A004 rev K 2.3) | 0.33, 0.38 | 0.50 |
+| A220-100, -300 | 0.50 to 0.61, 0.58 to 0.66 (A220 ACP 3.1) | 0.47 | 0.56, 0.62 |
+| E190, E195 | 0.49 to 0.51 (E190 APM 2.3) | 0.68 | 0.50 |
+| E190-E2, E195-E2 | 0.38 to 0.39 (E2 APM 2.3) | 0.61 | 0.38 |
+| 757-200 | 0.74 to 0.86 (D6-58327 2.3.1) | 0.71 | 0.80 |
+| 767-300ER | 0.56 to 1.12 (767 ACAP 2.3.2) | 0.91 | 0.84 |
+| A330-200, -300 | MRW 0.69 to 0.72, light 0.87 (AC A330 2-3-0) | 0.91 | 0.79 |
+| A330-800, -900 | MRW 0.65 to 0.67, light 0.82 to 0.85 | 0.76 | 0.75 |
+| A340-300 | inboard 1.25 to 1.42, outboard 2.35 to 2.59 (AC A340) | 1.60, 2.52 | 1.34, 2.47 |
+| A380 | inboard 1.05 to 1.30, outboard 1.90 to 2.27 (AC A380 2-3-0) | 1.09, 2.28 | 1.18, 2.08 |
+| 777-200LR, -300ER | 0.70 to 0.88, 0.73 to 0.99 (D6-58329-2 2.3) | 0.75 | 0.79, 0.86 |
+| 777-9 | 0.84 to 0.86 (D6-86073 2.3.1) | 0.53 | 0.85 |
+| 747-400 (and -400F) | inboard 0.71 to 0.93, outboard 1.32 to 1.80 (D6-58326-1) | 1.05, 2.09 | 0.82, 1.56 |
+| 747-8 (and -8F) | inboard 0.73 to 0.96, outboard 1.90 to 2.07 (D6-58326-3) | 0.83, 1.86 | 0.85, 1.98 |
+
+Already within 5 cm and left as they were: A350-900 (0.82, printed 0.76 to 0.95), 787-9 (0.71, printed 0.61 to
+0.79). Without a planning document here, left as they were: 737-300 (0.41), E170 and E175 (0.86), A340-600, 777-200
+and -300 with the GE90-94 (0.93), 787-8 and -10, MD-11, KC-135R (0.27, low), the rear-engined and high-wing types.
+Checked with side and front hangar views before and after (A20N, A21N, B38M, B738, B77W, B779, A359, E290: the raised
+nacelles stay under the wing) and the pierce page (no change).
+
+The ground placement is not the cause: on the ground the model stands with its wheels at the drawn height 0 (the
+reading's height minus the airport's, `drawnHeight(0)` is 0, and the per-aircraft lift that keeps two planes apart is
+off below 5 m), and the model's own ground is its wheels' bottom.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
