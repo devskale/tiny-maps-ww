@@ -173,9 +173,13 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   even before the readings say so (at most 25 m up until they do; on up if no reading comes), the climb with bounded
   acceleration, gear up from 40 m, the runway's heading until it turns. Taken and let go smoothly, never faster than
   the move it makes allows (about 40 % of its speed plus 6 m/s sideways); a go-around climbs out of the glide path.
-  Helicopters never. The runways are also drawn on the map: most airports' runways are only lines in the tiles, which
-  the style did not draw (`piste-linie` in `site/app.js` now draws runway and taxiway lines at their width); the
-  aircraft module paves the runways of `site/runways.mjs` in the aprons' colour with a dashed centreline from zoom 14.
+  Helicopters never. The paving beyond a threshold (a displaced threshold's, a stopway: LOWS 299 and 241 m beyond the
+  numbered 2,311 m) is kept apart: drawn, and a take-off may line up on it; the landing aims at the numbered end. The
+  runways are also drawn on the map: at most airports the tiles have them only as lines, without surface, which the
+  style did not draw. The aircraft module paves the runways of `site/runways.mjs` (paved ones only) in the aprons'
+  colour with a dashed centreline from zoom 14; `piste-linie` in `site/app.js` draws the tiles' taxiway lines at about
+  their width from zoom 12 (not their runway lines: a grass strip would look paved). That is a change of the base
+  map at every airport, made for the aircraft; it can go without them.
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
@@ -251,7 +255,9 @@ machine busy (load 60 to 70 on 32 cores, so all numbers are higher than on 2026-
 
 Frames per second as fast as it can draw were within the noise of each other (2.7 and 2.7 at zoom 8). The motion
 alone (Deno, 600 aircraft at 60 fps): 0.58 ms a frame, about 1 microsecond an aircraft; taking in a reading of 600
-aircraft 2.8 ms.
+aircraft 2.8 ms. Building the models, once, on the first frame with aircraft: 47 to 136 ms (55,730 corners, 2.4 MB).
+`scripts/test_air_motion.mjs` passes on both recordings at 60, 30, 2 and 1 frames a second, also with every answer
+handed over twice (a client polls more often than the relay reads a region; a repeated answer is no new reading).
 
 ## Weak points
 

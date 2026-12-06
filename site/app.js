@@ -298,8 +298,9 @@ function layers({ radar = false } = {}) {
     { id: "bach", type: "line", source: "omt", "source-layer": "waterway", filter: ["!=", ["get", "brunnel"], "tunnel"],
       paint: { "line-color": C.wasser, "line-width": w([[11, .8], [15, 3], [18, 7]]) } },
     fill("piste", "aeroway", ["match", ["get", "class"], ["runway", "taxiway", "apron"], true, false], C.bahn),
-    // (runways and taxiways mapped as lines, at their width: 45 and 23 m; the aircraft land on them, site/aircraft.mjs)
-    { id: "piste-linie", type: "line", source: "omt", "source-layer": "aeroway", minzoom: 10, filter: ["all", ["==", ["geometry-type"], "LineString"], ["match", ["get", "class"], ["runway", "taxiway"], true, false]], layout: { "line-cap": "butt" }, paint: { "line-color": C.bahn, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 10, ["match", ["get", "class"], "runway", 0.88, 0.45], 20, ["match", ["get", "class"], "runway", 900, 460]] } },
+    // (taxiways mapped as lines, at about their width, 23 m; the runways the aircraft use are paved by site/aircraft.mjs:
+    // the tiles' runway lines have no surface, a grass strip would be drawn as paving)
+    { id: "piste-linie", type: "line", source: "omt", "source-layer": "aeroway", minzoom: 12, filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "class"], "taxiway"]], layout: { "line-cap": "butt" }, paint: { "line-color": C.bahn, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 12, 1.8, 20, 460] } },
   ];
   if (!radar) {
     L.push({ id: "haus", type: "fill", source: "omt", "source-layer": "building", minzoom: 13,
