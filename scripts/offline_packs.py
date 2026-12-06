@@ -263,7 +263,7 @@ def cmd_manifest(_):
     if "fonts" in tiles["packs"]:
         pack("fonts", "Schrift der Karte", "hidden", [], needs=())
     if "at" in tiles["packs"]:
-        at_files = core + at_top + files_under("data/at/c", "data/at/d", "data/oesterreich", "data/stands", "data/taxiways", "underlay")
+        at_files = core + at_top + files_under("data/at/c", "data/at/d", "data/oesterreich", "data/stands", "data/taxiways", "data/welt", "underlay")
         for slug in CITIES_AT:
             at_files += files_under(f"data/{slug}", skip=("data/wien/bkm/",))
         pack("at", "Österreich", "land", at_files, pages=["/oesterreich"] + [f"/{slug}" for slug in CITIES_AT], info="Karte, Orte, Fahrpläne")
@@ -278,7 +278,7 @@ def cmd_manifest(_):
             files = core + files_under(f"data/{slug}", "underlay", skip=("data/wien/bkm/",)) + cells_in(w, s, e, n)
             name = cities[slug]["name"]
         else:
-            files = core + files_under(f"data/{slug}", "data/welt/staedte.json", "data/welt/coast.json")
+            files = core + files_under(f"data/{slug}", "data/welt")
             name = feeds[slug]["name"]
         transit = slug == "wien" or os.path.isfile(os.path.join(DATA, slug, "transit2.json"))
         pack(slug, name, "stadt", files, pages=[f"/{slug}"], transit=transit)
@@ -298,7 +298,14 @@ def cmd_manifest(_):
     for vid, (langs, files) in voices.items():
         if len(files) > 1:
             pack(f"stimme-{vid}", "Stimme für Ansagen", "extra", common + files, needs=(), langs=langs)
-    out = {"stamp": tiles["stamp"], "dv": dv, "packs": packs}
+    # the app itself (its code, styles, fonts and icons of this deploy): a download also puts these into the service
+    # worker's cache, so the map starts without network even when the page was first opened before the worker ran
+    v = re.search(r'const V = "([0-9a-z]+)"', open(os.path.join(SITE, "app.js")).read()).group(1)
+    # (addresses as the page asks for them: this deploy's ?v=, MapLibre's worker with MapLibre's own version)
+    maplibre = json.load(open(os.path.join(ROOT, "package.json")))["devDependencies"]["maplibre-gl"]
+    shell = sorted(f"/{f}?v={maplibre if f == 'maplibre-gl-worker.mjs' else v}" for f in os.listdir(SITE) if re.search(r"\.(m?js|css)$", f) and f != "sw.js")
+    shell += files_under("fonts", "icons", "blips.svg")
+    out = {"stamp": tiles["stamp"], "dv": dv, "v": v, "shell": shell, "packs": packs}
     json.dump(out, open(os.path.join(OUT, "packs.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     for p in packs:
         print(f"{p['id']:12s} {p['bytes'] / 1e6:7.1f} MB ({len(p['files'])} files)")

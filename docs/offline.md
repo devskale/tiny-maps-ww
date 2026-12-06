@@ -1,0 +1,133 @@
+# Offline maps
+
+In the settings, under **Offline maps**, a visitor can download whole areas on purpose: all of Austria, its street
+detail, the state capitals, Helsinki, Oslo and London with their timetables, every address in Austria, the voice for
+their language. Then the map shows all of it without a connection. Design: Bogen file "tiny vienna" (szjbxk3gj6),
+page "Offline" (the list, the states of a row, the confirmation, a written spec).
+
+This is apart from what the map keeps by itself (the tiles you looked at, the places around your position): that stays
+as it was, capped, and is trimmed oldest first. A downloaded package is never trimmed.
+
+## The packages
+
+Measured from the build of 5 December 2026 (OSM data of that day). "Download" is what goes over the network and what
+the device keeps: the tiles stay gzip-compressed on the device.
+
+| Package | What | Download |
+|---|---|---|
+| Österreich | map tiles z0 to 13 of Austria (11,338 tiles), every place with its details (`data/at/c`, `d`), the cities' data, the Vienna timetable, the underlay | 266 MB |
+| Mit Straßendetail | map tiles z14 of Austria (32,567 tiles: every building, house numbers, paths); comes with Österreich | 398 MB |
+| Wien, Graz, Linz, Salzburg, Innsbruck, Klagenfurt, St. Pölten, Bregenz, Eisenstadt | z0 to 14 in the city's box and the city's data and places | 46, 16, 13, 9, 9, 9, 8, 5, 4 MB |
+| Helsinki, Oslo, London | z0 to 14 in the city's box, the timetable and real-time index | see the build log |
+| Adressen in Österreich | `data/at/a` (built apart, `scripts/addresses.py`) | 57 MB |
+| Detaillierte Gebäude in Wien | `data/wien/bkm` (built apart, `scripts/fetch_bkm.py`) | 55 MB |
+| Stimme für Ansagen | the voice for the page's language and its runtime: German 55, English 26, Turkish, Polish, Croatian/Bosnian/Serbian 35 MB each | |
+| (the map's letters) | Noto Sans Regular, Bold and Italic, every range but Chinese, Japanese and Korean (MapLibre draws those with the device's own font) | 6 MB, once, with the first map package |
+
+The list a visitor sees comes from `site/offline/packs.json`, written by every deploy, so the sizes of the app's own
+files are always those of that deploy.
+
+Not offered: the Miniatur look's aerial photos. Vienna alone would be about 480 MB to zoom 17 and 7.6 GB to zoom 19
+(the City of Vienna's own layer to zoom 21: about 120 GB), and it would mean fetching a third party's server in bulk.
+
+Not offline, whatever is downloaded: routes, the address search on the server, departures and live positions (all
+`/api/`). Without a connection the search finds the downloaded places by name instead.
+
+## Where the tiles come from
+
+OpenFreeMap's terms allow offline downloads through its public tile server only in pieces of at most 3,000 tiles and
+50 MB, each started by the user, at most 4 requests at a time, with a User-Agent naming the app (which a browser cannot
+set). All of Austria is 41,873 tiles; even the world at zoom 0 to 6 is 5,461. So the packages are built here:
+
+- **Planetiler 0.11.1** (the release, which holds the commit OpenFreeMap pins), with OpenFreeMap's own arguments
+  (`--languages=default,tok --transliterate=false --building-hide-outlines-with-parts=true --fetch-wikidata`), on the
+  **Geofabrik** extracts (Austria; Finland, Norway and Greater London cut to the capital's box). Natural Earth and the
+  water polygons come as Planetiler fetches them. Same OpenMapTiles schema, so the map's style draws them unchanged.
+- **The map's letters** from OpenFreeMap's self-hosting fonts asset (`assets.openfreemap.com/fonts/ofm.tar.gz`), byte
+  for byte what `tiles.openfreemap.org/fonts/` serves.
+
+Checked against OpenFreeMap's live tiles (planet of 22 November): Vienna's centre at z14, Hallstatt at z13 and the
+Großglockner at z10 have the same layers and, up to a handful of features from two weeks of new OSM edits, the same
+features (Vienna z14: 7,956 against 7,947 points of interest, 143 buildings each). Rendered in the map's style they
+look the same (screenshots in the pull request).
+
+### The world overview
+
+Not built yet. Planetiler's planet build needs about 32 GB of memory, 128 GB of fast disk and a few hours, which the
+build machine does not have to spare. Two ways, cheapest first:
+
+1. Ask OpenFreeMap (info@openfreemap.org) whether a monthly extract of zoom 0 to 6 from its weekly planet file
+   (5,461 tiles, 112 MB, read with range requests from `btrfs.openfreemap.com`) is fine. Identical tiles, almost no
+   load on their side.
+2. A rented machine once a month for the planet build (a few hours on 64 GB), keeping only zoom 0 to 6.
+
+A build from Natural Earth alone would lose the city names and roads the world page draws from OpenStreetMap.
+`scripts/offline_packs.py tiles --world W.mbtiles` takes such a file once there is one; the package then shows by itself.
+
+## Files and hosting
+
+`scripts/offline_packs.py tiles` cuts each package into files of at most 8 MiB under `site/offline/t/<date>/`
+("TMP1", a JSON index of the entries, then the gzip-compressed tiles one after another) and lists them in
+`site/offline/tiles.json`. They are served as Worker static assets: free and unlimited (they do not pass the Worker and
+do not count against its 100,000 requests a day), at most 25 MiB a file and 20,000 files a deploy (about 11,100 before
+the packages, 103 package files for Austria and its cities). Static assets ignore byte ranges, so a package is read in
+whole files, and a stopped download goes on from the last whole file. wrangler hashes every file and uploads only those
+it does not have yet: a deploy without new packages uploads none of them. It does not follow a linked folder, so
+`site/offline/t` must hold real files when deploying (`scripts/deploy.sh` checks).
+
+`site/offline/` is kept out of the repository (about 700 MB a month).
+
+## On the device
+
+- Each package is a cache of its own, `pack-<id>@<date>`, kept across deploys and never trimmed: the tiles under
+  `/offline/k/z/x/y`, the letters under `/offline/k/<font>/<range>`, the app's files under their path (without `?v=`),
+  the map's pages (`/wien`, `/oesterreich`), the tile set's description, and `/offline/meta` (box, zooms, files,
+  whether it is complete, the data version of its files).
+- The service worker (`site/sw.js`) asks the packages first: a tile by z/x/y, whatever weekly version OpenFreeMap's
+  address names (old versions disappear there within weeks); the world's own tiles before a country's up to zoom 6; a
+  complete package before one still loading. A file comes from a package at once when the package has this deploy's
+  version of it, else from the network as before, and from the package when the network fails. The letters of the map
+  are now kept too (`glyphs-1`): before, they were never stored, so labels went missing offline.
+- Updates: once a month the packages are built anew. A package on the device then shows "neuer Stand vom ..." and
+  "Aktualisieren" with its size; the old one stays usable until the new one is complete. When only the app's data
+  changed with a deploy, an update fetches just those files.
+
+## Storage in the browsers
+
+- Chrome and Edge, Android too: up to 60 % of the disk per site. `navigator.storage.persist()` is granted or refused
+  without asking (an installed app usually gets it); without it the browser may delete a site's data, all at once,
+  when the device runs short of space.
+- Firefox: 10 % of the disk or 10 GiB; `persist()` asks the user and then allows 50 %.
+- Safari 17 and later (iPhone, iPad, Mac): up to 60 % of the disk, a home-screen app too. In Safari itself a site's
+  data goes after seven days of Safari use without a visit; a home-screen app counts its own days and WebKit does not
+  expect its data to be deleted. So on iPhone and iPad in the browser the confirmation first suggests the home screen.
+- Full: the write fails with `QuotaExceededError`; the row says so and offers to go on once there is space.
+
+The settings show what is used and free (`navigator.storage.estimate()`) and a switch that asks the browser to keep the
+maps (`persist()`); the first download asks by itself.
+
+## Downloading
+
+Nothing starts without a tap, and every download is first confirmed with its size and contents. On mobile data the
+confirmation says so where the browser tells (the Network Information API: Chrome on Android; a data saver counts too).
+Two package files and four of the app's files at a time, each with up to five tries 1, 2, 4 and 8 s apart; after a
+failure while the browser says it is offline, the next try waits for the connection (or 30 s: `navigator.onLine` is
+not always right, so it never decides alone whether to try). Pause stops at once; a reload keeps what is complete,
+and the row offers to go on from there.
+
+## Monthly build
+
+```sh
+OFFLINE_HOME=/a/big/disk sh scripts/offline_build.sh
+```
+
+Downloads Planetiler (checked against its SHA-256) and the fonts once, builds Austria and the three capitals (about 15
+minutes for Austria on a quiet machine, longer for Finland and Norway, whose whole extracts are read), cuts the
+packages, removes the files of the month before and writes the list. Needs Java 25 (`JAVA=`, or a JDK unpacked under
+`$OFFLINE_HOME/jdk`). Then deploy as usual.
+
+## Licences
+
+Map data © OpenStreetMap contributors (ODbL), in the OpenMapTiles schema (© OpenMapTiles, CC BY 4.0), built with
+Planetiler (Apache 2.0) the way OpenFreeMap builds its tiles; the map credits all three, as before. Natural Earth is in
+the public domain. Noto Sans: SIL Open Font License.

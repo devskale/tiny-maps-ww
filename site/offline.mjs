@@ -113,6 +113,16 @@ async function missing(p, have) {
   return tilesLeft + (cur?.filesDv === list.dv ? 0 : p.filesBytes);
 }
 
+// the app's own files of this deploy, through the service worker, which keeps them (sw.js "kept"): what the page
+// loaded before the worker took over, and the parts it loads only when needed
+async function warmShell() {
+  if (!list?.shell || list.v !== ctx.V) return;
+  const want = [...list.shell, ...(ctx.LANG === "de" || ctx.LANG === "en" ? [] : [`/i18n/${ctx.LANG}.json?v=${list.v}`])];
+  const todo = [];
+  for (const u of want) if (!(await caches.match(u))) todo.push(u);
+  await pool(todo, FILES_AT_ONCE, (u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => {}));
+}
+
 async function download(p) {
   const ctrl = new AbortController(), signal = ctrl.signal;
   const have = await installed();
@@ -125,6 +135,7 @@ async function download(p) {
   navigator.storage?.persist?.().then(() => storage()).catch(() => {});
   paint();
   try {
+    await warmShell();
     for (const q of todo) await fetchPack(q, run, signal, have);
     runs.delete(p.id);
   } catch (err) {
@@ -409,6 +420,8 @@ export async function mount(body, helpers) {
   addEventListener("online", () => paint());
   await paint();
   storage();
+  // (a package on the device: this deploy's app files kept too, quietly)
+  if ([...(await installed()).values()].some((l) => l.some((x) => x.meta.complete))) warmShell();
 }
 
 /* ---------- search without the server: the places of the downloaded packages ----------

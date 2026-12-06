@@ -178,6 +178,8 @@ self.addEventListener("fetch", (e) => {
     if (req.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html" || /^\/[a-z0-9-]+\/?$/.test(url.pathname))) return e.respondWith(page(req, e));
     // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
     const v = url.searchParams.get("v");
+    // (MapLibre names its worker with its own version, ?v=6.20.0: kept too, else the map cannot start offline)
+    if (url.pathname === "/maplibre-gl-worker.mjs" && v) return e.respondWith(kept(req, FILES, 0, e));
     if (v && v !== VERSION && v !== DATA_VERSION) return;
     if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32)$/.test(url.pathname)) return e.respondWith(withPacks(req, () => voice(req, e)));
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(withPacks(req, () => kept(req, DATA, 0, e)));

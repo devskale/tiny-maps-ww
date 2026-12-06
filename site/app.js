@@ -7766,7 +7766,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     const g = $("grpOffline");
     g.hidden = !("caches" in self) || !navigator.serviceWorker;
     const load = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href)
-      .then((m) => m.mount($("offlineBody"), { tr, LOCALE, LANG, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" }))
+      .then((m) => m.mount($("offlineBody"), { tr, LOCALE, LANG, V, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" }))
       .catch((err) => console.warn("offline maps", err));
     g.addEventListener("toggle", () => { if (g.open) load(); });
     btn.addEventListener("click", () => { if (g.open && !panel.hidden) load(); });
