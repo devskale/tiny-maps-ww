@@ -356,7 +356,10 @@ const NOSE = {
 function modelRow(sp) {
   const r = new Float32Array(64), L = sp.L, Rr = sp.D / 2, Rz = sp.Dh / 2, ln = sp.ln * sp.D;
   // windows: from behind the front door to before the rear one (or to the tail cone), at winZ of the half height
-  const doors = (sp.doors || []).map((d) => d * L), front = doors.filter((d) => d < L * 0.3), rear = doors.filter((d) => d > L * 0.6);
+  // (the aft door kept ahead of the tailplane's root, where the tail cone narrows: drawn further aft it shrank and ran
+  // under the tail)
+  const aftMost = L * (1 - sp.lt * 0.62) - sp.doorW / 2 - 0.5;
+  const doors = (sp.doors || []).map((d) => Math.min(d * L, aftMost)), front = doors.filter((d) => d < L * 0.3), rear = doors.filter((d) => d > L * 0.6);
   const w0 = front.length ? front[0] + sp.doorW * 0.5 + 0.5 : ln + 1.4, w1 = rear.length ? rear[rear.length - 1] - sp.doorW * 0.5 - 0.45 : L * (1 - sp.lt) + 0.6;
   const phiC = Math.acos(clamp(sp.winZ, -0.95, 0.95)), phiH = sp.winH / 2 / Rz;
   r.set([L, ln, Rr, Rz], 0);
