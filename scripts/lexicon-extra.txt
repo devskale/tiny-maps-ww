@@ -45,3 +45,10 @@ Meine Damen und Herren, willkommen an Bord von Austrian Airlines, auf unserem Fl
 Kabinenpersonal, Türen auf Automatik, und Gegenkontrolle.
 Meine Damen und Herren, bitte achten Sie nun auf unsere Sicherheitshinweise. Zum Schließen des Gurtes stecken Sie die Lasche in das Schloss, und ziehen den Gurt fest. Die Notausgänge sind gekennzeichnet, Leuchtstreifen am Boden führen Sie dorthin. Fällt der Kabinendruck ab, fallen Sauerstoffmasken herab. Ziehen Sie eine Maske zu sich, setzen Sie sie auf, und helfen Sie erst dann anderen. Ihre Schwimmweste befindet sich unter Ihrem Sitz. Die Sicherheitskarte in Ihrer Sitztasche zeigt alles Weitere. Vielen Dank.
 Kabinenpersonal, bitte für den Start vorbereiten.
+# flying along: the in-flight announcements (site/cabin.mjs cabinWords: belts, welcome, service, descent, landed)
+Meine Damen und Herren, der Kapitän hat die Anschnallzeichen ausgeschaltet. Bitte lassen Sie Ihren Gurt am Platz trotzdem locker geschlossen.
+Guten Tag, meine Damen und Herren, hier spricht Ihr Kapitän. Herzlich willkommen an Bord von Austrian Airlines, auf unserem Flug nach Paris. Wir fliegen in rund elftausend Metern.
+Meine Damen und Herren, in wenigen Minuten beginnen wir mit unserem Service. Wir bieten Ihnen Getränke und einen kleinen Snack an.
+Meine Damen und Herren, hier spricht noch einmal Ihr Kapitän. Wir haben den Sinkflug nach Paris begonnen. Wir landen in etwa einer Stunde und fünfundzwanzig Minuten. Bitte kehren Sie an Ihre Plätze zurück, die Anschnallzeichen werden in Kürze eingeschaltet.
+Willkommen in Paris. Die Ortszeit ist vierzehn Uhr fünf. Bitte bleiben Sie angeschnallt sitzen, bis die Anschnallzeichen erloschen sind.
+Meine Damen und Herren, in wenigen Minuten kommen wir mit unserem Bordverkauf zu Ihnen. Sie können Getränke, Snacks und weitere Artikel kaufen.

@@ -4345,17 +4345,37 @@ function wakeCabin() {
 // English as the page is, the words from site/cabin.mjs (cabinWords: numbers and times written out, the places' and
 // airlines' names as a crew says them); in other languages the chime only. Said by the map's own voice through the
 // cabin's PA: the chime rings when the sentence is ready, the voice comes in as it fades
+// (who says it: the captain from the flight deck, else the cabin crew; with the seat belt sign's single chime; an
+// Austrian or German carrier says it in German and then in English when the page is German)
+const CAPTAIN = new Set(["welcome", "descent", "goaround"]), SIGN = new Set(["belts", "descent"]), DACH = /^(AUA|DLH|EWG|SWR|CFG|EDW|OCN|CLH)/;
 function cabinSay(f, key, facts) {
   if (!f.cabin || f.said?.has(key)) return;
   (f.said ??= new Set()).add(key);
+  (f.saidAt ??= {})[key] = f.paAt = Date.now();
   if (!flySound()) return;
-  const text = voice.on && HAS_VOICE ? f.cabin.words(LANG, key, facts) : "";
-  if (!text) { f.cabin.announce(); return; }
+  const capt = CAPTAIN.has(key), opts = { sign: SIGN.has(key) };
+  const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
+  const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
+  if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  const make = ([l, text]) => (l === "de"
+    ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
+    : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
   // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
   // may take a minute on a phone; the announcement waits for it)
   let rung = false;
-  const ring = (r) => { if (rung || flying !== f || !flySound()) return; rung = true; f.cabin.announce(r?.audio, r?.rate); };
-  loadVoice()?.then(() => { setTimeout(ring, 15000); return voice.engine?.synthesize(text, 0); }).then(ring, () => ring());
+  const ring = (rs) => {
+    if (rung || flying !== f || !flySound()) return;
+    rung = true;
+    const ok = (rs || []).filter((r) => r?.audio?.length && r.rate === rs[0].rate);
+    if (!ok.length) { f.cabin.announce(null, 0, undefined, opts); return; }
+    // (the languages one after the other, 0.7 s apart)
+    const gap = Math.round(ok[0].rate * 0.7), out = new Float32Array(ok.reduce((t, r) => t + r.audio.length, 0) + gap * (ok.length - 1));
+    let at = 0; for (const r of ok) { out.set(r.audio, at); at += r.audio.length + gap; }
+    f.cabin.announce(out, ok[0].rate, undefined, opts);
+  };
+  setTimeout(() => ring(null), 75000);
+  Promise.all(lines.map(make)).then(ring, () => ring(null));
 }
 // the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
 function flyPhase(f, a, P) {
@@ -4373,12 +4393,10 @@ function flyPhase(f, a, P) {
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
   const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
   const vars = { airline: a.airline || f.info?.airline?.name || "", city, tz: f.info?.route?.to?.tz, left: leftS, ft };
-  if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
-  if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
-  if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
-  if (st === "L" || (ph === "approach" && r?.to && gcm(a, r.to) < 60000)) cabinSay(f, "approach", vars);
-  if (a.ground && f.said?.has("approach") && (a.gs ?? 0) < 40 && city) cabinSay(f, "landed", vars);
-  if (ph === "goaround" && !f.said?.has("goaround")) cabinSay(f, "goaround", vars);
+  // (the cabin's announcements due now: site/cabin.mjs cabinNext, from what the flight shows)
+  vars.cs = a.cs || "";
+  for (const key of f.cabin?.next?.(f, { now: Date.now(), ground: a.ground, ft, vr: a.vr ?? 0, gs: a.gs ?? 0, ph, landing: st === "L", h: P?.h ?? 0, left: leftS,
+    near: !!(r?.to && gcm(a, r.to) < 60000), city: !!city }) || []) cabinSay(f, key, vars);
   // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
   if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
     const agl = P.h / 0.3048;
