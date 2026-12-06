@@ -902,7 +902,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
      (or 4 kt past VR where the drawing shows no pitch), "positive rate" once climbing and the pilot flying's "gear
      up". Speeds from the drawn ground speed (no airspeed is known on the ground), V1 and VR typical for the type at a
      usual weight (takeoffSpeeds), not this flight's. Armed only at the start of a roll (under 30 kt); a roll that
-     slows by more than 8 kt is a rejected take-off, and nothing more is said */
+     has passed 60 kt and slows by 20 kt is a rejected take-off, and nothing more is said */
   const crewIn = ctx.createGain();
   {
     const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
@@ -937,7 +937,9 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (ground && kt < 30) { toSt = { max: kt, said: new Set(), abort: false, pitch0: Number.isFinite(pitch) ? pitch : 0, lastH: h, lastT: t, ...takeoffSpeeds(type, kind) }; return; }
     if (!toSt || toSt.abort) return;
     toSt.max = Math.max(toSt.max, kt);
-    if (ground && kt < toSt.max - 8) { toSt.abort = true; return; }
+    // (rejected: a roll that has passed 60 kt and slows by 20 kt; the readings' ground speed jumps by 8 kt and more
+    // early in a roll, which is no braking)
+    if (ground && toSt.max >= 60 && kt < toSt.max - 20) { toSt.abort = true; return; }
     const say = (k) => { if (!toSt.said.has(k)) { toSt.said.add(k); toSay(k); } };
     if (ground || h < 5) {
       if (kt >= (family === "airbus" ? 100 : 80)) say("speed");
