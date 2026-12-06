@@ -4093,7 +4093,7 @@ function stopFly(quiet = false, note = "") {
   const f = flying;
   cancelAnimationFrame(f.raf);
   flying = null;
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove();
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
@@ -4221,6 +4221,7 @@ function flyPhase(f, a, P) {
 // On a narrow or upright screen cropped round the captain's windscreen, its lower edge kept
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
+  document.body.classList.remove("in-cockpit");
   if (f.view !== "cockpit") return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return;
@@ -4233,16 +4234,26 @@ async function cockpitOverlay(f) {
   const [px, py, pw, ph] = c.spots.pfd, [nx, ny, nw, nh] = c.spots.nd;
   f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
     to: text(nx + nw / 2, ny + nh * 0.3, nh * 0.15), dist: text(nx + nw / 2, ny + nh * 0.55, nh * 0.13), trk: text(nx + nw / 2, ny + nh * 0.85, nh * 0.12) };
+  // (below the panel, where the buttons sit across the whole width on a phone: more panel, so the displays end above them)
+  const below = document.createElementNS(NS, "rect");
+  Object.entries({ x: -2000, y: 899, width: 6000, height: 0, fill: "#343A41" }).forEach(([k, v]) => below.setAttribute(k, v));
+  svg.prepend(below);
   const fit = () => {
-    const W = innerWidth, H = innerHeight, k = W / H;
-    // (narrower than 16:9: only as much of the width as fits, round the captain's windscreen)
-    if (k < 1600 / 900) { const w = 900 * k, [vx, , vw] = c.spots.view, mid = Math.min(c.spots.pfd[0] + 520, vx + vw / 2); svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} 900`); }
-    else svg.setAttribute("viewBox", "0 0 1600 900");
+    const W = innerWidth, H = innerHeight, r = f.ctl?.getBoundingClientRect();
+    const hc = r && r.width > W * 0.8 ? Math.max(0, H - r.top + 8) : 0, e = hc ? (900 * hc) / Math.max(1, H - hc) : 0, vh = 900 + e, k = W / H;
+    below.setAttribute("height", String(e + 2));
+    // (narrower than the drawing: only as much of its width as fits, round the captain's two displays, the flight
+    // display and the navigation display, the left window post beside them)
+    if (k < 1600 / vh) {
+      const w = vh * k, mid = (px + nx + nw) / 2;
+      svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} ${vh}`);
+    } else svg.setAttribute("viewBox", `0 0 1600 ${vh}`);
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
   f.cockpit = box;
   $("app").append(box);
+  document.body.classList.add("in-cockpit");
   f.ctl && $("app").append(f.ctl);
 }
 function cockpitValues(f, a) {
