@@ -3087,11 +3087,11 @@ function showAircraft(hex) {
     if (!s || card.dataset.kind !== "flugzeug" || cardPlace?.name !== a.label) { if (!s) status({ age: 1e9 }); return; }
     cardPlace.pos = [s.lon, s.lat];
     if (s.ground) put(T.h, tr("Am Boden"));
-    else if (s.alt != null) put(T.h, fmt(Math.round(s.alt * 0.3048)) + " m", fmt(s.alt) + " ft");
-    if (s.gs != null) put(T.v, fmt(Math.round(s.gs * 1.852)) + " km/h", fmt(s.gs) + " kn");
+    else if (s.alt != null) put(T.h, fmt(Math.round(s.alt * 0.3048)) + " m", fmt(Math.round(s.alt)) + " ft");
+    if (s.gs != null) put(T.v, fmt(Math.round(s.gs * 1.852)) + " km/h", fmt(Math.round(s.gs)) + " kn");
     const vr = s.vr ?? 0;
     T.c.dt.textContent = tr(vr < -50 ? "Sinkt" : "Steigt");
-    put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.abs(vr)) + " ft/min");
+    put(T.c, (Math.abs(vr) * 0.00508).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + " m/s", fmt(Math.round(Math.abs(vr))) + " ft/min");
     if (s.trk != null) put(T.k, Math.round(s.trk) + "°");
     status(s);
     drawTrip(s);
