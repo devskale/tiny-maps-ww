@@ -689,6 +689,24 @@ airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.
 AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others). Not done: the cargo door is painted on both sides (the
 real one is on the left only), the nose cargo door's seam is not drawn.
 
+### The A320 and 737 outside (2026-12-06, evening)
+
+Measured the same way from Airbus's "A320 Aircraft Characteristics, Airport and Maintenance Planning" (2-2-0, rev. May
+2023, airbus.com) and Boeing's D6-58325-7 (737NG, 2.2.6 the -800W): the A320's nose top and bottom per station (the tip
+0.75 m below the centre line, the top climbing gently to the windscreen, steeply over it from 1.33 to 1.83 m), the nose
+gear 5.07 m from the nose (was 3.2), the engines' inlets 6.05 m ahead of the main gear (were 1.8 m further aft), the
+windows' row 0.32 of the half height up and the doors' middle 0.25 (both were 0.2 to 0.3 m too low), the overwing
+exits at 38.6 and 41 % of the length, the tail cone 14 m long and upswept to 1.4 m over the centre line, the fin and
+tailplane where drawn. The 737-800: the fuselage ends at 38.02 m (the fin and tailplane overhang to 39.47 m), the tail
+cone 12.2 m with its high end, nose gear 4.09 m and main gear 19.69 m from the nose (wheelbase 15.6 m), the inlets
+13.36 m, the fin 2 m further forward, the fuselage 3.88 m high.
+
+Cockpit windows of both in metres over the centre line (the paint gets the height as on the 747): the A320's band
+from 0.31-0.43 m to 0.86 m, the windscreen from 1.33 m with its post leaning back, side windows to 2.65 and 3.27 m,
+the windscreen up to 1.15 m at the centre so its two panes meet at the centre post (by the section's own height the
+crown always counted as the top, and from above the panes showed as two separate blotches); the 737's from 1.35 m,
+the lower edge falling aft from 0.43 to 0.22 m. Other families keep their older numbers (shares of the half height).
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
