@@ -766,6 +766,25 @@ at 10 NM and coming back; the drawn one passed within 15 m of the centreline on 
 10 s within 15 m (the readings: three in a row); measured so, the code before this round has 0 crossings and 8.6 and
 7.7 m too: a change of the measure, not of the motion.
 
+#### Spinning on the ground (2026-12-06, late)
+
+Reported live: EXS45YF (A21N) turning in circles on the ground at VIE. Its relay trace has no places (one fetch, legs
+only), so the case was looked for in the recordings and made up: `scripts/test_air_real.mjs` now counts the drawn
+heading turning over 270 degrees within 60 s while the place moves under 30 m net. Found once at VIE (346185, an
+A320 pushed back 120 s with a turn of about 250 degrees: 414 degrees in 60 s drawn), and in a made-up A21N standing
+where EXS45YF stood with its readings scattered 15 m, 0 to 3 kt, any track (271 degrees on the code before).
+
+- The way that may explain a reading is at most 1.25 times the straight line and 15 m while creeping or pushed back
+  (under 3 m/s; 1.6 times and 40 m faster): the pushback's antenna swinging over to the next lane went round a block
+  of stands, a 109 m way for a reading 40 m off, a circle drawn.
+- Pushed back, or creeping with the way turning back on it (over 120 degrees off the nose), the heading turns no
+  quicker than a radius of half the length allows (22 m for an A321); standing it turns only onto its stand, by
+  under 20 degrees, or in its first half minute.
+
+Spinning on the ground: 1 to 0 in the three VIE recordings, 1 to 0 in the made-up stand. The nose against the way
+it moves (p95) 4.4 to 4.9, 7.9 to 8.3 and 16.6 to 20.4 degrees: an aircraft whose standing heading was wrong (none
+read at the stand) now turns to its way over its radius as it starts, not on the spot.
+
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).

@@ -16,7 +16,7 @@ const VOICE_VERSION = "0";
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
 const MAX_TILES = 2000, MAX_ORTHO = 4000;
-const NATIONAL_HOSTS = new Set(["wmtsod1.bayernwolke.de", "wmts.geo.admin.ch", "ags.cuzk.gov.cz", "geoservices.buergernetz.bz.it"]);
+const NATIONAL_HOSTS = new Set(["wmtsod1.bayernwolke.de", "wmts.geo.admin.ch", "ags.cuzk.gov.cz", "geoservices.buergernetz.bz.it", "service.pdok.nl", "data.geopf.fr", "www.ign.es", "wmts1.geoportail.lu", "geo.api.vlaanderen.be", "geoservices-grid.irisnet.be", "tiles.maaamet.ee"]);
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
