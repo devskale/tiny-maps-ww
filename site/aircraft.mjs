@@ -632,7 +632,10 @@ function attitude(p, P, dt) {
   // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
   // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
   // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
-  const down = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  // (a cycle once begun is finished before the gear is moved the other way: the two directions' motions differ, so
+  // turning mid-travel jumped the legs)
+  const want = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  const down = prev && p.gearDown != null && p.gear > 0 && p.gear < 1 && up ? p.gearDown : want;
   if (!prev) p.gear = down ? 1 : 0;
   if (down !== p.gearDown) { if (p.gearDown != null) p.gearT = performance.now(); p.gearDown = down; }
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt / 9, 0, 1);
@@ -642,8 +645,11 @@ function attitude(p, P, dt) {
   // (atan of the wheelbase over its radius, the radius from the turn rate and the speed), up to the tiller's limit;
   // eased so it does not twitch. A value set by the ground code this frame (p.steerT) wins)
   // (standing it keeps its angle; pushed back the turn is the other way round)
-  const stT = p.steerT != null ? p.steerT : up || sp.fixed || !(sp.wb > 0) || p.vh >= 15 ? 0 : p.vh < 0.5 ? p.steer ?? 0
-    : clamp(Math.atan2(sp.wb * p.om * R, Math.max(p.vh, 0.8)) / R, -sp.steerMax, sp.steerMax) * (1 - smooth(10, 15, p.vh)) * (p.gr?.active && p.gr.reverse ? -1 : 1);
+  // (below 1.5 m/s it keeps its angle: there the drawn heading's blends would read as tight turns; the radius from
+  // no less than 3 m/s for the same reason. Pushed back: the ground segment's key says so)
+  const pushed = !!(p.gr?.active && p.gr.keys?.[Math.min(p.gr.keys.length - 1, (p.gr.ki ?? 0) + 1)]?.rev);
+  const stT = p.steerT != null ? p.steerT : up || sp.fixed || !(sp.wb > 0) || p.vh >= 15 ? 0 : p.vh < 1.5 ? p.steer ?? 0
+    : clamp(Math.atan2(sp.wb * p.om * R, Math.max(p.vh, 3)) / R, -sp.steerMax, sp.steerMax) * (1 - smooth(10, 15, p.vh)) * (pushed ? -1 : 1);
   p.steer = prev ? (p.steer ?? 0) + (stT - (p.steer ?? 0)) * Math.min(1, dt / 0.5) : stT;
   moving(p, P, sp, dt, up, !prev);
   p.hdg = P.hdg;
@@ -658,7 +664,7 @@ function attitude(p, P, dt) {
 // cockpit and the cabin read: flap (share), flapDetent (the lever's label), spoiler, rev (see poseNow)
 function moving(p, P, sp, dt, up, first) {
   const D = sp.det;
-  if (!D || sp.fixed || sp.kind === "heli") { p.flap = p.slat = p.spoiler = p.rev = p.ail = 0; p.flapDetent = null; return; }
+  if (!D || sp.fixed || sp.kind === "heli") { p.flap = p.slat = p.spoiler = p.rev = p.flapDetent = null; p.ail = 0; return; }
   p.tAcc = (p.tAcc || 0) + dt;
   const mode = p.rw?.mode, agl = Math.max(0, P.h), vz = p.vzS ?? p.vz ?? 0, near = !!(p.near || p.rw);
   // (rolling out: on the ground after the drawn touchdown, the runway still "app" for a moment or "out"; the ground
