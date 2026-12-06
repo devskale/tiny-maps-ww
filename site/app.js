@@ -4734,29 +4734,27 @@ function flyGate(on) {
   if (!on) {
     if (flyGate.own) {
       const own = flyGate.own;
-      map.triggerRepaint = own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0;
+      map.triggerRepaint = own; clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0;
       if (flyGate.held) { flyGate.held = false; own.call(map); }
     }
     return;
   }
   if (flyGate.own) return;
   const own = (flyGate.own = map.triggerRepaint);
-  let last = 0;
-  map.on("render", (flyGate.mark = () => { last = performance.now(); }));
   map.triggerRepaint = function () {
-    const wait = last + (flying?.every || 0) - performance.now();
-    if (wait <= 1) return own.call(map);
-    // (held for the camera's next step, which draws it with its own frame (see flyPaint): drawn by a timer of its own,
-    // it came between the camera's frames, the camera's next one then a frame early and the one after a frame late. The
-    // timer only in case no step comes)
+    if (!(flying?.every > 0)) return own.call(map);
+    // (held for the camera's next step, which draws it with its own frame (see flyPaint). Let through or drawn by a
+    // timer of its own, it came between the camera's frames: the camera's next frame then came a display frame early
+    // and the one after a frame late, a jerk each time (in the 3D cockpit, whose deck asks for a frame as it is drawn,
+    // every other frame). The timer only in case no step comes)
     flyGate.held = true;
-    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; flyGate.held = false; own.call(map); }, wait + 100);
+    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; flyGate.held = false; own.call(map); }, flying.every + 100);
   };
 }
 // the camera's own frame: drawn at the next display frame, past the gate (it holds the other requests between the
-// camera's steps until the next step, not the steps themselves). Held there too, at thirty a second its frame waited for a timer and came a
-// display frame late every other time: twenty frames a second, the aircraft moved on 67 and 33 ms by turns, and the
-// ground beside it jerked to and fro by pixels (on a phone always, it keeps to thirty a second)
+// camera's steps until the next step, not the steps themselves). Held there too, at thirty a second its frame waited
+// for a timer and came a display frame late every other time: twenty frames a second, the aircraft moved on 67 and 33
+// ms by turns, and the ground beside it jerked to and fro by pixels (on a phone always, it keeps to thirty a second)
 function flyPaint() {
   if (!flyGate.own) return;
   clearTimeout(flyGate.timer); flyGate.timer = 0; flyGate.held = false;
