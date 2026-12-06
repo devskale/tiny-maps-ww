@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "huenda kutoka {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Nje ya eneo: ramani inajua ndege tu mahali ambapo mtu anaangalia sasa.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Kwa {airline} alama za mwito si namba za safari: hizi ni ndege zake zilizo karibu.",
+  "Strecke davor geschätzt": "Sehemu ya awali ni makadirio",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Hakuna njia katika data ya ratiba ya {cs} inayolingana na mwelekeo wake.",
   "Seit {time} im Empfang": "Inapokelewa tangu {time}",
   "Höhe und Tempo, letzte {n} min": "Mwinuko na kasi, dakika {n} zilizopita",

@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "可能来自{place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "不在范围内：地图只知道有人正在查看的区域里的飞机。",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}的呼号不是航班号：这里是它附近的飞机。",
+  "Strecke davor geschätzt": "之前的航段为估计",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "航班时刻数据中没有与 {cs} 航向相符的航线。",
   "Seit {time} im Empfang": "自 {time} 起接收",
   "Höhe und Tempo, letzte {n} min": "高度和速度，最近 {n} 分钟",

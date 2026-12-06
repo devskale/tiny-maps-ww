@@ -259,6 +259,32 @@ The flights seen whole are not in these numbers (24 minutes), nor is the trace's
 recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
 estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
 
+### The route from the take-off (2026-12-06)
+
+The relay's trail is only what it read itself, in the areas someone looked at: a flight from Bangkok to Frankfurt
+opened over Vienna drew its flown part from Budapest on. Now:
+
+- **The way before the trail, from the trace**: whenever the relay reads an aircraft's adsb.lol trace (`/trace`, which
+  the card asks for anyway, within `AIR_TRACE_PER_DAY`), it keeps the flight under way's places (`pathOfLeg`: a place
+  every 90 s or 1,000 ft, 900 at most) for that flight, until it lands, a day at most. `GET /air/flight?hex=&path=1`
+  (the card) sends them as `before` (the trail's form, only those older than the trail's first place) when the trail
+  begins over 50 km from the start's airport or above 5,000 ft; it waits up to 2 s for a trace the card has asked for
+  and asks adsb.lol nothing itself. `path=2` (flying along, which does not ask for the trace) lets it ask once, within
+  the same budget; one trace per aircraft serves every visitor (kept ten minutes, the way for the flight). A page from
+  before asks without `path` and gets the answer as before. The card asks /flight again once the trace has answered.
+- **Where there is still nothing** (no receivers over the sea or much of Asia, the budget spent, a relay without
+  traces): the map draws the stretch from the start's airport (the checked route's, else the one the relay saw) to
+  the flown part's first place as a thin dashed great circle rising from the field, and the route row of the card
+  adds "Strecke davor geschätzt". It is never drawn over a stretch the trace has: it only fills from the airport to
+  the first place known. The flown part ends where the aircraft is drawn and the dashed way ahead starts there, so
+  the two meet.
+
+Checked in `scripts/test_air_routes.mjs` (a made-up Bangkok to Frankfurt trace, eleven hours: `path=1` asks nothing,
+`path=2` asks once and sends 310 places from 15 km off Bangkok, a second ask uses the kept way, 14 kB answer) and in a
+local replay with a made-up partial trace for QTR76W (Doha, nothing over the Gulf and Iraq, then readings to Austria;
+`AIR_TRACE_DIR=<dir>` plays traces from `<dir>/<hex>.json` for such tests): solid from Iraq over Ankara to Austria,
+dashed from Doha to there and on to Montreal, the card saying "Strecke davor geschätzt".
+
 ### Finding an aircraft in the search (2026-12-06)
 
 The map's search field (the magnifier, "/") lists aircraft above the places, at most six, each with its flight number

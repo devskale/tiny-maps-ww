@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "origjina ndoshta: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Jashtë rrezes: harta njeh vetëm avionët aty ku dikush po shikon tani.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Te {airline} shenjat e thirrjes nuk janë numra fluturimi: ja avionët e saj afër.",
+  "Strecke davor geschätzt": "Pjesa e mëparshme e vlerësuar",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Për {cs} nuk ka rrugë në të dhënat e orarit që përputhet me drejtimin e tij.",
   "Seit {time} im Empfang": "Merret që nga {time}",
   "Höhe und Tempo, letzte {n} min": "Lartësia dhe shpejtësia, {n} min e fundit",

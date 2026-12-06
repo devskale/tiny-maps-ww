@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "tikėtina išvykimo vieta: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Už aprėpties ribų: žemėlapis žino tik orlaivius ten, kur kas nors dabar žiūri.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} šaukiniai nėra skrydžių numeriai: štai jos orlaiviai netoliese.",
+  "Strecke davor geschätzt": "Ankstesnė dalis įvertinta",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Tvarkaraščio duomenyse nėra {cs} maršruto, atitinkančio jo kursą.",
   "Seit {time} im Empfang": "Gaunama nuo {time}",
   "Höhe und Tempo, letzte {n} min": "Aukštis ir greitis, paskutinės {n} min",

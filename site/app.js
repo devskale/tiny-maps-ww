@@ -3072,14 +3072,25 @@ function airChart(points, label, unit, conv) {
 // /flight asked ahead: when the pointer rests on an aircraft (and by the tap itself), kept ten seconds, so the card's
 // extras come with it or soon after
 const flightAhead = new Map();
-function flightInfo(hex, ahead = false) {
+// (path: "1" brings the way before the relay's trail when the relay has it from the flight's trace, "2" (a ride
+// along) lets the relay ask for that trace; a hover asks neither)
+function flightInfo(hex, ahead = false, path = "") {
   const k = flightAhead.get(hex);
-  if (k && Date.now() - k.at < 10000) { if (!ahead) flightAhead.delete(hex); return k.p; }
-  const p = airJson(`/flight?hex=${hex}`);
+  if (k && Date.now() - k.at < 10000 && !path) { if (!ahead) flightAhead.delete(hex); return k.p; }
+  const p = airJson(`/flight?hex=${hex}${path ? "&path=" + path : ""}`);
   if (ahead) { flightAhead.set(hex, { at: Date.now(), p }); if (flightAhead.size > 20) flightAhead.delete(flightAhead.keys().next().value); }
   return p;
 }
 const airRouteOn = () => localStorage.getItem("tv-air-route") !== "off";
+// an aircraft's route for the map (air.showRoute): the way before the relay's trail (from its trace), the trail, the
+// destination, and the airport it started at (checked route, else where the relay saw it start); `guessed` when the
+// flown part begins over 50 km from that airport: the map draws that stretch dashed, the card says it is estimated
+function airRouteSel(hex, inf) {
+  const trail = [...(inf?.before || []), ...(inf?.trail || [])], from = inf?.route?.from || inf?.seenFrom || null;
+  const ok = from && Number.isFinite(from.lat) && Number.isFinite(from.lon);
+  const guessed = !!(ok && trail.length && gcm(from, { lat: trail[0][1], lon: trail[0][2] }) > 50000);
+  return { hex, trail, to: inf?.route?.to || null, from: ok ? { lat: from.lat, lon: from.lon } : null, guessed };
+}
 const PLANE_SIDE_SVG = '<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 8 L19 8 C 22 8, 23 7, 22 6 L19 5 L5 5 L3 1 L1 1 L2 8 Z"/><path d="M9 8 L12 12 L14 12 L13 8"/></svg>';
 function showAircraft(hex) {
   const a = air?.get(hex);
@@ -3136,8 +3147,10 @@ function showAircraft(hex) {
   rtRow.append(rtText, rtSw);
   const applyRoute = () => {
     const to = info?.route?.to;
-    rtSub.textContent = to ? tr("Geflogen und weiter bis {place}", { place: placeName(to.city || to.name || to.icao) }) : tr("Der geflogene Weg");
-    air?.showRoute(rtSw.checked ? { hex, trail: info?.trail || [], to: to || null } : null);
+    const sel = airRouteSel(hex, info);
+    rtSub.textContent = (to ? tr("Geflogen und weiter bis {place}", { place: placeName(to.city || to.name || to.icao) }) : tr("Der geflogene Weg"))
+      + (sel.guessed && air?.get(hex)?.ground === false ? " · " + tr("Strecke davor geschätzt") : "");
+    air?.showRoute(rtSw.checked ? sel : null);
   };
   rtSw.addEventListener("change", () => { localStorage.setItem("tv-air-route", rtSw.checked ? "on" : "off"); applyRoute(); });
   // what it does now (large, first), and how fresh the reading is, ticking
@@ -3160,8 +3173,8 @@ function showAircraft(hex) {
     // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
     // without /trace yet)
     const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
-    // (no route yet: /flight asked again, the trace has told the relay where this flight started)
-    if (j?.legs && !info?.route) infoAt = Math.min(infoAt, Date.now() - 29000);
+    // (/flight asked again soon: the trace has told the relay where this flight started and the way before its trail)
+    if (j?.legs) infoAt = Math.min(infoAt, Date.now() - 29000);
     if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
     const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
     if (j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
@@ -3343,13 +3356,13 @@ function showAircraft(hex) {
     // the flight's details (airline, route, take-off, the airport it lands at or leaves, the profiles): now and then again
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
-      const j = await flightInfo(hex);
+      const j = await flightInfo(hex, false, "1");
       // (no answer from the relay: the row's "no route" is said as before)
       if (!j) asked = true;
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
       asked = true;
-      info = { ...j, route: j.route || info?.route || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
+      info = { ...j, route: j.route || info?.route || null, before: j.before || info?.before || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
         usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
       if (j.now) off = j.now - Date.now() / 1000;
@@ -4324,16 +4337,16 @@ async function flyInfo() {
   const f = flying;
   if (!f) return;
   f.infoAt = Date.now();
-  const j = await flightInfo(f.hex);
+  const j = await flightInfo(f.hex, false, "2");
   if (flying !== f || !j) return;
-  f.info = { ...f.info, ...j, route: j.route || f.info?.route || null };
+  f.info = { ...f.info, ...j, route: j.route || f.info?.route || null, before: j.before || f.info?.before || null };
   if (j.now) f.off = j.now - Date.now() / 1000;
   flyRoute();
 }
 function flyRoute() {
   const f = flying;
   if (!f) return;
-  air.showRoute(f.route ? { hex: f.hex, trail: f.info?.trail || [], to: f.info?.route?.to || null } : null);
+  air.showRoute(f.route ? airRouteSel(f.hex, f.info) : null);
   f.routeBtn?.setAttribute("aria-pressed", String(f.route));
 }
 function buildFlyHud() {

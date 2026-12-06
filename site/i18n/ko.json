@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "아마도 {place}에서 출발",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "범위 밖: 지도는 지금 누군가 보고 있는 곳의 항공기만 압니다.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}의 호출부호는 편명이 아닙니다: 근처에 있는 이 항공사의 항공기입니다.",
+  "Strecke davor geschätzt": "이전 구간은 추정",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}의 운항 데이터에는 진행 방향에 맞는 경로가 없습니다.",
   "Seit {time} im Empfang": "{time}부터 수신 중",
   "Höhe und Tempo, letzte {n} min": "고도와 속도, 최근 {n}분",
