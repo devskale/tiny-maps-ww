@@ -135,9 +135,10 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
         // the safety briefing once rolling to the runway, unless the runway is already near (readings on it)
         fire(out, "cabin-safety", "cabin", "safety", [cabinLine(lang, "safety")], (q) => q.ground && !onRwOf(q) && !q.roll);
       }
-      // lined up in the readings (standing on the runway; a crossing or a landing's roll-out is not), the drawn aircraft
-      // not on it yet: line up and wait; the cabin told
-      if (o.lined && onRwAhead && !onRwHere && !o.roll && runway && o.gs < 30) {
+      // lining up in the readings: standing on the runway (a crossing or a landing's roll-out is not), or on the way
+      // onto it facing along it (a crossing faces across; and only for a departure seen from its stand: one opened
+      // while moving might be taxiing in along a runway); line up and wait, the cabin told
+      if ((o.lined || (mode === "stand" && o.rwAhead && (o.ahead?.cls ?? 0) >= 2)) && !o.roll && runway && o.gs < 30) {
         if (callsign) fire(out, "atc-lineup", "atc", "lineup", atcLines("lineup", { cs: callsign, rw: runway }), (q) => q.ground && !q.roll);
         fire(out, "cabin-takeoff", "cabin", "takeoff", [cabinLine(lang, "takeoff")], (q) => q.ground);
       }

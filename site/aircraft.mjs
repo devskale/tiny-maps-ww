@@ -1300,6 +1300,16 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const p = planes.get(hex), ap = p?.near;
       if (!p?.pose || !p.base || !ap) return null;
       const st = p.gr || {}, at = (lat, lon) => GROUND?.edgeAt?.(ap.icao, lat, lon) || null;
+      // (pushed back, from the readings themselves too: moving slowly against the heading the reading reports; kept
+      // for 20 s. The network's own flag is set only where it has the aircraft on a stand's lead-in)
+      const b = p.base, m = (p.depPush ??= { t0: null, lat: 0, lon: 0, at: -1e9 });
+      if (b.t0 !== m.t0) {
+        if (m.t0 != null && !b.air && b.gs > 0.3 && b.gs < 4 && b.rtrk != null) {
+          const dx = (b.lon - m.lon) * ap.kx, dy = (b.lat - m.lat) * ap.ky, mv = Math.hypot(dx, dy);
+          if (mv > 1.5 && Math.abs(((Math.atan2(dx, dy) / R - b.rtrk + 540) % 360) - 180) > 120) m.at = b.t0;
+        }
+        Object.assign(m, { t0: b.t0, lat: b.lat, lon: b.lon });
+      }
       const end = (lat, lon, trk) => {
         const x = (lon - ap.lon) * ap.kx, y = (lat - ap.lat) * ap.ky;
         let best = null;
@@ -1317,7 +1327,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       return { icao: ap.icao,
         ends: [...new Set(ap.dirs.flatMap((d) => d.ref.split("/")))],
         here: at(p.pose.lat, p.pose.lon), ahead: at(p.base.lat, p.base.lon), rwAhead: end(p.base.lat, p.base.lon, p.base.trk ?? p.hdg),
-        push: !!st.keys?.at(-1)?.rev, lined: !!st.catchUp,
+        push: !!st.keys?.at(-1)?.rev || b.t0 - m.at < 20, lined: !!st.catchUp,
         // (the take-off roll: the network's own finding, or the runway logic's take-off once its reading runs faster than
         // 12 m/s; that logic's "to" alone also covers lining up and standing)
         roll: !!st.roll || (p.rw?.mode === "to" && (p.base.gs ?? 0) > 12), delay: GROUND?.delay?.(p, relayNow()) ?? 0 };
