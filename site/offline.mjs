@@ -97,13 +97,13 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) await fn(items[next++]); }));
 }
 // the packages a package needs too (the map's letters, Austria under its street detail), not yet complete
-async function withNeeds(p, have) {
-  const out = [];
+async function withNeeds(p, have, out = []) {
   for (const id of p.needs || []) {
     const q = list.packs.find((x) => x.id === id);
-    if (q && !have.get(id)?.some((x) => x.meta.complete && x.meta.stamp === list.stamp)) out.push(...(await withNeeds(q, have)), q);
+    if (q && !out.includes(q) && !have.get(id)?.some((x) => x.meta.complete && x.meta.stamp === list.stamp)) await withNeeds(q, have, out);
   }
-  return [...out, p];
+  if (!out.includes(p)) out.push(p);
+  return out;
 }
 // what is still to come of a package (for the size before the download, and its progress)
 async function missing(p, have) {

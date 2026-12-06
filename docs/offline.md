@@ -15,10 +15,10 @@ the device keeps: the tiles stay gzip-compressed on the device.
 
 | Package | What | Download |
 |---|---|---|
-| Österreich | map tiles z0 to 13 of Austria (11,338 tiles), every place with its details (`data/at/c`, `d`), the cities' data, the Vienna timetable, the underlay | 266 MB |
+| Österreich | map tiles z0 to 13 of Austria (11,338 tiles), every place with its details (`data/at/c`, `d`), the cities' data, the Vienna timetable, the world page's files, the underlay | 269 MB |
 | Mit Straßendetail | map tiles z14 of Austria (32,567 tiles: every building, house numbers, paths); comes with Österreich | 398 MB |
 | Wien, Graz, Linz, Salzburg, Innsbruck, Klagenfurt, St. Pölten, Bregenz, Eisenstadt | z0 to 14 in the city's box and the city's data and places | 46, 16, 13, 9, 9, 9, 8, 5, 4 MB |
-| Helsinki, Oslo, London | z0 to 14 in the city's box, the timetable and real-time index | see the build log |
+| Helsinki, Oslo, London | z0 to 14 in the city's box, the timetable and real-time index, the world page's files | 33, 22, 33 MB |
 | Adressen in Österreich | `data/at/a` (built apart, `scripts/addresses.py`) | 57 MB |
 | Detaillierte Gebäude in Wien | `data/wien/bkm` (built apart, `scripts/fetch_bkm.py`) | 55 MB |
 | Stimme für Ansagen | the voice for the page's language and its runtime: German 55, English 26, Turkish, Polish, Croatian/Bosnian/Serbian 35 MB each | |
@@ -48,8 +48,8 @@ set). All of Austria is 41,873 tiles; even the world at zoom 0 to 6 is 5,461. So
 
 Checked against OpenFreeMap's live tiles (planet of 22 November): Vienna's centre at z14, Hallstatt at z13 and the
 Großglockner at z10 have the same layers and, up to a handful of features from two weeks of new OSM edits, the same
-features (Vienna z14: 7,956 against 7,947 points of interest, 143 buildings each). Rendered in the map's style they
-look the same (screenshots in the pull request).
+features (Vienna z14: 7,956 against 7,947 points of interest, 143 buildings each). Rendered in the map's style, live
+against offline from the packages, the three views look the same.
 
 ### The world overview
 
@@ -69,10 +69,11 @@ A build from Natural Earth alone would lose the city names and roads the world p
 `scripts/offline_packs.py tiles` cuts each package into files of at most 8 MiB under `site/offline/t/<date>/`
 ("TMP1", a JSON index of the entries, then the gzip-compressed tiles one after another) and lists them in
 `site/offline/tiles.json`. They are served as Worker static assets: free and unlimited (they do not pass the Worker and
-do not count against its 100,000 requests a day), at most 25 MiB a file and 20,000 files a deploy (about 11,100 before
-the packages, 103 package files for Austria and its cities). Static assets ignore byte ranges, so a package is read in
-whole files, and a stopped download goes on from the last whole file. wrangler hashes every file and uploads only those
-it does not have yet: a deploy without new packages uploads none of them. It does not follow a linked folder, so
+do not count against its 100,000 requests a day), at most 25 MiB a file and 20,000 files a deploy (about 11,000 before
+the packages, 100 package files with the capitals, about 700 MB). Static assets ignore byte ranges, so a package is read in
+whole files, and a stopped download goes on from the last whole file. wrangler sends a list of every file's hash and uploads only
+those Cloudflare asks for (`syncAssets`: "No updated asset files to upload"): a deploy without new packages uploads
+none of them. It does not follow a linked folder, so
 `site/offline/t` must hold real files when deploying (`scripts/deploy.sh` checks).
 
 `site/offline/` is kept out of the repository (about 700 MB a month).
@@ -84,10 +85,16 @@ it does not have yet: a deploy without new packages uploads none of them. It doe
   the map's pages (`/wien`, `/oesterreich`), the tile set's description, and `/offline/meta` (box, zooms, files,
   whether it is complete, the data version of its files).
 - The service worker (`site/sw.js`) asks the packages first: a tile by z/x/y, whatever weekly version OpenFreeMap's
-  address names (old versions disappear there within weeks); the world's own tiles before a country's up to zoom 6; a
-  complete package before one still loading. A file comes from a package at once when the package has this deploy's
+  address names (old versions disappear there within weeks); a complete package before one still loading. Only a
+  whole tile comes first: one that reaches past the area its package was built from (across the border, every
+  coarse tile) holds only that area's side and is kept as an edge tile (`/offline/k/e/z/x/y`), served only when the
+  network fails, so online the live map with the neighbours shows. Whole is decided by the map's precise outline of
+  Austria (`site/data/at/outline.json`, a tile and its neighbours free of the border) or a capital's box. A file comes from a package at once when the package has this deploy's
   version of it, else from the network as before, and from the package when the network fails. The letters of the map
   are now kept too (`glyphs-1`): before, they were never stored, so labels went missing offline.
+- A download also keeps this deploy's app files (code, styles, fonts, icons, MapLibre's worker), so the map starts
+  offline even when the page was first opened before the service worker ran; after the next deploy the app keeps
+  them and the packages' pages again once, quietly, 20 s after a start online.
 - Updates: once a month the packages are built anew. A package on the device then shows "neuer Stand vom ..." and
   "Aktualisieren" with its size; the old one stays usable until the new one is complete, and the new one brings the
   app's files of that day too. Between two builds a package's files are only the fallback without network: online
