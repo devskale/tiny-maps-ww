@@ -199,7 +199,12 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // taken, more the larger it is; ADS-B positions scatter by 10 to 20 m along the way, heights step by 25 ft)
     if (dt > 0.8 && dt < 10 && b.air === was.air) {
       const q = predict(was, t0), de = (b.lon - q.lon) * 111320 * Math.cos(b.lat * R), dn = (b.lat - q.lat) * 111320, d = Math.hypot(de, dn);
-      if (d < 70) { const k = 0.3 + d / 100; b.lat = q.lat + (b.lat - q.lat) * k; b.lon = q.lon + (b.lon - q.lon) * k; }
+      // (how far its readings usually land from the prediction: ADS-B 10 to 20 m, positions from multilateration (many
+      // military aircraft, such as the C-17) 100 to 300 m. The noisier, the wider the band taken as noise: else every
+      // reading pulled it back and forth along its way)
+      p.noise = p.noise == null ? Math.min(d, 150) : p.noise * 0.8 + Math.min(d, 600) * 0.2;
+      const lim = Math.max(70, p.noise * 3);
+      if (d < lim) { const k = Math.min(1, 0.3 + d / (lim * 1.43)); b.lat = q.lat + (b.lat - q.lat) * k; b.lon = q.lon + (b.lon - q.lon) * k; }
       if (b.air && Math.abs(b.h - q.h) < 30) b.h = q.h + (b.h - q.h) * (0.5 + Math.abs(b.h - q.h) / 60);
     }
   }
@@ -223,7 +228,8 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // (it went on down the approach and landed meanwhile) is blended in as well, never taken at once)
     const onRw = !!p.fol && p.rw?.K > 0.5 && off < 20000;
     const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw;
-    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : 3;
+    // (a noisy one's difference given way more slowly, up to 8 s: see p.noise above)
+    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : clamp((p.noise || 0) / 25, 3, 8);
     if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
     else {
       // (the old way: on from where it is drawn, at the speed, climb and turn it is drawn with; a runway's line and
