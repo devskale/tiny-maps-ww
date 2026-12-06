@@ -109,7 +109,7 @@ function run(icao, ref, kind, every) {
   const off = [], slip = [], frames = [];
   let jump = 0, jumpAt = 0, still = 0, prev = null, prevT = 0, turnBack = 0, win = null, winD = null; const backAt = []; let stillHold = 0;
   const lag = [];
-  let liftAt = null, lastH = null, sinkN = 0;
+  let liftAt = null, lastH = null, sinkN = 0, gearN = 0, lastGear = null;
   const T0 = truth[0][0], T1 = truth.at(-1)[0];
   for (let i = 0; T0 + i / 30 <= T1; i++) {
     const T = T0 + i / 30, nowMs = i * 1000 / 30;
@@ -140,6 +140,9 @@ function run(icao, ref, kind, every) {
     // (after the drawn lift-off: frames going down by over 5 cm in the first 60 s, below 300 m)
     if (p.pose.h >= 0.5 && liftAt == null) liftAt = T;
     if (liftAt != null && T - liftAt < 60 && lastH != null && p.pose.h < 300 && p.pose.h < lastH - 0.05) sinkN++;
+    // (the gear commanded down again within 5 minutes after lift-off)
+    if (liftAt != null && T - liftAt < 300 && lastGear === false && p.gearDown === true) gearN++;
+    lastGear = p.gearDown;
     lastH = p.pose.h;
     prev = [x, y];
     // (back and forth: over each half second on the ground, a move of more than a metre against the one before)
@@ -164,7 +167,7 @@ function run(icao, ref, kind, every) {
     const x = (p.pose.lon - G.lon) * G.kx, y = (p.pose.lat - G.lat) * 111320;
     park = `, parked ${Math.hypot(x - meta.standX, y - meta.standY).toFixed(1)} m from the stand, ${Math.abs(((p.hdg - meta.standHd + 540) % 360) - 180).toFixed(0)} deg off its heading`;
   }
-  const sinkTxt = kind === "takeoff" ? `, sinking frames after lift-off ${sinkN}` : "";
+  const sinkTxt = kind === "takeoff" ? `, sinking frames after lift-off ${sinkN}, gear down again ${gearN}` : "";
   const why = sinkTxt + (meta.hold?.from != null ? `, moved in the 20 s hold (from 5 s in) ${stillHold.toFixed(1)} m ` : "") + JSON.stringify(p.grWhy || {}) + `, back and forth ${turnBack} ${backAt.join(" ")}`;
   const line = meta.lineOff != null ? `, lined up ${meta.lineOff.toFixed(1)} m off the centreline, ${meta.lineHd.toFixed(0)} deg off` : "";
   console.log(`${before ? "before" : "after "} ${icao} ${ref} ${kind.padEnd(7)} every ${String(every).padStart(2)} s: off the centreline p95 ${pct(off, 0.95).toFixed(1)} m max ${Math.max(0, ...off).toFixed(1)} m, sideways p95 ${pct(slip, 0.95).toFixed(2)} max ${Math.max(0, ...slip).toFixed(2)} m/s, jump ${jump.toFixed(1)} m at ${jumpAt.toFixed(0)} s, behind the truth median ${pct(lag, 0.5).toFixed(0)} max ${Math.max(0, ...lag).toFixed(0)} m, moved while standing ${still.toFixed(1)} m${line}${park} ${why}`);
