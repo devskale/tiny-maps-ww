@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "机上声音",
   "Züge auf der Karte": "地图上的火车",
   "Nach Fahrplan, nicht live": "按时刻表，非实时",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "一部分开往{a}，一部分开往{b}，在{at}分离",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "一部分来自{a}，一部分来自{b}，在{at}连挂",
   "Zugfahrpläne": "火车时刻表",
   "verändert": "已修改",
   "Heute gibt es keinen Zugfahrplan.": "今天没有火车时刻表。",

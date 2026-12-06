@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "বিমানের ভেতরের শব্দ",
   "Züge auf der Karte": "মানচিত্রে ট্রেন",
   "Nach Fahrplan, nicht live": "সময়সূচি অনুযায়ী, লাইভ নয়",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "একটি অংশ {a} যাবে, একটি অংশ {b}, {at}-এ আলাদা হবে",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "একটি অংশ {a} থেকে, একটি অংশ {b} থেকে, {at}-এ জোড়া লাগবে",
   "Zugfahrpläne": "ট্রেনের সময়সূচি",
   "verändert": "পরিবর্তিত",
   "Heute gibt es keinen Zugfahrplan.": "আজকের জন্য কোনো ট্রেনের সময়সূচি নেই।",

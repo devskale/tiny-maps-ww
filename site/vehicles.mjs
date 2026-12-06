@@ -404,8 +404,70 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
+    if (trains) couple(out, heads, day, sec);
     return passing(space(out, heads, sec));
   }
+  // Trains running coupled: two portions of one train (scripts/rail.py, coupled), each its own trip with its own
+  // model. The one behind (cp: the trip in front, from which of its stops to which, and that one's stop where they
+  // meet) runs end to end behind the one in front: from when it has come up behind it (joining) or from the start,
+  // by the place of the one in front, until that one leaves where they part. There it stands where it was until its
+  // own time to leave, then closes up to its own place over a minute. couples: the one behind's key -> the one in
+  // front's, while they are near (space: no gap between them, the one in front stays in front)
+  const couples = new Map(), COUPLER = 0.6, CLOSE_UP = 60;
+  const runsOn = (c, bit) => { const F = P[c[0]]; return !!F && !!F.t[c[1]] && !!(F.t[c[1]][1] & bit); };
+  // (the one in front of a trip on its day: of several, the one that is behind another itself, three portions in a row)
+  const leadOf = (p, j, bit) => {
+    const cs = p.cp?.[j];
+    if (!cs) return null;
+    let best = null;
+    for (const c of cs) if (runsOn(c, bit) && (!best || P[c[0]].cp?.[c[1]]?.some((x) => runsOn(x, bit)))) best = c;
+    return best;
+  };
+  function couple(list, heads, day, sec) {
+    couples.clear();
+    let at = null;
+    for (let i = 0; i < list.length; i++) {
+      const q = list[i], p = P[q.pi], bit = 1 << q.day, c = leadOf(p, q.j, bit);
+      if (!c) continue;
+      const F = P[c[0]], fj = c[1], [, , r0, r1, f0] = c, f1 = f0 + (r1 - r0);
+      // (seconds since each one's start, by the timetable: the trains have no real times)
+      const rEl = sec - q.t0, fEl = sec - (F.starts[fj] - (q.day === day ? 0 : 86400));
+      const rArr = r0 === 0 ? -LAYOVER : p.o[r0] - (p.w?.[r0] || 0);
+      const fDep = f1 >= F.o.length - 1 ? Infinity : F.o[f1], rDep = r1 >= p.o.length - 1 ? Infinity : p.o[r1];
+      if (rEl < rArr - 120 || rEl >= rDep + CLOSE_UP) continue;
+      const fKey = tripKey(c[0], fj, q.day);
+      couples.set(q.key, fKey);
+      const off = (pickType(F, fKey).total + pickType(p, q.key).total) / 2 + COUPLER;
+      let along = null;
+      // (the one in front there already, and this one at the station where they part by its own time before it waits
+      // there: else each by its own time)
+      const fThere = fEl >= F.o[f0] - (F.w?.[f0] || 0) - 60, rAtEnd = rEl >= p.o[r1] - (p.w?.[r1] || 0) - 60;
+      if (rEl >= rArr && fEl < fDep && fThere) {
+        // coupled: by the place of the one in front, on this one's course. Where this one starts there and its course
+        // has no room behind (both leave from their first stop), the one in front stands that much further on
+        // (stop by stop: the two courses between the same stations differ by some metres, other tracks in a station)
+        const fa = alongAt(F, Math.max(0, fEl));
+        let k = 0; while (k < r1 - r0 - 1 && F.at[f0 + k + 1] <= fa) k++;
+        const fl = F.at[f0 + k + 1] - F.at[f0 + k], rl = p.at[r0 + k + 1] - p.at[r0 + k];
+        const mapped = p.at[r0 + k] + (fa - F.at[f0 + k]) * (fl > 0 ? rl / fl : 1);
+        along = Math.max(0, mapped - off);
+        if (mapped < off) {
+          at ??= new Map(list.map((x, k) => [x.key, k]));
+          const k = at.get(fKey);
+          if (k != null) {
+            const fq = list[k], want = fa + off - mapped;
+            if (fq.along < want) { const h = shapeAt(F, want); fq.along = want; fq.back = Math.min(fq.back ?? want, want); fq.x = h[0]; fq.y = h[1]; heads[2 * k] = h[2]; heads[2 * k + 1] = h[3]; }
+          }
+        }
+      } else if (fEl >= fDep && rEl < rDep && rAtEnd) along = Math.max(0, p.at[r1] - off);   // parted: waits where it stood
+      else if (rEl >= rDep && fEl >= fDep) along = alongAt(p, rEl) - off * Math.max(0, 1 - (rEl - rDep) / CLOSE_UP);   // left: closes up
+      if (along == null) continue;
+      const h = shapeAt(p, along);
+      q.along = along; q.back = Math.min(q.back ?? along, along); q.x = h[0]; q.y = h[1]; q.under = underAt(p, along);
+      heads[2 * i] = h[2]; heads[2 * i + 1] = h[3];
+    }
+  }
+  const gapOf = (a, b) => (couples.get(a.q.key) === b.q.key || couples.get(b.q.key) === a.q.key ? COUPLER : Math.max(a.gap, b.gap));
   // how often: every minute while you look at the map (between readings the vehicles run on by the timetable and
   // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
   // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
@@ -685,7 +747,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return false;
       const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kx, (e[1] - s0[1]) * ky);
       if (ends > 30) return false;
-      const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap), pr = a.p === b.p ? null : projectOn(a.p, b.x, b.y, ta - 250, ta + 250);
+      const need = (a.L + b.L) / 2 + gapOf(a, b), pr = a.p === b.p ? null : projectOn(a.p, b.x, b.y, ta - 250, ta + 250);
       const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky);
       if (on && d < -need) return false;   // (b leaves from behind a: it follows it, see below)
       ahead(a, b, d, on ? -1 : ends);
@@ -809,7 +871,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!b || !level(a, b)) continue;
       let d = b.ref - a.ref, lo = 0;
       if (a.p !== b.p) { const t = onTrack(a, b, 6, 0.3); if (!t) continue; lo = t.o; d = t.s - t.o - a.ref; }
-      if (d > 0 && d < (a.L + b.L) / 2 + Math.max(a.gap, b.gap) + 200) ahead(a, b, d, -1, lo);
+      if (d > 0 && d < (a.L + b.L) / 2 + gapOf(a, b) + 200) ahead(a, b, d, -1, lo);
     }
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
     // U6's viaduct is not in its way)
@@ -824,7 +886,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // course that parts from this one), going the same way there (in a curve the two may point apart where
         // they are; on the same course that does not matter)
         let d, r = null, side = 3.5, turn = 0.7, nk = 1;
-        const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
+        const need = (a.L + b.L) / 2 + gapOf(a, b);
         // (two that followed one another last round keep doing so with some slack: at the edge of these limits, in
         // a curve, the one in front came and went from round to round, and the one behind braked and sped up)
         const was = a.st?.lead === b.q.key || b.st?.lead === a.q.key;
@@ -846,6 +908,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let bAhead = d > 0;
         if (!a.st !== !b.st) bAhead = !a.st ? d > -need : d >= need;
         else if (Math.abs(d) < 0.5 || (r && was && Math.abs(d) < need)) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
+        // (two portions of one coupled train: the one in front stays in front, see couple)
+        if (couples.get(a.q.key) === b.q.key) bAhead = true; else if (couples.get(b.q.key) === a.q.key) bAhead = false;
         // the one in front holds the other back only while a point of it is on that one's course
         let lo = 0;
         if (r) {
@@ -868,7 +932,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (b && b.mark === 1) b = a.lead = null;
       if (b) {
         solve(b);
-        need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
+        need = (a.L + b.L) / 2 + gapOf(a, b);
         // where the one in front is drawn now, on this one's course
         if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kx, (y - a.y) * ky); }
         else if (a.term === -2) at = a.ref + a.ld + (b.sol - b.ref);
@@ -892,6 +956,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       }
       let sol;
       if (!st) sol = prev;
+      // (coupled behind the one in front, see couple: one train, it runs as that one runs, no braking distance between)
+      else if (b && couples.get(a.q.key) === b.q.key && Math.abs(a.raw - cap) < 5) sol = Math.max(prev, Math.min(a.raw, cap));
       else {
         // (the speed from which it stops within that gap braking BRAKE each round: v²/2A + v dt/2 = gap)
         const rawV = dt > 0 ? Math.max(0, (a.raw - st.raw) / dt) : 0;
@@ -1877,7 +1943,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // (a train: its number (RJX 662), and that it runs by the timetable only, see site/rail.mjs)
     const j = Math.floor((q.key % 1e6) / 8), num = p.nums?.[j];
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: p.sr ? p.dest : stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
-      train: p.cat ? { cat: p.cat, num: num ? p.cat + " " + num : p.cat, type: pickType(p, q.key).short || "" } : null, planOnly: !!p.plan, beyond: !!p.beyond,
+      // (a train listed under two numbers: both, IR 872 / D 872; one running in portions: parts, see scripts/rail.py
+      // coupled: [["s", its destination, the other's, where they part], ["j", its origin, the other's, where they join]])
+      train: p.cat ? { cat: p.cat, num: (num ? p.cat + " " + num : p.cat) + (p.al?.[j] ? " / " + p.al[j] : ""), type: pickType(p, q.key).short || "", parts: p.pt?.[j] || null } : null, planOnly: !!p.plan, beyond: !!p.beyond,
       ad: ad >= 0 ? { name: ADS[ad].name, colour: ADS[ad].colour } : null });
   }
   // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
@@ -2046,7 +2114,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) HOOK.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: P[q.pi].dest, len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, ad: adOf(q.pi, q.key), raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped }));
+  if (new URLSearchParams(location.search).has("test")) HOOK.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: P[q.pi].dest, len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, ad: adOf(q.pi, q.key), raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped, cpl: couples.get(q.key) ?? null }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();

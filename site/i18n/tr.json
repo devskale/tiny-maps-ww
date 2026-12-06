@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Uçaktaki ses",
   "Züge auf der Karte": "Haritada trenler",
   "Nach Fahrplan, nicht live": "Tarifeye göre, canlı değil",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Bir kısım {a}, bir kısım {b} yönüne, ayrılma: {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Bir kısım {a}, bir kısım {b} çıkışlı, birleşme: {at}",
   "Zugfahrpläne": "Tren tarifeleri",
   "verändert": "değiştirildi",
   "Heute gibt es keinen Zugfahrplan.": "Bugün için tren tarifesi yok.",

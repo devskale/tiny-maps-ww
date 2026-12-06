@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Audio dell'aereo",
   "Züge auf der Karte": "Treni sulla mappa",
   "Nach Fahrplan, nicht live": "Secondo l'orario, non in tempo reale",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Una parte per {a} e una parte per {b}, separazione a {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Una parte da {a} e una parte da {b}, unione a {at}",
   "Zugfahrpläne": "Orari dei treni",
   "verändert": "modificati",
   "Heute gibt es keinen Zugfahrplan.": "Per oggi non c'è un orario dei treni.",

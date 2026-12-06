@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Samolyotdagi ovoz",
   "Züge auf der Karte": "Xaritada poyezdlar",
   "Nach Fahrplan, nicht live": "Jadval bo‘yicha, jonli emas",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Bir qismi {a}ga va bir qismi {b}ga, {at}da ajratiladi",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Bir qismi {a}dan va bir qismi {b}dan, {at}da ulanadi",
   "Zugfahrpläne": "Poyezdlar jadvali",
   "verändert": "o‘zgartirilgan",
   "Heute gibt es keinen Zugfahrplan.": "Bugun uchun poyezdlar jadvali yo‘q.",

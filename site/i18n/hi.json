@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "विमान में आवाज़",
   "Züge auf der Karte": "नक्शे पर ट्रेनें",
   "Nach Fahrplan, nicht live": "समय-सारणी के अनुसार, लाइव नहीं",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "एक हिस्सा {a} और एक हिस्सा {b} जाएगा, {at} में अलग होंगे",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "एक हिस्सा {a} से और एक हिस्सा {b} से, {at} में जुड़ेंगे",
   "Zugfahrpläne": "ट्रेनों की समय-सारणी",
   "verändert": "संशोधित",
   "Heute gibt es keinen Zugfahrplan.": "आज के लिए कोई ट्रेन समय-सारणी नहीं है।",

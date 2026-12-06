@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Hang a gépen",
   "Züge auf der Karte": "Vonatok a térképen",
   "Nach Fahrplan, nicht live": "Menetrend szerint, nem élő",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Egy rész {a}, egy rész {b} felé, szétválás: {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Egy rész {a}, egy rész {b} felől, egyesítés: {at}",
   "Zugfahrpläne": "Vonatmenetrendek",
   "verändert": "módosítva",
   "Heute gibt es keinen Zugfahrplan.": "Mára nincs vonatmenetrend.",

@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Heli lennukis",
   "Züge auf der Karte": "Rongid kaardil",
   "Nach Fahrplan, nicht live": "Sõiduplaani järgi, mitte reaalajas",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Osa sihtkohaga {a} ja osa sihtkohaga {b}, lahutatakse jaamas {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Osa lähtekohast {a} ja osa lähtekohast {b}, ühendatakse jaamas {at}",
   "Zugfahrpläne": "Rongide sõiduplaanid",
   "verändert": "muudetud",
   "Heute gibt es keinen Zugfahrplan.": "Tänaseks pole rongide sõiduplaani.",

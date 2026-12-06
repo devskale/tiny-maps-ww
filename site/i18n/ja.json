@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "機内の音",
   "Züge auf der Karte": "地図上の列車",
   "Nach Fahrplan, nicht live": "時刻表による（リアルタイムではありません）",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "{a}行きと{b}行きの併結列車、{at}で切り離し",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "{a}発と{b}発の併結列車、{at}で連結",
   "Zugfahrpläne": "列車の時刻表",
   "verändert": "改変あり",
   "Heute gibt es keinen Zugfahrplan.": "今日の列車の時刻表はありません。",

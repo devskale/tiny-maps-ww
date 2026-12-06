@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Bunyi dalam pesawat",
   "Züge auf der Karte": "Kereta api di peta",
   "Nach Fahrplan, nicht live": "Mengikut jadual, bukan langsung",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Bahagian ke {a} dan bahagian ke {b}, dipisahkan di {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Bahagian dari {a} dan bahagian dari {b}, disambung di {at}",
   "Zugfahrpläne": "Jadual kereta api",
   "verändert": "diubah suai",
   "Heute gibt es keinen Zugfahrplan.": "Tiada jadual kereta api untuk hari ini.",

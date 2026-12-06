@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Âm thanh trên máy bay",
   "Züge auf der Karte": "Tàu hỏa trên bản đồ",
   "Nach Fahrplan, nicht live": "Theo lịch trình, không trực tiếp",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Một phần đi {a} và một phần đi {b}, tách tại {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Một phần từ {a} và một phần từ {b}, nối tại {at}",
   "Zugfahrpläne": "Lịch trình tàu hỏa",
   "verändert": "đã chỉnh sửa",
   "Heute gibt es keinen Zugfahrplan.": "Hôm nay không có lịch trình tàu hỏa.",

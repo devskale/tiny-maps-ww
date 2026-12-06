@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Zvuk v letadle",
   "Züge auf der Karte": "Vlaky na mapě",
   "Nach Fahrplan, nicht live": "Podle jízdního řádu, ne živě",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Část do {a} a část do {b}, rozpojení v {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Část z {a} a část z {b}, spojení v {at}",
   "Zugfahrpläne": "Jízdní řády vlaků",
   "verändert": "upraveno",
   "Heute gibt es keinen Zugfahrplan.": "Pro dnešek není k dispozici jízdní řád vlaků.",

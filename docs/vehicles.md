@@ -139,11 +139,27 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
   platform missing, or two given the same one: about 440 trips a day), the later one (by its time, then its number)
   moves to the station's nearest track that is free then, or with none free to a track of its own 5 m beside the
   outermost; it is drawn on that track from 170 m before the stop, easing back over the 250 m beyond. Trains going
-  the same way may share a track: the one behind stops short of the one in front (`space` in site/vehicles.mjs), so
-  two trains the timetable runs together (REX 63 and REX 64 from Wien to Bruck an der Leitha, or one train listed
-  under two numbers) run as one, end to end. A train turning at its terminus shares its track with the trip it
+  the same way may share a track: the one behind stops short of the one in front (`space` in site/vehicles.mjs). A
+  train turning at its terminus shares its track with the trip it
   becomes. Two trains meeting going opposite ways on one line of the courses (some double-track stretches and
   station throats are drawn as one line) each move to their left, 2.25 m, while they pass (`passing`).
+- Coupled trains (`coupled` in scripts/rail.py): the timetable lists each portion of a train that splits or joins on
+  its way ("Flügelzug") as a trip of its own with the same times. Two trips on the same day leaving one station from
+  the same platform within a minute and reaching the next one so too run together as long as both keep stopping at
+  the same stations at the same times (at the first station only the departures need to agree, at the last only the
+  arrivals); kept where the platform is the same at every station of the run (or the feed's `block_id` is the same,
+  which is empty for 72 % of trips and does not link portions as a rule) and both are long-distance or both regional
+  trains. In the 2026 feed's week: 216 pairs, among them REX 63 and REX 64 from Wien Hbf to Neusiedl am See (then
+  one to Pamhagen, the other to Eisenstadt; back the other way joined there), RJX 260 and RJX 19960 from Wien to
+  Salzburg (then München and Bregenz), the Railjets parting in Kufstein and Innsbruck, the Steiermark's S 8, S 9 and
+  R 9 at St. Michael. One train listed twice (all its stops on the map the same, or one number twice, one trip inside
+  the other: IR 872 and D 872 from Šentilj) is drawn once with both numbers on its card (45 trips). On the map the
+  portion behind runs end to end behind the one in front, by that one's place, 0.6 m apart: from where it has come
+  up behind it (joining) or from the start, until the one in front leaves where they part; it stands where it was
+  until its own time to leave, then closes up to its own place over a minute. In front: of two joining the one there
+  first, of two parting the one that leaves first. The card says "Teil nach Pamhagen und Teil nach Eisenstadt,
+  Trennung in Neusiedl am See" (until it has left there) or "Teil aus ... und Teil aus ..., vereint in ...", also
+  where they part abroad. A ride stays with the portion it began in.
 - Motion: between stations a train speeds up and brakes at 0.5 m/s^2 with an even pace between, timed so it arrives
   when its timetable says, and stands as long as the timetable's dwell.
 - Zoom: S-Bahn and regional trains from zoom 10 on the city pages, 12 on the world page and the country pages

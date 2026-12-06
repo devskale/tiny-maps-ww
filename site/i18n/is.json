@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Hljóð í vélinni",
   "Züge auf der Karte": "Lestir á kortinu",
   "Nach Fahrplan, nicht live": "Samkvæmt tímaáætlun, ekki í rauntíma",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Hluti til {a} og hluti til {b}, aðskilnaður í {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Hluti frá {a} og hluti frá {b}, tengdir í {at}",
   "Zugfahrpläne": "Tímaáætlanir lesta",
   "verändert": "breytt",
   "Heute gibt es keinen Zugfahrplan.": "Engin tímaáætlun lesta er fyrir daginn í dag.",

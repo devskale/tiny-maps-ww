@@ -58,7 +58,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   rest) run all over Austria on their real tracks, at their timetable's pace, stopping as long as it says. Their card
   says it plainly: by timetable, not live (no open real-time feed for them yet). Ride along, the driver's and the side
   view work as for the trams. The long-distance trains show already on the map of all Austria, running between the
-  cities.
+  cities. Trains that run in two portions (REX 63 and REX 64 from Wien, parting in Neusiedl am See for Pamhagen and
+  Eisenstadt) run coupled end to end and part or join where the timetable says; the card names both destinations.
 - **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
   Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part

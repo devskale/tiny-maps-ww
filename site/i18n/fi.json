@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Ääni koneessa",
   "Züge auf der Karte": "Junat kartalla",
   "Nach Fahrplan, nicht live": "Aikataulun mukaan, ei reaaliaikainen",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Osa kohteeseen {a} ja osa kohteeseen {b}, erotetaan asemalla {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Osa lähtöasemalta {a} ja osa lähtöasemalta {b}, yhdistetään asemalla {at}",
   "Zugfahrpläne": "Junien aikataulut",
   "verändert": "muokattu",
   "Heute gibt es keinen Zugfahrplan.": "Tälle päivälle ei ole junien aikataulua.",

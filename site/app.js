@@ -3711,6 +3711,14 @@ function showVehicle(v) {
       const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
       list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
       const notes = [];
+      // (a train running in two portions, coupled for part of the way, see scripts/rail.py coupled: where they part,
+      // said until it has left there; where they join, always)
+      for (const [kind, a, b, at] of (train?.parts || []).slice(0, 2)) {
+        const si = v.stops.findIndex((x) => x.name === at);
+        if (kind === "s" && si >= 0 && si < st.k) continue;
+        notes.push(Object.assign(document.createElement("p"), { className: "stop-parts",
+          textContent: tr(kind === "s" ? "Teil nach {a} und Teil nach {b}, Trennung in {at}" : "Teil aus {a} und Teil aus {b}, vereint in {at}", { a, b, at }) }));
+      }
       // (a train going on abroad has no terminus here: its last stop in Austria, or one past the border, is not its end)
       if (ahead.length <= 1 && !v.beyond) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
       // (a train: whose timetable it is, as its licence asks)

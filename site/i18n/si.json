@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "ගුවන් යානයේ ශබ්දය",
   "Züge auf der Karte": "සිතියමේ දුම්රිය",
   "Nach Fahrplan, nicht live": "කාලසටහන අනුව, සජීවී නොවේ",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "{a} වෙත කොටසක් සහ {b} වෙත කොටසක්, {at} හිදී වෙන් වේ",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "{a} සිට කොටසක් සහ {b} සිට කොටසක්, {at} හිදී එකතු වේ",
   "Zugfahrpläne": "දුම්රිය කාලසටහන්",
   "verändert": "වෙනස් කළ",
   "Heute gibt es keinen Zugfahrplan.": "අද දින සඳහා දුම්රිය කාලසටහනක් නැත.",

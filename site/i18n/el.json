@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Ήχος στο αεροπλάνο",
   "Züge auf der Karte": "Τρένα στον χάρτη",
   "Nach Fahrplan, nicht live": "Βάσει δρομολογίου, όχι ζωντανά",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Τμήμα προς {a} και τμήμα προς {b}, διαχωρισμός σε {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Τμήμα από {a} και τμήμα από {b}, ένωση σε {at}",
   "Zugfahrpläne": "Δρομολόγια τρένων",
   "verändert": "τροποποιημένα",
   "Heute gibt es keinen Zugfahrplan.": "Δεν υπάρχει δρομολόγιο τρένων για σήμερα.",

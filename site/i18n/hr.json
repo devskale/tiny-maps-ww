@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Zvuk u zrakoplovu",
   "Züge auf der Karte": "Vlakovi na karti",
   "Nach Fahrplan, nicht live": "Prema voznom redu, nije uživo",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Dio za {a} i dio za {b}, razdvajanje u {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Dio iz {a} i dio iz {b}, spajanje u {at}",
   "Zugfahrpläne": "Vozni redovi vlakova",
   "verändert": "izmijenjeno",
   "Heute gibt es keinen Zugfahrplan.": "Za danas nema voznog reda vlakova.",

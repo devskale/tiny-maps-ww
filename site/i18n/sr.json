@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "Звук у авиону",
   "Züge auf der Karte": "Возови на карти",
   "Nach Fahrplan, nicht live": "Према реду вожње, није уживо",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Део за {a} и део за {b}, раздвајање у {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "Део из {a} и део из {b}, спајање у {at}",
   "Zugfahrpläne": "Редови вожње возова",
   "verändert": "измењено",
   "Heute gibt es keinen Zugfahrplan.": "За данас нема реда вожње возова.",

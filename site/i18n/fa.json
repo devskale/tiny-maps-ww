@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "صدای داخل هواپیما",
   "Züge auf der Karte": "قطارها روی نقشه",
   "Nach Fahrplan, nicht live": "طبق جدول زمانی، نه زنده",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "بخشی به {a} و بخشی به {b}، جدا شدن در {at}",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "بخشی از {a} و بخشی از {b}، پیوستن در {at}",
   "Zugfahrpläne": "جدول زمانی قطارها",
   "verändert": "تغییریافته",
   "Heute gibt es keinen Zugfahrplan.": "برای امروز جدول زمانی قطار وجود ندارد.",

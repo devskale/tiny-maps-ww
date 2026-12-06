@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "기내 소리",
   "Züge auf der Karte": "지도 위 열차",
   "Nach Fahrplan, nicht live": "시간표 기준, 실시간 아님",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "{a}행과 {b}행 병결 열차, {at}에서 분리",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "{a} 출발과 {b} 출발 병결 열차, {at}에서 연결",
   "Zugfahrpläne": "열차 시간표",
   "verändert": "수정됨",
   "Heute gibt es keinen Zugfahrplan.": "오늘의 열차 시간표가 없습니다.",

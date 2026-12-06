@@ -544,6 +544,8 @@
   "Ton im Flugzeug": "விமானத்தில் ஒலி",
   "Züge auf der Karte": "வரைபடத்தில் ரயில்கள்",
   "Nach Fahrplan, nicht live": "கால அட்டவணைப்படி, நேரலை அல்ல",
+  "Teil nach {a} und Teil nach {b}, Trennung in {at}": "{a} செல்லும் பகுதியும் {b} செல்லும் பகுதியும், {at} இல் பிரியும்",
+  "Teil aus {a} und Teil aus {b}, vereint in {at}": "{a} இலிருந்து ஒரு பகுதியும் {b} இலிருந்து ஒரு பகுதியும், {at} இல் இணையும்",
   "Zugfahrpläne": "ரயில் கால அட்டவணைகள்",
   "verändert": "மாற்றப்பட்டது",
   "Heute gibt es keinen Zugfahrplan.": "இன்றைக்கு ரயில் கால அட்டவணை இல்லை.",
