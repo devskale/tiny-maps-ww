@@ -456,7 +456,12 @@ function attitude(p, P, dt) {
   let pitch, roll;
   if (sp.kind === "heli") { pitch = -clamp(p.vh / 12, 0, 7); roll = clamp(Math.atan((p.vh * p.om * R) / G) / R, -20, 20) * (up ? 1 : 0); }
   else {
-    const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
+    // (the path's angle from the climb or descent the readings report, eased over three seconds: from the drawn height
+    // alone every blended-in reading was a bump, and on a steady descent the nose kept coming up. The drawn climb only
+    // on the ground and for the first seconds after lift-off, before the readings report it)
+    const vzT = up && p.base?.air && !(p.rw?.mode === "to") ? p.base.vr ?? p.vz : p.vz;
+    p.vzS = p.vzS == null ? vzT : p.vzS + (vzT - p.vzS) * Math.min(1, dt / 3);
+    const gam = Math.atan2(p.vzS, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
     // the bank of a coordinated turn, from the turn the readings show (their track rate, not the drawn heading's, which
@@ -466,7 +471,9 @@ function attitude(p, P, dt) {
     roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * turn * R) / G) / R, -25, 25) * smooth(0.3, 8, P.h) : 0;
   }
   if (!prev) { p.pitch = pitch; p.roll = roll; }
-  p.pitch += (pitch - p.pitch) * Math.min(1, dt / 0.4);
+  // (in the air an airliner's nose moves slowly, at most 1.5 degrees a second; faster only at rotation and on the ground)
+  const rate = up && !(p.rw?.mode === "to") ? 1.5 * dt : 99;
+  p.pitch += clamp((pitch - p.pitch) * Math.min(1, dt / 0.4), -rate, rate);
   p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
   const down = sp.fixed || !up || (P.h < 300 && (p.near || p.rw) && !(p.vz > 2 && P.h > 40 && p.rw?.mode !== "app"));
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt * 0.22, 0, 1);
