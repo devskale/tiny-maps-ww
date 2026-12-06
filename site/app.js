@@ -4093,7 +4093,8 @@ function stopFly(quiet = false, note = "") {
   const f = flying;
   cancelAnimationFrame(f.raf);
   flying = null;
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close();
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove();
+  if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
@@ -4215,12 +4216,54 @@ function flyPhase(f, a, P) {
     for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
   }
 }
+// the cockpit around the view (site/aircraft-shapes.mjs: per family its window frames, glareshield, panel, screens,
+// sidestick or yoke, drawn there): the windscreen open, live values on the flight display and the navigation display.
+// On a narrow or upright screen cropped round the captain's windscreen, its lower edge kept
+async function cockpitOverlay(f) {
+  if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
+  if (f.view !== "cockpit") return;
+  const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
+  if (!m || !a || flying !== f || f.view !== "cockpit") return;
+  const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
+  box.innerHTML = c.svg;
+  const svg = box.querySelector("svg"), NS = "http://www.w3.org/2000/svg";
+  svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
+  // (the live values: on the flight display speed, height, heading, climb; on the navigation display where to)
+  const text = (x, y, size, anchor = "middle") => { const t = document.createElementNS(NS, "text"); Object.entries({ x, y, "font-size": size, "text-anchor": anchor, fill: "#7CE6A2", "font-family": "Barlow Condensed, Arial Narrow, sans-serif", "font-weight": 700 }).forEach(([k, v]) => t.setAttribute(k, v)); svg.append(t); return t; };
+  const [px, py, pw, ph] = c.spots.pfd, [nx, ny, nw, nh] = c.spots.nd;
+  f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
+    to: text(nx + nw / 2, ny + nh * 0.3, nh * 0.15), dist: text(nx + nw / 2, ny + nh * 0.55, nh * 0.13), trk: text(nx + nw / 2, ny + nh * 0.85, nh * 0.12) };
+  const fit = () => {
+    const W = innerWidth, H = innerHeight, k = W / H;
+    // (narrower than 16:9: only as much of the width as fits, round the captain's windscreen)
+    if (k < 1600 / 900) { const w = 900 * k, [vx, , vw] = c.spots.view, mid = Math.min(c.spots.pfd[0] + 520, vx + vw / 2); svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} 900`); }
+    else svg.setAttribute("viewBox", "0 0 1600 900");
+  };
+  fit(); addEventListener("resize", fit);
+  box.fit = fit;
+  f.cockpit = box;
+  $("app").append(box);
+  f.ctl && $("app").append(f.ctl);
+}
+function cockpitValues(f, a) {
+  const P = f.pfd;
+  if (!P || !f.cockpit) return;
+  const r = f.info?.route || a.route;
+  P.spd.textContent = a.gs != null ? `${Math.round(a.gs)}` : "";
+  P.alt.textContent = a.ground ? "0" : a.alt != null ? `${Math.round(a.alt / 10) * 10}` : "";
+  P.hdg.textContent = a.trk != null ? String(Math.round(a.trk) % 360).padStart(3, "0") : "";
+  P.vs.textContent = a.vr ? `${a.vr > 0 ? "+" : ""}${Math.round(a.vr / 100) * 100}` : "";
+  P.to.textContent = r?.to ? r.to.icao || r.to.iata : "";
+  P.dist.textContent = r?.to ? `${Math.round(gcm(a, r.to) / 1852)} NM` : "";
+  P.trk.textContent = a.trk != null ? `TRK ${String(Math.round(a.trk) % 360).padStart(3, "0")}` : "";
+}
 function flyView(v) {
   const f = flying;
   if (!f) return;
   f.view = v; f.lookB = 0; f.lookP = 0; f.cam = null; f.back.hidden = true;
   for (const [k, b] of Object.entries(f.viewBtns)) b.setAttribute("aria-pressed", String(k === v));
   air.hide(v === "cockpit" ? f.hex : null);
+  cockpitOverlay(f);
 }
 // the strip: what it does now, the route and how far along, the times, height, speed, course
 function flyStrip(a) {
@@ -4259,7 +4302,7 @@ function flyStep() {
     return;
   }
   f.lostAt = 0;
-  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); }
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > 30000) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
@@ -4300,6 +4343,9 @@ function flyStep() {
     cam.bearing = f.cam.bearing + w(f.cam.bearing, cam.bearing) * k;
   }
   if (f.view !== "side" && Number.isFinite(P.roll)) cam.roll = -P.roll * 0.35;
+  // (in the cockpit the view's middle moves up into the windscreen, above the glareshield; out of it the padding from before)
+  if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
+  else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
   try { map.jumpTo(cam); } catch {}
 }
