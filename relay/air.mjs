@@ -77,7 +77,9 @@ export function normalise(a, now, src) {
   return {
     hex: a.hex.toLowerCase().replace(/[^0-9a-f~]/g, "").slice(0, 7), cs, t, r: typeof a.r === "string" ? a.r.trim().slice(0, 10) : "",
     desc: typeof a.desc === "string" ? a.desc.slice(0, 40) : "", lat: a.lat, lon: a.lon, ground: ground || (alt == null && num(a.gs) != null && a.gs < 40),
-    alt, gs: num(a.gs), trk: num(a.track) ?? num(a.true_heading), vr: num(a.baro_rate) ?? num(a.geom_rate),
+    // (on the ground the track is often the last one from the air, frozen, while the heading turns with the aircraft:
+    // seen on 2026-12-06 at VIE, an A319 turning off the runway kept "track 295.66" for half a minute)
+    alt, gs: num(a.gs), trk: ground ? num(a.true_heading) ?? num(a.track) : num(a.track) ?? num(a.true_heading), vr: num(a.baro_rate) ?? num(a.geom_rate),
     pt: now - age, cat: a.category || "", cls: modelClass(t, a.category), src,
   };
 }
@@ -186,14 +188,22 @@ export function createRelay(opts = {}) {
   // a recorded reading played back: every aircraft moves on along its track at its speed (and climbs or sinks at
   // its rate), a little jitter on every position, and now and then a reading a few seconds old, so that a client's
   // smoothing is tested against what the real sources do
-  let replayBase = null, replayStart = 0, replayN = 0;
+  let replayBase = null, replayStart = 0, replayN = 0, replayFrames = null;
   async function replayRegion(g) {
     if (!replayBase) {
-      const j = JSON.parse(await Deno.readTextFile(O.replay));
-      replayBase = (j.aircraft || j.ac || []).map((a) => ({ ...a }));
+      const text = await Deno.readTextFile(O.replay);
       replayStart = Date.now() - (Number(opts.replayAt ?? env("AIR_REPLAY_AT", "0")) || 0) * 1000;   // (AIR_REPLAY_AT: start that many seconds in)
+      // a recording of many readings, one answer a line (JSON Lines, as adsb.fi gave them): played as it was
+      const lines = text.split("\n").filter((l) => l.trim());
+      if (lines.length > 1) {
+        replayFrames = lines.map((l) => JSON.parse(l)).map((j) => ({ t: (Number(j.now) > 1e12 ? Number(j.now) / 1000 : Number(j.now)), ac: j.ac || j.aircraft || [] }))
+          .filter((f) => Number.isFinite(f.t)).sort((a, b) => a.t - b.t);
+      }
+      const j = replayFrames ? { ac: [] } : JSON.parse(text);
+      replayBase = (j.aircraft || j.ac || []).map((a) => ({ ...a }));
     }
     replayN++;
+    if (replayFrames) return replayRecording(g);
     const dt = ((Date.now() - replayStart) / 1000) % 900, now = Date.now() / 1000;
     const late = replayN % 7 === 0 ? 4 : 0;
     const out = [];
@@ -217,6 +227,19 @@ export function createRelay(opts = {}) {
       b.seen_pos = late + 0.3;
       if (dist(g.lat, g.lon, b.lat, b.lon) <= g.nm * NM) out.push(b);
     }
+    merge(out, now, "replay");
+    readAt.set(g.id, Date.now());
+    stats.replay++;
+  }
+  // a recording of many readings: the one it had at this moment (from its start, round and round), each aircraft as
+  // old as it was then. Its clock is moved to now: a lap later every time is a lap's length on, so nothing goes back
+  function replayRecording(g) {
+    const F = replayFrames, first = F[0].t, span = F.at(-1).t - first + 2;
+    const run = (Date.now() - replayStart) / 1000, lap = Math.floor(run / span), into = run - lap * span;
+    let i = 0;
+    while (i + 1 < F.length && F[i + 1].t - first <= into) i++;
+    const f = F[i], now = replayStart / 1000 + lap * span + (f.t - first);
+    const out = f.ac.filter((a) => Number.isFinite(a.lat) && dist(g.lat, g.lon, a.lat, a.lon) <= g.nm * NM);
     merge(out, now, "replay");
     readAt.set(g.id, Date.now());
     stats.replay++;
@@ -472,7 +495,7 @@ export function createRelay(opts = {}) {
     const src = [...new Set(list.map((a) => a.src))];
     return { now: Math.round(now * 1000) / 1000, src, ac: list.slice(0, 800).map((a) => [a.hex, a.cs, a.t, a.r,
       Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt, a.gs == null ? null : Math.round(a.gs),
-      a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round((now - a.pt) * 10) / 10, a.cls, a.st || "", groundOf(a)]) };
+      a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round((now - a.pt) * 100) / 100, a.cls, a.st || "", groundOf(a)]) };
   }
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";

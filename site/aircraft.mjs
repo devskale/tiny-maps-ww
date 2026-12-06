@@ -1,14 +1,18 @@
 // Aircraft over the map, where the ADS-B receivers saw them a moment ago (relay/air.mjs, one URL: docs/aircraft.md).
-// A reading every few seconds; in between each aircraft flies on along its track at its speed (dead reckoning), and a
-// new reading is blended in over three seconds, never backwards. Drawn straight onto the map's WebGL canvas:
-// - a small model per aircraft (small plane, regional jet, narrow body, wide body, helicopter) at its height above
-//   the ground, with its airline's colour on the tail, its shadow on the ground and, in 3D, a line down to it
+// A reading every few seconds; in between each aircraft flies on along its track (dead reckoning): on round the turn
+// it is in, faster or slower as it was getting, and a new reading is blended in over three seconds, never backwards.
+// Near an airport an aircraft on a runway's line is put onto the runway (site/runways.mjs, from OpenStreetMap): down
+// the 3 degree glide path, the flare, the touchdown, the roll-out down to taxiing speed; the take-off roll, rotation,
+// lift-off and the climb out on the runway's heading. Drawn straight onto the map's WebGL canvas:
+// - a model per type (A320 family, 737, E-jets, CRJ, turboprops with turning propellers, wide bodies, business jets,
+//   small single and twin propeller planes, helicopters with their rotor) at its height above the ground, with its
+//   airline's colour on the tail, the gear down near the ground, its shadow and, in 3D, a line down to it
 // - from mid zoom its callsign as a badge, in the airline's colour
 // Far out a model keeps a least size on screen, so a jet stays a jet and not a dot.
 
-const R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600, EARTH = 40075016.686;
-// how many pixels long a model is at least (per kind), and how long it really is (metres)
-const KIND = { S: { len: 9, px: 20 }, H: { len: 13, px: 22 }, R: { len: 30, px: 28 }, N: { len: 38, px: 32 }, W: { len: 64, px: 40 } };
+const R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600, EARTH = 40075016.686, G = 9.81;
+// how many pixels long a model is at least, by its class from the relay
+const MIN_PX = { S: 20, H: 22, R: 28, N: 32, W: 40 };
 // the airlines' colours (by the callsign's first three letters): the tail and the badge; white text must stay readable
 const AIRLINE = {
   AUA: "#C8102E", DLH: "#05164D", GEC: "#05164D", RYR: "#073590", RUK: "#073590", MAY: "#073590", EZY: "#E05A00", EJU: "#E05A00", EZS: "#E05A00",
@@ -23,14 +27,460 @@ const AIRLINE = {
 };
 const NONE = "#556479";
 
+/* ---------- the models: real dimensions per type (metres), built procedurally in geometry() ----------
+   L length, S span, D fuselage diameter; eng: wing (n under the wings at the span shares ey), rear (two on the tail),
+   prop (turboprops on the wings), nose (one propeller); ed, el the nacelle's diameter and length; tt T-tail; wl the
+   winglets' height; sw the wings' sweep (degrees); hb the belly's height over the ground with the gear down; high a
+   high wing; lof lift-off speed (m/s); props the propeller's blades, pd its diameter; fixed: the gear never folds */
+const JET = (o) => ({ kind: "jet", eng: "wing", ey: [0.33], tt: false, wl: 0, sw: 25, ...o });
+export const SPEC = {
+  a319: JET({ cls: "N", L: 33.8, S: 35.8, D: 3.95, ed: 2.1, el: 4.6, ey: [0.32], wl: 2.4, hb: 1.9, lof: 68 }),
+  a320: JET({ cls: "N", L: 37.6, S: 35.8, D: 3.95, ed: 2.1, el: 4.6, ey: [0.32], wl: 2.4, hb: 1.9, lof: 70 }),
+  a321: JET({ cls: "N", L: 44.5, S: 35.8, D: 3.95, ed: 2.2, el: 4.8, ey: [0.32], wl: 2.4, hb: 1.9, lof: 75 }),
+  b737: JET({ cls: "N", L: 33.6, S: 35.8, D: 3.76, ed: 2.0, el: 4.3, ey: [0.3], wl: 2.5, hb: 1.2, lof: 68 }),
+  b738: JET({ cls: "N", L: 39.5, S: 35.8, D: 3.76, ed: 2.0, el: 4.4, ey: [0.3], wl: 2.5, hb: 1.2, lof: 73 }),
+  b739: JET({ cls: "N", L: 42.1, S: 35.8, D: 3.76, ed: 2.0, el: 4.4, ey: [0.3], wl: 2.5, hb: 1.2, lof: 76 }),
+  a220: JET({ cls: "N", L: 38.7, S: 35.1, D: 3.7, ed: 2.2, el: 4.9, ey: [0.31], hb: 1.6, lof: 66 }),
+  e175: JET({ cls: "R", L: 31.7, S: 26.0, D: 3.0, ed: 1.6, el: 3.6, ey: [0.32], wl: 1.5, sw: 23, hb: 1.3, lof: 64 }),
+  e190: JET({ cls: "R", L: 36.2, S: 28.7, D: 3.0, ed: 1.8, el: 4.0, ey: [0.32], wl: 1.5, sw: 23, hb: 1.4, lof: 66 }),
+  e195: JET({ cls: "R", L: 38.7, S: 28.7, D: 3.0, ed: 1.8, el: 4.0, ey: [0.32], wl: 1.5, sw: 23, hb: 1.4, lof: 68 }),
+  crj: JET({ cls: "R", L: 32.5, S: 23.2, D: 2.7, eng: "rear", ed: 1.4, el: 3.6, tt: true, wl: 1.2, sw: 26, hb: 1.0, lof: 70 }),
+  f100: JET({ cls: "R", L: 35.5, S: 28.1, D: 3.3, eng: "rear", ed: 1.6, el: 4.5, tt: true, sw: 17, hb: 1.1, lof: 68 }),
+  a332: JET({ cls: "W", L: 58.8, S: 60.3, D: 5.64, ed: 3.0, el: 6.6, ey: [0.34], wl: 2.7, sw: 30, hb: 2.6, lof: 80 }),
+  a333: JET({ cls: "W", L: 63.7, S: 60.3, D: 5.64, ed: 3.0, el: 6.6, ey: [0.34], wl: 2.7, sw: 30, hb: 2.6, lof: 80 }),
+  a359: JET({ cls: "W", L: 66.8, S: 64.75, D: 5.96, ed: 3.5, el: 7.0, ey: [0.33], wl: 1.6, sw: 31.9, hb: 2.7, lof: 82 }),
+  a35k: JET({ cls: "W", L: 73.8, S: 64.75, D: 5.96, ed: 3.5, el: 7.0, ey: [0.33], wl: 1.6, sw: 31.9, hb: 2.7, lof: 85 }),
+  b772: JET({ cls: "W", L: 63.7, S: 64.8, D: 6.2, ed: 3.9, el: 7.3, ey: [0.31], sw: 31.6, hb: 2.9, lof: 82 }),
+  b77w: JET({ cls: "W", L: 73.9, S: 64.8, D: 6.2, ed: 3.9, el: 7.3, ey: [0.31], sw: 31.6, hb: 2.9, lof: 86 }),
+  b788: JET({ cls: "W", L: 56.7, S: 60.1, D: 5.77, ed: 3.3, el: 7.0, ey: [0.32], sw: 32.2, hb: 2.6, lof: 78 }),
+  b789: JET({ cls: "W", L: 62.8, S: 60.1, D: 5.77, ed: 3.3, el: 7.0, ey: [0.32], sw: 32.2, hb: 2.6, lof: 80 }),
+  b78x: JET({ cls: "W", L: 68.3, S: 60.1, D: 5.77, ed: 3.3, el: 7.0, ey: [0.32], sw: 32.2, hb: 2.6, lof: 83 }),
+  b763: JET({ cls: "W", L: 54.9, S: 47.6, D: 5.03, ed: 2.9, el: 6.2, ey: [0.33], wl: 3.4, sw: 31.5, hb: 2.3, lof: 78 }),
+  b744: JET({ cls: "W", L: 70.7, S: 64.4, D: 6.5, ed: 2.7, el: 6.0, ey: [0.37, 0.66], wl: 1.8, sw: 37.5, hb: 2.9, hump: true, lof: 85 }),
+  a343: JET({ cls: "W", L: 63.6, S: 60.3, D: 5.64, ed: 2.4, el: 5.6, ey: [0.34, 0.6], wl: 2.7, sw: 30, hb: 2.6, lof: 80 }),
+  a388: JET({ cls: "W", L: 72.7, S: 79.75, D: 7.14, ed: 3.0, el: 6.8, ey: [0.32, 0.6], wl: 1.0, sw: 33.5, hb: 3.0, deck: true, lof: 85 }),
+  bizS: JET({ cls: "S", L: 15.9, S: 16.3, D: 1.7, eng: "rear", ed: 0.9, el: 2.6, tt: true, wl: 0.8, sw: 20, hb: 0.7, lof: 55 }),
+  bizM: JET({ cls: "S", L: 21.0, S: 19.6, D: 2.5, eng: "rear", ed: 1.3, el: 3.3, tt: true, wl: 1.0, sw: 25, hb: 0.8, lof: 60 }),
+  bizL: JET({ cls: "S", L: 30.0, S: 30.0, D: 2.6, eng: "rear", ed: 1.5, el: 4.2, tt: true, wl: 1.8, sw: 33, hb: 1.0, lof: 65 }),
+  dh8d: { kind: "prop", cls: "R", L: 32.8, S: 28.4, D: 2.69, eng: "prop", ey: [0.3], ed: 1.3, el: 6.5, tt: true, high: true, props: 6, pd: 4.1, sw: 3, hb: 1.0, lof: 62 },
+  atr72: { kind: "prop", cls: "R", L: 27.2, S: 27.05, D: 2.8, eng: "prop", ey: [0.3], ed: 1.2, el: 5.2, tt: true, high: true, props: 6, pd: 3.93, sw: 2, hb: 0.6, lof: 58 },
+  atr42: { kind: "prop", cls: "R", L: 22.7, S: 24.6, D: 2.8, eng: "prop", ey: [0.3], ed: 1.2, el: 4.8, tt: true, high: true, props: 6, pd: 3.93, sw: 2, hb: 0.6, lof: 55 },
+  kingair: { kind: "prop", cls: "S", L: 14.2, S: 17.7, D: 1.6, eng: "prop", ey: [0.27], ed: 0.85, el: 3.8, tt: true, props: 4, pd: 2.4, sw: 3, hb: 0.6, lof: 50 },
+  twin: { kind: "prop", cls: "S", L: 8.6, S: 13.4, D: 1.2, eng: "prop", ey: [0.27], ed: 0.65, el: 2.3, tt: true, props: 3, pd: 1.9, sw: 2, hb: 0.4, lof: 36 },
+  c208: { kind: "single", cls: "S", L: 11.5, S: 15.9, D: 1.6, eng: "nose", high: true, props: 3, pd: 2.7, sw: 0, hb: 0.5, fixed: true, lof: 36 },
+  c172: { kind: "single", cls: "S", L: 8.3, S: 11.0, D: 1.15, eng: "nose", high: true, props: 2, pd: 1.9, sw: 0, hb: 0.4, fixed: true, lof: 28 },
+  pa28: { kind: "single", cls: "S", L: 7.3, S: 10.7, D: 1.15, eng: "nose", props: 2, pd: 1.9, sw: 0, hb: 0.35, fixed: true, lof: 28 },
+  da40: { kind: "single", cls: "S", L: 8.1, S: 11.9, D: 1.15, eng: "nose", tt: true, props: 3, pd: 1.8, sw: 0, hb: 0.35, fixed: true, lof: 30 },
+  pc12: { kind: "single", cls: "S", L: 14.4, S: 16.3, D: 1.6, eng: "nose", tt: true, props: 4, pd: 2.67, sw: 2, hb: 0.5, lof: 45 },
+  tbm: { kind: "single", cls: "S", L: 10.7, S: 12.8, D: 1.4, eng: "nose", props: 4, pd: 2.3, sw: 2, hb: 0.45, lof: 42 },
+  heliS: { kind: "heli", cls: "H", L: 10.2, S: 10.2, D: 1.6, rotor: 4, fixed: true, lof: 0 },
+  heliM: { kind: "heli", cls: "H", L: 13.8, S: 13.8, D: 2.1, rotor: 5, fixed: true, lof: 0 },
+};
+// ICAO type codes to models (types not listed fall back by the relay's class)
+const BY_TYPE = {};
+for (const [id, list] of Object.entries({
+  a319: "A318 A319 A19N", a320: "A320 A20N", a321: "A321 A21N B752 B753", b737: "B731 B732 B733 B734 B735 B736 B737 B37M",
+  b738: "B738 B38M", b739: "B739 B39M B3XM", a220: "BCS1 BCS3", e175: "E170 E175 E75L E75S", e190: "E190 E290 RJ70 RJ85 RJ1H B461 B462 B463",
+  e195: "E195 E295", crj: "CRJ1 CRJ2 CRJ7 CRJ9 CRJX E135 E145", f100: "F70 F100 MD81 MD82 MD83 MD87 MD88 MD90 B712 DC93",
+  a332: "A332 A338 A306 A30B A310", a333: "A333 A339", a359: "A359", a35k: "A35K", b772: "B772 B77L MD11 DC10", b77w: "B773 B77W B778 B779",
+  b788: "B788", b789: "B789", b78x: "B78X", b763: "B762 B763 B764", b744: "B741 B742 B743 B744 B748 B74S BLCF", a343: "A342 A343 A345 A346", a388: "A388",
+  bizS: "C25A C25B C25C C25M C501 C510 C525 C550 C551 C55B C560 C56X C650 E50P E55P LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75 PC24 HDJT PRM1 BE40 H25B H25C SF50 EA50",
+  bizM: "C680 C68A C700 C750 CL30 CL35 CL60 F2TH FA50 FA7X FA8X F900 FA6X G280 GALX E545 E550 GLF4 ASTR",
+  bizL: "GLF5 GLF6 GLEX GL5T GL6T GL7T GLF7 G700 E35L",
+  dh8d: "DH8D", atr72: "AT72 AT73 AT75 AT76", atr42: "AT43 AT44 AT45 AT46 DH8A DH8B DH8C SF34 D328 J328 SB20 L410 AN24 AN26",
+  kingair: "BE20 B350 BE9L BE9T BE10 BE30 C441 C425 C404 P180 PAY1 PAY2 PAY3 PAY4 MU2 E110 DHC6 BE99 C212 D228",
+  twin: "DA42 DA62 PA34 PA44 PA31 BE58 BE55 BE76 BE95 C310 C340 C414 C421 P68 TWEN",
+  c208: "C208 PC6T KODI", c172: "C150 C152 C170 C172 C175 C177 C180 C182 C185 C206 C207 C210 P210 C195 CH60 CH70",
+  pa28: "P28A P28B P28R P28T P28U PA28 P32R P32T PA32 SR20 SR22 S22T BE33 BE35 BE36 M20P M20T M20J G115 WT9 C42 DR40 ZLIN Z42 Z43 TB9 TB10 TB20 TB21 RV6 RV7 RV8 RV9 RV10 RV12 EV97 CRUZ SIRA BRIS TOBA DV20 DA20 AA5 SAVG GLID ULAC",
+  da40: "DA40 DA50", pc12: "PC12 PC21 PC7 PC9", tbm: "TBM7 TBM8 TBM9 P46T PA46 M600 M500 EPIC",
+  heliS: "R22 R44 R66 EC20 EC30 H125 H130 AS50 AS55 AS35 B06 B407 B505 EC35 H135 EC45 H145 BK17 A109 A119 MD52 MD60 H500 H269 S300 G2CA CABR",
+  heliM: "A139 A169 A189 AW139 EC75 H160 H175 S76 S92 NH90 AS32 AS65 EC55 EC25 MI8 H47 UH1 B412 B429 H215 H225",
+})) for (const t of list.split(" ")) BY_TYPE[t] = id;
+const BY_CLASS = { S: "c172", H: "heliS", R: "e190", N: "a320", W: "a333" };
+export function modelOf(t, cls) {
+  if (BY_TYPE[t]) return BY_TYPE[t];
+  if (/^(C25|C5[0-9]|LJ|PRM|E5[05]P)/.test(t || "")) return "bizS";
+  if (/^(GLF|GL[0-9X])/.test(t || "")) return "bizL";
+  if (/^(P28|PA2|C1[5-8])/.test(t || "")) return /^C/.test(t) ? "c172" : "pa28";
+  return BY_CLASS[cls] || "a320";
+}
+
+/* ---------- the motion (exported for scripts/test_air_motion.mjs: no DOM in here) ---------- */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrap = (a) => ((((a % 360) + 540) % 360) - 180);
+const TAXI = 8;                         // m/s: rolled out, taxiing
+const GS = Math.tan(3 * R), TCH = 15, TD = 400;   // the glide path: 3 degrees, over the threshold at 15 m, down 400 m on
+// the height of a landing aircraft s metres past the threshold (before it: negative): the glide path, then the flare
+// (a smooth curve from the path to the ground, level at touchdown), then on the ground
+export function glide(s) {
+  if (s <= 0) return TCH - s * GS;
+  if (s >= TD) return 0;
+  const u = s / TD;
+  return (2 * u ** 3 - 3 * u * u + 1) * TCH + (u ** 3 - 2 * u * u + u) * (-TD * GS);
+}
+// the height of a departing aircraft d metres past its lift-off: the rotation's curve, then a steady climb
+function climb(d, small) {
+  const g = small ? 0.09 : 0.11, Dr = small ? 150 : 250;
+  if (d <= 0) return 0;
+  return d < Dr ? (g * d * d) / (2 * Dr) : g * (d - Dr / 2);
+}
+// the runways, ready for use: per airport flat metres around its middle, per runway both directions (from the end
+// it starts at: unit vectors along and to the left, length, width, heading)
+export function prepareRunways(list) {
+  return (list || []).map((a) => {
+    const kx = 111320 * Math.cos(a.lat * R), ky = 111320, dirs = [];
+    const ap = { icao: a.icao, lat: a.lat, lon: a.lon, kx, ky, m: a.m, dirs };
+    for (const [la1, lo1, la2, lo2, w, ref, e1 = 0, e2 = 0] of a.rw) {
+      const A = [(lo1 - a.lon) * kx, (la1 - a.lat) * ky], B = [(lo2 - a.lon) * kx, (la2 - a.lat) * ky], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      // (pre: paving before the threshold it starts at, post: beyond the far end)
+      for (const [P, Q, pre, post] of [[A, B, e1, e2], [B, A, e2, e1]]) {
+        const ux = (Q[0] - P[0]) / L, uy = (Q[1] - P[1]) / L;
+        dirs.push({ ap, ref, ax: P[0], ay: P[1], ux, uy, vx: -uy, vy: ux, L, w, pre, post, hd: (Math.atan2(ux, uy) / R + 360) % 360 });
+      }
+    }
+    return ap;
+  });
+}
+
+// a new aircraft's state
+export function newPlane(hex) {
+  return { hex, base: null, err: { at: -1e9, hDur: 3 }, old: null, free: null, pose: null, hdg: 0, pitch: 0, roll: 0, gear: 1,
+    vz: 0, vh: 0, om: 0, aoaW: 0, fade: 0, miss: 0, slot: -1, rw: null, fol: null, near: null, spec: SPEC.a320, model: "a320" };
+}
+
+// where a reading puts an aircraft at a time T (seconds, the relay's clock): on along its track at most 25 s, round
+// the turn it was in (for at most 10 s, at most 60 degrees), faster or slower as it was getting (15 s at most); a
+// roll-out slows to taxiing speed, a take-off roll gathers speed. Returns place, height, heading and speed
+export function predict(b, T, mode = null) {
+  // (25 s on at most, coming to that limit gently: no stop from one frame to the next)
+  const raw = Math.max(0, T - b.t0), dt = raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
+  let acc = b.acc;
+  if (mode === "out" && b.gs > TAXI) acc = Math.min(acc, b.air ? -1.2 : -1.5);
+  if (!b.air && mode === "to") acc = Math.max(acc, 1.8);
+  const lo = acc < 0 ? (b.air && mode !== "out" ? b.gs * 0.85 : Math.min(b.gs, TAXI)) : b.gs, hi = acc > 0 ? (b.air ? b.gs * 1.15 : Math.max(b.gs, 90)) : b.gs;
+  const tt = b.om ? Math.min(dt, b.air ? 10 : 3, 60 / Math.abs(b.om)) : 0;
+  const h = b.air ? Math.max(0, b.h + b.vr * Math.min(dt, 15)) : 0;
+  const speed = (t) => clamp(b.gs + acc * Math.min(t, 15), lo, hi);
+  let e = 0, n = 0;
+  if (!b.om && !acc) { const d = b.gs * dt; e = d * Math.sin(b.trk * R); n = d * Math.cos(b.trk * R); }
+  else {
+    // (in eight steps, each at its middle's speed and heading: smooth in T, and close enough over 25 s)
+    const N = 8, ds = dt / N;
+    for (let i = 0; i < N; i++) {
+      const t = (i + 0.5) * ds, v = speed(t), hd = (b.trk + b.om * Math.min(t, tt)) * R;
+      e += v * Math.sin(hd) * ds; n += v * Math.cos(hd) * ds;
+    }
+  }
+  const lat = b.lat + n / 111320, lon = b.lon + e / (111320 * Math.cos(b.lat * R));
+  return { lat, lon, h, hdg: b.trk + b.om * tt, v: speed(dt) };
+}
+
+// a reading for an aircraft: its new base, the turn rate and the change of speed from the reading before, the error
+// to where it is drawn (fading out, see advance), and whether it is on a runway's line
+// (Tans: the answer's time, its rows' ages count back from it; T: now, both on the relay's clock)
+export function ingest(p, row, Tans, T, nowMs, apts = []) {
+  const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground] = row;
+  const t0 = Tans - (age || 0), was = p.base;
+  // (the same reading again: compared with what came, not with the base the noise filter below made of it)
+  if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
+  if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
+  const air = alt != null;
+  const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
+    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon };
+  // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
+  // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
+  if (!air && was && !was.air) {
+    const de = (lon - was.lon) * 111320 * Math.cos(lat * R), dn = (lat - was.lat) * 111320;
+    if (b.gs > 3 && Math.hypot(de, dn) > 20 && t0 - was.t0 > 0.8) { const c = (Math.atan2(de, dn) / R + 360) % 360; if (Math.abs(wrap(c - b.trk)) > 25) b.trk = c; }
+    if (b.gs < 2) b.trk = was.trk;
+  }
+  if (p.cls !== cls || p.t !== t) { p.cls = cls; p.t = t; p.model = modelOf(t, cls); p.spec = SPEC[p.model]; }
+  if (was) {
+    const dt = t0 - was.t0;
+    if (dt > 0.8 && dt < 30) {
+      // (turn rate and change of speed between two readings, a little smoothed; the noise of a reading is no turn)
+      const heli = p.spec.kind === "heli", lim = air ? (heli ? 8 : 4) : 8;
+      let om = trk != null && b.gs > (air ? 20 : 3) && was.gs > (air ? 20 : 3) ? clamp(wrap(b.trk - was.trk) / dt, -lim, lim) : 0;
+      if (Math.abs(om) < 0.25) om = 0;
+      b.om = om && Math.sign(om) === Math.sign(was.om) ? 0.7 * om + 0.3 * was.om : om;
+      let acc = clamp((b.gs - was.gs) / dt, air ? -1.5 : -3.5, air ? 1.5 : 3.5);
+      if (Math.abs(acc) < 0.15) acc = 0;
+      b.acc = 0.7 * acc + 0.3 * was.acc;
+    } else if (dt > -0.05) { b.om = was.om; b.acc = was.acc; }
+    // (a reading close to where the one before says it should be is noise as much as news: a third of the difference
+    // taken, more the larger it is; ADS-B positions scatter by 10 to 20 m along the way, heights step by 25 ft)
+    if (dt > 0.8 && dt < 10 && b.air === was.air) {
+      const q = predict(was, t0), de = (b.lon - q.lon) * 111320 * Math.cos(b.lat * R), dn = (b.lat - q.lat) * 111320, d = Math.hypot(de, dn);
+      if (d < 70) { const k = 0.3 + d / 100; b.lat = q.lat + (b.lat - q.lat) * k; b.lon = q.lon + (b.lon - q.lon) * k; }
+      if (b.air && Math.abs(b.h - q.h) < 30) b.h = q.h + (b.h - q.h) * (0.5 + Math.abs(b.h - q.h) / 60);
+    }
+  }
+  near(p, b, apts);
+  assoc(p, b, apts, nowMs);
+  // (how this reading is carried on: chosen now and kept until the next, so the way never changes under it)
+  b.mode = rollMode(p);
+  if (p.free && was) {
+    // from where it is drawn, the old way on (where the old reading takes it, plus the difference it had when this one
+    // came) gives way to the new one over three seconds: no jump and no kink, never back (see advance). A height
+    // difference gives way the slower the larger it is (a ground to air switch, a corrected altitude). (Compared at the
+    // time it was last drawn: the frame after this one goes on from there without a stop)
+    const Ts = p.free.T ?? T, n = predict(b, Ts, b.mode), F = p.free;
+    if (Math.hypot((F.lon - n.lon) * 111320 * Math.cos(n.lat * R), (F.lat - n.lat) * 111320) > 3000) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
+    else {
+      // (the old way: on from where it is drawn, at the speed, climb and turn it is drawn with; a runway's line and
+      // profile come on top, see onRunway)
+      p.old = { lat: F.lat, lon: F.lon, h: F.h, hdg: F.hdg, ve: F.ve || 0, vn: F.vn || 0, vz: F.vz || 0, om: F.om || 0, T: Ts };
+      // (lifting off from a runway: the height from where it is drawn climbing, not from the ground the last reading
+      // had it on)
+      if (b.air && !was.air && p.pose && (p.rw?.mode === "to" || p.rw?.mode === "climb")) Object.assign(p.old, { h: p.pose.h, vz: p.vz });
+      p.err = { at: nowMs, hDur: clamp(Math.abs(p.old.h - n.h) / 4, 3, 10) };
+    }
+  }
+  p.base = b;
+  return true;
+}
+
+// the nearest airport with runways within 15 km (for the gear), and per runway direction close by whether the aircraft
+// is on it or on its line: landing ("app", in the air, on the extended centreline, below the glide path plus a margin,
+// not climbing), rolling on it ("out" after a landing, "to" taking off) or climbing out after lift-off ("climb").
+// Kept with looser limits once taken (parallel runways do not swap); none: the runway lets go of it (see advance)
+function near(p, b, apts) {
+  p.near = null;
+  for (const ap of apts) if (Math.abs(ap.lat - b.lat) < 0.14 && Math.abs(ap.lon - b.lon) < 0.2) { p.near = ap; break; }
+}
+function assoc(p, b, apts, nowMs) {
+  const cur = p.rw?.target ? p.rw : null;
+  if (p.spec.kind === "heli") { if (p.rw) p.rw.target = 0; return; }
+  let best = null, bs = Infinity, bm = null;
+  for (const ap of apts) {
+    if (Math.abs(ap.lat - b.lat) > 0.2 || Math.abs(ap.lon - b.lon) > 0.3) continue;
+    const e = (b.lon - ap.lon) * ap.kx, n = (b.lat - ap.lat) * ap.ky;
+    for (const r of ap.dirs) {
+      const dx = e - r.ax, dy = n - r.ay, s = dx * r.ux + dy * r.uy, x = Math.abs(dx * r.vx + dy * r.vy);
+      const same = cur && cur.r === r, k = same ? 1.6 : 1, off = Math.abs(wrap(b.trk - r.hd)), before = Math.max(0, -s), past = Math.max(0, s - r.L);
+      let mode = null;
+      if (b.air) {
+        const wasGround = same && (cur.mode === "to" || cur.mode === "climb");
+        if (!wasGround && s > -16000 * k && s < r.L - 200 && off < 22 * k && x < (r.w / 2 + 40 + 0.09 * before) * k &&
+          b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000)) && (b.gs > 25 || p.spec.kind === "single")) mode = "app";
+        else if ((wasGround || (!cur && b.vr > 2 && b.h < 400 && s > 0)) && s < r.L + 6000 && off < (wasGround ? 35 : 15) && b.h < 900 &&
+          x < r.w / 2 + 60 + 0.1 * past) mode = "climb";
+      } else if (x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post) {
+        if (b.gs > 14 && off < 25 * k) mode = same && (cur.mode === "to" || cur.mode === "climb") ? "to" : same ? "out" : !(nowMs - (p.landedAt ?? -1e9) < 120000) && (b.acc > 0.3 || (b.gs < 40 && s < r.L * 0.5)) ? "to" : "out";
+        else if (same && off < 30 && x < r.w / 2 + 15) mode = cur.mode === "app" ? "out" : cur.mode;
+        else if (b.gs <= 14 && off < 25 && s < r.L * 0.35 && !(nowMs - (p.landedAt ?? -1e9) < 120000)) mode = "to";   // (lined up, or about to roll)
+      }
+      if (!mode) continue;
+      const score = x - (same ? 60 : 0);
+      if (score < bs) { bs = score; best = r; bm = mode; }
+    }
+  }
+  if (!best) { if (p.rw) p.rw.target = 0; return; }
+  if (p.rw && p.rw.r === best) {
+    const w = p.rw;
+    if (!w.target && w.K <= 0) Object.assign(w, { K: 0, cap: b.air ? 5000 : 0 });
+    w.target = 1; w.mode = bm === "out" && w.mode === "app" ? "out" : bm;
+    if (b.air && w.airAt == null && (bm === "climb" || bm === "to")) w.airAt = -1;
+    return;
+  }
+  const fresh = { r: best, mode: bm, K: 0, target: 1, sLof: null, cap: b.air ? 5000 : 0, airAt: null };
+  if (p.rw && p.rw.K > 0) { p.rw.target = 0; p.rw.next = fresh; }   // (another runway: the old lets go first)
+  else { p.rw = fresh; p.fol = null; }
+}
+
+// how the runway has it for the prediction: rolling out once it is drawn on the ground past the touchdown (the readings
+// often say "in the air" for another ten seconds), taking off, or nothing
+const rollMode = (p) => (!(p.rw?.K > 0) ? null : p.rw.mode === "app" ? (p.fol && p.fol.s >= TD ? "out" : null) : p.rw.mode);
+
+// every frame: an aircraft's pose (place, height, heading, pitch, bank, gear) at the relay's time T; nowMs is a
+// steady clock in ms, dt the seconds since the last frame
+export function advance(p, T, nowMs, dt, stats = null) {
+  const b = p.base, w = p.rw;
+  const n = predict(b, T, b.mode);
+  let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
+  if (p.old) {
+    const g = smooth(0, 3000, nowMs - p.err.at), gh = smooth(0, p.err.hDur * 1000, nowMs - p.err.at), O = p.old, t = Math.max(0, T - O.T);
+    // (the old way's velocity itself turning into the new one's as the blend goes on: what a blend added to the
+    // speed is not carried into the next)
+    const ve = O.ve + (n.v * Math.sin(n.hdg * R) - O.ve) * g, vn = O.vn + (n.v * Math.cos(n.hdg * R) - O.vn) * g;
+    const vz = O.vz + ((b.air && T - b.t0 < 15 ? b.vr : 0) - O.vz) * gh;
+    const oLat = O.lat + (vn * t) / 111320, oLon = O.lon + (ve * t) / (111320 * Math.cos(O.lat * R)), oH = Math.max(0, O.h + vz * t), oHdg = O.hdg + O.om * Math.min(t, 3);
+    // (the heading the short way round, but keeping to the side it took: no flip when the two are near opposite)
+    let dh = wrap(n.hdg - oHdg);
+    if (O.dh != null && Math.abs(dh - O.dh) > 180) dh += 360 * Math.round((O.dh - dh) / 360);
+    O.dh = dh;
+    lat = oLat + (n.lat - oLat) * g; lon = oLon + (n.lon - oLon) * g; h = Math.max(0, oH + (n.h - oH) * gh); hdg = oHdg + dh * g;
+    if (g >= 1 && gh >= 1) p.old = null;
+  }
+  const cl = Math.cos(lat * R);
+  if (p.free && b.gs > 2 && !(p.fol && p.rw?.K > 0.95)) {
+    // (never backwards along its way: it holds still a moment instead; on a runway the follower sees to that)
+    const e = (lon - p.free.lon) * 111320 * cl, nn = (lat - p.free.lat) * 111320, ux = Math.sin(n.hdg * R), uy = Math.cos(n.hdg * R);
+    const along = e * ux + nn * uy;
+    if (along < 0 && along > -3000) {
+      lat -= (along * uy) / 111320; lon -= (along * ux) / (111320 * cl);
+      if (stats && along < -0.5) stats.back++;
+    }
+  }
+  const F = p.free, ft = F ? T - F.T : 0;
+  p.free = { lat, lon, h, hdg, v: n.v, T };
+  if (F && ft > 1e-4) Object.assign(p.free, { ve: ((lon - F.lon) * 111320 * cl) / ft, vn: ((lat - F.lat) * 111320) / ft, vz: (h - F.h) / ft, om: wrap(hdg - F.hdg) / ft });
+  else if (F) Object.assign(p.free, { ve: F.ve, vn: F.vn, vz: F.vz, om: F.om });
+  let P = { lat, lon, h, hdg, v: n.v };
+  if (p.rw) P = onRunway(p, P, n, dt, nowMs);
+  attitude(p, P, dt);
+}
+
+// on (or on the line of) a runway: the pose drawn moves from the free one onto the runway's, by a weight that grows
+// and shrinks smoothly in time (taken, let go) and with the distance from the runway; along the runway a follower of
+// bounded acceleration carries it (no stop and go when a reading lags, no overshoot after touchdown)
+function onRunway(p, P, n, dt, nowMs) {
+  let w = p.rw;
+  // (taken or let go in a second and a quarter; slower the further that moves it: at most about 40 m a second)
+  w.K = clamp(w.K + (w.target ? 1 : -1) * dt * clamp((0.4 * (p.free?.v || 0) + 6) / Math.max(1, w.D || 0), 0.06, 0.8), 0, 1);
+  if (w.K <= 0 && !w.target) {
+    p.rw = w.next || null; p.fol = null;
+    if (!p.rw) return P;
+    w = p.rw;
+  }
+  const r = w.r, ap = r.ap, K = smooth(0, 1, w.K), b = p.base;
+  const dx = (P.lon - ap.lon) * ap.kx - r.ax, dy = (P.lat - ap.lat) * ap.ky - r.ay;
+  const s = dx * r.ux + dy * r.uy, x = dx * r.vx + dy * r.vy;
+  const along = Math.max(0, n.v * Math.cos((n.hdg - r.hd) * R));
+  // (started where it is now, a frame back: it moves on below in this same frame)
+  if (!p.fol && (w.mode !== "app" || s > -1500)) p.fol = { s: s - along * dt, v: along };
+  let sR = s;
+  if (p.fol) {
+    const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), flying = (w.mode === "app" && !landed) || w.mode === "climb";
+    // (in steps of at most 50 ms: far out frames come a second apart, and one long step would overshoot; the target
+    // moves on at its own speed within the frame)
+    const n = Math.ceil(dt / 0.05), h = dt / n, s0 = s - along * dt;
+    for (let i = 1; i <= n; i++) {
+      const lagging = s0 + along * h * i - F.s;
+      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
+      F.v = Math.max(0, F.v + a * h);
+      if (i < n) F.s += F.v * h;
+    }
+    // (on the ground with no fresh reading: slowing down as a roll-out does, never running on at landing speed)
+    if (landed) F.v = Math.min(F.v, Math.max(TAXI, Math.min(along, 18), b.gs - 1.6 * Math.max(0, (p.free?.T ?? 0) - b.t0 - 2), F.v - 3 * dt));
+    F.s += F.v * h;
+    sR = F.s;
+  }
+  // how much the centreline and the profile take over: along the approach the closer the more, on the runway all, on
+  // the climb out less and less past the runway's end
+  let wl = 1, hT = P.h;
+  if (w.mode === "app") {
+    wl = smooth(-15000, -4000, sR);
+    hT = P.h + (glide(sR) - P.h) * smooth(-12000, -3000, sR);
+  } else if (w.mode === "to" || w.mode === "climb") {
+    const F = p.fol, small = p.spec.cls === "S";
+    if (F && w.sLof == null && F.v >= p.spec.lof && w.mode === "to") w.sLof = F.s;
+    if (w.mode === "to" && P.v < 25 && !b.air) wl = 1 - smooth(6, 22, Math.abs(wrap(P.hdg - r.hd)));
+    if (b.air && w.airAt == null) w.airAt = nowMs; else if (w.airAt === -1) w.airAt = nowMs;
+    // (lifted off before the readings say so: at most 25 m up; then on up with them, the profile fading in 10 s)
+    // (no reading for a while after rotation: no reason to hold it down)
+    const capT = b.air ? 5000 : F && F.v >= p.spec.lof * 0.97 ? (p.free.T - b.t0 > 4 ? 5000 : 25) : 0;
+    w.cap += clamp(capT - w.cap, -12 * dt, (b.air ? 25 : 12) * dt);
+    const fadeP = w.airAt != null && w.airAt >= 0 ? 1 - smooth(w.airAt + 3000, w.airAt + 12000, nowMs) : 1;
+    const hp = w.sLof != null ? climb(sR - w.sLof, small) * fadeP : 0;
+    // (the height drawn follows that with bounded acceleration: no step in the climb when the readings switch to
+    // "in the air", when the profile gives way to them)
+    const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
+    w.hPrev = H;
+    if (w.y == null) { w.y = H; w.yv = 0; }
+    const n = Math.ceil(dt / 0.05), h = dt / n, H0 = H - Hv * dt;
+    for (let i = 1; i <= n; i++) {
+      w.yv = clamp(w.yv + clamp(1.2 * (H0 + Hv * h * i - w.y) + 2.2 * (Hv - w.yv), -4, 4) * h, -20, 30);
+      w.y = Math.max(0, w.y + w.yv * h);
+      if (w.y === 0 && w.yv < 0) w.yv = 0;
+    }
+    hT = w.y;
+    // (on the runway's heading until it turns: then the line lets go)
+    if (w.mode === "climb") { wl = (1 - smooth(r.L + 1500, r.L + 5000, sR)) * (1 - smooth(5, 20, Math.abs(wrap(P.hdg - r.hd)))); if (sR > r.L + 5000 || P.h > 900 || wl <= 0) w.target = 0; }
+  } else {
+    hT = 0;
+    // (slow on the runway, turning off onto a taxiway or lining up: the line lets go as the heading turns away)
+    if (P.v < 25) { wl = 1 - smooth(6, 22, Math.abs(wrap(P.hdg - r.hd))); if (wl <= 0 && w.mode === "out") w.target = 0; }
+  }
+  // (the line's weight never changes faster than it can move the aircraft sideways at 40 % of its speed plus 6 m/s)
+  w.wl = w.wl == null ? wl : w.wl + clamp(wl - w.wl, -1, 1) * Math.min(1, (dt * (0.4 * (P.v || 0) + 6)) / Math.max(1, Math.abs(x) * Math.abs(wl - w.wl)));
+  wl = w.wl;
+  const s2 = s + (sR - s) * K, x2 = x * (1 - K * wl);
+  w.D = Math.abs(sR - s) + Math.abs(x * wl) + Math.abs(hT - P.h);
+  const e = r.ax + r.ux * s2 + r.vx * x2, nn = r.ay + r.uy * s2 + r.vy * x2;
+  p.onRw = { s: s2, x: x2, r, mode: w.mode, K, wl, sf: s, xf: x };
+  if (w.mode === "out") p.landedAt = nowMs;
+  return { lat: ap.lat + nn / ap.ky, lon: ap.lon + e / ap.kx, h: P.h + (hT - P.h) * K, hdg: P.hdg + wrap(r.hd - P.hdg) * K * wl, v: P.v };
+}
+
+// pitch, bank and gear from the motion drawn: the path's angle plus the wing's angle of attack in the air (more when
+// slow: nose up on the approach and more in the flare), the nose raised at rotation, lowered after touchdown; the
+// bank of the turn being flown; the gear down near an airport below 300 m and on the ground, up after take-off
+function attitude(p, P, dt) {
+  const prev = p.pose;
+  if (prev && dt > 0) {
+    const cl = Math.cos(P.lat * R), e = (P.lon - prev.lon) * 111320 * cl, n = (P.lat - prev.lat) * 111320;
+    const vh = Math.hypot(e, n) / dt, vz = (P.h - prev.h) / dt, om = wrap(P.hdg - p.hdg) / dt, a = Math.min(1, dt / 0.35);
+    p.vh += (Math.min(vh, 400) - p.vh) * a; p.vz += (clamp(vz, -40, 40) - p.vz) * a; p.om += (clamp(om, -30, 30) - p.om) * Math.min(1, dt / 0.5);
+  }
+  const up = P.h > 0.3, sp = p.spec;
+  p.aoaW = clamp(p.aoaW + (up ? 2 : -0.7) * dt, 0, 1);
+  let pitch, roll;
+  if (sp.kind === "heli") { pitch = -clamp(p.vh / 12, 0, 7); roll = clamp(Math.atan((p.vh * p.om * R) / G) / R, -20, 20) * (up ? 1 : 0); }
+  else {
+    const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
+    const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
+    pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
+    roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * p.om * R) / G) / R, -30, 30) * smooth(0.3, 8, P.h) : 0;
+  }
+  if (!prev) { p.pitch = pitch; p.roll = roll; }
+  p.pitch += (pitch - p.pitch) * Math.min(1, dt / 0.4); p.roll += (roll - p.roll) * Math.min(1, dt / 0.5);
+  const down = sp.fixed || !up || (P.h < 300 && (p.near || p.rw) && !(p.vz > 2 && P.h > 40 && p.rw?.mode !== "app"));
+  p.gear = clamp(p.gear + (down ? 1 : -1) * dt * 0.22, 0, 1);
+  p.hdg = P.hdg;
+  p.pose = { lat: P.lat, lon: P.lon, h: P.h };
+}
+
 export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, minZoom = 6, beforeId } = {}) {
   let on = true, fpsMode = fps, gl = null;
-  const planes = new Map();              // hex -> its state, see take()
+  const planes = new Map();              // hex -> its state, see newPlane()
   let offset = null;                     // the relay's clock minus ours, in seconds
-  let sources = [], lastOk = 0, failing = 0;
+  let sources = [], lastOk = 0, failing = 0, apts = [];
   const TEST = new URLSearchParams(location.search).has("test");
-  const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0 };
+  const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
+  // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
+  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); }).catch(() => {});
+  // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
+  // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
+  function pavement(list) {
+    const fs = [];
+    for (const a of list) for (let [la1, lo1, la2, lo2, w, , e1 = 0, e2 = 0] of a.rw) {
+      const kx = 111320 * Math.cos(a.lat * R), dx = (lo2 - lo1) * kx, dy = (la2 - la1) * 111320, L = Math.hypot(dx, dy);
+      const ox = ((-dy / L) * w) / 2 / kx, oy = ((dx / L) * w) / 2 / 111320;
+      // (the paving beyond the thresholds too)
+      lo1 -= ((dx / L) * e1) / kx; la1 -= ((dy / L) * e1) / 111320; lo2 += ((dx / L) * e2) / kx; la2 += ((dy / L) * e2) / 111320;
+      fs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
+      fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lo1, la1], [lo2, la2]] } });
+    }
+    const add = () => {
+      // (cheap first: this runs on every change of the style, and reading the whole style is not)
+      if (map.getSource("aircraft-runways") || !map.getLayer("piste")) return;
+      const st = map.getStyle();
+      map.addSource("aircraft-runways", { type: "geojson", data: { type: "FeatureCollection", features: fs } });
+      // (over the map's own airport paving, runways and taxiways, under everything else)
+      let i = -1;
+      st.layers.forEach((l, k) => { if (/^piste/.test(l.id)) i = k; });
+      const before = (i >= 0 ? st.layers[i + 1] : st.layers.find((l) => l.type === "symbol"))?.id;
+      const colour = (map.getLayer("piste") && map.getPaintProperty("piste", "fill-color")) || "#AEB6C3";
+      map.addLayer({ id: "aircraft-runways", type: "fill", source: "aircraft-runways", minzoom: 9, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": colour } }, before);
+      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["==", ["geometry-type"], "LineString"],
+        paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.6, 20, 18], "line-dasharray": [3, 2] } }, before);
+    };
+    add();
+    map.on("styledata", add);
+  }
 
   /* ---------- the readings ---------- */
   let pollTimer = 0, busy = false, lastInput = performance.now(), want = null;
@@ -64,32 +514,20 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     schedule(failing ? Math.min(60000, every() * 2 ** failing) : every());
   }
   function clear() { if (planes.size) { planes.clear(); map.triggerRepaint(); } }
-  // a reading: each aircraft's new base (where it was at what time, how fast and which way), and the error between where
-  // it is drawn now and where the new base puts it, which fades out over three seconds
+  // a reading: each aircraft's new base and the error to where it is drawn (see ingest)
   function take(j, box) {
     const localNow = Date.now() / 1000, off = j.now - localNow;
     offset = offset == null || Math.abs(off - offset) > 5 ? off : offset + (off - offset) * 0.2;
     sources = j.src || [];
     stats.readings++;
-    const seen = new Set();
+    const seen = new Set(), T = relayNow(), nowMs = performance.now();
     for (const row of j.ac || []) {
-      const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground] = row;
+      const [hex, cs, t, r, , , alt, gs, , vr, , cls, st] = row;
       seen.add(hex);
       let p = planes.get(hex);
-      const h = alt == null ? 0 : Math.max(0, alt * FT - (ground || 0));
-      const b = { lat, lon, h, gs: (gs || 0) * KT, trk: trk ?? p?.base.trk ?? 0, vr: alt == null ? 0 : ((vr || 0) * FT) / 60, t0: j.now - (age || 0), air: alt != null };
-      if (!p) {
-        p = { hex, pose: null, err: [0, 0, 0], errAt: 0, hdg: b.trk, roll: 0, fade: 0, miss: 0, slot: -1 };
-        planes.set(hex, p);
-      } else if (p.pose) {
-        // where it is drawn now against where the new base has it now: the difference fades out, never jumping back
-        const n = predict(b, relayNow());
-        const e = enu(n.lat, n.lon, p.pose.lat, p.pose.lon);
-        if (Math.hypot(e[0], e[1]) > 3000) p.err = [0, 0, 0];
-        else p.err = [e[0], e[1], p.pose.h - n.h];
-        p.errAt = performance.now();
-      }
-      Object.assign(p, { cs, t, r, cls: KIND[cls] ? cls : "N", st, alt, gsKt: gs, vrFpm: vr, base: b, seen: Date.now(), miss: 0, colour: AIRLINE[/^[A-Z]{3}\d/.test(cs) ? cs.slice(0, 3) : ""] || NONE });
+      if (!p) { p = newPlane(hex); planes.set(hex, p); }
+      ingest(p, row, j.now, T, nowMs, apts);
+      Object.assign(p, { cs, r, st, alt, gsKt: gs, vrFpm: vr, seen: Date.now(), miss: 0, colour: AIRLINE[/^[A-Z]{3}\d/.test(cs) ? cs.slice(0, 3) : ""] || NONE });
       if (p.label !== (cs || r || hex.toUpperCase())) { p.label = cs || r || hex.toUpperCase(); p.slot = -1; }
     }
     // one in the asked box but not in the answer: gone from the readings (landed out of reach, out of range); after
@@ -102,51 +540,24 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     }
     map.triggerRepaint();
   }
-  // where a base puts an aircraft at a time (seconds, the relay's clock): on along its track, at most 25 s on
-  function predict(b, T) {
-    const dt = Math.max(0, Math.min(25, T - b.t0)), d = b.gs * dt, tr = b.trk * R;
-    const lat = b.lat + (d * Math.cos(tr)) / 111320, lon = b.lon + (d * Math.sin(tr)) / (111320 * Math.cos(b.lat * R));
-    const h = b.air ? Math.max(0, b.h + b.vr * Math.min(dt, 15)) : 0;
-    return { lat, lon, h };
-  }
-  // the metres east and north from one point to another (and nothing up)
-  const enu = (lat0, lon0, lat1, lon1) => [(lon1 - lon0) * 111320 * Math.cos(lat0 * R), (lat1 - lat0) * 111320];
 
-  // every frame: each aircraft's pose (place, height, heading, bank), never behind where it was drawn
+  // every frame: each aircraft's pose (see advance)
   let lastPoseAt = performance.now();
   function poses(now) {
-    const T = relayNow(), dt = Math.min(0.5, (now - lastPoseAt) / 1000);
+    const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
     for (const [hex, p] of planes) {
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
       p.fade = Math.max(0, Math.min(1, p.fade + (stale ? -dt * 2 : dt * 3)));
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
-      const n = predict(p.base, T);
-      const k = Math.max(0, 1 - (now - p.errAt) / 3000), f = k * k * (3 - 2 * k);
-      let lat = n.lat + (p.err[1] * f) / 111320, lon = n.lon + (p.err[0] * f) / (111320 * Math.cos(n.lat * R)), h = Math.max(0, n.h + p.err[2] * f);
-      if (p.pose && p.base.gs > 2) {
-        // (never backwards along its heading: it holds still a moment instead)
-        const [e, nn] = enu(p.pose.lat, p.pose.lon, lat, lon), ux = Math.sin(p.base.trk * R), uy = Math.cos(p.base.trk * R);
-        const along = e * ux + nn * uy;
-        if (along < 0 && along > -3000) {
-          lat -= (along * uy) / 111320; lon -= (along * ux) / (111320 * Math.cos(lat * R));
-          if (TEST && along < -0.5) stats.back++;
-        }
-      }
-      // the heading turns towards the track, at most 12 degrees a second (a new track by a reading is not a jerk);
-      // the turn banks the model
-      const want = p.base.trk, diff = ((want - p.hdg + 540) % 360) - 180;
-      const turn = Math.abs(diff) > 120 || !p.pose ? diff : Math.max(-12 * dt, Math.min(12 * dt, diff));
-      p.hdg = (p.hdg + turn + 360) % 360;
-      const rate = dt > 0 ? turn / dt : 0;
-      p.roll += (Math.max(-25, Math.min(25, rate * 2.2)) - p.roll) * Math.min(1, dt * 3);
-      p.pose = { lat, lon, h };
+      advance(p, T, now, dt, TEST ? stats : null);
     }
   }
 
   /* ---------- drawing ---------- */
   let geo = null, prog = null, progTag = null, vao = null, inst = new Float32Array(16 * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
-  let lastMatrix = null, origin = [0, 0], nextFrame = 0, drawn = [];
+  let lastMatrix = null, origin = [0, 0], nextFrame = 0, drawn = [], counts = null, starts = null;
+  const t0Clock = performance.now();
   const matrixOf = (o) => {
     const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
     const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0);
@@ -177,36 +588,53 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       lastMatrix = m;
       if (!prog) setup();
       const pitch = map.getPitch(), c = map.getCenter();
-      const mpp = metresPerPx(c.lat, z);
-      // per aircraft three instances at most: its model, its shadow, and (tilted) the line down to its shadow
-      let n = 0, fastest = 0;
-      const need = planes.size * 3 * 16;
-      if (inst.length < need) inst = new Float32Array(need * 2);
-      const byMesh = [[], [], [], [], [], [], []];   // S R N W H shadow stalk
-      const MESH = { S: 0, R: 1, N: 2, W: 3, H: 4 };
+      const mpp = metresPerPx(c.lat, z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk;
+      // first which mesh each aircraft takes (its model, in detail once it is 70 px long or more), then the instances
+      // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
+      counts.fill(0);
+      let fastest = 0;
+      const stalks = pitch > 20 && z >= 9;
       for (const p of planes.values()) {
         if (!p.pose) continue;
-        const { lat, lon, h } = p.pose, kd = KIND[p.cls];
+        const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
-        const k = Math.max(1, (kd.px * mpp) / kd.len), s = k / mpu, hz = drawnHeight(h) / mpu;
+        const k = Math.max(1, ((MIN_PX[sp.cls] || 28) * mpp) / sp.L), s = k / mpu, hz = drawnHeight(h) / mpu;
         // out of sight: behind the camera or well beyond the screen's edges
         const x = mx - origin[0], y = my - origin[1];
         const w = m[3] * x + m[7] * y + m[11] * hz + m[15];
         if (w <= 0) continue;
         const sx = (m[0] * x + m[4] * y + m[8] * hz + m[12]) / w, sy = (m[1] * x + m[5] * y + m[9] * hz + m[13]) / w;
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
-        drawn.push({ p, sx, sy, x, y, hz, s });
+        const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
+        drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu });
+        counts[mi]++; counts[SHADOW]++;
+        if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
-        const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R);
-        const climb = p.base.air && p.base.gs > 20 ? Math.max(-0.2, Math.min(0.25, Math.atan2(p.base.vr, p.base.gs))) : 0;
-        const [cr, cg, cb] = hex3(p.colour);
-        byMesh[MESH[p.cls]].push([x, y, hz, ux, uy, s, climb, p.roll * R, cr, cg, cb, p.fade, 0]);
-        // the shadow, fainter the higher it flies
-        byMesh[5].push([x, y, 0.15 / mpu, ux, uy, s * kd.len * 0.55, 0, 0, 0, 0, 0, p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)), 0]);
-        if (pitch > 20 && h > 30 && z >= 9) byMesh[6].push([x, y, 0, 1, 0, (1.2 * mpp) / mpu, 0, 0, 0.04, 0.07, 0.12, p.fade * 0.55, drawnHeight(h) / mpu]);
       }
       stats.drawn = drawn.length;
-      for (let mi = 0; mi < byMesh.length; mi++) for (const a of byMesh[mi]) { inst.set(a, n * 16); n++; }
+      let n = 0;
+      for (let i = 0; i < NM; i++) { starts[i] = n; n += counts[i]; }
+      if (inst.length < n * 16) inst = new Float32Array(n * 32);
+      const at = starts.slice();
+      const tm = (now - t0Clock) / 1000;
+      for (const d of drawn) {
+        const { p, x, y, hz, s, mi, mpu } = d, sp = p.spec, h = p.pose.h;
+        const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), [cr, cg, cb] = hex3(p.colour);
+        let i = at[mi]++ * 16;
+        inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
+        inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.fade;
+        inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
+        // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
+        i = at[SHADOW]++ * 16;
+        inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
+        inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
+        inst[i + 11] = p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
+        if (stalks && h > 30) {
+          i = at[STALK]++ * 16;
+          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / mpu;
+          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.fade * 0.55; inst[i + 12] = hz; inst[i + 13] = 0;
+        }
+      }
       if (n) {
         gl.bindVertexArray(null);
         gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, n * 16), gl.DYNAMIC_DRAW);
@@ -214,30 +642,24 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.uniformMatrix4fv(prog.u.u_matrix, false, m);
         gl.uniform1f(prog.u.u_dash, (7 * mpp) / (EARTH * Math.cos(c.lat * R)));
         gl.uniform1f(prog.u.u_pxm, mpp / (EARTH * Math.cos(c.lat * R)));
+        if (prog.u.u_time) gl.uniform1f(prog.u.u_time, tm % 600);
         gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
         gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.bindVertexArray(vao);
         // the shadows and lines first (no depth written), then each model's outline (no depth written), then the models
-        const order = [5, 6, -1, 0, 1, 2, 3, 4];
-        const starts = []; { let a = 0; for (let mi = 0; mi < byMesh.length; mi++) { starts[mi] = a; a += byMesh[mi].length; } }
-        for (const mi of order) {
-          if (mi === -1) {
-            // the outline: every model a little larger, in ink, behind its own body
-            gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform1f(prog.u.u_outline, 1);
-            for (let k = 0; k < 5; k++) drawMesh(k, starts[k], byMesh[k].length);
-            gl.uniform1f(prog.u.u_outline, 0);
-            continue;
-          }
-          const cnt = byMesh[mi].length;
-          if (!cnt) continue;
-          if (mi >= 5) { gl.depthMask(false); gl.depthFunc(gl.LEQUAL); } else { gl.depthMask(true); gl.depthFunc(gl.LEQUAL); }
-          drawMesh(mi, starts[mi], cnt);
-        }
+        gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+        drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
+        drawMesh(STALK, starts[STALK], counts[STALK]);
+        gl.uniform1f(prog.u.u_outline, 1);
+        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
+        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.bindVertexArray(null);
       }
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
-      pace(drawn.length, fastest);
+      // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
+      pace(drawn.length, drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
     },
   };
   function drawMesh(mi, start, count) {
@@ -251,7 +673,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     }
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, g.first * 2, count);
   }
-  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12]];
+  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13]];
   let planeVb = null, planeIb = null;
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
@@ -267,6 +689,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
   function setup() {
     geo ||= geometry();
+    stats.verts = geo.v.length / 10;
+    counts ||= new Int32Array(geo.meshes.length); starts ||= new Int32Array(geo.meshes.length);
     prog = program(gl, PLANE_VS, PLANE_FS);
     progTag = program(gl, TAG_VS, TAG_FS);
     vao = gl.createVertexArray();
@@ -410,13 +834,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function get(hex) {
     const p = planes.get(hex);
     if (!p || !p.pose) return null;
-    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
+    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen };
   }
   // (?test: every aircraft, and where those drawn are on screen)
   if (TEST) window.__aircraft = () => {
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, at = new Map(drawn.map((d) => [d.p.hex, [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]]));
-    return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs, screen: at.get(p.hex) || null }));
+    return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, t: p.t, model: p.model, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs,
+      pitch: p.pitch, roll: p.roll, gear: p.gear, air: p.base?.air, rw: p.rw ? { ref: p.rw.r.ref, icao: p.rw.r.ap.icao, hd: p.rw.r.hd, mode: p.rw.mode, K: p.rw.K, s: p.onRw?.s, x: p.onRw?.x } : null,
+      screen: at.get(p.hex) || null }));
   };
   return {
     hit, get,
@@ -429,62 +855,86 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 }
 
 /* ---------- shaders ---------- */
-// one corner of a model: in its own metres (x forward, y left, z up), banked (roll about x), pitched (about y), turned
-// to its heading (i_dir: east and north of its nose) and moved to its place (i_pos: Mercator, relative to the middle of
-// the view; i_s: Mercator units per model metre, already enlarged far out). The line down to the shadow is a unit box
-// stretched to the height (i_h). The outline pass pushes every corner out along its normal and paints it in ink
+// one corner of a model: in its own metres (x forward, y left, z up; the origin on the ground under the main gear),
+// banked (roll about x), pitched (about y), turned to its heading (i_dir: east and north of its nose) and moved to its
+// place (i_pos: Mercator, relative to the middle of the view; i_s: Mercator units per model metre, already enlarged far
+// out). The gear (material 8) folds to its bay (a_o) as i_h goes to 0; a propeller or rotor disc (9) carries its own
+// flat coordinates and blade count in a_o. The shadow is a quad stretched to the wings' width (i_att.x); the line down
+// to the shadow a unit box stretched to the height (i_h). The outline pass pushes every corner out along its normal and
+// paints it in ink (not the gear, not the discs)
 const PLANE_VS = `#version 300 es
 uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm;
 in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o;
-in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h;
-out vec3 v_n; out vec3 v_c; out float v_a; out float v_m; out float v_z; out vec2 v_uv;
+in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph;
+out vec3 v_n; out vec3 v_c; out float v_a; out float v_m; out float v_z; out vec2 v_uv; out float v_bl;
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 ry(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
 void main() {
   vec3 p = a_p, n = a_n;
-  v_m = a_m; v_uv = a_p.xy;
-  if (a_m > 6.5) {
+  v_m = a_m; v_uv = a_p.xy; v_bl = 0.0; v_z = 0.0;
+  v_c = i_col.rgb; v_a = i_col.a;
+  vec2 f = i_dir, l = vec2(-i_dir.y, i_dir.x);
+  if (a_m > 6.5 && a_m < 7.5) {
     // the line from the ground up to the aircraft
     vec3 q = vec3(i_pos.xy + vec2(p.x, -p.y) * i_s, p.z * i_h);
-    v_z = p.z * i_h; v_n = vec3(0.0, 0.0, 1.0); v_c = i_col.rgb; v_a = i_col.a;
+    v_z = p.z * i_h; v_n = vec3(0.0, 0.0, 1.0);
     gl_Position = u_matrix * vec4(q, 1.0);
     return;
   }
+  if (a_m > 4.5 && a_m < 5.5) {
+    p.y *= i_att.x;
+    vec2 en = f * p.x + l * p.y;
+    v_n = vec3(0.0, 0.0, 1.0);
+    gl_Position = u_matrix * vec4(i_pos.xy + vec2(en.x, -en.y) * i_s, i_pos.z, 1.0);
+    return;
+  }
+  if (u_outline > 0.5 && a_m > 7.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  if (a_m > 7.5 && a_m < 8.5) p = mix(a_o, p, i_h);
+  if (a_m > 8.5) { v_uv = a_o.xy; v_bl = a_o.z; v_z = i_ph; }
   mat3 att = ry(-i_att.x) * rx(i_att.y);
-  // (the outline about a pixel and a half wide, whatever the model's size)
-  // (along the corner's normal averaged over the faces that meet there, so the outline is one closed hull)
-  if (u_outline > 0.5 && a_m < 5.5) p += a_o * 1.5 * u_pxm / i_s;
+  // (the outline about a pixel and a half wide, whatever the model's size, along the corner's normal averaged over
+  // the faces that meet there, so the outline is one closed hull)
+  if (u_outline > 0.5) p += a_o * 1.5 * u_pxm / i_s;
   p = att * p; n = att * n;
-  vec2 f = i_dir, l = vec2(-i_dir.y, i_dir.x);
   vec2 en = f * p.x + l * p.y;
   vec2 ne = f * n.x + l * n.y;
   vec3 q = vec3(i_pos.xy + vec2(en.x, -en.y) * i_s, i_pos.z + p.z * i_s);
-  v_n = vec3(ne, n.z); v_c = i_col.rgb; v_a = i_col.a; v_z = 0.0;
+  v_n = vec3(ne, n.z);
   if (u_outline > 0.5) v_m = -1.0;
   gl_Position = u_matrix * vec4(q, 1.0);
 }`;
-// the paint: white body, the airline's colour on the tail, dark windows, grey engines, a light belly; the sun from
-// the north-east and high as on the vehicles; the shadow a soft dark patch, the line dashed
+// the paint: white body, the airline's colour on the tail and the winglets, dark windows and intakes, grey engines, a
+// light belly, dark grey gear; the sun from the north-east and high as on the vehicles; the shadow a soft dark patch,
+// the line dashed; a propeller or rotor: its blades turning over a faint disc
 const PLANE_FS = `#version 300 es
-precision highp float; uniform float u_dash;
-in vec3 v_n; in vec3 v_c; in float v_a; in float v_m; in float v_z; in vec2 v_uv; out vec4 o;
+precision highp float; uniform float u_dash; uniform float u_time;
+in vec3 v_n; in vec3 v_c; in float v_a; in float v_m; in float v_z; in vec2 v_uv; in float v_bl; out vec4 o;
 void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
   if (m == 5) {
-    // the shadow: v_uv in model metres, an ellipse of the model's size
-    vec2 q = v_uv / vec2(1.0, 1.0);
-    float a = 1.0 - smoothstep(0.55, 1.0, length(q));
+    float a = 1.0 - smoothstep(0.55, 1.0, length(v_uv));
     o = vec4(0.04, 0.07, 0.12, 1.0) * a * v_a;
     return;
   }
   if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
+  if (m == 9) {
+    float r = length(v_uv);
+    if (r > 1.0) discard;
+    float nb = abs(v_bl), turn = v_bl > 0.0 ? 9.0 : 3.5;
+    float a = atan(v_uv.y, v_uv.x) + u_time * turn + v_z;
+    float fr = fract(a * nb / 6.2831853), d = min(fr, 1.0 - fr);
+    if (d < 0.035 + 0.09 * (1.0 - r) || r < 0.12) { o = vec4(0.11, 0.12, 0.14, 1.0) * 0.9 * v_a; return; }
+    o = vec4(0.5, 0.52, 0.55, 1.0) * 0.14 * v_a;
+    return;
+  }
   vec3 c = vec3(0.93, 0.93, 0.92);
   if (m == 1) c = v_c;
   else if (m == 2) c = vec3(0.07, 0.09, 0.12);
   else if (m == 3) c = vec3(0.55, 0.6, 0.67);
   else if (m == 4) c = vec3(0.78, 0.8, 0.83);
   else if (m == 6) c = vec3(0.16, 0.18, 0.2);
+  else if (m == 8) c = vec3(0.24, 0.26, 0.29);
   vec3 N = normalize(v_n), L = normalize(vec3(0.45, 0.62, 0.68));
   float lit = 0.58 + 0.42 * max(dot(N, L), 0.0) + 0.08 * N.z;
   o = vec4(c * lit, 1.0) * v_a;
@@ -501,126 +951,239 @@ const TAG_FS = `#version 300 es
 precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;
 void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 
-/* ---------- the models: a few dozen faces each, in metres, built once (materials: 0 body, 1 tail, 2 windows,
-   3 engines, 4 belly, 5 shadow, 6 rotor, 7 the line) ---------- */
-function geometry() {
-  const v = [], ix = [], meshes = [];
-  const vert = (p, n, m) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], m); return v.length / 7 - 1; };
+/* ---------- the models: built once from SPEC, in metres, each in detail and plain (for far out); materials: 0 body,
+   1 tail, 2 windows and intakes, 3 engines, 4 belly, 5 shadow, 6 dark parts, 7 the line, 8 gear, 9 propeller disc.
+   Exported for the checks ---------- */
+export function geometry() {
+  const v = [], ix = [], extra = [], meshes = [], detail = {}, low = {}, spins = [];
+  const vert = (p, n, m, o) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], m); extra.push(o || null); return v.length / 7 - 1; };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-  // a flat face (three or four corners), its normal pointing away from `inside`
-  function face(pts, m, inside) {
+  // a flat face (three or four corners), its normal pointing away from `inside`; o: the gear's bay or a disc's own
+  // coordinates (a function of the corner), else nothing
+  function face(pts, m, inside, o = null) {
     let n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
     const c = [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length);
     if (inside && (n[0] * (c[0] - inside[0]) + n[1] * (c[1] - inside[1]) + n[2] * (c[2] - inside[2])) < 0) n = n.map((x) => -x);
-    const i = pts.map((p) => vert(p, n, m));
+    const i = pts.map((p) => vert(p, n, m, typeof o === "function" ? o(p) : o));
     ix.push(i[0], i[1], i[2]);
     if (i.length === 4) ix.push(i[0], i[2], i[3]);
   }
-  // a body of revolution along x: stations [x, radius, z of its middle], n sides; the ends closed
-  function tube(st, n, m, mBelly = null, mFront = null, y0 = 0) {
-    const ring = (x, r, z) => Array.from({ length: n }, (_, k) => { const a = (k / n) * 2 * Math.PI; return [x, y0 + r * Math.cos(a), z + r * Math.sin(a) * 0.95]; });
-    const rings = st.map(([x, r, z]) => ring(x, r, z));
+  // a body of revolution along x: stations [x, half width, z of its middle, half height], n sides; the ends closed (the
+  // front one in `front`'s material: an intake). Faces low on it in `belly`'s material
+  function tube(st, n, m, { belly = null, front = null, y0 = 0 } = {}) {
+    const ring = ([x, r, z, rz]) => Array.from({ length: n }, (_, k) => { const a = (k / n) * 2 * Math.PI; return [x, y0 + r * Math.cos(a), z + (rz ?? r * 0.97) * Math.sin(a)]; });
+    const rings = st.map(ring);
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) {
       const a = rings[i][k], b = rings[i][(k + 1) % n], c = rings[i + 1][(k + 1) % n], d = rings[i + 1][k];
-      const low = a[2] < st[i][2] - st[i][1] * 0.3 && b[2] < st[i][2] - st[i][1] * 0.3;
-      const mm = mFront != null && i === rings.length - 2 && a[2] > st[i][2] ? mFront : mBelly != null && low ? mBelly : m;
-      const mid = [(st[i][0] + st[i + 1][0]) / 2, y0, (st[i][2] + st[i + 1][2]) / 2];
-      face([a, d, c, b], mm, mid);
+      const lo = st[i][2] - (st[i][3] ?? st[i][1]) * 0.3, mm = belly != null && a[2] < lo && b[2] < lo ? belly : m;
+      face([a, d, c, b], mm, [(st[i][0] + st[i + 1][0]) / 2, y0, (st[i][2] + st[i + 1][2]) / 2]);
     }
-    for (const [i, out] of [[0, -1], [rings.length - 1, 1]]) {
+    for (const [i, out, mm] of [[0, -1, m], [rings.length - 1, 1, front ?? m]]) {
       const c = [st[i][0], y0, st[i][2]], r = rings[i];
-      for (let k = 0; k < n; k++) face([c, r[k], r[(k + 1) % n]], m, [c[0] - out, 0, c[2]]);
+      for (let k = 0; k < n; k++) face([c, r[k], r[(k + 1) % n]], mm, [c[0] - out, y0, c[2]]);
     }
   }
-  // a wing (or a tailplane): root at x0..x1 by the body, the tip swept back by `sweep` with its chord `tip`, half span
-  // `span`, `thick` thick, raised `dz` at the tip (dihedral); both sides
+  // a wing (or tailplane): root from x0 (trailing edge) to x1 (leading edge) at height z, half span `span`, the tip's
+  // leading edge `sweep` further back with chord `tip`, `thick` thick at the root (less at the tip), the tip `dz` higher
   function wing(x0, x1, z, span, sweep, tip, thick, dz, m) {
     for (const side of [1, -1]) {
       const r0 = [x0, 0, z], r1 = [x1, 0, z], t1 = [x1 - sweep, side * span, z + dz], t0 = [x1 - sweep - tip, side * span, z + dz];
-      const up = (p, d) => [p[0], p[1], p[2] + d];
-      const top = [r0, r1, t1, t0].map((p) => up(p, thick / 2)), bot = [r0, r1, t1, t0].map((p) => up(p, -thick / 2));
-      const mid = [(x0 + x1) / 2 - sweep / 2, (side * span) / 2, z - 5];
-      face(top, m, mid);
-      face(bot, m, [mid[0], mid[1], z + 5]);
-      face([top[1], top[2], bot[2], bot[1]], m, [mid[0] - 5, mid[1], z]);
-      face([top[0], top[3], bot[3], bot[0]], m, [mid[0] + 5, mid[1], z]);
-      face([top[2], top[3], bot[3], bot[2]], m, [mid[0], 0, z]);
+      const top = [[r0, 1], [r1, 1], [t1, 0.4], [t0, 0.4]].map(([p, k]) => [p[0], p[1], p[2] + (thick / 2) * k]);
+      const bot = [[r0, 1], [r1, 1], [t1, 0.4], [t0, 0.4]].map(([p, k]) => [p[0], p[1], p[2] - (thick / 2) * k]);
+      const mid = [(x0 + x1) / 2 - sweep / 2, (side * span) / 2, z + dz / 2];
+      face(top, m, [mid[0], mid[1], mid[2] - 50]);
+      face(bot, m, [mid[0], mid[1], mid[2] + 50]);
+      face([top[1], top[2], bot[2], bot[1]], m, [mid[0] - 50, mid[1], mid[2]]);
+      face([top[0], top[3], bot[3], bot[0]], m, [mid[0] + 50, mid[1], mid[2]]);
+      face([top[2], top[3], bot[3], bot[2]], m, [mid[0], 0, mid[2]]);
     }
   }
-  // the fin: a plate standing on the body's back
-  function fin(x0, x1, z, h, sweep, tip, thick, m) {
-    const b0 = [x0, 0, z], b1 = [x1, 0, z], t1 = [x1 - sweep, 0, z + h], t0 = [x1 - sweep - tip, 0, z + h];
-    for (const side of [1, -1]) face([b0, b1, t1, t0].map((p) => [p[0], side * thick / 2, p[2]]), m, [x0, -side * 5, z + h / 2]);
-    face([[x1, thick / 2, z], [x1 - sweep, thick / 2, z + h], [x1 - sweep, -thick / 2, z + h], [x1, -thick / 2, z]], m, [x0, 0, z]);
-    face([[x1 - sweep, thick / 2, z + h], [x1 - sweep - tip, thick / 2, z + h], [x1 - sweep - tip, -thick / 2, z + h], [x1 - sweep, -thick / 2, z + h]], m, [x0, 0, z]);
+  // an upright plate (the fin; at y a winglet): base from x0 to x1 at height z, height h, its top `sweep` back with chord
+  // `tip`, `thick` thick, the top leaning `lean` sideways
+  function fin(x0, x1, z, h, sweep, tip, thick, m, y = 0, lean = 0) {
+    const b0 = [x0, y, z], b1 = [x1, y, z], t1 = [x1 - sweep, y + lean, z + h], t0 = [x1 - sweep - tip, y + lean, z + h];
+    const side = (s) => [b0, b1, t1, t0].map((p) => [p[0], p[1] + (s * thick) / 2, p[2]]);
+    const L = side(1), Rt = side(-1), mid = [(x0 + x1) / 2, y, z + h / 2];
+    face(L, m, [mid[0], y - 50, mid[2]]);
+    face(Rt, m, [mid[0], y + 50, mid[2]]);
+    face([L[1], L[2], Rt[2], Rt[1]], m, [mid[0] - 50, y, mid[2]]);
+    face([L[2], L[3], Rt[3], Rt[2]], m, [mid[0], y, mid[2] - 50]);
+    face([L[0], L[3], Rt[3], Rt[0]], m, [mid[0] + 50, y, mid[2]]);
   }
-  const start = () => ix.length;
-  const done = (first) => meshes.push({ first, count: ix.length - first });
-  // a jet: length L, span S, body radius r; engines under the wings (n per side), at y of the span's share
-  function jet(L, S, r, eng, er, finH) {
-    tube([[-L / 2, r * 0.25, r * 0.55], [-L / 2 + L * 0.12, r * 0.75, r * 0.15], [-L / 2 + L * 0.25, r, 0], [L / 2 - L * 0.14, r, 0], [L / 2 - L * 0.05, r * 0.78, -r * 0.08], [L / 2, r * 0.2, -r * 0.2]], 8, 0, 4, 2);
-    // the windscreen band
-    face([[L / 2 - L * 0.085, r * 0.62, r * 0.55], [L / 2 - L * 0.045, r * 0.45, r * 0.35], [L / 2 - L * 0.045, -r * 0.45, r * 0.35], [L / 2 - L * 0.085, -r * 0.62, r * 0.55]].map((p) => [p[0], p[1], p[2] + 0.02 * r]), 2, [0, 0, -5]);
-    const wx1 = L * 0.1, wx0 = wx1 - L * 0.2;
-    wing(wx0, wx1, -r * 0.35, S / 2, S * 0.2, L * 0.07, r * 0.3, S * 0.035, 0);
-    wing(-L / 2 + L * 0.02, -L / 2 + L * 0.13, r * 0.35, S * 0.17, S * 0.07, L * 0.04, r * 0.15, S * 0.015, 0);
-    fin(-L / 2 + L * 0.02, -L / 2 + L * 0.16, r * 0.6, finH, L * 0.08, L * 0.06, r * 0.18, 1);
-    for (const y of eng) for (const side of [1, -1]) {
-      const ex = wx1 - y * S * 0.2 + er * 1.5, ey = side * y * (S / 2), ez = -r * 0.35 - er * 1.1;
-      tube([[ex - er * 3.4, er * 0.7, ez], [ex - er * 2.8, er, ez], [ex, er, ez], [ex + 0.01, er * 0.8, ez]], 6, 3, null, null, ey);
+  // a box between two corners, o as in face()
+  function box(a, b, m, o = null) {
+    const [x0, y0, z0] = a, [x1, y1, z1] = b, c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+    const P = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0];
+    for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)],
+      [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 1, 0), P(0, 1, 1), P(0, 0, 1)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]) face(q, m, c, o);
+  }
+  // a gear leg with its wheels: from its bay at height `top` down to the ground (z0), wheels of radius wr, the bogie
+  // `bogie` wheel radii long and `wide` wide; folds up into the bay
+  function gear(x, y, top, z0, wr, bogie, wide) {
+    const bay = [x, y, top];
+    box([x - 0.12, y - 0.1, z0 + wr], [x + 0.12, y + 0.1, top], 8, bay);
+    box([x - wr * bogie, y - wr * wide, z0], [x + wr * bogie, y + wr * wide, z0 + 2 * wr], 8, bay);
+  }
+  // a propeller (axis x, facing forward), a rotor (axis z) or a tail rotor (axis y): a disc whose blades the fragment
+  // shader turns (blades < 0: a rotor, turning slower)
+  function disc(c, rad, blades, axis, sides) {
+    const P = (a) => (axis === "x" ? [c[0], c[1] + rad * Math.cos(a), c[2] + rad * Math.sin(a)] : axis === "y" ? [c[0] + rad * Math.cos(a), c[1], c[2] + rad * Math.sin(a)] : [c[0] + rad * Math.cos(a), c[1] + rad * Math.sin(a), c[2]]);
+    const local = (p) => (axis === "x" ? [(p[1] - c[1]) / rad, (p[2] - c[2]) / rad, blades] : axis === "y" ? [(p[0] - c[0]) / rad, (p[2] - c[2]) / rad, blades] : [(p[0] - c[0]) / rad, (p[1] - c[1]) / rad, blades]);
+    const back = axis === "x" ? [c[0] - 1, c[1], c[2]] : axis === "y" ? [c[0], c[1] - 1, c[2]] : [c[0], c[1], c[2] - 1];
+    for (let k = 0; k < sides; k++) face([c, P((k / sides) * 2 * Math.PI), P(((k + 1) / sides) * 2 * Math.PI)], 9, back, local);
+  }
+
+  // an airliner, a business jet or a turboprop: fuselage, wings, tail, engines, gear. Built about the middle of the
+  // fuselage; returns how to move it so that the main gear stands at the origin on the ground
+  function airliner(sp, hi) {
+    const { L, S, D } = sp, r = D / 2, rz = sp.deck ? r * 1.18 : r * 0.97, n = hi ? 10 : 6, prop = sp.eng === "prop";
+    const nose = prop ? 0.1 : 0.13, tail = prop ? 0.3 : 0.24;
+    const st = [[-L / 2, r * 0.12, rz * 0.62, rz * 0.12], [-L / 2 + L * 0.1, r * 0.5, rz * 0.35, rz * 0.55], [-L / 2 + L * tail, r, 0, rz], [L / 2 - L * nose, r, 0, rz],
+      [L / 2 - L * nose * 0.45, r * 0.82, -rz * 0.1, rz * 0.8], [L / 2 - L * 0.012, r * 0.36, -rz * 0.3, rz * 0.36], [L / 2, r * 0.05, -rz * 0.34, rz * 0.05]];
+    tube(st, n, 0, { belly: 4 });
+    if (sp.hump) tube([[L / 2 - L * 0.38, r * 0.2, rz * 0.82, rz * 0.1], [L / 2 - L * 0.32, r * 0.52, rz * 0.62, rz * 0.48], [L / 2 - L * 0.16, r * 0.55, rz * 0.62, rz * 0.5], [L / 2 - L * 0.08, r * 0.3, rz * 0.62, rz * 0.3]], hi ? 8 : 5, 0);
+    // (the windscreen, and in detail the cabin's windows on both sides: a point on the fuselage at x, angle a)
+    const at = (x, a, out = 1.02) => {
+      let i = 0; while (i + 2 < st.length && st[i + 1][0] < x) i++;
+      const [x0, r0, z0, h0] = st[i], [x1, r1, z1, h1] = st[i + 1], u = (x - x0) / (x1 - x0);
+      return [x, (r0 + (r1 - r0) * u) * Math.cos(a) * out, z0 + (z1 - z0) * u + (h0 + (h1 - h0) * u) * Math.sin(a) * out];
+    };
+    const w0 = L / 2 - L * nose * 0.62, w1 = L / 2 - L * nose * 0.3;
+    if (hi) {
+      for (const [a0, a1] of [[0.45, 1.25], [1.89, 2.69]]) face([at(w0, a0), at(w1, a0 + 0.05), at(w1, a1 - 0.05), at(w0, a1)], 2, [0, 0, 0]);
+      const [xa, xb, a0, a1] = prop ? [-L / 2 + L * 0.32, L / 2 - L * 0.14, 0.12, 0.3] : [-L / 2 + L * 0.26, L / 2 - L * 0.16, 0.2, 0.36];
+      for (const s of [1, -1]) face([at(xa, a0, 1.01), at(xb, a0, 1.01), at(xb, a1, 1.01), at(xa, a1, 1.01)].map((p) => [p[0], s * p[1], p[2]]), 2, [0, 0, 0]);
     }
+    // the wing: chord at the root about 17 % of the length (turboprops: a straight one, a tenth of the span deep), its
+    // leading edge a little ahead of the middle; low (jets) or on top (turboprops)
+    const cr = prop ? S * 0.095 : Math.min(L * 0.19, S * 0.2), ct = prop ? cr * 0.55 : cr * 0.26, xw = prop ? L * 0.06 : L * 0.09 + cr * 0.35;
+    const zw = sp.high ? rz * 0.88 : -rz * 0.5, sweepX = (S / 2) * Math.tan(sp.sw * R), dz = sp.high ? -S * 0.004 : S * 0.028;
+    wing(xw - cr, xw, zw, S / 2, sweepX, ct, sp.high ? r * 0.22 : r * 0.3, dz, 0);
+    const lead = (y) => xw - (y / (S / 2)) * sweepX, chord = (y) => cr + (ct - cr) * (y / (S / 2)), zAt = (y) => zw + dz * (y / (S / 2));
+    if (sp.wl && hi) for (const s of [1, -1]) fin(lead(S / 2) - ct, lead(S / 2), zAt(S / 2), sp.wl, sp.wl * 0.55, ct * 0.45, Math.max(0.08, r * 0.05), 1, s * (S / 2 - 0.05), s * sp.wl * 0.12);
+    // the tail: the fin in the airline's colour; the tailplane low at the back, or on top of the fin (T-tail)
+    const finH = (sp.tt ? L * 0.15 : L * 0.155) * (S < 20 ? 1.1 : 1), fc = L * (prop ? 0.16 : 0.17), fx0 = -L / 2 + L * 0.02, fx1 = fx0 + fc, fSweep = finH * Math.tan((prop ? 32 : 40) * R);
+    fin(fx0, fx1, rz * 0.45, finH, fSweep, fc * (sp.tt ? 0.7 : 0.42), Math.max(0.12, r * 0.1), 1);
+    const tSpan = (S * (sp.tt ? 0.27 : 0.34)) / 2, tc = L * 0.085;
+    if (sp.tt) wing(fx1 - fSweep - tc * 0.9, fx1 - fSweep + tc * 0.1, rz * 0.45 + finH - 0.15, tSpan, tSpan * 0.4, tc * 0.55, r * 0.12, 0, 0);
+    else wing(-L / 2 + L * 0.04, -L / 2 + L * 0.04 + tc, rz * 0.32, tSpan, tSpan * Math.tan(32 * R), tc * 0.4, r * 0.14, tSpan * 0.06, 0);
+    // the engines
+    const en = hi ? 8 : 4, ed = sp.ed, el = sp.el;
+    const nacelle = (xf, y, z) => tube(hi ? [[xf - el, ed * 0.28, z], [xf - el * 0.8, ed * 0.42, z], [xf - el * 0.3, ed * 0.5, z], [xf - 0.03 * el, ed * 0.5, z], [xf, ed * 0.43, z]]
+      : [[xf - el, ed * 0.3, z], [xf - el * 0.3, ed * 0.5, z], [xf, ed * 0.45, z]], en, 3, { y0: y, front: 2 });
+    let mainY = Math.max(r * 0.95, S * 0.095), mainTop = zw;
+    const mainX = prop ? xw - cr * 0.5 : xw - cr * 0.55;
+    if (sp.eng === "wing") for (const f of sp.ey) for (const s of [1, -1]) {
+      const y = f * (S / 2), xf = lead(y) + el * 0.55, z = zAt(y) - ed * 0.62 - r * 0.08;
+      nacelle(xf, s * y, z);
+      if (hi) box([lead(y) - chord(y) * 0.4, s * y - 0.12, z + ed * 0.3], [xf - el * 0.3, s * y + 0.12, zAt(y)], 3);
+    }
+    if (sp.eng === "rear") for (const s of [1, -1]) {
+      const y = s * (r + ed * 0.6 + 0.15), xf = -L / 2 + L * 0.36, z = rz * 0.3;
+      nacelle(xf, y, z);
+      box([xf - el * 0.75, Math.min(0, y), z - 0.1], [xf - el * 0.3, Math.max(0, y), z + 0.1], 3);
+    }
+    if (prop) for (const s of [1, -1]) {
+      const y = sp.ey[0] * (S / 2), xf = lead(y) + el * 0.42, z = sp.high ? zw - ed * 0.35 : zw + ed * 0.1;
+      tube(hi ? [[xf - el, ed * 0.15, z - ed * 0.05], [xf - el * 0.6, ed * 0.48, z], [xf - el * 0.15, ed * 0.5, z], [xf, ed * 0.32, z], [xf + ed * 0.45, ed * 0.05, z]]
+        : [[xf - el, ed * 0.15, z - ed * 0.05], [xf - el * 0.4, ed * 0.5, z], [xf + ed * 0.45, ed * 0.05, z]], en, 3, { y0: s * y });
+      disc([xf + ed * 0.2, s * y, z], sp.pd / 2, sp.props, "x", hi ? 16 : 10);
+      if (sp.high) { mainY = y; mainTop = z - ed * 0.4; }
+    }
+    // the gear: nose gear under the cockpit, main gear under the wing (high-winged turboprops: under the nacelles)
+    const ground = -(rz + sp.hb), wr = clamp(D * 0.16, 0.28, 0.65), wide = S > 50;
+    if (hi) {
+      gear(L / 2 - L * 0.11, 0, -rz * 0.7, ground, wr * 0.8, 1, 0.5);
+      for (const s of [1, -1]) gear(mainX, s * mainY, mainTop, ground, wr, wide ? 2.2 : 1, wide ? 0.9 : 0.75);
+      if (sp.deck || sp.hump) for (const s of [1, -1]) gear(mainX - wr * 2.5, s * r * 0.55, -rz * 0.7, ground, wr, 2.2, 0.8);
+    }
+    return { dx: -mainX, dz: -ground };
   }
-  let f;
-  // S: a high-wing single, propeller at the nose
-  f = start();
-  tube([[-4.5, 0.25, 0.35], [-2.0, 0.55, 0.15], [1.2, 0.7, 0], [3.4, 0.6, 0], [4.3, 0.35, -0.05]], 6, 0, 4, 2);
-  wing(1.6, 3.0, 0.75, 5.5, 0.1, 1.3, 0.18, 0.15, 0);
-  wing(-4.4, -3.4, 0.3, 1.8, 0.2, 0.7, 0.1, 0, 0);
-  fin(-4.5, -3.3, 0.4, 1.5, 0.6, 0.6, 0.12, 1);
-  wing(4.35, 4.45, 0, 1.0, 0, 0.1, 0.12, 0, 6);
-  done(f);
-  // R: regional jet
-  f = start(); jet(30, 27, 1.5, [0.32], 0.65, 6.5); done(f);
-  // N: narrow body
-  f = start(); jet(38, 35, 2.0, [0.34], 0.95, 8); done(f);
-  // W: wide body
-  f = start(); jet(64, 62, 3.0, [0.32], 1.5, 12); done(f);
-  // H: helicopter: the cabin, the boom, the rotor's blades and its faint disc
-  f = start();
-  tube([[-1.8, 0.4, 0.9], [-0.6, 1.0, 1.0], [1.6, 1.0, 1.0], [2.8, 0.55, 0.85]], 8, 0, 4, 2);
-  tube([[-7.5, 0.12, 1.5], [-1.6, 0.3, 1.2]], 5, 0);
-  fin(-7.6, -6.6, 1.5, 1.3, 0.4, 0.5, 0.1, 1);
-  wing(0.15, 0.45, 2.25, 5.5, 0, 0.3, 0.06, 0, 6);
-  wing(5.65, 5.95, 2.25, 0.1, 0, 0.3, 0.06, 0, 6);
-  { const r = 5.5; for (let k = 0; k < 12; k++) { const a = (k / 12) * 2 * Math.PI, b = ((k + 1) / 12) * 2 * Math.PI; face([[0.3, 0, 2.2], [0.3 + r * Math.cos(a), r * Math.sin(a), 2.2], [0.3 + r * Math.cos(b), r * Math.sin(b), 2.2]], 6, [0.3, 0, 0]); } }
-  done(f);
-  // the shadow: a quad of the model's footprint (its uv: -1..1 across, scaled per kind in the shader by i_s)
-  f = start();
+  // a small single-engined aeroplane: a cabin narrowing to the tail, a straight wing high or low, the propeller at the
+  // nose, fixed or folding gear
+  function single(sp, hi) {
+    const { L, S, D } = sp, r = D / 2, n = hi ? 8 : 6;
+    tube([[-L / 2, r * 0.18, r * 0.35], [-L / 2 + L * 0.35, r * 0.6, r * 0.18], [-L / 2 + L * 0.6, r, r * 0.05], [L / 2 - L * 0.2, r, 0], [L / 2 - L * 0.06, r * 0.75, -r * 0.1], [L / 2, r * 0.3, -r * 0.1]], n, 0, { belly: 4 });
+    const cw = Math.max(1.3, S * 0.13), xw = L / 2 - L * 0.28, zw = sp.high ? r * 1.0 : -r * 0.6;
+    face([[xw + 0.15, r * 0.7, r * 0.75], [xw + 0.85, r * 0.6, r * 0.45], [xw + 0.85, -r * 0.6, r * 0.45], [xw + 0.15, -r * 0.7, r * 0.75]].map((p) => [p[0] + (sp.high ? 0.2 : -0.4), p[1], p[2] + 0.03]), 2, [0, 0, -5]);
+    wing(xw - cw, xw, zw, S / 2, 0.15, cw * 0.75, 0.16, sp.high ? 0 : S * 0.03, 0);
+    const finH = L * 0.2, fc = L * 0.16;
+    fin(-L / 2 + 0.05, -L / 2 + fc, r * 0.3, finH, finH * 0.5, fc * (sp.tt ? 0.75 : 0.45), 0.1, 1);
+    if (sp.tt) wing(-L / 2 + fc - finH * 0.5 - L * 0.09, -L / 2 + fc - finH * 0.5, r * 0.3 + finH, S * 0.18, 0.15, L * 0.07, 0.08, 0, 0);
+    else wing(-L / 2 + 0.05, -L / 2 + 0.05 + L * 0.11, r * 0.3, S * 0.18, 0.15, L * 0.08, 0.08, 0, 0);
+    tube([[L / 2, r * 0.3, -r * 0.1], [L / 2 + 0.25, r * 0.06, -r * 0.1]], n, 6);
+    disc([L / 2 + 0.06, 0, -r * 0.1], sp.pd / 2, sp.props, "x", hi ? 14 : 10);
+    const ground = -(r + sp.hb), wr = 0.22 * Math.max(1, D / 1.2), mainX = xw - cw * 0.8;
+    if (hi) {
+      gear(L / 2 - L * 0.1, 0, -r * 0.5, ground, wr * 0.85, 1, 0.4);
+      for (const s of [1, -1]) gear(mainX, s * Math.max(r * 1.2, S * 0.12), sp.high ? -r * 0.6 : zw, ground, wr, 1, 0.4);
+    }
+    return { dx: -mainX, dz: -ground };
+  }
+  // a helicopter: the cabin, the tail boom, the fin, the skids, the main rotor and the tail rotor turning
+  function heli(sp, hi) {
+    const { L, D } = sp, r = D / 2, n = hi ? 8 : 6, body = L * 0.42;
+    tube([[-body * 0.45, r * 0.45, r * 0.15], [-body * 0.2, r * 0.95, 0], [body * 0.25, r, 0], [body * 0.45, r * 0.75, -r * 0.15], [body * 0.55, r * 0.25, -r * 0.25]], n, 0, { belly: 4 });
+    face([[body * 0.3, r * 0.75, r * 0.45], [body * 0.5, r * 0.6, -r * 0.05], [body * 0.5, -r * 0.6, -r * 0.05], [body * 0.3, -r * 0.75, r * 0.45]].map((p) => [p[0], p[1], p[2] + 0.03]), 2, [0, 0, -5]);
+    tube([[-L * 0.62, 0.12, r * 0.5], [-body * 0.4, r * 0.32, r * 0.3]], hi ? 6 : 4, 0);
+    fin(-L * 0.63, -L * 0.53, r * 0.4, r * 1.6, r * 0.5, L * 0.05, 0.08, 1);
+    wing(-L * 0.58, -L * 0.53, r * 0.5, r * 1.1, 0, L * 0.04, 0.06, 0, 0);
+    tube([[-0.5, r * 0.25, r + 0.1], [0.6, r * 0.25, r + 0.1]], 5, 6);
+    const ground = -(r + 0.55);
+    for (const s of [1, -1]) {
+      box([-body * 0.4, s * r * 0.9 - 0.05, ground], [body * 0.45, s * r * 0.9 + 0.05, ground + 0.1], 8);
+      if (hi) for (const x of [-body * 0.2, body * 0.25]) box([x - 0.05, s * r * 0.75 - 0.04, ground], [x + 0.05, s * r * 0.75 + 0.04, -r * 0.6], 8);
+    }
+    disc([0, 0, r + 0.35], sp.S / 2, -sp.rotor, "z", hi ? 20 : 12);
+    disc([-L * 0.6, r * 0.12 + 0.08, r * 1.2], L * 0.08, -2, "y", 8);
+    return { dx: 0, dz: -ground };
+  }
+
+  // each model twice: in detail (windows, pylons, gear) and plain; then the shadow and the line
+  for (const [id, sp] of Object.entries(SPEC)) for (const hi of [true, false]) {
+    const first = ix.length, v0 = v.length / 7;
+    const { dx, dz } = (sp.kind === "heli" ? heli : sp.kind === "single" ? single : airliner)(sp, hi);
+    // (moved so that the main gear stands at the origin; the discs last, drawn over what is behind them)
+    for (let i = v0; i < v.length / 7; i++) {
+      v[i * 7] += dx; v[i * 7 + 2] += dz;
+      if (v[i * 7 + 6] === 8 && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
+    }
+    const tris = [];
+    for (let i = first; i < ix.length; i += 3) tris.push(ix.slice(i, i + 3));
+    tris.sort((a, b) => (v[a[0] * 7 + 6] === 9) - (v[b[0] * 7 + 6] === 9));
+    ix.length = first; for (const t of tris) ix.push(...t);
+    (hi ? detail : low)[id] = meshes.length;
+    spins.push(hi && sp.kind !== "jet");
+    meshes.push({ id, hi, first, count: ix.length - first, verts: v.length / 7 - v0 });
+  }
+  let first = ix.length;
   { const n = [0, 0, 1]; const a = vert([-1.1, -1.1, 0], n, 5), b = vert([1.1, -1.1, 0], n, 5), c = vert([1.1, 1.1, 0], n, 5), d = vert([-1.1, 1.1, 0], n, 5); ix.push(a, b, c, a, c, d); }
-  done(f);
-  // the line: a thin upright box, one unit high
-  f = start();
+  const shadow = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
+  first = ix.length;
   { const n = [0, 0, 1], b = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]; for (let k = 0; k < 4; k++) { const [x0, y0] = b[k], [x1, y1] = b[(k + 1) % 4]; const i = [vert([x0, y0, 0], n, 7), vert([x1, y1, 0], n, 7), vert([x1, y1, 1], n, 7), vert([x0, y0, 1], n, 7)]; ix.push(i[0], i[1], i[2], i[0], i[2], i[3]); } }
-  done(f);
-  // per corner a second normal for the outline: the average of every face's at the same place (in the same model), so
-  // pushing the corners out leaves no cracks between the faces
+  const stalk = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
+  if (v.length / 7 > 65535) throw new Error("aircraft models: too many corners for 16-bit indices");
+  // per corner a second vector: for the outline the average of every face's normal at the same place (in the same
+  // model), so pushing the corners out leaves no cracks; for the gear its bay, for a disc its own coordinates
   const out = new Float32Array((v.length / 7) * 10);
   for (const m of meshes) {
     const ids = new Set(ix.slice(m.first, m.first + m.count)), at = new Map();
+    const key = (i) => [0, 1, 2].map((j) => Math.round(v[i * 7 + j] * 100)).join(",");
     for (const i of ids) {
-      const k = [0, 1, 2].map((j) => Math.round(v[i * 7 + j] * 100)).join(",");
-      const s = at.get(k) || at.set(k, [0, 0, 0]).get(k);
+      if (extra[i]) continue;
+      const k = key(i), s = at.get(k) || at.set(k, [0, 0, 0]).get(k);
       for (let j = 0; j < 3; j++) s[j] += v[i * 7 + 3 + j];
     }
     for (const i of ids) {
-      const s = at.get([0, 1, 2].map((j) => Math.round(v[i * 7 + j] * 100)).join(",")), l = Math.hypot(...s) || 1;
       for (let j = 0; j < 7; j++) out[i * 10 + j] = v[i * 7 + j];
+      if (extra[i]) { for (let j = 0; j < 3; j++) out[i * 10 + 7 + j] = extra[i][j]; continue; }
+      const s = at.get(key(i)), l = Math.hypot(...s) || 1;
       for (let j = 0; j < 3; j++) out[i * 10 + 7 + j] = s[j] / l;
     }
   }
-  return { v: out, ix: new Uint16Array(ix), meshes };
+  return { v: out, ix: new Uint16Array(ix), meshes, detail, low, shadow, stalk, spins };
 }
 
 function program(gl, vs, fs) {
