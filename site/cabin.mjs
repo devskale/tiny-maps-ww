@@ -941,8 +941,9 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     const say = (k) => { if (!toSt.said.has(k)) { toSt.said.add(k); toSay(k); } };
     if (ground || h < 5) {
       if (kt >= (family === "airbus" ? 100 : 80)) say("speed");
-      if (kt >= toSt.v1 - 2) say("v1");
-      if (toSt.said.has("v1") && ((Number.isFinite(pitch) && pitch - toSt.pitch0 > 1.5) || kt >= toSt.vr + 4)) say("rotate");
+      if (kt >= toSt.v1 - 2 || (Number.isFinite(pitch) && pitch - toSt.pitch0 > 1.5)) { if (!toSt.said.has("v1")) toSt.v1At = t; say("v1"); }
+      // (rotate a second after V1 at the soonest: the drawing may lift the nose before the typical V1)
+      if (toSt.said.has("v1") && t - toSt.v1At >= 1 && ((Number.isFinite(pitch) && pitch - toSt.pitch0 > 1.5) || kt >= toSt.vr + 4)) say("rotate");
     }
     const climb = t > toSt.lastT ? (h - toSt.lastH) / (t - toSt.lastT) : 0;
     toSt.lastH = h; toSt.lastT = t;
