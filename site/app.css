@@ -1188,7 +1188,8 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-vals div { padding: 6px 8px; background: rgb(255 255 255 / .07); }
 .fly-vals dt { font: 600 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #C9D3DF; }
 .fly-vals dd { margin: 4px 0 0; font: 700 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.fly-ctl { position: absolute; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px)); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
+/* (above the footer's links, which must stay readable: the map's credits) */
+.fly-ctl { position: absolute; left: 50%; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
 .fly-row { display: flex; gap: 8px; }
 .fly-views { display: flex; background: rgba(10, 14, 20, 0.92); }
 .fly-views button, .fly-route { padding: 14px 16px; border: 0; background: transparent; color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
@@ -1203,7 +1204,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 /* flying along: the map's own buttons make room for the strip (it has its own), and the place's name stands above the
    strip's buttons, a little smaller */
 .flying .controls { display: none; }
-.flying .where { bottom: calc(max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px)) + var(--fly-ctl-h, 110px) + 8px); }
+.flying .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 8px); }
 .flying .bezirk { font-size: 34px; -webkit-text-stroke-width: 4px; }
 .flying .sign { font-size: 15px; }
 @media (max-width: 640px) {
