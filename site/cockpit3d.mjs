@@ -400,17 +400,27 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
         m.cyl(frame(at(Fh, -s * 0.026, -0.004, 0.01), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.0065, 0.0065, col("#C21F26"), { occ: 0.9, seg: 12 });
         m.box(Fh, 0, 0.02, -0.012, 0.012, 0.004, 0.012, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
       } else if (L.handle === "boeing") {
-        // (the T-handle across the lever, the TO/GA switch on its front, the A/T disconnect at its outboard end)
-        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
-        m.cyl(Fb, 0, 0, -0.032, 0.032, 0.0115, 0.0115, ivory, { occ: 0.85, m: 5, seg: 14, capC: col("#C9C4B6") });
+        // (the T-handle across the lever, the TO/GA switch on its front, the A/T disconnect at its outboard end: the 737's
+        // ivory, the 777's and 747's larger and grey, the 787's a rounded block)
+        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]), big = id === "b777" || id === "b747";
+        if (id === "b787") m.box(Fh, 0, 0, 0.008, 0.034, 0.016, 0.014, ivory, { r: 0.012, bevel: 0.006, occ: 0.85, m: 5 });
+        else m.cyl(Fb, 0, 0, big ? -0.04 : -0.032, big ? 0.04 : 0.032, big ? 0.014 : 0.0115, big ? 0.014 : 0.0115, big ? col("#C8CCD0") : ivory, { occ: 0.85, m: 5, seg: 14, capC: big ? col("#B5BABF") : col("#C9C4B6") });
         m.cyl(frame(at(Fb, -0.012, 0, 0.0), [0, 1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.005, 0.004, 0.004, dark, { occ: 0.9, seg: 8 });
         m.cyl(Fb, 0, 0, s * 0.032, s * 0.036, 0.006, 0.006, dark, { occ: 0.9, seg: 10 });
         // (the reverse lever riding on the front of the thrust lever: up when reverse is selected)
         const ra = (rev ? 40 : 0) * R, rb = at(Fh, 0, 0.012, -0.05), rt = add(rb, [Math.cos(a) * 0.01 - Math.sin(ra) * 0.0, 0, 0.035 + (rev ? 0.02 : 0)]);
         m.tube([rb, rt], 0.004, dark, { occ: 0.8, seg: 6 });
         m.box(frame(rt, [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, 0, 0.012, 0.006, 0.005, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
-      } else if (L.handle === "power") m.box(Fh, 0, 0, 0, 0.045, 0.02, 0.025, col("#2A2D31"), { r: 0.01, bevel: 0.008, occ: 0.85, m: 5 });
-      else if (L.handle === "cond") m.box(Fh, 0, 0, 0, 0.02, 0.02, 0.02, L.c, { r: 0.008, bevel: 0.006, occ: 0.85 });
+      } else if (L.handle === "power") {
+        // (the turboprops' power levers: a black T-handle across, its number on a white band round the grip)
+        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+        m.cyl(Fb, 0, 0, -0.03, 0.03, 0.016, 0.016, col("#1C1E21"), { occ: 0.85, m: 5, seg: 14, capC: col("#2A2D31") });
+        m.cyl(Fb, 0, 0, -0.006, 0.006, 0.0165, 0.0165, col("#E6E8EA"), { occ: 0.9, seg: 14, cap: false });
+      } else if (L.handle === "cond") {
+        // (the condition levers: the ATR's red block, the Q400's dark handle with its white band)
+        if (id === "atr") m.box(Fh, 0, 0, 0.004, 0.018, 0.014, 0.016, col("#A5221B"), { r: 0.006, bevel: 0.005, occ: 0.85, m: 5 });
+        else { m.box(Fh, 0, 0, 0.004, 0.02, 0.013, 0.016, col("#2A2D31"), { r: 0.006, bevel: 0.005, occ: 0.85, m: 5 }); m.box(Fh, 0, 0, 0.004, 0.0205, 0.0135, 0.003, col("#E6E8EA"), { occ: 0.9 }); }
+      }
       else if (L.handle === "flap") {
         if (airbus) {
           // (the Airbus flap lever: a grey grip across, its trigger under it)
