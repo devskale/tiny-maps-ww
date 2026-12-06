@@ -8,9 +8,11 @@
 // the world outside darkened through the glass (the map itself has no night). Loaded only when someone takes the
 // cockpit; nothing of it costs anyone else.
 
-import { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } from "./cockpit-kit.mjs";
-import { FAMILIES, familyOf, build } from "./cockpit-decks.mjs";
-import { atlas, pfd, nd, ewd, sd, mcdu, lcd, six, xpdr, baro } from "./cockpit-paint.mjs";
+// (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
+// deploy for a year and the cockpit failed with "does not provide an export")
+const { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { FAMILIES, familyOf, build } = await import(new URL("./cockpit-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { atlas, pfd, nd, ewd, sd, mcdu, lcd, six, xpdr, baro } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);

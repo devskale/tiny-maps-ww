@@ -5,8 +5,10 @@
 // autopilot panel, the screens' sizes and places, the pedestal, the overhead panel, sidesticks or yokes, the seats,
 // the colours. Proportions from the photos and the types' published cabin widths; no drawing or model is copied.
 
-import { R, clamp, mix, add, sub, mul, dot, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } from "./cockpit-kit.mjs";
-import { AP, EFIS, styleOf } from "./cockpit-panels.mjs";
+// (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
+// deploy for a year and the cockpit failed with "does not provide an export")
+const { R, clamp, mix, add, sub, mul, dot, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { AP, EFIS, styleOf } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 /* ---------- the families. Per family:
      eyeY      the captain's eye, left of the centreline (the first officer's mirrored)

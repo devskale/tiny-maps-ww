@@ -5,7 +5,9 @@
 // ones: the legends are bars, not words, no maker's art or placard is copied, and the words on the displays are the
 // modes and values a pilot reads (the flight's own).
 
-import { PANELS, AP, styleOf } from "./cockpit-panels.mjs";
+// (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
+// deploy for a year and the cockpit failed with "does not provide an export")
+const { PANELS, AP, styleOf } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
 const R = Math.PI / 180;
