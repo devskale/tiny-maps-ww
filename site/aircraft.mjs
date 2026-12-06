@@ -199,7 +199,12 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // taken, more the larger it is; ADS-B positions scatter by 10 to 20 m along the way, heights step by 25 ft)
     if (dt > 0.8 && dt < 10 && b.air === was.air) {
       const q = predict(was, t0), de = (b.lon - q.lon) * 111320 * Math.cos(b.lat * R), dn = (b.lat - q.lat) * 111320, d = Math.hypot(de, dn);
-      if (d < 70) { const k = 0.3 + d / 100; b.lat = q.lat + (b.lat - q.lat) * k; b.lon = q.lon + (b.lon - q.lon) * k; }
+      // (how far its readings usually land from the prediction: ADS-B 10 to 20 m, positions from multilateration (many
+      // military aircraft, such as the C-17) 100 to 300 m. The noisier, the wider the band taken as noise: else every
+      // reading pulled it back and forth along its way)
+      p.noise = p.noise == null ? Math.min(d, 150) : p.noise * 0.8 + Math.min(d, 600) * 0.2;
+      const lim = Math.max(70, p.noise * 3);
+      if (d < lim) { const k = Math.min(1, 0.3 + d / (lim * 1.43)); b.lat = q.lat + (b.lat - q.lat) * k; b.lon = q.lon + (b.lon - q.lon) * k; }
       if (b.air && Math.abs(b.h - q.h) < 30) b.h = q.h + (b.h - q.h) * (0.5 + Math.abs(b.h - q.h) / 60);
     }
   }
@@ -223,7 +228,8 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // (it went on down the approach and landed meanwhile) is blended in as well, never taken at once)
     const onRw = !!p.fol && p.rw?.K > 0.5 && off < 20000;
     const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw;
-    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : 3;
+    // (a noisy one's difference given way more slowly, up to 8 s: see p.noise above)
+    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : clamp((p.noise || 0) / 25, 3, 8);
     if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
     else {
       // (the old way: on from where it is drawn, at the speed, climb and turn it is drawn with; a runway's line and
@@ -450,7 +456,12 @@ function attitude(p, P, dt) {
   let pitch, roll;
   if (sp.kind === "heli") { pitch = -clamp(p.vh / 12, 0, 7); roll = clamp(Math.atan((p.vh * p.om * R) / G) / R, -20, 20) * (up ? 1 : 0); }
   else {
-    const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
+    // (the path's angle from the climb or descent the readings report, eased over three seconds: from the drawn height
+    // alone every blended-in reading was a bump, and on a steady descent the nose kept coming up. The drawn climb only
+    // on the ground and for the first seconds after lift-off, before the readings report it)
+    const vzT = up && p.base?.air && !(p.rw?.mode === "to") ? p.base.vr ?? p.vz : p.vz;
+    p.vzS = p.vzS == null ? vzT : p.vzS + (vzT - p.vzS) * Math.min(1, dt / 3);
+    const gam = Math.atan2(p.vzS, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
     // the bank of a coordinated turn, from the turn the readings show (their track rate, not the drawn heading's, which
@@ -460,7 +471,9 @@ function attitude(p, P, dt) {
     roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * turn * R) / G) / R, -25, 25) * smooth(0.3, 8, P.h) : 0;
   }
   if (!prev) { p.pitch = pitch; p.roll = roll; }
-  p.pitch += (pitch - p.pitch) * Math.min(1, dt / 0.4);
+  // (in the air an airliner's nose moves slowly, at most 1.5 degrees a second; faster only at rotation and on the ground)
+  const rate = up && !(p.rw?.mode === "to") ? 1.5 * dt : 99;
+  p.pitch += clamp((pitch - p.pitch) * Math.min(1, dt / 0.4), -rate, rate);
   p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
   const down = sp.fixed || !up || (P.h < 300 && (p.near || p.rw) && !(p.vz > 2 && P.h > 40 && p.rw?.mode !== "app"));
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt * 0.22, 0, 1);
@@ -608,7 +621,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0;
   function poses(now) {
     const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
@@ -618,7 +631,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
       // (the older its real reading, the fainter: full for half a minute, then down to 40 % at about four and a half
       // minutes, when the relay lets it go; eased both ways, so a new reading brings it back without a flash)
-      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.4, 1 - (old - 30) / 300) : 1;
+      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.3, 1 - (old - 30) / 150) : 1;
       p.ageA = p.ageA == null ? ageA : p.ageA + (ageA - p.ageA) * Math.min(1, dt * 0.7);
       p.alpha = p.fade * p.ageA;
       advance(p, T, now, dt, TEST ? stats : null);
@@ -750,6 +763,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
       counts.fill(0);
       let fastest = 0;
+      // (far out, below zoom 6, one aircraft per small square of the screen, the others faded out softly over a third of
+      // a second: the whole of Europe holds thousands; the one flown along with or whose card is open always shows)
+      const thinPx = z < 3 ? 34 : z < 5 ? 28 : 22, thin = z < 6 ? new Set() : null, W0 = map.getCanvas().clientWidth, H0 = map.getCanvas().clientHeight;
+      const fdt = Math.min(0.2, (now - (lastRenderAt || now)) / 1000); lastRenderAt = now;
       const stalks = pitch > 20 && z >= 9;
       // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
       const shadows = z >= 9;
@@ -776,6 +793,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // out of sight: behind the camera or well beyond the screen's edges
         if (cw <= 0) continue;
         const sx = cx / cw, sy = cy / cw;
+        if (thin && p.hex !== rideHex && routeSel?.hex !== p.hex) {
+          const key = Math.floor(((sx + 1) / 2) * W0 / thinPx) * 4096 + Math.floor(((1 - sy) / 2) * H0 / thinPx), show = thin.has(key) ? 0 : 1;
+          if (show) thin.add(key);
+          p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
+        } else p.thinA = 1;
+        p.alpha = p.fade * (p.ageA ?? 1) * p.thinA;
+        if (p.alpha < 0.02) continue;
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         if (p.hex === hidden) continue;
