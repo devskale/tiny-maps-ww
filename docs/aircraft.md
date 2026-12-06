@@ -785,6 +785,26 @@ Spinning on the ground: 1 to 0 in the three VIE recordings, 1 to 0 in the made-u
 it moves (p95) 4.4 to 4.9, 7.9 to 8.3 and 16.6 to 20.4 degrees: an aircraft whose standing heading was wrong (none
 read at the stand) now turns to its way over its radius as it starts, not on the spot.
 
+#### The gear once up stays up (2026-12-06, late)
+
+Reported: the gear came up after take-off and then retracted a second time passing 2,500 ft. Not in the recordings
+as played (0 in 20 lift-offs), but at once when an aircraft is taken in afresh in the climb, as the page does after
+missed answers or on opening, flying along anew: a new aircraft had no gear state, the "stays up" rule did not hold,
+the gear was drawn down below 760 m (2,500 ft) near the airport and went up again there (`RENEW=40` in
+`scripts/test_air_real.mjs`, the aircraft dropped and taken in again 40 s after lift-off: 11 of 12 and 5 of 8
+departures).
+
+- Taken in afresh in the air and not descending (nor on an approach a runway holds), or above 2,500 ft: drawn with
+  the gear up at once, no movement, no sound.
+- Once up it comes down only after descending for 4 s or more (smoothed under -1.5 m/s), on an approach a runway
+  holds, or drawn on the ground for over 2 s (a frame's touch of the ground in the hand-overs around lift-off no
+  longer counts).
+
+Gear commanded down within 5 minutes of a lift-off: 0 in both VIE recordings, as played and with the aircraft taken
+in afresh 10, 20, 40 or 90 s after lift-off (before, at 40 s: 11 of 12 and 5 of 8), 0 in the made-up EDDF departure; the gear down
+at every drawn touchdown (7 and 6). The cabin's sounds follow p.gearDown and p.gearT, which no longer change on
+such a re-take.
+
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).

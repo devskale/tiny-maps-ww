@@ -711,11 +711,18 @@ function attitude(p, P, dt) {
   // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
   // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
   // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
-  let want = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
-  // (once up in the air it comes down again only on the way down: descending for some seconds or on an approach held
+  // (on the ground: drawn so for over 2 s, not a frame's touch of the ground in the hand-overs around lift-off)
+  p.gndT = up ? 0 : (p.gndT || 0) + dt;
+  let want = sp.fixed || (!up && (p.gndT > 2 || p.gearDown !== false)) || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  // (once up in the air it comes down again only on the way down: descending for 4 s or more, or on an approach held
   // by a runway; a level stretch in the climb, or a step in the heights read, no longer let it down and up again)
   p.vzS = (p.vzS ?? p.vz) + (p.vz - (p.vzS ?? p.vz)) * Math.min(1, dt / 5);
-  if (want && up && !sp.fixed && p.gearDown === false && !(p.vzS < -1.5 || (p.rw?.target && p.rw.mode === "app"))) want = false;
+  p.descT = up && p.vzS < -1.5 ? (p.descT || 0) + dt : 0;
+  // (taken in afresh in the air (dropped after missed answers, the page opened, flown along anew), not descending as
+  // the readings say nor on an approach held by a runway, or above 2,500 ft: it was stowed long ago; drawn up at
+  // once, no second retraction)
+  if (!prev && up && !sp.fixed && P.h > 5 && (((p.base?.vr ?? 0) > -1.5 && !(p.rw?.target && p.rw.mode === "app")) || P.h >= 760)) { want = false; p.gearDown = false; }
+  if (want && !sp.fixed && p.gearDown === false && p.gndT <= 2 && !(p.descT > 4 || (p.rw?.target && p.rw.mode === "app"))) want = false;
   // (a cycle once begun is finished before the gear is moved the other way: the two directions' motions differ, so
   // turning mid-travel jumped the legs)
   const down = prev && p.gearDown != null && p.gear > 0 && p.gear < 1 && up ? p.gearDown : want;
