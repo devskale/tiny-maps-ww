@@ -33,7 +33,14 @@ const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries
    photos (over the sea within the border) with one colour (its own if known), which is then left empty, also where
    it fills only part of a tile (a coast). coast: its border reaches into the sea, where it has no photos, so the
    satellite picture shows there (and keeps its credit). Austria's own,
-   basemap.at, is not in this list (it has its own layers, see add) */
+   basemap.at, is not in this list (it has its own layers, see add).
+   The large ones (the USA, Japan, Uruguay) take Natural Earth's coarse outlines of the world map (border: files of
+   site/data/, only the rings that meet box) and are loose: a tile within loose km of that outline is the service's
+   own, uncut, so the service's own 404s or filler draw the coast (its 1:50m line is off by up to a kilometre or two),
+   and only tiles clearly beyond it are not fetched; cut: such a tile is cut along the outline widened by loose km
+   instead (Uruguay's service answers outside its photos with a coarse patchwork, not one colour). from: the zoom its
+   photos begin at (Japan's service shows Landsat below 14, with credits of its own) */
+const LAND = (...ids) => ids.map((id) => `welt/land/${id}.json`);
 export const NATIONAL = [
   { id: "by", url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", box: [8.9, 47.2, 13.9, 50.6], max: 19,
     credit: "Bayerische Vermessungsverwaltung", href: "https://geodaten.bayern.de/opengeodata/",
@@ -108,6 +115,20 @@ export const NATIONAL = [
     box: [5.86, 50.32, 9.47, 52.54], max: 19,
     credit: "\u00A9\uFE0E Land NRW", href: "https://www.bezreg-koeln.nrw.de/geobasis-nrw",
     full: "Digitale Orthophotos, \u00A9\uFE0E Land NRW (Geobasis NRW), dl-de/zero-2-0" },
+  // (the 48 states, Hawaii, Puerto Rico and the US Virgin Islands; not Alaska: there the service shows 10 m SPOT
+  // pictures under licence, no sharper than Sentinel-2, and no territory across the date line)
+  { id: "us", url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", box: [-161, 17.5, -64.4, 49.5], max: 16,
+    border: LAND("USA", "PRI", "VIR"), loose: 3, coast: true,
+    credit: "USGS The National Map", href: "https://www.usgs.gov/programs/national-geospatial-program/national-map",
+    full: "USDA, USGS The National Map: Orthoimagery (public domain); map services and data available from U.S. Geological Survey, National Geospatial Program" },
+  { id: "jp", url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", box: [123.5, 24.1, 146, 45.7], max: 18, from: 14,
+    border: LAND("JPN"), loose: 3, coast: true,
+    credit: "\u5730\u7406\u9662\u30BF\u30A4\u30EB", href: "https://maps.gsi.go.jp/development/ichiran.html",
+    full: "\u5730\u7406\u9662\u30BF\u30A4\u30EB\uFF08\u5168\u56FD\u6700\u65B0\u5199\u771F\uFF08\u30B7\u30FC\u30E0\u30EC\u30B9\uFF09, \u56FD\u571F\u5730\u7406\u9662 / Geospatial Information Authority of Japan\uFF09" },
+  { id: "uy", url: "https://mapas.ide.uy/geoserver-raster/gwc/service/wmts/rest/ortofotos:ORTOFOTOS_2019/raster/EPSG:3857/EPSG:3857:{z}/{y}/{x}?format=image/jpeg",
+    box: [-58.55, -35.05, -53, -30], max: 19, border: LAND("URY"), loose: 1.5, cut: true, coast: true,
+    credit: "IDE Uruguay", href: "https://www.gub.uy/infraestructura-datos-espaciales/",
+    full: "Ortoim\u00E1genes nacional y urbana 2017-2018, Infraestructura de Datos Espaciales (IDE) del Uruguay, Licencia de Datos Abiertos \u2013 Uruguay (modificadas: pintadas en el navegador)" },
 ];
 const NAT_FROM = 10;
 const NEAR = 15;   // below it the same photo at half its resolution (tiles of 512 points): a quarter of the tiles to load
@@ -350,15 +371,21 @@ function ringsOf(g) {
   if (g.type === "Polygon" || g.type === "MultiLineString") return g.coordinates;
   if (g.type === "MultiPolygon") return g.coordinates.flat();
   if (g.type === "LineString") return [g.coordinates];
+  if (Array.isArray(g.rings)) return g.rings;   // (the world map's own outlines, site/data/welt/land)
   return [];
 }
-// a region: its tiles' address (with {z}, {x}, {y}, or a WMS's {bbox-epsg-3857}) and its border's; the border is
-// loaded once, with the first tile asked for (or the first look at whether a place lies in it, see sharp)
-// (filler: true, or its colour when it is known: [r, g, b])
-export function region(id, url, border, filler = false) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, filler: !!filler, fill: Array.isArray(filler) ? filler : null, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
+// a region: its tiles' address (with {z}, {x}, {y}, or a WMS's {bbox-epsg-3857}) and its border's (one file or a
+// list); the border is loaded once, with the first tile asked for (or the first look at whether a place lies in it, see sharp)
+// (filler: true, or its colour when it is known: [r, g, b]. o: { loose, cut, box, from }, see NATIONAL)
+export function region(id, url, border, filler = false, o = {}) {
+  if (!REGIONS.has(id)) REGIONS.set(id, { url, border: [].concat(border), filler: !!filler, fill: Array.isArray(filler) ? filler : null, ready: null,
+    loose: o.loose || 0, cut: !!o.cut, box: o.box || null, from: o.from || 0 });
+  return `mini-clip://${id}/{z}/{x}/{y}`;
+}
 function load(R) {
-  R.ready ??= fetch(R.border).then((r) => r.json()).then((g) => {
-    R.rings = ringsOf(g).filter((r) => r.length > 2).map((r) => {
+  R.ready ??= Promise.all(R.border.map((u) => fetch(u).then((r) => r.json()))).then((gs) => {
+    const k = R.box, near = (r) => !k || r.some(([x, y]) => x >= k[0] && x <= k[2] && y >= k[1] && y <= k[3]);
+    R.rings = gs.flatMap(ringsOf).filter((r) => r.length > 2 && near(r)).map((r) => {
       const pts = r.map(merc), b = [1, 1, 0, 0];
       for (const [x, y] of pts) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
       return { pts, b };
@@ -380,8 +407,15 @@ function crosses([px, py], [qx, qy], t) {
   }
   return true;
 }
-// "in", "out" or "edge" for the tile's box t
-function classify(R, t) {
+// a loose region's margin about its outline at the box t, in the map's units (its km at that latitude)
+function margin(R, t) {
+  if (!R.loose) return 0;
+  const lat = Math.atan(Math.sinh(Math.PI * (1 - (t[1] + t[3]))));
+  return (R.loose * 1000) / (40075016.686 * Math.max(0.05, Math.cos(lat)));
+}
+// "in", "out" or "edge" for the tile's box t (loose: "edge" within its margin of the outline, see NATIONAL)
+function classify(R, tile) {
+  const m = margin(R, tile), t = m ? [tile[0] - m, tile[1] - m, tile[2] + m, tile[3] + m] : tile;
   if (!meets(R.b, t)) return "out";
   for (const r of R.rings) {
     if (!meets(r.b, t)) continue;
@@ -425,17 +459,23 @@ function keyed(bmp, fill) {
   g.putImageData(img, 0, 0);
   return c;
 }
-// the picture cut along the border (or, wholly inside it, as it is: a tile with its filler taken out)
+// the picture cut along the border (or, wholly inside it, as it is: a tile with its filler taken out); a loose region
+// with cut: along its outline widened by its margin (the outline filled and drawn round it with a line twice as wide)
 async function cut(bmp, R, t, inside = false) {
   const w = bmp.width, h = bmp.height, c = new OffscreenCanvas(w, h), g = c.getContext("2d");
-  const sx = w / (t[2] - t[0]), sy = h / (t[3] - t[1]), mx = (t[2] - t[0]) * 0.5, my = (t[3] - t[1]) * 0.5, near = [t[0] - mx, t[1] - my, t[2] + mx, t[3] + my];
+  const pad = R.cut ? margin(R, t) : 0, sx = w / (t[2] - t[0]), sy = h / (t[3] - t[1]), mx = (t[2] - t[0]) * 0.5 + pad, my = (t[3] - t[1]) * 0.5 + pad;
+  const near = [t[0] - mx, t[1] - my, t[2] + mx, t[3] + my];
   if (!inside) g.beginPath();
   for (const r of inside ? [] : R.rings) {
     if (!meets(r.b, near)) continue;
     r.pts.forEach(([x, y], i) => (i ? g.lineTo((x - t[0]) * sx, (y - t[1]) * sy) : g.moveTo((x - t[0]) * sx, (y - t[1]) * sy)));
     g.closePath();
   }
-  if (!inside) g.clip("evenodd");
+  if (!inside && pad) {
+    g.fillStyle = g.strokeStyle = "#000"; g.fill("evenodd");
+    g.lineWidth = 2 * pad * sx; g.lineJoin = "round"; g.stroke();
+    g.globalCompositeOperation = "source-in";
+  } else if (!inside) g.clip("evenodd");
   g.drawImage(bmp, 0, 0);
   return (await c.convertToBlob({ type: "image/webp", quality: 0.9 })).arrayBuffer();
 }
@@ -448,7 +488,9 @@ function clipProtocol(addProtocol) {
     if (!R) throw new Error("no such region");
     await load(R);
     const z = +m[2], x = +m[3], y = +m[4], n = 2 ** z, t = [x / n, y / n, (x + 1) / n, (y + 1) / n];
-    const kind = classify(R, t);
+    // (a loose region's tiles by its outline are its service's own, uncut, unless it cuts them: see NATIONAL)
+    let kind = z < R.from ? "out" : classify(R, t);
+    if (kind === "edge" && R.loose && !R.cut) kind = "in";
     if (kind === "out") return { data: await empty() };
     const W = 20037508.342789244, box = [t[0] * 2 * W - W, W - t[3] * 2 * W, t[2] * 2 * W - W, W - t[1] * 2 * W].join(",");
     const res = await fetch(R.url.replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{bbox-epsg-3857}", box), { signal: abort?.signal });
@@ -482,7 +524,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // (basemap.at's tiles reach beyond Austria, white there: on the world map cut to the border, see region)
   const clip = world && border && clipProtocol(addProtocol);
   const AT_TILES = clip ? region("at", BASEMAP, border) : BASEMAP;
-  const nat = clip ? NATIONAL.map((r) => ({ ...r, tiles: region(r.id, r.url, data(`ortho/${r.id}.json`), r.filler) })) : [];
+  const nat = clip ? NATIONAL.map((r) => ({ ...r, from: r.from || NAT_FROM,
+    tiles: region(r.id, r.url, (r.border || [`ortho/${r.id}.json`]).map(data), r.filler, { loose: r.loose, cut: r.cut, box: r.loose && r.box, from: r.from }) })) : [];
   const low = () => tier() === "eco";
   let on = false, paint, roof, fly = false;
   /* flying along with an aircraft (app.js flyQuiet): the map's middle is up at the aircraft, so the map's zoom tells
@@ -680,9 +723,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     const [x0, y1] = merc([b.getWest(), b.getSouth()]), [x1, y0] = merc([b.getEast(), b.getNorth()]), view = [x0, y0, x1, y1];
     const meet = (id, box) => { const R = REGIONS.get(id); return R?.rings ? classify(R, view) !== "out" : over(box); };
     const fills = (id) => { const R = REGIONS.get(id); return !!R?.rings && classify(R, view) === "in"; };
-    const shown = world ? nat.filter((r) => z >= NAT_FROM && meet(r.id, r.box)).map((r) => r.id) : [];
+    const shown = world ? nat.filter((r) => z >= r.from && meet(r.id, r.box)).map((r) => r.id) : [];
     // (a country by the sea leaves its sea, inside its border too, to Sentinel-2: see coast)
-    const covered = world && ((z >= 9.5 && fills("at")) || (z >= NAT_FROM + 1 && nat.some((r) => !r.coast && shown.includes(r.id) && fills(r.id))));
+    const covered = world && ((z >= 9.5 && fills("at")) || (nat.some((r) => !r.coast && z >= r.from + 1 && shown.includes(r.id) && fills(r.id))));
     tell({ at: !world || (z >= 7.9 && meet("at", AT)), wien: !fly && z >= WIEN_FROM && over(WB), s2: world && (fly || z >= 5.5) && !covered, bm: world && !fly && z < 7.2, nat: shown });
     syncHouses();
   };
@@ -706,11 +749,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     const put = (layer, at) => { if (!map.getLayer(layer.id)) map.addLayer(layer, at); };
     // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
     if (world) {
-      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.max, bounds: r.box, attribution: "" });
+      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, minzoom: r.from, maxzoom: r.max, bounds: r.box, attribution: "" });
       if (REGIONS.has("at")) load(REGIONS.get("at")).catch(() => {});
       put({ id: "sat-bm", type: "raster", source: "sat-bm", maxzoom: 7.2, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
       put({ id: "sat-s2", type: "raster", source: "sat-s2", minzoom: 5.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1] } }, before);
-      for (const r of nat) put({ id: "nat-" + r.id, type: "raster", source: "nat-" + r.id, minzoom: NAT_FROM, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], NAT_FROM, 0, NAT_FROM + 1, 1] } }, before);
+      for (const r of nat) put({ id: "nat-" + r.id, type: "raster", source: "nat-" + r.id, minzoom: r.from, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], r.from, 0, r.from + 1, 1] } }, before);
     }
     put({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
     put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
