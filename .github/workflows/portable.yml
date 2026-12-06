@@ -74,9 +74,11 @@ jobs:
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:8787/ && break; sleep 1; done
           cat log.txt
           # (grep -c reads the whole page: grep -q stops at the first match, and curl then fails with a write error)
-          curl -sf http://localhost:8787/ | grep -c 'data-city="oesterreich"'
+          # (the world is the start page; Austria is one of its islands, /welt only moves on to /)
+          curl -sf http://localhost:8787/ | grep -c 'data-city="welt"'
+          curl -sf http://localhost:8787/oesterreich | grep -c 'data-land="AUT"'
           curl -sf http://localhost:8787/wien | grep -c 'data-city="wien"'
-          curl -sf http://localhost:8787/welt | grep -c 'data-city="welt"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/welt)" = 301
           # (one port up only hands over to /welt, as world.nenaj.at does online: site/move.html)
           curl -sf http://localhost:8788/ | grep -c 'move.js'
           curl -sf -o /dev/null http://localhost:8787/app.css

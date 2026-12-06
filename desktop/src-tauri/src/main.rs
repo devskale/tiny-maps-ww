@@ -598,9 +598,10 @@ fn smoke(app: AppHandle, mode: Smoke) {
         None => say("moved: no"),
     }
     for (name, port, path, mark) in [
-        ("Austria", v.port, "/", "data-city=\"oesterreich\""),
+        // (the world is the start page since 2026-12-06; Austria is one of its islands, /welt only moves on to /)
+        ("World", v.port, "/", "data-city=\"welt\""),
+        ("Austria", v.port, "/oesterreich", "data-land=\"AUT\""),
         ("Vienna", v.port, "/wien", "data-city=\"wien\""),
-        ("World", v.port, "/welt", "data-city=\"welt\""),
     ] {
         match server::get(port, path, Duration::from_secs(20)) {
             Ok((200, body)) if String::from_utf8_lossy(&body).contains(mark) => {
