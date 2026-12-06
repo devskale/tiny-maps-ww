@@ -1264,7 +1264,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-cockpit svg { width: 100%; height: 100%; display: block; }
 /* (the side windows are open too: the legend would show through them) */
 /* (in the cockpit the map shows only through the windows: no place pins or names floating over the deck) */
-body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-marker { visibility: hidden; }
+body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-marker, body.in-cockpit .radar { visibility: hidden; }
 /* the place below as a third line in the strip (cockpit view), the strip folding to one slim line by a tap */
 .fly-strip { pointer-events: auto; cursor: pointer; }
 /* the place below in the cockpit: one calm line in the sky under the strip, white on nothing, fading in when it changes */

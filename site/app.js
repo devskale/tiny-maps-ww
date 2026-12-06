@@ -4485,7 +4485,7 @@ function flyStrip(a) {
     f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
   }
   // (the map's place name; over open country it falls back to the map's own name, "World": then none)
-  const shown = $("bezirk")?.textContent.trim() || "", below = shown && ![CITY.name, placeName(CITY.name), tr(CITY.name)].includes(shown) ? shown : "";
+  const shown = $("bezirk")?.textContent.trim() || "", below = shown && ![CITY.name, placeName(CITY.name), tr(CITY.name), "Welt", placeName("Welt"), tr("Welt")].includes(shown) ? shown : "";
   if (f.overText !== below) {
     f.overText = below;
     f.over.classList.remove("on"); void f.over.offsetWidth;
