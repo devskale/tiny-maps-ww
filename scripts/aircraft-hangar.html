@@ -5,7 +5,8 @@
        m      model ids (site/aircraft-shapes.mjs SPEC), or "all"
        lv     livery codes (one each, or one for all; "" the plain one), or "all" (every livery on the first model)
        view   q three-quarter from above, side, top, front, low (three-quarter from below), nose (close on the cockpit)
-       cols   cells a row; cell the cell's size in CSS pixels; bg the background; gear 0 folds it (0 to 1 going down, 2 to 3 coming up: 3 - share; air 0 on the ground, 1 bogies tilted); labels 0 hides them -->
+       cols   cells a row; cell the cell's size in CSS pixels; bg the background; gear 0 folds it (0 to 1 going down, 2 to 3 coming up: 3 - share; air 0 on the ground, 1 bogies tilted); labels 0 hides them;
+       flap, slat, spoiler, ail, rev, elev (-1 to 1, nose up), rud (-1 to 1, nose right), steer the moving parts -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -48,9 +49,9 @@ void main() {
   if (a_m > 4.5 && a_m < 5.5 || a_m > 6.5 && a_m < 7.5 || a_m > 9.5 && a_m < 10.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   if (a_m > 7.5 && a_m < 8.5) { gearMove(p, n, v_m, a_o, a_z, u_gear, u_air, u_steer); v_z = vec4(0.0); }
-  if (a_m > 13.5 && a_m < 18.5) { if (u_outline > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } surfMove(p, n, v_m, a_o, a_z, u_ms); if (a_m < 17.5) v_z = vec4(0.5, 0.5, 0.0, 0.0); }
+  if (a_m > 13.5 && a_m < 20.5) { if (u_outline > 0.5 && a_m < 18.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } surfMove(p, n, v_m, a_o, a_z, u_ms); if (a_m < 17.5 || a_m > 18.5 && a_m < 19.5) v_z = vec4(0.5, 0.5, 0.0, 0.0); }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; }
-  if (u_outline > 0.5) { p += a_o * 1.5 * u_pxm; v_m = -1.0; }
+  if (u_outline > 0.5) { p += (a_m > 18.5 && a_m < 20.5 ? n : a_o) * 1.5 * u_pxm; v_m = -1.0; }
   float c = cos(u_hd), s = sin(u_hd);
   mat3 rz = mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0);
   p = rz * p; v_n = rz * n;
@@ -124,7 +125,7 @@ models.forEach((id, i) => {
     vp = mul(persp(0.62, a, 0.5, 600), look(e, tgt, [0, 0, 1]));
     pxm = (d * 0.62) / h;
   }
-  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), Number(gear)); gl.uniform4f(U("u_ms"), Number(q.get("flap") || 0) + 2 * Math.round(Number(q.get("slat") ?? q.get("flap") ?? 0) * 50), Number(q.get("spoiler") || 0), Number(q.get("ail") || 0), Number(q.get("rev") || 0)); gl.uniform1f(U("u_steer"), -Number(q.get("steer") || 0) * Math.PI / 180); gl.uniform1f(U("u_air"), Number(q.get("air") ?? (Number(gear) > 0.999 && Number(gear) < 1.5 ? 0 : 1))); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
+  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), Number(gear)); gl.uniform4f(U("u_ms"), Number(q.get("flap") || 0) + 2 * Math.round(Number(q.get("slat") ?? q.get("flap") ?? 0) * 50), Number(q.get("spoiler") || 0) + 2 * Math.round(Number(q.get("elev") || 0) * 50), Number(q.get("ail") || 0), Number(q.get("rev") || 0) + 2 * Math.round(Number(q.get("rud") || 0) * 50)); gl.uniform1f(U("u_steer"), -Number(q.get("steer") || 0) * Math.PI / 180); gl.uniform1f(U("u_air"), Number(q.get("air") ?? (Number(gear) > 0.999 && Number(gear) < 1.5 ? 0 : 1))); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
   gl.uniform3fv(U("u_icol"), hex(AIR[code] || "#556479")); gl.uniform1i(U("u_lv"), lv);
   const mi = q.get("lod") === "low" ? geo.low[id] : geo.detail[id], mesh = geo.meshes[mi];
   gl.clear(gl.DEPTH_BUFFER_BIT);

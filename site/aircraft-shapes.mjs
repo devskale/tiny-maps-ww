@@ -808,9 +808,20 @@ export function geometry() {
     const finH = Math.max(1.2, finTop - finRootZ), finC = FN ? FN[1] : finH * (sp.finCk ?? (sp.tail === "T" ? 1.15 : sp.fam === "atr" || sp.fam === "dh8" ? 1.05 : 1.12)) * (L < 20 ? 1.1 : 1);
     const finTip = FN ? FN[3] : finC * (sp.tail === "T" ? 0.62 : 0.36), finSw = FN ? FN[2] - FN[0] : Math.tan(sp.finSw * R) * finH;
     const xFinLE = x0 - xmFin, finT = Math.max(0.1, finC * 0.1);
-    const fh = hi ? [0, 0.35, 0.7, 1] : [0, 1];
-    const finSecs = fh.map((h) => [xFinLE - finSw * h, 0, finRootZ + finH * h, finC + (finTip - finC) * h, finT * (1 - 0.4 * h)]);
-    surface(finSecs, 1, hi, true, (i, k) => [(hi ? AF_HI : AF_LO)[k][0], fh[i], 0]);
+    // (in detail the rudder is the fin's rear 30 % from hR0 to hR1 of its height (above the MD-11's engine, the ATR's
+    // tailplane, under a T-tail's): material 20, turning about its hinge line through a_o, the line's lean aft in a_z.z,
+    // painted as the fin by its chord and height shares, see SURF_GLSL)
+    const RC = 0.7, hR0 = sp.trijet ? 0.32 : sp.tail === "cross" ? 0.47 : 0.04, hR1 = sp.tail === "T" ? 0.94 : 0.97, rud = hi && finH > 1.5;
+    const kF = (h) => (rud && h > hR0 - 1e-6 && h < hR1 + 1e-6 ? RC : 1);
+    const fh = !hi ? [0, 1] : rud ? [...new Set([0, hR0 - 0.02, hR0, 0.35, 0.7, hR1, hR1 + 0.02, 1])].filter((h) => h >= 0 && h <= 1).sort((a, b) => a - b) : [0, 0.35, 0.7, 1];
+    const finAt = (h) => [xFinLE - finSw * h, 0, finRootZ + finH * h, finC + (finTip - finC) * h, finT * (1 - 0.4 * h)];
+    const finSecs = fh.map((h) => { const q = finAt(h); q[3] *= kF(h); return q; });
+    surface(finSecs, 1, hi, true, (i, k) => [((hi ? AF_HI : AF_LO)[k]?.[0] ?? 0.5) * kF(fh[i]), fh[i], 0]);
+    if (rud) {
+      const rs = [hR0, hR1].map((h) => { const q = finAt(h); return [q[0] - RC * q[3], 0, q[2], (1 - RC) * q[3], q[4] * 0.6]; });
+      const lean = (rs[0][0] - rs[1][0]) / (rs[1][2] - rs[0][2]);
+      surface(rs, 20, true, true, (i, k) => [RC + (1 - RC) * (AF_HI[k]?.[0] ?? 0.5), [hR0, hR1][i], lean], [(rs[0][0] + rs[1][0]) / 2, 0, (rs[0][2] + rs[1][2]) / 2]);
+    }
     if (sp.dorsal) {
       const dl = finC * sp.dorsal * 1.2, dh = finH * 0.22, ds = hi ? [0, 0.5, 1] : [0, 1];
       surface(ds.map((t) => [xFinLE + dl * (1 - t) - finSw * 0.02, 0, finRootZ + dh * t * 0.9, dl * (1 - t) + finC * 0.4 * t + 0.3, finT * 0.8]), 1, hi, true, (i, k) => [0, 0, 9]);
@@ -822,15 +833,25 @@ export function geometry() {
     else if (sp.tpE) { tpX = x0 - (L - sp.tpE[0]); tpZ = Rz * sp.tpE[1]; }
     else { tpX = x0 - (L - lt * 0.72); tpZ = sec(L - lt * 0.6)[1] + 0.1; }
     for (const s of [1, -1]) {
-      const ts = hi ? [0, 0.3, 1] : [0, 1];
-      const TP = sp.tp, tsec = ts.map((t) => {
-        const y = 0.05 + (tpHalf - 0.05) * t;
+      const TP = sp.tp, tAt = (y) => {
         // (the 747's as drawn: from its root at the fuselage's side to its tip, 7 degrees of dihedral)
         if (TP) { const u = (y - TP[5]) / (tpHalf - TP[5]), c = TP[1] + (TP[3] - TP[1]) * u; return [x0 - (TP[0] + (TP[2] - TP[0]) * u), s * y, TP[4] + (y - TP[5]) * Math.tan((sp.tpDih ?? 7) * R), c, c * 0.1]; }
-        const c = tpC * (1 - 0.6 * t); return [tpX - y * tpSw, s * y, tpZ + (sp.tail === "conv" ? y * Math.tan(6 * R) : 0), c, c * 0.1];
-      });
+        const t = (y - 0.05) / (tpHalf - 0.05), c = tpC * (1 - 0.6 * t); return [tpX - y * tpSw, s * y, tpZ + (sp.tail === "conv" ? y * Math.tan(6 * R) : 0), c, c * 0.1];
+      };
+      // (in detail the elevator is the tailplane's rear 30 % from the fuselage's side (a T-tail's fin) out: material 19,
+      // turning about its hinge line, up for the nose up, see SURF_GLSL)
+      const yE0 = sp.tail === "conv" ? Math.min(tpHalf * 0.8, fusW(x0 - (tAt(0.05)[0] - tpC / 2)) + 0.05) : finT * 0.6 + 0.05, elev = hi && tpHalf - yE0 > 0.8;
+      const kE = (y) => (elev && y > yE0 - 1e-6 ? RC : 1);
+      const ys = !hi ? [0.05, tpHalf] : [...new Set([0.05, ...(elev && yE0 - 0.02 > 0.06 ? [yE0 - 0.02, yE0] : []), 0.05 + (tpHalf - 0.05) * 0.3, tpHalf])].sort((a, b) => a - b);
+      const tsec = ys.map((y) => { const q = tAt(y); q[3] *= kE(y); return q; });
       surface(tsec, 4, hi);
+      if (elev) {
+        const es = [yE0, tpHalf].map((y) => { const q = tAt(y); return [q[0] - RC * q[3], q[1], q[2], (1 - RC) * q[3], q[4] * 0.6]; });
+        const [a, b] = es, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], k = (dy > 0 ? -1 : 1) * 20 * R / Math.hypot(dx, dy, dz);
+        surface(es, 19, true, false, () => [dx * k, dy * k, dz * k, 0], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
+      }
       if (s > 0) {
+        const tsec = [tAt(0.05), tAt(tpHalf)];
         // (from the fuselage's side, or the fin's for a T-tail)
         const xa = tsec[0][0], y0 = sp.tail === "conv" ? Math.min(tpHalf * 0.8, fusW(x0 - (xa - tpC / 2))) : 0.1, k0 = (y0 - 0.05) / (tpHalf - 0.05), c0 = tpC * (1 - 0.6 * k0), b = tsec[tsec.length - 1];
         if (TP) { const u = (y0 - TP[5]) / (tpHalf - TP[5]), xl = x0 - (TP[0] + (TP[2] - TP[0]) * u), c = TP[1] + (TP[3] - TP[1]) * u; both([[xl, y0], [b[0], tpHalf], [b[0] - b[3], tpHalf], [xl - c, y0]]); }
@@ -1105,7 +1126,7 @@ export function geometry() {
     // (moved so that the main gear stands at the origin; the discs last, drawn over what is behind them)
     for (let i = v0; i < v.length / 7; i++) {
       v[i * 7] += dx; v[i * 7 + 2] += dz;
-      if ((v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 || v[i * 7 + 6] > 13.5 && v[i * 7 + 6] < 17.5) && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
+      if ((v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 || v[i * 7 + 6] > 13.5 && v[i * 7 + 6] < 17.5 || v[i * 7 + 6] > 18.5 && v[i * 7 + 6] < 20.5) && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
     }
     const solid = [], discs = [];
     for (let i = first; i < ix.length; i += 3) (v[ix[i] * 7 + 6] === 9 ? discs : solid).push(ix[i], ix[i + 1], ix[i + 2]);
@@ -1170,7 +1191,10 @@ export function geometry() {
    last part), the doors close again ---------- */
 /* ---------- the wing's moving parts and the reversers (materials 14 to 18, see airliner() in geometry), for the vertex
    shaders: s.x the flaps' share (0 to 1) plus 2 x the slats' share in fiftieths, s.y the spoilers (1 the ground spoilers
-   up, 0.4 the speed brake), s.z the ailerons (-1 to 1, rolling right positive), s.w the reversers (0 stowed to 1).
+   up, 0.4 the speed brake) plus 2 x the elevator in fiftieths (-1 to 1, nose up positive), s.z the ailerons (-1 to 1,
+   rolling right positive), s.w the reversers (0 stowed to 1) plus 2 x the rudder in fiftieths (-1 to 1, nose right
+   positive). 19 an elevator (as an aileron, both up for the nose up, 20 degrees), 20 the rudder (about the fin's hinge
+   line through a_o, leaning aft by a_z.z, 25 degrees; a_z keeps the fin's paint coordinates).
    A panel turns about its hinge line through a_o (a_z.xyz: the line's direction, pointing to the right, times the
    largest angle; a positive angle puts the trailing edge down) and slides by a_z.w metres: 14 a flap (aft and down, then
    turning down; not drawn retracted, it lies in the wing; 14.2 a flap track fairing, its corners behind the wing
@@ -1180,13 +1204,17 @@ export function geometry() {
 export const SURF_GLSL = `
 void surfMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, vec4 s) {
   float hs = floor(s.x * 0.5 + 0.001), sl = hs / 50.0, fl = s.x - 2.0 * hs;
+  float he = floor(s.y * 0.5 + 0.001), el = he / 50.0, spo = s.y - 2.0 * he;
+  float hr = floor(s.w * 0.5 + 0.001), ru = hr / 50.0, rv = s.w - 2.0 * hr;
   int k = int(m + 0.5);
-  if (k == 18) { p.x -= o.x * s.w; m = 3.0; return; }
+  if (k == 18) { p.x -= o.x * rv; m = 3.0; return; }
+  if (k == 20) { vec3 rx = normalize(vec3(-z.z, 0.0, 1.0)); p = o + gearRot(p - o, rx, ru * 0.44); n = gearRot(n, rx, ru * 0.44); m = 1.0; return; }
   float fa = length(z.xyz), side = o.y > 0.0 ? 1.0 : -1.0, an = 0.0;
   vec3 ax = fa > 1e-5 ? z.xyz / fa : vec3(0.0, -1.0, 0.0), mv = vec3(0.0);
   if (k == 14) { if (fl < 0.003) { if (m > 14.1) { m = 4.0; return; } p = o; return; } an = fa * fl * fl; mv = vec3(-z.w * min(1.0, fl * 1.5), 0.0, -0.15 * z.w * fl); }
   else if (k == 15) an = fa * side * s.z;
-  else if (k == 16) { float sp = max(s.y, max(0.0, -side * s.z) * 0.4); if (sp < 0.003) { p = o; return; } an = -fa * sp; }
+  else if (k == 19) an = -fa * el;
+  else if (k == 16) { float sp = max(spo, max(0.0, -side * s.z) * 0.4); if (sp < 0.003) { p = o; return; } an = -fa * sp; }
   else if (k == 17) { if (sl < 0.003) { p = o; return; } an = -fa * sl; mv = vec3(z.w * sl, 0.0, -0.4 * z.w * sl); }
   p = o + gearRot(p - o, ax, an) + mv; n = gearRot(n, ax, an);
   m = 4.0;

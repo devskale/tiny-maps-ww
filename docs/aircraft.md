@@ -1124,6 +1124,17 @@ folder, not in the repository.
   - Ailerons: the outboard trailing edge (the wing ends at 78 % of its chord there), deflecting with the roll rate.
   - Reversers: the sleeves slide aft by 16 % of the cowl and open the dark cascades. The A320's CFM pivoting doors
     are drawn as sleeves too.
+  - Elevators (material 19, 2026-12-07): the tailplane's rear 30 % from the fuselage's side (a T-tail's fin) to the
+    tip, up to 20 degrees, both up for the nose up: full up at 3 degrees a second of pitching up (the rotation, about
+    0.9 of it on the VIE departure), part of it in the flare, down as the nose is lowered (at most 0.6), none
+    standing or taxiing slowly.
+  - Rudder (material 20): the fin's rear 30 % from just above its root (the MD-11 above its engine, the ATR above
+    its tailplane) to under the tip (a T-tail's tailplane), up to 25 degrees about its leaning hinge line. A quarter
+    at 3 degrees a second of turn in the air, more on the runway above 25 m/s where the centreline is held with it,
+    none taxiing (the nose wheel steers). Painted as the fin (its `a_z` keeps the fin's chord and height shares, the
+    hinge's lean in `a_z.z`), outlined along its own normals. The wind is not known, so no crosswind rudder or de-crab.
+  - Both packed into the instance without growing it: `i_ms.y` the spoilers plus 2 x the elevator in fiftieths,
+    `i_ms.w` the reversers plus 2 x the rudder (see `SURF_GLSL`). The hangar page takes `elev=` and `rud=` (-1 to 1).
 - Scheduled as crews use them (`moving()` in site/aircraft.mjs):
   - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
     an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once

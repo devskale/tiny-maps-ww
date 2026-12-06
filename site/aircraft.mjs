@@ -743,11 +743,13 @@ function attitude(p, P, dt) {
 // roll, retracted in steps in the climb (300 and 900 m over the ground), set in steps on the approach as it slows (250,
 // 195 and 165 kt, lower than 1,500 and 600 m) and to landing on short final, up once it has turned off the runway); the
 // flaps run their travel in 14 s, the slats in 6. Ground spoilers up on the roll-out above taxi speed, the speed brake
-// on a steep descent high up; reversers out from touchdown to 70 kt; the ailerons with the roll rate. The values the
-// cockpit and the cabin read: flap (share), flapDetent (the lever's label), spoiler, rev (see poseNow)
+// on a steep descent high up; reversers out from touchdown to 70 kt; the ailerons with the roll rate; the elevators with
+// the pitch rate (up for the rotation and the flare, down as the nose wheel is lowered), the rudder a little with the
+// yaw rate in turns and on the runway's centreline at speed. The values the cockpit and the cabin read: flap (share),
+// flapDetent (the lever's label), spoiler, rev (see poseNow)
 function moving(p, P, sp, dt, up, first) {
   const D = sp.det;
-  if (!D || sp.fixed || sp.kind === "heli") { p.flap = p.slat = p.spoiler = p.rev = p.flapDetent = null; p.ail = 0; return; }
+  if (!D || sp.fixed || sp.kind === "heli") { p.flap = p.slat = p.spoiler = p.rev = p.flapDetent = null; p.ail = p.elev = p.rud = 0; return; }
   p.tAcc = (p.tAcc || 0) + dt;
   const mode = p.rw?.mode, agl = Math.max(0, P.h), vz = p.vzS ?? p.vz ?? 0, near = !!(p.near || p.rw);
   // (rolling out: on the ground after the drawn touchdown, the runway still "app" for a moment or "out"; the ground
@@ -786,6 +788,17 @@ function moving(p, P, sp, dt, up, first) {
   const rr = first || !(dt > 0) ? 0 : (p.roll - (p.rollLast ?? p.roll)) / dt;
   p.rollLast = p.roll;
   p.ail = (p.ail || 0) + (clamp(rr / 6, -1, 1) * (up ? 1 : 0) - (p.ail || 0)) * Math.min(1, dt / 0.3);
+  // (the elevators: full up at 3 degrees a second of pitching up (the rotation), part of it in the flare; the rudder
+  // a quarter at 3 degrees a second of turn in the air, more on the runway at speed, where the centreline is held with
+  // it; none taxiing, the nose wheel steers there. Crosswind is not known: no rudder for it)
+  const qr = first || !(dt > 0) ? 0 : (p.pitch - (p.pitchLast ?? p.pitch)) / dt;
+  p.pitchLast = p.pitch;
+  let yr = first || !(dt > 0) ? 0 : ((P.hdg - (p.hdgLast ?? P.hdg) + 540) % 360 - 180) / dt;
+  p.hdgLast = P.hdg;
+  if (!Number.isFinite(yr)) yr = 0;
+  const elT = clamp(qr / 3, -0.6, 1) * (up || p.vh > 25 ? 1 : 0), rdT = up ? clamp(yr / 3, -1, 1) * 0.25 : p.vh > 25 ? clamp(yr / 1.5, -1, 1) * 0.6 : 0;
+  p.elev = (p.elev || 0) + (elT - (p.elev || 0)) * Math.min(1, dt / 0.35);
+  p.rud = (p.rud || 0) + (rdT - (p.rud || 0)) * Math.min(1, dt / 0.5);
 }
 
 // keep(lon, lat): which aircraft to show at all (the Austria map: only those over Austria, the land around is sea there);
@@ -1202,7 +1215,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 12] = sp.fixed ? 1 : p.gear + (p.gearDown === false ? 2 : 0); inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
         inst[i + 14] = p.airS ?? 0; inst[i + 15] = -(p.steer || 0) * R;
         // (the wing's moving parts and the reversers, see SURF_GLSL)
-        inst[i + 20] = (p.flap || 0) + 2 * Math.round((p.slat || 0) * 50); inst[i + 21] = p.spoiler || 0; inst[i + 22] = p.ail || 0; inst[i + 23] = p.rev || 0;
+        inst[i + 20] = (p.flap || 0) + 2 * Math.round((p.slat || 0) * 50); inst[i + 21] = (p.spoiler || 0) + 2 * Math.round(clamp(p.elev || 0, -1, 1) * 50); inst[i + 22] = p.ail || 0;
+        inst[i + 23] = (p.rev || 0) + 2 * Math.round(clamp(p.rud || 0, -1, 1) * 50);
         inst[i + 19] = liveryOf(p.cs);
         // the shadow straight under it (from zoom 9: further out it is too small to see): its own outline from above
         // (wings, tail, engines), turned with its heading. Drawn twice: the core, darker, and a little wider and
@@ -1579,7 +1593,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   if (TEST) window.__aircraft = () => {
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, at = new Map(drawn.map((d) => [d.p.hex, [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]]));
     return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, t: p.t, model: p.model, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs,
-      pitch: p.pitch, roll: p.roll, gear: p.gear, air: p.base?.air, rw: p.rw ? { ref: p.rw.r.ref, icao: p.rw.r.ap.icao, hd: p.rw.r.hd, mode: p.rw.mode, K: p.rw.K, s: p.onRw?.s, x: p.onRw?.x } : null,
+      pitch: p.pitch, roll: p.roll, gear: p.gear, elev: p.elev, rud: p.rud, ail: p.ail, air: p.base?.air, rw: p.rw ? { ref: p.rw.r.ref, icao: p.rw.r.ap.icao, hd: p.rw.r.hd, mode: p.rw.mode, K: p.rw.K, s: p.onRw?.s, x: p.onRw?.x } : null,
       screen: at.get(p.hex) || null }));
   };
   return {
@@ -1729,13 +1743,14 @@ void main() {
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; v_z = i_ph; }
   // (the paint's coordinates and the livery, see site/aircraft-shapes.mjs)
   // (the wing's moving parts and the reversers' sleeves, see SURF_GLSL: painted as the wing, the sleeve as its nacelle)
-  bool ms = a_m > 13.5 && a_m < 18.5;
+  bool ms = a_m > 13.5 && a_m < 20.5;
   if (ms) surfMove(p, n, v_m, a_o, a_z, i_ms);
-  v_q = gear ? vec4(0.0) : ms && a_m < 17.5 ? vec4(0.5, 0.5, 0.0, 0.0) : a_z; v_lv = int(i_lv + 0.5);
+  v_q = gear ? vec4(0.0) : ms && (a_m < 17.5 || a_m > 18.5 && a_m < 19.5) ? vec4(0.5, 0.5, 0.0, 0.0) : a_z; v_lv = int(i_lv + 0.5);
   mat3 att = ry(-i_att.x) * rx(i_att.y);
   // (the outline about a pixel and a half wide, whatever the model's size, along the corner's normal averaged over
   // the faces that meet there, so the outline is one closed hull)
-  if (u_outline > 0.5) p += a_o * 1.5 * u_pxm / i_s;
+  // (the elevators and the rudder carry their hinge in a_o: pushed out along their own normal)
+  if (u_outline > 0.5) p += (a_m > 18.5 && a_m < 20.5 ? n : a_o) * 1.5 * u_pxm / i_s;
   p = att * p; n = att * n;
   vec2 en = f * p.x + l * p.y;
   vec2 ne = f * n.x + l * n.y;
