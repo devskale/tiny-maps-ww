@@ -3110,7 +3110,8 @@ function showAircraft(hex) {
   card.style.setProperty("--livery-ink", air.ink?.(a.colour) || "#FFFFFF");
   $("cardName").textContent = a.label;
   const kindLine = (type) => {
-    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean);
+    // (the registration with a hyphen that never breaks: "G-JZEB" wrapped after "G-" on a narrow phone)
+    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r?.replace(/-/g, "\u2011")].filter(Boolean);
     $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · ");
     // (no callsign now, parked: the airline from the last one it sent, said so)
     const s0 = air?.get(hex);
