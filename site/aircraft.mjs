@@ -470,6 +470,12 @@ function attitude(p, P, dt) {
     const gam = Math.atan2(p.vzS, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
+    // (near the ground the tail limits the nose: an airliner strikes it at about 12 degrees, a long one (A321, 737-900,
+    // 777-300) already at 9 to 10; so below 30 m at most that less a margin, growing with the height gained)
+    if (sp.kind !== "heli" && !sp.fixed) {
+      const tail = clamp(12.5 - (sp.L - 33) * 0.12, 9.5, 12.5) - 1.5;
+      pitch = Math.min(pitch, tail + Math.max(0, P.h) * 0.35);
+    }
     // the bank of a coordinated turn, from the turn the readings show (their track rate, not the drawn heading's, which
     // also carries the small corrections as each reading is blended in and set the wings rocking), none under a slow
     // drift of the track, at most 25 degrees as airliners fly, and rolled in and out at an airliner's pace
