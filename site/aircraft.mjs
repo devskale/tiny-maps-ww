@@ -450,10 +450,15 @@ function attitude(p, P, dt) {
     const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
-    roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * p.om * R) / G) / R, -30, 30) * smooth(0.3, 8, P.h) : 0;
+    // the bank of a coordinated turn, from the turn the readings show (their track rate, not the drawn heading's, which
+    // also carries the small corrections as each reading is blended in and set the wings rocking), none under a slow
+    // drift of the track, at most 25 degrees as airliners fly, and rolled in and out at an airliner's pace
+    const turn = Math.abs(p.base?.om ?? p.om) < 0.4 ? 0 : (p.base?.om ?? p.om);
+    roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * turn * R) / G) / R, -25, 25) * smooth(0.3, 8, P.h) : 0;
   }
   if (!prev) { p.pitch = pitch; p.roll = roll; }
-  p.pitch += (pitch - p.pitch) * Math.min(1, dt / 0.4); p.roll += (roll - p.roll) * Math.min(1, dt / 0.5);
+  p.pitch += (pitch - p.pitch) * Math.min(1, dt / 0.4);
+  p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
   const down = sp.fixed || !up || (P.h < 300 && (p.near || p.rw) && !(p.vz > 2 && P.h > 40 && p.rw?.mode !== "app"));
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt * 0.22, 0, 1);
   p.hdg = P.hdg;
