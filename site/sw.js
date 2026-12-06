@@ -10,13 +10,15 @@
 // - /api/ (routes, departures, search): always live, never kept here
 const VERSION = "20261206015553";
 const DATA_VERSION = "5f2e385c5e6c";
+const VOICE_VERSION = "0";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
-const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
+// the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
+const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
 const MAX_TILES = 2000, MAX_ORTHO = 3000;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== TILES && k !== ORTHO) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== VOICE && k !== TILES && k !== ORTHO) await caches.delete(k);
   await self.clients.claim();
   // (the kept tiles and photos back under their caps: see kept, the count of new ones lives only as long as this worker)
   for (const [name, limit] of [[TILES, MAX_TILES], [ORTHO, MAX_ORTHO]]) await trim(await caches.open(name), name, limit).catch(() => {});
@@ -58,6 +60,16 @@ async function kept(req, name, limit, e, readable = false) {
   }
   return res;
 }
+// a voice model: kept under its address without the version (that follows the data), in the voice's own cache
+async function voice(req, e) {
+  const cache = await caches.open(VOICE);
+  const key = new URL(req.url); key.search = "";
+  const hit = await cache.match(key.href);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) e.waitUntil(cache.put(key.href, res.clone()).catch(() => {}));
+  return res;
+}
 const trimming = new Set(), puts = {};
 async function trim(cache, name, limit) {
   if (trimming.has(name)) return;
@@ -90,6 +102,7 @@ self.addEventListener("fetch", (e) => {
     // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
     const v = url.searchParams.get("v");
     if (v && v !== VERSION && v !== DATA_VERSION) return;
+    if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32)$/.test(url.pathname)) return e.respondWith(voice(req, e));
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(kept(req, DATA, 0, e));
     if (url.searchParams.has("v") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/") || url.pathname === "/blips.svg")
       return e.respondWith(kept(req, FILES, 0, e));

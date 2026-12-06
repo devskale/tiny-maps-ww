@@ -12,13 +12,23 @@ for top in ("data", "underlay", "sfx", "tts"):
             path = os.path.join(d, f)
             h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
 data_stamp = h.hexdigest()[:12]
-for name, pats in (("index.html", [r'((?:app|boot|old)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
+# the voice models (tens of MB): a version of their own, from the models alone, so new data or a pronunciation fix in
+# the lexicon does not send every visitor's voice to be downloaded again (sw.js keeps them under VOICE_VERSION)
+v = hashlib.sha1()
+for d, dirs, files in sorted(os.walk(os.path.join(ROOT, "tts"))):
+    dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+    for f in sorted(files):
+        if re.search(r"\.(onnx|wasm|f32)$", f):
+            path = os.path.join(d, f)
+            v.update(os.path.relpath(path, ROOT).encode()); v.update(open(path, "rb").read())
+voice_stamp = v.hexdigest()[:12]
+for name, pats in (("index.html", [r'((?:app|boot|old)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+', r'(const VOICE_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
                    ("move.html", [r'(move\.(?:js|css)\?v=)[0-9a-z]+']), ("move.js", [r'(favpack\.mjs\?v=)[0-9a-z]+']),
                    ("app.js", [r'((?:icons|i18n)\.js\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
     path = os.path.join(ROOT, name)
     s = open(path).read()
     for p in pats:
-        s, n = re.subn(p, lambda m: m.group(1) + (data_stamp if "DV" in p or "DATA_VERSION" in p else stamp), s)
+        s, n = re.subn(p, lambda m: m.group(1) + (voice_stamp if "VOICE_VERSION" in p else data_stamp if "DV" in p or "DATA_VERSION" in p else stamp), s)
         assert n, (name, p)
     open(path, "w").write(s)
 print("stamp", stamp, "data", data_stamp)
