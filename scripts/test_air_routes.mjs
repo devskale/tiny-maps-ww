@@ -95,5 +95,18 @@ ok(j.route === null && j.seenFrom?.icao === "LOWW" && "guess" in j, `/flight: no
 ok(["hex", "cs", "route", "dep", "eta", "usual", "hist", "trail", "pending", "owner"].every((k) => k in j), "/flight keeps its old fields");
 relay.close();
 await Deno.remove(dir, { recursive: true });
+
+// 3. the start from the aircraft's trace (adsb.lol, asked for by the card): standing in Vienna, then in the air; the
+// card asks /trace and /flight, and /flight then says where it started (not the take-off itself: est)
+const T0 = D0 + 3 * 86400;
+now = (T0 + 3000) * 1000;
+relay = createRelay({ manual: true, clock: () => now, origins: "", noRoutes: true, log: () => {}, grid: "off",
+  traceSource: async () => ({ timestamp: T0, trace: [[0, VIE.lat, VIE.lon, "ground", 5, 0, 0], [60, VIE.lat + 0.01, VIE.lon - 0.02, 1500, 160, 250, 0],
+    [2900, mid.lat, mid.lon, 37000, 440, toward(mid, "LEPA"), 0]] }) });
+relay._merge([row("4b1a05", "WZZ9XY", mid, false, 37000, 0, toward(mid, "LEPA"))], T0 + 3000, "test", null);
+const ask = async (path) => (await relay.handle(new Request("http://x" + path), { remoteAddr: { hostname: "t" } })).json();
+const [, fl] = await Promise.all([ask("/trace?hex=4b1a05"), ask("/flight?hex=4b1a05")]);
+ok(fl.seenFrom?.icao === "LOWW" && fl.seenFrom.est === true, `trace: started in ${fl.seenFrom?.icao} (est ${fl.seenFrom?.est}), guess ${fl.guess?.to?.icao ?? "none"}`);
+relay.close();
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

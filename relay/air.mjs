@@ -983,7 +983,8 @@ export function createRelay(opts = {}) {
   function arrive(a, icao, t) {
     const d = deps.get(a.hex);
     deps.delete(a.hex);
-    if (!d || !d.air || d.icao === icao) return;
+    // (an estimated start, the airport nearest a first reading low and climbing, is no start seen: nothing learnt)
+    if (!d || !d.air || d.icao === icao || d.how === "E") return;
     const A = placeOf(d.icao), B = placeOf(icao), cs = a.cs || d.cs;
     if (!A || !B || !/^[A-Z]{3}\d/.test(cs) || (d.cs && a.cs && d.cs !== a.cs)) return;
     const D = dist(A.lat, A.lon, B.lat, B.lon);
@@ -1033,10 +1034,16 @@ export function createRelay(opts = {}) {
   const guessed = new Map();
   async function guess(a, o = {}) {
     const c = guessed.get(a.hex);
-    if (c && c.pt === a.pt && !o.withhold) return c.g;
+    const dep0 = deps.get(a.hex), dk = dep0 ? dep0.icao + dep0.t + dep0.how : "";
+    if (c && c.pt === a.pt && c.dk === dk && !o.withhold) return c.g;
     const code = /^[A-Z]{3}\d/.test(a.cs) ? a.cs.slice(0, 3) : "";
     let net = code ? networkOf(code, o.prio ?? 0) : null;
     if (o.wait && net?.waits.length) { await Promise.all(net.waits); net = networkOf(code, o.prio ?? 0); }
+    const d = o.fromIcao ? { ap: placeOf(o.fromIcao), t: 0, how: "T" } : depOf(a);
+    // (estimated starts are a guess too: "probably from"; the others were seen)
+    const seen = d && d.how !== "E" ? { ap: d.ap, t: d.t, est: d.how !== "D" } : null;
+    // (the airline's route files still coming: no guess yet, a partial network would make it look surer than it is)
+    if (net?.waits.length) return { seen, to: null, p: 0, from: null, pf: 0, best: null, bestFrom: null, waiting: true };
     let pairs = net?.pairs;
     if (pairs && o.withhold) {
       pairs = new Map(pairs);
@@ -1046,12 +1053,12 @@ export function createRelay(opts = {}) {
       for (const k of legs) { const v = (pairs.get(k) || 0) - 1; if (v > 0) pairs.set(k, v); else pairs.delete(k); }
     }
     // (o.fromIcao, for the checks: the start taken as known, as a trace would give it)
-    const d = o.fromIcao ? { ap: placeOf(o.fromIcao), t: 0, how: "T" } : depOf(a);
     const r = guessRoute(a, { pairs, ports: net?.ports, from: d?.ap || null, place: placeOf, G: o.G || GUESS });
     const G = o.G || GUESS;
-    const g = { seen: d ? { ap: d.ap, t: d.t, est: d.how !== "D" } : null, to: r && r.p >= G.show ? r.to : null, p: r ? Math.round(r.p * 100) / 100 : 0,
-      from: r && !d && r.pf >= G.showFrom ? r.from : null, pf: r ? Math.round(r.pf * 100) / 100 : 0, best: r?.to || null, bestFrom: r?.from || null };
-    guessed.set(a.hex, { pt: a.pt, g });
+    const g = { seen, to: r && r.p >= G.show ? r.to : null, p: r ? Math.round(r.p * 100) / 100 : 0,
+      from: !seen && (d?.how === "E" ? d.ap : r && r.pf >= G.showFrom ? r.from : null) || null, pf: d?.how === "E" ? 1 : r ? Math.round(r.pf * 100) / 100 : 0,
+      best: r?.to || null, bestFrom: r?.from || null };
+    guessed.set(a.hex, { pt: a.pt, dk, g });
     if (guessed.size > 5000) guessed.delete(guessed.keys().next().value);
     return g;
   }
@@ -1499,14 +1506,14 @@ export function createRelay(opts = {}) {
       if (!a) return reply(req, { hex: null }, 5);
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
       // (no checked route: the start the relay saw and the destination guessed, see guess)
-      const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null])
-        .then(async ([rt, al]) => {
-          if (rt || a.ground) return [rt, al, false, null];
-          // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf)
-          if (!depOf(a) && traces.has(a.hex)) await traces.get(a.hex).p;
-          return [rt, al, false, await guess(a, { prio: 2, wait: true })];
-        });
-      const [rt, al, pending, gs] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true, null]), 2500))]);
+      const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null]);
+      const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
+      let gs = null;
+      if (!pending && !rt && !a.ground) {
+        // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf; 1.5 s at most)
+        if (!depOf(a) && traces.has(a.hex)) await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(r, 1500))]);
+        gs = await guess(a, { prio: 2 });
+      }
       // (the time zone where it is known: the airports with boards; never guessed)
       const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon, tz: apByIcao.get(p.icao)?.tz || null };
       // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
@@ -1515,17 +1522,17 @@ export function createRelay(opts = {}) {
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
-        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending,
+        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending || !!gs?.waiting,
         // (with a checked route: whether it comes from a flight the relay saw whole; without: where the relay saw it take
         // off or stand (est. when not the take-off itself), and the destination (and start) guessed, only when sure
         // enough, with the share p of the guess's weight; a page from before ignores these)
         routeSeen: rt?.src === "seen", seenFrom: gs?.seen ? { ...pl(gs.seen.ap), t: gs.seen.t, est: gs.seen.est } : null,
-        guess: gs?.to ? { to: pl(gs.to), p: gs.p, from: gs.from ? pl(gs.from) : null, pf: gs.from ? gs.pf : null } : null,
+        guess: gs?.to || gs?.from ? { to: gs.to ? pl(gs.to) : null, p: gs.to ? gs.p : null, from: gs.from ? pl(gs.from) : null, pf: gs.from ? gs.pf : null } : null,
         squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
         // (the autopilot's settings, while the reading is at most a minute old: the cockpit's instruments)
         nav: a.nav && clock() / 1000 - a.pt <= 60 ? a.nav : null,
         owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
-          was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending ? 1 : 10);
+          was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending || gs?.waiting ? 1 : 10);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();

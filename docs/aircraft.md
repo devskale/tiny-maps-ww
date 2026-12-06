@@ -196,9 +196,10 @@ with a route; DLH 92 %, AUA 98 %). Three things fill the gap, all in `relay/air.
   card asks adsb.lol for the trace anyway; /flight waits for that answer when the card asked). It counts as the
   flight's start while the aircraft is in the air, not longer than the way from there at 100 m/s plus half an hour,
   flying away from there; the next landing ends it. A checked route whose start lies over 30 km from a start seen
-  (not an estimated one) is dropped. Kept a day in `deps.json` in `AIR_STATE_DIR`. In the recording the start seen
-  matched the checked route's start in 515 of 523 samples.
-- **Flights seen whole**: a start seen, then a landing (or a reading on the ground) at another airport in a plausible
+  (not an estimated one) is dropped. Kept a day in `deps.json` in `AIR_STATE_DIR`. An estimated start counts as a
+  guess ("vermutlich aus"), never as seen, and teaches no route. In the recording the start seen matched the checked
+  route's start in all 262 samples that had both.
+- **Flights seen whole**: a start seen (not an estimated one), then a landing (or a reading on the ground) at another airport in a plausible
   time for the way between, is learnt as the callsign's route: an "F" event in the day files (`{c, k: "F", a, t, f,
   o}`; a relay from before ignores them, the usual times look at "L" and "D" only). For seven days the newest flight
   seen whole under a callsign is its route wherever it fits (the same check as standing data), before standing data.
@@ -218,12 +219,15 @@ with a route; DLH 92 %, AUA 98 %). Three things fill the gap, all in `relay/air.
   4,500 km weigh less), and a start seen keeps only its legs. The share of all weight on the best destination, with a
   fixed weight for "somewhere else", is its certainty `p`; climbing out under 10,000 ft gives no destination (Geneva's
   departures to Lisbon first head for Zurich). Shown from `p` 0.6; the start guessed the same way from 0.7. Worked
-  out only when a card asks, kept while the reading is the same; for an airline whose route files go by the
-  callsign's first digit (RYR, WZZ, EZY, EJU) the first card fetches the other nine as well, once a day, a second
-  apart as ever. `/health` counts the flights seen whole (`flights`).
+  out only when a card asks, kept while the reading and the start are the same; for an airline whose route files go
+  by the callsign's first digit (RYR, WZZ, EZY, EJU) the first card fetches the other nine as well (a second apart as
+  ever, then kept with the other files); until they are there /flight sends no guess and says `pending` (the card asks
+  again in five seconds), a part of the network would make a guess look surer than it is. `/flight` waits at most 1.5 s
+  for a trace the card asked for. `/health` counts the flights seen whole (`flights`).
 
 `/flight` sends, when there is no checked route, `seenFrom` (`{icao, iata, name, city, lat, lon, tz, t, est}`, `est`
-when not the take-off itself) and `guess` (`{to, p, from, pf}`, null when not sure enough), and `routeSeen: true` when
+when not the take-off itself) and `guess` (`{to, p, from, pf}`, `to` or `from` null when not sure enough, null when
+neither is), and `routeSeen: true` when
 the checked route comes from a flight seen whole; a page from before ignores them. The card then says "Ziel
 vermutlich Palma" with a small "geschätzt" tag, and under it "Gestartet in Wien · 10:42" (the time only when the
 relay saw the take-off) or "vermutlich aus Wien"; with neither, "Route nicht bekannt" as before, now only once
@@ -231,8 +235,10 @@ relay saw the take-off) or "vermutlich aus Wien"; with neither, "Route nicht bek
 
 Measured with `scripts/air_route_eval.mjs` (the recording played through the relay on its own clock, the route files
 from a local copy of standing data, no network; the truth is the checked route of callsigns that have one, with that
-callsign's own legs taken out of the network first, or a landing later in the recording). The weights were tuned on
-the aircraft of one half (by transponder address) and are reported on both:
+callsign's own legs taken out of the network first, or a landing later in the recording). The aircraft are split in
+two halves by transponder address and both are reported; the weights were chosen while looking at both, so there is
+no held-out set and the numbers are likely a little better than on another day. A sample every two minutes, so one
+aircraft counts several times:
 
 | | Half A (tuned on) | Half B |
 |---|---|---|
@@ -242,9 +248,12 @@ the aircraft of one half (by transponder address) and are reported on both:
 | all | 724/773, 93.7 % | 615/690, 89.1 % |
 | shown at all (of the samples with a truth) | 28.4 % | 26.0 % |
 
-Without a checked route, the guesses shown were right against the landing seen later in 36 of 41 samples. The start
-guessed (pf 0.7 or more, no start seen) was right in 796 of 829. Overall: a checked route or a shown guess for 84.8 %
-of the samples (was 79.6 %), with a start seen 86.9 %, with a start guessed 88.4 %. The certainty is the limit: at
+Without a checked route, the guesses shown were right against the landing seen later in 36 of 41 samples (11
+aircraft). The low-cost airlines alone fare worse than the whole: right in 302 of 361 shown samples (84 %; WZZ 35/41
+from 10 aircraft, RYR 116/142 from 35, EJU 20/27, WUK 30/38, PGT 29/31, EWG 12/17), shown for about a fifth of them.
+The start guessed (pf 0.7 or more, or estimated; no start seen) was right in 1049 of 1090. Overall: a checked route or
+a shown guess for 84.8 % of the samples (was 79.6 %; WZZ 70.7 % to 78.0 %), with a start seen 86.1 %, with a start
+guessed 88.4 %. The certainty is the limit: at
 `p` 0.5 a third of the samples would get a guess, 87 to 88 % of them right; at 0.3 nearly 60 %, three in four right.
 The flights seen whole are not in these numbers (24 minutes), nor is the trace's start (offline). In the Frankfurt
 recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or

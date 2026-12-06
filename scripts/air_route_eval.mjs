@@ -98,7 +98,15 @@ for (const ph of ["cruise", "climb", "descent", null]) {
   const L = S.filter((x) => !ph || x.phase === ph);
   console.log(`  ${ph || "all"}: ${judge(L.filter((x) => x.half === "A"))} | ${judge(L.filter((x) => x.half === "B"))}`);
 }
-console.log(`  no checked route, by the landing seen later: ${judge(none)}`);
+const hexes = (L) => new Set(L.map((x) => x.hex)).size;
+const landedNone = none.filter((x) => shown(x) && truthOf(x));
+console.log(`  no checked route, by the landing seen later: ${judge(none)} (${hexes(landedNone)} aircraft)`);
+// the low-cost airlines the complaint was about, and a few others: shown and right where the truth is known
+console.log(`per airline, guesses shown (p >= ${G.show}) where the truth is known: right/shown (aircraft), shown share`);
+for (const code of ["WZZ", "WMT", "WUK", "RYR", "EZY", "EJU", "EZS", "PGT", "EWG", "VLG", "DLH", "AUA"]) {
+  const L = S.filter((x) => x.al === code && truthOf(x)), k = L.filter((x) => shown(x));
+  if (L.length) console.log(`  ${code}: ${cnt((x) => x.best === truthOf(x), k)}/${k.length} (${hexes(k)} aircraft), shown ${pct(k.length, L.length)} of ${L.length}`);
+}
 console.log("threshold sweep (all samples with a truth: shown share, right share), half A | half B:");
 for (const th of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
   const row = ["A", "B"].map((h) => { const L = S.filter((x) => x.half === h && truthOf(x)); const k = L.filter((x) => shown(x, th)); return `${pct(k.length, L.length)} shown, ${pct(cnt((x) => x.best === truthOf(x), k), k.length)} right`; });

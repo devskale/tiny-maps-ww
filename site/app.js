@@ -3305,6 +3305,8 @@ function showAircraft(hex) {
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
       const j = await flightInfo(hex);
+      // (no answer from the relay: the row's "no route" is said as before)
+      if (!j) asked = true;
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
       asked = true;
