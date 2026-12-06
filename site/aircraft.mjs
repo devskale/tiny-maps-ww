@@ -172,9 +172,15 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   // (the same reading again: compared with what came, not with the base the noise filter below made of it)
   if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
-  const air = alt != null;
-  const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
+  // (around lift-off transponders often still say "on the ground" for a reading or two after the first in the air, and
+  // the aircraft was put back on the runway, rolled and rose again: a ground reading at flying speed right after air
+  // ones, while the height carried on from those is still well above the ground, is taken as in the air, its height and
+  // climb carried on. A real landing is slower or comes down to the ground on its own)
+  let air = alt != null, held = null;
+  if (!air && was?.air && (gs || 0) > 70 && t0 - was.t0 < 20) { const q = predict(was, t0); if (q.h > 8) held = q; }
+  if (held) air = true;
+  const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
+    vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
   if (!air && was && !was.air) {
@@ -382,7 +388,7 @@ function onRunway(p, P, n, dt, nowMs) {
     const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), flying = (w.mode === "app" && !landed) || w.mode === "climb";
     // (in steps of at most 50 ms: far out frames come a second apart, and one long step would overshoot; the target
     // moves on at its own speed within the frame)
-    const n = Math.ceil(dt / 0.05), h = dt / n, s0 = s - along * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, s0 = s - along * dt;
     for (let i = 1; i <= n; i++) {
       const lagging = s0 + along * h * i - F.s;
       const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
@@ -416,7 +422,7 @@ function onRunway(p, P, n, dt, nowMs) {
     const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
     w.hPrev = H;
     if (w.y == null) { w.y = H; w.yv = 0; }
-    const n = Math.ceil(dt / 0.05), h = dt / n, H0 = H - Hv * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, H0 = H - Hv * dt;
     for (let i = 1; i <= n; i++) {
       w.yv = clamp(w.yv + clamp(1.2 * (H0 + Hv * h * i - w.y) + 2.2 * (Hv - w.yv), -4, 4) * h, -20, 30);
       w.y = Math.max(0, w.y + w.yv * h);
@@ -676,8 +682,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       last = q;
     }
     // the rest: the great circle to the destination in pieces of at most 60 km, the height along a plausible profile
+    // (only in the air above 1,000 m and on an overview, below zoom 12: on the ground, on take-off and landing and close
+    // up behind the aircraft a line shooting off its nose to a far city tells nothing and is in the way)
     const to = routeSel.to;
-    if (to && Number.isFinite(to.lat) && !(p.base && !p.base.air && Math.hypot((to.lon - p.pose.lon) * 111320 * Math.cos(to.lat * R), (to.lat - p.pose.lat) * 111320) < 5000)) {
+    if (to && Number.isFinite(to.lat) && p.base?.air && p.pose.h > 1000 && map.getZoom() < 12) {
       const a = { lat: p.pose.lat, lon: p.pose.lon }, d = gcDist(a, to), n = Math.min(120, Math.max(4, Math.ceil(d / 60000)));
       const h0 = p.pose.h, climbing = (p.base?.vr || 0) > 2.5 && h0 < 9000, cruise = climbing ? Math.min(11000, Math.max(h0, 3000 + d / 40)) : h0;
       let prev = { lat: a.lat, lon: a.lon, h: h0 }, at2 = 0;
@@ -911,8 +919,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // (no need to put the map's range back, and no asking the GPU for it, which made every frame wait: the map
         // sets its whole state afresh after a layer of its own)
         if (sep) { gl.depthRange(0, 1); gl.depthMask(true); }
-        gl.uniform1f(prog.u.u_outline, 1);
-        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        // (the outline is a pixel and a half wide at the view's middle; from the cockpit that middle lies far ahead and an
+        // aircraft near the window got a border many pixels thick: none in the cockpit view, the aircraft are big there)
+        if (!hidden) {
+          gl.uniform1f(prog.u.u_outline, 1);
+          for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        }
         gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
@@ -1316,7 +1328,9 @@ void main() {
   // (close in, two planes standing over each other at a gate (drawn larger than they are, and their positions a
   // little off) have their wings at the same height, and the two fought over those pixels: each is lifted by its own
   // fraction of a metre, so one is always above)
-  float lift = u_sep > 0.5 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
+  // (close up a little lift per aircraft keeps two in the same place from flickering through each other; only in the air,
+  // on the ground it made them hover a metre or two over the runway)
+  float lift = u_sep > 0.5 || i_ll.z * 6378137.0 < 5.0 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
   gl_Position = place(vec3(en * i_s, (p.z + lift) * i_s));
   // (far out each plane is drawn many times its size, and two near each other then cut through one another in space,
   // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
@@ -1330,7 +1344,7 @@ void main() {
   }
 }`;
 // the paint: the airline's livery, the windows, doors and cockpit windows (paint() in site/aircraft-shapes.mjs), lit by
-// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line dashed; a propeller
+// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line solid and faint; a propeller
 // or rotor: its blades turning over a faint disc
 const PLANE_FS = `#version 300 es
 precision highp float; uniform float u_dash; uniform float u_time;
@@ -1340,7 +1354,9 @@ void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
   if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
-  if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
+  // (the line down to the ground: solid and faint; dashed, its dashes slid along it with every change of zoom and
+  // looked like falling rain)
+  if (m == 7) { o = vec4(v_c, 1.0) * v_a * 0.55; return; }
   if (m == 10) { if (v_bl > 0.5 && fract(v_z / max(u_dash * 1.8, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);
