@@ -708,13 +708,44 @@ Third round (2026-12-06, evening):
 
 ### The 747 outside (2026-12-06)
 
-The upper deck runs to about 40 % of the length on the -400 and the -8I and rises over the first six metres behind
-the nose. The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck (27 %), no cabin
-windows, the main deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type
-code, so the cargo airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux,
-Kalitta, Atlas, AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others). Not done: the cargo door is painted on
-both sides (the real one is on the left only), the nose cargo door's seam is not drawn, the nose and cockpit windows
-are as before.
+Since the evening of 2026-12-06 the 747 is built from Boeing's dimensioned drawings, not by eye: "747-400 Airplane
+Characteristics for Airport Planning" (D6-58326-1 rev F, December 2024; 2.2.1 general dimensions, 2.3.1 ground
+clearances, 2.5.1 cabin cross-sections) and the 747-8's (D6-58326-3 rev E, 2.2.2), both free on boeing.com
+(commercial/airports/plan-manuals). The side, top and front views were rendered at 600 dpi and measured at their
+scale (32.1 px a metre); only numbers went into the code (`G747`, `body747` in site/aircraft-shapes.mjs):
+
+- Fuselage 6.5 m wide and 7.22 m high (the drawing's main deck; the old model had 6.5 by 6.5). Per station of the
+  nose (0 to 14 m, 26 stations) its top, bottom and half width from above: the radome's tip 0.26 m below the centre
+  line (46 % of the height up), the lower contour reaching the belly only at 14 m, the upper one rising through the
+  windscreen (steeper from 4 m) to the upper deck's top, 4.46 m over the centre line (0.85 m over the main deck's top)
+  at 11 m. Full width at 13 m.
+- Sections: below their widest height half an ellipse, above it narrowing toward the top as on the cross-section
+  drawings (the forward cabin's at 5.5 m an egg pointed at the top, widest at 44 % of its height; the upper deck's a
+  tall rounded arch). One surface from the nose to the tail cone, no separate hump, so no crease or notch.
+- Upper deck level to 20.5 m, fairing down to the main deck's top at 29.8 m (slowly at first, as drawn); the -8's
+  level to 27 m and down at 38 m; the freighters' short one 13 and 23 m.
+- Tail cone: the underside straight and upswept from 40 m, the top level to 62 m, ending at 68.7 m (the fin overhangs
+  to 70.67 m).
+- Wing as drawn (root leading edge at the fuselage's side 21.1 m from the nose, root chord 15 m, tip leading edge 46.4
+  m, the trailing edge's kink 12.8 m out); engines' inlets at 23.0 and 32.2 m, 11.68 and 21.0 m out, the inboard
+  ones 1 m lower; nacelles 2.75 m across; fin root 54.6 m, chord 12 m, top 13.66 m over the centre line; tailplane
+  root 58.8 m, span 22.17 m; nose gear 7.75 m from the nose, wing gear 33.35 m (track 11.0 m), body gear 3.07 m behind
+  it (track 3.84 m); belly 1.95 m over the ground.
+- The -8: 4.1 m longer ahead of the wing, 1.48 m behind it; its engines, gear and tail moved by them as drawn (inlets
+  27.25 and 35.86 m, wheelbase 29.66 m).
+- Windows as drawn: the main deck's from 2 m behind the nose (ahead of door 1 too) at the centre line, the upper
+  deck's at 2.79 m from 9.6 to 21 m with the upper deck's exit at 15.3 m, doors at 9.5, 18.8, 30.6, 42.4 and 55.1 m;
+  both rows and the cockpit windows placed by height (the paint gets the height on the 747: `surf` 4 and more), so
+  they run level where the nose's sections change fast.
+
+Checked by rendering the side view at the drawing's scale over it (scratch tool `overlay.py`): nose, upper deck,
+fairing, tail cone, fin, engines and gear on the drawn lines.
+
+The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck, no cabin windows, the main
+deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type code, so the cargo
+airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux, Kalitta, Atlas,
+AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others). Not done: the cargo door is painted on both sides (the
+real one is on the left only), the nose cargo door's seam is not drawn.
 
 ## Weak points
 
