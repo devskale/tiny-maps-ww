@@ -1293,6 +1293,32 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
     ride(hex) { rideHex = hex || null; schedule(0); },
+    // (read only, for the departure's sounds in flying along, site/departure.mjs: where on its airport's taxiway network
+    // the drawn aircraft is and where its latest reading is (a little ahead on the ground), the runway end that reading
+    // is on, facing its way, and what the network made of the readings: pushed back, lined up, a take-off roll)
+    groundOf(hex) {
+      const p = planes.get(hex), ap = p?.near;
+      if (!p?.pose || !p.base || !ap) return null;
+      const st = p.gr || {}, at = (lat, lon) => GROUND?.edgeAt?.(ap.icao, lat, lon) || null;
+      const end = (lat, lon, trk) => {
+        const x = (lon - ap.lon) * ap.kx, y = (lat - ap.lat) * ap.ky;
+        let best = null;
+        for (const d of ap.dirs) {
+          const s = (x - d.ax) * d.ux + (y - d.ay) * d.uy, c = Math.abs((x - d.ax) * d.vx + (y - d.ay) * d.vy);
+          if (s < -60 || s > d.L + 60 || c > d.w / 2 + 25) continue;
+          const off = Math.abs(((trk - d.hd + 540) % 360) - 180);
+          if (off < 50 && (!best || off < best.off)) best = { d, off };
+        }
+        if (!best) return "";
+        // (of "11/29" the end it faces: the number nearest its heading in tens of degrees)
+        const parts = best.d.ref.split("/"), hd = best.d.hd / 10;
+        return parts.sort((m, n) => Math.abs((((parseInt(m) - hd) % 36) + 54) % 36 - 18) - Math.abs((((parseInt(n) - hd) % 36) + 54) % 36 - 18))[0] || "";
+      };
+      return { icao: ap.icao,
+        ends: [...new Set(ap.dirs.flatMap((d) => d.ref.split("/")))],
+        here: at(p.pose.lat, p.pose.lon), ahead: at(p.base.lat, p.base.lon), rwAhead: end(p.base.lat, p.base.lon, p.base.trk ?? p.hdg),
+        push: !!st.keys?.at(-1)?.rev, lined: !!st.catchUp, roll: !!st.roll || p.rw?.mode === "to", delay: GROUND?.delay?.(p, relayNow()) ?? 0 };
+    },
     // (an aircraft's route over the map: { hex, trail (the relay's), to: { lat, lon } or null }; null takes it away)
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera

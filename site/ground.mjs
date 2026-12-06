@@ -676,5 +676,12 @@ export function createGround(load) {
   }
   // (how far behind real time it is drawn, in seconds; 0 when the network does not have it)
   const delay = (p, T) => (p.gr?.active ? Math.max(0, T - p.gr.tau) : 0);
-  return { reading, step, graphOf, snapLL, delay, _graphs: graphs };
+  // (read only, for the departure's sounds in flying along: the network's edge nearest a place, its kind and name)
+  function edgeAt(icao, lat, lon, tol = 35) {
+    const G = graphOf(icao);
+    if (!G) return null;
+    const [x, y] = xy(G, lat, lon), q = snap(G, x, y, tol);
+    return q ? { cls: G.cls[q.e], ref: G.edges[q.e].ref, d: q.d } : null;
+  }
+  return { reading, step, graphOf, snapLL, delay, edgeAt, _graphs: graphs };
 }

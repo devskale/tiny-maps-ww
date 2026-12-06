@@ -4175,7 +4175,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
+  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4324,6 +4324,26 @@ function flyPhase(f, a, P) {
     const agl = P.h / 0.3048;
     if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(flyFamily(a)); }
   }
+  // (the departure: opened on the ground at the stand or rolling to the runway, never after flying in to land; see
+  // site/departure.mjs. Once, the voices for it made ahead now)
+  if (!f.depTried && f.cabin && flySound()) {
+    f.depTried = true;
+    if (a.ground && !f.wasAir && (a.gs ?? 0) < 40 && !/^L:/.test(a.st || "")) import(`./departure.mjs?v=${V}`).then((m) => {
+      if (flying !== f) return;
+      const g = air.groundOf?.(f.hex), names = f.cabin.names(LANG, a.airline || f.info?.airline?.name || "", r?.to ? r.to.city || r.to.name || "" : "");
+      const say = (opts) => (text) => enVoice().then((e) => e?.synthesize(text, opts));
+      if ((a.gs ?? 0) < 1) f.cabin.enginesOff();
+      f.dep = m.departureSound({ cabin: f.cabin, cs: a.cs || "", lang: LANG, airline: names.airline, city: names.city, ends: g?.ends || [], quiet: () => !flySound(),
+        cabinSynth: (LANG === "de" || LANG === "en") && HAS_VOICE ? (text) => loadVoice()?.then(() => voice.engine?.synthesize(text, 0)) : null,
+        ctrlSynth: say({ voice: "F2", speed: 1.12, pitchRange: 0.8 }), crewSynth: say({ voice: "M2", speed: 1.15, pitchShift: -0.1, pitchRange: 0.7 }),
+        onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
+    }).catch(() => {});
+  }
+  if (f.dep) {
+    const g = air.groundOf?.(f.hex);
+    f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
+      here: g?.here || null, ahead: g?.ahead || null, rwAhead: g?.rwAhead || "" });
+  }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
   if ((f.view === "cockpit" || ph === "approach" || st === "L") && f.cabin && flySound() && a.cls !== "H") calloutWords(f, flyFamily(a));
 }
@@ -4334,11 +4354,11 @@ const flyFamily = (a) => (/^A[0-9]/.test(a.t || "") || /^BCS/.test(a.t || "") ? 
 // the voice the cabin plays a tone for each
 let raVoice = null;
 const raMade = new Map();
+const enVoice = () => (raVoice ??= voiceEngine(new URL(`/tts/en.mjs?v=${DV}&de=0`, location.href).href).catch(() => { raVoice = null; return null; }));
 function calloutWords(f, family) {
   if (f.raFor === family) return;
   f.raFor = family;
-  raVoice ??= voiceEngine(new URL(`/tts/en.mjs?v=${DV}&de=0`, location.href).href).catch(() => { raVoice = null; return null; });
-  raVoice.then((e) => e && f.cabin?.prepareCallouts(family, (w) => raMade.get(w) ?? e.synthesize(w, { voice: "M2", speed: 1.05, pitchShift: -0.25, pitchRange: 0.15 }).then((r) => (raMade.set(w, r), r))));
+  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => raMade.get(w) ?? e.synthesize(w, { voice: "M2", speed: 1.05, pitchShift: -0.25, pitchRange: 0.15 }).then((r) => (raMade.set(w, r), r))));
 }
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
