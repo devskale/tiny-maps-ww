@@ -142,7 +142,7 @@ const WORLD_KIND = ["match", ["coalesce", ["get", "subclass"], ""],
   "place_of_worship", "kirche", "marketplace", "markt", "supermarket", "supermarkt", "tobacco", "trafik", "books", "buch", "clothes", "mode",
   "hairdresser", "friseur", "tattoo", "tattoo", "hotel", "hotel", "hostel", "hotel", "drinking_water", "trinkbrunnen", "toilets", "wc",
   "atm", "bankomat", "pharmacy", "apotheke", "post_office", "post", "bicycle_rental", "citybike", "charging_station", "laden", "fuel", "tanke",
-  "car_repair", "werkstatt", "car_wash", "waschanlage", "hospital", "spital", "police", "polizei", "university", "uni", "college", "uni",
+  "car_repair", "werkstatt", "car_wash", "waschanlage", "taxi", "taxi", "hospital", "spital", "police", "polizei", "university", "uni", "college", "uni",
   "swimming_pool", "bad", "water_park", "bad", "playground", "spielplatz", "dog_park", "hundezone", "fitness_centre", "fitness", "stadium", "stadion",
   "attraction", "sehenswert", "viewpoint", "aussicht", "station", "bahnhof", "halt", "bahnhof", "tram_stop", "tram", "subway", "ubahn",
   ""];
@@ -162,7 +162,7 @@ const GLYPH = {
   vegan: "#9BE67A", vegetarisch: "#9BE67A", koscher: "#8FB8FF", halal: "#7FE0B0", bibliothek: "#FFFFFF", kirche: "#FFFFFF",
   buch: "#FFFFFF", hotel: "#8FB8FF", trinkbrunnen: "#7EDCFF", wc: "#FFFFFF", bankomat: "#9BE67A", post: "#FFCC3D",
   laden: "#9BE67A", uni: "#FFFFFF", spielplatz: "#FFCC3D", hundezone: "#F6D9A8", fastfood: "#FFB45E",
-  werkstatt: "#FF86B0", waschanlage: "#7EDCFF",
+  werkstatt: "#FF86B0", waschanlage: "#7EDCFF", taxi: "#FFCC3D",
 };
 // diet kinds repeat places that already have a blip, so they only show when picked in the legend
 const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
@@ -581,8 +581,8 @@ if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() 
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
 /* ---------- blips ---------- */
-// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, then legend order
-const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, ["get", "c"]];
+// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, taxi rank, then legend order
+const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, "taxi", -0.4, ["get", "c"]];
 let CATS = [], GROUPS = [], poiFC = null;
 const IMAGES = new Map();
 // The zoom at which a kind comes into view while many kinds are on: rare ones from far away, everyday shops close up.
@@ -592,6 +592,7 @@ const FROM = {
   koscher: 12.4, halal: 12.4, uni: 12.4, apotheke: 15, werkstatt: 15,
   kaffeehaus: 15, bar: 15, club: 15, eis: 15, trafik: 15, polizei: 15, tanke: 15, wirtshaus: 15, kebab: 15, pizza: 15,
   vegan: 15, hotel: 15, bibliothek: 15, kirche: 15, buch: 15, post: 15, restaurant: 15, tram: 15, fastfood: 15,
+  taxi: 15,
   bus: 15,   // (in the tram's layer, so it wins over shops as the tram does, but only from street level: see BUS_FROM)
 };
 // thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
@@ -2248,7 +2249,8 @@ async function openCard(f) {
   }
   if (!det || cardPlace !== me) return;
   // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
-  const [hours, addr, web, phone, cuisine, , lines, diva, buses] = det;
+  // (a taxi rank's operator and number of places at 9 and 10)
+  const [hours, addr, web, phone, cuisine, , lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2263,6 +2265,7 @@ async function openCard(f) {
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
+  if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
   if (lines || buses) {
@@ -2943,6 +2946,16 @@ async function maybeAircraft() {
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
 map.on("moveend", maybeAircraft);
+// the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
+let standsOn = false;
+function maybeStands() {
+  if (standsOn || map.getZoom() < 15.5) return;
+  standsOn = true;
+  Promise.all([import(`./stands.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startStands(map, { airports: r.default,
+    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id }))
+    .catch(() => { standsOn = false; });
+}
+map.on("moveend", maybeStands);
 map.once("idle", maybeAircraft);
 if (AIR_BASE) {
   $("rowAircraft").hidden = false;
