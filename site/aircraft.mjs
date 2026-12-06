@@ -868,9 +868,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9, wallOff = null;
+  // (the relay's time at the frame's own moment, now: the wall clock's lead on the frame clock kept smooth, so every
+  // aircraft moves on by the frames' even time and not by the wall clock read during the frame, whole milliseconds and
+  // late by whatever ran before in it; a few centimetres more or less per frame, seen against the runway close by)
+  const relayAt = (now) => {
+    const w = Date.now() - now;
+    wallOff = wallOff == null || Math.abs(w - wallOff) > 250 ? w : wallOff + (w - wallOff) * 0.02;
+    return (wallOff + now) / 1000 + (offset ?? 0);
+  };
   function poses(now) {
-    const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
+    const T = relayAt(now), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
     for (const [hex, p] of planes) {
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
