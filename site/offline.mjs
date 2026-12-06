@@ -474,14 +474,13 @@ export async function searchPlaces(q, norm, ref) {
   if (q.length < 2) return [];
   NAMES ??= (async () => {
     const out = [], seen = new Set();
-    for (const name of await caches.keys()) {
-      if (!name.startsWith("pack-")) continue;
+    // (from each package's list of files: a cache of tens of thousands of tiles cannot list its keys in Chrome)
+    for (const [, entries] of await installed()) for (const { name, meta } of entries) {
       const c = await caches.open(name);
-      for (const req of await c.keys()) {
-        const path = new URL(req.url).pathname;
+      for (const path of meta.files || []) {
         if (!/^\/data\/at\/c\/[\d_-]+\.json$/.test(path) || seen.has(path)) continue;
         seen.add(path);
-        const j = await c.match(req).then((r) => r.json()).catch(() => null);
+        const j = await c.match(path).then((r) => r.json()).catch(() => null);
         for (const [cat, lon, lat, nm] of j?.p || []) if (nm) out.push([norm(nm), nm, lon, lat, cat]);
       }
     }
