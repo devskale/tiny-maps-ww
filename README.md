@@ -105,9 +105,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   same happens for a place you linger on. On the underground, in the mountains or abroad without roaming the map
   opens and works; only routes, departures and the address search need a connection.
 - **Offline maps to download.** In the settings, under Offline maps: all of Austria with every place and the Vienna
-  timetable (about 270 MB), street detail for Austria (about 400 MB more), every state capital, Helsinki, Oslo and
-  London with their timetables, every address in Austria and the voice for your language. Each download shows its
-  size first, can be paused and goes on after a reload. Without a connection the search finds the downloaded places.
+  timetable (about 270 MB), street detail for Austria (about 400 MB more), the whole world at overview zooms (77 MB),
+  every state capital, Helsinki, Oslo and London with their timetables, every address in Austria and the voice for
+  your language. Each download shows its size first, can be paused and goes on after a reload. Without a connection
+  the search finds the downloaded places.
   The maps are rebuilt once a month ([how](docs/offline.md)).
 
 ## From one city to the whole world

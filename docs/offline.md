@@ -22,6 +22,7 @@ the device keeps: the tiles stay gzip-compressed on the device.
 | Adressen in Österreich | `data/at/a` (built apart, `scripts/addresses.py`) | 57 MB |
 | Detaillierte Gebäude in Wien | `data/wien/bkm` (built apart, `scripts/fetch_bkm.py`) | 55 MB |
 | Stimme für Ansagen | the voice for the page's language and its runtime: German 55, English 26, Turkish, Polish, Croatian/Bosnian/Serbian 35 MB each | |
+| Welt-Übersicht | the whole world at zoom 0 to 6, the world page's files | 77 MB |
 | (the map's letters) | Noto Sans Regular, Bold and Italic, every range but Chinese, Japanese and Korean (MapLibre draws those with the device's own font) | 6 MB, once, with the first map package |
 
 The list a visitor sees comes from `site/offline/packs.json`, written by every deploy, so the sizes of the app's own
@@ -53,16 +54,18 @@ against offline from the packages, the three views look the same.
 
 ### The world overview
 
-Not built yet. Planetiler's planet build needs about 32 GB of memory, 128 GB of fast disk and a few hours, which the
-build machine does not have to spare. Two ways, cheapest first:
-
-1. Ask OpenFreeMap (info@openfreemap.org) whether a monthly extract of zoom 0 to 6 from its weekly planet file
-   (5,461 tiles, 112 MB, read with range requests from `btrfs.openfreemap.com`) is fine. Identical tiles, almost no
-   load on their side.
-2. A rented machine once a month for the planet build (a few hours on 64 GB), keeping only zoom 0 to 6.
-
-A build from Natural Earth alone would lose the city names and roads the world page draws from OpenStreetMap.
-`scripts/offline_packs.py tiles --world W.mbtiles` takes such a file once there is one; the package then shows by itself.
+Built here too, from the whole planet (`sh scripts/offline_build.sh world`): the planet file (96 GB, week of
+30 November 2026) downloaded once with its MD5, filtered with osmium to what zoom 0 to 6 draws
+(`scripts/offline_world_filter.txt`: places, borders, big roads and railways, water, glaciers, towns as areas,
+airports, parks; 13.9 GB after 28 minutes), the planet deleted right after, then Planetiler on the filtered file with `--maxzoom=6`.
+Natural Earth and the ocean polygons come as Planetiler fetches them. The filter was checked on the Austria extract:
+zoom 3 to 6 from the filtered file and from the whole one have the same features in every layer and class.
+Planetiler took 15 minutes on the filtered file and wrote 5,461 tiles, 75 MB (OpenFreeMap's zoom 0 to 6: 112 MB, mostly
+for more translated names: Wikidata is not fetched for the planet, which would take hours at its rate limit; the names
+in OpenStreetMap's own `name:xx` tags and those already in the cache are used). Against OpenFreeMap's live tiles of
+22 November at zoom 2, 4 and 6 (Europe, the USA, Spain) the layers and classes are the same up to a few features
+(1,666 against 1,667 at zoom 2; a bay or strait name, a village, a park); rendered in the map's style zoom 2 and 4
+look the same, at zoom 6 a few more town names find room.
 
 ## Files and hosting
 
