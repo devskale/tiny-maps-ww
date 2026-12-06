@@ -142,7 +142,7 @@ const WORLD_KIND = ["match", ["coalesce", ["get", "subclass"], ""],
   "place_of_worship", "kirche", "marketplace", "markt", "supermarket", "supermarkt", "tobacco", "trafik", "books", "buch", "clothes", "mode",
   "hairdresser", "friseur", "tattoo", "tattoo", "hotel", "hotel", "hostel", "hotel", "drinking_water", "trinkbrunnen", "toilets", "wc",
   "atm", "bankomat", "pharmacy", "apotheke", "post_office", "post", "bicycle_rental", "citybike", "charging_station", "laden", "fuel", "tanke",
-  "car_repair", "werkstatt", "car_wash", "waschanlage", "taxi", "taxi", "hospital", "spital", "police", "polizei", "university", "uni", "college", "uni",
+  "car_repair", "werkstatt", "car_wash", "waschanlage", "hospital", "spital", "police", "polizei", "university", "uni", "college", "uni",
   "swimming_pool", "bad", "water_park", "bad", "playground", "spielplatz", "dog_park", "hundezone", "fitness_centre", "fitness", "stadium", "stadion",
   "attraction", "sehenswert", "viewpoint", "aussicht", "station", "bahnhof", "halt", "bahnhof", "tram_stop", "tram", "subway", "ubahn",
   ""];
