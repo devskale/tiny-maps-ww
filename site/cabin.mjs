@@ -396,7 +396,8 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
     // (the engines must run: rolling faster than a tug pushes, or in the air, whatever the departure's sounds missed)
     if (engOff && (kt > 25 || !ground)) enginesOn();
-    if (startAt != null && t - startAt > 100) startAt = null;
+    // (the start over by now on the clock that runs on: running, whatever of its schedule a suspended context still holds)
+    if (startAt != null && t - startAt > 100) enginesOn();
     // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
     // seconds, as no taxiing aircraft does; the page calls it taxiing until 40 knots)
     speeds.push([t, kt]); while (speeds.length > 1 && t - speeds[0][0] > 2.2) speeds.shift();
