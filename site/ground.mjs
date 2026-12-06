@@ -261,10 +261,20 @@ function makePath(pts) {
 function at(P, s) {
   if (P.pts.length < 2) return P.pts[0];
   s = clamp(s, 0, P.len);
-  let i = 1;
-  while (i < P.cum.length - 1 && P.cum[i] < s) i++;
+  // (the piece it lies on, by halving: a taxi's way has hundreds of places and this runs many times a frame)
+  let lo = 1, hi = P.cum.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (P.cum[m] < s) lo = m + 1; else hi = m; }
+  const i = lo;
   const a = P.pts[i - 1], b = P.pts[i], d = P.cum[i] - P.cum[i - 1] || 1, f = (s - P.cum[i - 1]) / d;
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+// a place on a path with its corners rounded: the mean of nine places over w metres back and on, so a junction
+// taken at an angle (and the network's small kinks) becomes an arc of a radius about w, as an aircraft's wheels turn
+// through it; on a straight way the place itself
+function smoothAt(P, s, w) {
+  let x = 0, y = 0;
+  for (let k = -4; k <= 4; k++) { const q = at(P, s + (w * k) / 4); x += q[0]; y += q[1]; }
+  return [x / 9, y / 9];
 }
 // the nearest point of a path to (x, y) between running lengths s0 and s1
 function project(P, x, y, s0, s1) {
@@ -359,7 +369,7 @@ export function createGround(load) {
   // a new aircraft on the network, or one taken over afresh: from this reading (blended from where it is drawn)
   function begin(p, st, G, b, to, nowT, nowMs, stand) {
     const t = Math.min(b.t0, nowT);
-    Object.assign(st, { active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
+    Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
       end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
     st.hdg = p.hdg;
     if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = clamp(1000 * Math.hypot(st.ox, st.oy) / 15, 3000, 20000); }
@@ -528,7 +538,7 @@ export function createGround(load) {
           if (!best) { begin(p, st, G, b, standPt || hit, nowT, nowMs, stand); return; }
           const { r, c } = best, P = makePath(r), s0 = Math.min(skip, P.len * 0.8), v0 = Math.min(dv, b.gs + 6);
           const tk = nowT + clamp((2 * (P.len - s0)) / Math.max(1, v0 + b.gs), 1, 30), q0 = at(P, s0);
-          Object.assign(st, { active: true, G, path: P, keys: [{ t: nowT, s: s0, v: v0 }, { t: tk, s: P.len, v: b.gs, line: lineOf(G, c.e, b) }], ki: 0, tau: nowT, r: 0.6, re: 1,
+          Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, active: true, G, path: P, keys: [{ t: nowT, s: s0, v: v0 }, { t: tk, s: P.len, v: b.gs, line: lineOf(G, c.e, b) }], ki: 0, tau: nowT, r: 0.6, re: 1,
             end: { pt: c, dir: dirOn(G, c.e, r) }, s: s0, v: v0, x: q0[0], y: q0[1], hdg: p.hdg, catchUp: false, roll: false, lost: 0, off: 0, landed: !!p.rw, oAt: null });
           st.ox = px - q0[0]; st.oy = py - q0[1]; st.oAt = nowMs; st.oDur = skip ? 3000 : 2000;
           if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
@@ -677,23 +687,45 @@ export function createGround(load) {
     const s = Math.max(st.s, sAt(st, st.tau)), k = keyAt(st, st.tau);
     st.v = dt > 0 ? (s - st.s) / dt : 0;
     st.s = s;
-    const q = at(path, s);
-    st.x = q[0]; st.y = q[1];
+    // (the corners rounded by the aircraft's size: a turn's radius about 23 m for an A320, 35 m for a wide body)
+    const w = clamp(0.6 * L, 12, 35), q = smoothAt(path, s, w);
+    // (a step much longer than its speed, the way ahead changed under it (a reading extended or cut it, within the
+    // rounding's reach): only the step its speed makes, the rest taken in as an offset fading over a second)
+    // (any step off the way it was going (beyond what a turn of 8 m radius makes): the rounded way moved under it as a
+    // reading extended or cut the way within the rounding's reach; that part is taken in as an offset fading over
+    // 0.8 s, so the drawn way has no corner)
+    if (st.qr && dt > 0) {
+      const ex = st.qr[0] + (st.qv?.[0] || 0) * dt, ey = st.qr[1] + (st.qv?.[1] || 0) * dt, vv = Math.hypot(st.qv?.[0] || 0, st.qv?.[1] || 0);
+      // (sideways only: along the way a change is a change of speed)
+      const ux = vv > 0 ? st.qv[0] / vv : 0, uy = vv > 0 ? st.qv[1] / vv : 0, al = (q[0] - ex) * ux + (q[1] - ey) * uy;
+      const dx = q[0] - ex - al * ux, dy = q[1] - ey - al * uy, lim = 0.05 + (vv * vv * dt * dt) / 16;
+      let jx = 0, jy = 0;
+      if (Math.hypot(dx, dy) > lim && vv > 1.5) { jx = dx; jy = dy; st.jx = (st.jx || 0) - dx; st.jy = (st.jy || 0) - dy; }
+      st.qv = [(q[0] - jx - st.qr[0]) / dt, (q[1] - jy - st.qr[1]) / dt];
+    } else st.qv = [0, 0];
+    st.qr = q;
+    if (st.jx || st.jy) { const k2 = Math.exp(-dt / 0.8); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
+    st.x = q[0] + (st.jx || 0); st.y = q[1] + (st.jy || 0);
     // (the offset from where it was drawn when the network took it, fading out)
-    let qx = q[0], qy = q[1];
+    let qx = st.x, qy = st.y;
     if (st.oAt != null) {
       const f = clamp((nowMs - st.oAt) / (st.oDur || 3000), 0, 1), kk = 1 - f * f * (3 - 2 * f);
       qx += st.ox * kk; qy += st.oy * kk;
       if (f >= 1) st.oAt = null;
     }
-    // its heading: towards the way a little ahead (the nose wheel on the line), at most 25 degrees a second;
-    // pushed back the other way round; standing at a stand it turns to the stand's heading, lined up to the runway's
+    // its heading: along the rounded way (no corner, no lag behind the turn), at most 30 degrees a second; pushed back
+    // the other way round; standing at a stand it turns to the stand's heading, lined up to the runway's. And the nose
+    // wheel's angle for that turn: atan(wheelbase / radius), the wheelbase about 0.36 of the length (st.steer, degrees,
+    // + to the right)
     const nk = K[Math.min(K.length - 1, st.ki + 1)];
     let hd = st.hdg ?? P.hdg;
+    st.steer = 0;
     if (st.v > 0.3) {
-      const t2 = bearingXY(q, at(path, s + Math.max(4, 0.4 * L)));
+      const a0 = smoothAt(path, s - 2, w), a1 = smoothAt(path, s + 2, w), t2 = bearingXY(a0, a1);
       const want2 = nk?.rev ? t2 + 180 : t2;
-      if (path.len - s > 1) hd += clamp(wrap(want2 - hd) * Math.min(1, dt * 3), -25 * dt, 25 * dt);
+      if (path.len - s > 1) hd += clamp(wrap(want2 - hd), -30 * dt, 30 * dt);
+      const b0 = bearingXY(smoothAt(path, s - 4, w), a0), b1 = bearingXY(a1, smoothAt(path, s + 4, w)), k = (wrap(b1 - b0) * R) / 6;
+      st.steer = clamp((Math.atan(0.36 * L * k) / R) * (nk?.rev ? -1 : 1), -70, 70);
     } else {
       const atEnd = path.len - s < 15;
       if (k.stand?.hd >= 0 && atEnd) hd += clamp(wrap(k.stand.hd - hd), -10 * dt, 10 * dt);

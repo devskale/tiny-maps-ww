@@ -1472,7 +1472,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
-        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null };
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null,
+        // (on the ground: the nose wheel's angle for the turn drawn, degrees + right; the heading's rate, degrees a
+        // second; the speed drawn, m/s)
+        steer: p.gr?.active ? p.gr.steer ?? 0 : 0, yawRate: p.om ?? 0, v: p.vh ?? 0 };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },

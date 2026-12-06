@@ -32,6 +32,9 @@ const G = (await import("../site/ground.mjs")).buildGraph(json);
 const xy = (lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
 const mx = (L) => L.reduce((a, b) => Math.max(a, b), 0);
 const f1 = (v) => v.toFixed(1);
+let corners = 0;
+const cornerAt = [];
+const crab = [], radD = [], radR = [];
 let cruiseDly = 0, airJumps = 0, gearFlips = 0;
 const airJumpAt = [], gearAt = [];
 const pct = (L, q) => { if (!L.length) return 0; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
@@ -176,6 +179,19 @@ for (const [hex, d] of D) {
     }
     if (q[6] && i >= 5 && h[i - 5][6]) { const vv = Math.hypot(q[1] - h[i - 5][1], q[2] - h[i - 5][2]) / (5 * step); if (vv > netMax) { netMax = vv; netAt = `${hex}@${(q[0] - T0).toFixed(1)}`; } }
     if (v > 1 && v < 25) { spd.push(v); turnRate.push(Math.abs(wrap(q[4] - o[4])) / step); moved += v * step; }
+    // (on the network, moving: the way's corners (its direction over one step against the step before, over 10
+    // degrees), the nose against the way it moves (crab), and the radius of the turn it is drawn in)
+    if (q[6] && o[6] && i >= 2 && h[i - 2][6] && v > 1 && v < 25) {
+      const p2 = h[i - 2], d1 = Math.atan2(o[1] - p2[1], o[2] - p2[2]) / R, d2 = Math.atan2(q[1] - o[1], q[2] - o[2]) / R, turn = Math.abs(wrap(d2 - d1));
+      if (Math.hypot(o[1] - p2[1], o[2] - p2[2]) > 0.05) {
+        if (turn > 10) { corners++; if (cornerAt.length < 400) cornerAt.push(`${hex}@${(q[0] - T0).toFixed(1)}:${Math.round(turn)}:${v.toFixed(0)}${q[7] ? "r" : ""}`); }
+        if (!q[7]) crab.push(Math.abs(wrap(q[4] - d2)));
+        if (i >= 10 && h[i - 10][6]) {
+          const a0 = h[i - 10], a1 = h[i - 9], ang = Math.abs(wrap(d2 - Math.atan2(a1[1] - a0[1], a1[2] - a0[2]) / R));
+          if (ang > 3) radD.push((v * 0.9) / (ang * R));
+        }
+      }
+    }
     if (TRACE === "turns" && v > 1 && v < 25 && Math.abs(wrap(q[4] - o[4])) / step > 100) console.log("   turn", hex, (q[0] - T0).toFixed(1), o[4].toFixed(0), "->", q[4].toFixed(0), "v", v.toFixed(1), "gr", q[6], "rev", q[7]);
   }
   // back and forth: every half second on the ground, a move of over a metre against the one before
@@ -341,6 +357,13 @@ console.log(`${label || SITE.pathname} ${ICAO} ${((frames.at(-1).t - T0) / 60).t
 console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m; driven ${(groundM / 1000).toFixed(1)} km, on ways off or onto runways ${(exitM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedM)} m), on runways ${(rwM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedRw)} m)`);
 console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its time p50 ${f1(pct(allD, 0.5))} p90 ${f1(pct(allD, 0.9))} m; ${nOk} within 30 m, ${nBehind} behind (lag p50 ${f1(pct(lagD, 0.5))} p95 ${f1(pct(lagD, 0.95))} m), ${nPast} past (p50 ${f1(pct(past, 0.5))} max ${f1(mx(past))} m), ${nWrong} wrong way`);
 console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5))} p95 ${f1(pct(stopOver, 0.95))} max ${f1(mx(stopOver))} m`);
+// (the readings' own turns: a change of track over 15 degrees between readings 1 to 6 s apart, moving)
+for (const [, d] of D) for (let k = 1; k < d.reads.length; k++) {
+  const r0 = d.reads[k - 1], r1 = d.reads[k], dt2 = r1[0] - r0[0], ang = Math.abs(wrap((r1[4] ?? 0) - (r0[4] ?? 0)));
+  if (dt2 > 1 && dt2 < 6 && r1[3] > 2 && r0[3] > 2 && ang > 15 && r0[4] != null && r1[4] != null) radR.push((((r0[3] + r1[3]) / 2) * dt2) / (ang * R));
+}
+if (args.includes("--wrong")) console.log("   corners", cornerAt.join(" "));
+console.log(`  turns on the network: corners over 10 degrees in 0.1 s ${corners}, nose off the way p95 ${f1(pct(crab, 0.95))} max ${f1(mx(crab))} deg, radius drawn p10 ${f1(pct(radD, 0.1))} p50 ${f1(pct(radD, 0.5))} m, read p10 ${f1(pct(radR, 0.1))} p50 ${f1(pct(radR, 0.5))} m`);
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s, fastest drawn on the network ${f1(netMax)} m/s ${netAt}; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
@@ -358,7 +381,7 @@ if (args.includes("--wrong")) { for (const w of wrong) console.log("   wrong", w
 // way (blue, darker later), as SVG and PNG
 const out = opt("--sheets");
 // (SHEET=hex@seconds,...: those as well, first)
-for (const w of (Deno.env.get("SHEET") || "").split(",").filter(Boolean).reverse()) { const [hex, t] = w.split("@"); sheets.unshift({ hex, why: "asked", t: T0 + Number(t) }); }
+for (const w of (Deno.env.get("SHEET") || "").split(",").filter(Boolean).reverse()) { const [hex, t] = w.split("@"); sheets.unshift({ hex, why: "asked", t: t === "all" ? null : T0 + Number(t) }); }
 if (out) {
   Deno.mkdirSync(out, { recursive: true });
   for (const s of sheets.slice(0, 30)) {
