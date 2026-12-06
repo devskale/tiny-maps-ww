@@ -3547,7 +3547,7 @@ function adLine(ad) {
   if (!ad) { if (el) el.hidden = true; return; }
   if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
   const text = document.createElement("span");
-  for (const bit of tr("Werbung auf dieser Bim: {name}, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
+  for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
     if (bit.includes("\u2011")) text.append(Object.assign(document.createElement("span"), { className: "nowrap", textContent: bit.replaceAll("\u2011", "-") }));
     else if (bit) text.append(bit);
   }

@@ -37,8 +37,17 @@ const ENG = {
    pitch, winZ, winH, winW the cabin windows (spacing, the middle's height on the fuselage as a share of its half
    height, height, width), doors the cabin doors (from the nose, share of L), door width and height ---------- */
 const FAM = {
-  a320: { nose: "airbus", cockpit: "a320", D: 3.95, Dh: 4.14, hb: 1.85, H: 11.76, sw: 25, A: 122.6, taper: 0.24, dih: 5.1, ey: [0.34], tip: "fence", eng: "wing", engT: "cfm56_5", tail: "conv", finSw: 37, tpS: 12.45, main: 0.47, wheels: 2, pitch: 0.533, winZ: 0.22, winH: 0.33, winW: 0.23, doorW: 0.81, doorH: 1.85, doors: [0.135, 0.8], exits: [0.43, 0.46], lt: 0.27, ln: 1.45 },
-  b737: { nose: "boeing", cockpit: "b737", D: 3.76, Dh: 4.01, hb: 1.15, H: 12.55, sw: 25, A: 124.6, taper: 0.24, dih: 6, ey: [0.28], tip: "blended", eng: "wing", engT: "cfm56_7", tail: "conv", dorsal: 0.32, finSw: 35, tpS: 14.35, main: 0.48, wheels: 2, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.86, doorH: 1.83, doors: [0.11, 0.84], exits: [0.42, 0.45], lt: 0.28, ln: 1.55 },
+  // (the A320 family as drawn in Airbus's "A320 Aircraft Characteristics, Airport and Maintenance Planning" (2-2-0):
+  // ngx the nose gear from the nose, exm the engines' inlets ahead of the main gear, ltm the tail cone's length and
+  // tailZ its end (height share, half height, half width), finE the fin from the fuselage's end (root leading edge,
+  // root chord, tip leading edge, tip chord, top over the centre line), tpE the tailplane's root from the end and its
+  // height share, tipZ the nose tip's height share, doorZ the doors' middle)
+  a320: { nose: "a320", cpw: "airbus", cockpit: "a320", D: 3.95, Dh: 4.14, hb: 1.85, H: 11.76, sw: 25, A: 122.6, taper: 0.24, dih: 5.1, ey: [0.34], tip: "fence", eng: "wing", engT: "cfm56_5", tail: "conv", finSw: 37, tpS: 12.45, main: 0.4714, wheels: 2, pitch: 0.533, winZ: 0.32, winH: 0.33, winW: 0.23, doorW: 0.81, doorH: 1.85, doors: [0.135, 0.788], exits: [0.386, 0.41], lt: 0.27, ln: 1.45,
+    ngx: 5.07, exm: 6.05, ltm: 14.0, tailZ: [0.66, 0.37, 0.3], finE: [8.57, 6.6, 2.52, 1.75, 7.92], tpE: [5.5, 0.45], tipZ: -0.36, doorZ: 0.25 },
+  // (the 737 as drawn in Boeing's D6-58325-7 (2.2.6, the -800): the fuselage ends 1.45 m short of the overall length,
+  // its tail cone 12.2 m long and upswept to a high end)
+  b737: { nose: "b737", cockpit: "b737", D: 3.76, Dh: 3.88, hb: 1.15, H: 12.55, sw: 25, A: 124.6, taper: 0.24, dih: 6, ey: [0.28], tip: "blended", eng: "wing", engT: "cfm56_7", tail: "conv", dorsal: 0.32, finSw: 35, tpS: 14.35, main: 0.4989, wheels: 2, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.86, doorH: 1.83, doors: [0.13, 0.807], exits: [0.425, 0.452], lt: 0.28, ln: 1.55,
+    ngx: 4.09, exm: 6.33, fusOver: 1.45, ltm: 12.2, tailZ: [0.62, 0.68, 0.3], finE: [6.17, 5.05, 1.02, 1.56, 9.61], tpE: [3.6, 0.68], tipZ: -0.24 },
   a220: { nose: "a220", cockpit: "ejet", D: 3.7, Dh: 3.7, hb: 1.55, H: 11.5, sw: 25, A: 112.3, taper: 0.26, dih: 5, ey: [0.31], tip: "blended", wl: 1.6, eng: "wing", engT: "pw1500", tail: "conv", finSw: 40, tpS: 11.5, main: 0.49, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.4, winW: 0.3, doorW: 0.86, doorH: 1.83, doors: [0.12, 0.85], exits: [0.45], lt: 0.28, ln: 1.5 },
   ejet: { nose: "regional", cockpit: "ejet", D: 3.01, Dh: 3.35, hb: 1.3, H: 10.55, sw: 23, A: 92.5, taper: 0.28, dih: 5, ey: [0.32], tip: "blended", wl: 1.4, eng: "wing", engT: "cf34_10e", tail: "conv", finSw: 40, tpS: 10.0, main: 0.48, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.33, winW: 0.24, doorW: 0.84, doorH: 1.83, doors: [0.12, 0.85], exits: [0.44], lt: 0.27, ln: 1.6 },
   crj: { nose: "crj", cockpit: "crj", D: 2.69, Dh: 2.69, hb: 0.95, H: 7.5, sw: 26, A: 71, taper: 0.3, dih: 3, tip: "blended", wl: 1.1, eng: "rear", engT: "cf34_8c", tail: "T", finSw: 45, tpS: 8.5, main: 0.5, wheels: 2, pitch: 0.5, winZ: 0.05, winH: 0.27, winW: 0.2, doorW: 0.8, doorH: 1.75, doors: [0.12], exits: [0.42], lt: 0.32, ln: 1.9 },
@@ -46,8 +55,8 @@ const FAM = {
   md80: { nose: "boeing", cockpit: "b737", D: 3.34, Dh: 3.6, hb: 1.0, H: 9.05, sw: 24.5, A: 112.3, taper: 0.25, dih: 3, tip: "none", eng: "rear", engT: "jt8d", tail: "T", finSw: 45, tpS: 12.2, main: 0.56, wheels: 2, pitch: 0.508, winZ: 0.2, winH: 0.33, winW: 0.24, doorW: 0.86, doorH: 1.83, doors: [0.11], exits: [0.45], lt: 0.27, ln: 1.6 },
   b757: { nose: "boeing", cockpit: "b757", D: 3.76, Dh: 4.1, hb: 1.6, H: 13.56, sw: 25, A: 185.25, taper: 0.22, dih: 5, ey: [0.32], tip: "blended", wl: 2.2, eng: "wing", engT: "rb211", tail: "conv", finSw: 38, tpS: 15.2, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.86, doorH: 1.83, doors: [0.1, 0.28, 0.58, 0.86], exits: [], lt: 0.25, ln: 1.4 },
   b767: { nose: "boeing", cockpit: "b767", D: 5.03, Dh: 5.41, hb: 2.1, H: 15.85, sw: 31.5, A: 283.3, taper: 0.22, dih: 6, ey: [0.32], tip: "blended", wl: 3.4, eng: "wing", engT: "cf6", tail: "conv", finSw: 40, tpS: 18.6, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.22, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.42, 0.86], exits: [0.47], lt: 0.25, ln: 1.25 },
-  a330: { nose: "airbus", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.79, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.31], tip: "canted", wl: 2.7, eng: "wing", engT: "trent700", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
-  a340: { nose: "airbus", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.85, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.36, 0.64], tip: "canted", wl: 2.7, eng: "wing", engT: "cfm56_5c", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, body: [2], pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
+  a330: { nose: "airbus", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.79, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.31], tip: "canted", wl: 2.7, eng: "wing", engT: "trent700", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
+  a340: { nose: "airbus", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.85, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.36, 0.64], tip: "canted", wl: 2.7, eng: "wing", engT: "cfm56_5c", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, body: [2], pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
   a350: { nose: "a350", cockpit: "a350", D: 5.96, Dh: 6.09, hb: 2.45, H: 17.05, sw: 31.9, A: 442, taper: 0.2, dih: 5.5, ey: [0.33], tip: "curved", wl: 3.2, eng: "wing", engT: "trentxwb", tail: "conv", finSw: 42, tpS: 18.6, main: 0.5, wheels: 4, pitch: 0.635, winZ: 0.22, winH: 0.42, winW: 0.3, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.3, 0.64, 0.87], exits: [], lt: 0.25, ln: 1.2 },
   b777: { nose: "b777", cockpit: "b777", D: 6.2, Dh: 6.2, hb: 2.5, H: 18.5, sw: 31.6, A: 436.8, taper: 0.2, dih: 6, ey: [0.31], tip: "raked", eng: "wing", engT: "ge90", tail: "conv", finSw: 42, tpS: 21.5, main: 0.49, wheels: 6, pitch: 0.635, winZ: 0.22, winH: 0.38, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.09, 0.27, 0.48, 0.66, 0.86], exits: [], lt: 0.24, ln: 1.15 },
   b787: { nose: "b787", cockpit: "b787", D: 5.77, Dh: 5.97, hb: 2.4, H: 17.0, sw: 32.2, A: 377, taper: 0.2, dih: 6, ey: [0.32], tip: "raked", eng: "wing", engT: "genx1b", tail: "conv", finSw: 42, tpS: 19.5, main: 0.5, wheels: 4, pitch: 0.61, winZ: 0.24, winH: 0.47, winW: 0.27, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.3, 0.62, 0.87], exits: [], lt: 0.25, ln: 1.25 },
@@ -334,11 +343,18 @@ export const LIVERY_ROWS = LIVERY_IDS.length;
    side window's upper edge dropping by `drop` to its rear; post the frames' width (metres), cpost the middle post's
    (radians). mask: dark paint round them (A350). The 747's on its upper deck ---------- */
 const CPW = {
-  airbus: { xf: 0.36, xt: 0.6, x1: 0.78, x2: 0.92, hb: 0.44, hbs: 0, ht: 0.8, hts: 0, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.045, drop: 0.32, lean: [0.22, 0.34, 0.12, -0.12], rad: 0.08, rim: 0.05, sag: 0 },
+  // (the A320's as drawn, in metres (m: 1): the windscreen from 1.33 m at its lower front corner, its post leaning back
+  // to 1.85-2.22 m, the side windows to 2.65 and 3.27 m; the band 0.31-0.43 to 0.86 m over the centre line, its top
+  // level, so the two front panes meet at the centre post below the crown; rl the metres a radian round the nose)
+  airbus: { m: 1, rl: 1.2, xf: 1.33, xt: 1.85, x1: 2.65, x2: 3.27, hb: 0.41, hbs: -0.08, ht: 0.86, hts: 0, htf: 1.15, pf: 0.9, post: 0.06, cpost: 0.04, drop: 0.1, lean: [0.5, 0.37, 0, -0.1], rad: 0.06, rim: 0.045, sag: 0 },
   boeing: { xf: 0.38, xt: 0.62, x1: 0.8, x2: 0.94, hb: 0.42, hbs: 0.05, ht: 0.78, hts: -0.07, htf: 0.9, pf: 0.9, post: 0.07, cpost: 0.03, drop: 0.38, lean: [0.3, 0.3, 0.24, 0.2], rad: 0.05, rim: 0.045, sag: 0 },
+  // (the 737's as drawn, in metres: the windscreen 1.35 to 1.8 m, the side windows to 2.25 and 2.9 m, the lower edge
+  // falling aft from 0.43 to 0.22 m, the top from 0.9 to 0.7 m)
+  b737: { m: 1, rl: 1.1, xf: 1.35, xt: 1.8, x1: 2.25, x2: 2.9, hb: 0.38, hbs: -0.25, ht: 0.82, hts: -0.15, htf: 0.9, pf: 0.95, post: 0.06, cpost: 0.03, drop: 0.15, lean: [0.45, 0.3, -0.1, -0.15], rad: 0.05, rim: 0.04, sag: 0 },
   a220: { xf: 0.38, xt: 0.64, x1: 0.88, x2: 0.88, hb: 0.44, hbs: 0.03, ht: 0.82, hts: -0.04, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.04, drop: 0, lean: [0.24, 0.32, 0.2, 0], rad: 0.07, rim: 0.05, sag: 0 },
   regional: { xf: 0.38, xt: 0.62, x1: 0.86, x2: 0.86, hb: 0.46, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.94, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0, lean: [0.26, 0.32, 0.24, 0.2], rad: 0.06, rim: 0.045, sag: 0 },
   crj: { xf: 0.48, xt: 0.74, x1: 0.95, x2: 0.95, hb: 0.48, hbs: 0.06, ht: 0.86, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.06, cpost: 0.03, drop: 0, lean: [0.24, 0.3, 0.22, 0.2], rad: 0.05, rim: 0.04, sag: 0 },
+  a330: { xf: 0.36, xt: 0.6, x1: 0.78, x2: 0.92, hb: 0.44, hbs: 0, ht: 0.8, hts: 0, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.045, drop: 0.32, lean: [0.22, 0.34, 0.12, -0.12], rad: 0.08, rim: 0.05, sag: 0 },
   b777: { xf: 0.32, xt: 0.53, x1: 0.69, x2: 0.82, hb: 0.48, hbs: 0.03, ht: 0.83, hts: -0.04, htf: 0.95, pf: 0.92, post: 0.09, cpost: 0.03, drop: 0.32, lean: [0.3, 0.32, 0.24, 0.14], rad: 0.07, rim: 0.05, sag: 0 },
   b787: { xf: 0.3, xt: 0.56, x1: 0.78, x2: 0.78, hb: 0.42, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.95, pf: 1.0, post: 0.1, cpost: 0.03, drop: 0, lean: [0.36, 0.52, 0.3, 0.3], rad: 0.2, rim: 0.07, sag: 0.1 },
   a350: { xf: 0.32, xt: 0.54, x1: 0.71, x2: 0.84, hb: 0.44, hbs: 0, ht: 0.82, hts: 0, htf: 0.93, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, mask: 1, lean: [0.24, 0.36, 0.18, 0], rad: 0.12, rim: 0.08, sag: 0.04 },
@@ -352,7 +368,13 @@ const NOSE = {
   // the nose's form: its length (to the full section) a share of D, the tip's height (share of the half height), and
   // the curves of its top, bottom and sides (bigger first numbers: blunter)
   airbus: { tip: -0.3, top: [2.1, 0.55], bot: [2.2, 0.5], side: [2.2, 0.52] },
+  // (the A320's as drawn by Airbus (2-2-0): top and bottom per station, metres from the tip and shares of the half
+  // height; the top climbing gently to the windscreen, steeply over it (1.33 to 1.83 m), then rounding into the crown)
+  a320: { tip: -0.362, top: [2.1, 0.55], bot: [2.2, 0.5], side: [2.2, 0.52],
+    ptop: [[0, -0.362], [0.1, -0.203], [0.25, -0.111], [0.5, -0.019], [0.75, 0.053], [1, 0.111], [1.33, 0.184], [1.6, 0.324], [1.83, 0.430], [2.2, 0.575], [2.6, 0.667], [3, 0.749], [3.5, 0.826], [4, 0.894], [4.5, 0.937], [5, 0.966], [5.7, 1.000]],
+    pbot: [[0, -0.362], [0.1, -0.522], [0.25, -0.604], [0.5, -0.681], [0.75, -0.739], [1, -0.783], [1.33, -0.836], [1.6, -0.870], [2.2, -0.918], [3, -0.957], [4, -0.981], [5.7, -1.000]] },
   boeing: { tip: -0.34, top: [1.55, 0.78], bot: [2.1, 0.56], side: [1.8, 0.62] },
+  b737: { tip: -0.24, top: [1.55, 0.78], bot: [2.1, 0.56], side: [1.8, 0.62] },
   a220: { tip: -0.32, top: [1.8, 0.62], bot: [2.1, 0.55], side: [2.0, 0.56] },
   regional: { tip: -0.34, top: [1.65, 0.72], bot: [2.1, 0.56], side: [1.9, 0.6] },
   crj: { tip: -0.3, top: [1.5, 0.82], bot: [2.0, 0.6], side: [1.7, 0.66] },
@@ -437,14 +459,14 @@ function modelRow(sp) {
   // (the 747's rows by height as drawn: the main deck's from 2 m behind the nose at 0.11 m, the upper deck's at 2.79 m;
   // W3.w the metres a radian round its cockpit, for the cockpit windows' corners)
   else if (sp.prof) { r.set([2.0, w1, 0.11, sp.winH / 2], 4); r.set([sp.upWin?.[0] || 0, sp.upWin?.[1] || 0, 2.79, sp.winH / 2], 8); }
-  r.set([sp.pitch, sp.winW / sp.pitch, sp.prof ? 2 : 0, sp.prof ? 1.4 : Rz], 12);
+  r.set([sp.pitch, sp.winW / sp.pitch, sp.prof ? 2 : 0, sp.prof ? 1.4 : CPW[sp.cpw || sp.nose]?.rl || Rz], 12);
   r.set([0, 0, 0, 0, 0, 0, 0, 0].map((_, i) => doors[i] || 0), 16);
-  r.set([sp.doorW, Math.acos(clamp(sp.winZ - 0.12, -0.95, 0.95)), sp.doorH / 2 / Rz, (sp.cargoDoor || 0) * L], 24);
+  r.set([sp.doorW, Math.acos(clamp(sp.doorZ ?? sp.winZ - 0.12, -0.95, 0.95)), sp.doorH / 2 / Rz, (sp.cargoDoor || 0) * L], 24);
   r.set([0, 0, 0].map((_, i) => (sp.upDoors?.[i] || 0) * L).concat([sp.deck ? Math.acos(sp.deck - 0.05) : sp.prof ? 2.75 : 0]), 28);
   r.set([0, 0].map((_, i) => (sp.exits?.[i] || 0) * L).concat([0.5, 0.95 / Rz]), 32);
   // (the 747's in metres: from the nose, heights over the centre line; the others in shares of D and of the half height,
   // the band a little slimmer than the numbers: the real windows are small and slim)
-  const c = CPW[sp.nose] || CPW.airbus, D = c.m ? 1 : sp.D, th = c.m ? 0 : 0.04;
+  const c = CPW[sp.cpw || sp.nose] || CPW.airbus, D = c.m ? 1 : sp.D, th = c.m ? 0 : 0.04;
   r.set([c.xf * D, c.xt * D, c.x1 * D, c.x2 * D], 36);
   r.set([c.hb + th, c.hbs, c.ht - th, c.hts], 40);
   r.set([c.pf, c.post, c.cpost, c.drop], 44);
@@ -527,19 +549,19 @@ export function geometry() {
   });
   const angleOf = (n) => (k) => -Math.PI + (2 * Math.PI * k) / n;
   // a box between two corners, o as in face()
-  function box(a, b, m, o = null) {
+  function box(a, b, m, o = null, z = null) {
     const [x0, y0, z0] = a, [x1, y1, z1] = b, c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
     const P = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0];
     for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)],
-      [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 1, 0), P(0, 1, 1), P(0, 0, 1)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]) face(q, m, c, o);
+      [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 1, 0), P(0, 1, 1), P(0, 0, 1)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]) face(q, m, c, o, z);
   }
   // a wheel: a short cylinder across (axis y) at c, radius r, width w; folds to `bay`
-  function wheel(c, r, w, bay, n) {
+  function wheel(c, r, w, bay, n, z = null) {
     const rings = [-w / 2, -w / 2, w / 2, w / 2].map((dy, j) => Array.from({ length: n + 1 }, (_, k) => {
       const a = (2 * Math.PI * k) / n, rr = j === 0 || j === 3 ? r * 0.55 : r;
       return [c[0] + rr * Math.cos(a), c[1] + dy, c[2] + rr * Math.sin(a)];
     }));
-    loft(rings, 8, { o: bay, out: (i, k, p) => [p[0] - c[0], 0, p[2] - c[2]], cap0: 8, cap1: 8 });
+    loft(rings, 8, { o: bay, z: z && (() => z), out: (i, k, p) => [p[0] - c[0], 0, p[2] - c[2]], cap0: 8, cap1: 8 });
   }
   // a propeller (axis x, facing forward), a rotor (axis z) or a tail rotor (axis y): a disc whose blades the shader
   // turns (blades < 0: a rotor, turning slower)
@@ -566,29 +588,35 @@ export function geometry() {
 
   // an airliner, a regional, a business jet or a turboprop
   function airliner(sp, hi) {
-    const { L, S } = sp, Rr = sp.D / 2, Rz = sp.Dh / 2, ln = sp.ln * sp.D, lt = sp.lt * L, prop = sp.eng === "prop";
-    const NS = hi ? 24 : 8, nf = NOSE[sp.nose] || NOSE.airbus, x0 = L / 2;   // (x0: the nose tip; xm = x0 - x)
+    const { S } = sp, L0 = sp.L, Rr = sp.D / 2, Rz = sp.Dh / 2, ln = sp.ln * sp.D, prop = sp.eng === "prop";
+    // (L the fuselage's length here: shorter than the overall one where the fin or tailplane overhangs; lt the tail cone's)
+    const L = L0 - (sp.fusOver || 0), lt = sp.ltm || sp.lt * L0;
+    const NS = hi ? 24 : 8, nf = NOSE[sp.nose] || NOSE.airbus, x0 = L0 / 2;   // (x0: the nose tip; xm = x0 - x)
     const curve = ([a, b], t) => Math.pow(1 - Math.pow(1 - t, a), b);
     // the fuselage's section at xm metres back from the nose: [half width, middle z, half height]
-    const zTip = nf.tip * Rz, zEnd = Rz * 0.42, rEnd = Rr * 0.09;
+    const zTip = (sp.tipZ ?? nf.tip) * Rz, zEnd = Rz * (sp.tailZ?.[0] ?? 0.42), rEnd = sp.tailZ?.[1] ?? Rr * 0.09, wEnd = sp.tailZ?.[2] ?? Rr * 0.09;
     // (the 747: from the drawings, G747)
     const B = sp.prof ? body747(sp) : null;
     const sec = (xm) => {
       if (B) { const q = B.at(Math.min(xm, B.end)); return [q.w, (q.t + q.b) / 2, (q.t - q.b) / 2]; }
       if (xm < ln) {
-        const t = clamp(xm / ln, 0.002, 1), top = zTip + (Rz - zTip) * curve(nf.top, t), bot = zTip - (Rz + zTip) * curve(nf.bot, t);
+        const t = clamp(xm / ln, 0.002, 1);
+        let top = zTip + (Rz - zTip) * curve(nf.top, t), bot = zTip - (Rz + zTip) * curve(nf.bot, t);
+        // (a nose measured per station: its drawn top and bottom)
+        if (nf.ptop) { const at = (T) => { let i = 1; while (i < T.length - 1 && T[i][0] < xm) i++; const [a, b] = [T[i - 1], T[i]]; return a[1] + (b[1] - a[1]) * clamp((xm - a[0]) / (b[0] - a[0]), 0, 1); }; top = at(nf.ptop) * Rz; bot = at(nf.pbot) * Rz; }
         return [Rr * curve(nf.side, t), (top + bot) / 2, (top - bot) / 2];
       }
       if (xm > L - lt) {
         const s = clamp((xm - (L - lt)) / lt, 0, 1), top = Rz - (Rz - zEnd - rEnd) * Math.pow(s, 2.0), bot = -Rz + (Rz + zEnd - rEnd) * Math.pow(s, 1.15);
-        return [Rr - (Rr - rEnd) * Math.pow(s, 1.35), (top + bot) / 2, (top - bot) / 2];
+        return [Rr - (Rr - wEnd) * Math.pow(s, 1.35), (top + bot) / 2, (top - bot) / 2];
       }
       return [Rr, 0, Rz];
     };
     const topAt = (xm) => { const [, zc, hh] = sec(xm); return zc + hh; }, botAt = (xm) => { const [, zc, hh] = sec(xm); return zc - hh; };
     const noseT = hi ? [0, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.63, 0.78, 0.9, 1] : [0, 0.12, 0.45, 1];
     const tailT = hi ? [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96, 1] : [0, 0.6, 1];
-    const xs = [...noseT.map((t) => Math.max(0.01, t * ln)), ...(hi ? [L * 0.3, L * 0.5] : []), ...tailT.map((t) => L - lt + t * lt)];
+    const noseX = nf.ptop && hi ? [0.01, ...nf.ptop.slice(1).map((q) => q[0]).filter((x) => x < ln - 0.05), ln] : noseT.map((t) => Math.max(0.01, t * ln));
+    const xs = [...noseX, ...(hi ? [L * 0.3, L * 0.5] : []), ...tailT.map((t) => L - lt + t * lt)];
     const shapeF = sp.fam === "a380" ? (a) => [1 + 0.05 * Math.cos(2 * a), 1] : null;
     const fusW = (xm) => sec(xm)[0];
     if (B) {
@@ -608,7 +636,7 @@ export function geometry() {
     } else {
     strip(xs.map((xm) => [x0 - xm, fusW(xm)]));
     loft(xs.map((xm) => { const [w, zc, hh] = sec(xm); return ring(x0 - xm, w, zc, hh, NS, 0, shapeF); }), 0,
-      { z: (i, k) => [xs[i], k < 0 ? 0 : angleOf(NS)(k), 0], out: (i, k, p) => [i === 0 ? 1 : 0, p[1], p[2] - sec(xs[i])[1]], cap1: 6 });
+      { z: (i, k, p) => [xs[i], k < 0 ? 0 : angleOf(NS)(k), CPW[sp.cpw || sp.nose]?.m ? 4 + (p[2] + 10) / 40 : 0], out: (i, k, p) => [i === 0 ? 1 : 0, p[1], p[2] - sec(xs[i])[1]], cap1: 6 });
     }
     // ATR: the gear's fairings low on the sides
     if (sp.sponson) for (const s of [1, -1]) {
@@ -620,7 +648,7 @@ export function geometry() {
     // the wing: chord at the side of the fuselage from the area, a straight trailing edge inboard (jets), its
     // leading edge swept; low (jets) or on top (turboprops, the RJ)
     const WG = sp.wg, half = S / 2, tipC = WG ? WG[3] : (sp.A / S) * 2 * sp.taper / (1 + sp.taper), sideC = (sp.A / S) * 2 / (1 + sp.taper) * (prop ? 1 : 1.08);
-    const sweepLE = Math.atan(Math.tan(sp.sw * R) + (sideC - tipC) / (4 * half)), xMain = sp.gx ? x0 - sp.gx[1] : x0 - sp.main * L;
+    const sweepLE = Math.atan(Math.tan(sp.sw * R) + (sideC - tipC) / (4 * half)), xMain = sp.gx ? x0 - sp.gx[1] : x0 - sp.main * L0;
     const xLEside = xMain + sideC * (prop ? 0.72 : 0.68), ySide = Rr * 0.85;
     const yk = WG ? WG[4] : prop ? ySide : half * 0.36, xTEin = xLEside - sideC;
     // (the trailing edge: straight across inboard to the kink, then on to the tip's chord; the 747's as drawn: the
@@ -658,7 +686,7 @@ export function geometry() {
     // the tail: fin from the fuselage's top over the tail cone (paint: chord and height shares), tailplane low at the
     // back, on top of the fin (T-tail) or high on it (ATR)
     // (the 747's as drawn: its root's leading edge and chord, its tip's, its top)
-    const FN = sp.fin, finTop = FN ? FN[4] : sp.H - sp.hb - Rz, xmFin = FN ? FN[0] : L - lt * (sp.tail === "T" ? 0.92 : 0.86);
+    const FN = sp.fin || (sp.finE && [L - sp.finE[0], sp.finE[1], L - sp.finE[2], sp.finE[3], sp.finE[4]]), finTop = FN ? FN[4] : sp.H - sp.hb - Rz, xmFin = FN ? FN[0] : L - lt * (sp.tail === "T" ? 0.92 : 0.86);
     const finRootZ = sp.trijet ? topAt(xmFin) + sp.engT.d * 0.75 : topAt(xmFin + 1.0) - 0.2;
     const finH = Math.max(1.2, finTop - finRootZ), finC = FN ? FN[1] : finH * (sp.finCk ?? (sp.tail === "T" ? 1.15 : sp.fam === "atr" || sp.fam === "dh8" ? 1.05 : 1.12)) * (L < 20 ? 1.1 : 1);
     const finTip = FN ? FN[3] : finC * (sp.tail === "T" ? 0.62 : 0.36), finSw = FN ? FN[2] - FN[0] : Math.tan(sp.finSw * R) * finH;
@@ -674,6 +702,7 @@ export function geometry() {
     let tpX, tpZ;
     if (sp.tail === "T") { tpX = xFinLE - finSw + finTip * 0.05; tpZ = finRootZ + finH - 0.05; }
     else if (sp.tail === "cross") { tpX = xFinLE - finSw * 0.42 - 0.1; tpZ = finRootZ + finH * 0.42; }
+    else if (sp.tpE) { tpX = x0 - (L - sp.tpE[0]); tpZ = Rz * sp.tpE[1]; }
     else { tpX = x0 - (L - lt * 0.72); tpZ = sec(L - lt * 0.6)[1] + 0.1; }
     for (const s of [1, -1]) {
       const ts = hi ? [0, 0.3, 1] : [0, 1];
@@ -711,7 +740,7 @@ export function geometry() {
     if (sp.eng === "wing") for (const f of sp.ey) for (const s of [1, -1]) {
       const y = f * half, high = sp.high, fwd = sp.efwd ?? (sp.fam === "b737" ? (E.flat === 0.9 ? 0.75 : 0.62) : 0.55), j = sp.ey.indexOf(f);
       // (the 747's inlets and heights as drawn)
-      const xf = sp.ex ? x0 - sp.ex[j] : lead(y) + E.l * fwd + (sp.fam === "b737" ? 0.3 : 0), zt = zAt(y) - tc(y) * 0.45;
+      const xf = sp.ex ? x0 - sp.ex[j] : sp.exm ? xMain + sp.exm : lead(y) + E.l * fwd + (sp.fam === "b737" ? 0.3 : 0), zt = zAt(y) - tc(y) * 0.45;
       const z = sp.ez ? sp.ez[j] : high ? zt - E.d * 0.55 : sp.fam === "b737" ? zt - E.d * 0.42 : zt - E.d * 0.58 - 0.12;
       nacelle(xf, s * y, z, E);
       if (s > 0 && xf > lead(y)) both([[lead(Math.max(0, y - E.d / 2)), y - E.d / 2], [xf, y - E.d * 0.38], [xf, y + E.d * 0.38], [lead(y + E.d / 2), y + E.d / 2]]);
@@ -743,22 +772,24 @@ export function geometry() {
     if (sp.sponson) { mainY = Rr * 0.85; mainTop = -Rz * 0.6; }
 
     // the gear: the nose gear under the cockpit, the main legs under the wing (wide bodies: bogies of four or six;
-    // the 747 and A380 more legs under the fuselage); folds up into its bay
-    const ground = -(Rz + sp.hb), wr = clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75;
-    const legs = (x, y, top, n, r) => {
-      const bay = [x, y, top - 0.2];
-      box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, bay);
+    // the 747 and A380 more legs under the fuselage). Each leg swings up about its hinge at the top (a_o) as the
+    // aircraft retracts it, its axis and angle in the paint's coordinates (fold): the nose gear forward, the wing gear
+    // inward into the belly, the body gear and the Dash 8's (into its nacelles) aft; see the model shader
+    const ground = -(Rz + sp.hb), wr = clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75, Q = Math.PI / 2;
+    const legs = (x, y, top, n, r, fold) => {
+      const hinge = [x, y, top];
+      box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, hinge, fold);
       const rows = n <= 2 ? [0] : n === 4 ? [-1.1, 1.1] : [-2.2, 0, 2.2];
-      if (rows.length > 1) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], 8, bay);
-      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bay, hi ? 10 : 6);
+      if (rows.length > 1) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], 8, hinge, fold);
+      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, hinge, hi ? 10 : 6, fold);
     };
     if (hi) {
-      const xn = sp.gx ? x0 - sp.gx[0] : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
-      legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr);
+      const xn = sp.gx ? x0 - sp.gx[0] : sp.ngx ? x0 - sp.ngx : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
+      legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0]);
       const mx = xMain;
-      for (const s of [1, -1]) legs(mx, s * mainY, mainTop, sp.wheels, wr);
+      for (const s of [1, -1]) legs(mx, s * mainY, mainTop, sp.wheels, wr, sp.fam === "dh8" ? [0, Q, 0] : [-s * Q * (sp.sponson ? 0.6 : 1), 0, 0]);
       // (the 747's body gear 3.07 m behind the wing gear, 3.84 m apart: as drawn)
-      if (sp.body) sp.body.forEach((n, j) => { const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * (sp.gy ? sp.gy[1] : Rr * 0.36), -Rz * 0.7, n, wr); });
+      if (sp.body) sp.body.forEach((n, j) => { const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * (sp.gy ? sp.gy[1] : Rr * 0.36), -Rz * 0.7, n, wr, [0, Q, 0]); });
     }
     return { dx: -xMain, dz: -ground };
   }

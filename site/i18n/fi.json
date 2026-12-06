@@ -45,6 +45,7 @@
   "Fahrersicht": "Kuljettajan näkymä",
   "Von oben": "Ylhäältä",
   "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Mainos tässä raitiovaunussa: {name}, yksi avoimen lähdekoodin projekteistani.",
+  "Auf dieser Bim fährt {name} mit, eines meiner Open‑Source‑Projekte.": "Tämä raitiovaunu kuljettaa {name}-projektia, yhtä avoimen lähdekoodin projekteistani.",
   "Seitenansicht": "Sivunäkymä",
   "Nächste Haltestelle": "Seuraava pysäkki",
   "Bitte alle aussteigen.": "Kaikki ulos, kiitos.",
