@@ -422,6 +422,36 @@ and every 30 s: no touchdown, steps under 0.8 m a frame beyond the climb), `test
 s, every 30 s, none for 20 s, none after 8 km: never under 64 m/s in the air), `test_air_motion.mjs` (now fails any
 aircraft standing in the air) on both recordings.
 
+### On the ground: the taxiway network (2026-12-06)
+
+ADS-B positions on the ground are tens of metres off and come seldom; drawn straight between them aircraft stood and
+slid on the grass beside the taxiways. Now `site/ground.mjs` moves a ground aircraft along its airport's network:
+`site/data/taxiways/<ICAO>.json` (OpenStreetMap, ODbL: taxiways, taxilanes, runways, stands' lead-in lines with their
+heading, holding points; per airport 20 to 210 KB before compression, in decimetres from the airport), built offline
+by `scripts/fetch_taxiways.py` for the relay's 46 airports (Austria's six, the European capitals' and hubs'); the site
+only serves the files, nothing asks Overpass when a page is open. Ways that end a few metres short of another (a
+stand's lead-in line) are joined to it.
+
+- A reading is snapped within 60 m (edges along its track first). On the way already planned it only says how far
+  along it is (behind where it is drawn: it waits). Else the shortest way from where it is drawn (A*, no U-turns),
+  from the junction behind it when it went the other way there (moved across over 3 s), never a long detour. Once
+  unexplained a reading is left out; twice running it is followed freely, blended (a tow to a hangar, a taxiway OSM
+  lacks).
+- Between readings it rolls on at the reading's speed, easing off over 30 s, slower in curves (1.5 m/s2 sideways),
+  never backwards; standing it stays put. Its nose looks along the line ahead.
+- A slow reading within 45 m of a stand: onto the stand and turned to its heading. Stopped on a runway: lined up
+  along it, facing the way the reading faces.
+- The take-off roll and a fast roll-out stay with the runway logic (which waits while the network has the aircraft
+  and starts afresh from where it is drawn). Below 12 m/s after landing the network takes it to the next exit ahead.
+  Every hand-over blends from where it is drawn.
+
+Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
+FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
+centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
+1.7 m and 0 degrees, parked on the stand. Weak: with readings every 30 s it lags the truth by 100 to 200 m and can
+hesitate at a junction; at FRA a few runs still let go of the network for a while (off p95 up to 26 m); pushback is
+not drawn tail first; holding points are not stopped at unless the readings stop there.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
@@ -443,7 +473,7 @@ aircraft standing in the air) on both recordings.
   none, and the grid leaves empty ocean out.
 - The usual times need three days of the same flight seen by the relay; the take-off where the relay did not see it
   is an estimate from a typical speed.
-- Ground positions of ADS-B are often tens of metres off: taxiways are not snapped to yet, so a parked or
-  taxiing aircraft can stand on the grass beside one (as reported at FRA).
+- On the ground at airports without a network file (beyond the relay's 46) aircraft are still drawn straight
+  between readings.
 - Far out with many aircraft the frame cost has not been profiled with the grid's extra aircraft (no point sprites
   below a pixel size yet).
