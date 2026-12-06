@@ -4,9 +4,9 @@
 // about the neck, so the near frames move against the far panel. The displays are drawn every frame from the pose the
 // map draws the aircraft at (attitude, speed, height, climb, heading: smooth, not in the readings' steps), the engine
 // and systems pages a few times a second (site/cockpit-paint.mjs). The light follows the sun at the aircraft's place:
-// day through the windows, dusk, night with the screens' glow, the backlit legends and the panel floods, and at night
-// the world outside darkened through the glass (the map itself has no night). Loaded only when someone takes the
-// cockpit; nothing of it costs anyone else.
+// day through the windows, dusk, night with the screens' glow, the backlit legends and the panel floods; the glass
+// clear at every hour (the map has no night of its own). Loaded only when someone takes the cockpit; nothing of it
+// costs anyone else.
 
 // (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
 // deploy for a year and the cockpit failed with "does not provide an export")
@@ -80,10 +80,10 @@ function lighting(el, dirA) {
     spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
     disp: 1.0 - night * 0.25,
-    // (the world outside through the glass: darkened by a factor, never lifted (a grey layer over a bright map reads as
-    // fog): 1 by day, 0.85 at sunset, 0.35 at night; a faint warm cast at sunset and a blue one at night, added only
-    // where the map is dark already)
-    glass: { k: mix(1, 0.35, night) * (1 - 0.15 * dusk * (1 - night)), c: add(mul([0.012, 0.006, 0.0], dusk * (1 - night)), mul([0.002, 0.004, 0.012], night)) },
+    // (the world outside through the glass: clear at every hour, neither darkened nor lifted (the map has no night of its
+    // own, so any filter reads as tinted glass); the night lives inside, in the floods, the legends and the screens.
+    // Only the sky's faint reflection at grazing angles, by day)
+    glass: { k: 1, c: [0, 0, 0], refl: day },
     expo: 1.6 - night * 0.25,
   };
 }
@@ -108,12 +108,11 @@ void main() {
   float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
   // (under the glareshield's hood the panel lies in its shade, darkest just under the lip)
   if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.42, 1.0, smoothstep(0.0, 0.26, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
-  // (the glass, premultiplied over the map: the outside times u_glass.a, plus the sky's reflection only at grazing
-  // angles and only where the sky is behind the pane, at most 4 per cent; clear glass by day shows nothing)
+  // (the glass, premultiplied over the map: clear, only the sky's reflection at grazing angles where the sky is behind
+  // the pane, at most 4 per cent, by day (u_glass.a))
   if (v_m == 3) {
-    float refl = 0.04 * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
-    float a = (1.0 - u_glass.a) + refl * u_glass.a;
-    o = vec4(u_glass.rgb + min(u_skyCol, vec3(1.0)) * refl * u_glass.a, a); return;
+    float refl = 0.04 * u_glass.a * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
+    o = vec4(min(u_skyCol, vec3(1.0)) * refl, refl); return;
   }
   if (v_m == 2) {
     if (u_hole > 0.5) { o = vec4(0.0); return; }
@@ -456,7 +455,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform3fv(prog.u.u_amb, L.amb); gl.uniform3fv(prog.u.u_flood, L.flood); gl.uniform3fv(prog.u.u_spill, L.spill);
       gl.uniform3f(prog.u.u_hood, spec.glare.lip[0][1], spec.glare.lip[0][2] - spec.glare.h, spec.panel.half + 0.05);
       gl.uniform1f(prog.u.u_backlit, L.backlit); gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo);
-      gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.k);
+      gl.uniform4f(prog.u.u_glass, 0, 0, 0, L.glass.refl);
       const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
       if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));
