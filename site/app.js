@@ -469,7 +469,9 @@ const hashParams = () => new URLSearchParams(location.hash.slice(1));
 // the part after # as one readable string: commas and slashes plain, a key without a value (polar, mitfahren) bare,
 // everything else encoded, so a name with "&", "#" or "+" in it ("H&M") stays one value. Every writer of the hash
 // goes through here (MapLibre's own too, see below: it used to decode the whole hash and split such a name)
-const FLAGS = ["polar", "mitfahren", "fahrersicht", "navi"];
+const FLAGS = ["polar", "mitfahren", "fahrersicht", "navi", "mitfliegen", "cockpit"];
+// flying along with an aircraft, see "Mitfliegen" below (here: read by closeCard and camLimits from the start)
+let flying = null;
 let shareFor = null;   // the share menu's link and the button it opened from (see share())
 function hashString(p) {
   return p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/%3A/gi, ":")
@@ -1748,6 +1750,7 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
 function shareKind() {
+  if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
   if (riding) return "ride";
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
@@ -1795,6 +1798,16 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+  } else if (kind === "flight") {
+    // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
+    const a = air?.get(flying.hex);
+    p.delete("show");
+    if (a) p.set("map", `10/${r5(a.lat)}/${r5(a.lon)}/0/0`);
+    p.set("flug", flying.hex); p.set("mitfliegen", "");
+    if (flying.view === "cockpit") p.set("cockpit", "");
+    const to = flying.info?.route?.to;
+    title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
+    at = flying.label;
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehicles?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -1921,6 +1934,13 @@ $("tripShare").addEventListener("click", () => { if (waypoint) share("route", $(
   const h = hashParams(), ort = lonLat(h.get("ort")), bei = lonLat(h.get("bei")), line = h.get("linie");
   const trip = bei && line ? { line, to: h.get("nach") || "", bei, hint: Number(h.get("fahrt")), ride: h.has("mitfahren"), ego: h.has("fahrersicht") } : null;
   const place = !trip && ort ? { pos: ort, name: h.get("name") || "" } : null;
+  // (an aircraft: its card, or flying along with it, once the aircraft layer has it)
+  const flug = /^[0-9a-f]{6}$/.test(h.get("flug") || "") ? { hex: h.get("flug"), ride: h.has("mitfliegen"), view: h.has("cockpit") ? "cockpit" : "chase" } : null;
+  if (flug) {
+    for (const k of ["flug", "mitfliegen", "cockpit"]) h.delete(k);
+    writeHash(h);
+    map.once("idle", () => openSharedFlight(flug));
+  }
   if (trip || place) {
     for (const k of ["ort", "name", "linie", "nach", "bei", "fahrt", "mitfahren", "fahrersicht"]) h.delete(k);
     writeHash(h);
@@ -2241,6 +2261,13 @@ async function openCard(f) {
 function closeCard() {
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
+  // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
+  if ($("card").dataset.kind === "flugzeug") {
+    if (!flying) air?.showRoute(null);
+    $("cardEgo").hidden = true; $("cardSide").hidden = true;
+    if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
+    $("cardEgo").textContent = tr("Fahrersicht");
+  }
   $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
@@ -2979,6 +3006,8 @@ function flightInfo(hex, ahead = false) {
   if (ahead) { flightAhead.set(hex, { at: Date.now(), p }); if (flightAhead.size > 20) flightAhead.delete(flightAhead.keys().next().value); }
   return p;
 }
+const airRouteOn = () => localStorage.getItem("tv-air-route") !== "off";
+const PLANE_SIDE_SVG = '<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M2 8 L19 8 C 22 8, 23 7, 22 6 L19 5 L5 5 L3 1 L1 1 L2 8 Z"/><path d="M9 8 L12 12 L14 12 L13 8"/></svg>';
 function showAircraft(hex) {
   const a = air?.get(hex);
   if (!a) return;
@@ -3016,7 +3045,25 @@ function showAircraft(hex) {
   usual.append(usualText, why);
   const today = el("section", "air-today");
   today.hidden = true;
-  box.replaceChildren(trip, usual, whyText, chipsEl, vals, today, prof, credit);
+  // the route on the map (the flown part and on to the destination): shown or not, kept for the next aircraft too
+  const rtRow = el("label", "air-route-row"), rtText = el("span", "air-route-text"), rtSub = el("span", "", tr("Der geflogene Weg")), rtSw = document.createElement("input");
+  rtSw.type = "checkbox"; rtSw.className = "air-switch"; rtSw.setAttribute("role", "switch"); rtSw.checked = airRouteOn();
+  rtText.append(el("b", "", tr("Route auf der Karte")), rtSub);
+  rtRow.append(rtText, rtSw);
+  const applyRoute = () => {
+    const to = info?.route?.to;
+    rtSub.textContent = to ? tr("Geflogen und weiter bis {place}", { place: placeName(to.city || to.name || to.icao) }) : tr("Der geflogene Weg");
+    air?.showRoute(rtSw.checked ? { hex, trail: info?.trail || [], to: to || null } : null);
+  };
+  rtSw.addEventListener("change", () => { localStorage.setItem("tv-air-route", rtSw.checked ? "on" : "off"); applyRoute(); });
+  box.replaceChildren(trip, usual, whyText, rtRow, chipsEl, vals, today, prof, credit);
+  // flying along: the same row of buttons as a vehicle's ride (Mitfliegen, the cockpit, the side view)
+  $("cardRide").textContent = tr("Mitfliegen"); $("cardRide").hidden = false; $("cardRide").onclick = () => startFly(hex, { info });
+  $("cardEgo").textContent = tr("Cockpit"); $("cardEgo").hidden = false; $("cardEgo").onclick = () => startFly(hex, { info, view: "cockpit" });
+  const side = $("cardSide");
+  side.dataset.tram ??= side.innerHTML;
+  side.innerHTML = PLANE_SIDE_SVG; side.hidden = false; side.setAttribute("aria-pressed", "false");
+  side.setAttribute("aria-label", tr("Seitenansicht")); side.title = tr("Seitenansicht"); side.onclick = () => startFly(hex, { info, view: "side" });
   airJson(`/trace?hex=${hex}`).then((j) => {
     if (cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
     const legs = j?.legs || [];
@@ -3049,6 +3096,7 @@ function showAircraft(hex) {
     if (s.airline) $("cardName").textContent = s.airline;
   };
   fromRow(a);
+  applyRoute();
   const status = (s) => {
     // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
     const m = /^([LDG]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
@@ -3178,6 +3226,7 @@ function showAircraft(hex) {
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
       drawProfiles(j);
       prof.classList.remove("is-wait");
+      applyRoute();
       status(s);
       drawTrip(s);
     }
@@ -3897,6 +3946,8 @@ function setView(view) {
    beside the vehicle the camera's own place decides (zoom 24, up to the horizon) */
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
 function camLimits() {
+  // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
+  if (flying) { if (map.getMaxPitch() !== 89) map.setMaxPitch(89); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
   const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
   const close = !!riding || $("card").dataset.kind === "fahrzeug";
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
@@ -3948,7 +3999,213 @@ $("rideRecenter").addEventListener("click", () => {
   });
   for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => { look = null; });
 }
-addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); });
+addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); if (flying && e.key === "Escape") stopFly(); });
+
+/* ---------- flying along with an aircraft ("Mitfliegen") ----------
+   As riding along with a tram: the camera follows the aircraft where it is drawn (air.poseNow: the same dead-reckoned
+   pose as the model, a frame ahead so it never lags), smoothed in its turns. Three views: behind and a little above it
+   (Verfolger, the default; the further back the faster and higher it flies, so in cruise the ground reads below), in
+   the cockpit (the model itself not drawn), or beside it. A drag looks round without moving the camera; "zurück"
+   brings the view back. A strip at the top in the ride's style (callsign in the airline's colour, the route with its
+   progress and times, height, speed and course), the views, the route on the map and Aussteigen at the bottom. The
+   relay reads the aircraft's area first while one flies along (air.ride). Gone from the readings: it fades, and the
+   ride ends with a short note. The link (&flug=hex&mitfliegen) opens the same ride */
+// (flying: declared at the top, see below)
+function startFly(hex, { info = null, view = "chase" } = {}) {
+  const a = air?.get(hex);
+  if (!a) return false;
+  if (riding) stopRide();
+  if (flying) stopFly(true);
+  closeCard();
+  flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
+    pad: map.getPadding(), route: airRouteOn(), infoAt: 0 };
+  document.body.classList.add("flying");
+  air.ride(hex);
+  // (the map's own dragging, turning and zooming off while flying along: a drag looks round instead, see below)
+  flying.handlers = ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "keyboard", "doubleClickZoom"].filter((k) => map[k]?.isEnabled?.());
+  for (const k of flying.handlers) map[k].disable();
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  buildFlyHud();
+  camLimits();
+  flyInfo();
+  flyView(view);
+  flying.raf = requestAnimationFrame(flyStep);
+  return true;
+}
+function stopFly(quiet = false, note = "") {
+  if (!flying) return;
+  const f = flying;
+  cancelAnimationFrame(f.raf);
+  flying = null;
+  f.hud?.remove(); f.ctl?.remove();
+  air?.ride(null); air?.hide(null); air?.showRoute(null);
+  for (const k of f.handlers || []) map[k]?.enable();
+  document.body.classList.remove("flying");
+  camLimits();
+  map.setPadding(f.pad || { top: 0, bottom: 0, left: 0, right: 0 });
+  if (!quiet) map.easeTo({ pitch: Math.min(60, map.getPitch()), zoom: Math.min(map.getZoom(), 14), bearing: map.getBearing(), duration: reduceMotion ? 0 : 900 });
+  if (note) flash(note);
+}
+// the flight's details for the strip: the route and the times (/flight, now and every 30 s), and the route on the map
+async function flyInfo() {
+  const f = flying;
+  if (!f) return;
+  f.infoAt = Date.now();
+  const j = await flightInfo(f.hex);
+  if (flying !== f || !j) return;
+  f.info = { ...f.info, ...j, route: j.route || f.info?.route || null };
+  if (j.now) f.off = j.now - Date.now() / 1000;
+  flyRoute();
+}
+function flyRoute() {
+  const f = flying;
+  if (!f) return;
+  air.showRoute(f.route ? { hex: f.hex, trail: f.info?.trail || [], to: f.info?.route?.to || null } : null);
+  f.routeBtn?.setAttribute("aria-pressed", String(f.route));
+}
+function buildFlyHud() {
+  const f = flying;
+  const hud = el("header", "fly-strip"), head = el("div", "fly-head"), cs = el("span", "fly-cs", f.label), text = el("div", "fly-text");
+  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label);
+  text.append(f.phase, f.title); head.append(cs, text);
+  cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
+  const prog = el("div", "fly-prog"); f.from = el("span", "fly-code"); f.to = el("span", "fly-code"); const bar = el("span", "fly-bar"); f.done = el("span");
+  bar.append(f.done); prog.append(f.from, bar, f.to);
+  f.times = el("div", "fly-times"); f.t1 = el("span"); f.t2 = el("span"); f.times.append(f.t1, f.t2);
+  const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
+  f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
+  hud.append(head, prog, f.times, vals);
+  const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
+  views.setAttribute("role", "group");
+  f.viewBtns = {};
+  for (const [v, label] of [["chase", "Verfolger"], ["cockpit", "Cockpit"], ["side", "Seite"]]) {
+    const b = el("button", "", tr(label)); b.type = "button"; b.addEventListener("click", () => flyView(v)); views.append(b); f.viewBtns[v] = b;
+  }
+  const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
+  rb.querySelector(".fly-dot").style.background = f.colour;
+  rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
+  f.routeBtn = rb;
+  const out = el("button", "fly-out", tr("Aussteigen")); out.type = "button"; out.addEventListener("click", () => stopFly());
+  const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
+  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
+  f.back = back;
+  ctl.append(back, el("div", "fly-row"), out);
+  ctl.querySelector(".fly-row").append(views, rb);
+  $("app").append(hud, ctl);
+  f.hud = hud; f.ctl = ctl;
+}
+function flyView(v) {
+  const f = flying;
+  if (!f) return;
+  f.view = v; f.lookB = 0; f.lookP = 0; f.cam = null; f.back.hidden = true;
+  for (const [k, b] of Object.entries(f.viewBtns)) b.setAttribute("aria-pressed", String(k === v));
+  air.hide(v === "cockpit" ? f.hex : null);
+}
+// the strip: what it does now, the route and how far along, the times, height, speed, course
+function flyStrip(a) {
+  const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
+  const st = /^([LDG]):/.exec(a.st || "")?.[1];
+  f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
+    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug"));
+  const city = (q) => placeName(q.city || q.name || q.icao);
+  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : a.label;
+  f.from.textContent = r ? r.from.iata || r.from.icao : ""; f.to.textContent = r ? r.to.iata || r.to.icao : "";
+  f.from.parentNode.hidden = !r; f.times.hidden = !r;
+  if (r) {
+    const here = { lat: a.lat, lon: a.lon }, flown = gcm(r.from, here), left = gcm(here, r.to), v = (a.gs || 0) * KN;
+    f.done.style.width = (Math.max(0, Math.min(1, flown / Math.max(1, flown + left))) * 100).toFixed(1) + "%";
+    const dep = j.dep || a.dep, depMs = dep ? (dep.t - off) * 1000 : takeoffGuess(a, flown, left, now);
+    const seen = (j.eta ?? a.eta) && ((j.eta ?? a.eta) - off) * 1000 > now ? ((j.eta ?? a.eta) - off) * 1000 : null;
+    const eta = seen || (v > 30 && !a.ground ? now + ((left + Math.min(left, 150000) * 0.5) / v) * 1000 : null);
+    f.t1.textContent = depMs ? tr(dep && !dep.est ? "Start {time}" : "Start ca. {time}", { time: clockAt(depMs) }) : "";
+    f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
+  }
+  f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
+  f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
+  f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
+}
+function flyStep() {
+  const f = flying;
+  if (!f) return;
+  f.raf = requestAnimationFrame(flyStep);
+  const now = performance.now(), dt = Math.min(0.1, (now - f.t) / 1000);
+  f.t = now;
+  const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
+  if (!P || !a || a.age > 45000) {
+    f.lostAt ||= now;
+    if (now - f.lostAt > 4000) stopFly(false, tr("{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    return;
+  }
+  f.lostAt = 0;
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); }
+  if (Date.now() - f.infoAt > 30000) flyInfo();
+  // (its heading smoothed: no swing with every small turn the readings make)
+  if (f.bear == null) f.bear = P.hdg;
+  else f.bear += ((((P.hdg - f.bear) % 360) + 540) % 360 - 180) * Math.min(1, dt * 1.2);
+  const S = P.L * Math.max(1, P.scale), off = (lat, lon, b, d) => {
+    const k = b * Math.PI / 180;
+    return [lon + (Math.sin(k) * d) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (Math.cos(k) * d) / 111320];
+  };
+  // (the camera at `from` looking at `to`, both [lon, lat, metres up]: the map's middle at `to` at its height, the zoom
+  // from the distance between them, as MapLibre's camera stands 1.5 screen heights from the middle)
+  const lookAt = (from, to) => {
+    const cl = Math.cos(to[1] * Math.PI / 180), e = (to[0] - from[0]) * 111320 * cl, n = (to[1] - from[1]) * 111320, dh = Math.hypot(e, n), dz = to[2] - from[2];
+    const d = Math.max(1, Math.hypot(dh, dz)), H = map.getCanvas().clientHeight || 800;
+    return { center: [to[0], to[1]], elevation: Math.max(0, to[2]), zoom: Math.log2((1.5 * H * 40075016.686 * cl) / (512 * d)),
+      pitch: 90 - (Math.atan2(-dz, dh) * 180) / Math.PI, bearing: (Math.atan2(e, n) * 180) / Math.PI };
+  };
+  let cam = null;
+  if (f.view === "cockpit") {
+    // (from the cockpit, looking along its heading and a little down; where it looks: 300 m ahead)
+    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = 4 - f.lookP;
+    const [tl, tt] = off(lat, lon, look, 300);
+    cam = lookAt([lon, lat, alt], [tl, tt, Math.max(0, alt - 300 * Math.tan((Math.max(-20, down) * Math.PI) / 180))]);
+  } else {
+    // (behind it, further the faster and the higher it flies; beside it on its right, twice its length away)
+    const D = f.view === "side" ? S * 2.2 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    const b = f.view === "side" ? f.bear + 90 : f.bear + 180, up = f.view === "side" ? S * 0.12 : D * 0.2 + S * 0.15;
+    const [lon, lat] = off(P.lat, P.lon, b, D);
+    cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    cam.bearing += f.lookB;
+    cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP));
+  }
+  if (!cam) return;
+  // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
+  if (f.cam) {
+    const k = Math.min(1, dt * 8), w = (x, y) => ((((y - x) % 360) + 540) % 360) - 180;
+    cam.zoom = f.cam.zoom + (cam.zoom - f.cam.zoom) * k;
+    cam.pitch = f.cam.pitch + (cam.pitch - f.cam.pitch) * k;
+    cam.bearing = f.cam.bearing + w(f.cam.bearing, cam.bearing) * k;
+  }
+  f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  try { map.jumpTo(cam); } catch {}
+}
+// a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it
+{
+  const box = map.getCanvasContainer();
+  let look = null;
+  box.addEventListener("pointerdown", (e) => { if (!flying || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation(); }, true);
+  addEventListener("pointermove", (e) => {
+    if (!look || !flying || !e.isPrimary) return;
+    flying.lookB = look.b - (e.clientX - look.x) * 0.25;
+    flying.lookP = Math.max(-40, Math.min(20, look.p - (e.clientY - look.y) * 0.15));
+    if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
+  });
+  addEventListener("pointerup", () => { look = null; });
+}
+// a shared link to an aircraft: its card, or flying along, once the aircraft layer has it (it has moved meanwhile:
+// the link's view is where it was; the relay is asked for that area)
+function openSharedFlight(fl) {
+  const until = Date.now() + 30000;
+  const tryOpen = () => {
+    maybeAircraft();
+    if (air?.get(fl.hex)) { if (fl.ride) startFly(fl.hex, { view: fl.view }); else showAircraft(fl.hex); return; }
+    if (Date.now() > until) { flash(tr("Dieser Flug ist gerade nicht im Empfang.")); return; }
+    setTimeout(tryOpen, 700);
+  };
+  tryOpen();
+}
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";

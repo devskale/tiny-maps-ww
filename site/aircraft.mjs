@@ -975,6 +975,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (tagV.length < list.length * 28) tagV = new Float32Array(list.length * 56);
       for (const d of list) {
         const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;
+        // (none on the aircraft flown along with: the camera is right behind it)
+        if (d.p.hex === rideHex) continue;
         if (z < 12) { const k = Math.floor(px / 60) + ":" + Math.floor(py / 24); if (taken.has(k)) continue; taken.add(k); }
         const slot = slotFor(d.p), w = d.p.tagW || 80, sc = z < 11 ? 0.62 : 0.72, hw = (w * sc) / 2, hh = (SH * sc) / 2 - 1, lift = 22;
         const u0 = ((slot % COLS) * SW + 1) / atlas.width, u1 = ((slot % COLS) * SW + 1 + w) / atlas.width;
