@@ -37,6 +37,7 @@ const V = new URL(import.meta.url).searchParams.get("v") || "";
 const T = LANG === "de" || LANG === "en" ? null : await fetch(`/i18n/${LANG}.json?v=${V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 const EN = {
+  "Führerstand": "Driver's cab", "Fahrgastraum": "Passenger room", "Türen frei": "Doors open", "Türen zu": "Doors closed", "Richtung": "Towards",
   "Züge auf der Karte": "Trains on the map", "Nach Fahrplan, nicht live": "By timetable, not live", "Zugfahrpläne": "Train timetables", "verändert": "modified", "Heute gibt es keinen Zugfahrplan.": "There is no train timetable for today.", "Nächster Halt": "Next stop", "Fahrplan: {source}": "Timetable: {source}",
   "suche...": "searching...", "Suche Adresse...": "Searching for the address...", "Nichts gefunden.": "Nothing found.", "Enter: Adresse suchen": "Enter: search addresses",
   // HUD, planner, card, navigation (page markup)

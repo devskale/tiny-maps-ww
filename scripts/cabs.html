@@ -47,6 +47,29 @@ function backdrop(g, night) {
   for (const i of [-1, 1]) { g.beginPath(); g.moveTo(W * dpr / 2 + i * 0.27 * W * dpr, H * dpr); g.lineTo(W * dpr / 2 + i * 2, yH + 2); g.stroke(); }
 }
 window.__stats = {};
+// (&room: the passenger room from the family's passenger eye, the modules in a line; &bend=6 each joint ahead of the
+// eye's module turned 6 degrees more, as in a curve; &doors open)
+if (q.has("room")) {
+  const { createRoom } = await import("../site/cabs.mjs");
+  for (const id of fams) {
+    const sp = FAMILIES[id], I = sp.inside, lens = sp.inside.lengths || [7.3, 6.6, 4.9, 6.6, 7.3], gap = 0.3, bend = +(q.get("bend") || 0);
+    let front = 0; const mids = lens.map((l) => { const m = front - l / 2; front -= l + gap; return m; });
+    const e = I.eye, ey = mids[e.part] + lens[e.part] / 2 - e.back;
+    const parts = lens.map((len, i) => { const b = bend * Math.max(0, e.part - i); const dn = mids[i] - ey; return { len, bearing: b, x: -e.right + Math.sin(b * Math.PI / 180) * dn, y: dn }; });
+    const room = createRoom(gl, { family: id, parts });
+    room.sun(sun, az); room.values({ ...vals, doors: q.has("doors") ? 1 : 0 });
+    gl.viewport(0, 0, gc.width, gc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    room.draw(0, yaw, pitch, fov, W / H, parts, e.h, 1000);
+    const out = document.createElement("canvas"); out.width = gc.width; out.height = gc.height; out.style.width = W + "px"; out.style.height = H + "px";
+    const g = out.getContext("2d"); if (!q.has("alpha")) backdrop(g, sun < -6); g.drawImage(gc, 0, 0);
+    const fig = document.createElement("figure"), cap = document.createElement("figcaption");
+    cap.textContent = `${sp.name} passenger room · ${(room.stats.tris / 1000).toFixed(1)}k triangles`; fig.append(out, cap); wrap.append(fig);
+    window.__stats[id] = { tris: room.stats.tris, buildMs: room.stats.buildMs };
+    room.dispose();
+  }
+  document.body.dataset.ready = "1";
+  throw new Error("room only");
+}
 for (const id of fams) {
   const cab = createCab(gl, { family: id, small: q.has("small") });
   cab.sun(sun, az); cab.values(vals);
