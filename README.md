@@ -244,7 +244,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports
-  (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap.
+  (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap; the
+  airports' QNH in the cockpit from METARs of the [NOAA Aviation Weather Center](https://aviationweather.gov) (public
+  domain, not subject to copyright).
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - The Miniatur look: aerial photos from [basemap.at](https://basemap.at) and, in Vienna, Stadt Wien (both CC BY 4.0);
   on the world map [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus

@@ -5284,13 +5284,14 @@ function deckReadings(f, a, P, dt, att) {
   // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
   // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
   // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
-  // the squawk; the gear as drawn)
+  // the squawk; the gear as drawn). Without a pressure from the aircraft, below 10,000 ft the airport's QNH from its
+  // METAR (the relay's metar, see /flight)
   const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
   if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
   const std = !a.ground && msl > 10000 && f.baroOff != null;
   return { pitch: att.pitch, roll: att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
     ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
-    selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
+    selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? (a.ground || msl <= 10000 ? f.info?.metar?.qnh : null) ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
     ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
     // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
     // reversers as the pose has them, null where it does not)

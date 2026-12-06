@@ -177,6 +177,21 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
   while someone looks at its board, every three minutes at most, kept: planned and new times, cancelled, departed,
   arrived, matched to what the relay saw by callsign (IATA flight number to ICAO by the airlines file). For OSL and
   Norway's other airports in the world list; each board says "Flight data from Avinor." with a link to avinor.no.
+- **METARs** (NOAA Aviation Weather Center, public domain): the airports' QNH for the cockpit's altimeter below the
+  transition, when the aircraft sends no pressure of its own (readsb's `nav_qnh`). Not per visitor and not per flight:
+  a ride along (`/flight` with `path=2`) marks its start, its destination and the airport its altimeter goes by as
+  wanted for half an hour; every wanted airport not asked for in the last 20 minutes goes into one request
+  (`https://aviationweather.gov/api/data/metar?ids=LOWW,EDDF&format=json`, up to 100 stations), at most one every 5
+  minutes, with the relay's own user agent (the API: 100 requests a minute at most, a user agent of one's own asked
+  for). `altim` comes in hPa (also for American stations: KJFK's A3023 as 1023.8); inches are converted all the same,
+  and without it the report's Q or A group is read. The airport (`metarAirport`): the start while climbing within
+  100 km of it, the destination while coming down or within 60 km of it, else the nearest within 30 km below
+  10,000 ft (8 km on the ground), else the start within 100 km, else the destination. `/flight` sends
+  `metar: { icao, qnh, t }` (hPa, the observation in s) while the observation is at most two hours old, else null; a
+  page from before ignores it. The cockpit shows `nav.qnh`, else below 10,000 ft and on the ground the METAR's QNH,
+  unmarked; STD above as before. A failed request (also a host not in `--allow-net`) waits for the next slot and
+  breaks nothing. `AIR_METAR=off` switches it off; with made-up or recorded traffic it asks nothing. Checked in
+  `scripts/test_air_metar.mjs` (a recorded answer, `scripts/test_air_metar.json`, and the cache on its own clock).
 - **Go-arounds**: an aircraft that was landing and climbs away low and close is marked "G:" for two minutes, counted
   neither as landed nor as departed, and not learnt as a landing.
 - **Model class**, **replay**, **ages and ground tracks**: as before. `AIR_SYNTH=world` plays made-up traffic (9,000
@@ -313,11 +328,12 @@ new texts in all 53 languages. Checked in `scripts/test_air_routes.mjs`.
 ### What it needs to run on a server
 
 Deno 2 on the VPS (or the Pi), the files of `relay/` (`air.mjs`, `airports.json`, `grid.json`,
-`world-airports.json`; one file, `air.mjs`, changed on 2026-12-06 for the routes above, no new host, no new
-environment variable, the same unit), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
-`asrv.avinor.no`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
+`world-airports.json`; `air.mjs` changed on 2026-12-06 for the routes above, no new host, the same unit; later that
+day for the METARs: one new host, `aviationweather.gov`, in the unit's `--allow-net`, and `AIR_METAR=off` to switch
+them off), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com`, `asrv.avinor.no` and
+`aviationweather.gov`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
 `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1`). As its own unprivileged user under systemd, with `StateDirectory=air`:
-`deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
+`deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,aviationweather.gov,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
 with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR_GAP_MS=2000 AIR_STATE_DIR=/var/lib/air`,
 `Restart=always`. Check whether the unit sets `AIR_FALLBACK_PER_DAY` itself: the default is now 100 (the traces take
 up to 400 of adsb.lol's 500). `ADSBLOL_KEY`, when there is one, is sent with the traces and the fallback. Memory:
@@ -910,6 +926,8 @@ Second round (2026-12-06, later):
   transponder; the gear as drawn. Dashes where nothing came. The relay passes the autopilot's settings in /flight
   (`nav`: readsb's nav_altitude_mcp or nav_altitude_fms, nav_heading, nav_qnh, nav_modes, alt_baro; only while the
   reading is a minute old at most); without it the windows show dashes. The made-up test traffic sends them too.
+  (Since the later 2026-12-06 change: without `nav.qnh` the pressure window shows the QNH of the airport's METAR
+  below 10,000 ft and on the ground, see METARs above.)
 - The deck is cached: drawn into a texture only when the look, the light, a lever or the size changes; every frame
   only the screens and one copy of the texture. Phone-sized viewport, software GL: 23 frames a second with the 3D deck
   (9.5 before), 55 with the drawn frame; the deck's JavaScript 0.5 ms a frame.
