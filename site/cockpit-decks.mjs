@@ -262,7 +262,8 @@ export function build(spec, o = {}) {
   {
     const pts = [[rear, edge[0][1] * 1.0], ...edge.map((e) => [e[0], e[1]]), [rear, edge[n - 1][1]]];
     const zAt = (x, y) => rz + 0.04 * (1 - (y * y) / 1.2);
-    const ids = pts.map(([x, y]) => m.vert([x, y, zAt(x, y)], [0, 0, -1], C("lining", 0.85), 0.6, null, 0));
+    // (its rim on the roof's inner edge exactly, the crown only in the middle: a rim lifted by the crown left a slit)
+    const ids = pts.map(([x, y]) => m.vert([x, y, rz], [0, 0, -1], C("lining", 0.85), 0.6, null, 0));
     // (a simple fan from the rear middle: the edge line is convex enough seen from there)
     const c0 = m.vert([rear, 0, zAt(rear, 0)], [0, 0, -1], C("lining", 0.85), 0.6, null, 0);
     for (let i = 0; i + 1 < ids.length; i++) m.tri(c0, ids[i], ids[i + 1]);
@@ -286,7 +287,9 @@ export function build(spec, o = {}) {
     // the side console along the wall, its top painted
     if (spec.console) {
       // (it starts about at the knees, the tiller at its front; forward of it the outboard panel down to the floor)
-      const cz = spec.console.z, cw = spec.console.w, y0 = ys[0] * 0.97, x0 = Math.min(side[0][0] - 0.12, spec.console.x0 ?? 0.55);
+      // (against the side wall where the pilot sits, at the sliding window's post; the first officer's mirrored: ys are
+      // signed, so its own side, not a second console beside the captain's reaching into the seat)
+      const cz = spec.console.z, cw = spec.console.w, y0 = Math.abs(ys[Math.min(1, side.length - 1)]) * 0.99, x0 = Math.min(side[0][0] - 0.12, spec.console.x0 ?? 0.55);
       const Fc = frame([mix(x0, rear + 0.2, 0.5), s * (y0 - cw / 2), cz], [0, -s, 0], [1, 0, 0], [0, 0, 1]);
       const half = (x0 - rear - 0.2) / 2;
       m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.42, bevel: 0.012, side: C("lining", 0.6) });
@@ -302,15 +305,22 @@ export function build(spec, o = {}) {
     const Fh = frame(add(bot, add(mul(ib, 0.08), [0, 0, 0.07])), [1, 0, 0], [0, 0, 1], ib);
     m.box(Fh, 0, 0, 0.02, 0.07, 0.016, 0.02, col("#1E2226"), { r: 0.012, bevel: 0.006, occ: 0.7, m: 5 });
   }
-  /* the rear wall with the door */
-  m.face([[rear, spec.wall, fl], [rear, -spec.wall, fl], [rear, -spec.wall, rz], [rear, spec.wall, rz]], C("lining", 0.7), { n: [1, 0, 0], occ: 0.45 });
+  /* the rear wall with the door: closed, as wide as the side walls reach at the back and as high as the ceiling's
+     crown (narrower or lower, slits showed the outside at the corners, along the floor and under the ceiling) */
+  const back = Math.max(spec.wall, Math.abs(L[L.length - 1][0][1]) * 1.03 + 0.06), crown = rz + 0.08;
+  m.face([[rear, back, fl - 0.02], [rear, -back, fl - 0.02], [rear, -back, crown], [rear, back, crown]], C("lining", 0.7), { n: [1, 0, 0], occ: 0.45 });
+  // (the circuit breaker panels on the rear wall either side of the door: dark, their rows of breakers painted as dots)
+  for (const s of [1, -1]) {
+    const Fb = frame([rear + 0.008, s * (back * 0.62), fl + 1.05], [0, -s, 0], [0, 0, 1], [1, 0, 0]);
+    m.box(Fb, 0, 0, 0.006, back * 0.22, 0.32, 0.006, col("#2C3136"), { bevel: 0.004, occ: 0.4 });
+  }
   {
     const Fd = frame([rear + 0.005, 0, fl + 0.95], [0, -1, 0], [0, 0, 1], [1, 0, 0]);
     m.box(Fd, 0, 0, 0.01, 0.4, 0.95, 0.012, C("lining", 0.55), { bevel: 0.01, occ: 0.45 });
     m.cyl(Fd, 0.3, 0.05, 0.02, 0.06, 0.018, 0.018, col("#8A9096"), { occ: 0.5, m: 5 });
   }
   /* the floor */
-  m.face([[rear, spec.wall, fl], [1.2, spec.wall, fl], [1.2, -spec.wall, fl], [rear, -spec.wall, fl]], C("floor"), { n: [0, 0, 1], occ: 0.3 });
+  m.face([[rear, back, fl], [1.2, back, fl], [1.2, -back, fl], [rear, -back, fl]], C("floor"), { n: [0, 0, 1], occ: 0.3 });
 
   glareshield(m, spec, S, C, tile, ring);
   mainPanel(m, spec, S, C, tile);
