@@ -24,19 +24,21 @@ export function startStands(map, { airports, file, before = () => undefined }) {
 
   function add() {
     // (cheap first: this runs on every change of the style)
-    if (map.getSource("stands")) return;
-    if (!map.isStyleLoaded()) return;
-    if (!map.hasImage("stand-tag")) { const t = tagImage(); map.addImage("stand-tag", t.img, t.opts); }
-    map.addSource("stands", { type: "geojson", data: data() });
-    const size = ["interpolate", ["linear"], ["zoom"], FROM, 10, 18, 13];
-    const at = before();
-    map.addLayer({ id: "stands", type: "symbol", source: "stands", minzoom: FROM, filter: ["==", ["get", "g"], 0],
-      layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": size, "text-padding": 3 },
-      paint: { "text-color": INK, "text-opacity": 0.72, "text-halo-color": "rgba(255,255,255,0.25)", "text-halo-width": 0.6 } }, at);
-    map.addLayer({ id: "stands-gate", type: "symbol", source: "stands", minzoom: FROM, filter: ["==", ["get", "g"], 1],
-      layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": size, "text-padding": 3,
-        "icon-image": "stand-tag", "icon-text-fit": "both", "icon-text-fit-padding": [1, 3, 1, 3] },
-      paint: { "text-color": "#F5F8FC", "icon-opacity": 0.72 } }, at);
+    if (map.getLayer("stands-gate") || !map.isStyleLoaded()) return;
+    // (a style still settling may refuse; the next styledata or idle tries again)
+    try {
+      if (!map.hasImage("stand-tag")) { const t = tagImage(); map.addImage("stand-tag", t.img, t.opts); }
+      if (!map.getSource("stands")) map.addSource("stands", { type: "geojson", data: data() });
+      const size = ["interpolate", ["linear"], ["zoom"], FROM, 10, 18, 13];
+      const at = before();
+      if (!map.getLayer("stands")) map.addLayer({ id: "stands", type: "symbol", source: "stands", minzoom: FROM, filter: ["==", ["get", "g"], 0],
+        layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": size, "text-padding": 3 },
+        paint: { "text-color": INK, "text-opacity": 0.72, "text-halo-color": "rgba(255,255,255,0.25)", "text-halo-width": 0.6 } }, at);
+      map.addLayer({ id: "stands-gate", type: "symbol", source: "stands", minzoom: FROM, filter: ["==", ["get", "g"], 1],
+        layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": size, "text-padding": 3,
+          "icon-image": "stand-tag", "icon-text-fit": "both", "icon-text-fit-padding": [1, 3, 1, 3] },
+        paint: { "text-color": "#F5F8FC", "icon-opacity": 0.72 } }, at);
+    } catch {}
   }
 
   function load() {

@@ -2956,6 +2956,7 @@ function maybeStands() {
     .catch(() => { standsOn = false; });
 }
 map.on("moveend", maybeStands);
+map.once("idle", maybeStands);
 map.once("idle", maybeAircraft);
 if (AIR_BASE) {
   $("rowAircraft").hidden = false;
