@@ -108,7 +108,9 @@ async function withNeeds(p, have) {
 // what is still to come of a package (for the size before the download, and its progress)
 async function missing(p, have) {
   const cur = have.get(p.id)?.find((x) => x.name === cacheName(p))?.meta;
-  if (cur?.complete && cur.dv === list.dv) return 0;
+  // (a complete package of this month counts as current: its files are the fallback without network, online the
+  // service worker takes this deploy's; a new month's build brings them anew)
+  if (cur?.complete) return 0;
   const tilesLeft = cur?.stamp === list.stamp ? (p.tiles?.parts || []).filter((_, i) => !cur.done?.includes(i)).reduce((s, x) => s + x.b, 0) : p.tiles?.bytes || 0;
   return tilesLeft + (cur?.filesDv === list.dv ? 0 : p.filesBytes);
 }

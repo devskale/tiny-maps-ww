@@ -89,8 +89,9 @@ it does not have yet: a deploy without new packages uploads none of them. It doe
   version of it, else from the network as before, and from the package when the network fails. The letters of the map
   are now kept too (`glyphs-1`): before, they were never stored, so labels went missing offline.
 - Updates: once a month the packages are built anew. A package on the device then shows "neuer Stand vom ..." and
-  "Aktualisieren" with its size; the old one stays usable until the new one is complete. When only the app's data
-  changed with a deploy, an update fetches just those files.
+  "Aktualisieren" with its size; the old one stays usable until the new one is complete, and the new one brings the
+  app's files of that day too. Between two builds a package's files are only the fallback without network: online
+  the service worker takes the deploy's own.
 
 ## Storage in the browsers
 
