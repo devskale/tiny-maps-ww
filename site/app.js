@@ -4162,7 +4162,7 @@ const FLY_FAR = 30000;
 function camLimits() {
   // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
   // (in the 3D cockpit up past the horizon: the overhead panel)
-  if (flying) { const mp = flying.ck3 ? 150 : 89; if (map.getMaxPitch() !== mp) map.setMaxPitch(mp); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
+  if (flying) { const mp = flying.ck3 || (flying.view === "cockpit" && flying.cockpit) ? 150 : 89; if (map.getMaxPitch() !== mp) map.setMaxPitch(mp); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
   const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
   const close = !!riding || $("card").dataset.kind === "fahrzeug";
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
@@ -4664,7 +4664,14 @@ function inCockpit(on) {
     }
   } catch { /* the style is being replaced */ }
 }
+// the drawn deck's field of view given back (see flyStep)
+function fov2dOff(f) {
+  if (f?.fov2d0 == null) return;
+  try { map.setVerticalFieldOfView(f.fov2d0); } catch { /* the map is going */ }
+  f.fov2d0 = null;
+}
 function cockpit3dOff(f) {
+  fov2dOff(f);
   if (!f.ck3) return;
   if (f.ck3.top) map.off("styledata", f.ck3.top);
   try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
@@ -4693,7 +4700,7 @@ function cockpitSky(f, on) {
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
   cockpit3dOff(f);
-  inCockpit(false);
+  inCockpit(false); camLimits();
   cockpitSky(f, f.view === "cockpit");
   if (f.view !== "cockpit") return;
   if (await cockpit3d(f)) return;
@@ -4764,6 +4771,7 @@ async function cockpitOverlay(f) {
   f.cockpit = box;
   $("app").append(box);
   box.place();
+  camLimits();
   inCockpit(true);
   f.ctl && $("app").append(f.ctl);
 }
@@ -5013,8 +5021,8 @@ function flyStep(ts) {
   // from the distance between them, as MapLibre's camera stands 1.5 screen heights from the middle)
   const lookAt = (from, to) => {
     const cl = Math.cos(to[1] * Math.PI / 180), e = (to[0] - from[0]) * 111320 * cl, n = (to[1] - from[1]) * 111320, dh = Math.hypot(e, n), dz = to[2] - from[2];
-    const d = Math.max(1, Math.hypot(dh, dz)), H = map.getCanvas().clientHeight || 800;
-    return { center: [to[0], to[1]], elevation: Math.max(0, to[2]), zoom: Math.log2((1.5 * H * 40075016.686 * cl) / (512 * d)),
+    const d = Math.max(1, Math.hypot(dh, dz)), H = map.getCanvas().clientHeight || 800, cd = 0.5 / Math.tan(((map.getVerticalFieldOfView?.() || 36.87) * Math.PI) / 360);
+    return { center: [to[0], to[1]], elevation: Math.max(0, to[2]), zoom: Math.log2((cd * H * 40075016.686 * cl) / (512 * d)),
       pitch: 90 - (Math.atan2(-dz, dh) * 180) / Math.PI, bearing: (Math.atan2(e, n) * 180) / Math.PI };
   };
   let cam = null;
@@ -5057,8 +5065,12 @@ function flyStep(ts) {
     return;
   }
   if (f.view === "cockpit") {
-    // (from the cockpit, looking along its heading and a little down; where it looks: 300 m ahead)
-    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = 4 - f.lookP;
+    // (from the cockpit, looking along its heading, level as the drawn deck's eye looks; where it looks: 300 m ahead. The
+    // map's field of view the drawing's (its 900 high units some 70 degrees, more where the phone's controls lengthen it),
+    // so the world outside is as large as the deck's windows say and as in the 3D cockpit, not twice as large)
+    const vh = f.cockpit?.vb?.[2] || 900, fv = (2 * Math.atan(vh / 1286) * 180) / Math.PI;
+    if (f.cockpit && Math.abs(map.getVerticalFieldOfView() - fv) > 0.05) { f.fov2d0 ??= map.getVerticalFieldOfView(); map.setVerticalFieldOfView(fv); }
+    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = (f.cockpit ? 0 : 4) - f.lookP;
     const [tl, tt] = off(lat, lon, look, 300);
     cam = lookAt([lon, lat, alt], [tl, tt, Math.max(0, alt - 300 * Math.tan((Math.max(-20, down) * Math.PI) / 180))]);
   } else {
@@ -5096,7 +5108,8 @@ function flyStep(ts) {
   }
   if (f.view !== "side" && Number.isFinite(P.roll)) cam.roll = -P.roll * 0.35;
   // (in the cockpit the view's middle moves up into the windscreen, above the glareshield; out of it the padding from before)
-  if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
+  // (the view's middle where the drawing has its horizon, 360 of its units down)
+  if (f.view === "cockpit" && f.cockpit) { const H = map.getCanvas().clientHeight; cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(H * Math.max(0, 1 - 720 / (f.cockpit.vb?.[2] || 900))) }; f.padded = true; }
   else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
   // (the drawn cockpit turns with the head: the panel moved against the look by as much as the view turned (its
@@ -5104,7 +5117,7 @@ function flyStep(ts) {
   // in the cockpit; with the panel left standing the world swung round behind it, as if the aircraft turned)
   if (f.view === "cockpit" && f.cockpit) {
     const fl = (map.getCanvas().clientHeight || 800) / 2 / Math.tan(((map.getVerticalFieldOfView?.() || 36.87) * Math.PI) / 360);
-    const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
+    const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 90;
     const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
     f.cockpit.turn?.(sh(yaw), sh(up));
     const fd = f.cockpit.flat;
