@@ -77,7 +77,7 @@ export function geometry() {
   const ii = new Uint32Array(g.ix.length + ix.length); ii.set(g.ix); ii.set(ix, g.ix.length);
   return { ...g, v, ix: ii, meshes: [...g.meshes, ...meshes], spins: [...g.spins, ...meshes.map(() => false)], shadowOf, sh0, sh1, route: sh1 };
 }
-const { liveryOf, PAINT_GLSL, GEAR_GLSL, SURF_GLSL } = SHAPES;
+const { liveryOf, aftSteer, PAINT_GLSL, GEAR_GLSL, SURF_GLSL } = SHAPES;
 
 /* ---------- the motion (exported for scripts/test_air_motion.mjs: no DOM in here) ---------- */
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -1209,7 +1209,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
         // (the gear: its share down, plus 2 while it comes up, see GEAR_GLSL; how far off the ground, for the bogies' tilt)
         inst[i + 12] = sp.fixed ? 1 : p.gear + (p.gearDown === false ? 2 : 0); inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
-        inst[i + 14] = p.airS ?? 0; inst[i + 15] = -(p.steer || 0) * R;
+        // (and a steered rear axle's angle packed with it: the 777's main gear, the A380's body gear)
+        inst[i + 14] = (p.airS ?? 0) + 2 * Math.round(aftSteer(sp, p.steer || 0) * 10); inst[i + 15] = -(p.steer || 0) * R;
         // (the wing's moving parts and the reversers, see SURF_GLSL)
         inst[i + 20] = (p.flap || 0) + 2 * Math.round((p.slat || 0) * 50); inst[i + 21] = (p.spoiler || 0) + 2 * Math.round(clamp(p.elev || 0, -1, 1) * 50); inst[i + 22] = p.ail || 0;
         inst[i + 23] = (p.rev || 0) + 2 * Math.round(clamp(p.rud || 0, -1, 1) * 50);

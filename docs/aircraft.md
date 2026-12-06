@@ -1097,6 +1097,13 @@ folder, not in the repository.
   atan(wheelbase / turn radius), with the radius from the drawn turn rate and speed. It stops at the tiller's limit
   (A320 75, 737 78, 777/747/A380/787/A350 70 degrees), keeps its angle standing, turns the other way when pushed
   back, and is none in the air. `p.steerT`, set by the ground code, wins.
+- Steered rear axles (2026-12-07): the 777's main bogies' aft axle (up to 8 degrees) and the A380's body gear's aft
+  axle (up to 15) turn the other way from the nose wheels, by atan(the axle's distance behind the turn's centre line
+  times tan(the nose wheel's angle) / the wheelbase) (`aftSteer` in site/aircraft-shapes.mjs: the 777-300ER 4.6
+  degrees at 60 of nose wheel, 7.3 at 70; the A380 10.9 and 15). Real systems switch in only above 13 (777) or 20
+  (A380) degrees of nose wheel; drawn from the start they are under a degree there. The angle rides in the instance
+  with the share off the ground (`i_x.x` plus 2 x tenths of a degree), its wheels are flagged in `a_z.w` (5e6). The
+  hangar page turns them with `steer=` and has a view from below (`view=below&zoom=4&at=-2`).
 - The wing's moving parts (`SURF_GLSL`, detail models; materials 14 to 18; the instance is 24 floats with `i_ms`):
   - Fowler flaps in two panels a wing, sliding aft and down, then turning down.
   - Slats forward and drooping.
