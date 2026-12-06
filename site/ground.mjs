@@ -117,19 +117,29 @@ export function route(G, from, to, dir = 0) {
 }
 
 // on from a point along the network in direction (ux, uy) for len metres, at every node the way that turns least
-function onward(G, at, ux, uy, len) {
+// (leave: after landing, off the runway at the first way that leaves it within 45 degrees of ahead (a rapid exit, the
+// one taken at roll-out speed), not on along the runway)
+function onward(G, at, ux, uy, len, leave = false) {
   const e = G.edges[at.e], fwd = e.ux * ux + e.uy * uy >= 0, pts = [];
+  let onRunway = e.k === 2;
+  // (pts.forks: how far on each fork lies, where the way guessed here may not be the one it takes)
+  const forks = (pts.forks = []);
   let n = fwd ? e.b : e.a, p = fwd ? e.a : e.b, left = len - Math.hypot(G.x[n] - at.x, G.y[n] - at.y);
   pts.push([G.x[n], G.y[n]]);
   while (left > 0 && pts.length < 200) {
     const dx = G.x[n] - G.x[p], dy = G.y[n] - G.y[p], l = Math.hypot(dx, dy) || 1;
-    let best = null, bc = Math.cos(70 * R);
-    for (const [m] of G.adj[n]) {
+    let best = null, bc = Math.cos(70 * R), bestK = -1, off = null, oc = Math.cos(45 * R), ways = 0;
+    for (const [m, id] of G.adj[n]) {
       if (m === p) continue;
       const mx = G.x[m] - G.x[n], my = G.y[m] - G.y[n], ml = Math.hypot(mx, my) || 1, c = (dx * mx + dy * my) / (l * ml);
-      if (c > bc) { bc = c; best = m; }
+      if (c > Math.cos(70 * R) && G.edges[id].k !== 3) ways++;
+      if (c > bc) { bc = c; best = m; bestK = G.edges[id].k; }
+      if (leave && onRunway && G.edges[id].k !== 2 && c > oc) { oc = c; off = m; }
     }
+    if (off != null) { best = off; bestK = 0; }
+    if (ways >= 2) forks.push(len - left);
     if (best == null) break;
+    onRunway = bestK === 2;
     left -= Math.hypot(G.x[best] - G.x[n], G.y[best] - G.y[n]);
     p = n; n = best;
     pts.push([G.x[n], G.y[n]]);
@@ -217,13 +227,22 @@ export function createGround(load) {
     if (b.gs < 1.5) {
       let bd = 45;
       for (const [n, hd] of G.stands) { const d = Math.hypot(G.x[n] - rx, G.y[n] - ry); if (d < bd) { bd = d; stand = { n, hd }; } }
+      // (a stop on the way it is taking, clearly nearer that way than the stand: a hold on the taxiway, not parking)
+      if (stand && st.active && st.G === G && st.path && st.stand?.n !== stand.n) {
+        const q0 = project(st.path, rx, ry, Math.max(0, st.s - 150), st.path.len);
+        if (q0.d < 20 && bd > q0.d + 10) stand = null;
+      }
     }
     // on the way already planned (from 40 m back to its end): the reading only says how far along it is; behind
     // where it is drawn it waits for it (scatter along the way is no reason to turn round)
     if (st.active && st.G === G && st.path && !(stand && st.stand?.n !== stand.n)) {
       const q = project(st.path, hit.x, hit.y, Math.max(0, st.s - (b.gs < 1.5 ? 150 : 40)), st.path.len);
-      if (q.d < 25) {
-        Object.assign(st, { sTo: Math.max(st.s, q.s), t0: b.t0, gs: b.gs, stop: b.gs < 1.5, exit: false });
+      const fork = (st.forks || []).find((f) => f > st.sTo + 1) ?? Infinity;
+      if (q.d < 25 && (q.s <= fork + 5 || q.d <= hit.d + 10)) {
+        // (standing (under 1 kt), not at a stand nor on a runway: it brakes to a stop where it is, within a few
+        // seconds, instead of rolling on to where the reading lies; it catches up once the readings move again)
+        const halt = b.gs < 0.5 && !stand && G.edges[hit.e].k !== 2;
+        Object.assign(st, { sTo: halt ? st.s + (st.v * st.v) / 4 : Math.max(st.s, q.s), t0: b.t0, gs: b.gs, stop: b.gs < 1.5, exit: false });
         lineUp(st, G, hit.e, b);
         return;
       }
@@ -263,28 +282,44 @@ export function createGround(load) {
     }
     if (tooLong(pts)) pts = route(G, from, to, 0);
     if (tooLong(pts)) pts = null;
-    // (once is scatter or a parallel taxiway for a moment: left out; twice running the network cannot explain it,
-    // and the reading is followed freely)
-    if (!pts) { if (st.active && (straight > 60 || b.gs >= 1.5) && ++st.lost >= 2) handOff(p, nowMs, "noroute"); return; }
+    // (no way along the network explains it: the way it has is kept (a stop braked for where it is); the second such
+    // reading in a row, over 30 m off, moves it onto the network at the reading's place, blended over five seconds; it
+    // never leaves the network for this)
+    let anchor = false;
+    if (!pts && st.active) {
+      if (++st.lost < 2 || straight <= 30) {
+        if (b.gs < 1.5) Object.assign(st, { t0: b.t0, gs: 0, stop: true, sTo: Math.min(Math.max(st.sTo, st.s), st.s + (st.v * st.v) / 4) });
+        return;
+      }
+      (p.grWhy ??= {}).anchor = (p.grWhy.anchor || 0) + 1;
+      pts = [[to.x, to.y], [to.x, to.y]]; anchor = true;
+    }
+    if (!pts) return;
     st.lost = 0;
     // (and on beyond it the way it moves, for where it looks and where it rolls before the next reading)
     const ux = Math.sin(b.trk * R), uy = Math.cos(b.trk * R), sTo = makePath(pts).len;
-    if (!stand) pts = pts.concat(onward(G, to, ux, uy, moving ? 300 : 60));
+    let forks = [];
+    if (!stand) { const on = onward(G, to, ux, uy, moving ? 300 : 60); forks = on.forks.map((f) => sTo + f); pts = pts.concat(on); }
     const path = makePath(pts);
     // (standing on a runway: lined up, facing along it the way the reading faces)
     if (!stand) lineUp(st, G, to.e, b); else st.lineHd = null;
     const wasActive = st.active;
+    // (standing mid-taxi: brakes to a stop where it is, as above; at a stand or on a runway it rolls there)
+    const halt = wasActive && b.gs < 0.5 && !stand && G.edges[to.e].k !== 2 && skip === 0 && !anchor;
     const drawnAt = st.active ? [st.x + (st.oAt != null ? st.ox : 0), st.y + (st.oAt != null ? st.oy : 0)] : null;
-    Object.assign(st, { active: true, G, path, s: 0, sTo, t0: b.t0, gs: b.gs, stop: b.gs < 1.5, stand, standHd: stand && stand.hd >= 0 ? stand.hd : null, exit: false,
+    Object.assign(st, { active: true, G, path, s: 0, sTo: halt ? Math.min(sTo, (st.v * st.v) / 4) : sTo, forks, t0: b.t0, gs: b.gs, stop: b.gs < 1.5, stand, standHd: stand && stand.hd >= 0 ? stand.hd : null, exit: false,
       reverse: false });
     if (skip > 0 && drawnAt) {
       st.s = Math.min(path.len, skip); st.sTo = Math.max(st.sTo, st.s);
-      const q = at(path, st.s); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.x = q[0]; st.y = q[1];
+      const q = at(path, st.s); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.oDur = 3000; st.x = q[0]; st.y = q[1];
+    }
+    if (anchor && drawnAt) {
+      const q = at(path, 0); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.oDur = 5000; st.x = q[0]; st.y = q[1];
     }
     if (!wasActive) {
       st.v = p.free?.v ?? 0; st.hdg = p.hdg; const q = at(path, 0); st.x = q[0]; st.y = q[1];
       // (from where it is drawn onto the network over three seconds, not at once)
-      if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - q[0]; st.oy = py - q[1]; st.oAt = nowMs; }
+      if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - q[0]; st.oy = py - q[1]; st.oAt = nowMs; st.oDur = 3000; }
       if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
     }
   }
@@ -311,9 +346,9 @@ export function createGround(load) {
         if (G) {
           const [px, py] = xy(G, p.pose.lat, p.pose.lon), from = snap(G, px, py, 30, p.hdg);
           if (from) {
-            const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), pts = [[from.x, from.y], ...onward(G, from, ux, uy, 900)];
+            const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, from, ux, uy, 900, true), pts = [[from.x, from.y], ...on];
             const v = p.fol?.v ?? 10, path = makePath(pts);
-            p.gr = { active: true, G, path, s: 0, sTo: 0, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true, landed: true };
+            p.gr = { active: true, G, path, s: 0, sTo: 0, forks: on.forks, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true, landed: true };
             p.rw = null; p.fol = null;
           }
         }
@@ -332,17 +367,21 @@ export function createGround(load) {
     // where the reading says it is now: its place on the way, and on at its speed (easing off over a minute: ground
     // readings are seldom, and on the network it cannot wander off; a stop is held where it was read)
     const age = Math.max(0, T - st.t0), ahead = st.stop ? 0 : st.gs * 30 * (1 - Math.exp(-age / 30));
-    const sT = clamp(st.sTo + ahead, 0, path.len);
+    // (not past the next fork beyond the last reading before a reading shows which way: run past it, the other way
+    // would mean going back across)
+    const fork = (st.forks || []).find((f) => f > st.sTo + 1) ?? Infinity;
+    const sT = Math.min(clamp(st.sTo + ahead, 0, path.len), Math.max(st.sTo, fork));
     // (after landing, slowing to taxiing speed and turning off at the next exit)
     const err = sT - st.s;
-    let vDes = st.stop ? Math.min(12, Math.sqrt(2 * 0.8 * Math.max(0, err))) : clamp(st.gs + 0.08 * err, 0, Math.min(15, st.gs + 6));
+    let vDes = st.stop ? Math.min(12, Math.sqrt(2 * 2 * Math.max(0, err))) : clamp(st.gs + 0.08 * err, 0, Math.min(15, st.gs + 6));
     if (st.exit) vDes = Math.min(vDes, 10);
+    if (fork < Infinity && !st.stop) vDes = Math.min(vDes, Math.sqrt(2 * 1.2 * Math.max(0, Math.max(st.sTo, fork) - st.s)));
     if (err < 0.5 && st.stop) vDes = 0;
     // (slower in the turns ahead: at most 1.5 m/s2 sideways)
     const look = Math.max(20, st.v * 4), h0 = bearingXY(at(path, st.s), at(path, st.s + 8)), h1 = bearingXY(at(path, st.s + look), at(path, st.s + look + 8));
     const turn = Math.abs(wrap(h1 - h0)) * R;
     if (turn > 0.05) vDes = Math.min(vDes, Math.sqrt(1.5 * (look / turn)));
-    const acc = clamp((vDes - st.v) / 0.8, -1.5, 1.0);
+    const acc = clamp((vDes - st.v) / 0.8, st.stop ? -2.2 : -1.5, 1.0);
     st.v = Math.max(0, st.v + acc * dt);
     st.s = Math.min(path.len, st.s + st.v * dt);
     if (st.s >= path.len - 0.01) st.v = 0;
@@ -351,7 +390,7 @@ export function createGround(load) {
     // (the offset from where it was drawn when the network took it, fading out)
     let qx = q[0], qy = q[1];
     if (st.oAt != null) {
-      const f = clamp((nowMs - st.oAt) / 3000, 0, 1), k = 1 - f * f * (3 - 2 * f);
+      const f = clamp((nowMs - st.oAt) / (st.oDur || 3000), 0, 1), k = 1 - f * f * (3 - 2 * f);
       qx += st.ox * k; qy += st.oy * k;
       if (f >= 1) st.oAt = null;
     }

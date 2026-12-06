@@ -38,12 +38,19 @@ const brg = (a, b) => (Math.atan2(b[0] - a[0], b[1] - a[1]) / R + 360) % 360;
 
 // the truth: a list of [t, x, y, h (m), v (m/s), heading] at 10 Hz along a ground path at taxi speed (slower in the
 // turns), with stops; then (take-off) the roll along the runway and the climb, or (landing) before it the approach
-function taxiTruth(P, t0, vmax, stopEnd) {
-  const out = []; let s = 0, v = 0, t = t0;
+// (and, holding: a stop for 20 s halfway along the way, as for crossing traffic; its time in hold)
+function taxiTruth(P, t0, vmax, stopEnd, hold = null) {
+  const out = []; let s = 0, v = 0, t = t0, held = !hold;
   while (s < P.len - 0.3) {
     const h0 = brg(at(P, s), at(P, s + 8)), h1 = brg(at(P, s + 30), at(P, s + 38)), turn = Math.abs(((h1 - h0 + 540) % 360) - 180) * R;
     let vd = turn > 0.05 ? Math.min(vmax, Math.sqrt(1.2 * 30 / turn)) : vmax;
-    vd = Math.min(vd, Math.sqrt(2 * 0.7 * (P.len - s)) + 0.5);
+    const end = held ? P.len : P.len / 2;
+    vd = Math.min(vd, Math.sqrt(2 * 0.7 * Math.max(0, end - s)) + (held ? 0.5 : 0));
+    if (!held && v < 0.05 && end - s < 3) {
+      held = true; hold.from = t; v = 0;
+      const q = at(P, s); for (let k = 1; k <= 200; k++) out.push([t + k * 0.1, q[0], q[1], 0, 0, out.at(-1)[5]]);
+      t += 20; hold.to = t; continue;
+    }
     v += Math.max(-1, Math.min(0.6, vd - v)) * 0.1; s += v * 0.1; t += 0.1;
     const q = at(P, s); out.push([t, q[0], q[1], 0, v, brg(q, at(P, s + 6))]);
   }
@@ -66,10 +73,11 @@ function scenario(icao, ref, kind) {
     if (!best) throw new Error(icao + " no stand with a way to " + ref);
     // (lined up: the last metres along the runway in its direction, a pause, the roll)
     const lineup = [...best.pts, [entry.x + ux * 60, entry.y + uy * 60]];
-    truth = taxiTruth(path(lineup), 0, 9, 25);
+    meta.hold = {};
+    truth = taxiTruth(path(lineup), 0, 9, 25, meta.hold);
     const t1 = truth.at(-1)[0], x0 = truth.at(-1)[1], y0 = truth.at(-1)[2];
     for (let k = 1, s = 0, v = 0; k < 600; k++) { v += 0.2; s += v * 0.1; const h = v > 75 ? (k / 10 - 37) * 8 : 0; truth.push([t1 + k * 0.1, x0 + ux * s, y0 + uy * s, Math.max(0, h), v, rhd]); }
-    meta = { lineupAt: t1 - 5, lineupX: x0, lineupY: y0, rhd, thr, ux, uy };
+    meta = { ...meta, lineupAt: t1 - 5, lineupX: x0, lineupY: y0, rhd, thr, ux, uy };
   } else {
     // (on the 3 degree path from 4 km, down 400 m past the threshold, braking at 2 m/s2 to 12 m/s, then the way to a
     // stand from there, in the direction it rolls)
@@ -99,7 +107,7 @@ function run(icao, ref, kind, every) {
   const ll = (x, y) => [G.lat + y / 111320, G.lon + x / G.kx];
   let next = 0, bias = [0, 0], biasT = -1, k = 0;
   const off = [], slip = [], frames = [];
-  let jump = 0, jumpAt = 0, still = 0, prev = null, prevT = 0;
+  let jump = 0, jumpAt = 0, still = 0, prev = null, prevT = 0, turnBack = 0, win = null, winD = null; const backAt = []; let stillHold = 0;
   const lag = [];
   const T0 = truth[0][0], T1 = truth.at(-1)[0];
   for (let i = 0; T0 + i / 30 <= T1; i++) {
@@ -125,9 +133,18 @@ function run(icao, ref, kind, every) {
         if (j > jump) { jump = j; jumpAt = T; }
         lag.push(Math.hypot(x - tr[1], y - tr[2]));
         if (tr[4] === 0 && truth[Math.max(0, k - 50)][4] === 0) still += Math.hypot(dx, dy);
+        if (meta.hold?.from != null && T > meta.hold.from + 5 && T < meta.hold.to) stillHold += Math.hypot(dx, dy);
       }
     }
     prev = [x, y];
+    // (back and forth: over each half second on the ground, a move of more than a metre against the one before)
+    if (i % 15 === 0 && onGround && tr[4] < 20) {
+      if (win) {
+        const d = [x - win[0], y - win[1]], m = Math.hypot(d[0], d[1]);
+        if (m > 1) { if (winD && (d[0] * winD[0] + d[1] * winD[1]) / (m * Math.hypot(winD[0], winD[1])) < -0.5) { turnBack++; backAt.push(Math.round(T)); } winD = d; }
+      }
+      win = [x, y];
+    }
     if (Deno.env.get("TRACE") === `${icao}-${kind}-${every}` && i % Number(Deno.env.get("EVERY") || 90) === 0 && T >= Number(Deno.env.get("FROM") || 0) && T <= Number(Deno.env.get("TO") || 1e9)) { const g = p.gr; console.log(T.toFixed(0), "truth v", tr[4].toFixed(1), "h", tr[3].toFixed(0), "| drawn h", p.pose.h.toFixed(0), "lag", Math.hypot(x - tr[1], y - tr[2]).toFixed(0), "| gr", g?.active ? `s ${g.s.toFixed(0)}/${g.path.len.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} stop ${g.stop} exit ${!!g.exit}` : "off", "| rw", p.rw ? p.rw.mode + " K" + p.rw.K.toFixed(2) : "-", "| hdg", p.hdg.toFixed(0), "line", p.gr?.lineHd?.toFixed?.(0) ?? "-", "trk", p.base?.trk?.toFixed(0)); }
     if (i % 150 === 0) frames.push({ T, x, y, h: p.pose.h, hdg: p.hdg, tx: tr[1], ty: tr[2] });
     if (meta.lineupAt && Math.abs(T - meta.lineupAt) < 1 / 60) {
@@ -142,7 +159,7 @@ function run(icao, ref, kind, every) {
     const x = (p.pose.lon - G.lon) * G.kx, y = (p.pose.lat - G.lat) * 111320;
     park = `, parked ${Math.hypot(x - meta.standX, y - meta.standY).toFixed(1)} m from the stand, ${Math.abs(((p.hdg - meta.standHd + 540) % 360) - 180).toFixed(0)} deg off its heading`;
   }
-  const why = JSON.stringify(p.grWhy || {});
+  const why = (meta.hold?.from != null ? `, moved in the 20 s hold (from 5 s in) ${stillHold.toFixed(1)} m ` : "") + JSON.stringify(p.grWhy || {}) + `, back and forth ${turnBack} ${backAt.join(" ")}`;
   const line = meta.lineOff != null ? `, lined up ${meta.lineOff.toFixed(1)} m off the centreline, ${meta.lineHd.toFixed(0)} deg off` : "";
   console.log(`${before ? "before" : "after "} ${icao} ${ref} ${kind.padEnd(7)} every ${String(every).padStart(2)} s: off the centreline p95 ${pct(off, 0.95).toFixed(1)} m max ${Math.max(0, ...off).toFixed(1)} m, sideways p95 ${pct(slip, 0.95).toFixed(2)} max ${Math.max(0, ...slip).toFixed(2)} m/s, jump ${jump.toFixed(1)} m at ${jumpAt.toFixed(0)} s, behind the truth median ${pct(lag, 0.5).toFixed(0)} max ${Math.max(0, ...lag).toFixed(0)} m, moved while standing ${still.toFixed(1)} m${line}${park} ${why}`);
   return { frames, G };
