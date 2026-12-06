@@ -524,7 +524,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   /* ---------- drawing ---------- */
-  let geo = null, prog = null, progTag = null, vao = null, inst = new Float32Array(ST * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
+  let geo = null, prog = null, progFar = null, progTag = null, vao = null, inst = new Float32Array(ST * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
   let origin = [0, 0], nextFrame = 0, drawn = [], counts = null, starts = null;
   const t0Clock = performance.now();
   // the view's matrices, each with the middle of the view moved into it (the positions are written relative to it:
@@ -644,6 +644,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
           inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.fade * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
         }
       }
+      // (far out, below zoom 9, the plain paint: its own program, see FAR in site/aircraft-shapes.mjs)
+      const full = prog;
+      if (!shadows && progFar) prog = progFar;
       if (n) {
         gl.bindVertexArray(null);
         gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, n * ST), gl.DYNAMIC_DRAW);
@@ -686,6 +689,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(true);
         gl.bindVertexArray(null);
       }
+      prog = full;
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
       pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
@@ -708,19 +712,22 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
   function dropGl(del) {
     if (del && gl) {
-      for (const p of [prog, progTag]) if (p) gl.deleteProgram(p.p);
+      for (const p of [prog, progFar, progTag]) if (p) gl.deleteProgram(p.p);
       for (const b of [instBuf, tagBuf, tagIdx, planeVb, planeIb]) if (b) gl.deleteBuffer(b);
       if (vao) gl.deleteVertexArray(vao);
       for (const t of [atlasTex, palTex]) if (t) gl.deleteTexture(t);
     }
-    prog = progTag = vao = instBuf = tagBuf = tagIdx = planeVb = planeIb = atlasTex = palTex = null;
+    prog = progFar = progTag = vao = instBuf = tagBuf = tagIdx = planeVb = planeIb = atlasTex = palTex = null;
     tagCap = 0; atlasDirty = true;
   }
   function setup() {
     geo ||= geometry();
     stats.verts = geo.v.length / geo.stride;
     counts ||= new Int32Array(geo.meshes.length); starts ||= new Int32Array(geo.meshes.length);
-    prog = program(gl, PLANE_VS, PLANE_FS);
+    // (the two programs share the attributes' places, so one vertex array serves both)
+    const locs = [...geo.attribs.map(([n]) => n), ...INST.map(([n]) => n)];
+    prog = program(gl, PLANE_VS, PLANE_FS, locs);
+    progFar = program(gl, PLANE_VS, PLANE_FS.replace("#version 300 es", "#version 300 es\n#define FAR 1"), locs);
     progTag = program(gl, TAG_VS, TAG_FS);
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -1016,11 +1023,13 @@ const TAG_FS = `#version 300 es
 precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;
 void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 
-function program(gl, vs, fs) {
+function program(gl, vs, fs, locs = null) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
   const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
-  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  gl.attachShader(p, v); gl.attachShader(p, f);
+  if (locs) locs.forEach((n, i) => gl.bindAttribLocation(p, i, n));
+  gl.linkProgram(p);
   // (the shaders go with the program: deleted with it in onRemove)
   gl.deleteShader(v); gl.deleteShader(f);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn(gl.getProgramInfoLog(p));

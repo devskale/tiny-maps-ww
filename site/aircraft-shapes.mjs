@@ -816,12 +816,13 @@ vec4 T(int row, int i) { return texelFetch(u_pal, ivec2(i, row), 0); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // how much of a pixel lies past an edge (d: signed distance, w: its change per pixel)
 float cov(float d, float w) { return clamp(0.5 + d / max(w, 1e-6), 0.0, 1.0); }
+#ifndef FAR
 vec3 tailPaint(int lv, float u, float h, vec3 icol) {
   vec4 A = T(lv, 5);
   vec3 a = A.r < -0.5 ? icol : A.rgb;
   float fu = fwidth(u) + 1e-4, fh = fwidth(h) + 1e-4;
-  // (a fin of a few pixels: its main colour)
-  if (fh > 0.3) return a;
+  // (a fin a few pixels high: its main colour)
+  if (fh > 0.15) return a;
   vec4 B = T(lv, 6), C = T(lv, 7), D = T(lv, 8);
   vec3 b = B.r < -0.5 ? a : B.rgb;
   int p = int(A.a + 0.5);
@@ -900,8 +901,9 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     vec3 s = b < 0.33 ? T14.rgb : b < 0.66 ? vec3(1.0) : T14.rgb;
     c = mix(c, s, k * cov(b, fh / 0.3) * cov(1.0 - b, fh / 0.3));
   }
-  // (far out, over a metre a pixel, nothing of the windows would show: the paint only)
-  if (surf > 1.5 || fx > 1.2) return c;
+  // (far out, from 60 cm a pixel, the windows would hardly show: the paint only; the windows' rows have faded by
+  // then, the cockpit's windows fade out up to it)
+  if (surf > 1.5 || fx > 0.6) return c;
   // the cabin's windows and doors (a row of dark panes, a band far out; none on a freighter), in a colour that reads
   // on the paint: dark glass on light paint, light on dark
   vec3 body = c;
@@ -961,7 +963,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     float pane = cov(-sdf, max(fx, fp * Rw)) * rowK;
     // far out the panes become one band, as dark as they are on average, and fade when it is thinner than a pixel
     float band = cov(1.0 - abs(vy), fp / Wr.w) * rowK * ww * 0.9;
-    float k = mix(band, pane, smoothstep(2.5, 6.0, ppx)) * smoothstep(0.35, 1.2, hpx);
+    float k = mix(band, pane, smoothstep(2.5, 6.0, ppx)) * smoothstep(0.35, 1.2, hpx) * (1.0 - smoothstep(0.45, 0.6, fx));
     c = mix(c, gl, k);
     glass = max(glass, k);
   }
@@ -981,7 +983,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     float side2 = min(min(xm - C0.z - post, C0.w - xm), min(dB, (ht - drop - hc) * R));
     if (C0.w <= C0.z + 0.01) side2 = -1.0;
     float inside = max(front, max(side1, side2));
-    float cp = cov(inside, fw) * (1.0 - smoothstep(0.5, 1.2, fx));
+    float cp = cov(inside, fw) * (1.0 - smoothstep(0.35, 0.6, fx));
     if (C3.z > 0.5) { float region = min(min(xm - C0.x + 0.25, C0.w - xm + 0.3), min(dB + 0.22, (C3.x + 0.05 - hc) * R)); c = mix(c, vec3(0.05, 0.06, 0.08), cov(region, fw)); }
     vec3 cg = lum(body) < 0.33 ? light : vec3(0.05, 0.07, 0.1);
     c = mix(c, cg, cp);
@@ -989,7 +991,32 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   }
   return c;
 }
+#endif
+// far out: the fuselage's top and belly, its nose and the tail's colour on it, the fin's main colour, the engines'
+// and winglets' colours; none of the windows or lines, no shine
+vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
+  vec3 c = vec3(0.8, 0.82, 0.85);
+  vec4 A = T(lv, 5);
+  vec3 tail = A.r < -0.5 ? icol : A.rgb;
+  if (m == 0) {
+    vec4 T0 = T(lv, 0), T1 = T(lv, 1), T11 = T(lv, 11), T12 = T(lv, 12);
+    float hgt = z.z > 0.5 && z.z < 1.5 ? 1.0 : cos(z.y), xn = z.x / max(T(int(z.w + 0.5), 0).x, 1.0);
+    c = hgt < T0.a ? T1.rgb : T0.rgb;
+    if (T12.a > 0.0 && xn > T12.a + 0.1 * (1.0 - hgt)) c = T12.r < -0.5 ? icol : T12.rgb;
+    if (T11.a > 0.0 && z.x < T11.a) c = T11.rgb;
+  }
+  else if (m == 1 || m == 12) c = tail;
+  else if (m == 3) c = T(lv, 9).rgb;
+  else if (m == 2 || m == 6 || m == 8 || m == 11) c = vec3(0.2, 0.22, 0.25);
+  return c * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
+}
+// (FAR defined: the program for far out, below zoom 9, where each aircraft is a few dozen pixels: the plain paint
+// only, a short shader)
+#ifdef FAR
+vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) { gloss = 0.0; return farPaint(m, z, lv, icol, N); }
+#else
 vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
+  gloss = 0.0;
   int mr = int(z.w + 0.5);
   gloss = 0.35;
   vec3 c = vec3(0.93, 0.93, 0.92);
@@ -1025,6 +1052,7 @@ vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
   lit += vec3(1.0) * pow(max(dot(N, H), 0.0), 28.0) * 0.18 * gloss;
   return lit;
 }
+#endif
 `;
 
 /* ---------- the cockpit frames for the fly-along view, per family: an SVG (viewBox 0 0 1600 900) of the view from
