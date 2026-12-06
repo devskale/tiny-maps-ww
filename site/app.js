@@ -7635,14 +7635,15 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     g.fold?.cancel();
     g.classList.toggle("is-closing", !show);
     if (show) g.open = true;
-    const end = () => { body.style.overflow = ""; g.fold = null; if (!show) { g.open = false; g.classList.remove("is-closing"); } };
+    // (the fold holds its last frame until the group is really shut, then lets go: no frame of the full height between)
+    const end = () => { const a = g.fold; body.style.overflow = ""; g.fold = null; if (!show) { g.open = false; g.classList.remove("is-closing"); } a?.cancel(); };
     if (still.matches || !body.animate) { end(); return 0; }
     const full = show ? body.offsetHeight : 0, pb = getComputedStyle(body).paddingBottom;
     body.style.overflow = "hidden";
     g.fold = body.animate([
       { height: `${now}px`, paddingBottom: now ? pb : "0px", opacity: show && !now ? 0 : 1, translate: show && !now ? "0 -6px" : "0 0" },
       { height: `${full}px`, paddingBottom: show ? pb : "0px", opacity: show ? 1 : 0, translate: show ? "0 0" : "0 -6px" },
-    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.45, 0, .8, .45)" });
+    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.45, 0, .8, .45)", fill: "forwards" });
     g.fold.onfinish = end;
     return full - now;
   };
@@ -7664,8 +7665,8 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     // in step with that fold (so the panel never scrolls against it)
     const a = g.fold, y0 = (r.top - pr.top) / k, y1 = top - to;
     const step = () => {
-      const done = a.playState === "finished";
-      if (!done && g.fold !== a) return;   // (folded again meanwhile: that fold leads now)
+      if (g.fold && g.fold !== a) return;   // (folded again meanwhile: that fold leads now)
+      const done = g.fold !== a || a.playState === "finished";
       const p = done ? 1 : Math.min(1, (a.currentTime || 0) / 260);
       const gone = above ? above - (shut.open ? shutBody.offsetHeight : 0) : 0;   // (what has folded away above so far)
       const q = above ? (done ? 1 : gone / above) : 1 - (1 - p) ** 3;
