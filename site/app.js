@@ -4336,7 +4336,9 @@ function flyStep() {
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
   else f.bear += ((((P.hdg - f.bear) % 360) + 540) % 360 - 180) * Math.min(1, dt * 1.2);
-  const S = P.L * Math.max(1, P.scale), off = (lat, lon, b, d) => {
+  // (its true length: the length it is drawn with far out comes from the zoom, which comes from this distance; taken
+  // from that, the camera chased its own tail and the aircraft rocked to and fro, or stayed 80 times too big)
+  const S = P.L, off = (lat, lon, b, d) => {
     const k = b * Math.PI / 180;
     return [lon + (Math.sin(k) * d) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (Math.cos(k) * d) / 111320];
   };
