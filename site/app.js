@@ -2082,6 +2082,42 @@ function plainCardHead() {
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
   $("cardReport").hidden = true; reportMod?.close();
 }
+// The card's title never splits a word: each word (a hyphenated name counts as one) is kept whole, a line may break
+// only at a space or after a slash ("Parlament/ Volkstheater"), and a word wider than the card makes the title a
+// little smaller instead of being cut in two
+{
+  const el = $("cardName");
+  let busy = false;
+  const keep = () => {
+    busy = true;
+    for (const node of [...el.childNodes]) {
+      if (node.nodeType !== 3 || !node.data.trim()) continue;
+      const frag = document.createDocumentFragment();
+      for (const part of node.data.split(/(\s+|\/)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) frag.append(" ");
+        else if (part === "/") frag.append("/\u200B");
+        else frag.append(Object.assign(document.createElement("span"), { className: "nb", textContent: part }));
+      }
+      node.replaceWith(frag);
+    }
+    obs.takeRecords();
+    busy = false;
+    requestAnimationFrame(fit);
+  };
+  const fit = () => {
+    el.style.fontSize = ""; el.classList.remove("loose");
+    const w = el.clientWidth;
+    if (!w) return;
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const widest = () => Math.max(0, ...[...el.querySelectorAll(".nb")].map((n) => n.getBoundingClientRect().width));
+    while (size > 15 && widest() > w + 0.5) { size -= 1; el.style.fontSize = size + "px"; }
+    // (still too wide at 15 px, a very long compound: then it may break after one of its own hyphens, never inside a word)
+    if (widest() > w + 0.5) el.classList.add("loose");
+  };
+  const obs = new MutationObserver(() => { if (!busy) keep(); });
+  obs.observe(el, { childList: true, characterData: true, subtree: true });
+}
 async function openCard(f) {
   plainCardHead();
   const cat = CATS[f.properties.c], card = $("card");

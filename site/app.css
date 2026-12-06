@@ -233,7 +233,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* a vehicle's card: the line's badge where a place has its icon, "towards" small over the destination */
 .card-head .card-badge { min-width: 46px; padding: 7px 8px; margin-top: 1px; font-size: 22px; }
 .card-to { display: block; margin-bottom: 3px; font: 600 13px/1.1 var(--font-ui); letter-spacing: .1em; color: var(--dim); }
-.card h2 { margin: 0; font: 700 21px/1.1 var(--font-ui); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.card h2 { margin: 0; font: 700 21px/1.1 var(--font-ui); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+.card h2 .nb { white-space: nowrap; }
+.card h2.loose .nb { white-space: normal; }
 .card-title p { margin: 3px 0 0; font: 600 14px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .card-head button { width: 28px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--dim); }
 .card-head button:hover { color: var(--fg); }
