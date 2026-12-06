@@ -3122,6 +3122,8 @@ function showAircraft(hex) {
     // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
     // without /trace yet)
     const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
+    // (no route yet: /flight asked again, the trace has told the relay where this flight started)
+    if (j?.legs && !info?.route) infoAt = Math.min(infoAt, Date.now() - 29000);
     if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
     const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
     if (j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
@@ -3139,7 +3141,7 @@ function showAircraft(hex) {
     today.hidden = false;
   });
   box.hidden = false;
-  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "";
+  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "", asked = false;
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -3195,14 +3197,23 @@ function showAircraft(hex) {
     const j = info;
     if (!j) return;
     if (!j.route) {
-      // (no route: said so for an airline's flight, once the relay has had its time to look it up; nothing for others)
-      const sure = !j.pending && (j.airline || tries >= 2);
+      // (no route: said so for an airline's flight, once the relay has had its time to look it up and /flight has
+      // answered (it may bring a guess); nothing for others. What the relay saw or guessed instead: where it took off,
+      // the destination it most likely flies to, marked as estimated; a relay from before sends neither)
+      const sure = !j.pending && asked && (j.airline || tries >= 2);
       trip.hidden = !(sure && /^[A-Z]{3}\d/.test(j.cs || ""));
-      if (trip.hidden || tripSig === "none") return;
-      tripSig = "none";
+      const g = j.guess, sf = j.seenFrom, sig = "none" + (g?.to?.icao || "") + (g?.from?.icao || "") + (sf?.icao || "");
+      if (trip.hidden || tripSig === sig) return;
+      tripSig = sig;
       trip.className = "air-trip is-unknown";
-      const p = el("p", "air-unknown");
-      p.append(el("b", "", tr("Route nicht bekannt")), el("span", "", tr("Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.", { cs: j.cs }) + (j.first ? " " + tr("Seit {time} im Empfang", { time: clockAt((j.first - off) * 1000) }) + "." : "")));
+      const p = el("p", "air-unknown"), city = (q) => placeName(q.city || q.name || q.icao);
+      const est = el("span", "air-est", tr("geschätzt"));
+      const head = g?.to ? el("b", "", tr("Ziel vermutlich {place}", { place: city(g.to) }) + " ") : el("b", "", tr("Route nicht bekannt"));
+      if (g?.to) head.append(est);
+      // (the time only when the relay saw the take-off itself)
+      const from = sf ? tr("Gestartet in {place}", { place: city(sf) }) + (sf.t && !sf.est ? " · " + clockAt((sf.t - off) * 1000) : "")
+        : g?.from ? tr("vermutlich aus {place}", { place: city(g.from) }) : "";
+      p.append(head, el("span", "", from || tr("Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.", { cs: j.cs }) + (j.first ? " " + tr("Seit {time} im Empfang", { time: clockAt((j.first - off) * 1000) }) + "." : "")));
       trip.replaceChildren(p);
       return;
     }
@@ -3295,8 +3306,11 @@ function showAircraft(hex) {
     if (Date.now() - infoAt > 30000) {
       infoAt = Date.now();
       const j = await flightInfo(hex);
+      // (no answer from the relay: the row's "no route" is said as before)
+      if (!j) asked = true;
       if (!j || cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
+      asked = true;
       info = { ...j, route: j.route || info?.route || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
         usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
@@ -6480,6 +6494,23 @@ async function remoteSearch(field, q) {
     showSuggest(field, list, list.length ? "" : tr("Nichts gefunden."));
   } catch { showSuggest(field, [], dayLimited() ? dayLimitText() : tr("Suche gerade nicht erreichbar.")); }
 }
+// the aircraft the relay holds now (by flight number, callsign, registration, transponder address or airport): in the
+// search field above the places, a tap flies there and opens its card. Only what the relay already has: a search
+// asks no aircraft source (relay/air.mjs, find)
+const AIR_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#F5F8FC" d="M21.5 12c0-.8-.7-1.3-1.5-1.3h-5.2L10 3.5H8l2.4 7.2H5.8L4 8.4H2.5l1.2 3.6-1.2 3.6H4l1.8-2.3h4.6L8 20.5h2l4.8-7.2H20c.8 0 1.5-.5 1.5-1.3z"/></svg>');
+async function airFind(q) {
+  if (!AIR_BASE || !airOn() || q.length < 3) return { items: [], note: "" };
+  const c = map.getCenter(), j = await airJson(`/find?q=${encodeURIComponent(q)}&c=${c.lng.toFixed(2)},${c.lat.toFixed(2)}`);
+  if (!j?.ac) return { items: [], note: "" };
+  const items = j.ac.slice(0, 6).map((x) => ({ name: [x.flight, x.cs || x.last || x.r || x.hex.toUpperCase()].filter(Boolean).join(" · "),
+    sub: [x.t, x.route ? x.route.join("–") : "", x.ground ? tr("Am Boden") : x.alt != null ? fmt(Math.round(x.alt * 0.3048)) + " m" : ""].filter(Boolean).join(" · "),
+    pos: [x.lon, x.lat], icon: AIR_ICON, plane: x.hex }));
+  // (none found for a flight, callsign, registration or address: not in range; a flight number of an airline whose
+  // callsigns are no flight numbers: its aircraft nearest the view, said so)
+  const note = j.out ? tr("Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.")
+    : j.note === "callsigns" ? tr("Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.", { airline: j.ac[0]?.airline || q.split(" ")[0] }) : "";
+  return { items, note };
+}
 // while typing: the places this page has at once, addresses from the search after a short pause below them
 let typeTimer = 0, typeSeq = 0;
 function suggestWhileTyping(el, field) {
@@ -6490,13 +6521,15 @@ function suggestWhileTyping(el, field) {
   showSuggest(field, local, local.length ? "" : tr("Suche Adresse..."));
   typeTimer = setTimeout(async () => {
     let remote = [], lost = false;
+    const planes = field === "find" ? airFind(q).catch(() => ({ items: [], note: "" })) : { items: [], note: "" };
     try { remote = await geocodeList(q, true); } catch { lost = true; }
+    const air = await planes;
     if (seq !== typeSeq || document.activeElement !== el) return;
     const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
     const top = local.slice(0, remote.length ? Math.max(4, mine.length) : 8);
-    const items = [...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8);
+    const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
-    showSuggest(field, items, lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden."));
+    showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
   }, 350);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
@@ -6619,6 +6652,12 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
+  // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
+  if (it.plane) {
+    map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 9), duration: reduceMotion ? 0 : 1600, essential: true });
+    openSharedFlight({ hex: it.plane, ride: false, view: "chase" });
+    return;
+  }
   // the world is a page of its own (/), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
