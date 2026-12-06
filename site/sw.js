@@ -8,8 +8,8 @@
 //   zooming back out come from the device. Only readable answers are kept (CORS, as the map asks for them: an opaque
 //   one could not be drawn and would count as megabytes against the quota)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261204032002";
-const DATA_VERSION = "bee677bc2d43";
+const VERSION = "20261206015553";
+const DATA_VERSION = "5f2e385c5e6c";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
 const MAX_TILES = 2000, MAX_ORTHO = 3000;
