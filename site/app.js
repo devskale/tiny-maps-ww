@@ -3037,7 +3037,10 @@ function showAircraft(hex) {
       const kind = s.cls || j.cls || "N", block = { W: 235, N: 215, R: 190, S: 120, H: 60 }[kind] || 215;
       const guess = flown > 50000 ? now - (flown / block + 900) * 1000 : null;
       const plausible = (t) => t && now - t < ((flown + left) / (block * 0.6) + 1800) * 1000;
-      const dep = j.dep && !j.dep.est ? (j.dep.t - off) * 1000 : plausible(guess) ? guess : null, est = !j.dep || j.dep.est;
+      // (a take-off the relay saw counts only if it fits this flight too: the relay can still hold the same aircraft's
+      // earlier take-off from that airport, hours before, which made Budapest to Tel Aviv look 8 h long)
+      const seen = j.dep && !j.dep.est ? (j.dep.t - off) * 1000 : null;
+      const dep = plausible(seen) ? seen : plausible(guess) ? guess : null, est = dep !== seen || !j.dep || j.dep.est;
       if (dep) {
         a1 = tr(est ? "Start ca. {time}" : "Start {time}", { time: clockAt(dep) });
         a2 = tr(est ? "vor ca. {d}" : "vor {d}", { d: fmtTime((now - dep) / 1000) });
