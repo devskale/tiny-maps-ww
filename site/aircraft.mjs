@@ -219,6 +219,11 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   let air = alt != null, held = null;
   if (!air && was?.air && (gs || 0) > 70 && t0 - was.t0 < 20) { const q = predict(was, t0); if (q.h > 8) held = q; }
   if (held) air = true;
+  // (and the other way round: "in the air" from the ground at taxi or early roll speed, at the field's height, as some
+  // transponders say once the take-off roll begins: still on the ground; a jet or airliner turboprop does not fly at
+  // 78 kt. Only after a ground reading: one first seen low and slow is left as read)
+  const big = p.spec?.kind === "jet" || (p.spec?.kind === "prop" && p.spec?.cls !== "S");
+  if (air && was && !was.air && big && (gs || 0) * KT < 40 && alt * FT - (ground || 0) < 30) air = false;
   const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
     vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
@@ -314,7 +319,10 @@ function assoc(p, b, apts, nowMs) {
   const cur = p.rw?.target ? p.rw : null, was = p.base;
   // (going around: in the air and, against the reading before, climbing, higher or faster; on short final that lets
   // go of the runway at once: no touchdown drawn, the climb-out followed as read)
-  const up = b.air && was?.air && (b.vr > 0.5 || b.h > was.h + 8 || (b.acc > 0.3 && b.vr > -1));
+  // (not a flare's blip, a few hundred feet a minute up for one reading, nor the barometric climb ground effect shows
+  // in the flare and roll-out (up to 1,500 ft a minute while losing speed fast): a go-around does not slow down; the
+  // approach kept through such a reading, see "app" below)
+  const up = b.air && was?.air && b.acc > -0.5 && (b.vr > 1.5 || b.h > was.h + 8 || (b.acc > 0.3 && b.vr > -1));
   if (p.spec.kind === "heli") { if (p.rw) p.rw.target = 0; return; }
   let best = null, bs = Infinity, bm = null;
   for (const ap of apts) {
@@ -327,9 +335,11 @@ function assoc(p, b, apts, nowMs) {
       if (b.air) {
         const wasGround = same && (cur.mode === "to" || cur.mode === "climb");
         if (!wasGround && s > -16000 * k && s < r.L - 200 && off < 22 * k && x < (r.w / 2 + 40 + 0.09 * before) * k &&
-          b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000)) && (b.gs > 25 || p.spec.kind === "single") &&
-          !(up && before < 4000)) mode = "app";
-        else if ((wasGround || (!cur && b.vr > 2 && b.h < 400 && s > 0)) && s < r.L + 6000 && off < (wasGround ? 35 : 15) && b.h < 900 &&
+          b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000) || (same && !up && before < 2000)) && (b.gs > 25 || p.spec.kind === "single") &&
+          !(up && before < 4000) && !(b.acc > 0.5 && s > 0)) mode = "app";
+        // (first seen in the air over the runway, or taken for an approach: gaining speed past the threshold is a
+        // take-off's climb, not a landing)
+        else if ((wasGround || ((!cur || cur.mode === "app") && (b.vr > 2 || b.acc > 0.5) && b.h < 400 && s > 0)) && s < r.L + 6000 && off < (wasGround ? 35 : 15) && b.h < 900 &&
           x < r.w / 2 + 60 + 0.1 * past) mode = "climb";
       } else if (x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post) {
         if (b.gs > 14 && off < 25 * k) mode = same && (cur.mode === "to" || cur.mode === "climb") ? "to" : same ? "out" : !(nowMs - (p.landedAt ?? -1e9) < 120000) && (b.acc > 0.3 || (b.gs < 40 && s < r.L * 0.5)) ? "to" : "out";
@@ -634,8 +644,9 @@ function onRunway(p, P, n, dt, nowMs) {
   // 4 s: one capture, no S-turn across it as the readings scatter or the real aircraft corrects a little)
   // (and on through the touchdown and the roll-out)
   if (w.mode === "app" || w.mode === "out") {
-    if (!w.capt && !globalThis.__nocap && w.mode === "app" && K > 0.5 && Math.abs(x2) < 5) w.capt = true;
-    if (w.capt) { w.capK = Math.min(1, (w.capK || 0) + dt / 4); x2 *= 1 - smooth(0, 1, w.capK); }
+    if (!w.capt && w.mode === "app" && K > 0.5 && Math.abs(x2) < 5) w.capt = true;
+    // (in proportion to the runway's hold K: as the runway lets go after the roll-out the free place comes back smoothly)
+    if (w.capt) { w.capK = Math.min(1, (w.capK || 0) + dt / 4); x2 *= 1 - smooth(0, 1, w.capK) * K; }
   } else w.capt = false;
   w.D = Math.abs(sR - s) + Math.abs(x * wl) + Math.abs(hT - P.h);
   const e = r.ax + r.ux * s2 + r.vx * x2, nn = r.ay + r.uy * s2 + r.vy * x2;
