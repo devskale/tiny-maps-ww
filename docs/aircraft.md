@@ -1083,8 +1083,29 @@ folder, not in the repository.
   the nine seconds), the legs fold with an ease in and out, the doors close. Going down, the doors open, the legs fall
   free (speeding up, the dampers slowing the last part), the doors close again. Doors: the nose gear's ahead of the
   strut and one riding on it, a door on each main strut, a wide body's wheel-well doors near the keel, the body
-  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg is hinged high enough that its
-  folded wheels lie inside the belly.
+  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg's folded wheels lie inside the belly.
+- Nothing of the gear through the wing (2026-12-07): the wing legs were hinged high enough for their wheels to fold
+  into the round belly (the models have no belly fairing), and on every low-wing jet that put the hinge 0.3 to 1.7 m
+  above the wing's upper skin: with the gear down the leg's top and its light grey strut door stood out of the wing
+  by the fuselage, stowed the folded leg and door lay on top of the wing root (A320 family 0.27 m, A330 1 m, 777 and
+  A380 0.8 m and more). Now the hinge lies in the wing box: under the upper skin over the strut door's width and,
+  folded, 0.16 m under it all the way across to the fuselage (`wingCap`, from the airfoil as the mesh has it). The
+  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it in the last eighth of the fold
+  (packed in `a_z.w`, see `GEAR_GLSL`), so the wheels stow where the high hinge had them. The A380's body gear lies
+  its six-wheel bogie flat as it folds aft (a stowing tilt over 45 degrees turns with the leg; standing on end its
+  wheels came out of the fuselage's sides) and the body gear's doors are hinged under the belly, not on its side. The
+  RJ85 (BAe 146) has its gear fairings low on the fuselage like the ATR (the legs hung from the high wing and their
+  folded wheels stood out of its top; its track is now 3 m, not the real 4.7); flap track fairings are no thicker
+  than 0.4 of the wing over them (on the small business jets they came through it), and their part behind the wing
+  goes aft and down with the flap over it (material 14.2): fixed, the light fairings stood up through every jet's
+  flaps once they were set.
+- Checked with `scripts/aircraft-pierce.html`: every airliner model rendered by its parts' classes with and without
+  the gear, doors and fairings, straight from above, the gear every 0.05 of its travel going down and coming up, down
+  on the ground and in the air, up, with flaps up, half and full and spoilers down and up: nothing shows over the
+  wing, the fuselage or the moving surfaces. Left: on the large business jet model, for about half a second of each
+  cycle, the edge of a wheel at the wing root by the fuselage (dark, 10 to 30 pixels of 700 by 700 from above); one
+  pixel of the MD-11's nose gear door; the 747's and A380's open body gear doors seen from above beside the set
+  flaps, which is where they are.
 - Bogies tilt about their pivot in the air and come level on the ground. Direction per type, from text sources
   (manuals quoted on forums, accident reports): 777 13 degrees toe up and 5 down to stow; 787 up to land and down to
   stow; 767 down; 757 and 747 up; A330/A340 wing gear up and level to stow; A340 centre gear, A350 and A380 down. The

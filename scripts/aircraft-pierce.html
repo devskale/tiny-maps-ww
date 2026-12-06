@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- Does any part of the gear, a gear door or a flap track fairing show through the wing or the fuselage? Renders every
+     airliner model (detail) by its parts' classes, once whole and once without those parts, and counts the pixels
+     where one of them is drawn over the wing, fuselage, fin or a nacelle: from straight above (view top, decisive:
+     everything of the gear lies under the wing and the belly) and from above behind (ab) or ahead (af), where an open
+     door beside the belly is seen against the fuselage legitimately. Serve the repository's root and open
+     /scripts/aircraft-pierce.html?m=a320,a333&v=top
+       m     model ids or "all" (the airliners); v top, ab, af; px the image's size
+       st    JSON list of states: g the gear (0 to 1 going down, 2 to 3 coming up: 2 is up), air, flap, slat, spoiler,
+             ail, rev (defaults: down on the ground, down in the air, 0.4, 2.5, up; flaps full, spoilers up)
+       show  1: draw the first model and state in class colours (red the legs, orange the doors' outsides, magenta
+             the fairings) instead; eye=x,y,z&tgt=x,y,z&fov= a camera of its own
+     The result (one row per model, state and view with the count per part and what it shows over) is in the page's
+     text and in document.body.dataset.result -->
+<html><head><meta charset="utf-8"></head><body>
+<canvas id="c"></canvas>
+<pre id="out"></pre>
+<script type="module">
+import { geometry, SPEC, GEAR_GLSL, SURF_GLSL } from "../site/aircraft-shapes.mjs";
+const q = new URLSearchParams(location.search);
+let models = (q.get("m") || "all").split(","); if (models[0] === "all") models = Object.keys(SPEC).filter((id) => SPEC[id].kind !== "heli" && SPEC[id].kind !== "single" && SPEC[id].fam !== "twin");
+const states = JSON.parse(q.get("st") || '[{"g":1,"air":0},{"g":1,"air":1},{"g":0.4},{"g":2.5},{"g":2}]');
+const views = (q.get("v") || "top,ab").split(",");
+const N = Number(q.get("px") || 900);
+const cv = document.getElementById("c"); cv.width = N; cv.height = N;
+const gl = cv.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+const geo = geometry();
+const VS = `#version 300 es
+uniform mat4 u_vp; uniform float u_gear; uniform float u_air; uniform float u_steer; uniform vec4 u_ms; uniform float u_hide;
+in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o; in vec4 a_z;
+flat out int v_c;
+${GEAR_GLSL}
+${SURF_GLSL}
+void main() {
+  vec3 p = a_p, n = a_n; float vm = a_m;
+  int c = 8;
+  if (a_m < 0.5) c = 1; else if (a_m < 1.5) c = 10; else if (a_m < 2.5) c = 1; else if (a_m < 3.5) c = 7;
+  else if (a_m < 4.5) c = (abs(a_z.x - 0.5) < 0.001 && abs(a_z.y - 0.5) < 0.001 && abs(a_z.z) < 0.001) ? 3 : 2;
+  else if (a_m < 5.5 || a_m > 6.5 && a_m < 7.5 || a_m > 9.5 && a_m < 10.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  else if (a_m < 6.5) c = 7;
+  else if (a_m < 8.5) { float k = a_m - 8.0; c = k > 0.04 && k < 0.08 ? 5 : k > 0.08 && k < 0.13 ? 6 : k > 0.13 && k < 0.18 ? 5 : 4; }
+  else if (a_m < 9.5) c = 8; else if (a_m < 11.5) c = 7; else if (a_m < 12.5) c = 2; else if (a_m > 14.1 && a_m < 14.3) c = 3; else if (a_m > 13.5 && a_m < 18.5) c = 9;
+  if (u_hide > 0.5 && (c >= 3 && c <= 6)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  if (a_m > 7.5 && a_m < 8.5) gearMove(p, n, vm, a_o, a_z, u_gear, u_air, u_steer);
+  if (a_m > 13.5 && a_m < 18.5) surfMove(p, n, vm, a_o, a_z, u_ms);
+  v_c = c;
+  gl_Position = u_vp * vec4(p, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float; flat in int v_c; out vec4 o;
+uniform float u_show;
+void main() {
+  if (u_show < 0.5) { o = vec4(float(v_c) / 255.0, 0.0, 0.0, 1.0); return; }
+  vec3 c = v_c == 1 ? vec3(0.85) : v_c == 2 ? vec3(0.6, 0.7, 0.9) : v_c == 3 ? vec3(1.0, 0.0, 1.0) : v_c == 4 ? vec3(1.0, 0.0, 0.0) : v_c == 5 ? vec3(1.0, 0.6, 0.0) : v_c == 6 ? vec3(0.6, 0.3, 0.0) : v_c == 7 ? vec3(0.4) : v_c == 9 ? vec3(0.2, 0.6, 0.2) : vec3(0.7, 0.7, 0.5);
+  o = vec4(c, 1.0);
+}`;
+const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
+for (const [name, size, off] of geo.attribs) { const l = gl.getAttribLocation(prog, name); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, geo.stride * 4, off * 4); }
+const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.ix, gl.STATIC_DRAW);
+const U = (n) => gl.getUniformLocation(prog, n);
+const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
+const look = (e, t, up) => {
+  const z = [e[0] - t[0], e[1] - t[1], e[2] - t[2]], zl = Math.hypot(...z); z.forEach((v, i) => (z[i] = v / zl));
+  let x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]);
+};
+const persp = (fov, a, n, f) => { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]); };
+const ortho = (w, h, n, f) => new Float32Array([2 / w, 0, 0, 0, 0, 2 / h, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.viewport(0, 0, N, N);
+const A = new Uint8Array(N * N * 4), B = new Uint8Array(N * N * 4);
+const draw = (mesh, hide, buf) => { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(U("u_hide"), hide); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, mesh.first * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, buf); };
+const out = [];
+const NAMES = { 3: "fairing", 4: "leg", 5: "doorOut", 6: "doorIn" }, ON = { 1: "fus", 2: "wing", 7: "nac", 9: "surf", 10: "fin" };
+for (const id of models) {
+  const sp = SPEC[id]; if (!sp) continue;
+  const mesh = geo.meshes[geo.detail[id]], size = Math.max(sp.L, sp.S || sp.L) * 1.08;
+  for (const st of states) for (const view of views) {
+    gl.uniform1f(U("u_gear"), st.g); gl.uniform1f(U("u_air"), st.air ?? (st.g === 1 ? 0 : 1)); gl.uniform1f(U("u_steer"), 0);
+    const fl = st.flap ?? 1, sl = st.slat ?? fl;
+    gl.uniform4f(U("u_ms"), fl + 2 * Math.round(sl * 50), st.spoiler ?? 1, st.ail ?? 0, st.rev ?? 0);
+    let vp;
+    if (q.get("eye")) { const e = q.get("eye").split(",").map(Number), t = q.get("tgt").split(",").map(Number); vp = mul(persp(Number(q.get("fov") || 0.5), 1, 0.3, 900), look(e, t, [0, 0, 1])); }
+    else if (view === "top") vp = mul(ortho(size, size, 1, 400), look([-sp.L * 0.03, 0, 200], [-sp.L * 0.03, 0, 0], [1, 0, 0]));
+    else { const el = view === "ab" ? 0.6 : 0.35, az = view === "ab" ? Math.PI - 0.7 : view === "af" ? 0.7 : Math.PI + 0.7, d = size * 1.25, t = [-sp.L * 0.03, 0, 2];
+      vp = mul(persp(0.75, 1, 0.5, 900), look([t[0] + d * Math.cos(el) * Math.cos(az), t[1] - d * Math.cos(el) * Math.sin(az), t[2] + d * Math.sin(el)], t, [0, 0, 1])); }
+    gl.uniformMatrix4fv(U("u_vp"), false, vp);
+    if (q.get("show")) { gl.uniform1f(U("u_show"), 1); gl.clearColor(0.1, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(U("u_hide"), 0); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, mesh.first * 4); document.body.dataset.result = "[]"; document.body.dataset.done = "1"; throw 0; }
+    draw(mesh, 0, A); draw(mesh, 1, B);
+    const cnt = {}; let tot = 0; const pts = [];
+    for (let i = 0; i < N * N; i++) {
+      const a = A[i * 4], b = B[i * 4];
+      if (a >= 3 && a <= 6 && ON[b]) { const k = NAMES[a] + ">" + ON[b]; cnt[k] = (cnt[k] || 0) + 1; tot++; if (pts.length < 4000) pts.push(i); }
+    }
+    let where = null;
+    if (tot && view === "top") {
+      // (model metres: screen up is +x (the nose), screen right is -y)
+      const xs = pts.map((i) => -sp.L * 0.03 + ((Math.floor(i / N) + 0.5) / N - 0.5) * size), ys = pts.map((i) => -((i % N + 0.5) / N - 0.5) * size);
+      where = [Math.min(...xs).toFixed(1), Math.max(...xs).toFixed(1), Math.min(...ys).toFixed(1), Math.max(...ys).toFixed(1)];
+    }
+    out.push({ id, st, view, tot, cnt, where, mpx: (size / N).toFixed(3) });
+  }
+}
+document.body.dataset.result = JSON.stringify(out);
+document.getElementById("out").textContent = out.filter((r) => r.tot > 0).map((r) => JSON.stringify(r)).join("\n") || "nothing shows through";
+document.body.dataset.done = "1";
+</script></body></html>
