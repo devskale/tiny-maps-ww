@@ -75,8 +75,8 @@ function lighting(el, dirA) {
   const skyCol = lerp3([0.006, 0.007, 0.012], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
   return {
     sunCol, sunDir: dirA, skyCol, skyDir: norm([1, 0, 0.7]),
-    amb: [0.24, 0.255, 0.28].map((v) => v * day + 0.0025),
-    flood: [0.05, 0.036, 0.022].map((v) => v * (night + dusk * 0.5)),
+    amb: [0.24, 0.255, 0.28].map((v) => v * day + 0.0008),
+    flood: [0.03, 0.022, 0.014].map((v) => v * (night + dusk * 0.5)),
     spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
     disp: 1.0 - night * 0.25,
@@ -107,7 +107,7 @@ void main() {
   if (dot(n, V) < 0.0) n = -n;
   float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
   // (under the glareshield's hood the panel lies in its shade, darkest just under the lip)
-  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.55, 1.0, smoothstep(0.0, 0.3, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
+  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.42, 1.0, smoothstep(0.0, 0.26, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
   // (the glass, premultiplied over the map: clear, only the sky's reflection at grazing angles where the sky is behind
   // the pane, at most 4 per cent, by day (u_glass.a))
   if (v_m == 3) {
@@ -194,7 +194,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   const t0 = performance.now();
   const Pn = spec.panel, rects = [];
   for (const [, y0, z, w, h, mir] of spec.displays) for (const y of mir ? [y0, -y0] : [y0]) rects.push([(Pn.half - y) / (2 * Pn.half), (Pn.zTop - z) / (Pn.zTop - Pn.zBot), w / (2 * Pn.half), h / (Pn.zTop - Pn.zBot)]);
-  const A = atlas({ ...spec.th, panelRects: rects }, small ? 1024 : 2048);
+  const A = atlas({ ...spec.th, panelRects: rects, panelHalf: Pn.half, panelZ: [Pn.zTop, Pn.zBot, Pn.outerBot], glareHalf: spec.glare.lip.at(-1)[0] }, small ? 1024 : 2048);
   const { mesh, S } = build(spec, { tiles: A.tiles, levers: spec.pedestal?.kind === "turboprop" ? 2 : engines >= 4 ? 4 : spec.pedestal?.levers || 2 });
   // the pages: one canvas each, packed into one texture
   const k = small ? 0.75 : 1, need = [...new Set(S.displays.map((d) => d.page))];

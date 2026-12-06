@@ -86,6 +86,19 @@ for (const id of fams) {
   cap.textContent = `${id} · ${Math.round(ck.stats.tris / 1000)}k triangles · built in ${Math.round(ck.stats.buildMs)} ms`;
   fig.append(out, cap); wrap.append(fig);
   window.__stats[id] = { tris: ck.stats.tris, buildMs: ck.stats.buildMs, drawMs: ck.stats.ms };
+  // (&bench=200: that many frames with the flight moving (every display repainted as it would be), the time a frame
+  // takes on average and at most, the GPU's work waited for)
+  if (q.get("bench")) {
+    const n = +q.get("bench"), v = { ...vals }, ts = [];
+    for (let i = 0; i < n; i++) {
+      v.pitch = 3 + Math.sin(i / 20); v.roll = 6 * Math.cos(i / 30); v.alt += 7; v.hdg = (v.hdg + 0.07) % 360; v.vsReported = 1800 + 100 * Math.sin(i / 10);
+      const t0 = performance.now();
+      ck.values(v, 2000 + i * 33.4); ck.draw(ax, fov, W / H, [0, 0], 2000 + i * 33.4); gl.finish();
+      ts.push(performance.now() - t0);
+    }
+    ts.sort((a, b) => a - b);
+    window.__stats[id].bench = { avg: +(ts.reduce((a, b) => a + b, 0) / n).toFixed(2), med: +ts[n >> 1].toFixed(2), p95: +ts[Math.floor(n * 0.95)].toFixed(2) };
+  }
   ck.dispose();
 }
 document.body.dataset.ready = "1";

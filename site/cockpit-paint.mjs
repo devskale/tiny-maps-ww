@@ -38,7 +38,7 @@ export function atlas(theme, size) {
   const place = (name, w, h, paint, seed = 1) => {
     w = Math.round(w * k); h = Math.round(h * k);
     const i = free.findIndex(([, , fw, fh]) => fw >= w && fh >= h);
-    if (i < 0) { tiles[name] = tiles.plain || [0, 0, 0.01, 0.01]; return; }
+    if (i < 0) { console.warn("cockpit atlas: no room for", name); tiles[name] = tiles.plain || [0, 0, 0.01, 0.01]; return; }
     const [fx, fy, fw, fh] = free.splice(i, 1)[0], r = [fx, fy, w, h];
     free.push([fx + w + 4, fy, fw - w - 4, h + 4], [fx, fy + h + 4, fw, fh - h - 4]);
     free.sort((a, b) => a[1] - b[1] || a[0] - b[0]);

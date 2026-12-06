@@ -28,12 +28,12 @@ const { AP, EFIS, styleOf } = await import(new URL("./cockpit-panels.mjs" + new 
      sidestick / yoke / ga: the controls; tables (Airbus pull-out tables), hud (the 787's folded head-up displays)
    th the colours: the lining round the windows, the panels, the glareshield, the autopilot panel, the seats, and the
    atlas's tiles (name, size, painter, seed) ---------- */
-const AIRBUS = { style: "airbus", panel: "#61717F", lining: "#A7B2BC", frame: "#8794A0", glare: "#2B3239", ap: "#52616E", floor: "#24282C", seat: "#3B4652", seat2: "#2E3640",
+const AIRBUS = { style: "airbus", panel: "#61717F", lining: "#A7B2BC", frame: "#6E7B87", glare: "#2B3239", ap: "#52616E", floor: "#24282C", seat: "#3B4652", seat2: "#2E3640",
   legend: "#C7D0D8", glowLegend: "#E4ECF4", knob: "#20252B", knobHi: "#8E979F", digits: "#FF9A1F", lever: "#1E2226" };
 const BOEING = { style: "boeing", panel: "#34393E", lining: "#6B7278", frame: "#555C62", glare: "#1C1F22", ap: "#41474D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
   legend: "#E6E9EC", glowLegend: "#F2F2EE", knob: "#25292E", knobHi: "#A0A7AE", digits: "#F4F1E8", screws: 1, lever: "#E9E6DF" };
 const TILES = (oh, extra = []) => [["main", 2048, 560, "mainReal", 3], ["oh", 900, 1300, "overheadReal", 7], ["fcu", 1100, 150, "apReal", 5], ["efis", 420, 150, "efisReal", 9],
-  ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ["thr", 300, 120, "thrGate", 31], ["eng", 420, 200, "engMaster", 37], ["flapg", 200, 160, "flapGate", 41], ...extra];
+  ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ["thr", 300, 120, "thrGate", 31], ["eng", 420, 200, "engMaster", 37], ["flapg", 200, 160, "flapGate", 41], ["glface", 2048, 72, "glface", 43], ...extra];
 
 // a family from another with some numbers changed (objects merged one level deep)
 const like = (base, o) => {
@@ -51,11 +51,15 @@ F.a320 = {
   th: { ...AIRBUS, tiles: TILES("overheadAirbus") }, eyeY: 0.53, sidestick: true, tables: true,
   posts: [[[1.22, 0, -0.3], [0.82, 0, 0.31], 0.07], [[0.98, 1.0, -0.26], [0.56, 0.86, 0.31], 0.11], [[0.22, 1.22, -0.2], [0.12, 1.08, 0.29], 0.075], [[-0.55, 1.26, -0.14], [-0.5, 1.12, 0.22], 0.12]],
   roof: { z: 0.66, k: 0.5 }, floor: -1.12, rear: -1.55, wall: 1.28,
-  glare: { lip: [[0, 0.8, -0.25], [0.5, 0.8, -0.25], [0.84, 0.77, -0.265], [1.0, 0.68, -0.31]], h: 0.085, ap: { w: 0.62, h: 0.085, d: 0.03 }, efis: 0.52, efisW: 0.25 },
-  panel: { x: 0.95, zTop: -0.36, zBot: -0.92, tilt: 14, half: 1.02 },
-  displays: [["pfd", 0.69, -0.51, 0.185, 0.185, 1], ["nd", 0.45, -0.51, 0.185, 0.185, 1], ["ewd", 0, -0.5, 0.185, 0.185], ["sd", 0, -0.72, 0.185, 0.185]],
-  standby: [[0.18, -0.475, "isis"]],
-  pedestal: { w: 0.56, x0: 0.84, x1: -0.6, z: -0.76, slope: 0.36, levers: 2, kind: "airbus", mcdu: 2 },
+  // (measured against photos from behind the seats: the screens' tops some 9 cm under the glareshield's lip, the
+  // pilots' screens bezel to bezel, the lower ECAM right under the upper; the outer panels end just under the screens,
+  // the knee recess dark below them; the pedestal's slope with the flight computers hangs from the panel's bottom
+  // down to the levers' flat; the FCU and the EFIS panels together some 0.78 m across)
+  glare: { lip: [[0, 0.8, -0.25], [0.5, 0.8, -0.25], [0.84, 0.77, -0.265], [1.0, 0.68, -0.31]], h: 0.085, ap: { w: 0.38, h: 0.085, d: 0.03 }, efis: 0.29, efisW: 0.2 },
+  panel: { x: 0.95, zTop: -0.33, zBot: -0.84, tilt: 14, half: 1.02, outerBot: -0.585 },
+  displays: [["pfd", 0.635, -0.43, 0.185, 0.185, 1], ["nd", 0.415, -0.43, 0.185, 0.185, 1], ["ewd", 0, -0.43, 0.185, 0.185], ["sd", 0, -0.645, 0.185, 0.185]],
+  standby: [[0.17, -0.41, "isis"]],
+  pedestal: { w: 0.56, x0: 0.8, x1: -0.6, z: -0.86, zf: -0.765, slope: 0.32, levers: 2, kind: "airbus", mcdu: 2 },
   console: { z: -0.62, w: 0.3 },
   overhead: { x0: 0.5, z0: 0.46, x1: -0.9, z1: 0.74, w: 0.47 },
 };
@@ -188,8 +192,9 @@ export function build(spec, o = {}) {
     const P1 = add(P, o1), P2 = sub(P, o1), Q1 = add(Q, o1), Q2 = sub(Q, o1);
     const p1 = add(add(P, o2), dd), p2 = add(sub(P, o2), dd), q1 = add(add(Q, o2), dd), q2 = add(sub(Q, o2), dd);
     m.face([p1, q1, q2, p2], c, { n: inn, occ });
-    m.face([P1, Q1, q1, p1], c.map((v) => v * 0.82), { n: norm(add(a, inn)), occ });
-    m.face([P2, p2, q2, Q2], c.map((v) => v * 0.82), { n: norm(sub(inn, a)), occ });
+    const sc = lerp3(c, [0.09, 0.1, 0.11], 0.55);
+    m.face([P1, Q1, q1, p1], sc, { n: norm(add(a, inn)), occ });
+    m.face([P2, p2, q2, Q2], sc, { n: norm(sub(inn, a)), occ });
   };
   const lining = C("lining"), frameC = C("frame"), dark = C("glare");
   // the posts
@@ -236,7 +241,8 @@ export function build(spec, o = {}) {
     m.face([[last[0], last[1], last[2]], [rear, last[1] * 1.03, last[2]], [rear, last[1] * 1.03, rz - 0.05], [lt[0], lt[1], lt[2] + 0.03]], C("lining", 0.88), { occ: 0.6, n: [0, -s, 0] });
     // the side console along the wall, its top painted
     if (spec.console) {
-      const cz = spec.console.z, cw = spec.console.w, y0 = ys[0] * 0.97, x0 = side[0][0] - 0.12;
+      // (it starts about at the knees, the tiller at its front; forward of it the outboard panel down to the floor)
+      const cz = spec.console.z, cw = spec.console.w, y0 = ys[0] * 0.97, x0 = Math.min(side[0][0] - 0.12, spec.console.x0 ?? 0.55);
       const Fc = frame([mix(x0, rear + 0.2, 0.5), s * (y0 - cw / 2), cz], [0, -s, 0], [1, 0, 0], [0, 0, 1]);
       const half = (x0 - rear - 0.2) / 2;
       m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.42, bevel: 0.012, side: C("lining", 0.6) });
@@ -292,10 +298,11 @@ function glareshield(m, spec, S, C, tile, ring) {
   const top = [lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [e[0] + 0.02, y, e[2] - 0.01]; }),
     lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
     ...round];
-  m.grid(top, C("glare"), { occ: 1 });
+  m.grid(top, C("glare"), { occ: 0.72 });
   // (the lip's face and the hood's underside down to the panel's top)
   const face = [lip.map(([x, y, z]) => [x, y, z - r]), lip.map(([x, y, z]) => [x - 0.004, y, z - g.h]), lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.012])];
-  m.grid(face, C("glare", 1.15), { occ: 0.75, flip: true });
+  const ymax = Math.abs(lipL[lipL.length - 1][0]) || 1, gt = tile("glface");
+  m.grid(face, C("glare", 1.15), { occ: 0.75, flip: true, m: 1, uv: (i, j) => [mix(gt[0], gt[2], (ymax - lip[j][1]) / (2 * ymax)), i === 0 ? gt[3] : gt[1]] });
   const under = [lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.01]), lip.map(([x, y, z]) => [P.x + 0.02 + (P.zTop - P.zTop), y * 0.98, P.zTop + 0.01])];
   m.grid(under, C("glare", 0.6), { occ: 0.25, flip: true });
   // the autopilot panel (Airbus FCU, Boeing MCP) in the lip's middle and the EFIS panels a side
@@ -317,10 +324,6 @@ function glareshield(m, spec, S, C, tile, ring) {
       m.box(Fe, 0, 0, 0.015, ew / 2, eh / 2, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
       for (const f of E.knobs) m.cyl(Fe, (f - 0.5) * ew, (0.5 - E.ky) * eh, 0.03, 0.046, 0.015, 0.0135, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5, seg: 16 });
       if (E.window) S.displays.push({ page: "baro", F: Fe, x: (E.window[0] - 0.5) * ew, y: (0.5 - E.window[1]) * eh, z: 0.0305, w: E.window[2] * ew, h: E.window[3] * eh });
-      // (the master warning and caution lights outboard of it, on the glareshield's face)
-      const Fm = panelFrame([xx - 0.01, yy + s * (ew / 2 + 0.045), z], 4);
-      m.box(Fm, 0, eh * 0.22, 0.012, 0.026, eh * 0.2, 0.012, col("#4A0E0E"), { r: 0.004, bevel: 0.004, occ: 0.85 });
-      m.box(Fm, 0, -eh * 0.22, 0.012, 0.026, eh * 0.2, 0.012, col("#4A320A"), { r: 0.004, bevel: 0.004, occ: 0.85 });
     }
   }
 }
@@ -353,7 +356,7 @@ function mainPanel(m, spec, S, C, tile) {
   }
   // the gear lever: right of the middle screens, its wheel-shaped knob, down
   if (!spec.ga) {
-    const gu = styleOf(spec.th) === "airbus" ? 0.655 : 0.7, [u, v] = [(gu - 0.5) * 2 * P.half, hh - (0.42 * 2 * hh)];
+    const [u, v] = styleOf(spec.th) === "airbus" ? place(-0.16, -0.6) : [(0.7 - 0.5) * 2 * P.half, hh - (0.42 * 2 * hh)];
     // (its slot; the lever itself moves with the gear, made with the other levers: site/cockpit3d.mjs)
     m.box(Fp, u, v, 0.004, 0.012, 0.07, 0.004, col("#0E1012"), { bevel: 0.002, occ: 0.4 });
     S.levers.push({ kind: "gear", F: Fp, u, v });
@@ -380,7 +383,7 @@ function mainPanel(m, spec, S, C, tile) {
    aft; Boeing's trim wheels a side, the turboprops' power and condition levers */
 function pedestal(m, spec, S, C, tile, o) {
   const p = spec.pedestal, w = p.w / 2, fl = spec.floor, P = spec.panel;
-  const xf = p.x0, zf = P.zBot + 0.02, xs = p.x0 - p.slope, zs = p.z, xa = p.x1;
+  const xf = p.x0, zf = p.zf ?? P.zBot + 0.02, xs = p.x0 - p.slope, zs = p.z, xa = p.x1;
   // (its outline from the side: the front under the panel, the slope, the top, the back)
   const prof = [[xf + 0.02, fl], [xf + 0.02, zf], [xs, zs], [xa, zs - 0.03], [xa, fl]];
   for (const s of [1, -1]) m.face(prof.map(([x, z]) => [x, w * s, z]), C("panel", 0.8), { n: [0, s, 0], occ: 0.5 });
@@ -388,7 +391,7 @@ function pedestal(m, spec, S, C, tile, o) {
   // the forward slope: the flight computers' faces (or the keyboards) on it
   const ang = Math.atan2(zs - zf, xf - xs) / R, Fs = frame(lerp3([xf, 0, zf], [xs, 0, zs], 0.5), [0, -1, 0], norm([xf - xs, 0, zf - zs]), norm([Math.sin(ang * R), 0, Math.cos(ang * R)]));
   const sl = Math.hypot(xf - xs, zf - zs) / 2;
-  m.prism(Fs, [[-w, -sl], [w, -sl], [w, sl], [-w, sl]], -0.03, 0, C("panel", 0.95), { uv: tile(p.kccu ? "kccu" : "mcdu"), bevel: 0.006, occ: 0.55 });
+  m.prism(Fs, [[-w, -sl], [w, -sl], [w, sl], [-w, sl]], -0.03, 0, C("panel", 0.95), { uv: tile(p.kccu ? "kccu" : "mcdu"), bevel: 0.006, occ: 0.42 });
   const nm = p.mcdu || 0;
   for (let i = 0; i < nm; i++) {
     const u = nm === 1 ? 0 : (-0.5 + i / (nm - 1)) * w * (nm === 3 ? 1.3 : 1.0), sw = Math.min(0.11, (w * 2) / nm - 0.04);
@@ -403,14 +406,14 @@ function pedestal(m, spec, S, C, tile, o) {
   // the top: the levers' quadrant forward, the radio panels aft
   const Ft = frame([mix(xs, xa, 0.5), 0, mix(zs, zs - 0.03, 0.5)], [0, -1, 0], norm([xs - xa, 0, 0.03]), [0.02, 0, 1]);
   const tl = Math.hypot(xs - xa, 0.03) / 2;
-  m.prism(Ft, [[-w, -tl], [w, -tl], [w, tl], [-w, tl]], -0.02, 0, C("panel", 0.95), { uv: tile("ped"), bevel: 0.008, occ: 0.6 });
+  m.prism(Ft, [[-w, -tl], [w, -tl], [w, tl], [-w, tl]], -0.02, 0, C("panel", 0.95), { uv: tile("ped"), bevel: 0.008, occ: 0.42 });
   // (the transponder's window aft on the pedestal, its code live)
   m.prism(Ft, rrect(-0.06, -tl * 0.62, 0.06, -tl * 0.62 + 0.04, 0.004), 0, 0.006, col("#121417"), { bevel: 0.002, occ: 0.6 });
   S.displays.push({ page: "xpdr", F: Ft, x: 0, y: -tl * 0.62 + 0.02, z: 0.0065, w: 0.1, h: 0.025 });
   // (the quadrant: a raised block on the forward third of the top, the levers in its slots)
   const qx = xs - 0.18, qz = zs + 0.02, n = Math.max(1, o.levers || p.levers || 2), qw = p.kind === "turboprop" ? w * 0.8 : Math.min(w * 0.7, 0.07 * n + 0.08);
   const Fq = frame([qx, 0, qz], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
-  m.box(Fq, 0, 0, -0.01, qw, 0.13, 0.05, C("panel", 0.75), { bevel: 0.02, occ: 0.6, uv: tile("plain") });
+  m.box(Fq, 0, 0, -0.01, qw, 0.13, 0.05, C("panel", 0.75), { bevel: 0.02, occ: 0.42, uv: tile("plain") });
   const lever = (y, len, handle, c, kind, idx) => {
     const base = [qx - 0.02, y, qz + 0.02];
     S.levers.push({ base, y, len, handle, c, kind, idx });
@@ -494,8 +497,9 @@ function controls(m, spec, S, C, tile) {
       m.box(Fa, 0, 0, 0, 0.035, 0.14, 0.025, C("seat2"), { r: 0.03, bevel: 0.015, occ: 0.6, m: 6 });
     }
     if (spec.tables) {
-      const Ft = frame([P.x - 0.24, s * eyeY, P.zBot + 0.04], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
-      m.box(Ft, 0, -0.03, -0.012, 0.25, 0.13, 0.012, C("panel", 0.8), { r: 0.03, bevel: 0.008, occ: 0.45 });
+      // (stowed: only its front edge shows under the outer panel)
+      const tz = P.outerBot ?? P.zBot, Ft = frame([P.x - Math.tan(P.tilt * R) * (P.zTop - tz) + 0.2, s * eyeY, tz - 0.015], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.box(Ft, 0, 0, -0.012, 0.24, 0.08, 0.012, col("#262B31"), { r: 0.02, bevel: 0.006, occ: 0.3, side: col("#4A535C") });
     }
     if (spec.yoke || spec.ga) {
       const y = s * eyeY, ga = spec.ga;

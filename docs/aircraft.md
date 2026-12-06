@@ -821,6 +821,55 @@ Third round (2026-12-06, evening):
   edge (CPW: lean, rad, rim, sag per family); the aft door kept ahead of the tailplane's root; Ryanair's and Wizz Air's
   colours that read from far away.
 
+Fourth round (2026-12-06, night), per family against photos of the real decks:
+
+- Glass: clear at every hour (the map has no night of its own, so any darkening or grey layer over it read as tinted
+  glass or fog); the night lives inside, in the floods, the backlit legends and the screens; only the sky's faint
+  reflection at grazing angles by day.
+- Navigation display on the approach: one route, the active leg to the threshold of the runway the aircraft is lined
+  up with (Airbus green, Boeing magenta, labelled RW34), that runway outlined with a dashed extended centreline, the
+  others small and grey; nothing behind the aircraft (the dim line back to the departure is gone); the Airbus track a
+  green diamond on the compass, not a line. On final it had shown three green lines (the route to the airport's
+  reference point, the line back to the departure, the track line).
+- Speeds as the aircraft reports them (ias, tas, mach from the relay); where not sent the indicated speed and Mach
+  estimated from the ground speed and the standard atmosphere (`airData` in site/cockpit-paint.mjs). Mach under the
+  speed tape (Airbus from .50, Boeing from .40), the true airspeed in the map's corner, the FCU's speed window dashed
+  (managed) and the MCP's blank under VNAV, else the speed or Mach the aircraft holds.
+- The instrument landing system from the geometry (`approach`): the destination's runway end within 30 degrees of the
+  track, the aircraft within 12 degrees of its extended centreline and 20 NM; the localizer from the far end's antenna
+  (2 dots = 2.5 degrees), the glideslope against 3 degrees from 300 m past the threshold (2 dots = 0.7 degrees), the
+  height the drawn height over the ground (the reported altitude is a pressure altitude, hundreds of feet off). Airbus:
+  the scales under and beside the sphere, magenta diamonds, ILS, course and distance bottom left; Boeing: the pointers
+  and the information top left. No frequencies or idents (no open source has them). The deviations are in
+  `ck.shown.app` (locDots, gsDots, dist) for the sound side.
+- Radio altitude: the drawn height over the ground (`P.h`, the same the height callouts hear), from 2,500 ft (10 ft
+  steps, 5 below 50, 1 below 10); the Airbus ground ribbon on the altitude tape below 570 ft. No decision height (not
+  in the data).
+- The Airbus flight display redrawn to fill its screen as the real one (the speed tape at the left edge, the vertical
+  speed at the right edge, the heading tape along the bottom, the altitude window with its rolling drum).
+- Standby instruments live at the flight display's rate: the integrated standby display (Airbus ISIS, Boeing ISFD:
+  attitude, speed and altitude tapes, the pressure) or the 757/767's round horizon, airspeed indicator and altimeter
+  (`standby: [y, z, kind]`, kinds isis, att, asi, alt).
+- Flaps, gear, spoilers, reversers from the pose (`flap` 0-1, `flapDetent` as the crew reads it, `spoiler`, `rev`,
+  `gearDown`); where the pose has none, the flap detent from the phase and the speed as crews set them. The flap lever
+  in its detent, the ECAM's slats and flaps indicator or the EICAS flap tape, the gear lever up or down (now moving with
+  the other levers), the speed brake lever with the spoilers, the thrust levers in reverse.
+- A320 family, measured against photos from behind the seats and from the captain's seat: the screens' tops 9 cm under
+  the glareshield's lip, the pilots' screens bezel to bezel, the lower ECAM right under the upper; the outer panels end
+  under the screens (`panel.outerBot`), the knee recess dark, the tables stowed with only their edge showing; the
+  pedestal's slope hangs from the panel's bottom down to the levers (`pedestal.zf`); the FCU and EFIS panels butted
+  together (0.78 m); the glareshield's face painted with its buttons and lights (`glface` tile; Boeing decks: fire
+  warning, master caution, the annunciators); the main panel painted at the real panel's scale (`mainReal`: legends
+  about 4 mm, joints, fasteners, wear) with the type's controls in their places; posts darker with dark seals at the
+  glass; the side consoles from the knees back (`console.x0`); the panel deeper in the glareshield's shade.
+- Measured: the deck's frame on a phone-sized view with every display repainting (the preview page's `&bench=150`,
+  software GL, the GPU's work waited for): A320 0.84 to 0.91 ms against 0.70 to 1.25 ms before, the 737 0.80 to 0.86
+  against 0.74 to 0.79; triangles 5,074 (5,384 before); atlas and display texture the same sizes (phone: 1024 px
+  atlas and glow, 11 MB with mipmaps; the display pages 1024 x 1024). The app's frame rate on this machine was too noisy
+  to compare (load average about 70).
+- Checking: `scripts/aircraft-cockpits.html` takes `&small` (the phone's atlas), `&app=6` (on final to Vienna 29, 6 NM
+  out), `&pages=pfd,nd,isis,ewd` (the display pages flat) and `&bench=150`.
+
 ### The 747 outside (2026-12-06)
 
 Since the evening of 2026-12-06 the 747 is built from Boeing's dimensioned drawings, not by eye: "747-400 Airplane
