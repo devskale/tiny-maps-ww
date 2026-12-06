@@ -1,0 +1,478 @@
+// The flight decks for site/cockpit3d.mjs: per family the numbers its deck is built from, and the builder that makes
+// the geometry from them with site/cockpit-kit.mjs. Metres, in the aircraft's frame: x forward of the pilots' eyes,
+// y left, z up; the origin on the centreline at the eyes' height and station, the captain left (+y). Studied from
+// photos of the real decks (docs/aircraft.md, "Cockpits in 3D"): window posts and their rake, the glareshield and its
+// autopilot panel, the screens' sizes and places, the pedestal, the overhead panel, sidesticks or yokes, the seats,
+// the colours. Proportions from the photos and the types' published cabin widths; no drawing or model is copied.
+
+import { R, clamp, mix, add, sub, mul, dot, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } from "./cockpit-kit.mjs";
+
+/* ---------- the families. Per family:
+     eyeY      the captain's eye, left of the centreline (the first officer's mirrored)
+     posts     the window posts on the captain's side from the middle out: [bottom [x, y, z], top [x, y, z], width]
+               (the first the windscreen's middle post; the right side mirrored; windows between them)
+     roof      the ceiling over the eyes (z) and how far in its edge comes (k, a share of the posts' y)
+     floor, rear, wall   the floor's height, the rear wall's x, the side walls' y
+     glare     the glareshield's lip from the middle out [y, x, z], its face's height (h), the autopilot panel (ap:
+               width, height, depth) and the EFIS panels' middle (efis) and width
+     panel     the main panel: its x at its top, top and bottom, tilt (degrees back), half width
+     displays  [page, y, z, width, height, mirrored]: each screen on the main panel (pages: pfd, nd, ewd, sd; pfdw, ndw,
+               ewdw, sdw the landscape ones; oit a side screen; six a small aircraft's round instruments)
+     standby   round standby instruments [y, z]
+     pedestal  width, front (x0) and back (x1), top (z), the forward slope's length, levers, kind (airbus, boeing,
+               turboprop), the flight computers (mcdu), keyboards (kccu), touch screens (touch), trim wheels
+     console   the side consoles' top and width; overhead: front (x0, z0) to back (x1, z1), half width
+     sidestick / yoke / ga: the controls; tables (Airbus pull-out tables), hud (the 787's folded head-up displays)
+   th the colours: the lining round the windows, the panels, the glareshield, the autopilot panel, the seats, and the
+   atlas's tiles (name, size, painter, seed) ---------- */
+const AIRBUS = { style: "airbus", panel: "#3F4B57", lining: "#8A96A2", frame: "#76838F", glare: "#2B3239", ap: "#3A4651", floor: "#24282C", seat: "#3B4652", seat2: "#2E3640",
+  legend: "#C7D0D8", glowLegend: "#E4ECF4", knob: "#20252B", knobHi: "#8E979F", digits: "#FF9A1F", lever: "#1E2226" };
+const BOEING = { style: "boeing", panel: "#5A646E", lining: "#AAB1B8", frame: "#8E979F", glare: "#2C3136", ap: "#59636D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
+  legend: "#E6E9EC", glowLegend: "#F2F2EE", knob: "#25292E", knobHi: "#A0A7AE", digits: "#F4F1E8", screws: 1, lever: "#E9E6DF" };
+const TILES = (oh, extra = []) => [["oh", 1024, 1024, oh, 7], ["main", 1024, 340, "mainFill", 3], ["fcu", 1024, 150, "fcu", 5], ["efis", 400, 150, "efis", 9],
+  ["ped", 512, 600, "pedestal", 11], ["mcdu", 512, 420, "mcduPad", 13], ["side", 512, 300, "side", 17], ["plain", 128, 128, "fill", 2], ...extra];
+
+// a family from another with some numbers changed (objects merged one level deep)
+const like = (base, o) => {
+  const s = { ...base };
+  for (const [k, v] of Object.entries(o)) s[k] = v && typeof v === "object" && !Array.isArray(v) && base[k] && typeof base[k] === "object" && !Array.isArray(base[k]) ? { ...base[k], ...v } : v;
+  return s;
+};
+
+const F = {};
+// A320 family: six windows (the windscreen's two panes, a sliding window and a fixed one a side), six square screens
+// (the pilot's flight display outboard, the navigation display inboard, the engine display over the systems display
+// in the middle), the FCU across the glareshield with the EFIS panels a side, sidesticks on the side consoles, pull-out
+// tables where a yoke would be, two thrust levers between the flight computers; the Airbus blue-grey
+F.a320 = {
+  th: { ...AIRBUS, tiles: TILES("overheadAirbus") }, eyeY: 0.53, sidestick: true, tables: true,
+  posts: [[[1.22, 0, -0.3], [0.82, 0, 0.31], 0.07], [[0.98, 1.0, -0.26], [0.56, 0.86, 0.31], 0.11], [[0.22, 1.22, -0.2], [0.12, 1.08, 0.29], 0.075], [[-0.55, 1.26, -0.14], [-0.5, 1.12, 0.22], 0.12]],
+  roof: { z: 0.66, k: 0.5 }, floor: -1.12, rear: -1.55, wall: 1.28,
+  glare: { lip: [[0, 0.8, -0.25], [0.5, 0.8, -0.25], [0.84, 0.77, -0.265], [1.0, 0.68, -0.31]], h: 0.085, ap: { w: 0.62, h: 0.085, d: 0.03 }, efis: 0.52, efisW: 0.25 },
+  panel: { x: 0.95, zTop: -0.36, zBot: -0.92, tilt: 14, half: 1.02 },
+  displays: [["pfd", 0.69, -0.51, 0.185, 0.185, 1], ["nd", 0.45, -0.51, 0.185, 0.185, 1], ["ewd", 0, -0.5, 0.185, 0.185], ["sd", 0, -0.72, 0.185, 0.185]],
+  standby: [[0.2, -0.47], [0.2, -0.6]],
+  pedestal: { w: 0.56, x0: 0.84, x1: -0.6, z: -0.76, slope: 0.36, levers: 2, kind: "airbus", mcdu: 2 },
+  console: { z: -0.62, w: 0.3 },
+  overhead: { x0: 0.5, z0: 0.46, x1: -0.9, z1: 0.74, w: 0.47 },
+};
+// A330/A340: the A320's layout, a wider deck, lighter blue-grey (the A340 with four levers, from its engines)
+F.a330 = like(F.a320, { th: { ...AIRBUS, panel: "#46525E", lining: "#9AA5B0", tiles: TILES("overheadAirbus") }, eyeY: 0.56,
+  posts: [[[1.12, 0, -0.27], [0.72, 0, 0.32], 0.065], [[0.9, 1.04, -0.23], [0.5, 0.9, 0.32], 0.1], [[0.18, 1.3, -0.19], [0.08, 1.15, 0.3], 0.07], [[-0.62, 1.34, -0.13], [-0.58, 1.2, 0.22], 0.12]],
+  wall: 1.36, panel: { half: 1.1 }, overhead: { w: 0.5 },
+  displays: [["pfd", 0.72, -0.47, 0.19, 0.19, 1], ["nd", 0.47, -0.47, 0.19, 0.19, 1], ["ewd", 0, -0.45, 0.19, 0.19], ["sd", 0, -0.67, 0.19, 0.19]] });
+// A350: six large landscape screens (the outer ones the side displays), a lighter lining, the deep "mask" of the
+// windscreen's frame; sidesticks; keyboards with trackballs on the pedestal
+F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#4A5663", lining: "#A9B3BD", frame: "#8995A1", glare: "#30373F", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.56,
+  posts: [[[1.12, 0, -0.27], [0.7, 0, 0.36], 0.09], [[0.9, 1.04, -0.24], [0.48, 0.9, 0.36], 0.13], [[0.12, 1.3, -0.2], [0.04, 1.16, 0.32], 0.08], [[-0.56, 1.34, -0.14], [-0.52, 1.2, 0.24], 0.14]],
+  wall: 1.36, panel: { half: 1.18, zBot: -0.86 },
+  displays: [["oit", 1.03, -0.47, 0.24, 0.18, 1], ["pfdw", 0.72, -0.47, 0.34, 0.22, 1], ["ndw", 0.36, -0.47, 0.34, 0.22, 1], ["sdw", 0, -0.71, 0.34, 0.22]],
+  standby: [], pedestal: { w: 0.62, kind: "airbus", mcdu: 0, kccu: 1 }, overhead: { w: 0.5 } });
+// A380: eight screens across, the keyboards on pull-out tables, four levers
+F.a380 = like(F.a320, { th: { ...AIRBUS, panel: "#4E5A66", lining: "#AEB7C0", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.6,
+  posts: [[[1.16, 0, -0.27], [0.76, 0, 0.33], 0.07], [[0.94, 1.08, -0.23], [0.54, 0.94, 0.33], 0.11], [[0.2, 1.36, -0.19], [0.1, 1.2, 0.3], 0.08], [[-0.6, 1.42, -0.13], [-0.56, 1.28, 0.22], 0.13]],
+  wall: 1.44, panel: { half: 1.24 },
+  displays: [["oit", 1.06, -0.47, 0.19, 0.19, 1], ["pfd", 0.83, -0.47, 0.19, 0.19, 1], ["nd", 0.6, -0.47, 0.19, 0.19, 1], ["ewd", 0.12, -0.46, 0.19, 0.19, 1], ["sd", 0, -0.68, 0.19, 0.19]],
+  standby: [], pedestal: { w: 0.62, kccu: 1, mcdu: 2 }, overhead: { w: 0.52 } });
+// the A220: five large landscape screens, light grey lining and seats, sidesticks
+F.a220 = like(F.a320, { th: { ...AIRBUS, panel: "#535C66", lining: "#C2C7CC", frame: "#A7AEB5", glare: "#2F3439", seat: "#8C9399", seat2: "#6B7278", tiles: TILES("overheadAirbus") }, eyeY: 0.52,
+  posts: [[[1.0, 0, -0.26], [0.64, 0, 0.3], 0.07], [[0.8, 0.94, -0.22], [0.42, 0.8, 0.3], 0.11], [[0.06, 1.14, -0.18], [0.0, 1.02, 0.27], 0.12], [[-0.55, 1.17, -0.12], [-0.5, 1.06, 0.2], 0.12]],
+  wall: 1.18, panel: { half: 1.0 }, tables: false,
+  displays: [["pfdw", 0.68, -0.47, 0.3, 0.2, 1], ["ndw", 0.35, -0.47, 0.3, 0.2, 1], ["ewdw", 0, -0.47, 0.3, 0.2]], standby: [], pedestal: { mcdu: 0, kccu: 0, touch: 2 } });
+// the 737 NG: six screens, the glareshield's hood with its ears down to the side windows, light Boeing grey, yokes,
+// the pedestal's trim wheels; the MAX: four large screens
+F.b737 = {
+  th: { ...BOEING, tiles: TILES("overheadBoeing") }, eyeY: 0.52, yoke: true,
+  posts: [[[1.0, 0, -0.24], [0.66, 0, 0.27], 0.085], [[0.8, 0.86, -0.2], [0.46, 0.74, 0.27], 0.12], [[0.18, 1.12, -0.16], [0.1, 1.0, 0.26], 0.1], [[-0.5, 1.18, -0.1], [-0.46, 1.08, 0.18], 0.13]],
+  roof: { z: 0.6, k: 0.5 }, floor: -1.1, rear: -1.45, wall: 1.2,
+  glare: { lip: [[0, 0.66, -0.2], [0.5, 0.66, -0.2], [0.8, 0.6, -0.22], [0.96, 0.46, -0.3]], h: 0.1, ap: { w: 0.66, h: 0.085, d: 0.03 }, efis: 0.52, efisW: 0.22 },
+  panel: { x: 0.74, zTop: -0.32, zBot: -0.88, tilt: 10, half: 0.98 },
+  displays: [["pfd", 0.69, -0.48, 0.17, 0.17, 1], ["nd", 0.48, -0.48, 0.17, 0.17, 1], ["ewd", 0.09, -0.48, 0.17, 0.17], ["sd", 0.09, -0.68, 0.17, 0.15]],
+  standby: [[-0.1, -0.44]],
+  pedestal: { w: 0.5, x0: 0.62, x1: -0.66, z: -0.7, slope: 0.3, levers: 2, kind: "boeing", mcdu: 2, trim: 1 },
+  console: { z: -0.6, w: 0.26 }, overhead: { x0: 0.36, z0: 0.36, x1: -0.9, z1: 0.68, w: 0.45 },
+};
+F.b737max = like(F.b737, { displays: [["pfdw", 0.62, -0.48, 0.3, 0.2, 1], ["ndw", 0.26, -0.48, 0.3, 0.2, 1]], standby: [[0.0, -0.66]] });
+// 757 and 767: the classic Boeing layout (EFIS screens, round standby gauges), brown-grey
+F.b767 = like(F.b737, { th: { ...BOEING, panel: "#5C5750", lining: "#A39C92", frame: "#8A8379", ap: "#776F64", tiles: TILES("overheadBoeing") }, eyeY: 0.56,
+  posts: [[[1.06, 0, -0.24], [0.7, 0, 0.28], 0.085], [[0.86, 0.94, -0.2], [0.5, 0.8, 0.28], 0.12], [[0.18, 1.22, -0.16], [0.1, 1.08, 0.26], 0.1], [[-0.52, 1.28, -0.1], [-0.48, 1.16, 0.18], 0.13]],
+  wall: 1.3, panel: { half: 1.06 },
+  displays: [["pfd", 0.74, -0.47, 0.16, 0.16, 1], ["nd", 0.53, -0.5, 0.16, 0.16, 1], ["ewd", 0.0, -0.46, 0.18, 0.17], ["sd", 0.0, -0.66, 0.18, 0.15]],
+  standby: [[0.9, -0.62], [0.2, -0.45], [0.2, -0.58]], pedestal: { trim: 0, mcdu: 2 } });
+// the 777: six large square screens, the MCP in beige-grey, brown-grey panels, three flight computers, yokes
+F.b777 = like(F.b767, { th: { ...BOEING, panel: "#534E48", lining: "#B3ADA4", frame: "#8E877D", ap: "#8C8477", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
+  posts: [[[1.12, 0, -0.24], [0.74, 0, 0.3], 0.1], [[0.9, 1.0, -0.2], [0.52, 0.86, 0.3], 0.13], [[0.2, 1.3, -0.16], [0.12, 1.16, 0.27], 0.1], [[-0.54, 1.36, -0.1], [-0.5, 1.24, 0.18], 0.13]],
+  wall: 1.38, panel: { half: 1.12 },
+  displays: [["pfd", 0.8, -0.48, 0.2, 0.2, 1], ["nd", 0.54, -0.48, 0.2, 0.2, 1], ["ewd", 0.0, -0.48, 0.2, 0.2], ["sd", 0.0, -0.73, 0.2, 0.2]],
+  standby: [[0.26, -0.47]], pedestal: { w: 0.62, mcdu: 3 } });
+// the 747-400 and -8: six screens, the brown-tan panels, four levers, a wide deck high over the ground
+F.b747 = like(F.b767, { th: { ...BOEING, panel: "#64584B", lining: "#A79C8D", frame: "#8B7F70", ap: "#7D7062", tiles: TILES("overheadBoeing") }, eyeY: 0.6,
+  posts: [[[1.1, 0, -0.24], [0.74, 0, 0.28], 0.09], [[0.88, 1.0, -0.2], [0.5, 0.86, 0.28], 0.12], [[0.2, 1.3, -0.16], [0.12, 1.16, 0.26], 0.1], [[-0.54, 1.36, -0.1], [-0.5, 1.24, 0.18], 0.13]],
+  wall: 1.38, panel: { half: 1.14 },
+  displays: [["pfd", 0.8, -0.47, 0.18, 0.18, 1], ["nd", 0.57, -0.47, 0.18, 0.18, 1], ["ewd", 0.12, -0.47, 0.18, 0.18], ["sd", 0.0, -0.69, 0.18, 0.16]],
+  standby: [[-0.1, -0.44], [-0.1, -0.53]], pedestal: { w: 0.62, mcdu: 3, levers: 4 } });
+// the 787: two windows a side (the windscreen and one large side window), five large landscape screens, dark panels in
+// a light grey lining, the head-up displays folded up over the pilots, yokes
+F.b787 = like(F.b737, { th: { ...BOEING, panel: "#34383D", lining: "#C2C6CA", frame: "#A2A8AE", glare: "#1E2124", ap: "#3C4046", seat: "#4E545A", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
+  posts: [[[1.12, 0, -0.26], [0.7, 0, 0.36], 0.07], [[0.86, 1.04, -0.22], [0.42, 0.9, 0.36], 0.12], [[-0.36, 1.36, -0.12], [-0.32, 1.22, 0.24], 0.16]],
+  wall: 1.38, panel: { half: 1.14 }, hud: true,
+  glare: { lip: [[0, 0.66, -0.22], [0.5, 0.66, -0.22], [0.86, 0.6, -0.24], [1.04, 0.48, -0.3]], h: 0.09 },
+  displays: [["pfdw", 0.82, -0.49, 0.3, 0.21, 1], ["ndw", 0.47, -0.49, 0.3, 0.21, 1], ["ewdw", 0, -0.49, 0.3, 0.21]],
+  standby: [], pedestal: { w: 0.62, mcdu: 2, trim: 0 } });
+// the E-jets: five screens a row, grey-blue, yokes
+F.ejet = like(F.b737, { th: { ...BOEING, style: "embraer", panel: "#4F5A65", lining: "#A3ADB6", frame: "#8893A0", ap: "#4D5864", screws: 0, lever: "#2A2E33", tiles: TILES("overheadAirbus") }, eyeY: 0.5,
+  posts: [[[0.96, 0, -0.24], [0.62, 0, 0.28], 0.08], [[0.76, 0.84, -0.2], [0.42, 0.72, 0.28], 0.11], [[0.06, 1.06, -0.16], [0.0, 0.96, 0.25], 0.1], [[-0.5, 1.1, -0.1], [-0.46, 1.0, 0.18], 0.12]],
+  wall: 1.12, panel: { half: 0.94 },
+  glare: { lip: [[0, 0.62, -0.22], [0.5, 0.62, -0.22], [0.8, 0.58, -0.24], [0.94, 0.46, -0.3]], h: 0.08 },
+  displays: [["pfd", 0.64, -0.48, 0.2, 0.25, 1], ["nd", 0.38, -0.48, 0.2, 0.25, 1], ["ewd", 0, -0.48, 0.2, 0.25]], standby: [], pedestal: { trim: 0, w: 0.46 } });
+// the CRJ: a narrow, low deck; six small screens; teal grey; yokes with horns
+F.crj = like(F.b737, { th: { ...BOEING, style: "crj", panel: "#465A63", lining: "#8F9EA5", frame: "#7A8A91", ap: "#4A5D66", screws: 0, lever: "#2A2E33", tiles: TILES("overheadBoeing") }, eyeY: 0.46,
+  posts: [[[0.86, 0, -0.22], [0.58, 0, 0.22], 0.09], [[0.68, 0.76, -0.18], [0.4, 0.66, 0.22], 0.11], [[0.02, 0.96, -0.14], [-0.02, 0.88, 0.22], 0.1], [[-0.46, 1.0, -0.1], [-0.44, 0.92, 0.16], 0.12]],
+  roof: { z: 0.5, k: 0.5 }, wall: 1.02, panel: { half: 0.86, x: 0.7 },
+  glare: { lip: [[0, 0.6, -0.2], [0.45, 0.6, -0.2], [0.72, 0.54, -0.22], [0.84, 0.44, -0.28]], h: 0.08, ap: { w: 0.5, h: 0.08, d: 0.03 } },
+  displays: [["pfd", 0.6, -0.47, 0.15, 0.15, 1], ["nd", 0.42, -0.47, 0.15, 0.15, 1], ["ewd", 0.09, -0.47, 0.15, 0.15, 1]], standby: [[0, -0.62]],
+  pedestal: { w: 0.42, trim: 0 }, overhead: { x0: 0.3, z0: 0.32, x1: -0.7, z1: 0.5, w: 0.4 } });
+// ATR 72-600 and Dash 8 Q400: five screens, power and condition levers on a broad pedestal, yokes with horns
+F.atr = like(F.crj, { th: { ...BOEING, style: "turboprop", panel: "#3E4852", lining: "#9AA3AB", frame: "#7E8891", ap: "#47525C", screws: 0, lever: "#2A2E33", tiles: TILES("overheadAirbus") }, eyeY: 0.48,
+  displays: [["pfd", 0.62, -0.48, 0.16, 0.2, 1], ["nd", 0.42, -0.48, 0.16, 0.2, 1], ["ewd", 0, -0.48, 0.16, 0.2]], standby: [[0.2, -0.45]],
+  pedestal: { w: 0.5, levers: 2, kind: "turboprop", mcdu: 2 } });
+F.dh8 = like(F.atr, { th: { ...F.atr.th, panel: "#535C64", lining: "#A8AFB5", ap: "#5A636B" }, eyeY: 0.5,
+  displays: [["pfd", 0.66, -0.48, 0.16, 0.2, 1], ["nd", 0.45, -0.48, 0.16, 0.2, 1], ["ewd", 0, -0.48, 0.16, 0.2]], standby: [[0.22, -0.45], [-0.22, -0.45]] });
+// a business jet: three large screens, dark panels, a light headliner, deep side windows, yokes
+F.biz = like(F.crj, { th: { ...BOEING, style: "biz", panel: "#1F2226", lining: "#D2CCC0", frame: "#B9B2A5", glare: "#17191B", ap: "#26292D", seat: "#D9D2C4", seat2: "#BCB4A5", screws: 0, lever: "#C9CCD0", tiles: TILES("overheadBoeing") }, eyeY: 0.42,
+  posts: [[[0.78, 0, -0.2], [0.52, 0, 0.22], 0.07], [[0.62, 0.68, -0.16], [0.36, 0.6, 0.22], 0.12], [[-0.06, 0.86, -0.12], [-0.08, 0.8, 0.18], 0.14]],
+  roof: { z: 0.42, k: 0.55 }, wall: 0.9, panel: { half: 0.78, x: 0.66 },
+  glare: { lip: [[0, 0.56, -0.2], [0.4, 0.56, -0.2], [0.66, 0.5, -0.24], [0.76, 0.42, -0.28]], h: 0.07, ap: { w: 0.42, h: 0.07, d: 0.03 } },
+  displays: [["pfdw", 0.44, -0.47, 0.26, 0.18, 1], ["ndw", 0, -0.47, 0.26, 0.18]], standby: [],
+  pedestal: { w: 0.36, levers: 2, kind: "boeing", mcdu: 0, touch: 2, x0: 0.58, x1: -0.5 }, overhead: { x0: 0.26, z0: 0.3, x1: -0.5, z1: 0.42, w: 0.3 } });
+// a small aircraft (a Cessna single): a broad windshield, the wing's roots overhead, the six round instruments, the
+// yokes out of the panel, the throttle; no pedestal
+F.ga = { th: { ...BOEING, style: "ga", panel: "#202224", lining: "#9C9890", frame: "#8A867E", glare: "#151617", seat: "#4E4A44", seat2: "#3E3A35", screws: 0, tiles: TILES("overheadBoeing", [["ga", 1024, 340, "ga", 23]]) }, eyeY: 0.3, ga: true,
+  posts: [[[0.82, 0, -0.16], [0.4, 0, 0.3], 0.02], [[0.62, 0.56, -0.12], [0.18, 0.52, 0.3], 0.07], [[-0.18, 0.58, -0.1], [-0.2, 0.56, 0.24], 0.08]],
+  roof: { z: 0.34, k: 0.7 }, floor: -0.85, rear: -1.1, wall: 0.58,
+  glare: { lip: [[0, 0.52, -0.16], [0.3, 0.52, -0.16], [0.5, 0.48, -0.18], [0.58, 0.42, -0.22]], h: 0.05, ap: null },
+  panel: { x: 0.56, zTop: -0.2, zBot: -0.56, tilt: 4, half: 0.58 },
+  displays: [["six", 0.3, -0.33, 0.33, 0.21]], standby: [],
+  pedestal: null, console: null, overhead: null };
+export const FAMILIES = F;
+
+// the family of a model (its family in site/aircraft-shapes.mjs: SPEC[model].fam), the 737 MAX its own
+export function familyOf(model, fam) {
+  if (/^b(3[789]|3x)m$/.test(model || "")) return "b737max";
+  return { a320: "a320", b737: "b737", md80: "b737", b707: "b737", a220: "a220", ejet: "ejet", crj: "crj", erj: "crj", rj85: "crj",
+    b757: "b767", b767: "b767", md11: "b777", b777: "b777", mil4: "b777", b787: "b787", b747: "b747", a330: "a330", a340: "a330", a350: "a350", a380: "a380",
+    dh8: "dh8", atr: "atr", milprop: "atr", biz: "biz", twin: "ga", ga: "ga", heli: "ga" }[fam] || "a320";
+}
+
+/* ---------- the builder: one deck as a mesh, the displays' places (for their pages and the light they cast), the
+   moving parts' places (the levers) ---------- */
+export function build(spec, o = {}) {
+  const m = new Mesh(), th = spec.th, tiles = o.tiles || {}, C = (k, f = 1) => col(th[k] || k, f);
+  const S = { displays: [], lights: [], spec };
+  const eye = [0, spec.eyeY, 0], centre = [0.1, 0, -0.05];
+  const tile = (n) => tiles[n] || tiles.plain || [0, 0, 1, 1];
+
+  /* the window ring: the posts from the captain's aft post round to the first officer's, each [bottom, top, width] */
+  const L = spec.posts, mir = (p) => [p[0], -p[1], p[2]];
+  const ring = [...L.slice(1).reverse(), L[0], ...L.slice(1).map(([b, t, w]) => [mir(b), mir(t), w])];
+  const n = ring.length;
+  const inward = (p) => norm(sub(centre, p));
+  // a bar between two points, w wide on the glass's side and set d into the cabin, its face toward the cabin
+  const bar = (P, Q, w, d, c, occ = 1, ref = null) => {
+    const mid = lerp3(P, Q, 0.5), inn = ref || inward(mid), a = norm(cross(sub(Q, P), inn));
+    const o1 = mul(a, w / 2), o2 = mul(a, w * 0.34), dd = mul(inn, d);
+    const P1 = add(P, o1), P2 = sub(P, o1), Q1 = add(Q, o1), Q2 = sub(Q, o1);
+    const p1 = add(add(P, o2), dd), p2 = add(sub(P, o2), dd), q1 = add(add(Q, o2), dd), q2 = add(sub(Q, o2), dd);
+    m.face([p1, q1, q2, p2], c, { n: inn, occ });
+    m.face([P1, Q1, q1, p1], c.map((v) => v * 0.82), { n: norm(add(a, inn)), occ });
+    m.face([P2, p2, q2, Q2], c.map((v) => v * 0.82), { n: norm(sub(inn, a)), occ });
+  };
+  const lining = C("lining"), frameC = C("frame"), dark = C("glare");
+  // the posts
+  for (const [b, t, w] of ring) bar(b, t, w, 0.06, frameC, 0.9);
+  // the windows' glass (faint, tinted; at night it carries the dark outside) and their top and bottom frames
+  for (let i = 0; i + 1 < n; i++) {
+    const [b0, t0] = ring[i], [b1, t1] = ring[i + 1];
+    m.face([b0, b1, t1, t0], [0.5, 0.6, 0.7], { m: 3, n: mul(inward(lerp3(b0, t1, 0.5)), -1) });
+    bar(t0, t1, 0.07, 0.05, frameC, 0.85);
+    // (the side windows' sills; the windscreen's lower edge is the glareshield's)
+    if (Math.abs(b0[1]) > 0.3 || Math.abs(b1[1]) > 0.3) if (!(Math.abs(b0[1]) < 0.01 || Math.abs(b1[1]) < 0.01)) bar(b0, b1, 0.06, 0.07, frameC, 0.85);
+  }
+  /* the roof: from the windows' top edge up and in to the ceiling's edge, then the ceiling back to the rear wall */
+  const rz = spec.roof.z, rk = spec.roof.k, rear = spec.rear, fl = spec.floor;
+  const edge = ring.map(([, t]) => [t[0] - 0.12, t[1] * rk, rz]);
+  const rows = [ring.map(([, t]) => add(t, [0, 0, 0.03])), ring.map(([, t], i) => { const e = edge[i]; return [mix(t[0], e[0], 0.45) + 0.02, mix(t[1], e[1], 0.35), mix(t[2], e[2], 0.75)]; }), edge];
+  // (behind the aft posts the roof runs on to the rear wall)
+  for (const r of rows) { const a = r[0], b = r[r.length - 1]; r.unshift([rear, a[1], a[2]]); r.push([rear, b[1], b[2]]); }
+  m.grid(rows, lining, { occ: 0.75 });
+  // the ceiling between the edges: a fan over the edge line and the rear
+  {
+    const pts = [[rear, edge[0][1] * 1.0], ...edge.map((e) => [e[0], e[1]]), [rear, edge[n - 1][1]]];
+    const zAt = (x, y) => rz + 0.04 * (1 - (y * y) / 1.2);
+    const ids = pts.map(([x, y]) => m.vert([x, y, zAt(x, y)], [0, 0, -1], C("lining", 0.85), 0.6, null, 0));
+    // (a simple fan from the rear middle: the edge line is convex enough seen from there)
+    const c0 = m.vert([rear, 0, zAt(rear, 0)], [0, 0, -1], C("lining", 0.85), 0.6, null, 0);
+    for (let i = 0; i + 1 < ids.length; i++) m.tri(c0, ids[i], ids[i + 1]);
+  }
+  /* the side walls: under the side windows' sills down to the floor, and aft of the windows up to the roof */
+  for (const s of [1, -1]) {
+    const side = L.slice(1).map(([b]) => [b[0], b[1] * s, b[2]]);
+    const last = side[side.length - 1], lastTop = mir(L[L.length - 1][1]);
+    const xs = [], tops = [], ys = [];
+    for (let i = 0; i < side.length; i++) { xs.push(side[i][0]); tops.push(side[i][2] - 0.02); ys.push(side[i][1]); }
+    xs.push(rear); tops.push(rz - 0.05); ys.push(last[1] * 1.03);
+    const grid = [];
+    for (const z of [0, 0.5, 1]) grid.push(xs.map((x, i) => [x, ys[i] + Math.sign(s) * 0.02 * (1 - z), mix(fl, tops[i], z)]));
+    // (aft of the last post the wall rises to the roof)
+    grid.push(xs.map((x, i) => [x, ys[i], i === xs.length - 1 ? rz - 0.05 : tops[i]]));
+    m.grid(grid, (i) => C("lining", i < 2 ? 0.7 : 0.92), { occ: 0.6, flip: s < 0 });
+    // (between the last post's top and the roof, aft: a panel)
+    const lt = [lastTop[0], lastTop[1] * -s * -1, lastTop[2]];
+    lt[1] = Math.abs(lt[1]) * s;
+    m.face([[last[0], last[1], last[2]], [rear, last[1] * 1.03, last[2]], [rear, last[1] * 1.03, rz - 0.05], [lt[0], lt[1], lt[2] + 0.03]], C("lining", 0.88), { occ: 0.6, n: [0, -s, 0] });
+    // the side console along the wall, its top painted
+    if (spec.console) {
+      const cz = spec.console.z, cw = spec.console.w, y0 = ys[0] * 0.97, x0 = side[0][0] - 0.12;
+      const Fc = frame([mix(x0, rear + 0.2, 0.5), s * (y0 - cw / 2), cz], [0, -s, 0], [1, 0, 0], [0, 0, 1]);
+      const half = (x0 - rear - 0.2) / 2;
+      m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.7, bevel: 0.012, side: C("lining", 0.6) });
+    }
+  }
+  /* the rear wall with the door */
+  m.face([[rear, spec.wall, fl], [rear, -spec.wall, fl], [rear, -spec.wall, rz], [rear, spec.wall, rz]], C("lining", 0.7), { n: [1, 0, 0], occ: 0.45 });
+  {
+    const Fd = frame([rear + 0.005, 0, fl + 0.95], [0, -1, 0], [0, 0, 1], [1, 0, 0]);
+    m.box(Fd, 0, 0, 0.01, 0.4, 0.95, 0.012, C("lining", 0.55), { bevel: 0.01, occ: 0.45 });
+    m.cyl(Fd, 0.3, 0.05, 0.02, 0.06, 0.018, 0.018, col("#8A9096"), { occ: 0.5, m: 5 });
+  }
+  /* the floor */
+  m.face([[rear, spec.wall, fl], [1.2, spec.wall, fl], [1.2, -spec.wall, fl], [rear, -spec.wall, fl]], C("floor"), { n: [0, 0, 1], occ: 0.3 });
+
+  glareshield(m, spec, S, C, tile, ring);
+  mainPanel(m, spec, S, C, tile);
+  if (spec.pedestal) pedestal(m, spec, S, C, tile, o);
+  if (spec.overhead) overhead(m, spec, C, tile);
+  controls(m, spec, S, C, tile);
+  seats(m, spec, C);
+  return { mesh: m, S };
+}
+
+/* the glareshield: its top from the windscreen's lower edge back to the lip, the lip's face (the autopilot panel in
+   its middle, the EFIS panels a side), the hood's underside down to the main panel */
+function glareshield(m, spec, S, C, tile, ring) {
+  const g = spec.glare, P = spec.panel, lipL = g.lip;
+  const lip = [...lipL.slice(1).reverse().map(([y, x, z]) => [x, y, z]), ...lipL.map(([y, x, z]) => [x, -y, z])];
+  lip.splice(lipL.length - 1, 1);
+  // (the windscreen's lower edge, at the lip's y: along the front posts' bottoms)
+  const front = ring.filter(([b]) => Math.abs(b[1]) <= Math.abs(spec.posts[1][0][1]) + 1e-6).map(([b]) => b);
+  const edgeAt = (y) => {
+    for (let i = 0; i + 1 < front.length; i++) {
+      const a = front[i], b = front[i + 1];
+      if ((y <= a[1] && y >= b[1]) || (y >= a[1] && y <= b[1])) { const t = (y - a[1]) / (b[1] - a[1] || 1); return lerp3(a, b, t); }
+    }
+    const e = Math.abs(y - front[0][1]) < Math.abs(y - front[front.length - 1][1]) ? front[0] : front[front.length - 1];
+    return [e[0] - 0.05, y, e[2]];
+  };
+  const r = 0.03, round = [];
+  for (let k = 0; k <= 4; k++) { const a = (90 + k * 22.5) * R; round.push(lip.map(([x, y, z]) => [x + r + Math.cos(a) * r, y, z - r + Math.sin(a) * r])); }
+  const top = [lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [e[0] + 0.02, y, e[2] - 0.01]; }),
+    lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
+    ...round];
+  m.grid(top, C("glare"), { occ: 1 });
+  // (the lip's face and the hood's underside down to the panel's top)
+  const face = [lip.map(([x, y, z]) => [x, y, z - r]), lip.map(([x, y, z]) => [x - 0.004, y, z - g.h]), lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.012])];
+  m.grid(face, C("glare", 1.15), { occ: 0.75, flip: true });
+  const under = [lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.01]), lip.map(([x, y, z]) => [P.x + 0.02 + (P.zTop - P.zTop), y * 0.98, P.zTop + 0.01])];
+  m.grid(under, C("glare", 0.6), { occ: 0.25, flip: true });
+  // the autopilot panel (Airbus FCU, Boeing MCP) in the lip's middle and the EFIS panels a side
+  if (g.ap) {
+    const x = lipL[0][1] - 0.006, z = lipL[0][2] - g.h / 2 - 0.004;
+    const Fa = panelFrame([x, 0, z], 4);
+    m.box(Fa, 0, 0, g.ap.d / 2, g.ap.w / 2, g.ap.h / 2, g.ap.d / 2, C("ap"), { uv: tile("fcu"), bevel: 0.006, occ: 0.85 });
+    // (its knobs and the windows over them: speed, heading, height, climb)
+    for (let i = 0; i < 4; i++) {
+      const u = (-0.32 + i * 0.22 + (i > 1 ? 0.04 : 0)) * g.ap.w;
+      m.cyl(Fa, u, -g.ap.h * 0.1, g.ap.d, g.ap.d + 0.022, 0.017, 0.015, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5 });
+      m.cyl(Fa, u, -g.ap.h * 0.1, g.ap.d + 0.022, g.ap.d + 0.026, 0.011, 0.01, C("knob", 1.3), { occ: 0.9, m: 5 });
+      S.displays.push({ page: "lcd", sub: [i, 0, 4, 1], F: Fa, x: u, y: g.ap.h * 0.3, z: g.ap.d + 0.001, w: g.ap.w * 0.13, h: g.ap.h * 0.22 });
+    }
+    if (g.efis) for (const s of [1, -1]) {
+      const yy = g.efis * s, xx = lipL[0][1] - 0.004 - Math.max(0, Math.abs(yy) - 0.5) * 0.1;
+      const Fe = panelFrame([xx, yy, z], 4);
+      m.box(Fe, 0, 0, 0.015, g.efisW / 2, g.ap.h / 2 * 0.95, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
+      for (const u of [-0.06, 0.06]) m.cyl(Fe, u * g.efisW / 0.24, -0.008, 0.03, 0.048, 0.016, 0.014, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5 });
+    }
+  }
+}
+
+/* the main panel: a slab tilted back, painted, with each screen in its bezel and the round standby instruments */
+function mainPanel(m, spec, S, C, tile) {
+  const P = spec.panel, t = P.tilt * R, zc = (P.zTop + P.zBot) / 2, hh = (P.zTop - P.zBot) / 2 / Math.cos(t);
+  const xc = P.x - Math.tan(t) * (P.zTop - zc);
+  const Fp = panelFrame([xc, 0, zc], P.tilt);
+  m.prism(Fp, [[-P.half, -hh], [P.half, -hh], [P.half, hh], [-P.half, hh]], -0.06, 0, C("panel"), { uv: tile(spec.ga ? "ga" : "main"), bevel: 0.01, occ: 0.42 });
+  const place = (y, z) => [-y, (z - zc) / Math.cos(t)];
+  for (const [page, y0, z, w, h, mirrored] of spec.displays) {
+    for (const y of mirrored ? [y0, -y0] : [y0]) {
+      const [u, v] = place(y, z);
+      // (the bezel, a frame a little proud of the panel, the screen set into it)
+      m.prism(Fp, rrect(u - w / 2 - 0.018, v - h / 2 - 0.018, u + w / 2 + 0.018, v + h / 2 + 0.018, 0.012), 0, 0.016, col("#1A1D21"), { bevel: 0.005, occ: 0.45, side: col("#121417") });
+      if (page === "six") {
+        // (the six round instruments: their rims, each a share of the page)
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
+          const cu = u - w / 2 + (w / 3) * (j + 0.5), cv = v + h / 2 - (h / 2) * (i + 0.5), r = Math.min(w / 3, h / 2) * 0.47;
+          m.cyl(Fp, cu, cv, 0.016, 0.03, r * 1.08, r * 1.04, col("#141517"), { occ: 0.5, cap: false, seg: 24 });
+          S.displays.push({ page: "six", sub: [j, i, 3, 2], F: Fp, x: cu, y: cv, z: 0.017, w: r * 2, h: r * 2, round: r });
+        }
+        S.lights.push([...at(Fp, u, v, 0.1), 0.6]);
+        continue;
+      }
+      S.displays.push({ page, F: Fp, x: u, y: v, z: 0.0175, w, h });
+      S.lights.push([...at(Fp, u, v, 0.12), w * h * 20]);
+    }
+  }
+  for (const [y, z] of spec.standby || []) {
+    const [u, v] = place(y, z);
+    m.cyl(Fp, u, v, 0, 0.02, 0.045, 0.043, col("#1A1D21"), { occ: 0.45, cap: false, seg: 20 });
+    S.displays.push({ page: "stby", F: Fp, x: u, y: v, z: 0.012, w: 0.078, h: 0.078, round: 0.039 });
+  }
+  // (under the panel: the knee panels, dark, down to the floor)
+  const yb = P.zBot, xb = P.x - Math.tan(t) * (P.zTop - yb);
+  m.face([[xb, P.half, yb], [xb, -P.half, yb], [xb + 0.25, -P.half, spec.floor], [xb + 0.25, P.half, spec.floor]], C("panel", 0.45), { n: [-1, 0, 0.3], occ: 0.2 });
+  // (the panel's top edge: a dark strip where it meets the hood)
+}
+
+/* the pedestal: its forward slope with the flight computers (or keyboards), the top with the levers, the radio panels
+   aft; Boeing's trim wheels a side, the turboprops' power and condition levers */
+function pedestal(m, spec, S, C, tile, o) {
+  const p = spec.pedestal, w = p.w / 2, fl = spec.floor, P = spec.panel;
+  const xf = p.x0, zf = P.zBot + 0.02, xs = p.x0 - p.slope, zs = p.z, xa = p.x1;
+  // (its outline from the side: the front under the panel, the slope, the top, the back)
+  const prof = [[xf + 0.02, fl], [xf + 0.02, zf], [xs, zs], [xa, zs - 0.03], [xa, fl]];
+  for (const s of [1, -1]) m.face(prof.map(([x, z]) => [x, w * s, z]), C("panel", 0.8), { n: [0, s, 0], occ: 0.5 });
+  m.face([[xa, w, fl], [xa, -w, fl], [xa, -w, zs - 0.03], [xa, w, zs - 0.03]], C("panel", 0.6), { n: [-1, 0, 0], occ: 0.4 });
+  // the forward slope: the flight computers' faces (or the keyboards) on it
+  const ang = Math.atan2(zs - zf, xf - xs) / R, Fs = frame(lerp3([xf, 0, zf], [xs, 0, zs], 0.5), [0, -1, 0], norm([xf - xs, 0, zf - zs]), norm([Math.sin(ang * R), 0, Math.cos(ang * R)]));
+  const sl = Math.hypot(xf - xs, zf - zs) / 2;
+  m.prism(Fs, [[-w, -sl], [w, -sl], [w, sl], [-w, sl]], -0.03, 0, C("panel", 0.95), { uv: tile(p.kccu ? "kccu" : "mcdu"), bevel: 0.006, occ: 0.55 });
+  const nm = p.mcdu || 0;
+  for (let i = 0; i < nm; i++) {
+    const u = nm === 1 ? 0 : (-0.5 + i / (nm - 1)) * w * (nm === 3 ? 1.3 : 1.0), sw = Math.min(0.11, (w * 2) / nm - 0.04);
+    m.prism(Fs, rrect(u - sw / 2 - 0.01, sl * 0.25, u + sw / 2 + 0.01, sl * 0.95, 0.008), 0, 0.01, col("#1A1D21"), { bevel: 0.003, occ: 0.55 });
+    S.displays.push({ page: "mcdu", F: Fs, x: u, y: sl * 0.6, z: 0.0115, w: sw, h: sl * 0.62 });
+  }
+  if (p.touch) for (let i = 0; i < p.touch; i++) {
+    const u = (i - (p.touch - 1) / 2) * w * 0.9;
+    m.prism(Fs, rrect(u - 0.07, -sl * 0.6, u + 0.07, sl * 0.8, 0.01), 0, 0.012, col("#15171A"), { bevel: 0.003, occ: 0.55 });
+    S.displays.push({ page: "mfd", F: Fs, x: u, y: sl * 0.1, z: 0.0135, w: 0.12, h: sl * 1.25 });
+  }
+  // the top: the levers' quadrant forward, the radio panels aft
+  const Ft = frame([mix(xs, xa, 0.5), 0, mix(zs, zs - 0.03, 0.5)], [0, -1, 0], norm([xs - xa, 0, 0.03]), [0.02, 0, 1]);
+  const tl = Math.hypot(xs - xa, 0.03) / 2;
+  m.prism(Ft, [[-w, -tl], [w, -tl], [w, tl], [-w, tl]], -0.02, 0, C("panel", 0.95), { uv: tile("ped"), bevel: 0.008, occ: 0.6 });
+  // (the quadrant: a raised block on the forward third of the top, the levers in its slots)
+  const qx = xs - 0.18, qz = zs + 0.02, n = Math.max(1, o.levers || p.levers || 2), qw = p.kind === "turboprop" ? w * 0.8 : Math.min(w * 0.7, 0.07 * n + 0.08);
+  const Fq = frame([qx, 0, qz], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+  m.box(Fq, 0, 0, -0.01, qw, 0.13, 0.05, C("panel", 0.75), { bevel: 0.02, occ: 0.6, uv: tile("plain") });
+  S.levers = [];
+  const lever = (y, len, handle, c, kind, idx) => {
+    const base = [qx - 0.02, y, qz + 0.02];
+    S.levers.push({ base, y, len, handle, c, kind, idx });
+  };
+  if (p.kind === "turboprop") {
+    for (let i = 0; i < 2; i++) lever(w * 0.5 - i * w * 0.32, 0.17, "power", col("#2B2F34"), "power", i);
+    for (let i = 0; i < 2; i++) lever(-w * 0.18 - i * w * 0.32, 0.13, "cond", col("#8A2A22"), "cond", i);
+  } else for (let i = 0; i < n; i++) lever((i - (n - 1) / 2) * -0.07, p.kind === "airbus" ? 0.15 : 0.18, p.kind, C("lever"), "thrust", i);
+  // (the speed brake lever left, the flaps' right on the Boeing and its like; Airbus: the trim wheels a side of the quadrant)
+  if (p.kind !== "turboprop") {
+    S.levers.push({ base: [qx - 0.03, qw + 0.035, qz + 0.02], y: qw + 0.035, len: 0.13, handle: "brake", c: col("#5A6067"), kind: "brake" });
+    S.levers.push({ base: [qx - 0.05, -qw - 0.035, qz + 0.02], y: -qw - 0.035, len: 0.12, handle: "flap", c: col("#E8E8E2"), kind: "flap" });
+  }
+  if (p.trim || p.kind === "airbus") {
+    const r = p.trim ? 0.14 : 0.09;
+    for (const s of [1, -1]) {
+      const Fw = frame([qx - (p.trim ? 0.06 : 0), s * (w + (p.trim ? 0.012 : -0.0)), zs - (p.trim ? 0.1 : 0.02)], [1, 0, 0], [0, 0, 1], [0, s, 0]);
+      if (p.kind === "airbus" && s < 0) continue;
+      const Fw2 = p.kind === "airbus" ? frame([qx, qw + 0.03, qz - 0.02], [1, 0, 0], [0, 0, 1], [0, 1, 0]) : Fw;
+      m.cyl(Fw2, 0, 0, -0.02, 0.02, r, r, col("#1A1C1F"), { seg: 28, occ: 0.6, capC: col("#202326") });
+      // (the white stripe round the wheel)
+      m.cyl(Fw2, 0, 0, 0.0, 0.021, r * 1.004, r * 1.004, col("#D8D8D2"), { seg: 28, occ: 0.6, cap: false });
+    }
+  }
+}
+
+/* the overhead panel: a slab under the ceiling, its front low over the windscreen, painted */
+function overhead(m, spec, C, tile) {
+  const o = spec.overhead, mid = [(o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2];
+  const v = norm([o.x1 - o.x0, 0, o.z1 - o.z0]), u = [0, -1, 0], w = norm(cross(u, v));
+  const Fo = frame(mid, u, v, w), hl = Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2;
+  m.prism(Fo, [[-o.w, -hl], [o.w, -hl], [o.w, hl], [-o.w, hl]], -0.12, 0, C("panel"), { uv: tile("oh"), bevel: 0.015, occ: 0.5, side: C("lining", 0.7) });
+  // (its frame: a lip round it in the lining's colour)
+  m.prism(Fo, [[-o.w - 0.04, -hl - 0.04], [o.w + 0.04, -hl - 0.04], [o.w + 0.04, hl + 0.02], [-o.w - 0.04, hl + 0.02]], -0.16, -0.02, C("lining", 0.75), { occ: 0.5, bevel: 0.02 });
+}
+
+/* the controls: sidesticks on the side consoles or yokes on their columns; the Airbus tables */
+function controls(m, spec, S, C, tile) {
+  const P = spec.panel, eyeY = spec.eyeY;
+  for (const s of [1, -1]) {
+    if (spec.sidestick && spec.console) {
+      const cz = spec.console.z, y = s * (spec.wall - spec.console.w * 0.55), x = 0.22;
+      const Fb = frame([x, y, cz], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.cyl(Fb, 0, 0, 0, 0.03, 0.055, 0.04, col("#15171A"), { seg: 16, occ: 0.8 });
+      // (the stick, leaning a little forward and out, its grip and the button on top)
+      const base = [x, y, cz + 0.03], top = [x + 0.025, y + s * 0.01, cz + 0.17];
+      m.tube([base, lerp3(base, top, 0.5), top], 0.017, col("#1B1E22"), { occ: 0.85 });
+      m.tube([add(top, [-0.01, 0, -0.04]), add(top, [0.004, 0, 0.0]), add(top, [0.012, 0, 0.025])], 0.026, col("#23272C"), { occ: 0.9, seg: 12 });
+      m.cyl(frame(add(top, [0.012, 0, 0.03]), [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, -0.004, 0.006, 0.012, 0.01, col("#B3262C"), { occ: 0.9 });
+      // (the armrest beside it, inboard)
+      const Fa = frame([x - 0.25, y - s * 0.12, cz + 0.12], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.box(Fa, 0, 0, 0, 0.035, 0.14, 0.025, C("seat2"), { r: 0.03, bevel: 0.015, occ: 0.6, m: 6 });
+    }
+    if (spec.tables) {
+      const Ft = frame([P.x - 0.24, s * eyeY, P.zBot + 0.04], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.box(Ft, 0, -0.03, -0.012, 0.25, 0.13, 0.012, C("panel", 0.8), { r: 0.03, bevel: 0.008, occ: 0.45 });
+    }
+    if (spec.yoke || spec.ga) {
+      const y = s * eyeY, ga = spec.ga;
+      // (the column from the floor, or out of the panel on a small aircraft)
+      const hub = ga ? [P.x - 0.2, y, -0.4] : [P.x - 0.4, y, P.zBot + 0.27];
+      if (ga) m.tube([[P.x + 0.02, y, -0.4], hub], 0.012, col("#9DA2A7"), { occ: 0.5, m: 5 });
+      else m.tube([[P.x - 0.22, y, spec.floor], [P.x - 0.3, y, P.zBot - 0.05], add(hub, [0.03, 0, -0.05])], 0.04, C("panel", 1.1), { occ: 0.5 });
+      // (the wheel: a hub and two horns, ram's horns on the Boeing and the regionals, a W on the small aircraft)
+      const H = frame(hub, [0, -1, 0], [0, 0, 1], [-1, 0, 0.25]);
+      m.box(H, 0, 0, 0, ga ? 0.05 : 0.07, ga ? 0.03 : 0.045, 0.03, col(ga ? "#26282B" : "#2A2E33"), { r: 0.015, bevel: 0.01, occ: 0.6 });
+      for (const k of [1, -1]) {
+        const pts = ga ? [[0.04, 0.0], [0.11, -0.01], [0.15, 0.04], [0.14, 0.08]] : [[0.05, -0.01], [0.13, -0.04], [0.19, 0.0], [0.2, 0.06], [0.18, 0.11]];
+        m.tube(pts.map(([a, b]) => at(H, a * k, b, 0)), ga ? 0.014 : 0.017, col("#1C1F23"), { occ: 0.65, seg: 10 });
+      }
+      // (the 737's and its kin's checklist clip on the hub)
+      if (!ga) m.box(H, 0, 0.0, 0.033, 0.05, 0.038, 0.004, col("#B9BDB8"), { occ: 0.6, bevel: 0.002 });
+    }
+  }
+  // the 787's head-up displays folded up under the roof over each pilot
+  if (spec.hud) for (const s of [1, -1]) {
+    const Fh = frame([0.12, s * eyeY, spec.roof.z - 0.14], [0, -1, 0], [1, 0, 0.15], [0, 0, -1]);
+    m.box(Fh, 0, 0, 0, 0.11, 0.08, 0.04, C("panel", 0.9), { r: 0.04, bevel: 0.015, occ: 0.5 });
+    m.face([at(Fh, -0.09, 0.08, -0.04), at(Fh, 0.09, 0.08, -0.04), at(Fh, 0.09, 0.18, -0.06), at(Fh, -0.09, 0.18, -0.06)], [0.4, 0.5, 0.45], { m: 3 });
+  }
+  // the standby compass on the windscreen's middle post
+  const cp = spec.posts[0][1];
+  const Fc = frame([cp[0] - 0.08, 0, cp[2] - 0.05], [0, -1, 0], [0, 0, 1], [-1, 0, 0]);
+  m.box(Fc, 0, 0, 0, 0.035, 0.03, 0.03, col("#202326"), { r: 0.01, bevel: 0.008, occ: 0.8 });
+}
+
+/* the seats: the first officer's beside, the captain's under the eye (seen looking down or round) */
+function seats(m, spec, C) {
+  const s0 = C("seat"), s1 = C("seat2"), fl = spec.floor, k = spec.ga ? 0.8 : 1;
+  for (const s of [1, -1]) {
+    const y = s * spec.eyeY, x = -0.3 * k;
+    const Fs = frame([x, y, 0], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+    // (the base, the cushion, the back, the headrest, the armrests)
+    m.box(Fs, 0, 0, fl + 0.2, 0.18, 0.2, 0.2, col("#1E2125"), { bevel: 0.02, occ: 0.3 });
+    m.box(Fs, 0, 0.02, -0.66 * k, 0.24 * k, 0.24 * k, 0.06, s0, { r: 0.06, bevel: 0.03, occ: 0.5, m: 6 });
+    const Fb = frame([x - 0.3 * k, y, -0.34 * k], [0, -1, 0], [0.25, 0, 1], [1, 0, -0.25]);
+    m.box(Fb, 0, 0, 0, 0.23 * k, 0.34 * k, 0.06, s0, { r: 0.08, bevel: 0.035, occ: 0.55, m: 6 });
+    m.box(Fb, 0, 0.42 * k, 0.01, 0.13, 0.08, 0.05, s1, { r: 0.04, bevel: 0.025, occ: 0.6, m: 6 });
+    for (const a of [1, -1]) m.box(Fs, a * 0.27 * k, -0.02, -0.5 * k, 0.03, 0.2, 0.025, s1, { r: 0.02, bevel: 0.012, occ: 0.55, m: 6 });
+  }
+}
