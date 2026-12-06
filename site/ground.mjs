@@ -425,6 +425,8 @@ export function createGround(load) {
   function reading(p, b, nowMs) {
     const g = p.gr, was = p.base;
     if (b.air) { if (g?.active) handOff(p, nowMs, "air"); return; }
+    // (readings played again after a take-off was handed over with its delay: the runway logic's, see site/aircraft.mjs)
+    if (g && !g.active && b.t0 < (g.noUntil ?? -1e9)) return;
     const G = graphOf(p.near?.icao);
     if (!G) return;
     // (the runway logic has it while it rolls fast after landing or before take-off, unless the reading is off the
@@ -540,7 +542,7 @@ export function createGround(load) {
     // getting faster. Not within three minutes of a landing, nor while it has not left the runway it landed on: a
     // roll-out is no take-off, and is never handed back to the runway logic)
     const recent = nowMs - (p.landedAt ?? -1e9) < 180000 || (p.grTouch != null && b.t0 - p.grTouch < 180), onRw = G.cls[hit.e] === 3 && hit.d < 25 && !st.landed && !recent;
-    if (onRw && (b.gs > 13 || b.gs < 1.5)) st.catchUp = true;
+    // (the delay is kept through the take-off and worked off in the climb, see site/aircraft.mjs: no catching up here)
     if (b.gs > 22 && onRw && b.acc > 0.2) st.roll = true;
     if (G.cls[hit.e] !== 3 && b.gs > 2 && b.gs < 15) st.landed = false;
     if (G.cls[hit.e] !== 3 && b.gs > 2) { st.catchUp = false; st.roll = false; }
@@ -628,6 +630,8 @@ export function createGround(load) {
     const st = p.gr;
     if (!st?.active) return;
     st.active = false; p.fol = null;
+    // (drawn behind on the ground and going up or off the network now: that delay is kept, see site/aircraft.mjs)
+    st.handTau = st.tau;
     if (p.pose) {
       // (from where the network drew it, and the free way's last place too: the frame it is handed over, the free
       // prediction has already moved that on to real time, and "never backwards" would pull it there at once)
@@ -662,7 +666,7 @@ export function createGround(load) {
     const still = sAt(st, st.tau + 1.5) - sAt(st, st.tau) < 0.05;
     // (after landing gently: the drawn time at least 0.75 of real time and changing slowly, the roll-out a little
     // longer than the real one, no sudden braking)
-    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : 1.35), rr = st.landed ? 0.1 : 0.4;
+    const want = clamp(1 + (d - D) / 6, st.catchUp ? 0.9 : st.landed ? 0.75 : 0.6, still ? 6 : st.catchUp ? 1.6 : st.landed ? 1.05 : 1.35), rr = st.landed ? 0.1 : 0.4;
     st.r = still ? want : st.r + clamp(want - st.r, -rr * dt, rr * dt);
     // (standing at the last reading: on in time at the same place, the delay worked off unseen; a reading moving on
     // from there gets its time after the drawn one, see reading)
@@ -705,6 +709,21 @@ export function createGround(load) {
   }
   // a place on the ground put onto the airport's network (within tol metres), for the route drawn on the map; null
   // without one
+  // a place on the ground put onto a runway's centreline (within tol metres); null when no runway is that near
+  function runwayLL(icao, lat, lon, tol = 40) {
+    const G = graphOf(icao);
+    if (!G) return null;
+    const [x, y] = xy(G, lat, lon);
+    let best = null, bd = tol;
+    for (let i = Math.floor((x - tol) / G.C); i <= Math.floor((x + tol) / G.C); i++) for (let k = Math.floor((y - tol) / G.C); k <= Math.floor((y + tol) / G.C); k++)
+      for (const id of G.grid.get(i + ":" + k) || []) {
+        const e = G.edges[id];
+        if (e.k !== 2) continue;
+        const ax = G.x[e.a], ay = G.y[e.a], t = clamp(((x - ax) * e.ux + (y - ay) * e.uy) / e.len, 0, 1), qx = ax + e.ux * e.len * t, qy = ay + e.uy * e.len * t, d = Math.hypot(x - qx, y - qy);
+        if (d < bd) { bd = d; best = [qx, qy]; }
+      }
+    return best ? ll(G, best) : null;
+  }
   function snapLL(icao, lat, lon, tol = 40) {
     const G = graphOf(icao);
     if (!G) return null;
@@ -713,5 +732,5 @@ export function createGround(load) {
   }
   // (how far behind real time it is drawn, in seconds; 0 when the network does not have it)
   const delay = (p, T) => (p.gr?.active ? Math.max(0, T - p.gr.tau) : 0);
-  return { reading, step, graphOf, snapLL, delay, _graphs: graphs };
+  return { reading, step, graphOf, snapLL, runwayLL, delay, _graphs: graphs };
 }
