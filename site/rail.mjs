@@ -67,7 +67,7 @@ export async function startRail(map, maplibregl, opts) {
     const under = [];
     for (const r of um) { const last = under[under.length - 1]; if (last && r[0] - last[1] < 60) last[1] = Math.max(last[1], r[1]); else under.push([r[0], r[1]]); }
     const sr = q.s.map((i) => file.stops[i]);
-    return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
+    return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, beyond: !!q.e, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
       t: q.t, nums: q.n, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null };
   }).filter(Boolean);
 

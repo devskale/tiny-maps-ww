@@ -234,6 +234,9 @@ export function define(K) {
   const ICE_E = car("rlIceE", { ...ICE, len: 26.8, strips: iceStrips, front: ICE_NOSE, doors: [door(6.0, 0.9, 1.1, 3.0)], roof: [[3.0, 9.0, 0.9, 0.2]], bogies: [3.4, 22.4], base: 2.6 });
   const ICE_M = car("rlIceM", { ...ICE, len: 25.3, strips: iceStrips, doors: [door(1.6, 0.9, 1.1, 3.0), door(23.7, 0.9, 1.1, 3.0)], roof: [[3.0, 6.0, 0.85, 0.2]], bogies: [3.3, 22.0], base: 2.6 });
   T.ICE = { kind: "rail", label: "DB ICE (7 cars)", w: ICE.w, h: ICE.H + 0.5, parts: unit([[ICE_E, 26.8, { axle: 0.13 }], ...Array.from({ length: 5 }, () => [ICE_M, 25.3, { axle: 0.13 }]), [ICE_E, 26.8, { axle: 0.13 }]], true, true, 0), ...ICEL };
+  // the name on a train's card, beside its number: the type's own name, the same in every language
+  const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
+  for (const [k, t] of Object.entries(T)) t.short = SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
   // (named rl...: apart from the city fleets' types)
   return Object.fromEntries(Object.entries(T).map(([k, v]) => ["rl" + k, v]));
 }
@@ -272,8 +275,8 @@ function pick(p) {
     }
     if (tirol) return [["CJ48", 0.5], ["TAL4", 0.4], ["TAL4x2", 0.1]];
     if (vlbg) return [["CJ48", 0.85], ["DD", 0.15]];
-    if (stmk) return [["CJ44", 0.4], ["TAL4", 0.35], ["DD", 0.15], ["CS", 0.1]];
     if (ktn) return [["TAL4", 0.5], ["CJ46", 0.4], ["CS", 0.1]];
+    if (stmk) return [["CJ44", 0.4], ["TAL4", 0.35], ["DD", 0.15], ["CS", 0.1]];
     return [["TAL4", 0.4], ["TAL3", 0.1], ["CJ44", 0.4], ["CS", 0.1]];
   }
   // the regional trains (R, REX and the rest)

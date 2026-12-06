@@ -138,6 +138,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     P.forEach((p, i) => (byLine.get(p.line) || byLine.set(p.line, []).get(p.line)).push(i));
     P.forEach((p) => {
       const [ex, ey] = p.g[p.g.length - 1];
+      // (a train that goes on abroad does not end at its last stop here: it turns into nothing)
+      if (p.beyond) { p.next = []; return; }
       p.next = byLine.get(p.line).filter((i) => Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30);
     });
   };
@@ -1463,7 +1465,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           face(ghost, [pt(0, hw), pt(l, hw), pt(l, -hw), pt(0, -hw)], [[0, 0], [l, 0], [l, V.w], [0, V.w]], 0, 0, l, V.w, p.c, outline, 1.08);
           continue;
         }
-        if (V.kind === "metro") anyMetro = true;
+        if (V.kind === "metro" || V.train) anyMetro = true;
         const slope = (liftF - liftB) / l, sign = part.sign ? signFor(p) : -1;
         // (the joint to the part behind: in this part's own frame, behind its back)
         if (part.ji != null) put(part.ji, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
@@ -1819,7 +1821,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // (a train: its number (RJX 662), and that it runs by the timetable only, see site/rail.mjs)
     const j = Math.floor((q.key % 1e6) / 8), num = p.nums?.[j];
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: p.sr ? p.dest : stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
-      train: p.cat ? { cat: p.cat, num: num ? p.cat + " " + num : p.cat, type: pickType(p, q.key).label } : null, planOnly: !!p.plan,
+      train: p.cat ? { cat: p.cat, num: num ? p.cat + " " + num : p.cat, type: pickType(p, q.key).short || "" } : null, planOnly: !!p.plan, beyond: !!p.beyond,
       ad: ad >= 0 ? { name: ADS[ad].name, colour: ADS[ad].colour } : null });
   }
   // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
@@ -2985,7 +2987,8 @@ function geometry(trains = false) {
   if (GEOS[trains]) return GEOS[trains];
   const G = { v: [], ix: [] }, meshes = [], index = new Map();
   // (the U-Bahn's shapes, which the x-ray draws: those of every metro type)
-  for (const T of Object.values(TYPES)) if (T.kind === "metro") for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
+  // (and a train's: under a station's roof it shows as the U-Bahn does under a building)
+  for (const T of Object.values(TYPES)) if (T.kind === "metro" || T.train) for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
   // (every body twice: as it is, and plainer for further out, see LOD)
   for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
     if (!!S.train !== trains) continue;

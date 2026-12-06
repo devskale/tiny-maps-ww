@@ -20,7 +20,7 @@ Each file: {stops: [[name, lon, lat], ...], pats: [pattern, ...]} with a pattern
   whole and the rest as differences, gi: [the course's point at each stop], u: [[from point, to point], ...] where it
   runs in a tunnel (OpenStreetMap's railway tunnels, data/rail/tunnels.osm.json when it is there, see fetch_rail.py),
   t: [[first departure in seconds of the day, weekday mask (bit 0 Monday)], ...] sorted, n: [train number per trip, in
-  the order of t]
+  the order of t], x: 1 a diesel train, e: 1 a train that goes on beyond its last stop here (abroad)
 The reference week is the given Monday, else the first one from today whose seven days lie in the feed and hold no
 Austrian public holiday, else the last such one before today. The map shows trains only on the days between from and
 to (site/rail.mjs): after the feed's last day none, with a quiet note, until the next year's feed is built."""
@@ -200,6 +200,8 @@ def main():
         key = (lab, cat, nice(head), tuple(stops[x[1]][3] for x in part))
         t0 = part[0][3]
         p = patterns.setdefault(key, {"trips": {}, "offs": [], "dwell": [], "shape": shape, "dists": None, "sids": [x[1] for x in part]})
+        # (a trip that goes on past its last kept stop, abroad: it does not end there, see "e")
+        p["beyond"] = p.get("beyond", False) or b < len(ids) - 1
         # (the same train twice on one day, the feed lists some twice: one trip, its days together)
         k2 = (t0, num)
         p["trips"][k2] = p["trips"].get(k2, 0) | m
@@ -344,7 +346,7 @@ def main():
         trips_sorted = sorted(((t0, m, num) for (t0, num), m in p["trips"].items()), key=lambda t: (t[0], t[1]))
         xs = [n[0] / QS for n in nodes]
         ys = [n[1] / QS for n in nodes]
-        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "o": offs, "w": dwell, "ch": refs, "sc": sc,
+        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc,
                     "box": (min(xs), min(ys), max(xs), max(ys)),
                     "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted]})
     # a number per pattern, the same in every file of this build: in a fixed order
@@ -446,7 +448,7 @@ def main():
                     sidx[k] = len(st)
                     st.append([k[0], round(x, 5), round(y, 5)])
                 si.append(sidx[k])
-            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {})})
+            res.append({"id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
         return {"stops": st, "pats": res}
 
     os.makedirs(os.path.join(OUT, "r"), exist_ok=True)

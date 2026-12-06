@@ -3645,7 +3645,8 @@ function showVehicle(v) {
       const list = document.createElement("div"); list.className = "stops"; list.style.setProperty("--lc", v.colour);
       list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
       const notes = [];
-      if (ahead.length <= 1) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
+      // (a train going on abroad has no terminus here: its last stop in Austria, or one past the border, is not its end)
+      if (ahead.length <= 1 && !v.beyond) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
       // (a train: whose timetable it is, as its licence asks)
       const src = [];
       if (train && trains) {
@@ -3782,6 +3783,8 @@ function announceStop(v, k) {
   metroLinesAt().then((m) => {
     if (!riding) return;
     const say = LANG === "de" ? (t) => t.de : (t) => t.en;
+    // (a train going on abroad: past its last stop here nothing is said, it is not its terminus)
+    if (!next && v.beyond) return;
     if (!next) {
       sign.querySelector("small").textContent = tr("Endstation {stop}", { stop: nameOf(stops[stops.length - 1]) });
       sign.querySelector("b").textContent = tr("Bitte alle aussteigen.");
@@ -3789,7 +3792,7 @@ function announceStop(v, k) {
       speak(say({ de: "Endstation. Bitte alle aussteigen.", en: vt("Terminus. Please all get off.") }), true, true);
       return;
     }
-    const last = k + 1 === stops.length - 1, train = !!v.train;
+    const last = k + 1 === stops.length - 1 && !v.beyond, train = !!v.train;
     const change = [...new Set([...(m.get(next.name) || []), ...(train ? m.get(next.name.replace(/^Wien /, "")) || [] : [])])].filter((l) => l !== v.line).sort();
     const list = (arr, and) => (arr.length < 2 ? arr[0] : arr.slice(0, -1).join(", ") + ` ${and} ` + arr[arr.length - 1]);
     sign.querySelector("small").textContent = last ? tr("Endstation {stop}", { stop: next.name }) : tr(train ? "Nächster Halt" : "Nächste Haltestelle");
