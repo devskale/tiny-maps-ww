@@ -518,8 +518,8 @@ touchdown 17 to 18 s (6 s where the approach was short); the drawn exit against 
 runway p50 -68 / +17 m (14 m to 323 m early in 4 cases, where the drawn aircraft left the line in a blend); largest
 acceleration within 15 s of touchdown p50 5.6 and 4.7 m/s2, of lift-off p50 4.5 m/s2. The drawn speed 500 m past the
 drawn touchdown is still 5 to 15 m/s above the readings' (the drawn touchdown is 400 m past the threshold, the real
-one often later). Stills: `stills7/dep-40s.png` (a departure's card at VIE, the ribbon along the runway, no apron
-zigzag).
+one often later). A still of a departure's card at VIE (local replay) shows the ribbon along the runway, no
+apron zigzag.
 
 Measured with `scripts/test_air_real.mjs REC.jsonl ICAO [--site DIR] [--sheets DIR] [--wrong]`: real adsb.fi
 answers recorded on 2026-12-06 (VIE 10 nm and FRA 6 nm, each every 4 s, 22 min; and a second 24 min VIE recording),
