@@ -13,7 +13,7 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
-  FLEX: "flexity",
+  FLEX: "flexity", ULFA: "ulf", ULFB: "ulf",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -103,7 +103,70 @@ FAMILIES.flexity = {
       { doors: [1.4, 5.2], seatsL: [[0.3, 6.3]], seatsR: [[2.2, 4.4]], screen: 3.3 },
       { doors: [1.5], seatsL: [[0.4, 6.8]], seatsR: [[2.3, 6.8]], screen: 4.5 },
     ],
+    // (the joints' gangway through the portals' openings, 1.44 m wide and 2.05 m high, the grey bellows round it)
+    gangway: { half: 0.72, h: 2.05, wall: "#55595E", ceil: "#55595E" },
+    sample: { lengths: [7.3, 6.6, 4.9, 6.6, 7.3], gap: 0.3 },
     c: { wall: "#D3D6D8", ceil: "#E6E8E8", floor: "#5A5E63", seat: "#B5121B", shell: "#8C9196", pole: "#F2C21A", door: "#C9CCCF", portal: "#9A9FA4", strap: "#C3202A" },
+  },
+};
+
+// ULF (Wien types A and B, Siemens/SGP, from 1995; A 24.21 m, B 35.47 m, 2.40 m wide, 3.615 m high, the floor 220 mm
+// over the rail and the entry 197 mm, 100 % low floor, the modules hung between portals that carry the wheels: as
+// the German Wikipedia's article gives them). The cab closed and raised over the passengers' floor; the setpoint
+// controller and the most used keys in the armrests. Only Wien's own ULF (a tram of another city that runs as a
+// ULF B in the model keeps the view of before). No photo from the driver's seat with a free licence was found: the
+// cab is laid out from the exterior model (windscreen 1.0 to 2.75 m over the rail, 1.8 m wide, the rounded nose) and
+// from a photo through its back window (Wikimedia Commons, Wien IMG 7342): the desk light warm grey, the panel with
+// its displays and keys left of the driver, a roller blind half down over the windscreen's top, a mirror at the top
+// right, a seat with a ring for a headrest. Estimated, not fitted: the eye (1.95 m over the rail), the cab's floor and
+// ceiling, the desk's outline. The passenger room after the photos in Commons' "Interiors of ULF in Vienna", its
+// portal opening estimated by eye from one of them (Zu Vienna Tram Type ULF A innen), not solved
+FAMILIES.ulf = {
+  name: "ULF",
+  local: true,
+  eye: { back: 1.75, h: 1.95, right: 0 },
+  rail: -1.95, floor: -1.2, ceil: 0.95, wall: 1.08, rear: -0.8, rest: -12, restUpright: -20,
+  ws: { bot: [1.3, -0.95], top: [0.95, 0.8], halfBot: 0.86, halfTop: 0.8, bow: 0.24, postD: 0.08 },
+  side: [[null, -0.35, -0.6, 0.62]],
+  mullions: [],
+  c: { wall: "#C9CBCA", ceil: "#D9DAD9", post: "#8F9396", seal: "#141619", floor: "#3F4348", desk: "#A9A69F", deskTop: "#97948D", panel: "#4B5057",
+    rim: "#8E9094", bezel: "#17191C", seat: "#3A3E45", visor: "#C4C5C4", trim: "#5A5D61" },
+  tiles: [["ibis", 512, 256, "ibisPanel", 3], ["knobs", 192, 384, "knobColumn", 7], ["plate", 128, 128, "chequer", 9], ["park", 96, 160, "parkBox", 11]],
+  parts: [
+    // the desk round the knees: wide, its front following the rounded nose under the windscreen
+    ["desk", { outline: [[1.18, 0.95], [1.28, 0.5], [1.31, 0], [1.28, -0.5], [1.18, -0.95], [0.42, -0.98], [0.38, -0.55], [0.5, -0.25], [0.5, 0.25], [0.38, 0.55], [0.42, 0.98]], z0: -1.2, z1: -0.93 }],
+    // the panel left of the driver: its two displays (the on-board computer's and the vehicle's) at the top, the keys,
+    // lamps and switches under them
+    ["panel", { tile: "ibis", y: 0.46, z: -0.79, x: 0.62, w: 0.44, h: 0.22, tilt: 40, frame: 0.012, items: [
+      ["screen", -0.105, 0.04, "ibis", 0.15, 0.09], ["screen", 0.1, 0.04, "speed", 0.12, 0.09],
+      ["lamp", -0.17, -0.075, 0.011, "#C42A2A"], ["lamp", -0.12, -0.075, 0.011, "#2A63C4"], ["lamp", -0.07, -0.075, 0.011, "#E0A92A"],
+      ["knob", 0.0, -0.07, 0.013], ["knob", 0.06, -0.07, 0.013], ["mushroom", 0.15, -0.06, 0.022, "#C8202A", "#E8C21C"]] }],
+    ["panel", { tile: "park", y: -0.9, z: -0.86, x: 0.62, w: 0.09, h: 0.15, tilt: 30, frame: 0.008, depth: 0.05, items: [["mushroom", 0, 0.03, 0.018, "#D7262B", "#E8C21C"], ["lamp", 0, -0.04, 0.012, "#E8C21C"]] }],
+    // the setpoint controller in the left armrest, the keys in the right one
+    ["stick", { y: 0.33, x: 0.16, z: -0.84, len: 0.1, r: 0.011, knob: 0.022 }],
+    ["armrest", { y: 0.33, x0: -0.3, x1: 0.12, z: -0.9 }],
+    ["armrest", { y: -0.3, x0: -0.3, x1: 0.12, z: -0.9, box: true }],
+    ["blind", { down: 0.32 }],
+    ["mirror", { y: -0.62, x: 0.78, z: 0.55, w: 0.2, h: 0.1 }],
+    ["dome", { x: -0.3, y: 0, r: 0.1 }],
+    ["wallPanel", { tile: "knobs", side: -1, x0: -0.55, x1: -0.2, z0: -1.05, z1: -0.5, depth: 0.06 }],
+    ["door", { y: 0.3, w: 0.66, z1: 0.62 }],
+    ["seat", { x: -0.22, y: 0, z: -0.74, c: "#3A3E45", ring: true }],
+  ],
+  // the passenger room: light grey walls and ceiling, a light band along the ceiling's middle, dark floor, red seats
+  // in facing bays (two abreast on the left, one on the right beside the doors), yellow poles, rails and grab loops;
+  // the portals between the modules as blocks the full width with the keyhole opening, a pole at each side; one door
+  // a module on the right (the exterior model's places). The eye on a single seat on the right of the second module,
+  // behind its door, looking ahead through the portals
+  inside: {
+    eye: { part: 1, fromBack: 0.36, right: 0.8, h: 1.42 },
+    floor: 0.22, height: 2.3, wall: 1.1, win: [0.78, 2.05], aisle: 0.16, aisleR: 0.58,
+    modules: (k, n, L) => k === 0 ? { doors: [1.3], seatsL: [[0.2, 1.95]], front: 2.05, screen: 0.12 }
+      : k === n - 1 ? { doors: [2.4], seatsL: [[0.15, 4.15]], seatsR: [[0.15, 1.65], [3.15, 4.15]], screen: L - 0.12 }
+      : { doors: [L / 2], seatsL: [[0.15, L - 0.15]], seatsR: [[0.15, L / 2 - 0.72], [L / 2 + 0.72, L - 0.15]], screen: L - 0.12 },
+    gangway: { profile: [[0, 0.46], [0.5, 0.46], [0.62, 0.62], [0.85, 0.76], [1.75, 0.78], [1.92, 0.68], [2.02, 0.5]], poles: [0.55, 2.0, 0.74] },
+    sample: { lengths: [4.6, 4.2, 4.2, 4.2, 4.2, 4.2, 4.3], gap: 0.9 },
+    c: { wall: "#DADBD8", ceil: "#E4E5E3", floor: "#3E4247", seat: "#B3121E", shell: "#C3C5C3", pole: "#E8C51A", door: "#C7C9CA", portal: "#C4C6C4", strap: "#E8C51A" },
   },
 };
 
@@ -258,6 +321,29 @@ const PARTS = {
     m.cyl(frame([o.x, o.y, F.ceil - 0.001], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.015, o.r, o.r * 0.9, col("#EEF0F0"), { occ: 1, seg: 18, m: 4 });
     lights.push([o.x, o.y, F.ceil - 0.05, 0.3]);
   },
+  blind(m, o, { F }) {
+    // (the roller blind half down over the windscreen's top: its box under the ceiling, the dark mesh a hand's breadth
+    // inside the glass, following the glass's rake and bow)
+    const ws = F.ws, steps = 6;
+    const xAt = (y, z) => {
+      const kb = clamp(Math.abs(y) / ws.halfBot, 0, 1), kt = clamp(Math.abs(y) / ws.halfTop, 0, 1), f = (z - ws.bot[1]) / (ws.top[1] - ws.bot[1]);
+      return mix(ws.bot[0] - ws.bow * kb * kb, ws.top[0] - ws.bow * kt * kt, f) - 0.06;
+    };
+    const z1 = ws.top[1] - 0.02, z0 = z1 - o.down, half = ws.halfTop - 0.04;
+    for (let i = 0; i < steps; i++) {
+      const ya = mix(half, -half, i / steps), yb = mix(half, -half, (i + 1) / steps);
+      m.face([[xAt(ya, z0), ya, z0], [xAt(yb, z0), yb, z0], [xAt(yb, z1), yb, z1], [xAt(ya, z1), ya, z1]], col("#34373B"), { occ: 0.6 });
+    }
+    m.box(frame([xAt(0, z1) - 0.03, 0, z1 + 0.03], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, 0.04, half + 0.02, 0.035, col("#5C5F63"), { r: 0.03, bevel: 0.01, occ: 0.6 });
+    m.box(frame([xAt(0, z0) - 0.005, 0, z0], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, 0.012, half, 0.01, col("#202225"), { occ: 0.6 });
+  },
+  mirror(m, o, { C }) {
+    // (the mirror at the windscreen's top corner: a dark rounded frame, its glass a pale grey)
+    const F = frame([o.x, o.y, o.z], [0, -1, 0], [0, 0, 1], [-1, 0.25, 0]);
+    m.box(F, 0, 0, 0, o.w / 2, o.h / 2, 0.015, C("bezel"), { r: 0.04, bevel: 0.008, occ: 0.6 });
+    m.box(F, 0, 0, 0.016, o.w / 2 - 0.01, o.h / 2 - 0.01, 0.002, col("#8D949B"), { r: 0.035, occ: 0.8, m: 5 });
+    m.tube([at(F, o.w * 0.3, o.h / 2, 0), [o.x + 0.06, o.y - o.w * 0.3, o.z + 0.16]], 0.008, C("bezel"), { occ: 0.6, seg: 5 });
+  },
   wallPanel(m, o, { C, tiles, F }) {
     const y = o.side * F.wall, s = o.side, d = o.depth || 0.015;
     const Fw = frame([(o.x0 + o.x1) / 2, y - s * d, (o.z0 + o.z1) / 2], [s > 0 ? -1 : 1, 0, 0], [0, 0, 1], [0, -s, 0]);
@@ -276,7 +362,9 @@ const PARTS = {
     m.box(Fs, 0.05, 0, 0, 0.25, 0.25, 0.06, c, { r: 0.06, bevel: 0.03, occ: 0.5, m: 6 });
     const lean = 12 * R, Fb = frame([o.x - 0.2, o.y, o.z + 0.36], [Math.cos(lean), 0, Math.sin(lean)], [0, 1, 0], [-Math.sin(lean), 0, Math.cos(lean)]);
     m.box(frame(Fb.o, Fb.w, Fb.v, Fb.u), 0, 0, 0, 0.3, 0.24, 0.06, c, { r: 0.08, bevel: 0.03, occ: 0.5, m: 6 });
-    m.box(frame(at(Fb, -0.08, 0, 0.42), Fb.w, Fb.v, Fb.u), 0, 0, 0, 0.11, 0.15, 0.05, c, { r: 0.05, bevel: 0.025, occ: 0.5, m: 6 });
+    // (the headrest a cushion, or (ULF) an upright ring over the backrest, open in its middle)
+    if (o.ring) { const hc = at(Fb, -0.02, 0, 0.47), ring = []; for (let i = 0; i <= 16; i++) { const a = (i / 16) * 2 * Math.PI; ring.push([hc[0], hc[1] + Math.cos(a) * 0.09, hc[2] + Math.sin(a) * 0.15]); } m.tube(ring, 0.02, col("#7E8186"), { occ: 0.6, seg: 6 }); }
+    else m.box(frame(at(Fb, -0.08, 0, 0.42), Fb.w, Fb.v, Fb.u), 0, 0, 0, 0.11, 0.15, 0.05, c, { r: 0.05, bevel: 0.025, occ: 0.5, m: 6 });
     m.cyl(frame([o.x, o.y, o.z - 0.06], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.4, 0.05, 0.06, col("#1C1E21"), { occ: 0.3, seg: 10 });
   },
 };
@@ -291,7 +379,9 @@ export function buildRoom(F, parts, { uvOf }) {
   const box = (x0, x1, y0, y1, z0, z1, c, o = {}) => m.box(frame([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, c, { bevel: 0, occ: 0.8, ...o });
   const pole = (x, y, z0 = 0, z1 = Hc) => m.tube([[x, y, z0], [x, y, z1]], 0.018, C("pole"), { occ: 0.9, m: 5, seg: 6 });
   parts.forEach((pt, k) => {
-    const M = I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
+    // (a module's layout: by its place in the list, or, where the family has several lengths (the ULF A and B), by
+    // its role: the first, the middle ones, the last)
+    const M = typeof I.modules === "function" ? I.modules(k, parts.length, pt.len) : I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
     const ax = (a) => a - h;   // (a module's distance from its back to x from its middle)
     const front = M.front != null ? ax(M.front) : h, back = -h;
     // (floor and ceiling, the light strips over the windows)
@@ -332,11 +422,12 @@ export function buildRoom(F, parts, { uvOf }) {
       box(xb - 0.04, xb + 0.04, y0, y1, 0.46, 1.08, sh, { occ: 0.6 });
       box(xb + facing * 0.04, xb + facing * 0.08, y0 + e, y1 - e, 0.5, 1.02, c, { occ: 0.8, m: 6 });
     };
-    for (const [list, y0, y1] of [[M.seatsL, W - 0.05, A], [M.seatsR, -W + 0.05, -A - 0.06]]) for (const [a0, a1] of list || []) {
+    for (const [list, y0, y1] of [[M.seatsL, W - 0.05, A], [M.seatsR, -W + 0.05, -(I.aisleR ?? A + 0.06)]]) for (const [a0, a1] of list || []) {
       const x0 = ax(a0), x1 = ax(a1), n = Math.max(1, Math.floor((x1 - x0) / 1.7)), bay = (x1 - x0) / n;
       for (let j = 0; j < n; j++) {
         const b0 = x0 + j * bay, b1 = b0 + bay;
-        seatRow(b0 + 0.3, y0, y1, 1); seatRow(b1 - 0.3, y0, y1, -1);
+        // (a run too short for a facing pair (under 1.5 m): one row, facing forward)
+        seatRow(b0 + 0.3, y0, y1, 1); if (bay >= 1.5) seatRow(b1 - 0.3, y0, y1, -1);
         pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
       }
     }
@@ -354,11 +445,36 @@ export function buildRoom(F, parts, { uvOf }) {
       box(x - 0.04, x + 0.04, 0.72, W, 0, Hc, C("portal"), { occ: 0.5 }); box(x - 0.04, x + 0.04, -W, -0.72, 0, Hc, C("portal"), { occ: 0.5 });
       box(x - 0.04, x + 0.04, -0.72, 0.72, 2.05, Hc, C("portal"), { occ: 0.5 });
     }
+    // (the gangway behind it to the next module, over the gap the exterior model leaves (Flexity 0.3 m, the ULF's
+    // portal 0.9 m): floor, walls and ceiling across it, so the street does not show through the joint. A ULF's
+    // portal is a block the full width: its opening narrow over the wheel housings at the foot, wide at the
+    // shoulders, rounded into the lintel (profile: [z, half width] from the floor up), its end faces out to the walls
+    // with a dark rubber edge round the opening and a yellow pole at each side
+    const G = I.gangway, gap = pt.gap || 0;
+    if (G && k < parts.length - 1 && gap > 0.05) {
+      const g0 = back - gap - 0.02, g1 = back + 0.02, prof = G.profile || [[0, G.half ?? W], [G.h ?? Hc, G.half ?? W]];
+      const [top, ht] = prof[prof.length - 1], wc = C(G.wall || "wall");
+      m.face([[g1, prof[0][1], 0], [g0, prof[0][1], 0], [g0, -prof[0][1], 0], [g1, -prof[0][1], 0]], C("floor"), { n: [0, 0, 1], occ: 0.45 });
+      m.face([[g1, -ht, top], [g0, -ht, top], [g0, ht, top], [g1, ht, top]], C(G.ceil || "ceil"), { n: [0, 0, -1], occ: 0.6 });
+      for (const s of [1, -1]) for (let i = 0; i + 1 < prof.length; i++) {
+        const [za, ha] = prof[i], [zb, hb] = prof[i + 1];
+        m.face([[g0, s * ha, za], [g1, s * ha, za], [g1, s * hb, zb], [g0, s * hb, zb]], wc, { n: norm([0, -s, (ha - hb) * s * s / Math.max(0.05, zb - za)]), occ: 0.55 });
+        if (G.profile) for (const x of [g0, g1]) m.face([[x, s * ha, za], [x, s * W, za], [x, s * W, zb], [x, s * hb, zb]], wc, { n: [x === g0 ? -1 : 1, 0, 0], occ: 0.6 });
+      }
+      if (G.profile) for (const x of [g0, g1]) {
+        const out = x === g0 ? -1 : 1;
+        m.face([[x, W, top], [x, -W, top], [x, -W, Hc], [x, W, Hc]], wc, { n: [out, 0, 0], occ: 0.6 });
+        for (let i = 0; i + 1 < prof.length; i++) for (const s of [1, -1]) m.tube([[x + out * 0.005, s * prof[i][1], prof[i][0]], [x + out * 0.005, s * prof[i + 1][1], prof[i + 1][0]]], 0.014, col("#1E2023"), { occ: 0.6, seg: 4 });
+        if (G.poles) for (const s of [1, -1]) pole(x + out * 0.05, s * G.poles[2], G.poles[0], G.poles[1]);
+      }
+      // (a single seat against the right-hand side of the portal, facing forward into the module in front)
+      if (G.seat) { const sx = g1 + 0.24; box(sx - 0.22, sx + 0.22, -W + 0.05, -W + 0.5, 0, 0.42, C("shell"), { occ: 0.45 }); box(sx - 0.23, sx + 0.21, -W + 0.07, -W + 0.48, 0.42, 0.49, C("seat"), { occ: 0.8, m: 6 }); box(g1, g1 + 0.06, -W + 0.07, -W + 0.48, 0.49, 1.05, C("seat"), { occ: 0.8, m: 6 }); }
+    }
     // (the passenger display hanging from the ceiling: both faces show the page)
     if (M.screen != null) {
       const x = ax(M.screen), uv = uvOf("pax");
       box(x - 0.03, x + 0.03, -0.36, 0.36, Hc - 0.32, Hc - 0.08, col("#2A2E33"), { occ: 0.6 });
-      for (const s of [1, -1]) m.face([[x + s * 0.032, s * 0.33, Hc - 0.3], [x + s * 0.032, -s * 0.33, Hc - 0.3], [x + s * 0.032, -s * 0.33, Hc - 0.1], [x + s * 0.032, s * 0.33, Hc - 0.1]], [0, 0, 0], { n: [s, 0, 0], m: 2, uv: [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] });
+      for (const s of [1, -1]) m.face([[x + s * 0.032, -s * 0.33, Hc - 0.3], [x + s * 0.032, s * 0.33, Hc - 0.3], [x + s * 0.032, s * 0.33, Hc - 0.1], [x + s * 0.032, -s * 0.33, Hc - 0.1]], [0, 0, 0], { n: [s, 0, 0], m: 2, uv: [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] });
     }
     sections.push({ first, count: m.ix.length - first, len: L });
   });

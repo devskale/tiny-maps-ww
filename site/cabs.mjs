@@ -562,8 +562,10 @@ const cabFov = (k) => Math.min(84, Math.max(58, (2 * Math.atan(Math.tan(37.5 * R
 export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
   const r0 = ride(), V0 = vehicles();
   const probe = V0?.cabAt?.(r0.key, { part: 0, back: 1, h: 2 });
-  let fam = familyOf(probe?.type);
-  if (!fam || !FAMILIES[fam]) return null;
+  // (a family only for Wien's own vehicles (local): not for another city's tram that runs as a ULF B)
+  const famOf = (p) => { const f = familyOf(p?.type); return f && FAMILIES[f] && !(FAMILIES[f].local && p.local === false) ? f : null; };
+  let fam = famOf(probe);
+  if (!fam) return null;
   const small = Math.min(innerWidth, innerHeight) < 600;
   const st = { cab: null, dead: false, on: false, at: null, fov0: map.getVerticalFieldOfView(), zoom: 1, sunAt: 0, last: null, kmh: 0, still: 0, doors: 0, hiddenKey: null };
   const ctl = {
@@ -580,7 +582,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const r = ride(), spec = FAMILIES[fam];
       const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : spec.eye);
       if (!p) return null;
-      const f = familyOf(p.type);
+      const f = famOf(p);
       // (the vehicle turned at its terminus into a trip of a type without a cab: the view as before)
       if (!f) return null;
       if (f !== fam) { fam = f; st.rebuild = true; }

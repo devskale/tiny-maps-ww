@@ -2241,14 +2241,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
     // the cab and the passenger room (site/cabs.mjs): an eye inside the vehicle (eye.part: which part from the front,
-    // eye.back: metres behind that part's front, eye.right: metres right of its middle, eye.h: over the track), as
+    // eye.back: metres behind that part's front or eye.fromBack: ahead of its back, eye.right: metres right of its middle, eye.h: over the track), as
     // ride() gives the driver's view; with the type, every part's way (bearing) and middle for the room's bends, and
     // how far the vehicle's middle is from the stop it stands at or nears (metres; it stands centred at its stop)
     cabAt(key, eye) {
       const q = pose(key);
       if (!q) return null;
       const p = P[q.pi], V = typeOf(q.pi, key), k = Math.min(eye.part || 0, V.parts.length - 1), ps = placeParts(p, V, q.along, q.side);
-      const o = ps[k], part = V.parts[k], d = part.len - (eye.back || 0), r = eye.right || 0;
+      const o = ps[k], part = V.parts[k], d = eye.fromBack ?? part.len - (eye.back || 0), r = eye.right || 0;
       const lng = o.bx + (o.ux * d + o.uy * r) / kx, lat = o.by + (o.uy * d - o.ux * r) / ky;
       // (each part's middle from the eye, metres east and north)
       const ex = o.ux * d + o.uy * r, ey = o.uy * d - o.ux * r;
@@ -2256,7 +2256,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         x: (ps[i].bx - o.bx) * kx + (ps[i].ux * pt.len) / 2 - ex, y: (ps[i].by - o.by) * ky + (ps[i].uy * pt.len) / 2 - ey }));
       let stop = Infinity;
       for (const j of [q.k, q.k + 1]) if (p.at[j] != null) stop = Math.min(stop, Math.abs(p.at[j] - q.along));
-      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop };
+      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop,
+        // (Wien's own vehicle: its line one of Wien's, no other city's fleet; a type given to any city's trams or buses
+        // (the ULF B, the Citaro) has its cab only there)
+        local: !p.anyLine && !p.fleet };
     },
     // the ridden vehicle left out while the camera is inside it (null: all drawn again)
     hide(key) { hidden = key ?? null; map.triggerRepaint(); },

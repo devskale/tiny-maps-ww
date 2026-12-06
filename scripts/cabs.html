@@ -52,10 +52,10 @@ window.__stats = {};
 if (q.has("room")) {
   const { createRoom } = await import("../site/cabs.mjs");
   for (const id of fams) {
-    const sp = FAMILIES[id], I = sp.inside, lens = sp.inside.lengths || [7.3, 6.6, 4.9, 6.6, 7.3], gap = 0.3, bend = +(q.get("bend") || 0);
+    const sp = FAMILIES[id], I = sp.inside, lens = I.sample.lengths, gap = I.sample.gap, bend = +(q.get("bend") || 0);
     let front = 0; const mids = lens.map((l) => { const m = front - l / 2; front -= l + gap; return m; });
-    const e = I.eye, ey = mids[e.part] + lens[e.part] / 2 - e.back;
-    const parts = lens.map((len, i) => { const b = bend * Math.max(0, e.part - i); const dn = mids[i] - ey; return { len, bearing: b, x: -e.right + Math.sin(b * Math.PI / 180) * dn, y: dn }; });
+    const e = I.eye, ey = mids[e.part] - lens[e.part] / 2 + (e.fromBack ?? lens[e.part] - e.back);
+    const parts = lens.map((len, i) => { const b = bend * Math.max(0, e.part - i); const dn = mids[i] - ey; return { len, gap: i < lens.length - 1 ? gap : 0, bearing: b, x: -e.right + Math.sin(b * Math.PI / 180) * dn, y: dn }; });
     const room = createRoom(gl, { family: id, parts });
     room.sun(sun, az); room.values({ ...vals, doors: q.has("doors") ? 1 : 0 });
     gl.viewport(0, 0, gc.width, gc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
