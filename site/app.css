@@ -711,6 +711,11 @@ noscript .notice { z-index: 9; }
   overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px;
   background: var(--hud-solid); color: var(--fg); font: 400 15px/1.35 var(--font-read); letter-spacing: normal; }
 .settings[hidden] { display: none; }
+/* the panel comes and goes: on a computer it fades in and grows a little from the gear's corner, on a phone the sheet
+   slides up from below (and back down); the display flip waits for the motion. Reduced motion: at once */
+.settings { transform-origin: top right; transition: opacity .2s ease-out, scale .24s cubic-bezier(.2, .8, .25, 1), translate .3s cubic-bezier(.2, .8, .25, 1), display .24s allow-discrete; }
+.settings[hidden] { opacity: 0; scale: .97; transition-duration: .16s; transition-timing-function: ease-in; }
+@starting-style { .settings:not([hidden]) { opacity: 0; scale: .97; } }
 .settings-head { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 48px; padding-inline-start: 4px; }
 .settings-head h2 { margin: 0; font: 700 22px/1.1 var(--font-ui); letter-spacing: 0; text-transform: none; }
 .settings-head button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
@@ -736,8 +741,10 @@ noscript .notice { z-index: 9; }
 .set-gn { font: 600 19px/1.15 var(--font-ui); letter-spacing: 0; text-transform: none; }
 /* (the closed groups no longer list their rows: the names and symbols say enough, and the list was most of the grey) */
 .set-gs { display: none; }
-.set-chev { flex: none; width: 14px; height: 14px; color: var(--set-note); transition: rotate .15s; }
+.set-chev { flex: none; width: 14px; height: 14px; color: var(--set-note); transition: rotate .26s cubic-bezier(.2, .8, .25, 1); }
 .set-grp[open] .set-chev { rotate: 180deg; }
+/* (folding shut: the arrow turns back at once, while the group is still open; app.js folds the height) */
+.set-grp.is-closing .set-chev { rotate: 0deg; transition-duration: .22s; transition-timing-function: cubic-bezier(.45, 0, .8, .45); }
 .set-grp > summary:hover .set-chev { color: var(--fg); }
 .set-gb { padding: 0 12px 8px; }
 /* rows: a hairline only between two rows of one group; a row's note belongs to it, under its label */
@@ -831,6 +838,12 @@ noscript .notice { z-index: 9; }
   .settings .switch { width: 50px; height: 30px; border-radius: 15px; background-image: radial-gradient(circle, #fff 12.6px, rgb(255 255 255 / 0) 13.2px); background-size: 30px 30px; }
   .settings .switch:checked { background-position: 20px 0; }
   .settings-open .foot, .settings-open .where, .settings-open .credit { display: none; }
+  .settings { transition: translate .3s cubic-bezier(.2, .8, .25, 1), display .3s allow-discrete; }
+  .settings[hidden] { opacity: 1; scale: 1; translate: 0 100%; transition: translate .22s cubic-bezier(.45, 0, .8, .45), display .22s allow-discrete; }
+  @starting-style { .settings:not([hidden]) { opacity: 1; scale: 1; translate: 0 100%; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings, .settings[hidden], .set-chev, .set-grp.is-closing .set-chev { transition: none; }
 }
 
 /* a new version is there: a small pill at the top middle, one tap reloads */

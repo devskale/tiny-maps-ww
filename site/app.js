@@ -7252,6 +7252,66 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
+  // the groups fold open and shut with their height (260 ms out, 220 ms in), the content fading in from a little
+  // above; one open at a time, the closing one moving at the same time (the details' shared name is taken over
+  // here, so the closing one is not cut off at once). The opened group's title stays in view: the panel scrolls along
+  // with the fold, as far as needed to show the group, never so far that its title leaves the top. Reduced motion:
+  // at once
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const grps = [...panel.querySelectorAll(".set-grp")];
+  const fold = (g, show) => {
+    const body = g.querySelector(".set-gb");
+    const now = g.open ? body.offsetHeight : 0;   // (where it is now, also half-way through a fold)
+    g.fold?.cancel();
+    g.classList.toggle("is-closing", !show);
+    if (show) g.open = true;
+    const end = () => { body.style.overflow = ""; g.fold = null; if (!show) { g.open = false; g.classList.remove("is-closing"); } };
+    if (still.matches || !body.animate) { end(); return 0; }
+    const full = show ? body.offsetHeight : 0, pb = getComputedStyle(body).paddingBottom;
+    body.style.overflow = "hidden";
+    g.fold = body.animate([
+      { height: `${now}px`, paddingBottom: now ? pb : "0px", opacity: show && !now ? 0 : 1, translate: show && !now ? "0 -6px" : "0 0" },
+      { height: `${full}px`, paddingBottom: show ? pb : "0px", opacity: show ? 1 : 0, translate: show ? "0 0" : "0 -6px" },
+    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.45, 0, .8, .45)" });
+    g.fold.onfinish = end;
+    return full - now;
+  };
+  const follow = (g, grow, shut) => {
+    const pr = panel.getBoundingClientRect(), k = pr.height / panel.offsetHeight || 1;   // (rects are zoomed with the text size)
+    const shutBody = shut?.querySelector(".set-gb"), shutH = shutBody?.offsetHeight || 0;
+    const above = shut && shut.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING ? shutH : 0;
+    const start = panel.scrollTop, view = panel.clientHeight, pad = 8;
+    const r = g.getBoundingClientRect();
+    const top = (r.top - pr.top) / k + start - above, bottom = top + r.height / k + grow;
+    let to = start - above;
+    if (top - pad < to) to = top - pad;
+    else if (bottom + pad > to + view) to = Math.min(bottom + pad - view, top - pad);
+    to = Math.max(0, Math.min(to, panel.scrollHeight + grow - shutH - view));
+    if (still.matches) { panel.scrollTop = to; return; }
+    if (Math.abs(to - start) < 1 && (!above || !start)) return;
+    // the title glides from where it is to where it ends; with a group folding shut above it, in step with that fold
+    // (so the panel never scrolls against it)
+    const t0 = performance.now(), y0 = (r.top - pr.top) / k, y1 = top - to;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / 260);
+      const gone = above ? above - (shut.open ? shutBody.offsetHeight : 0) : 0;   // (what has folded away above so far)
+      const q = above ? gone / above : 1 - (1 - p) ** 3;
+      panel.scrollTop = top + above - gone - (y0 + (y1 - y0) * q);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  for (const g of grps) {
+    g.removeAttribute("name");
+    g.querySelector("summary").addEventListener("click", (e) => {
+      e.preventDefault();
+      const show = !g.open || g.classList.contains("is-closing");
+      const shut = show ? grps.find((o) => o !== g && o.open && !o.classList.contains("is-closing")) : null;
+      if (shut) fold(shut, false);
+      const grow = fold(g, show);
+      if (show) follow(g, grow, shut);
+    });
+  }
 }
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, after) {
