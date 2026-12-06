@@ -81,15 +81,18 @@ F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#25292E", lining: "#A9B3BD", fr
 // A380: eight screens across, the keyboards on pull-out tables, four levers
 F.a380 = like(F.a320, { th: { ...AIRBUS, panel: "#5C6976", lining: "#C6CDD3", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.6,
   posts: [[[1.16, 0, -0.27], [0.76, 0, 0.33], 0.07], [[0.94, 1.08, -0.23], [0.54, 0.94, 0.33], 0.11], [[0.2, 1.36, -0.19], [0.1, 1.2, 0.3], 0.08], [[-0.6, 1.42, -0.13], [-0.56, 1.28, 0.22], 0.13]],
-  wall: 1.44, panel: { half: 1.24 },
-  displays: [["oit", 1.08, -0.47, 0.17, 0.17, 1], ["pfd", 0.84, -0.47, 0.2, 0.2, 1], ["nd", 0.6, -0.47, 0.2, 0.2, 1], ["ewd", 0.12, -0.47, 0.2, 0.2], ["sd", -0.12, -0.47, 0.2, 0.2],
-    ["mfd", 0.24, -0.71, 0.18, 0.17, 1], ["sd", 0, -0.71, 0.18, 0.17]],
-  standby: [], pedestal: { w: 0.62, kccu: 1, mcdu: 2 }, overhead: { w: 0.52 } });
+  // (from photos: the engine display alone in the middle of the upper row with the standby display left of it and the
+  // gear lever right, each pilot's flight and navigation displays, the side screens outboard; the systems display
+  // between the two multi-function displays on the pedestal's front)
+  wall: 1.44, panel: { half: 1.24 }, gear: [-0.175, -0.45],
+  displays: [["oit", 0.9, -0.44, 0.2, 0.15, 1], ["pfd", 0.62, -0.43, 0.2, 0.2, 1], ["nd", 0.395, -0.43, 0.2, 0.2, 1], ["ewd", 0, -0.43, 0.2, 0.2],
+    ["mfd", 0.215, -0.66, 0.19, 0.18, 1], ["sd", 0, -0.66, 0.19, 0.18]],
+  standby: [[0.17, -0.4, "isis"]], pedestal: { w: 0.62, kccu: 1, mcdu: 2 }, overhead: { w: 0.52 } });
 // the A220: five large landscape screens, light grey lining and seats, sidesticks
 F.a220 = like(F.a320, { th: { ...AIRBUS, style: "bombardier", panel: "#535C66", lining: "#C2C7CC", frame: "#A7AEB5", glare: "#2F3439", seat: "#8C9399", seat2: "#6B7278", tiles: TILES("overheadAirbus") }, eyeY: 0.52,
   posts: [[[1.0, 0, -0.26], [0.64, 0, 0.3], 0.07], [[0.8, 0.94, -0.22], [0.42, 0.8, 0.3], 0.11], [[0.06, 1.14, -0.18], [0.0, 1.02, 0.27], 0.12], [[-0.55, 1.17, -0.12], [-0.5, 1.06, 0.2], 0.12]],
   wall: 1.18, panel: { half: 1.0 }, tables: false,
-  displays: [["pfdw", 0.68, -0.47, 0.3, 0.2, 1], ["ndw", 0.35, -0.47, 0.3, 0.2, 1], ["ewdw", 0, -0.47, 0.3, 0.2]], standby: [], pedestal: { mcdu: 0, kccu: 0, touch: 2 } });
+  displays: [["pfdw", 0.68, -0.47, 0.3, 0.2, 1], ["ndw", 0.35, -0.47, 0.3, 0.2, 1], ["ewdw", 0, -0.47, 0.3, 0.2]], standby: [], gear: [-0.24, -0.63], pedestal: { mcdu: 0, kccu: 0, touch: 2 } });
 // the 737 NG: six screens, the glareshield's hood with its ears down to the side windows, light Boeing grey, yokes,
 // the pedestal's trim wheels; the MAX: four large screens
 // (measured against photos from behind the seats: the MCP some 0.6 m across with its two narrow EFIS panels butted at
@@ -114,8 +117,11 @@ F.b767 = like(F.b737, { th: { ...BOEING, panel: "#5C5750", lining: "#A39C92", fr
   posts: [[[1.06, 0, -0.24], [0.7, 0, 0.28], 0.085], [[0.86, 0.94, -0.2], [0.5, 0.8, 0.28], 0.12], [[0.18, 1.22, -0.16], [0.1, 1.08, 0.26], 0.1], [[-0.52, 1.28, -0.1], [-0.48, 1.16, 0.18], 0.13]],
   wall: 1.3, panel: { half: 1.06, outerBot: null }, gear: null, tiller: 1,
   glare: { lip: [[0, 0.66, -0.2], [0.5, 0.66, -0.2], [0.8, 0.6, -0.22], [0.96, 0.46, -0.3]], h: 0.1, ap: { w: 0.66, h: 0.085, d: 0.03 }, efis: 0.52, efisW: 0.22 },
-  displays: [["pfd", 0.74, -0.47, 0.16, 0.16, 1], ["nd", 0.53, -0.5, 0.16, 0.16, 1], ["ewd", 0.0, -0.46, 0.18, 0.17], ["sd", 0.0, -0.66, 0.18, 0.15]],
-  standby: [[0.2, -0.45, "att"], [0.2, -0.58, "alt"], [0.9, -0.62, "asi"]], pedestal: { trim: 0, mcdu: 2 } });
+  // (the classic EFIS deck from photos: each pilot's attitude screen over the compass screen, the round airspeed
+  // indicator and altimeter beside the attitude, the two EICAS screens stacked in the middle, the standby horizon,
+  // airspeed indicator and altimeter left of them, the gear lever right)
+  displays: [["pfd", 0.6, -0.42, 0.15, 0.13, 1], ["nd", 0.6, -0.58, 0.15, 0.13, 1], ["ewd", 0.0, -0.43, 0.17, 0.15], ["sd", 0.0, -0.61, 0.17, 0.15]], gear: [-0.17, -0.47],
+  standby: [[0.77, -0.42, "asi"], [0.43, -0.42, "alt"], [-0.43, -0.42, "asi"], [-0.77, -0.42, "alt"], [0.17, -0.4, "att"], [0.17, -0.5, "asi"], [0.17, -0.6, "alt"]], pedestal: { trim: 0, mcdu: 2 } });
 // the 777: six large square screens, the MCP in beige-grey, brown-grey panels, three flight computers, yokes
 F.b777 = like(F.b767, { th: { ...BOEING, panel: "#383C40", lining: "#7A8086", frame: "#5E646A", ap: "#4C5258", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
   posts: [[[1.12, 0, -0.24], [0.74, 0, 0.3], 0.1], [[0.9, 1.0, -0.2], [0.52, 0.86, 0.3], 0.13], [[0.2, 1.3, -0.16], [0.12, 1.16, 0.27], 0.1], [[-0.54, 1.36, -0.1], [-0.5, 1.24, 0.18], 0.13]],
@@ -129,9 +135,12 @@ F.b777 = like(F.b767, { th: { ...BOEING, panel: "#383C40", lining: "#7A8086", fr
 // the 747-400 and -8: six screens, the brown-tan panels, four levers, a wide deck high over the ground
 F.b747 = like(F.b767, { th: { ...BOEING, panel: "#64584B", lining: "#A79C8D", frame: "#8B7F70", ap: "#7D7062", tiles: TILES("overheadBoeing") }, eyeY: 0.6,
   posts: [[[1.1, 0, -0.24], [0.74, 0, 0.28], 0.09], [[0.88, 1.0, -0.2], [0.5, 0.86, 0.28], 0.12], [[0.2, 1.3, -0.16], [0.12, 1.16, 0.26], 0.1], [[-0.54, 1.36, -0.1], [-0.5, 1.24, 0.18], 0.13]],
-  wall: 1.38, panel: { half: 1.14 },
-  displays: [["pfd", 0.8, -0.47, 0.18, 0.18, 1], ["nd", 0.57, -0.47, 0.18, 0.18, 1], ["ewd", 0.12, -0.47, 0.18, 0.18], ["sd", 0.0, -0.69, 0.18, 0.16]],
-  standby: [[-0.1, -0.45, "isis"]], pedestal: { w: 0.62, mcdu: 3, levers: 4 } });
+  // (the 747-400's six square screens as the 777's: the upper EICAS in the middle, the standby instruments left of it,
+  // the gear lever right, the lower EICAS under it)
+  wall: 1.38, panel: { half: 1.14, outerBot: -0.6 }, gear: [-0.175, -0.45],
+  glare: { ap: { w: 0.56, h: 0.085, d: 0.03 }, efis: 0.37, efisW: 0.18 },
+  displays: [["pfd", 0.575, -0.45, 0.2, 0.2, 1], ["nd", 0.335, -0.45, 0.2, 0.2, 1], ["ewd", 0.0, -0.45, 0.2, 0.2], ["sd", 0.0, -0.7, 0.2, 0.19]],
+  standby: [[0.17, -0.385, "att"], [0.17, -0.475, "asi"], [0.17, -0.565, "alt"]], pedestal: { w: 0.62, mcdu: 3, levers: 4 } });
 // the 787: two windows a side (the windscreen and one large side window), five large landscape screens, dark panels in
 // a light grey lining, the head-up displays folded up over the pilots, yokes
 F.b787 = like(F.b737, { th: { ...BOEING, panel: "#34383D", lining: "#C2C6CA", frame: "#A2A8AE", glare: "#1E2124", ap: "#3C4046", seat: "#4E545A", tiles: TILES("overheadBoeing") }, eyeY: 0.58,
@@ -147,20 +156,24 @@ F.ejet = like(F.b737, { th: { ...BOEING, style: "embraer", panel: "#4F5A65", lin
   posts: [[[0.96, 0, -0.24], [0.62, 0, 0.28], 0.08], [[0.76, 0.84, -0.2], [0.42, 0.72, 0.28], 0.11], [[0.06, 1.06, -0.16], [0.0, 0.96, 0.25], 0.1], [[-0.5, 1.1, -0.1], [-0.46, 1.0, 0.18], 0.12]],
   wall: 1.12, panel: { half: 0.94, outerBot: null }, gear: null,
   glare: { lip: [[0, 0.62, -0.22], [0.5, 0.62, -0.22], [0.8, 0.58, -0.24], [0.94, 0.46, -0.3]], h: 0.08 },
-  displays: [["pfdw", 0.6, -0.48, 0.32, 0.21, 1], ["ndw", 0.2, -0.48, 0.32, 0.21, 1]], standby: [[0, -0.66, "isis"]], pedestal: { trim: 0, w: 0.46 } });
+  displays: [["pfdw", 0.53, -0.46, 0.29, 0.22, 1], ["ndw", 0.215, -0.46, 0.29, 0.22, 1]], standby: [[0, -0.41, "isis"]], gear: [0, -0.53], pedestal: { trim: 0, w: 0.46 } });
 // the CRJ: a narrow, low deck; six small screens; teal grey; yokes with horns
-F.crj = like(F.b737, { th: { ...BOEING, style: "crj", panel: "#465A63", lining: "#8F9EA5", frame: "#7A8A91", ap: "#4A5D66", screws: 0, lever: "#2A2E33", tiles: TILES("overheadBoeing") }, eyeY: 0.46,
+F.crj = like(F.b737, { th: { ...BOEING, style: "crj", dstyle: "rose", panel: "#465A63", lining: "#8F9EA5", frame: "#7A8A91", ap: "#4A5D66", screws: 0, lever: "#2A2E33", tiles: TILES("overheadBoeing") }, eyeY: 0.46,
   posts: [[[0.86, 0, -0.22], [0.58, 0, 0.22], 0.09], [[0.68, 0.76, -0.18], [0.4, 0.66, 0.22], 0.11], [[0.02, 0.96, -0.14], [-0.02, 0.88, 0.22], 0.1], [[-0.46, 1.0, -0.1], [-0.44, 0.92, 0.16], 0.12]],
   roof: { z: 0.5, k: 0.5 }, wall: 1.02, panel: { half: 0.86, x: 0.7, outerBot: null }, gear: null,
   glare: { lip: [[0, 0.6, -0.2], [0.45, 0.6, -0.2], [0.72, 0.54, -0.22], [0.84, 0.44, -0.28]], h: 0.08, ap: { w: 0.5, h: 0.08, d: 0.03 } },
-  displays: [["pfd", 0.6, -0.47, 0.15, 0.15, 1], ["nd", 0.42, -0.47, 0.15, 0.15, 1], ["ewd", 0.09, -0.47, 0.15, 0.15, 1]], standby: [[0, -0.62, "isis"]],
+  // (from photos: each pilot's flight and multi-function displays, the two EICAS screens stacked in the middle, the
+  // standby display left of them, the gear lever right)
+  displays: [["pfd", 0.48, -0.44, 0.15, 0.17, 1], ["nd", 0.3, -0.44, 0.15, 0.17, 1], ["ewd", 0, -0.44, 0.15, 0.17], ["sd", 0, -0.64, 0.15, 0.17]], standby: [[0.15, -0.41, "isis"]], gear: [-0.15, -0.46],
   pedestal: { w: 0.42, trim: 0 }, overhead: { x0: 0.3, z0: 0.32, x1: -0.7, z1: 0.5, w: 0.4 } });
 // ATR 72-600 and Dash 8 Q400: five screens, power and condition levers on a broad pedestal, yokes with horns
-F.atr = like(F.crj, { th: { ...BOEING, style: "turboprop", panel: "#3E4852", lining: "#9AA3AB", frame: "#7E8891", ap: "#47525C", screws: 0, lever: "#2A2E33", tiles: TILES("overheadAirbus") }, eyeY: 0.48,
-  displays: [["pfd", 0.62, -0.48, 0.16, 0.2, 1], ["nd", 0.42, -0.48, 0.16, 0.2, 1], ["ewd", 0, -0.48, 0.16, 0.2]], standby: [[0.2, -0.45, "isis"]],
+F.atr = like(F.crj, { th: { ...BOEING, style: "turboprop", dstyle: "airbus", panel: "#5B7180", lining: "#A3B5BF", frame: "#80939E", ap: "#4F6371", screws: 0, lever: "#2A2E33", tiles: TILES("overheadAirbus") }, eyeY: 0.48,
+  displays: [["pfd", 0.56, -0.46, 0.16, 0.2, 1], ["nd", 0.37, -0.46, 0.16, 0.2, 1], ["ewd", 0, -0.46, 0.16, 0.2]], standby: [[0.2, -0.41, "isis"]], gear: [-0.2, -0.46],
   pedestal: { w: 0.5, levers: 2, kind: "turboprop", mcdu: 2 } });
-F.dh8 = like(F.atr, { th: { ...F.atr.th, panel: "#535C64", lining: "#A8AFB5", ap: "#5A636B" }, eyeY: 0.5,
-  displays: [["pfd", 0.66, -0.48, 0.16, 0.2, 1], ["nd", 0.45, -0.48, 0.16, 0.2, 1], ["ewd", 0, -0.48, 0.16, 0.2]], standby: [[0.22, -0.45, "isis"]] });
+// (the Q400 from photos: five portrait screens, the engine display in the middle with the standby display's column
+// left of it and the gear lever's right, light grey panels, the attitude over the compass rose on the flight displays)
+F.dh8 = like(F.atr, { th: { ...F.atr.th, dstyle: "rose", panel: "#6F777F", lining: "#AEB4B9", frame: "#8E959B", ap: "#5A636B" }, eyeY: 0.5,
+  displays: [["pfd", 0.45, -0.45, 0.15, 0.2, 1], ["nd", 0.27, -0.45, 0.15, 0.2, 1], ["ewd", 0, -0.45, 0.15, 0.2]], standby: [[0.135, -0.39, "isis"]], gear: [-0.135, -0.46] });
 // a business jet: three large screens, dark panels, a light headliner, deep side windows, yokes
 F.biz = like(F.crj, { th: { ...BOEING, style: "biz", panel: "#2A2D31", lining: "#D6CDBE", frame: "#BFB5A5", glare: "#17191B", ap: "#26292D", seat: "#D9D2C4", seat2: "#BCB4A5", screws: 0, lever: "#C9CCD0", tiles: TILES("overheadBoeing") }, eyeY: 0.42,
   posts: [[[0.78, 0, -0.2], [0.52, 0, 0.22], 0.07], [[0.62, 0.68, -0.16], [0.36, 0.6, 0.22], 0.12], [[-0.06, 0.86, -0.12], [-0.08, 0.8, 0.18], 0.14]],

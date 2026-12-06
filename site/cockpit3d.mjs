@@ -190,7 +190,7 @@ function paintPage(name, g, w, h, s, style) {
 
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */
 export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null } = {}) {
-  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.style === "airbus" ? "airbus" : "boeing";
+  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing");
   const t0 = performance.now();
   const Pn = spec.panel, rects = [];
   for (const [, y0, z, w, h, mir] of spec.displays) for (const y of mir ? [y0, -y0] : [y0]) rects.push([(Pn.half - y) / (2 * Pn.half), (Pn.zTop - z) / (Pn.zTop - Pn.zBot), w / (2 * Pn.half), h / (Pn.zTop - Pn.zBot)]);
