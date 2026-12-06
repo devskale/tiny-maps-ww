@@ -111,7 +111,7 @@
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
     <details class="set-grp" name="setGroup" id="grpMap" open>
-      <summary><span class="set-gt"><span class="set-gn">Karte</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.1 5.55a2 2 0 0 0 1.8 0l3.65-1.83A1 1 0 0 1 21 4.62v12.76a1 1 0 0 1-.55.9l-4.55 2.27a2 2 0 0 1-1.8 0l-4.2-2.1a2 2 0 0 0-1.8 0l-3.65 1.83A1 1 0 0 1 3 19.38V6.62a1 1 0 0 1 .55-.9L8.1 3.45a2 2 0 0 1 1.8 0z"/><path d="M15 5.76v15M9 3.24v15"/></svg></span><span class="set-gt"><span class="set-gn">Karte</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
         <fieldset class="set-look" id="rowLook" aria-describedby="noteLook noteLookWorld">
           <legend>Kartenstil</legend>
@@ -128,11 +128,14 @@
         <p class="set-note" id="noteFavs" hidden>Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.</p>
         <div class="set-row" id="rowBauten"><span class="set-lab"><label for="setBauten">Detaillierte Gebäude in Wien</label> <button class="set-info" type="button" aria-expanded="false" aria-controls="noteBauten" aria-label="Mehr dazu" title="Mehr dazu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg></button></span><input type="checkbox" id="setBauten" class="switch" aria-describedby="noteBauten"></div>
         <p class="set-note" id="noteBauten" hidden><span>Das Baukörpermodell der Stadt Wien: jeder Gebäudeteil mit seiner echten Höhe. Lädt beim Heranzoomen mehr Daten.</span> <span>Dazu die Bögen der U-Bahn am Gürtel, mit den Zügen darauf.</span></p>
+        <label class="set-row" id="rowAA"><span>Kantenglättung</span><input type="checkbox" id="setAA" class="switch" aria-describedby="noteAA"></label>
+        <p class="set-note" id="noteAA">Etwas mehr Arbeit für den Grafikchip, Handys können wärmer werden.</p>
+        <p class="set-reload" id="aaReload" hidden><span>Gilt nach dem Neuladen.</span> <button type="button" id="aaReloadBtn">Neu laden</button></p>
         <div class="set-row set-seg" id="rowOrbit"><span id="lblOrbit">Kreisen</span><select id="setOrbit" aria-labelledby="lblOrbit"><option value="slow">Langsam</option><option value="normal">Normal</option><option value="fast">Schnell</option></select></div>
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpTransit">
-      <summary><span class="set-gt"><span class="set-gn" id="grpTransitName">Öffis und Flugzeuge</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16M12 3v8m-4 8-2 3m12 0-2-3M8 15h.01M16 15h.01"/></svg></span><span class="set-gt"><span class="set-gn" id="grpTransitName">Öffis und Flugzeuge</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
         <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
         <label class="set-row" id="rowAircraft" hidden><span>Flugzeuge auf der Karte</span><input type="checkbox" id="setAircraft" class="switch"></label>
@@ -140,7 +143,7 @@
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpNav">
-      <summary><span class="set-gt"><span class="set-gn">Navigation</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 22 2l-9 19-2-8z"/></svg></span><span class="set-gt"><span class="set-gn">Navigation</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
         <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
         <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
@@ -151,14 +154,14 @@
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpLang">
-      <summary><span class="set-gt"><span class="set-gn">Sprache und Schrift</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6m-7 0 6-6 2-3M2 5h12M7 2h1m14 20-5-10-5 10m2-4h6"/></svg></span><span class="set-gt"><span class="set-gn">Sprache und Schrift</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
         <label class="set-row" id="rowLang"><span>Sprache</span><select id="langSelect"></select></label>
         <div class="set-row set-seg" id="rowText"><span id="lblText">Schriftgröße</span><select id="setText" aria-labelledby="lblText"><option value="m">Normal</option><option value="l">Groß</option><option value="xl">Sehr groß</option></select></div>
       </div>
     </details>
     <details class="set-grp set-keys" name="setGroup" id="setKeys">
-      <summary><span class="set-gt"><span class="set-gn">Tastatur</span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg></span><span class="set-gt"><span class="set-gn">Tastatur</span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
         <p class="set-note">Karte verschieben mit W A S D oder den Pfeiltasten, drehen mit Q und E, kippen mit R und F.</p>
         <div class="key-list" id="keyList"></div>

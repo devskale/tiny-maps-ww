@@ -518,6 +518,10 @@ const COUNTRY_BOX = VISIT_COUNTRY && COUNTRY_LIST ? (await COUNTRY_LIST).find((c
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
+// smoothed edges (the settings, "tv-aa"): unset, on computers and off on phones. Fixed when the WebGL context is made,
+// so a change applies after a reload
+const AA = (() => { let v = null; try { v = localStorage.getItem("tv-aa"); } catch {}
+  return v === "on" ? true : v === "off" ? false : matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches; })();
 let map;
 try {
   map = new maplibregl.Map({
@@ -536,7 +540,7 @@ try {
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
     // smoothed edges on computers (the planes' and houses' edges shimmered as they moved); phones, sharp at their
     // pixel density anyway, keep the cheaper plain edges
-    canvasContextAttributes: { antialias: matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches },
+    canvasContextAttributes: { antialias: AA },
     // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
     cancelPendingTileRequestsWhileZooming: true,
   });
@@ -7576,6 +7580,14 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setBauten").checked = bkmOn;
   $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); viaUpdate(); map.triggerRepaint(); });
+  // a word with a hyphen ("U-Bahn", "KI-Stimme") never breaks at it: the panel's hyphens between letters do not break
+  { const w = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (/\p{L}-\p{L}/u.test(n.data)) n.data = n.data.replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011"); }
+  // smoothed edges: the choice is kept now and used from the next start; until then a line offers the reload (the
+  // view stays, it is in the address)
+  $("setAA").checked = AA;
+  $("setAA").addEventListener("change", (e) => { try { localStorage.setItem("tv-aa", e.target.checked ? "on" : "off"); } catch {} $("aaReload").hidden = e.target.checked === AA; });
+  $("aaReloadBtn").addEventListener("click", () => location.reload());
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
@@ -7617,6 +7629,70 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
+  // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
+  // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,
+  // the closing one moving at the same time (the details' shared name is taken over here, so the closing one is not
+  // cut off at once). The opened group's title stays in view: the panel scrolls along with the fold, only as far as
+  // the title and the start of the group need, never so far that the title leaves the top. Reduced motion: at once
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const grps = [...panel.querySelectorAll(".set-grp")];
+  const fold = (g, show) => {
+    const body = g.querySelector(".set-gb");
+    const now = g.open ? body.offsetHeight : 0;   // (where it is now, also half-way through a fold)
+    g.fold?.cancel();
+    g.classList.toggle("is-closing", !show);
+    if (show) g.open = true;
+    // (the fold holds its last frame until the group is really shut, then lets go: no frame of the full height between)
+    const end = () => { const a = g.fold; body.style.overflow = ""; g.fold = null; if (!show) { g.open = false; g.classList.remove("is-closing"); } a?.cancel(); };
+    if (still.matches || !body.animate) { end(); return 0; }
+    const full = show ? body.offsetHeight : 0, pb = getComputedStyle(body).paddingBottom;
+    body.style.overflow = "hidden";
+    g.fold = body.animate([
+      { height: `${now}px`, paddingBottom: now ? pb : "0px", opacity: show && !now ? 0 : 1, translate: show && !now ? "0 -6px" : "0 0" },
+      { height: `${full}px`, paddingBottom: show ? pb : "0px", opacity: show ? 1 : 0, translate: show ? "0 0" : "0 -6px" },
+    ], { duration: show ? 260 : 220, easing: show ? "cubic-bezier(.2, .8, .25, 1)" : "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
+    g.fold.onfinish = end;
+    return full - now;
+  };
+  const follow = (g, grow, shut) => {
+    const pr = panel.getBoundingClientRect(), k = pr.height / panel.offsetHeight || 1;   // (rects are zoomed with the text size)
+    const shutBody = shut?.querySelector(".set-gb"), shutH = shutBody?.offsetHeight || 0;
+    const above = shut && shut.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING ? shutH : 0;
+    const start = panel.scrollTop, view = panel.clientHeight, pad = 8;
+    const r = g.getBoundingClientRect();
+    // (enough to see the title and the start of what it holds, not the whole group: the panel moves as little as it can)
+    const top = (r.top - pr.top) / k + start - above, bottom = top + g.querySelector("summary").offsetHeight + Math.min(grow, 160);
+    let to = start - above;
+    if (top - pad < to) to = top - pad;
+    else if (bottom + pad > to + view) to = Math.min(bottom + pad - view, top - pad);
+    to = Math.max(0, Math.min(to, panel.scrollHeight + grow - shutH - view));
+    if (still.matches || !g.fold) { panel.scrollTop = to; return; }
+    if (Math.abs(to - start) < 1 && (!above || !start)) return;
+    // the title glides from where it is to where it ends, in the fold's own time; with a group folding shut above it,
+    // in step with that fold (so the panel never scrolls against it)
+    const a = g.fold, y0 = (r.top - pr.top) / k, y1 = top - to;
+    const step = () => {
+      if (g.fold && g.fold !== a) return;   // (folded again meanwhile: that fold leads now)
+      const done = g.fold !== a || a.playState === "finished";
+      const p = done ? 1 : Math.min(1, (a.currentTime || 0) / 260);
+      const gone = above ? above - (shut.open ? shutBody.offsetHeight : 0) : 0;   // (what has folded away above so far)
+      const q = above ? (done ? 1 : gone / above) : 1 - (1 - p) ** 3;
+      panel.scrollTop = top + above - gone - (y0 + (y1 - y0) * q);
+      if (!done) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  for (const g of grps) {
+    g.removeAttribute("name");
+    g.querySelector("summary").addEventListener("click", (e) => {
+      e.preventDefault();
+      const show = !g.open || g.classList.contains("is-closing");
+      const shut = show ? grps.find((o) => o !== g && o.open && !o.classList.contains("is-closing")) : null;
+      if (shut) fold(shut, false);
+      const grow = fold(g, show);
+      if (show) follow(g, grow, shut);
+    });
+  }
 }
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, after) {
