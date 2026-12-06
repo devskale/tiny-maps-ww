@@ -211,7 +211,7 @@ function bend(G, n, m, dx, dy) {
 // among those it may take (see mayTake). On a runway on along it (after landing it leaves by the exit the readings show). pts.forks:
 // how far on each node where more than one way may be taken lies; pts.stops: where it would stop unless a reading
 // says otherwise (a holding point before a runway, the runway itself when it comes from a taxiway, a dead end)
-function onward(G, at, ux, uy, len, v = 0, acc = 0) {
+function onward(G, at, ux, uy, len, v = 0, acc = 0, leave = false) {
   // (a fork is a way it may take there that turns, over its first 40 m, no more than it can at its speed: fast and
   // not slowing down it keeps to its taxiway; the bends at a junction start almost straight on, so not the first
   // metres count)
@@ -236,6 +236,9 @@ function onward(G, at, ux, uy, len, v = 0, acc = 0) {
     // (rolling along a runway: an exit it can still take at its speed is a fork too; it slows for it until a reading
     // shows it went on or turned off there)
     if (cc === 3) for (const w of ways) if (G.cls[w[1]] === 2 && w[2] < 70 && (w[3] = bend(G, n, w[0], dx, dy)) <= Math.max(lim, 50)) alt.push(w);
+    // (leave: after landing with readings far apart, off at the first exit within 45 degrees of ahead, the one
+    // usually taken at roll-out speed, as a guess; the readings correct it)
+    if (leave && cc === 3) { const off = alt.find((w) => G.cls[w[1]] === 2 && w[3] <= 45); if (off) { best = off; alt.length = 0; } }
     if (alt.length) { forks.push(here); pts.forkWays.push({ s: here, ids: alt.map((w) => w[1]) }); }
     if (!best) { stops.push(here); break; }
     left -= Math.hypot(G.x[best[0]] - G.x[n], G.y[best[0]] - G.y[n]);
@@ -353,6 +356,8 @@ export function createGround(load) {
   }
   function reading(p, b, nowMs) {
     const g = p.gr, was = p.base;
+    // (how far apart its readings on the ground come: many receivers hear an aircraft in the air but not on the ground)
+    p.grEvery = b.air || !was || was.air ? 99 : b.t0 - was.t0;
     if (b.air) { if (g) { g.active = false; g.landed = false; g.reverse = false; } return; }
     const G = graphOf(p.near?.icao);
     if (!G) return;
@@ -527,7 +532,8 @@ export function createGround(load) {
       const q = at(path, 0); st.ox = drawnAt[0] - q[0]; st.oy = drawnAt[1] - q[1]; st.oAt = nowMs; st.oDur = 5000; st.x = q[0]; st.y = q[1];
     }
     if (!wasActive) {
-      st.v = p.free?.v ?? 0; st.hdg = p.hdg; const q = at(path, 0); st.x = q[0]; st.y = q[1];
+      // (at about the reading's speed: taken over from a landing still drawn fast, not at that speed on the taxiway)
+      st.v = Math.min(p.free?.v ?? 0, b.gs + 4); st.hdg = p.hdg; const q = at(path, 0); st.x = q[0]; st.y = q[1];
       // (from where it is drawn onto the network over three seconds, not at once)
       if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - q[0]; st.oy = py - q[1]; st.oAt = nowMs; st.oDur = 3000; }
       if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
@@ -550,13 +556,13 @@ export function createGround(load) {
     let st = p.gr;
     if (!st?.active) {
       // (rolled out after landing, slow now: the network takes over from where the runway logic left it, on along the
-      // runway until a reading shows it turning off: no exit guessed)
+      // runway until a reading shows it turning off; only with readings over 6 s apart off at the next exit ahead)
       if (!b.air && p.rw?.mode === "out" && p.pose && (p.fol?.v ?? 99) < 12) {
         const G = graphOf(p.near?.icao);
         if (G) {
           const [px, py] = xy(G, p.pose.lat, p.pose.lon), from = snap(G, px, py, 30, p.hdg);
           if (from) {
-            const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, from, ux, uy, 900), pts = [[from.x, from.y], ...on];
+            const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), on = onward(G, from, ux, uy, 900, 0, 0, (p.grEvery ?? 99) > 6), pts = [[from.x, from.y], ...on];
             const v = p.fol?.v ?? 10, path = makePath(pts);
             p.gr = { active: true, G, path, s: 0, sTo: 0, forks: on.forks, stops: on.stops, forkWays: on.forkWays, t0: T, gs: Math.min(v, 8), stop: false, stand: null, standHd: null, reverse: false, v, hdg: p.hdg, x: from.x, y: from.y, off: 0, lost: 0, exit: true, landed: true };
             p.rw = null; p.fol = null;
@@ -617,7 +623,8 @@ export function createGround(load) {
     if (st.v > 0.3) {
       const t = bearingXY(q, at(path, st.s + Math.max(4, 0.4 * L)));
       const want = st.reverse ? t + 180 : t;
-      hd += wrap(want - hd) * Math.min(1, dt * 3);
+      // (turning at most 25 degrees a second: a new way planned in another direction is no flick of the nose)
+      hd += clamp(wrap(want - hd) * Math.min(1, dt * 3), -25 * dt, 25 * dt);
     } else if (st.standHd != null && st.s > path.len - 15) hd += clamp(wrap(st.standHd - hd), -10 * dt, 10 * dt);
     else if (st.lineHd != null) hd += clamp(wrap(st.lineHd - hd), -10 * dt, 10 * dt);
     st.hdg = (hd + 360) % 360;

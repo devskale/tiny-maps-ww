@@ -27,7 +27,8 @@ const ground = GR.createGround(() => json);
 A.useGround(ground);
 ground.graphOf(ICAO);
 await new Promise((r) => setTimeout(r, 20));
-const G = GR.buildGraph(json);
+// (the network as this checkout reads it, with what each edge is, for judging either version)
+const G = (await import("../site/ground.mjs")).buildGraph(json);
 const xy = (lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
 const mx = (L) => L.reduce((a, b) => Math.max(a, b), 0);
 const pct = (L, q) => { if (!L.length) return 0; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
@@ -37,7 +38,8 @@ function nearestEdge(x, y) {
   for (let i = Math.floor((x - 200) / G.C); i <= Math.floor((x + 200) / G.C); i++) for (let k = Math.floor((y - 200) / G.C); k <= Math.floor((y + 200) / G.C); k++)
     for (const id of G.grid.get(i + ":" + k) || []) {
       const e = G.edges[id], ax = G.x[e.a], ay = G.y[e.a], t = Math.max(0, Math.min(1, ((x - ax) * e.ux + (y - ay) * e.uy) / e.len));
-      bd = Math.min(bd, Math.hypot(x - ax - e.ux * e.len * t, y - ay - e.uy * e.len * t));
+      const d = Math.hypot(x - ax - e.ux * e.len * t, y - ay - e.uy * e.len * t);
+      if (d < bd) { bd = d; nearestEdge.id = id; }
     }
   return bd;
 }
@@ -115,6 +117,7 @@ function nearestOn(h, x, y, t0, t1) {
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
 const bfAt = [], allD = [];
+let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
 for (const [hex, d] of D) {
   const h = d.hist;
@@ -127,7 +130,19 @@ for (const [hex, d] of D) {
     if (q[3] > 0.5) continue;
     off.push(nearestEdge(q[1], q[2]));
     const v = Math.hypot(q[1] - o[1], q[2] - o[2]) / step;
+    // (on a way off or onto a runway, or on a runway, where no reading within 20 s lies within 30 m: a way it took
+    // that the readings do not show)
+    if (v > 0.5 && v < 25) {
+      groundM += v * step;
+      const c = G.cls[nearestEdge.id];
+      if (c === 2 || c === 3) {
+        if (c === 2) exitM += v * step; else rwM += v * step;
+        // (readings lie further apart the faster it goes)
+        if (!d.reads.some((r) => Math.abs(r[0] - q[0]) < 20 && Math.hypot(r[1] - q[1], r[2] - q[2]) < 30 + 2.5 * v)) { if (c === 2) unconfirmedM += v * step; else unconfirmedRw += v * step; }
+      }
+    }
     if (v > 1 && v < 25) { spd.push(v); turnRate.push(Math.abs(wrap(q[4] - o[4])) / step); moved += v * step; }
+    if (TRACE === "turns" && v > 1 && v < 25 && Math.abs(wrap(q[4] - o[4])) / step > 100) console.log("   turn", hex, (q[0] - T0).toFixed(1), o[4].toFixed(0), "->", q[4].toFixed(0), "v", v.toFixed(1), "gr", q[6], "rev", q[7]);
   }
   // back and forth: every half second on the ground, a move of over a metre against the one before
   let win = null, winD = null;
@@ -202,7 +217,7 @@ for (const [hex, d] of D) {
 }
 const f1 = (v) => v.toFixed(1);
 console.log(`${label || SITE.pathname} ${ICAO} ${((frames.at(-1).t - T0) / 60).toFixed(1)} min, ${planes.size} aircraft`);
-console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m`);
+console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m; driven ${(groundM / 1000).toFixed(1)} km, on ways off or onto runways ${(exitM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedM)} m), on runways ${(rwM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedRw)} m)`);
 console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its time p50 ${f1(pct(allD, 0.5))} p90 ${f1(pct(allD, 0.9))} m; ${nOk} within 30 m, ${nBehind} behind (lag p50 ${f1(pct(lagD, 0.5))} p95 ${f1(pct(lagD, 0.95))} m), ${nPast} past (p50 ${f1(pct(past, 0.5))} max ${f1(mx(past))} m), ${nWrong} wrong way`);
 console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5))} p95 ${f1(pct(stopOver, 0.95))} max ${f1(mx(stopOver))} m`);
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
