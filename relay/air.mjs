@@ -24,6 +24,7 @@
 //   AIR_SYNTH=world                       no network: made-up traffic between the world's hubs (relay/synth.mjs), for tests
 //   AIR_NO_ROUTES=1                       no route lookups (standing-data files from GitHub)
 //   AIR_GLOBAL=                           a source of all aircraft worldwide in one call (none yet: see GLOBAL below)
+//   AIR_METAR=off                         no METARs (the airports' QNH for the cockpit, from aviationweather.gov)
 // local/serve.mjs runs the same code inside the portable app, under /air on its own address.
 
 import AIRPORTS from "./airports.json" with { type: "json" };
@@ -271,6 +272,40 @@ export function parseAvinor(xml) {
   return out;
 }
 
+// METARs from the NOAA Aviation Weather Center's data API (https://aviationweather.gov/api/data/metar?ids=A,B&format=json,
+// public domain) as station -> { icao, qnh (hPa), t (the observation, s) }, the newest per station. altim comes in hPa
+// in the JSON, also for stations that report inches (KJFK's "A3023" came as 1023.8 on 2026-12-06); a value in inches
+// is converted all the same, and without altim the report's own Q1039 or A3023 is read. Outside 870 to 1090 hPa: none
+export function parseMetars(list) {
+  const out = new Map();
+  if (!Array.isArray(list)) return out;
+  for (const m of list) {
+    const icao = typeof m?.icaoId === "string" ? m.icaoId.trim().toUpperCase() : "", t = Number(m?.obsTime);
+    if (!/^[A-Z0-9]{4}$/.test(icao) || !Number.isFinite(t)) continue;
+    let q = Number.isFinite(m.altim) ? (m.altim < 100 ? m.altim * 33.8639 : m.altim) : null;
+    if (q == null && typeof m.rawOb === "string") {
+      const Q = /\sQ(\d{4})(?=\s|=|$)/.exec(m.rawOb), A = /\sA(\d{4})(?=\s|=|$)/.exec(m.rawOb);
+      q = Q ? Number(Q[1]) : A ? (Number(A[1]) / 100) * 33.8639 : null;
+    }
+    if (q == null || q < 870 || q > 1090) continue;
+    const was = out.get(icao);
+    if (!was || t > was.t) out.set(icao, { icao, qnh: Math.round(q * 10) / 10, t });
+  }
+  return out;
+}
+// the airport whose pressure an aircraft's altimeter is set to below the transition: where it took off while it
+// climbs within 100 km of there; where it goes while it comes down or within 60 km of it; else the nearest airport
+// within 30 km while below 10,000 ft (or on the ground); else where it took off when within 100 km, else where it goes.
+// from and to: places with icao, lat and lon (the route, else where the relay saw it take off, the guessed destination)
+export function metarAirport(a, from = null, to = null, near = airportNear) {
+  const d = (p) => (p && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? dist(a.lat, a.lon, p.lat, p.lon) : Infinity), vr = a.vr ?? 0;
+  if (from && vr > 300 && d(from) < 100000) return from;
+  if (to && (vr < -300 || d(to) < 60000)) return to;
+  if (a.ground || (a.alt != null && a.alt < 10000)) { const n = near(a.lat, a.lon, a.ground ? 8000 : 30000); if (n) return n; }
+  if (from && d(from) < 100000) return from;
+  return to || null;
+}
+
 // the usual time of a flight's take-off or landing, from what the relay saw on earlier days: events [{ t (s, UTC), f,
 // o (the route then) }] of one callsign, one kind, one airport. Only those on the same route as now: at least three in
 // the last 14 days (the newest not older than 21 days); the same weekday's of the last three weeks when there are three
@@ -450,6 +485,7 @@ export function createRelay(opts = {}) {
     grid: (opts.grid ?? env("AIR_GRID", "on")) !== "off",
     synth: opts.synth ?? env("AIR_SYNTH", ""),
     global: opts.global ?? env("AIR_GLOBAL", ""),
+    metar: (opts.metar ?? env("AIR_METAR", "on")) !== "off",
     ua: "tiny-maps-air-relay/1 (+https://github.com/marselnenaj/tiny-maps)",
     log: opts.log ?? ((...a) => console.error(new Date().toISOString(), ...a)),
   };
@@ -1183,6 +1219,61 @@ export function createRelay(opts = {}) {
     return { arr: rows("A"), dep: rows("D"), credit: { text: "Flight data from Avinor.", href: "https://avinor.no" } };
   }
 
+  /* ---------- METARs: the airports' pressure (QNH), for the cockpit's altimeter below the transition ---------- */
+  // Not per visitor and not per flight: an aircraft someone rides along with (/flight with path=2) marks the airports
+  // it uses (its start, its destination, the one its altimeter goes by, see metarAirport) as wanted for half an hour.
+  // All wanted airports not asked for in the last 20 minutes go in one request (up to 100 stations), at most one every
+  // 5 minutes, to aviationweather.gov's data API (NOAA Aviation Weather Center, public domain; 100 requests a minute,
+  // a user agent of one's own asked for). A station that has no METAR is asked again after 20 minutes like the others.
+  // A failed request waits for the next slot. /flight hands out the kept observation while it is at most 2 hours old
+  const metars = new Map();       // icao -> { icao, qnh, t }
+  const metarAsked = new Map();   // icao -> when it was last asked for (ms), answered or not
+  const metarWanted = new Map();  // icao -> when a ride along last needed it (ms)
+  const METAR_EVERY = 1200000, METAR_GAP = 300000, METAR_WANT = 1800000, METAR_MAX = 100, METAR_OLD = 7200;
+  let metarAt = -1e15, metarBusy = false;
+  // (not with made-up or recorded traffic, nor with a source given in place of the network, unless a METAR source is)
+  const metarOn = O.metar && (!!opts.metarSource || !(opts.source || O.synth || O.replay));
+  function wantMetar(icao) { if (metarOn && typeof icao === "string" && /^[A-Z]{4}$/.test(icao)) metarWanted.set(icao, clock()); }
+  async function metarFetch(ids) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(`https://aviationweather.gov/api/data/metar?ids=${ids.join(",")}&format=json`,
+        { headers: { "User-Agent": O.ua, Accept: "application/json" }, signal: ctl.signal });
+      if (!r.ok) { await r.body?.cancel(); throw new Error("HTTP " + r.status); }
+      const text = await r.text();
+      return text.trim() ? JSON.parse(text) : [];
+    } finally { clearTimeout(timer); }
+  }
+  async function metarTick() {
+    if (!metarOn || stopped || metarBusy) return;
+    const now = clock();
+    if (now - metarAt < METAR_GAP) return;
+    for (const [k, t] of metarWanted) if (now - t > METAR_WANT) metarWanted.delete(k);
+    for (const [k, t] of metarAsked) if (now - t >= METAR_EVERY) metarAsked.delete(k);
+    for (const [k, m] of metars) if (now / 1000 - m.t > METAR_OLD && !metarWanted.has(k)) metars.delete(k);
+    const due = [...metarWanted].filter(([k]) => !metarAsked.has(k)).sort((p, q) => q[1] - p[1]).slice(0, METAR_MAX).map(([k]) => k);
+    if (!due.length) return;
+    metarAt = now; metarBusy = true;
+    for (const k of due) metarAsked.set(k, now);
+    try {
+      const list = opts.metarSource ? await opts.metarSource(due) : await metarFetch(due);
+      for (const [k, m] of parseMetars(list)) if (!metars.has(k) || m.t >= metars.get(k).t) metars.set(k, m);
+      stats.metar = (stats.metar || 0) + 1;
+    } catch (e) { stats.lastError = "metar: " + (e?.message || e); }
+    finally { metarBusy = false; }
+  }
+  const metarLoop = metarOn && !opts.manual ? setInterval(() => metarTick().catch(() => {}), 30000) : 0;
+  // the METAR an aircraft's altimeter goes by, as /flight sends it, or null; with want, its airports are marked wanted
+  function metarOf(a, from, to, want) {
+    const ap = metarAirport(a, from, to);
+    if (want) {
+      for (const p of [from, to, ap]) if (p) wantMetar(p.icao);
+      if (!opts.manual) metarTick().catch(() => {});
+    }
+    const m = ap && metars.get(ap.icao);
+    return m && clock() / 1000 - m.t <= METAR_OLD ? m : null;
+  }
+
   /* ---------- routes and names: vradarserver's standing data (CC0), one file per airline, fetched when needed ---------- */
   const SD = "https://raw.githubusercontent.com/vradarserver/standing-data/main";
   const files = new Map();         // path -> { at, rows: Map | null } (null: not there)
@@ -1644,6 +1735,9 @@ export function createRelay(opts = {}) {
         routeSeen: rt?.src === "seen", seenFrom: gs?.seen ? { ...pl(gs.seen.ap), t: gs.seen.t, est: gs.seen.est } : null,
         guess: gs?.to || gs?.from ? { to: gs.to ? pl(gs.to) : null, p: gs.to ? gs.p : null, from: gs.from ? pl(gs.from) : null, pf: gs.from ? gs.pf : null } : null,
         squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
+        // (the METAR of the airport its altimeter goes by below the transition: station, QNH in hPa, observation time
+        // (s); kept, never asked for per request (see metarOf); a page from before ignores it)
+        metar: metarOf(a, rt?.from || depOf(a)?.ap || null, rt?.to || gs?.to || null, want === "2"),
         // (the autopilot's settings, while the reading is at most a minute old: the cockpit's instruments)
         nav: a.nav && clock() / 1000 - a.pt <= 60 ? a.nav : null,
         owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
@@ -1664,13 +1758,15 @@ export function createRelay(opts = {}) {
       const cells = cellsOn.filter((g) => now - (wantedAt.get(g.id) ?? -1e15) < 60000);
       const ages = cells.map((g) => (readAt.has(g.id) ? Math.round((now - readAt.get(g.id)) / 1000) : null));
       return reply(req, { ok: true, aircraft: store.size, wanted, always: [...O.always], primaryDown: now < primaryDownUntil,
-        grid: { circles: cellsOn.length, wanted: cells.length, ages, global: globalOn(now) }, ...stats }, 1);
+        grid: { circles: cellsOn.length, wanted: cells.length, ages, global: globalOn(now) },
+        metars: { on: metarOn, wanted: metarWanted.size, kept: metars.size }, ...stats }, 1);
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
-    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _saveCallsigns: saveCallsigns };
+    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _saveCallsigns: saveCallsigns,
+    _metarTick: metarTick, _metars: metars, _metarWanted: metarWanted };
 }
 
 if (import.meta.main) {
