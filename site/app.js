@@ -4680,8 +4680,16 @@ async function cockpitOverlay(f) {
     // display and the navigation display, the left window post beside them)
     if (k < 1600 / vh) {
       const w = vh * k, mid = (px + nx + nw) / 2;
-      svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} ${vh}`);
-    } else svg.setAttribute("viewBox", `0 0 1600 ${vh}`);
+      box.vb = [Math.max(0, Math.min(1600 - w, mid - w / 2)), w, vh];
+    } else box.vb = [0, 1600, vh];
+    box.look = null; box.turn(0, 0);
+  };
+  // (the head turned: the drawing's window moved over it by as many pixels as the view turned, dx to the right, dy up)
+  box.turn = (dx, dy) => {
+    const [x0, w, vh] = box.vb, s = Math.min(innerWidth / w, innerHeight / vh), key = `${Math.round(dx)},${Math.round(dy)}`;
+    if (box.look === key) return;
+    box.look = key;
+    svg.setAttribute("viewBox", `${(x0 + dx / s).toFixed(1)} ${(-dy / s).toFixed(1)} ${w} ${vh}`);
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
@@ -5016,6 +5024,15 @@ function flyStep(ts) {
   if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
   else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  // (the drawn cockpit turns with the head: the panel moved against the look by as much as the view turned (its
+  // bearing from the aircraft's, its pitch from the resting 86 degrees, as far as the map tilts), so a drag looks round
+  // in the cockpit; with the panel left standing the world swung round behind it, as if the aircraft turned)
+  if (f.view === "cockpit" && f.cockpit) {
+    const fl = (map.getCanvas().clientHeight || 800) / 2 / Math.tan(((map.getVerticalFieldOfView?.() || 36.87) * Math.PI) / 360);
+    const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
+    const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
+    f.cockpit.turn?.(sh(yaw), sh(up));
+  }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
   // (nothing changed, a parked aircraft: no new frame of the whole map)
@@ -5063,7 +5080,9 @@ function flyStep(ts) {
     // pulled round with the finger, as before)
     flying.dragAt = performance.now();
     // (zoomed in, the head turns as much less as the view is narrower)
-    const zk = flying.view === "cockpit" ? flying.ckZoom || 1 : 1;
+    // (the drawn cockpit's view is half as wide as the 3D one's: the head turns half as fast, so the panel moving against
+    // the look keeps near the finger)
+    const zk = flying.view === "cockpit" ? (flying.ckZoom || 1) * (flying.ck3 ? 1 : 2) : 1;
     flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;

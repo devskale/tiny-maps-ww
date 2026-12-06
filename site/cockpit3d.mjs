@@ -160,9 +160,11 @@ function program(gl, vs, fs) {
 
 /* ---------- the display pages: per page its canvas size, what draws it and how often (every frame: the flight
    displays and the round instruments; the rest a few times a second) ---------- */
+// (the navigation displays at most ten times a second, as the real ones: their map turns with the heading, which moves a
+// little in nearly every frame of an approach, and each repaint is a whole page sent to the graphics chip)
 const PAGES = {
-  pfd: [512, 512, 0], nd: [512, 512, 0], ewd: [512, 512, 400], sd: [512, 512, 900],
-  pfdw: [768, 512, 0], ndw: [768, 512, 0], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
+  pfd: [512, 512, 0], nd: [512, 512, 100], ewd: [512, 512, 400], sd: [512, 512, 900],
+  pfdw: [768, 512, 0], ndw: [768, 512, 100], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
   mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000], apl: [256, 16, 0],
 };
 function paintPage(name, g, w, h, s, style) {
@@ -370,8 +372,11 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   function levers() {
     const ph = vals.phase, airbus = spec.pedestal?.kind === "airbus";
     const rev = (vals.rev ?? (ph === "rollout" ? 1 : 0)) > 0.2;
-    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
-    const fi = Math.max(0, DETENTS.indexOf(vals.flapDetent)) / (DETENTS.length - 1), sp = Math.round(clamp(vals.spoiler ?? 0, 0, 1) * 10) / 10;
+    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : Math.round(mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1)) / 3) * 3;
+    // (the speed brake lever in its three places, retracted, flight detent half way, full (ground spoilers): the
+    // surfaces' eased travel in tenths rebuilt the levers' mesh, and with it the cached deck, five times a deployment)
+    const spv = clamp(vals.spoiler ?? 0, 0, 1), sp = spv > 0.7 ? 1 : spv > 0.15 ? 0.4 : 0;
+    const fi = Math.max(0, DETENTS.indexOf(vals.flapDetent)) / (DETENTS.length - 1);
     const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown + ":" + rev;
     if (key === leverKey || !S.levers) return;
     leverKey = key;
@@ -464,7 +469,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     return [0.1 * (d[0] - 1) - smooth(1.2, 2.2, Math.abs(yaw)) * 0.05, spec.eyeY + 0.1 * d[1] + lean, 0.08 * d[2]];
   }
 
-  let L = lighting(30, norm([0.4, 0.3, 0.8])), lastPaint = 0, lightV = 0;
+  let L = lighting(30, norm([0.4, 0.3, 0.8])), lastPaint = 0, lightV = 0, sunWas = null;
   // (the screens' glow: their places once, in one array)
   const lightArr = new Float32Array(S.lights.slice(0, 8).flat());
   /* the cache: the deck drawn into a texture only when what it shows changes (the look, the light, a lever, the size);
@@ -475,8 +480,17 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
   gl.bindVertexArray(null);
-  const cache = { fb: null, tex: null, depth: null, w: 0, h: 0, key: "" };
+  const cache = { fb: null, tex: null, depth: null, w: 0, h: 0, key: "", ax: null, eye: null, fovy: 0 };
   let noCache = false;
+  // (the look as last drawn and when it last moved: while the head turns or the view zooms the deck is drawn straight,
+  // one pass; into the cache only once the look has held still a moment. Redrawn into the cache every frame of a drag,
+  // a pinch or a turn of the head, it cost a whole extra pass and a full-screen copy per frame: the phone froze)
+  let lastAx = null, lastFov = 0, movedAt = -1e9;
+  // (the same look within a hair: 0.0003 of a radian, a third of a pixel; the angles read back from the map wobble by
+  // about that every frame, and the eye's place printed to the last digit never matched: the cache was drawn anew in
+  // every frame, also with the head still)
+  const near = (a, b, e = 3e-4) => Math.abs(a - b) < e;
+  const sameAx = (a, b) => !!(a && b) && [0, 1, 2].every((i) => near(a.r[i], b.r[i]) && near(a.u[i], b.u[i]) && near(a.d[i], b.d[i]));
   function cacheSize(w, h) {
     if (cache.w === w && cache.h === h && cache.fb) return;
     if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
@@ -522,12 +536,25 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     // whether any window is in the view of these axes (fovy in radians): when none is, the map behind need not be drawn
     // looking that way (app.js turns its camera to look straight down meanwhile, a few tiles)
     outside,
-    sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++; },
+    // (the light made anew, and so the cached deck, only when the sun has moved enough to be seen: a quarter of a degree
+    // up or down, two round (a turn); asked every five seconds, it drew the whole deck again each time)
+    sun(el, azRel) {
+      if (sunWas && Math.abs(el - sunWas[0]) < 0.25 && Math.abs((((azRel - sunWas[1]) % 360) + 540) % 360 - 180) < 2) return;
+      sunWas = [el, azRel];
+      const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++;
+    },
     // draw: ax the view's axes in the aircraft's frame (viewAxes), fovy in radians, aspect, the middle's offset
     draw(ax, fovy, aspect, off = [0, 0], now = performance.now(), eyeAt = null) {
       const t = performance.now();
       paint(now, !lastPaint); lastPaint = now; levers();
-      const eye = eyeAt || eyeOf(ax);
+      // (moving: the look or the zoom changed since the last frame beyond a hair)
+      if (!sameAx(ax, lastAx) || !near(fovy, lastFov, 1e-4)) movedAt = t;
+      lastAx = ax; lastFov = fovy;
+      // (the cached deck still fits this look: drawn from the cache's own angles, so the screens sit in its holes)
+      const W0 = gl.drawingBufferWidth, H0 = gl.drawingBufferHeight;
+      const fits = !eyeAt && cache.ax && cache.key === `${aspect.toFixed(4)}|${off}|${lightV}|${leverKey}|${W0}x${H0}` && near(fovy, cache.fovy, 1e-4) && sameAx(ax, cache.ax);
+      if (fits) { ax = cache.ax; fovy = cache.fovy; }
+      const eye = fits ? cache.eye : eyeAt || eyeOf(ax);
       matrices(ax, eye, fovy, aspect, off);
       gl.useProgram(prog.p);
       gl.uniformMatrix4fv(prog.u.u_pv, false, pv);
@@ -557,12 +584,13 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
         gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
         gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
       };
-      if (noCache || globalThis.__ck3nocache) { direct(); stats.ms += performance.now() - t; stats.frames++; return; }
+      // (straight while the look moves (a drag, a pinch: one pass, not a pass into the cache and a copy), for a look given
+      // with its own eye, and where the cache cannot be made)
+      if (noCache || globalThis.__ck3nocache || eyeAt || (!fits && t - movedAt < 200)) { direct(); stats.direct = (stats.direct || 0) + 1; stats.ms += performance.now() - t; stats.frames++; return; }
       let was = null, vp = null;
       try {
-      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
-      const key = [...ax.r, ...ax.u, ...ax.d].map((v) => v.toFixed(4)).join() + `|${fovy.toFixed(4)}|${aspect.toFixed(4)}|${off}|${eye}|${lightV}|${leverKey}|${W}x${H}`;
-      if (key !== cache.key) {
+      const W = W0, H = H0;
+      if (!fits) {
         // (the deck into the cache: the screens left as holes, the glass blended in; then back to the map's own target)
         was = gl.getParameter(gl.FRAMEBUFFER_BINDING); vp = gl.getParameter(gl.VIEWPORT);
         cacheSize(W, H);
@@ -579,7 +607,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
         gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
         gl.depthMask(true);
         gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]); was = vp = null;
-        cache.key = key; stats.cached = (stats.cached || 0) + 1;
+        cache.key = `${aspect.toFixed(4)}|${off}|${lightV}|${leverKey}|${W}x${H}`; cache.ax = ax; cache.eye = eye; cache.fovy = fovy;
+        stats.cached = (stats.cached || 0) + 1;
       }
       // (every frame: the screens, then the cached deck over them and the map, its holes showing the screens)
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
