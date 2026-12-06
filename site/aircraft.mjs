@@ -950,7 +950,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // out of sight: behind the camera or well beyond the screen's edges
         if (cw <= 0) continue;
         const sx = cx / cw, sy = cy / cw;
-        if (thin && p.hex !== rideHex && routeSel?.hex !== p.hex) {
+        // (flying along and zoomed far out, below zoom 8, to see the whole route: only that aircraft, the others faded out)
+        if (rideHex && z < 8 && p.hex !== rideHex) p.thinA = (p.thinA ?? 1) * (1 - Math.min(1, fdt * 3));
+        else if (thin && p.hex !== rideHex && routeSel?.hex !== p.hex) {
           const key = Math.floor(((sx + 1) / 2) * W0 / thinPx) * 4096 + Math.floor(((1 - sy) / 2) * H0 / thinPx), show = thin.has(key) ? 0 : 1;
           if (show) thin.add(key);
           p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
