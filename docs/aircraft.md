@@ -328,9 +328,10 @@ new texts in all 53 languages. Checked in `scripts/test_air_routes.mjs`.
 ### What it needs to run on a server
 
 Deno 2 on the VPS (or the Pi), the files of `relay/` (`air.mjs`, `airports.json`, `grid.json`,
-`world-airports.json`; one file, `air.mjs`, changed on 2026-12-06 for the routes above, no new host, no new
-environment variable, the same unit), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com`,
-`asrv.avinor.no` and (for the METARs, since 2026-12-06) `aviationweather.gov`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
+`world-airports.json`; `air.mjs` changed on 2026-12-06 for the routes above, no new host, the same unit; later that
+day for the METARs: one new host, `aviationweather.gov`, in the unit's `--allow-net`, and `AIR_METAR=off` to switch
+them off), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com`, `asrv.avinor.no` and
+`aviationweather.gov`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
 `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1`). As its own unprivileged user under systemd, with `StateDirectory=air`:
 `deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,aviationweather.gov,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
 with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR_GAP_MS=2000 AIR_STATE_DIR=/var/lib/air`,

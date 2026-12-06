@@ -31,9 +31,12 @@ The first start / Der erste Start
 
 What still needs the internet / Was weiterhin Internet braucht
   The aircraft (adsb.fi, adsb.lol when adsb.fi fails; routes from standing data on GitHub) are read only while a map
-  shows aircraft, at most once a second; AIR=off ./tiny-maps leaves them out.
+  shows aircraft, at most once a second; AIR=off ./tiny-maps leaves them out. While you fly along, the airports'
+  pressure (QNH) comes from aviationweather.gov, at most every 5 minutes; AIR_METAR=off leaves it out.
   Die Flugzeuge (adsb.fi, bei Ausfall adsb.lol; Flugstrecken von standing data auf GitHub) werden nur gelesen,
-  solange eine Karte Flugzeuge zeigt, höchstens einmal pro Sekunde; AIR=off ./tiny-maps lässt sie weg.
+  solange eine Karte Flugzeuge zeigt, höchstens einmal pro Sekunde; AIR=off ./tiny-maps lässt sie weg. Beim
+  Mitfliegen kommt der Luftdruck der Flughäfen (QNH) von aviationweather.gov, höchstens alle 5 Minuten;
+  AIR_METAR=off lässt ihn weg.
   The map tiles (OpenFreeMap), live departures (Wiener Linien), routes (FOSSGIS) and the address search
   (Photon, Nominatim) come from these open services, as on maps.nenaj.at. Everything else runs here.
   Kartenkacheln, Abfahrten, Routen und Adresssuche kommen wie online von diesen offenen Diensten.
