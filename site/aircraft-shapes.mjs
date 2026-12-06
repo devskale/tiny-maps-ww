@@ -211,6 +211,11 @@ for (const [id, [fam, own]] of Object.entries(TYPES)) {
   }
   // (the wheelbase, for the nose wheel's steering angle in a turn; the tiller's limit, degrees)
   sp.wb = sp.gx ? sp.gx[1] - sp.gx[0] : sp.main * sp.L - (sp.ngx ?? Math.max(sp.ln * sp.D * 0.55, 2.0));
+  // (steered rear axles: the 777's main bogies' aft axle up to 8 degrees, the A380's body gear's aft axle up to 15; the
+  // largest angle and the axle's distance behind the line the turn's centre lies on, see aftSteer)
+  const wrr = sp.wd ? sp.wd / 2 : clamp(sp.D * 0.155, 0.28, 0.66);
+  if (fam === "b777") sp.aftSt = [8, 2.2 * wrr, "main"];
+  if (fam === "a380") sp.aftSt = [15, (sp.gx ? (sp.gx[2] - sp.gx[1]) / 2 : 1.4) + 2.2 * wrr, "body"];
   sp.steerMax ??= { a320: 75, b737: 78, b777: 70, b747: 70, a380: 70, b787: 70, a350: 70, a330: 72, a340: 72, b767: 65, b757: 65 }[fam] || 60;
   // (the wing's moving parts: the flaps' largest angle, slats, spoilers, reversers; the flap lever's detents per phase)
   const ab = ["a320", "a330", "a340", "a350", "a380", "a220"].includes(fam), jet = sp.kind === "jet" && fam !== "biz";
@@ -347,6 +352,15 @@ export const LIVERY_IDS = Object.keys(LIVERIES);
 const LV_INDEX = Object.fromEntries(LIVERY_IDS.map((k, i) => [k, i]));
 // a livery's row by a callsign (an airline's three letters and a number), 0 the plain one (the tail in the airline's colour)
 const lvCache = new Map();
+// the angle of a steered rear axle (the 777's main gear, the A380's body gear; 0 for the rest) for the nose wheel's
+// angle steerDeg (right positive): turned the other way, so its wheels roll along the turn's arc (atan of its distance
+// behind the turn's centre over the radius), up to its limit. Degrees, LEFT positive, as the gear shader takes it
+export function aftSteer(sp, steerDeg) {
+  const A = sp?.aftSt;
+  if (!A || !steerDeg) return 0;
+  const a = Math.atan(A[1] * Math.tan(Math.min(80, Math.abs(steerDeg)) * Math.PI / 180) / Math.max(5, sp.wb)) * 180 / Math.PI;
+  return Math.sign(steerDeg) * Math.min(A[0], a);
+}
 export function liveryOf(cs) {
   let r = lvCache.get(cs);
   if (r == null) {
@@ -966,7 +980,7 @@ export function geometry() {
     };
     const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
     const liftW = (l) => 10050 + 20000 * Math.round(Math.max(0, l) * 100);
-    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9, steer = false, cap = Infinity } = {}) => {
+    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9, steer = false, cap = Infinity, aft = false } = {}) => {
       let top = stowTop(x, y, top0, n, r, fold, tilt > 0 && Math.abs(Math.floor(tilt / 100) - 100) > 45), L = 0, d0 = 0, d1 = 0;
       if (top > cap) {
         L = top - cap; top = cap;
@@ -990,7 +1004,8 @@ export function geometry() {
       // (a steered leg: the axle across under the strut and the torque links behind it turn with the wheels)
       if (steer) { box([x - 0.06, y - ww * 0.75 - 0.07, ground + r - 0.06], [x + 0.06, y + ww * 0.75 + 0.07, ground + r + 0.06], 8.3, hinge, fold); box([x - r * 0.9, y - 0.05, ground + r + 0.05], [x - 0.08, y + 0.05, ground + r + r * 0.9], 8.3, hinge, fold); }
       if (bog) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], bm, bo, bz);
-      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bo, hi ? 10 : 6, bz, bm);
+      // (a steered rear axle's wheels: flagged by 5e6 in a_z.w, see GEAR_GLSL)
+      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bo, hi ? 10 : 6, aft && bog && dx < -2 ? [bz[0], bz[1], bz[2], bz[3] + 5e6] : bz, bm);
       return { len, top, half: bog ? r * (Math.abs(rows[0]) + 1.15) : r * 1.1, wy: ww * 1.3 + 0.14 };
     };
     // a door of a gear bay in the belly, from xm0 to xm1 metres back from the nose, hinged along y = yh, its free edge at
@@ -1013,7 +1028,7 @@ export function geometry() {
       for (const s of [1, -1]) {
         const msw = Math.min(1.1, wr * 1.6);
         const M = legs(mx, s * mainY, mainTop, sp.wheels, wr, sp.fam === "dh8" ? [0, Q, 0] : [-s * Q * (sp.sponson ? 0.6 : 1), 0, 0],
-          { tilt: tiltOf(0), sdoor: jet ? s * 0.72 : 0, sw: msw, cap: jet && !sp.high ? wingCap(mx, mainY, msw) : Infinity });
+          { tilt: tiltOf(0), sdoor: jet ? s * 0.72 : 0, sw: msw, cap: jet && !sp.high ? wingCap(mx, mainY, msw) : Infinity, aft: sp.aftSt?.[2] === "main" });
         // (a wide body's wheel well in the belly: doors hinged near the keel, over the stowed bogie)
         if (jet && sp.wheels >= 4) { const xm = x0 - mx, yo = clamp(mainY - M.len + wr * 1.5, 0.8, Rr * 0.85); door(xm - M.half - 0.3, xm + M.half + 0.3, s * 0.2, s * yo); }
       }
@@ -1021,7 +1036,7 @@ export function geometry() {
       if (sp.body) sp.body.forEach((n, j) => {
         const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5), by = sp.gy ? sp.gy[1] : Rr * 0.36;
         for (const s of n === 2 ? [0] : [1, -1]) {
-          const B = legs(bx, s * by, -Rz * 0.7, n, wr, [0, Q, 0], { tilt: tiltOf(1) }), xm = x0 - bx;
+          const B = legs(bx, s * by, -Rz * 0.7, n, wr, [0, Q, 0], { tilt: tiltOf(1), aft: sp.aftSt?.[2] === "body" }), xm = x0 - bx;
           // (the door's hinge on the belly, under the fuselage's widest part: further out it stood on the side, above
           // the wing's root, and swung out under it)
           const yh = Math.min(Math.abs(s * by) + B.wy * 0.6 + 0.2, sec(xm)[0] * 0.8);
@@ -1222,6 +1237,12 @@ void surfMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, vec4 s)
 export const GEAR_GLSL = `
 vec3 gearRot(vec3 d, vec3 ax, float an) { float c = cos(an), s = sin(an); return d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c); }
 void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air, float steer) {
+  // (air: the share off the ground plus 2 x a steered rear axle's angle in tenths of a degree, left positive; z.w over
+  // 4.5e6: a wheel of that axle, the rest of z.w as below)
+  float ha = floor(air * 0.5 + 0.001), aft = ha * 0.0017453293;
+  air -= 2.0 * ha;
+  bool sa = z.w > 4.5e6;
+  float zw = sa ? z.w - 5e6 : z.w;
   bool up = g > 1.5;
   float t = up ? 3.0 - g : g, fold, door;
   if (up) { fold = smoothstep(0.14, 0.86, t); door = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.86, 1.0, t)); }
@@ -1250,7 +1271,13 @@ void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g
     // (a bogie: tilted about its pivot in the air, level on the ground; to its stowing angle as the gear comes up and
     // back to its flying one once down; a stowing angle over 45 degrees (a bogie laid flat as its leg folds aft) turns
     // with the leg. z.w: degrees + 50, the stowing one's + 100 times 100)
-    float tw = mod(z.w, 20000.0), ta = mod(tw, 100.0) - 50.0, ts = floor(tw / 100.0 + 0.001) - 100.0;
+    // (a steered rear axle's wheels turn about the axle's middle, 2.2 wheel radii behind the pivot (o.z, the pivot's
+    // height over the ground, is the radius))
+    if (sa) {
+      vec2 c = vec2(o.x - 2.2 * o.z, o.y), q = p.xy - c; float ca = cos(aft), sn = sin(aft);
+      p.xy = c + vec2(ca * q.x - sn * q.y, sn * q.x + ca * q.y); n.xy = vec2(ca * n.x - sn * n.y, sn * n.x + ca * n.y);
+    }
+    float tw = mod(zw, 20000.0), ta = mod(tw, 100.0) - 50.0, ts = floor(tw / 100.0 + 0.001) - 100.0;
     float tl = -0.017453293 * air * mix(ta, ts, abs(ts) > 45.0 ? fold : up ? smoothstep(0.0, 0.14, t) : 1.0 - smoothstep(0.6, 0.78, t));
     p = o + gearRot(p - o, vec3(0.0, 1.0, 0.0), tl); n = gearRot(n, vec3(0.0, 1.0, 0.0), tl);
     h = o + vec3(0.0, 0.0, (k - 0.2) / 0.002);
@@ -1263,7 +1290,7 @@ void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g
   p = h + gearRot((p - h) * mix(1.0, 0.84, fold), ax, fa * fold); n = gearRot(n, ax, fa * fold);
   // (a wing leg hinged in the wing box: its part inside the fuselage moves up and in to the bay as it folds, by
   // z.w / 20000 cm up and 0.84 of it in)
-  p += vec3(0.0, 0.84 * ax.x, 1.0) * (floor(z.w / 20000.0 + 0.0001) * 0.01 * smoothstep(0.5, 1.0, fold));
+  p += vec3(0.0, 0.84 * ax.x, 1.0) * (floor(zw / 20000.0 + 0.0001) * 0.01 * smoothstep(0.5, 1.0, fold));
 }`;
 export const PAINT_GLSL = `
 // a pane's signed distance (metres, positive inside) from the distance to its nearest side (a) and to its top or bottom
