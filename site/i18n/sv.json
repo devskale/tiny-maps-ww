@@ -521,6 +521,7 @@
   "voraussichtlich {time}": "beräknad {time}",
   "widerrechtlicher Eingriff": "olagligt ingripande",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} är utom räckhåll. Du flyger inte längre med.",
+  "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} står på sin parkeringsplats och transpondern är avstängd. Medflygningen är slut.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Vanligt: flygningens mediana landningstid de senaste dagarna, så som tjänsten själv har sett den (minst tre gånger på två veckor, samma rutt).",
   "Verfolger": "Bakifrån",
   "Seite": "Från sidan",

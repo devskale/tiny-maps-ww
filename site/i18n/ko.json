@@ -521,6 +521,7 @@
   "voraussichtlich {time}": "예상 {time}",
   "widerrechtlicher Eingriff": "불법 방해",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs}이(가) 수신 범위를 벗어났습니다. 함께 비행을 마쳤습니다.",
+  "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs}이(가) 주기장에 도착해 트랜스폰더가 꺼졌습니다. 함께 비행이 끝났습니다.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "평소: 최근 며칠 동안 이 항공편의 착륙 시각 중앙값으로, 이 서비스가 직접 본 것입니다(2주 동안 최소 세 번, 같은 경로).",
   "Verfolger": "뒤에서",
   "Seite": "옆에서",

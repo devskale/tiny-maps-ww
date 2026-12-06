@@ -48,7 +48,7 @@ const EN = {
   // flying along with an aircraft, its card and the flight's history
   "Mitfliegen": "Fly along", "Mitfliegen: {cs}": "Fly along: {cs}", "Mitfliegen: {cs} nach {to}": "Fly along: {cs} to {to}",
   "Verfolger": "Chase", "Cockpit": "Cockpit", "Seite": "Side", "Ton im Flugzeug": "Sound in the aircraft", "Zurück zum Flugzeug": "Back to the aircraft", "Ansicht zurücksetzen": "Reset view",
-  "Dieser Flug ist gerade nicht im Empfang.": "This flight is out of range right now.", "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} is out of range. Flying along has ended.",
+  "Dieser Flug ist gerade nicht im Empfang.": "This flight is out of range right now.", "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} is out of range. Flying along has ended.", "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} is at its parking position and its transponder is off. Flying along has ended.",
   "Parkt": "Parked", "Parkt in {place}": "Parked in {place}", "Rollt": "Taxiing", "Rollt in {place}": "Taxiing in {place}",
   "Steigflug": "Climbing", "Steigflug nach {place}": "Climbing, bound for {place}", "Steigt nach dem Start in {place}": "Climbing after take-off from {place}",
   "Reiseflug": "Cruising", "Sinkflug": "Descending", "Sinkflug nach {place}": "Descending to {place}", "Landeanflug": "Approach", "im Anflug": "on approach",

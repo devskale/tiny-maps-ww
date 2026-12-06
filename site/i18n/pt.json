@@ -521,6 +521,7 @@
   "voraussichtlich {time}": "previsto às {time}",
   "widerrechtlicher Eingriff": "interferência ilícita",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} está fora de alcance. O voo acompanhado terminou.",
+  "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} está na sua posição de estacionamento e o transponder está desligado. O voo acompanhado terminou.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Habitual: a hora mediana de aterragem deste voo nos últimos dias, tal como este serviço a viu (pelo menos três vezes em duas semanas, mesma rota).",
   "Verfolger": "Atrás",
   "Seite": "Lado",

@@ -521,6 +521,7 @@
   "voraussichtlich {time}": "คาดว่า {time}",
   "widerrechtlicher Eingriff": "การแทรกแซงโดยมิชอบด้วยกฎหมาย",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} อยู่นอกระยะรับสัญญาณแล้ว สิ้นสุดการบินไปด้วย",
+  "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} จอดที่หลุมจอดแล้วและปิดทรานสปอนเดอร์ การบินตามสิ้นสุดแล้ว",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "ปกติ: ค่ามัธยฐานของเวลาลงจอดของเที่ยวบินนี้ในช่วงไม่กี่วันที่ผ่านมา ตามที่บริการนี้เห็นเอง (อย่างน้อยสามครั้งในสองสัปดาห์ เส้นทางเดียวกัน)",
   "Verfolger": "ด้านหลัง",
   "Seite": "ด้านข้าง",

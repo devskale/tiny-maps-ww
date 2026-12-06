@@ -521,6 +521,7 @@
   "voraussichtlich {time}": "očekivano u {time}",
   "widerrechtlicher Eingriff": "nezakonito ometanje",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} je izvan dometa. Let s njim je završen.",
+  "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} je na svojoj parkirnoj poziciji, transponder je isključen. Let zajedno je završen.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Uobičajeno: medijan vremena slijetanja ovog leta posljednjih dana, kako ga je ova usluga sama vidjela (najmanje tri puta u dva tjedna, ista ruta).",
   "Verfolger": "Straga",
   "Seite": "Sa strane",

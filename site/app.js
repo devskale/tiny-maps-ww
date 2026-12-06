@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206015553";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206015553";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206015553";
-const V = "20261206015553"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206140318";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206140318";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206140318";
+const V = "20261206140318"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "ea3ceee1ffc1";
+const DV = "6545caeb0e24";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -4436,10 +4436,14 @@ function flyStep() {
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
     f.lostAt ||= now;
-    if (now - f.lostAt > 4000) stopFly(false, tr("{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
+    // off, the usual end of a flight, said so; gone in the air: out of range)
+    const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
+    if (now - f.lostAt > 4000) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;
+  f.last = { ground: a.ground, gs: a.gs };
   if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > 30000) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
