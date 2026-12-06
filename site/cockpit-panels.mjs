@@ -334,12 +334,17 @@ export const PANELS = {
       pb(-0.2, -0.7, "CHR");
       title(-0.16, -0.54, "L/G");
     } else {
-      for (const sd of [1, -1]) { knob(sd * 0.95, -0.42, "MAIN PNL DUs"); knob(sd * 0.95, -0.52, "LOWER DU"); pb(sd * 0.9, -0.62, "FMC"); }
-      title(-0.16, -0.38, "LANDING GEAR");
-      for (const [dy, dz] of [[0, 0], [-0.03, 0.03], [0.03, 0.03]]) { g.fillStyle = "#0E1012"; g.fillRect(X(-0.16 + dy) - 9 * mm, Y(-0.4 - dz) - 6 * mm, 18 * mm, 12 * mm); }
-      title(0.27, -0.66, "AUTO BRAKE"); knob(0.27, -0.69, "");
-      knob(0.22, -0.78, "N1 SET"); knob(0.32, -0.78, "SPD REF");
-      pb(-0.16, -0.48, "FUEL FLOW"); title(-0.16, -0.56, "ANTISKID");
+      // (737 and the decks in its manner: outboard the displays' source and brightness selectors and the FMC
+      // light; the middle: the standby RMI under the ISFD, N1 SET and SPD REF under the upper screen, the landing gear's
+      // lights over the gear lever, the auto brake's knob under it, FUEL FLOW and the anti-skid light beside)
+      for (const sd of [1, -1]) { knob(sd * 0.9, -0.4, "MAIN PNL DUs"); knob(sd * 0.9, -0.48, "LOWER DU"); pb(sd * 0.84, -0.4, "FMC", false, "#FFAE00"); knob(sd * 0.84, -0.48, "BRT", 0.7); }
+      dial(0.165, -0.5, 30, "RMI");
+      knob(0.2, -0.57, "N1 SET"); knob(0.12, -0.57, "SPD REF");
+      title(-0.165, -0.36, "LANDING GEAR");
+      for (const [dy, dz] of [[0, 0], [-0.03, 0.03], [0.03, 0.03]]) { g.fillStyle = "#0E1012"; g.fillRect(X(-0.165 + dy) - 9 * mm, Y(-0.38 - dz) - 6 * mm, 18 * mm, 12 * mm); g.fillStyle = "rgba(59,227,107,0.18)"; g.fillRect(X(-0.165 + dy) - 7 * mm, Y(-0.38 - dz) - 2 * mm, 14 * mm, 4 * mm); }
+      title(-0.165, -0.545, "AUTO BRAKE"); knob(-0.165, -0.575, "");
+      for (const [t, i] of [["RTO", 0], ["OFF", 1], ["1", 2], ["2", 3], ["3", 4], ["MAX", 5]]) say(g, q, t, X(-0.165) + Math.cos((200 + i * 28) * R) * 20 * mm, Y(-0.575) + Math.sin((200 + i * 28) * R) * 20 * mm, fs * 0.8, th);
+      pb(-0.25, -0.47, "FUEL FLOW"); pb(-0.25, -0.41, "ANTISKID INOP", false, "#FFAE00");
     }
   },
 };
