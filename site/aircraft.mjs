@@ -630,7 +630,8 @@ function attitude(p, P, dt) {
 
 // keep(lon, lat): which aircraft to show at all (the Austria map: only those over Austria, the land around is sea there);
 // one that leaves that area fades out like one gone from the readings
-export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, onHover = () => {}, minZoom = 6, beforeId, keep = null } = {}) {
+export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, onHover = () => {}, minZoom: minZoom0 = 6, beforeId, keep = null } = {}) {
+  let minZoom = minZoom0;
   let on = true, fpsMode = fps, gl = null;
   const planes = new Map();              // hex -> its state, see newPlane()
   let offset = null;                     // the relay's clock minus ours, in seconds
@@ -1384,6 +1385,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
     step(now) { poses(now); stepped = true; stepAt = now; },
+    // (flying along a long route the camera goes far out: the aircraft still drawn and read there; null: as started)
+    setMinZoom(z) { minZoom = z ?? minZoom0; },
     poseNow(hex) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;

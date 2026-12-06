@@ -4038,6 +4038,8 @@ function setView(view) {
    ridden along with) zoom 23, close enough to read the ads on a tram's side (see vehicles.mjs ADS); in the cab and
    beside the vehicle the camera's own place decides (zoom 24, up to the horizon) */
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
+// how far out the camera behind an aircraft may go: from its own length to some thousands of kilometres
+const FLY_FAR = 30000;
 function camLimits() {
   // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
   // (in the 3D cockpit up past the horizon: the overhead panel)
@@ -4208,6 +4210,12 @@ function flyQuiet(on) {
     } catch { /* as above */ }
   };
   const hash = map._hash;
+  // (and the map's own limits, Austria's box and the least zoom of a city page, lifted while flying along: a long
+  // flight leaves them, and far out the whole route is the point; put back after)
+  try {
+    if (on) { flyQuiet.lim = { b: map.getMaxBounds(), z: map.getMinZoom() }; map.setMaxBounds(null); map.setMinZoom(1.2); air?.setMinZoom?.(1); }
+    else if (flyQuiet.lim) { const l = flyQuiet.lim; flyQuiet.lim = null; air?.setMinZoom?.(null); map.setMinZoom(l.z); if (l.b) map.setMaxBounds(l.b); }
+  } catch { /* as before */ }
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
     flyGate(true); flyPixels(true);
@@ -4741,6 +4749,9 @@ function flyStep() {
     } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    // (zoomed far out, on a long flight to see its whole route: the camera turns from behind the aircraft to above it,
+    // over a factor of 40 to 4,000 of the distance, the aircraft staying in the middle)
+    if ((f.far || 1) > 40) { const t = Math.min(1, Math.log(f.far / 40) / Math.log(100)); cam.pitch = cam.pitch + (20 - cam.pitch) * t; }
   }
   if (!cam) return;
   // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
@@ -4786,14 +4797,14 @@ function flyStep() {
     e.preventDefault(); e.stopPropagation();
     flying.dragAt = performance.now();
     if (flying.view === "cockpit") { flying.ckZoom = Math.max(1, Math.min(4, (flying.ckZoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)))); if (flying.ckZoom > 1.05) flying.back.hidden = false; return; }
-    flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
+    flying.far = Math.max(0.6, Math.min(FLY_FAR, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015) * (flying.far > 40 ? 1.6 : 1))));
   }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && flying && touches.size === 2) {
       flying.dragAt = performance.now();
       if (flying.view === "cockpit") flying.ckZoom = Math.max(1, Math.min(4, pinch.zoom * spread() / Math.max(10, pinch.d)));
-      else flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread())));
+      else flying.far = Math.max(0.6, Math.min(FLY_FAR, pinch.far * pinch.d / Math.max(10, spread())));
       return;
     }
     if (!look || !flying || !e.isPrimary) return;
