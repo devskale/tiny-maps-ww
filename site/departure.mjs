@@ -128,8 +128,10 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
       // runway only where it is known (one runway, or already seen)
       if (o.gs > 3 && !o.push && !onRwAhead && taxiAt == null && (mode === "stand" ? said.has("cabin-doors") : true)) taxiAt = o.t;
       if (taxiAt != null && mode === "stand") {
-        const via = sayTaxiway(o.ahead?.ref || o.here?.ref);
-        if (callsign) fire(out, "atc-taxi", "atc", "taxi", atcLines("taxi", { cs: callsign, rw: runway, via }), (q) => q.ground && q.gs > 1 && !onRwOf(q));
+        // (with the first named taxiway the readings reach, waited for up to 20 s: off the stand's lead-in and the
+        // apron's taxilanes, which have no names to say)
+        const via = sayTaxiway(o.ahead?.ref) || sayTaxiway(o.here?.ref);
+        if (callsign && (via || o.t - taxiAt > 20)) fire(out, "atc-taxi", "atc", "taxi", atcLines("taxi", { cs: callsign, rw: runway, via }), (q) => q.ground && q.gs > 1 && !onRwOf(q));
         // the safety briefing once rolling to the runway, unless the runway is already near (readings on it)
         fire(out, "cabin-safety", "cabin", "safety", [cabinLine(lang, "safety")], (q) => q.ground && !onRwOf(q) && !q.roll);
       }

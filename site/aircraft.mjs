@@ -1317,7 +1317,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       return { icao: ap.icao,
         ends: [...new Set(ap.dirs.flatMap((d) => d.ref.split("/")))],
         here: at(p.pose.lat, p.pose.lon), ahead: at(p.base.lat, p.base.lon), rwAhead: end(p.base.lat, p.base.lon, p.base.trk ?? p.hdg),
-        push: !!st.keys?.at(-1)?.rev, lined: !!st.catchUp, roll: !!st.roll || p.rw?.mode === "to", delay: GROUND?.delay?.(p, relayNow()) ?? 0 };
+        push: !!st.keys?.at(-1)?.rev, lined: !!st.catchUp,
+        // (the take-off roll: the network's own finding, or the runway logic's take-off once its reading runs faster than
+        // 12 m/s; that logic's "to" alone also covers lining up and standing)
+        roll: !!st.roll || (p.rw?.mode === "to" && (p.base.gs ?? 0) > 12), delay: GROUND?.delay?.(p, relayNow()) ?? 0 };
     },
     // (an aircraft's route over the map: { hex, trail (the relay's), to: { lat, lon } or null }; null takes it away)
     showRoute,
