@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- The driver's cabs and passenger rooms of site/cabs.mjs for checking: each family from the driver's seat over a
+     painted sky and street (the map shows there in the app), with sample ride values on the screens. Serve the
+     repository's root (python3 -m http.server) and open /scripts/cabs.html. Options: ?f=flexity some families; &sun=30
+     the sun's height (degrees; -15 night, 2 dusk); &az=40 its bearing from the nose; &yaw=0&pitch=-8 where the driver
+     looks; &fov=60 the vertical field of view; &w=800&h=450 the size; &eye=x,y,z a free eye (metres from the driver's,
+     x forward, y left, z up) to lay a render over a photo taken from there; &alpha no backdrop (transparent, to lay
+     over a photo); &cols=2; &bench=200 frames timed -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tiny maps, cabs in 3D</title>
+<style>
+  body { margin: 0; background: #1E252D; font: 600 14px/1.2 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; color: #E8ECF0; }
+  #wrap { display: grid; grid-template-columns: repeat(var(--cols, 2), auto); gap: 16px; padding: 16px; justify-content: start; }
+  figure { margin: 0; }
+  figcaption { padding: 6px 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+  canvas { display: block; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import { createCab, FAMILIES } from "../site/cabs.mjs";
+const q = new URLSearchParams(location.search);
+const fams = q.get("f") ? q.get("f").split(",") : Object.keys(FAMILIES);
+const W = +(q.get("w") || 800), H = +(q.get("h") || 450), sun = +(q.get("sun") ?? 30), az = +(q.get("az") ?? 35);
+const yaw = +(q.get("yaw") || 0), pitch = +(q.get("pitch") ?? -8), fov = +(q.get("fov") || 60) * Math.PI / 180;
+const wrap = document.getElementById("wrap");
+wrap.style.setProperty("--cols", q.get("cols") || 2);
+if (q.has("bare")) document.head.insertAdjacentHTML("beforeend", "<style>#wrap{gap:0;padding:0} figcaption{display:none} canvas{border-radius:0}</style>");
+const dpr = Math.min(2, devicePixelRatio || 1);
+const gc = document.createElement("canvas");
+gc.width = W * dpr; gc.height = H * dpr;
+const gl = gc.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, alpha: true });
+const vals = { kmh: 27, line: "71", dest: "Börse", next: "Schwarzenbergplatz", ahead: ["Schwarzenbergplatz", "Oper, Karlsplatz", "Burgring"], doors: q.has("doors") ? 1 : 0, now: new Date(2026, 11, 6, 14, 25), doorCount: 6, run: 2 };
+// the backdrop: a sky and a street at the horizon the look puts on screen, the rails running ahead
+function backdrop(g, night) {
+  const f = 1 / Math.tan(fov / 2), yH = (1 + Math.tan(pitch * Math.PI / 180) * f) / 2 * H * dpr;
+  const s = g.createLinearGradient(0, 0, 0, yH);
+  s.addColorStop(0, night ? "#05070D" : sun < 6 ? "#3B3F6A" : "#4F86C6"); s.addColorStop(1, night ? "#121626" : sun < 6 ? "#E59A6A" : "#B9D2EA");
+  g.fillStyle = s; g.fillRect(0, 0, W * dpr, yH);
+  const gr = g.createLinearGradient(0, yH, 0, H * dpr);
+  gr.addColorStop(0, night ? "#0B0D10" : "#9A9C9A"); gr.addColorStop(1, night ? "#050607" : "#6E706E");
+  g.fillStyle = gr; g.fillRect(0, yH, W * dpr, H * dpr - yH);
+  g.strokeStyle = night ? "rgba(255,210,140,0.4)" : "rgba(60,60,60,0.7)"; g.lineWidth = 2 * dpr;
+  for (const i of [-1, 1]) { g.beginPath(); g.moveTo(W * dpr / 2 + i * 0.27 * W * dpr, H * dpr); g.lineTo(W * dpr / 2 + i * 2, yH + 2); g.stroke(); }
+}
+window.__stats = {};
+for (const id of fams) {
+  const cab = createCab(gl, { family: id, small: q.has("small") });
+  cab.sun(sun, az); cab.values(vals);
+  gl.viewport(0, 0, gc.width, gc.height);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const eye = q.get("eye") ? q.get("eye").split(",").map(Number) : null;
+  window.__cabSettleNow = true;
+  cab.draw(yaw, pitch, fov, W / H, 1000, eye);
+  window.__cabSettleNow = false;
+  const out = document.createElement("canvas");
+  out.width = gc.width; out.height = gc.height; out.style.width = W + "px"; out.style.height = H + "px";
+  const g = out.getContext("2d");
+  if (!q.has("alpha")) backdrop(g, sun < -6);
+  g.drawImage(gc, 0, 0);
+  const fig = document.createElement("figure"), cap = document.createElement("figcaption");
+  cap.textContent = `${FAMILIES[id].name} · ${(cab.stats.tris / 1000).toFixed(1)}k triangles · built in ${Math.round(cab.stats.buildMs)} ms`;
+  fig.append(out, cap); wrap.append(fig);
+  window.__stats[id] = { tris: cab.stats.tris, buildMs: cab.stats.buildMs };
+  // (&bench=200: that many frames with the look turning slowly (straight draws) and then still (the cache), the
+  // time a frame takes on average and at most, the GPU's work waited for)
+  if (q.get("bench")) {
+    const n = +q.get("bench"), ts = { turning: [], still: [] };
+    for (let i = 0; i < n; i++) {
+      const turning = i < n / 2, t0 = performance.now();
+      cab.values({ kmh: 20 + (i % 30) });
+      cab.draw(turning ? yaw + i * 0.2 : yaw + 10, pitch, fov, W / H, 2000 + i * 16.7); gl.finish();
+      ts[turning ? "turning" : "still"].push(performance.now() - t0);
+    }
+    const sum = (a) => { a.sort((x, y) => x - y); return { avg: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2), p95: +a[Math.floor(a.length * 0.95)].toFixed(2) }; };
+    window.__stats[id].bench = { turning: sum(ts.turning), still: sum(ts.still), direct: cab.stats.direct, cached: cab.stats.cached, pagePaints: cab.stats.pagePaints };
+  }
+  cab.dispose();
+}
+document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

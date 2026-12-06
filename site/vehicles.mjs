@@ -409,6 +409,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
   // visitor of the site shares: a tab left open must not use it up
   let soloKey = null, soloD = 0;   // (the side view: the vehicle watched from beside it and the camera's distance, see buildModels)
+  let hidden = null;   // (the vehicle the camera is inside, its cab or its passenger room: not drawn, see hide)
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
   // (the pace comes from the Worker with every answer, see pace(): known trips every two minutes, new ones after 25 s;
   // planOnly: readings stopped for now, the timetable's vehicles shown, one check every ten minutes)
@@ -1486,7 +1487,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // alongside it, is left out for that time)
     const S = soloKey == null ? null : live.find((q) => q.key === soloKey), Sh = S && shapeAt(P[S.pi], S.along);
     for (const q of live) {
-      if (outOfSight(q, matrix)) continue;
+      if (q.key === hidden || outOfSight(q, matrix)) continue;
       if (S && q !== S) {
         const dx = (q.x - S.x) * kx, dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = dx * hy - dy * hx;
         if (right > 1 && right < soloD + 3 && Math.abs(dx * hx + dy * hy) < 40) continue;
@@ -1780,7 +1781,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const [key, f] of fade) {
       const q = byKey.get(key);
       if (q) f.q = q;
-      const target = q && keep.has(key) ? 1 : 0;
+      const target = q && keep.has(key) && key !== hidden ? 1 : 0;
       f.a += Math.max(-dt * 4, Math.min(dt * 4, target - f.a));
       if (f.a <= 0.01 && !q) { fade.delete(key); continue; }
       if (f.a > 0.01) { shown.push(f); if (f.a < 0.99) fading = true; }
@@ -2169,6 +2170,26 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     state(key) {
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
+    // the cab and the passenger room (site/cabs.mjs): an eye inside the vehicle (eye.part: which part from the front,
+    // eye.back: metres behind that part's front, eye.right: metres right of its middle, eye.h: over the track), as
+    // ride() gives the driver's view; with the type, every part's way (bearing) and middle for the room's bends, and
+    // how far the vehicle's middle is from the stop it stands at or nears (metres; it stands centred at its stop)
+    cabAt(key, eye) {
+      const q = pose(key);
+      if (!q) return null;
+      const p = P[q.pi], V = typeOf(q.pi, q.key), k = Math.min(eye.part || 0, V.parts.length - 1), ps = placeParts(p, V, q.along, q.side);
+      const o = ps[k], part = V.parts[k], d = part.len - (eye.back || 0), r = eye.right || 0;
+      const lng = o.bx + (o.ux * d + o.uy * r) / kx, lat = o.by + (o.uy * d - o.ux * r) / ky;
+      // (each part's middle from the eye, metres east and north)
+      const ex = o.ux * d + o.uy * r, ey = o.uy * d - o.ux * r;
+      const parts = V.parts.map((pt, i) => ({ bearing: (Math.atan2(ps[i].ux, ps[i].uy) * 180) / Math.PI, len: pt.len, gap: pt.gap,
+        x: (ps[i].bx - o.bx) * kx + (ps[i].ux * pt.len) / 2 - ex, y: (ps[i].by - o.by) * ky + (ps[i].uy * pt.len) / 2 - ey }));
+      let stop = Infinity;
+      for (const j of [q.k, q.k + 1]) if (p.at[j] != null) stop = Math.min(stop, Math.abs(p.at[j] - q.along));
+      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop };
+    },
+    // the ridden vehicle left out while the camera is inside it (null: all drawn again)
+    hide(key) { hidden = key ?? null; map.triggerRepaint(); },
     // gone from the map for good (the map moved on to another city with its own timetable)
     remove() {
       on = false;
