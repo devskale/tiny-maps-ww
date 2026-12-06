@@ -4259,7 +4259,7 @@ async function cockpit3d(f) {
     map.addLayer({ id: "cockpit3d", type: "custom", renderingMode: "3d",
       render(gl) {
         const c = flying?.ck3;
-        if (!c || !flying.att || c.dead) return;
+        if (!c || !flying.att || c.dead || (CK3_TEST && window.__ck3skip)) return;
         try {
           if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) window.__ck3info = { id: c.ck.id, ...c.ck.stats }; }
           const cv = map.getCanvas(), t = performance.now();
@@ -4274,6 +4274,9 @@ async function cockpit3d(f) {
       },
       // (its GL objects let go as the layer goes, inside the map's own call)
       onRemove() { try { f.ck3?.ck?.dispose(); } catch {} } });
+    // (the deck stays the top layer: the world map's places and pins move themselves to the top on their own events)
+    f.ck3.top = () => { try { if (map.getLayer("cockpit3d") && map.getLayersOrder().at(-1) !== "cockpit3d") map.moveLayer("cockpit3d"); } catch {} };
+    map.on("styledata", f.ck3.top);
   } catch (e) {
     console.warn("cockpit 3D", e);
     cockpit3d.failed = true;
@@ -4286,6 +4289,7 @@ async function cockpit3d(f) {
 }
 function cockpit3dOff(f) {
   if (!f.ck3) return;
+  if (f.ck3.top) map.off("styledata", f.ck3.top);
   try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
   try { map.setVerticalFieldOfView(f.ck3.fov0); } catch {}
   f.ck3 = null;

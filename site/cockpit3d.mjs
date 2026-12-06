@@ -326,7 +326,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform3f(prog.u.u_hood, spec.glare.lip[0][1], spec.glare.lip[0][2] - spec.glare.h, spec.panel.half + 0.05);
       gl.uniform1f(prog.u.u_backlit, L.backlit); gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo);
       gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.a);
-      const nl = Math.min(8, S.lights.length);
+      const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
       if (nl) gl.uniform4fv(prog.u.u_lights, new Float32Array(S.lights.slice(0, nl).flat()));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tAtlas); gl.uniform1i(prog.u.u_atlas, 0);
