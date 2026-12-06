@@ -714,7 +714,6 @@ function airbusPfd(g, W, H, s) {
   g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, H * 0.004); g.beginPath(); g.moveTo(tx + tw, ty); g.lineTo(tx + tw, ty + th); g.stroke();
   g.fillStyle = yel; g.fillRect(tx, cy - H * 0.004, tw * 1.02, H * 0.008);
   g.beginPath(); g.moveTo(tx + tw * 1.02, cy); g.lineTo(tx + tw * 1.16, cy - H * 0.014); g.lineTo(tx + tw * 1.16, cy + H * 0.014); g.closePath(); g.fill();
-  if (ias < 30 && s.ground) txt(g, "SPD", tx + tw * 0.5, cy - H * 0.05, H * 0.036, C.red);
   // (the Mach number from .50, green, under the tape)
   if (A.mach >= 0.5 && !s.ground) txt(g, A.mach.toFixed(3).replace(/^0/, ""), tx + tw * 0.5, H * 0.86, H * 0.044, C.green);
   // (the altitude tape: grey, the hundreds' ticks, figures every 500 as hundreds; the window with the drum on the
@@ -805,7 +804,81 @@ function airbusPfd(g, W, H, s) {
   if (M[4]) { txt(g, "1FD2", 4.5 * mw, H * 0.075, H * 0.032, C.white); }
 }
 
+/* ---------- the regional flight display with the attitude above and the compass rose below (the CRJ's Pro Line 4,
+   the Q400's): the modes along the top, the attitude with its speed and altitude tapes either side, under it the
+   heading on a compass rose with the course to the destination, the vertical speed beside the rose; the localizer
+   and glideslope on the attitude on the approach, the radio altitude in it ---------- */
+function rosePfd(g, w, h, s) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  const A = airData(s), spd = A.ias, alt = s.alt ?? 0, hd = s.hdg ?? 0;
+  const cx = w * 0.5, cy = h * 0.31, ah = h * 0.22, aw = w * 0.27, ppd = ah / 18;
+  g.save(); g.beginPath(); rr(g, cx - aw, cy - ah, aw * 2, ah * 2, w * 0.04); g.clip();
+  g.translate(cx, cy); g.rotate(-(s.roll || 0) * R); g.translate(0, (s.pitch || 0) * ppd);
+  g.fillStyle = "#2C7FD4"; g.fillRect(-w, -w * 2, w * 2, w * 2); g.fillStyle = "#7E5426"; g.fillRect(-w, 0, w * 2, w * 2);
+  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.005); g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.stroke();
+  for (let p = -20; p <= 20; p += 5) { if (!p) continue; const y = -p * ppd, l = p % 10 ? aw * 0.25 : aw * 0.5; g.beginPath(); g.moveTo(-l / 2, y); g.lineTo(l / 2, y); g.stroke(); if (!(p % 10)) txt(g, String(Math.abs(p)), l / 2 + w * 0.03, y, h * 0.03); }
+  g.restore();
+  // (the bank pointer and the aircraft symbol: a delta, white edged)
+  g.save(); g.translate(cx, cy);
+  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.004);
+  for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const k = a * R; g.beginPath(); g.moveTo(Math.sin(k) * ah * 0.95, -Math.cos(k) * ah * 0.95); g.lineTo(Math.sin(k) * ah * 1.02, -Math.cos(k) * ah * 1.02); g.stroke(); }
+  g.rotate(-(s.roll || 0) * R); g.fillStyle = C.white; g.beginPath(); g.moveTo(0, -ah * 0.93); g.lineTo(-w * 0.015, -ah * 0.85); g.lineTo(w * 0.015, -ah * 0.85); g.fill();
+  g.restore();
+  g.fillStyle = "#FFD21F"; g.strokeStyle = "#000"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx - aw * 0.45, cy + ah * 0.16); g.lineTo(cx - aw * 0.3, cy + ah * 0.16); g.lineTo(cx, cy + ah * 0.05); g.lineTo(cx + aw * 0.3, cy + ah * 0.16); g.lineTo(cx + aw * 0.45, cy + ah * 0.16); g.closePath(); g.fill(); g.stroke();
+  // (the tapes)
+  const tw = w * 0.15, tx = w * 0.02, ax = w * 0.83, ty = cy - ah, th = ah * 2;
+  for (const [x, v, per, stp, lab] of [[tx, spd, 80, 10, 20], [ax, alt, 1000, 100, 200]]) {
+    g.fillStyle = "#3A3F46"; g.fillRect(x, ty, tw, th);
+    g.save(); g.beginPath(); g.rect(x, ty, tw, th); g.clip();
+    g.strokeStyle = C.white; g.lineWidth = 1.5;
+    for (let t = Math.floor((v - per / 2) / stp) * stp; t <= v + per / 2; t += stp) { if (t < 0) continue; const y = cy - ((t - v) / per) * th; g.beginPath(); g.moveTo(x === tx ? x + tw * 0.8 : x, y); g.lineTo(x === tx ? x + tw : x + tw * 0.2, y); g.stroke(); if (t % lab === 0) txt(g, String(t), x + tw * 0.48, y, h * 0.028); }
+    g.restore();
+    g.fillStyle = "#000"; g.fillRect(x, cy - h * 0.025, tw, h * 0.05); g.strokeStyle = C.white; g.strokeRect(x, cy - h * 0.025, tw, h * 0.05);
+    txt(g, String(Math.round(x === tx ? v : v / 10) * (x === tx ? 1 : 10)), x + tw / 2, cy, h * 0.036, x === tx ? C.white : C.white);
+  }
+  if (A.mach >= 0.4 && !s.ground) txt(g, "M" + A.mach.toFixed(2).replace(/^0/, ""), tx + tw / 2, ty + th + h * 0.025, h * 0.03, C.white);
+  txt(g, s.std ? "STD" : s.qnh != null ? `${Math.round(s.qnh)} HPA` : "", ax + tw / 2, ty + th + h * 0.025, h * 0.028, C.cyan);
+  if (s.selAlt != null) txt(g, String(Math.round(s.selAlt / 100) * 100), ax + tw / 2, ty - h * 0.02, h * 0.03, C.cyan);
+  // (the modes along the top)
+  const M = modes(s, "boeing");
+  txt(g, M[0] || "", w * 0.2, h * 0.03, h * 0.03, C.green); txt(g, M[1] || "", w * 0.5, h * 0.03, h * 0.03, C.green); txt(g, M[2] || "", w * 0.8, h * 0.03, h * 0.03, C.green);
+  if (M[4]) txt(g, M[4] === "CMD" ? "AP" : M[4], w * 0.5, h * 0.065, h * 0.026, C.green);
+  // (the radio altitude and the approach's deviations on the attitude)
+  const ra = s.ra;
+  if (ra != null && ra < 2500 && !s.ground) txt(g, String(ra > 50 ? Math.round(ra / 10) * 10 : Math.max(0, Math.round(ra))), cx, cy + ah * 0.75, h * 0.036, C.white);
+  const app = s.app;
+  if (app) {
+    const dot = aw * 0.3, ly = cy + ah * 0.93, gx = cx + aw * 0.93;
+    g.strokeStyle = C.white; g.lineWidth = 1.5;
+    for (const k of [-2, -1, 1, 2]) { g.beginPath(); g.arc(cx + k * dot, ly, h * 0.006, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(gx, cy + k * dot * 0.7, h * 0.006, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = C.green;
+    const dia = (x, y) => { g.beginPath(); g.moveTo(x, y - h * 0.012); g.lineTo(x + h * 0.009, y); g.lineTo(x, y + h * 0.012); g.lineTo(x - h * 0.009, y); g.closePath(); g.fill(); };
+    dia(cx - app.locDots * dot, ly); dia(gx, cy + app.gsDots * dot * 0.7);
+    txt(g, `ILS${app.rwy}  ${app.dist < 10 ? app.dist.toFixed(1) : Math.round(app.dist)} NM`, w * 0.03, h * 0.6, h * 0.028, C.green, "left");
+  }
+  // (the compass rose under it: the heading in its box on top, the course to the destination in magenta)
+  const rx = cx, ry = h * 0.8, rR = h * 0.18;
+  g.save(); g.beginPath(); g.rect(0, h * 0.57, w, h * 0.43); g.clip();
+  g.strokeStyle = C.white; g.lineWidth = 1.5; g.beginPath(); g.arc(rx, ry, rR, 0, Math.PI * 2); g.stroke();
+  for (let v = 0; v < 360; v += 5) { const a = (v - hd) * R, l = v % 10 ? 0.06 : 0.12; g.beginPath(); g.moveTo(rx + Math.sin(a) * rR, ry - Math.cos(a) * rR); g.lineTo(rx + Math.sin(a) * rR * (1 - l), ry - Math.cos(a) * rR * (1 - l)); g.stroke(); if (v % 30 === 0) txt(g, ["N", "3", "6", "E", "12", "15", "S", "21", "24", "W", "30", "33"][v / 30], rx + Math.sin(a) * rR * 0.75, ry - Math.cos(a) * rR * 0.75, h * 0.03); }
+  const crs = app ? app.crs : s.to?.brg;
+  if (crs != null) { const a = (crs - hd) * R; g.save(); g.translate(rx, ry); g.rotate(a); g.strokeStyle = C.magenta; g.lineWidth = Math.max(2, h * 0.006); g.beginPath(); g.moveTo(0, -rR * 0.95); g.lineTo(0, rR * 0.95); g.moveTo(-rR * 0.08, -rR * 0.8); g.lineTo(0, -rR * 0.95); g.lineTo(rR * 0.08, -rR * 0.8); g.stroke(); g.restore(); }
+  if (s.selHdg != null) { const a = (s.selHdg - hd) * R; g.fillStyle = C.cyan; g.save(); g.translate(rx + Math.sin(a) * rR, ry - Math.cos(a) * rR); g.rotate(a); g.fillRect(-h * 0.012, -h * 0.012, h * 0.024, h * 0.012); g.restore(); }
+  g.restore();
+  g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(rx, ry - h * 0.03); g.lineTo(rx, ry + h * 0.03); g.moveTo(rx - h * 0.025, ry); g.lineTo(rx + h * 0.025, ry); g.stroke();
+  g.fillStyle = "#000"; g.fillRect(rx - w * 0.07, ry - rR - h * 0.05, w * 0.14, h * 0.04); g.strokeStyle = C.white; g.strokeRect(rx - w * 0.07, ry - rR - h * 0.05, w * 0.14, h * 0.04);
+  txt(g, p3(hd), rx, ry - rR - h * 0.03, h * 0.032);
+  // (the vertical speed beside the rose)
+  const vs = s.vs || 0, vx = w * 0.88, vh = h * 0.3, vy = ry;
+  g.strokeStyle = C.white; g.lineWidth = 1.5; for (const v of [-2000, -1000, 0, 1000, 2000]) { const y = vy - (v / 2000) * vh / 2; g.beginPath(); g.moveTo(vx, y); g.lineTo(vx + w * 0.02, y); g.stroke(); if (v) txt(g, String(Math.abs(v / 1000)), vx + w * 0.045, y, h * 0.024); }
+  g.strokeStyle = C.green; g.lineWidth = Math.max(2, h * 0.005); g.beginPath(); g.moveTo(vx + w * 0.06, vy); g.lineTo(vx, vy - clamp(vs / 2000, -1, 1) * vh / 2); g.stroke();
+  if (Math.abs(vs) > 300) txt(g, String(Math.round(vs / 100) * 100), vx, vy - Math.sign(vs) * (vh / 2 + h * 0.025), h * 0.026, C.green);
+}
+
 export function pfd(g, w, h, s, style) {
+  // (the CRJ's and the Q400's: the attitude over the compass rose)
+  if (style === "rose") { rosePfd(g, w, h, s); return; }
   // (the Boeings and the decks in their manner: their own flight display; on a wide screen the map beside it)
   if (style !== "airbus") {
     if (w > h * 1.15) { const pw = Math.round(h * 1.15); g.save(); g.beginPath(); g.rect(0, 0, pw, h); g.clip(); boeingPfd(g, pw, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(pw, 0, w - pw, h); boeingNd(g, w - pw, h, s, pw); }
@@ -863,7 +936,7 @@ export function ewd(g, w, h, s, style) {
     txt(g, "FOB", w * 0.86, h * 0.22, h * 0.035, C.white);
     txt(g, String(Math.round(4000 + (s.fob ?? 0.5) * 12000)), w * 0.86, h * 0.29, h * 0.045, C.green);
     const fs = s.flap ?? 0, det = s.flapDetent;
-    if (fs > 0.01 || (det && det !== "0")) {
+    if (fs > 0.01 || (det && det !== (s.flapUp ?? "0"))) {
       const x0 = w * 0.8, y0 = h * 0.47, sx = w * 0.12;
       g.strokeStyle = C.white; g.lineWidth = Math.max(2, h * 0.006);
       g.beginPath(); g.moveTo(x0 - sx * 0.12, y0); g.lineTo(x0 + sx * 0.12, y0); g.stroke();
@@ -882,7 +955,7 @@ export function ewd(g, w, h, s, style) {
     txt(g, `${Math.round(15 - (s.alt || 0) / 500)}c`, w * 0.86, h * 0.06, h * 0.035, C.green, "left");
     // (the flaps: the tape filled to the flaps as drawn, the detent's figure beside; hidden when up)
     const fs = s.flap ?? 0, det = s.flapDetent;
-    if (fs > 0.01 || (det && det !== "UP")) {
+    if (fs > 0.01 || (det && det !== (s.flapUp ?? "UP"))) {
       txt(g, "FLAPS", w * 0.86, h * 0.51, h * 0.032, C.white);
       g.strokeStyle = C.white; g.lineWidth = 1.5; g.strokeRect(w * 0.84, h * 0.55, w * 0.04, h * 0.3);
       g.fillStyle = C.green; g.fillRect(w * 0.84, h * 0.55, w * 0.04, h * 0.3 * clamp(fs, 0, 1));

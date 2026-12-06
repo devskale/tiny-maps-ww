@@ -248,7 +248,7 @@ export const PANELS = {
   // on the type's panel, the paint's wear (rubbed edges, lighter where hands go)
   mainReal(g, q, w, h, th, r, s) {
     const half = th.panelHalf || 1, [zT, zB, zO] = th.panelZ || [-0.36, -0.92], airbus = styleOf(th) === "airbus";
-    const X = (y) => ((half - y) / (2 * half)) * w, Y = (z) => ((zT - z) / (zT - zB)) * h, mm = w / (2 * half * 1000);
+    const drop = th.panelDrop || 0, X = (y) => ((half - y) / (2 * half)) * w, Y0 = (z) => ((zT - z) / (zT - zB)) * h, Y = (z) => Y0(z - drop), mm = w / (2 * half * 1000);
     g.fillStyle = th.panel; g.fillRect(0, 0, w, h);
     // (the paint's grain, its slight unevenness from sub-panel to sub-panel, and wear)
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.015 + r() * 0.025})`; g.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r()); }
@@ -269,7 +269,7 @@ export const PANELS = {
     for (let i = 0; i < 14; i++) { const x = r() * w, y = h * (0.35 + r() * 0.6), rad = (20 + r() * 50) * mm; const m = g.createRadialGradient(x, y, 0, x, y, rad); m.addColorStop(0, "rgba(255,255,255,0.05)"); m.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = m; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
     // (under the outer panels, where the type has them end short: the knee recess, dark, the tables' fronts in it)
     if (zO != null) for (const sd of [1, -1]) {
-      const x0 = sd > 0 ? 0 : X(-0.27), x1 = sd > 0 ? X(0.27) : w, y0 = Y(zO);
+      const x0 = sd > 0 ? 0 : X(-0.27), x1 = sd > 0 ? X(0.27) : w, y0 = Y0(zO);
       const m = g.createLinearGradient(0, y0, 0, h); m.addColorStop(0, "#15181B"); m.addColorStop(1, "#0C0E10");
       g.fillStyle = m; g.fillRect(x0, y0, x1 - x0, h - y0);
       g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(x0, y0, x1 - x0, 2 * mm);

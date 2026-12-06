@@ -190,11 +190,11 @@ function paintPage(name, g, w, h, s, style) {
 
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */
 export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null } = {}) {
-  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.style === "airbus" ? "airbus" : "boeing";
+  const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing");
   const t0 = performance.now();
   const Pn = spec.panel, rects = [];
   for (const [, y0, z, w, h, mir] of spec.displays) for (const y of mir ? [y0, -y0] : [y0]) rects.push([(Pn.half - y) / (2 * Pn.half), (Pn.zTop - z) / (Pn.zTop - Pn.zBot), w / (2 * Pn.half), h / (Pn.zTop - Pn.zBot)]);
-  const A = atlas({ ...spec.th, panelRects: rects, panelHalf: Pn.half, panelZ: [Pn.zTop, Pn.zBot, Pn.outerBot], glareHalf: spec.glare.lip.at(-1)[0] }, small ? 1024 : 2048);
+  const A = atlas({ ...spec.th, panelRects: rects, panelHalf: Pn.half, panelZ: [Pn.zTop, Pn.zBot, Pn.outerBot], panelDrop: Pn.drop || 0, glareHalf: spec.glare.lip.at(-1)[0] }, small ? 1024 : 2048);
   const { mesh, S } = build(spec, { tiles: A.tiles, levers: spec.pedestal?.kind === "turboprop" ? 2 : engines >= 4 ? 4 : spec.pedestal?.levers || 2 });
   // the pages: one canvas each, packed into one texture
   const k = small ? 0.75 : 1, need = [...new Set(S.displays.map((d) => d.page))];
@@ -267,9 +267,12 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
   // and the speed as crews set them
   const airbusDeck = spec.pedestal?.kind === "airbus" || spec.th.style === "airbus";
-  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"] : ["UP", "1", "5", "15", "20", "25", "30"];
-  const fmax = id.startsWith("b737") ? 40 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
-  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"]
+    : id === "atr" ? ["0", "15", "30"] : id === "dh8" ? ["0", "5", "10", "15", "35"] : id === "crj" ? ["0", "1", "8", "20", "30", "45"] : ["UP", "1", "5", "15", "20", "25", "30"];
+  const fmax = id.startsWith("b737") ? 40 : id === "crj" ? 45 : id === "dh8" ? 35 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
+  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" || d === "0" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  // (a detent named in another type's terms: the one of this type nearest its share of travel)
+  const nearest = (sh) => DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - sh) < Math.abs(shareOf(b) - sh) ? d : b), DETENTS[0]);
   function flapsFor(v, ias) {
     const ph = v.phase, gr = v.ground;
     if (airbusDeck) {
@@ -295,9 +298,9 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     // ground, as the callouts hear it)
     vals.app = approach(vals);
     const ias = airData(vals).ias;
-    vals.flapDetent = v.flapDetent ?? flapsFor(vals, ias);
-    if (!DETENTS.includes(vals.flapDetent)) vals.flapDetent = DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - (v.flap ?? 0)) < Math.abs(shareOf(b) - (v.flap ?? 0)) ? d : b), DETENTS[0]);
-    vals.flap = v.flap ?? shareOf(vals.flapDetent);
+    const fd = v.flapDetent ?? flapsFor(vals, ias);
+    vals.flapDetent = DETENTS.includes(fd) ? fd : nearest(v.flap ?? (fd === "UP" || fd === "0" ? 0 : (AB_SHARE[fd] ?? Number(fd) / 30) || 0));
+    vals.flap = v.flap ?? shareOf(vals.flapDetent); vals.flapUp = DETENTS[0];
     vals.gearDown = v.gearDown ?? (v.gear ?? 1) > 0.5;
     // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
