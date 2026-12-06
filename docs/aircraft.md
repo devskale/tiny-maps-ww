@@ -111,8 +111,12 @@ Deno, no dependencies, one file plus `relay/airports.json`.
   sent with the helicopter category, stays a small plane). Towers, ground vehicles and category C entries are dropped.
 - **Replay**: `AIR_REPLAY=reading.json` plays a recorded adsb.fi answer: every aircraft flies on along its track,
   climbs or sinks at its rate, lands at VIE when it reaches the field, with a little jitter and every seventh reading
-  4 s old (to test the smoothing). No ADS-B request at all; routes still come from standing data unless
-  `AIR_NO_ROUTES=1`.
+  4 s old (to test the smoothing). A file of many answers, one a line (JSON Lines, as adsb.fi gave them every 2 s),
+  is played as it was recorded, round and round, each aircraft as old as it was then (`AIR_REPLAY_AT=s` starts that
+  many seconds in). No ADS-B request at all; routes still come from standing data unless `AIR_NO_ROUTES=1`.
+- **Ages and ground tracks**: a row's age to 0.01 s (0.1 s was 5 m of scatter at jet speed). On the ground the
+  heading, not the track: adsb.fi kept an A319 turning off the runway at VIE on "track 295.66", the one from the air,
+  for half a minute while its heading turned with it.
 
 ### What it needs to run on a server
 
@@ -145,23 +149,55 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   and the relay answers it once); every 2 s from zoom 9, 4 s from zoom 6, 8 s further out; after a failure less often,
   up to once a minute.
 - **Movement**: each reading is a base (place at the relay's time minus the position's age, speed, track, vertical
-  rate); in between the aircraft flies on along it, at most 25 s. The relay's clock is used, not the visitor's. A new
-  reading puts the aircraft where the new base has it plus the difference to where it was drawn, and that difference
-  fades out over 3 s (smoothstep); any step against the heading is held instead (it stands a moment, it never goes
-  back). Over 3 km off: taken at once. The heading turns at most 12 degrees a second, and the turn banks the model.
-  Gone from two answers or 30 s without a reading: it fades out.
+  rate, and from the reading before: the turn rate and the change of speed). In between the aircraft flies on round
+  the turn it is in (for at most 10 s and 60 degrees, on the ground 3 s), faster or slower as it was getting, at most
+  25 s, slowing gently into that limit. The relay's clock is used, not the visitor's. A reading close to where the one
+  before predicts is only partly taken (ADS-B positions scatter 10 to 20 m along the way). A new reading takes over
+  from where the aircraft is drawn, at the speed, climb and turn it is drawn with, over 3 s (a height difference
+  slower, up to 10 s): no jump and no kink in the speed. Any step against its way is held (it stands a moment, it never
+  goes back). Over 3 km off: taken at once. Bank from the turn drawn, pitch from the path drawn plus the wing's angle
+  of attack (more when slow). A reading older than the one it has is left out. On the ground a stale track is replaced
+  by the direction it moved, and standing it keeps its heading. Gone from two answers or 30 s without a reading: it
+  fades out. The motion has no DOM in it and is exported; `scripts/test_air_motion.mjs` runs it over a recording.
+- **Runways** (`site/runways.mjs`: the relay's 46 airports, 99 runways from OpenStreetMap, ODbL, written by
+  `scripts/fetch_runways.py`; centreline ends, width, numbers, field height). From each reading: an aircraft in the
+  air within 16 km before a threshold, within 22 degrees of the runway's heading, inside a widening cone round the
+  extended centreline, below the 3 degree glide path plus a margin and not climbing is landing on it; on the ground
+  on the runway rolling out or taking off (lined up, or speeding up); climbing away from where it took off, climbing
+  out. Kept with looser limits once taken (parallel runways do not swap). Drawn: onto the centreline (fully from 4 km
+  out, nothing at 15 km), the height onto the glide path (over the threshold at 15 m, fully from 3 km), the flare to a
+  touchdown 400 m past the threshold, then along the runway a follower of bounded acceleration (braking at most 2.5
+  m/s2, never backwards, slowing as a roll-out does when no reading comes; readings often say "in the air" for ten
+  more seconds after touchdown) down to taxiing speed, and the line lets go as the heading turns off onto a taxiway.
+  Take-off: the roll along the centreline, the nose up from 88 % of lift-off speed, the lift-off at the type's speed
+  even before the readings say so (at most 25 m up until they do; on up if no reading comes), the climb with bounded
+  acceleration, gear up from 40 m, the runway's heading until it turns. Taken and let go smoothly, never faster than
+  the move it makes allows (about 40 % of its speed plus 6 m/s sideways); a go-around climbs out of the glide path.
+  Helicopters never. The runways are also drawn on the map: most airports' runways are only lines in the tiles, which
+  the style did not draw (`piste-linie` in `site/app.js` now draws runway and taxiway lines at their width); the
+  aircraft module paves the runways of `site/runways.mjs` in the aprons' colour with a dashed centreline from zoom 14.
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
   relay knows it (the nearest airport's within 40 km, else sea level: the map is flat). The card shows the same
   height. Drawn true up to 1,000 m, above that 40 % of the rest (a jet at 11 km is drawn
   at 5 km, below the camera of a tilted city view).
-- **Models**: five shapes of a few dozen faces (small high-wing plane with a propeller, regional jet, narrow body,
-  wide body, helicopter with its rotor disc), white with a light belly, dark windscreen, grey engines, the airline's
-  colour on the fin, an ink outline about 1.5 px wide, the sun as on the vehicles. Real size close up; further out at
-  least 20 to 40 px long by kind. A soft shadow on the ground under each, fainter the higher it flies, and in a tilted
-  view a dashed line from the shadow up to the aircraft. All drawn instanced: three draws of instances plus the outline
-  pass, one buffer upload a frame.
+- **Models**: 330 ICAO type codes onto 41 procedural models with real length, span and fuselage diameter (A319,
+  A320, A321 and their neo; 737-700, -800, -900 and MAX; A220; E175, E190, E195 and E2; CRJ and Fokker with rear
+  engines and T-tail; Dash 8-400, ATR 72 and ATR 42 high-winged with six-bladed propellers; A330-200/-300, A350-900/
+  -1000, 777-200 and -300ER, 787-8/-9/-10, 767, 747 with its hump and four engines, A340, A380 with its double deck;
+  three sizes of business jet; Caravan, Cessna 172, PA-28, DA40, PC-12, TBM; twins as a DA42 and a King Air; light
+  and medium helicopters with main and tail rotor); other types by the relay's class. Engines under the wings at their
+  span share, on the tail or on the nose; T-tails where true; winglets in the airline's colour; cabin windows and
+  windscreen; propellers and rotors turning (blades over a faint disc, in the fragment shader). The gear folds into its
+  bay below 300 m near an airport and on the ground (fixed on light aircraft and helicopters). The origin is the
+  ground under the main gear, so it rotates about the wheels and stands on the ground. Each model also in a plain
+  version (no gear, windows, pylons) used while it is under 70 px long; 55,730 corners in all (16-bit indices, checked).
+  White with a light belly, the airline's colour on the fin, an ink outline about 1.5 px wide, the sun as on the
+  vehicles. Real size close up; further out at least 20 to 40 px long by class. A soft shadow as long as the model and
+  as wide as its wings, fainter the higher it flies, and in a tilted view a dashed line from the shadow up to the
+  aircraft. All drawn instanced: per model in view two draws (outline, body), plus shadows and lines, one buffer
+  upload a frame, written straight into one array.
 - **Badges**: the callsign (else the registration, else the hex code) in white on the airline's colour, an ink rim,
   from zoom 9; below zoom 12 only where it does not cover another. Drawn from one texture of 256 slots, a slot written
   when a new callsign shows.
@@ -193,13 +229,44 @@ The first frame with aircraft takes about 90 ms (the models built, the shaders c
 aircraft's place sampled 10 times a second for 20 s across eleven readings and their blends (1,791 steps): no step
 against its heading over 0.5 m, no jump; the hold that prevents it acted in 52 to 65 frames.
 
+### 2026-12-06: runways, turns, models
+
+Recordings: 25 minutes of adsb.fi answers round VIE (0:26 to 0:51, 750 answers, 12 aircraft, one landing on 29, no
+take-off at that hour), and a synthetic one (`scen1`, 7 aircraft: landings on 29, 34 and 11, take-offs from 29 and 16,
+a go-around, a circling E195) with ADS-B's faults: 6 m scatter, 25 ft steps, height bias of up to 60 ft, the ground flag
+3 s late, ages 0.1 to 1.5 s, every seventh answer 4 s old, gaps of 12 to 14 s over a touchdown and a lift-off.
+`scripts/test_air_motion.mjs` at 30 and 60 fps over both: no step backwards, no jump, on the ground on the runway always
+within its width and between its ends. Without scatter the drawn speed of the circling E195 stays at 110 m/s except
+where its turn reverses (up to 126 m/s for a few seconds); with the 6 m scatter 99 to 125 m/s; a real 777 in cruise
+240 to 260 m/s (true 251). The real A319: over the threshold at 15.6 m, touchdown 400 m on, braking at most 2.5 m/s2.
+
+Aircraft CPU per frame, the original and the new code back to back with 700 aircraft (a synthetic reading), the
+machine busy (load 60 to 70 on 32 cores, so all numbers are higher than on 2026-12-05):
+
+| View | Original | New |
+|---|---|---|
+| 1440 x 900, zoom 8, 700 drawn | 1.8 to 2.0 ms (3.4 forced) | 2.9 ms (4.3 forced) |
+| 1440 x 900, zoom 10 tilted, 227 drawn | 0.9 to 1.0 ms (0.6 forced) | 1.7 to 3.0 ms (2.2 forced) |
+| 480 x 320, zoom 8, 131 drawn | 0.3 to 0.9 ms (0.4 forced) | 0.6 to 1.0 ms (0.6 forced) |
+
+Frames per second as fast as it can draw were within the noise of each other (2.7 and 2.7 at zoom 8). The motion
+alone (Deno, 600 aircraft at 60 fps): 0.58 ms a frame, about 1 microsecond an aircraft; taking in a reading of 600
+aircraft 2.8 ms.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
 - The board is inferred: no schedule, no flight numbers, times estimated, an aircraft that lands while the region is
   not read is missed, and the first minutes after the relay starts lack history.
 - Routes from standing data are often stale; the plausibility check hides wrong ones, so many rows say "Herkunft offen".
-- The model class comes from type lists; uncommon types fall back to their emitter category.
+- The model class comes from type lists; uncommon types fall back to their emitter category. Proportions beyond
+  length, span and diameter (wing position, chord, fin, engine placement) are rules of thumb, not per type.
+- Runways from OpenStreetMap without displaced thresholds or the elevation of each end; the landing aims 400 m past
+  the threshold whatever the type; the take-off does not know the intersection it starts from.
+- A landing with readings late (the ground flag came 14 s after touchdown at VIE) is first drawn rolling too fast and
+  then brakes harder than it did; a take-off whose readings stop at rotation climbs by a profile, not by its own rate.
+- The aircraft code costs about 1.5 to 2.5 times the CPU per frame of 2026-12-05 (more per aircraft: turn, blend,
+  runway, attitude).
 - Ground height is the nearest airport's, so over the Alps planes are drawn above a flat map at their height above
   the sea.
 - Outside the configured regions (and far from European capitals) there are no aircraft.
