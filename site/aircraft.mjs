@@ -1100,6 +1100,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 
   map.addLayer(modelLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(badgeLayer);
+  // (the badges stay the top layer: the blips, stations and other layers added after the aircraft started would
+  // otherwise lie over them, a station's symbol over a badge, a café's blip over a "+3")
+  map.on("styledata", () => {
+    try {
+      const order = map.getLayersOrder();
+      if (order.at(-1) !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id);
+    } catch { /* the style is being replaced */ }
+  });
 
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); if (!pollTimer && !busy) schedule(0); });
   // a view somewhere else (a jump, a search): read at once, not after the pause
