@@ -670,7 +670,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
       const pitch = map.getPitch(), c = map.getCenter();
-      const mpp = metresPerPx(c.lat, z), far = farScale(z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk;
+      const mpp = metresPerPx(c.lat, z), far = farScale(z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk, SH = geo.shadowOf;
       // first which mesh each aircraft takes (its model, in detail once it is 70 px long or more), then the instances
       // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
       counts.fill(0);
@@ -699,7 +699,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
-        counts[mi]++; counts[SHADOW]++;
+        counts[mi]++; counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
       }
@@ -725,12 +725,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
         inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
-        // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
-        i = at[SHADOW]++ * ST;
-        inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
-        inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
-        inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
-        inst[i + 11] = p.alpha * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
+        // the shadow straight under it: its own outline from above (wings, tail, engines), turned with its heading. Drawn
+        // twice: the core, darker, and a little wider and fainter for a soft edge; the higher it flies the more of it is
+        // edge (the core fades out by 3 km, the edge spreads to a third more), as a shadow from far up is softer
+        const kh = Math.min(1, h / 3000), si = SH[p.model];
+        for (const [spread, a] of [[1, 0.3 * (1 - kh)], [1.07 + 0.28 * kh, 0.1 + 0.05 * (1 - kh)]]) {
+          i = at[si]++ * ST;
+          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
+          inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
+          inst[i + 6] = spread; inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
+          inst[i + 11] = p.alpha * a; inst[i + 12] = 0; inst[i + 13] = 0;
+        }
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
           inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
@@ -761,7 +766,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.depthMask(false);
-        drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
+        for (let mi = SHADOW; mi < STALK; mi++) drawMesh(mi, starts[mi], counts[mi]);
         drawMesh(STALK, starts[STALK], counts[STALK]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
@@ -1028,9 +1033,10 @@ void main() {
     return;
   }
   if (a_m > 4.5 && a_m < 5.5) {
-    p.y *= i_att.x;
-    vec2 en = f * p.x + l * p.y;
-    v_n = vec3(0.0, 0.0, 1.0);
+    // (the shadow: the model's outline from above, in its own metres on the ground, spread by i_att.x; a_n.z its
+    // strength there: a rotor's disc is fainter than the body)
+    vec2 en = (f * p.x + l * p.y) * i_att.x;
+    v_n = a_n;
     gl_Position = place(vec3(en * i_s, 0.0));
     return;
   }
@@ -1057,11 +1063,7 @@ in vec3 v_n; in vec3 v_c; in float v_a; in float v_m; in float v_z; in vec2 v_uv
 void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
-  if (m == 5) {
-    float a = 1.0 - smoothstep(0.55, 1.0, length(v_uv));
-    o = vec4(0.04, 0.07, 0.12, 1.0) * a * v_a;
-    return;
-  }
+  if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
   if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);
@@ -1100,6 +1102,23 @@ void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
    Exported for the checks ---------- */
 export function geometry() {
   const v = [], ix = [], extra = [], meshes = [], detail = {}, low = {}, spins = [];
+  // the outline from above of the model being built (in detail), for its shadow: convex pieces that do not overlap
+  // (the fuselage in strips, the wings and tailplanes from its sides out, the engines' parts ahead of the wing), so the
+  // shadow is the same darkness everywhere; [x, y] in model metres, each piece with its strength
+  let plan = null;
+  const piece = (pts, k = 1) => { if (plan) plan.push({ pts, k }); };
+  const both = (pts, k = 1) => { piece(pts, k); piece(pts.map(([x, y]) => [x, -y]), k); };
+  // (the fuselage's half width at x, from its stations [x, half width])
+  const widthAt = (fus, x) => { for (let i = 0; i + 1 < fus.length; i++) if (x >= fus[i][0] && x <= fus[i + 1][0]) return fus[i][1] + ((fus[i + 1][1] - fus[i][1]) * (x - fus[i][0])) / (fus[i + 1][0] - fus[i][0] || 1); return 0; };
+  const strip = (fus) => { for (let i = 0; i + 1 < fus.length; i++) piece([[fus[i][0], -fus[i][1]], [fus[i + 1][0], -fus[i + 1][1]], [fus[i + 1][0], fus[i + 1][1]], [fus[i][0], fus[i][1]]]); };
+  // a wing or tailplane from the fuselage's side out: trailing edge x0 and leading edge x1 at the middle, half span,
+  // the tip's leading edge `sweep` further back with chord `tip`
+  const planWing = (fus, x0, x1, span, sweep, tip) => {
+    // (at the fuselage's side, a share k of the half span out: the leading edge swept back by that share, the chord
+    // between the root's and the tip's)
+    const y0 = Math.min(span * 0.9, widthAt(fus, (x0 + x1) / 2)), k = y0 / span, lk = x1 - sweep * k, ck = (x1 - x0) + (tip - (x1 - x0)) * k;
+    both([[lk, y0], [x1 - sweep, span], [x1 - sweep - tip, span], [lk - ck, y0]]);
+  };
   const vert = (p, n, m, o) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], m); extra.push(o || null); return v.length / 7 - 1; };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -1236,6 +1255,20 @@ export function geometry() {
       disc([xf + ed * 0.2, s * y, z], sp.pd / 2, sp.props, "x", hi ? 16 : 10);
       if (sp.high) { mainY = y; mainTop = z - ed * 0.4; }
     }
+    // the outline from above, for the shadow
+    if (plan) {
+      const fus = st.map((q) => [q[0], q[1]]);
+      strip(fus);
+      planWing(fus, xw - cr, xw, S / 2, sweepX, ct);
+      if (sp.tt) planWing(fus, fx1 - fSweep - tc * 0.9, fx1 - fSweep + tc * 0.1, tSpan, tSpan * 0.4, tc * 0.55);
+      else planWing(fus, -L / 2 + L * 0.04, -L / 2 + L * 0.04 + tc, tSpan, tSpan * Math.tan(32 * R), tc * 0.4);
+      // (the engines: on the wing the part ahead of its leading edge; on the tail beside the fuselage)
+      if (sp.eng === "wing" || prop) for (const f of sp.ey) {
+        const y = f * (S / 2), front = sp.eng === "wing" ? lead(y) + el * 0.55 : lead(y) + el * 0.42 + ed * 0.45, x0 = lead(Math.max(0, y - ed / 2));
+        if (front > x0) both([[x0, y - ed / 2], [front, y - ed * 0.35], [front, y + ed * 0.35], [x0, y + ed / 2]]);
+      }
+      if (sp.eng === "rear") { const y = r + ed * 0.6 + 0.15, xf = -L / 2 + L * 0.36; both([[xf - el, y - ed / 2], [xf, y - ed / 2], [xf, y + ed / 2], [xf - el, y + ed / 2]]); }
+    }
     // the gear: nose gear under the cockpit, main gear under the wing (high-winged turboprops: under the nacelles)
     const ground = -(rz + sp.hb), wr = clamp(D * 0.16, 0.28, 0.65), wide = S > 50;
     if (hi) {
@@ -1259,6 +1292,13 @@ export function geometry() {
     else wing(-L / 2 + 0.05, -L / 2 + 0.05 + L * 0.11, r * 0.3, S * 0.18, 0.15, L * 0.08, 0.08, 0, 0);
     tube([[L / 2, r * 0.3, -r * 0.1], [L / 2 + 0.25, r * 0.06, -r * 0.1]], n, 6);
     disc([L / 2 + 0.06, 0, -r * 0.1], sp.pd / 2, sp.props, "x", hi ? 14 : 10);
+    if (plan) {
+      const fus = [[-L / 2, r * 0.18], [-L / 2 + L * 0.35, r * 0.6], [-L / 2 + L * 0.6, r], [L / 2 - L * 0.2, r], [L / 2 - L * 0.06, r * 0.75], [L / 2, r * 0.3]];
+      strip(fus);
+      planWing(fus, xw - cw, xw, S / 2, 0.15, cw * 0.75);
+      if (sp.tt) planWing(fus, -L / 2 + fc - finH * 0.5 - L * 0.09, -L / 2 + fc - finH * 0.5, S * 0.18, 0.15, L * 0.07);
+      else planWing(fus, -L / 2 + 0.05, -L / 2 + 0.05 + L * 0.11, S * 0.18, 0.15, L * 0.08);
+    }
     const ground = -(r + sp.hb), wr = 0.22 * Math.max(1, D / 1.2), mainX = xw - cw * 0.8;
     if (hi) {
       gear(L / 2 - L * 0.1, 0, -r * 0.5, ground, wr * 0.85, 1, 0.4);
@@ -1275,6 +1315,18 @@ export function geometry() {
     fin(-L * 0.63, -L * 0.53, r * 0.4, r * 1.6, r * 0.5, L * 0.05, 0.08, 1);
     wing(-L * 0.58, -L * 0.53, r * 0.5, r * 1.1, 0, L * 0.04, 0.06, 0, 0);
     tube([[-0.5, r * 0.25, r + 0.1], [0.6, r * 0.25, r + 0.1]], 5, 6);
+    if (plan) {
+      const fus = [[-body * 0.45, r * 0.45], [-body * 0.2, r * 0.95], [body * 0.25, r], [body * 0.45, r * 0.75], [body * 0.55, r * 0.25]];
+      strip(fus);
+      // (the tail boom up to the cabin, and the main rotor's disc, faint; over the cabin a little darker, as a real one)
+      piece([[-L * 0.62, -0.12], [-body * 0.45, -r * 0.3], [-body * 0.45, r * 0.3], [-L * 0.62, 0.12]]);
+      const ri = 0.01, ro = sp.S / 2, n = 20;
+      if (ro > ri) for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * 2 * Math.PI, a1 = ((k + 1) / n) * 2 * Math.PI;
+        if (Math.cos((a0 + a1) / 2) < -0.92 && ro > L * 0.3) continue;   // (where the boom runs through it)
+        piece([[ri * Math.cos(a0), ri * Math.sin(a0)], [ro * Math.cos(a0), ro * Math.sin(a0)], [ro * Math.cos(a1), ro * Math.sin(a1)], [ri * Math.cos(a1), ri * Math.sin(a1)]], 0.35);
+      }
+    }
     const ground = -(r + 0.55);
     for (const s of [1, -1]) {
       box([-body * 0.4, s * r * 0.9 - 0.05, ground], [body * 0.45, s * r * 0.9 + 0.05, ground + 0.1], 8);
@@ -1286,9 +1338,13 @@ export function geometry() {
   }
 
   // each model twice: in detail (windows, pylons, gear) and plain; then the shadow and the line
+  const plans = {};
   for (const [id, sp] of Object.entries(SPEC)) for (const hi of [true, false]) {
     const first = ix.length, v0 = v.length / 7;
+    plan = hi ? [] : null;
     const { dx, dz } = (sp.kind === "heli" ? heli : sp.kind === "single" ? single : airliner)(sp, hi);
+    if (hi) plans[id] = plan.map((q) => ({ k: q.k, pts: q.pts.map(([x, y]) => [x + dx, y]) }));
+    plan = null;
     // (moved so that the main gear stands at the origin; the discs last, drawn over what is behind them)
     for (let i = v0; i < v.length / 7; i++) {
       v[i * 7] += dx; v[i * 7 + 2] += dz;
@@ -1302,10 +1358,18 @@ export function geometry() {
     spins.push(hi && sp.kind !== "jet");
     meshes.push({ id, hi, first, count: ix.length - first, verts: v.length / 7 - v0 });
   }
+  // each model's shadow: its outline from above as flat triangles (the normal's z: the strength), one mesh a model
+  const shadow = meshes.length, shadowOf = {};
+  for (const [id, pieces] of Object.entries(plans)) {
+    const first = ix.length;
+    for (const { pts, k } of pieces) {
+      const i = pts.map(([x, y]) => vert([x, y, 0], [0, 0, k], 5));
+      for (let j = 1; j + 1 < i.length; j++) ix.push(i[0], i[j], i[j + 1]);
+    }
+    shadowOf[id] = meshes.length;
+    meshes.push({ first, count: ix.length - first }); spins.push(false);
+  }
   let first = ix.length;
-  { const n = [0, 0, 1]; const a = vert([-1.1, -1.1, 0], n, 5), b = vert([1.1, -1.1, 0], n, 5), c = vert([1.1, 1.1, 0], n, 5), d = vert([-1.1, 1.1, 0], n, 5); ix.push(a, b, c, a, c, d); }
-  const shadow = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
-  first = ix.length;
   { const n = [0, 0, 1], b = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]; for (let k = 0; k < 4; k++) { const [x0, y0] = b[k], [x1, y1] = b[(k + 1) % 4]; const i = [vert([x0, y0, 0], n, 7), vert([x1, y1, 0], n, 7), vert([x1, y1, 1], n, 7), vert([x0, y0, 1], n, 7)]; ix.push(i[0], i[1], i[2], i[0], i[2], i[3]); } }
   const stalk = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
   if (v.length / 7 > 65535) throw new Error("aircraft models: too many corners for 16-bit indices");
@@ -1327,7 +1391,7 @@ export function geometry() {
       for (let j = 0; j < 3; j++) out[i * 10 + 7 + j] = s[j] / l;
     }
   }
-  return { v: out, ix: new Uint16Array(ix), meshes, detail, low, shadow, stalk, spins };
+  return { v: out, ix: new Uint16Array(ix), meshes, detail, low, shadow, shadowOf, stalk, spins, plans };
 }
 
 function program(gl, vs, fs) {
