@@ -493,6 +493,9 @@ const landPad = () => (innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, 
 let LAND_INFO = null;
 // the capitals with an address of their own (staedte.json "s", loaded with the world's cities below), for worldPlace
 let CAPS = null;
+// the island's outlines with their boxes, while countries are picked (and not moved to compare): what is on it
+let ISLAND_RINGS = null;
+const onIsland = (p) => ISLAND_RINGS.some(({ r, b }) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3] && inRing(p, r));
 const landName = (x) => (LANG === "de" ? x.de : x.n?.[LANG] ?? x.en);
 // one country alone as an island: its name (else null)
 const islandName = () => { const x = ISLAND.size === 1 ? LAND_INFO?.get([...ISLAND][0]) : null; return x ? landName(x) : null; };
@@ -1588,8 +1591,10 @@ function updateWhere() {
   if (COMPARE.on) name = tr("Größen vergleichen");
   if (!b && !COMPARE.on && (!farOut || WORLD) && !(WORLD && map.getZoom() < 3.2) && map.getLayer("places-q")) {
     const c = map.project(center), cv = map.getCanvas(), r = Math.max(120, Math.min(cv.clientWidth, cv.clientHeight) / 2);
+    // (on an island only a place on it: worked out here, the map's own test for that, "within", misses names of the
+    // tiles at some zooms)
     const near = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ["places-q"] })
-      .map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
+      .filter((f) => !ISLAND_RINGS || onIsland(f.geometry.coordinates)).map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
     const pr = near?.[1].properties;
     if (near) name = (LANG === "de" ? pr["name:de"] : NAME_KEYS.map((k) => pr[k]).find(Boolean) || pr["name:en"]) || pr["name:latin"] || pr.name || name;
   }
@@ -7219,6 +7224,7 @@ if (WORLD) {
       map.setProjection({ type: "globe" }); map.setRenderWorldCopies(true); if (baseMinZoom != null) map.setMinZoom(baseMinZoom);
       map.getSource("w-mask").setData(emptyFC); map.getSource("w-coast").setData(emptyFC); map.getSource("w-insel").setData(emptyFC); map.getSource("w-glow").setData(emptyFC);
       for (const id of Object.keys(BASE_FILTER)) if (map.getLayer(id)) map.setFilter(id, BASE_FILTER[id]);
+      ISLAND_RINGS = null;
       return;
     }
     let sets = await Promise.all([...picked].map(async (id) => {
@@ -7256,10 +7262,12 @@ if (WORLD) {
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
     // and the place the readout names (updateWhere): one on the island, not one under the sea around it
-    if (map.getLayer("places-q")) { BASE_FILTER["places-q"] ??= map.getFilter("places-q"); map.setFilter("places-q", ["all", BASE_FILTER["places-q"], inside]); }
-    // the tiles' place names too, kept above the sea but under the route and the player
+    ISLAND_RINGS = COMPARE.on ? null : merged.map((r) => ({ r, b: r.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]) }));
+    // the tiles' place names: under the sea, which covers the ones off the island (a filter to the island's outline,
+    // "within", is not reliable on the tiles' names: at some zooms it hid all of them, at others it let foreign ones
+    // through); comparing, none, the ground under a moved country belongs to somewhere else
     // (from the bottom up, so the stand-ins end on top and are still placed first)
-    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id, "route-casing"); }
+    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, COMPARE.on ? ["all", BASE_FILTER[id], inside] : BASE_FILTER[id]); map.moveLayer(id, "w-aussen"); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
     if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
