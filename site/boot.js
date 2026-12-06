@@ -66,6 +66,14 @@ function start(e) {
   }
   // open the line to the map tile server now, while the map code loads
   const pc = document.createElement("link"); pc.rel = "preconnect"; pc.href = "https://tiles.openfreemap.org"; pc.crossOrigin = ""; document.head.append(pc);
+  // a returning visit has everything on the device and starts in a second or two: still loading after fifteen, it hangs
+  // between two versions (a deploy while the home-screen app slept), and one reload fetches the new one. Once per tab
+  if (navigator.serviceWorker?.controller && !sessionStorage.getItem("tv-boot-retry"))
+    setTimeout(() => {
+      if (document.documentElement.dataset.map !== "loading") return;
+      try { sessionStorage.setItem("tv-boot-retry", "1"); } catch {}
+      location.reload();
+    }, 15000);
   import(`/app.js?v=${V}`).then(() => {
     document.documentElement.dataset.map = "ready";
     // a press on a HUD button before the map existed: do it now

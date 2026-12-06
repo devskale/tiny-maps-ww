@@ -608,7 +608,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now();
+  let lastPoseAt = performance.now(), stepped = false;
   function poses(now) {
     const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
@@ -737,7 +737,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (!on || z < minZoom || paused() || (!planes.size && !routeSel)) { pace(0, 0); return; }
       const t0 = TEST ? performance.now() : 0;
       const now = performance.now();
-      poses(now);
+      // (flying along, the camera has already moved the poses on for this frame, and stands where they are: moved on
+      // again here, the aircraft would sit a little ahead of where the camera looks, and rock to and fro with the frames)
+      if (!stepped) poses(now);
+      stepped = false;
       const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
       const pitch = map.getPitch(), c = map.getCenter();
@@ -963,7 +966,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   /* ---------- the badges: the callsign in the airline's colour, above the model, from mid zoom ---------- */
-  const SW = 128, SH = 32, COLS = 8, ROWS = 32, slots = new Map();
+  // (drawn at twice the size on sharp screens, where a badge is shown at two or three device pixels per CSS pixel: AS)
+  const AS = Math.min(devicePixelRatio || 1, 2) >= 1.5 ? 2 : 1, SW = 128 * AS, SH = 32 * AS, COLS = 8, ROWS = 32, slots = new Map();
   let atlas = null, atlasTex = null, atlasDirty = false, tagV = new Float32Array(64 * 32), slotUse = 0, groups = [];
   const more = new Map();   // the "+3" badges, one per count
   function slotFor(p) {
@@ -976,13 +980,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!atlas) { atlas = document.createElement("canvas"); atlas.width = SW * COLS; atlas.height = SH * ROWS; }
     const g = atlas.getContext("2d"), x = (slot % COLS) * SW, y = Math.floor(slot / COLS) * SH;
     g.clearRect(x, y, SW, SH);
-    g.font = '700 22px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-    const w = Math.min(SW - 2, Math.ceil(g.measureText(p.label).width) + 16);
+    g.font = `700 ${22 * AS}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
+    const w = Math.min(SW - 2 * AS, Math.ceil(g.measureText(p.label).width) + 16 * AS);
     p.tagW = w;
     // (squawking 7700, a general emergency: the rim red)
-    g.fillStyle = sos ? "#E0242B" : "#0A121E"; rr(g, x + 1, y + 1, w, SH - 2, 6); g.fill();
-    g.fillStyle = p.colour; rr(g, x + 3.5, y + 3.5, w - 5, SH - 7, 4); g.fill();
-    g.fillStyle = inkOn(p.colour); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(p.label, x + 1 + w / 2, y + SH / 2 + 1, w - 8);
+    g.fillStyle = sos ? "#E0242B" : "#0A121E"; rr(g, x + AS, y + AS, w, SH - 2 * AS, 6 * AS); g.fill();
+    g.fillStyle = p.colour; rr(g, x + 3.5 * AS, y + 3.5 * AS, w - 5 * AS, SH - 7 * AS, 4 * AS); g.fill();
+    g.fillStyle = inkOn(p.colour); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(p.label, x + AS + w / 2, y + SH / 2 + AS, w - 8 * AS);
     atlasDirty = true;
     p.slot = slot;
     return slot;
@@ -996,7 +1000,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // set does not flicker as they move. Aircraft on the ground whose badge has no room join the nearest shown badge
       // of one on the ground as a "+3" beside it, the crowd at a gate; a tap on that zooms in until they part)
       const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, placed = [], ground = [];
-      const sc = z < 11 ? 0.62 : 0.72, hh = (SH * sc) / 2 - 1, lift = 22, pad = 3;
+      // (sc: CSS pixels per atlas pixel; flying along the other aircraft's badges a size smaller, the view is full enough)
+      const sc = ((z < 11 ? 0.62 : 0.72) * (rideHex ? 0.8 : 1)) / AS, hh = (SH * sc) / 2 - 1, lift = 22 * (rideHex ? 0.8 : 1), pad = 3;
       const free = (r) => r[0] >= -40 && r[2] <= W + 40 && !placed.some((q) => r[0] < q[2] + pad && r[2] + pad > q[0] && r[1] < q[3] + pad && r[3] + pad > q[1]);
       const list = drawn.slice().sort((a, b) => (b.p.base.air - a.p.base.air) || ((b.p.tagOn ? 1 : 0) - (a.p.tagOn ? 1 : 0)) || (a.p.hex < b.p.hex ? -1 : 1));
       let n = 0;
@@ -1004,7 +1009,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (tagV.length < list.length * 64) tagV = new Float32Array(list.length * 96);
       const quad = (d, slot, w, dx, a) => {
         const hw = (w * sc) / 2;
-        const u0 = ((slot % COLS) * SW + 1) / atlas.width, u1 = ((slot % COLS) * SW + 1 + w) / atlas.width;
+        const u0 = ((slot % COLS) * SW + AS) / atlas.width, u1 = ((slot % COLS) * SW + AS + w) / atlas.width;
         const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height;
         let i = n * 32;
         for (const [ox, oy, u, v] of [[dx - hw, -hh - lift, u0, v0], [dx + hw, -hh - lift, u1, v0], [dx + hw, hh - lift, u1, v1], [dx - hw, hh - lift, u0, v1]]) {
@@ -1050,9 +1055,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         atlasDirty = true;
       } else gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-      if (atlasDirty) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); atlasDirty = false; }
+      if (atlasDirty) {
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        // (shrunk to half or less on screen: mipmaps, or the letters shimmer)
+        if (AS > 1) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+        atlasDirty = false;
+      }
       gl.useProgram(progTag.p);
-      gl.uniform2f(progTag.u.u_px, (2 * devicePixelRatio) / gl.drawingBufferWidth, (2 * devicePixelRatio) / gl.drawingBufferHeight);
+      // (CSS pixels to clip space by the canvas's own size: the map draws at most two device pixels per CSS pixel, so on
+      // a phone with three the device pixel ratio made every badge half as big again as meant)
+      const cw = map.getCanvas().clientWidth || 1, ch = map.getCanvas().clientHeight || 1;
+      gl.uniform2f(progTag.u.u_px, 2 / cw, 2 / ch);
       gl.uniform1i(progTag.u.u_tex, 0);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindBuffer(gl.ARRAY_BUFFER, tagBuf); gl.bufferData(gl.ARRAY_BUFFER, tagV.subarray(0, n * 32), gl.DYNAMIC_DRAW);
@@ -1087,6 +1100,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 
   map.addLayer(modelLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.addLayer(badgeLayer);
+  // (the badges stay the top layer: the blips, stations and other layers added after the aircraft started would
+  // otherwise lie over them, a station's symbol over a badge, a café's blip over a "+3")
+  map.on("styledata", () => {
+    try {
+      const order = map.getLayersOrder();
+      if (order.at(-1) !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id);
+    } catch { /* the style is being replaced */ }
+  });
 
   for (const ev of ["movestart", "click", "touchstart", "mousedown", "wheel"]) map.on(ev, () => { lastInput = performance.now(); if (!pollTimer && !busy) schedule(0); });
   // a view somewhere else (a jump, a search): read at once, not after the pause
@@ -1170,6 +1191,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
+    step(now) { poses(now); stepped = true; },
     poseNow(hex) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;

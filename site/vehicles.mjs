@@ -1707,7 +1707,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     gl.useProgram(progTag.p);
     gl.uniformMatrix4fv(progTag.u.u_matrix, false, matrix);
-    gl.uniform2f(progTag.u.u_px, 2 * devicePixelRatio / gl.drawingBufferWidth, 2 * devicePixelRatio / gl.drawingBufferHeight);
+    // (CSS pixels to clip space by the canvas's own size: the map draws at most two device pixels per CSS pixel, so on a
+    // phone with three the device pixel ratio made every display half as big again as meant)
+    gl.uniform2f(progTag.u.u_px, 2 / (map.getCanvas().clientWidth || 1), 2 / (map.getCanvas().clientHeight || 1));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(progTag.u.u_tex, 0);
     if (!count) return;
     gl.bindVertexArray?.(null);
