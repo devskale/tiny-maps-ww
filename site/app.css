@@ -1262,4 +1262,5 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-cockpit { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .fly-cockpit svg { width: 100%; height: 100%; display: block; }
 /* (the side windows are open too: the legend would show through them) */
-body.in-cockpit .legend, body.in-cockpit #bezirk { visibility: hidden; }
+/* (in the cockpit the map shows only through the windows: no place pins or names floating over the deck) */
+body.in-cockpit .legend, body.in-cockpit #bezirk, body.in-cockpit .maplibregl-marker { visibility: hidden; }
