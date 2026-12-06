@@ -4288,11 +4288,11 @@ function flyQuiet(on) {
   } catch { /* as before */ }
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
-    flyGate(true); flyPixels(true); flyBlips(true);
+    flyGate(true); flyPixels(true); flyBlips(true); mini?.fly(true);
     try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
-    flyGate(false); flyPixels(false); flyBlips(false);
+    flyGate(false); flyPixels(false); flyBlips(false); mini?.fly(false);
     try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
   }
 }
@@ -8041,7 +8041,9 @@ const lookMini = () => !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mi
 // (on the world map: whether the view is over Austria, near enough for the photos)
 const miniHere = () => {
   if (!WORLD) return true;
-  if (map.getZoom() < 8) return false;
+  // (flying along, the map's zoom is the camera's distance to the aircraft: zooming out then switched the look off and
+  // on. There it goes by where the aircraft is only, see fly in site/miniatur.mjs)
+  if (!flying && map.getZoom() < 8) return false;
   const c = map.getCenter();
   return AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
 };
@@ -8063,7 +8065,7 @@ async function applyLook() {
       onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
       outside: !ISLE ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
-  const go = () => { mini.set(miniWanted()); setBuildings(); };
+  const go = () => { mini.fly(!!flying); mini.set(miniWanted()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
