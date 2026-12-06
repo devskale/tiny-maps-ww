@@ -2302,7 +2302,9 @@ function closeCard() {
     $("cardEgo").textContent = tr("Fahrersicht");
   }
   $("cardRide").hidden = true;
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); trains?.veh.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead();
+  if (followPad) { restorePadding(followPad); followPad = null; }   // (kept since following ended, see stopFollow)
+  vehicles?.follow(null); trains?.veh.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -3789,11 +3791,10 @@ function deskPad() {
 function startFollow(what) {
   stopFollow();
   if (riding || flying) return false;
-  const now = performance.now();
+  const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: map.getPadding(), padB: null, padR: null, clamp: map.getCenterClampedToGround?.() ?? true, want: null, sent: null };
-  // (an aircraft is held at the height it is drawn, not at its shadow: tilted, it stays in the middle as it climbs)
-  if (following.hex) map.setCenterClampedToGround?.(false);
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null };
+  followPad = null;
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
@@ -3804,10 +3805,24 @@ function startFollow(what) {
 }
 // a vehicle asked for from a station's departures (goToVehicle): followed as from its card's button
 function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? shownVehicle.line : "" }); }
-function followHold() {
-  // (MapLibre wants the middle as { lng, lat } here: an array made it throw inside its frame, and the map stood still)
-  const w = following?.want, center = w && { lng: w.center[0], lat: w.center[1] };
-  return w ? (following.hex ? { center, elevation: w.elevation } : { center }) : {};
+// (the padding from before following, kept while the card stays open after following ended: put back at once, a tilted
+// picture moved by tens of pixels as it was let go; closeCard puts it back)
+let followPad = null;
+// the map's middle that shows a point h metres up in the middle of the screen: where the line of sight through it meets
+// the ground, h·tan(pitch) further on along the bearing (an aircraft at the height it is drawn, not its shadow; the map's
+// middle stays on the ground, so letting go moves nothing and every zoom keeps the aircraft in the middle)
+function followSight(lng, lat, h, pitch, bearing) {
+  if (!(h > 0.5)) return [lng, lat];
+  const R = Math.PI / 180, d = h * Math.tan(Math.min(85, pitch) * R);
+  return [lng + (Math.sin(bearing * R) * d) / (111320 * Math.cos(lat * R)), lat + (Math.cos(bearing * R) * d) / 111320];
+}
+// (MapLibre's camera asks for the middle while a hand or an ease moves it: at the pitch and bearing it is about to draw.
+// It wants { lng, lat }: an array made it throw inside its frame, and the map stood still)
+function followHold(s) {
+  const w = following?.want;
+  if (!w) return {};
+  const [lng, lat] = followSight(w.lng, w.lat, w.h, s?.pitch ?? map.getPitch(), s?.bearing ?? map.getBearing());
+  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] } };
 }
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
@@ -3851,21 +3866,22 @@ function followStep(ts) {
   f.lostAt = 0;
   // (from where the map was to the vehicle in 0.6 s: the distance still to go shrinks to nothing, so once there the
   // middle is exactly where it is drawn, at any speed)
-  if (!f.from) { const c = map.getCenter(); f.from = { lng: c.lng - T.lng, lat: c.lat - T.lat, h: (map.getCenterElevation?.() ?? 0) - T.h }; }
-  const u = reduceMotion ? 1 : Math.min(1, (now - f.t0) / 600), k = 1 - u * u * (3 - 2 * u);
-  const center = [T.lng + f.from.lng * k, T.lat + f.from.lat * k], elevation = Math.max(0, T.h + f.from.h * k);
+  const pitch = map.getPitch(), bearing = map.getBearing(), G = followSight(T.lng, T.lat, T.h, pitch, bearing);
+  if (!f.from) { const c = map.getCenter(); f.from = [c.lng - G[0], c.lat - G[1]]; }
+  const u = reduceMotion ? 1 : Math.min(1, (now - f.t0) / 600), k = 1 - u * u * (3 - 2 * u), off = [f.from[0] * k, f.from[1] * k];
+  const center = [G[0] + off[0], G[1] + off[1]];
   // (on a phone in the middle of the map above the card, wherever it is pulled; on a computer left of a card that
   // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
-  f.padB = ease(f.padB ?? f.pad?.bottom ?? 0, cardPad()); f.padR = ease(f.padR ?? f.pad?.right ?? 0, deskPad());
-  f.want = { center, elevation };
+  f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
+  f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle)
   if (moving) return;
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - elevation) < 0.005 && Math.abs(last[3] - f.padB) < 0.05 && Math.abs(last[4] - f.padR) < 0.05) return;
-  f.sent = [center[0], center[1], elevation, f.padB, f.padR];
-  try { map.jumpTo({ center, ...(f.hex ? { elevation } : {}), padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+  if (last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05) return;
+  f.sent = [center[0], center[1], f.padB, f.padR];
+  try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
 }
 function stopFollow(note = "") {
   const f = following;
@@ -3874,23 +3890,9 @@ function stopFollow(note = "") {
   following = null;
   map.setTransformCameraUpdate?.(null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
-  // (an aircraft held in the air: the camera stays where it is, the map's middle back down on the ground)
-  // The middle slides down the same line of sight to the ground (further on along the bearing the more tilted) and the
-  // zoom goes out by the longer way to it: the picture does not move
-  if (f.hex) {
-    try {
-      const e = map.getCenterElevation?.() ?? 0;
-      map.setCenterClampedToGround?.(f.clamp);
-      if (e > 0.5) {
-        const c = map.getCenter(), R = Math.PI / 180, pr = Math.min(85, map.getPitch()) * R, br = map.getBearing() * R;
-        const k = (0.5 * map.getCanvas().clientHeight) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * R) / 2);
-        const D = (k * 40075016.686 * Math.cos(c.lat * R)) / (512 * 2 ** map.getZoom()), along = e * Math.tan(pr), D2 = D + e / Math.cos(pr);
-        const lat = c.lat + (Math.cos(br) * along) / 111320, lng = c.lng + (Math.sin(br) * along) / (111320 * Math.cos(c.lat * R));
-        map.jumpTo({ center: [lng, lat], zoom: Math.log2((k * 40075016.686 * Math.cos(lat * R)) / (512 * D2)), elevation: 0 });
-      } else map.jumpTo({ elevation: 0 });
-    } catch { map.setCenterClampedToGround?.(f.clamp); }
-  }
-  restorePadding(f.pad);
+  // (the card still open: the picture stays as it is, the padding from before goes back when the card closes)
+  if (!$("card").hidden) followPad = f.pad;
+  else restorePadding(f.pad);
   followButton();
   if (note) flash(note);
 }
@@ -3926,7 +3928,7 @@ function toggleFollow() {
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
-if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, padB: following.padB, padR: following.padR, every: following.every };
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
 // screen stays there)
 function restorePadding(pad) {
