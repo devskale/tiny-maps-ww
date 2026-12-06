@@ -446,12 +446,24 @@ function onRunway(p, P, n, dt, nowMs) {
     const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, s0 = s - along * dt;
     for (let i = 1; i <= n; i++) {
       const lagging = s0 + along * h * i - F.s;
-      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
+      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? 0 : flying ? 2 : 3);
       F.v = Math.max(0, F.v + a * h);
       if (i < n) F.s += F.v * h;
     }
-    // (on the ground with no fresh reading: slowing down as a roll-out does, never running on at landing speed)
-    if (landed) F.v = Math.min(F.v, Math.max(TAXI, Math.min(along, 18), b.gs - 1.6 * Math.max(0, (p.free?.T ?? 0) - b.t0 - 2), F.v - 3 * dt));
+    // (on the ground after the drawn touchdown: a roll-out of its own, not the readings' speed carried on (the readings
+    // say "on the ground" up to 20 s late, and the prediction ran on at approach speed): braking from the touchdown
+    // speed (the approach speed less 7 % lost in the flare) at 1.8 m/s2 (1.5 for long bodies, 2.1 for small aircraft:
+    // autobrake low and reverse; VIE's readings show 1.1 to
+    // 1.6 on runway 34, whose exits lie 1.4 to 3 km on) down to 13 m/s
+    // (25 kt, a rapid exit's speed), then slowly to taxi speed. The network takes it at the first ground reading, see
+    // site/ground.mjs, and turns it off where the readings did)
+    if (landed) {
+      const T = p.free?.T ?? 0, L = p.spec?.L || 38;
+      if (!F.td) F.td = { T, v: Math.max(F.v * 0.93, 15) };
+      const aB = L > 50 ? 1.5 : L < 25 ? 2.1 : 1.8, t = Math.max(0, T - F.td.T), t1 = Math.max(0, (F.td.v - 13) / aB);
+      const vT = t < t1 ? F.td.v - aB * t : Math.max(TAXI, 13 - 0.3 * (t - t1));
+      F.v = Math.min(F.v, vT);
+    }
     F.s += F.v * h;
     sR = F.s;
   }
