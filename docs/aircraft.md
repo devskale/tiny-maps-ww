@@ -91,54 +91,106 @@ timetable, times are estimates, a callsign is not always the flight number.
 
 ## The relay (`relay/air.mjs`)
 
-Deno, no dependencies, one file plus `relay/airports.json`.
+Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards), `grid.json` (the world grid),
+`world-airports.json` (3,242 airports with scheduled service, OurAirports, public domain, written by
+`scripts/air_airports.py`), and for tests only `synth.mjs`.
 
-- **Regions** (fixed, not arbitrary points, so answers can be shared): `wien` (60 nm round VIE, every 2 s while
-  wanted), `at` (250 nm round the middle of Austria: all of it and its neighbours up to Munich, Prague, Budapest,
-  Zagreb, Venice, every 6 s), and 22 European capitals (200 nm, every 15 s).
-- **Demand**: a region is read only while a map asked for a view touching it in the last minute (or it is listed in
-  `AIR_ALWAYS`). Of the wanted regions the most overdue is read next; never more than one request per `AIR_GAP_MS`
-  (1,100 ms) to adsb.fi. When many regions are wanted at once they are simply read less often.
-- **Answers**: `GET /air?b=west,south,east,north&z=zoom` the aircraft in that box (far out, below zoom 8, one per grid
-  cell, those in the air and the larger first; at most 800), `GET /air/board?apt=LOWW` or `?lat=&lon=` an airport's
-  board, `GET /air/flight?hex=` one aircraft's airline, type, route (both airports with their place), state, the
-  relay's clock (`now`), since when it is in the readings (`first`), its take-off where the relay saw it at the
-  airport it came from (`dep: {t, est}`, est when worked out from how far it had come when first seen climbing out),
-  the landing it expects when it is coming down at the one it goes to (`eta`), and its height and speed over the last
-  half hour (`hist`: [time, ft, kn], one every 30 s at most, 60 at most, kept with the aircraft and gone with it),
-  and `pending` while its route and airline files are still being fetched (the card then asks again, and says no
-  route only once it is not pending), `GET /air/health`. JSON, gzip when
-  asked, `Cache-Control: public, max-age=1` (board 5 s, flight 10 s), the same question within a second answered from
-  memory, CORS only for the origins in `AIR_ORIGINS`, at most 10 questions a second per address.
+- **Fast regions** (fixed, so answers can be shared): `wien` (60 nm round VIE, every 2 s), `at` (250 nm round the
+  middle of Austria, every 6 s), and 22 European capitals (200 nm, every 15 s). Wanted only by a close view: zoom 5
+  or closer and a view radius at most six times the region's (a world or continent view would otherwise want all 24
+  at their rates, three times the budget), or `AIR_ALWAYS`.
+- **World grid** (2026-12-06): 272 fixed circles of 250 nm (`relay/grid.json`, `scripts/air_grid.py`). Laid out in
+  hexagonal rows 232 nm apart between 56 S and 72 N (the farthest point of a kept circle is 231 nm from a kept
+  middle), and kept where they cover land with one of the world map's 386 cities, land in a busy box (USA, Europe,
+  East Asia, India, the Gulf ...), a busy sea lane (North Sea, Mediterranean, Gulf of Mexico, Caribbean, East and South
+  China Sea, Persian Gulf ...) or one of 12 remote hubs (Anchorage, Honolulu, the Canaries, Mauritius, Guam ...):
+  272 of 955. Empty ocean, the polar caps, empty deserts and tundra are left out. Each has a prior weight (cities,
+  capitals, busy boxes); the relay then learns each circle's traffic from its readings (half old, half new), so one
+  that keeps coming back empty is soon read seldom.
+- **Demand and budget**: still one request per `AIR_GAP_MS` for everyone (the VPS: 2,000 ms, half adsb.fi's limit).
+  A fast region that is due goes first. In the gaps a grid circle a view covered in the last minute: in the view's
+  box and within its radius of its middle (the client sends `c=lon,lat` and `r=km`, capped at 8,000 km: on the globe
+  only the side turned to the viewer), not read in the last 6 s, not lying 150 nm deep inside a fast region that is
+  read; the one with the most time since its reading times its traffic times how near the view's middle it lies (1 in
+  the middle, 0.3 at the edge). Never read or 10 minutes old: before all others. For a view over 5,000 km round
+  (the whole globe), one circle per 10 degree square, the busiest: the answer holds one aircraft per square anyway.
+  Nobody looking: no request. The fallback (adsb.lol) only ever reads the fast regions, never the grid.
+- **Riding along** (`ride=hex`): the aircraft's fast region is wanted at its rate; outside them its grid circle is
+  read at most every 3 s and weighs thirty times more.
+- **Kept between readings**: every aircraft is kept and moved on (`moveOn`): along the great circle its track starts,
+  or towards its destination when its checked route is already known and it heads there (no route lookups for
+  that); climbing or sinking at its rate for two minutes at most, never below 2,000 ft (unless lower), never past its
+  destination; a low descent (under 3,000 ft) not past 30 s; standing on the ground it stays. Gone after 270 s (90 s on
+  the ground), or after 60 s once a circle that had it was read again without it (25 s when low near an airport:
+  it landed or dropped below the receivers).
+- **A worldwide source** (none yet): `GLOBAL` holds the interface (`fetchAll()` every 60 s at least, only while some
+  view wants a grid circle; it then stands in for the grid). An OpenSky adapter is written and switched off: nothing
+  calls it unless `AIR_GLOBAL=opensky` is set and `--allow-net` names its host; its licence for a live product is
+  pending.
+- **Routes ahead of time**: every aircraft with an airline's callsign gets its route worked out in the background as
+  soon as it is seen (again after a new reading, at most once a minute), from the standing-data files already held;
+  a missing file is fetched as before, one a second, by priority (an open card, aircraft handed out lately, then the
+  rest), at most three waiting at a time for the background, 600 files kept. On the first view the relay warms the
+  common airlines' route files (AUA DLH RYR EZY WZZ EWG ... UAE QTR) and the airport files of Europe, the Gulf and
+  North Africa: about seventy files, a second apart.
+- **Answers**: `GET /air?b=west,south,east,north&z=zoom&c=lon,lat&r=km[&ride=hex]` the aircraft in that box (far
+  out, below zoom 8, one per square, the one shown before kept; at most 800), with `ap` (the airports the rows name:
+  IATA, city, name, place) and `al` (the airlines' names). `GET /air/board?apt=` or `?lat=&lon=` an airport's board
+  (with `avinor` at Norway's airports), `GET /air/flight?hex=` as before plus `trail` (its way over the last half
+  hour: [time, lat, lon, ft], a place every 8 s or sooner in turns, 240 at most) and `usual` (below), `GET
+  /air/trace?hex=` its earlier flights today, `GET /air/health` (with `grid`: circles wanted and the age of each).
 - **Row**: `[hex, callsign, type, registration, lat, lon, altitude ft (null on the ground), ground speed kt, track,
-  vertical rate ft/min, seconds since the position, model class S/R/N/W/H, state "L:LOWW"/"D:LOWW"/"", ground height m]`.
-- **Model class**: by ICAO type code (lists of wide bodies, regional types, narrow bodies, helicopters, a pattern for
-  small planes and business jets), by the emitter category only when the type says nothing (OE-XCH, a Cessna 441
-  sent with the helicopter category, stays a small plane). Towers, ground vehicles and category C entries are dropped.
-- **Replay**: `AIR_REPLAY=reading.json` plays a recorded adsb.fi answer: every aircraft flies on along its track,
-  climbs or sinks at its rate, lands at VIE when it reaches the field, with a little jitter and every seventh reading
-  4 s old (to test the smoothing). A file of many answers, one a line (JSON Lines, as adsb.fi gave them every 2 s),
-  is played as it was recorded, round and round, each aircraft as old as it was then (`AIR_REPLAY_AT=s` starts that
-  many seconds in). No ADS-B request at all; routes still come from standing data unless `AIR_NO_ROUTES=1`.
-- **Ages and ground tracks**: a row's age to 0.01 s (0.1 s was 5 m of scatter at jet speed). On the ground the
-  heading, not the track: adsb.fi kept an A319 turning off the runway at VIE on "track 295.66", the one from the air,
-  for half a minute while its heading turned with it.
+  vertical rate ft/min, seconds since the position (0 when the relay moved it on), class S/R/N/W/H, state
+  "L:"/"D:"/"G:" (going around) + ICAO or "", ground height m, seconds since the real reading, route "FROM-TO" | "-"
+  (none fits) | "" (not known yet), take-off seen (s) or null, 1 when that take-off was worked out, expected landing
+  (s) or null, usual landing time today (s) or null, with no callsign now its last airline callsign and when (s),
+  the airframe's learnt airline (three letters) or null, its transponder code while the reading is at most a minute
+  old or null]`. The columns after the 14th are new; an older client ignores them, a newer client copes without them.
+- **Take-offs and landings per leg**: a new leg at an airport starts when the airframe is on the ground there 20
+  minutes after it took off from there, or comes in to land there 10 minutes after (BUD-X-BUD-TLV kept its first
+  take-off); a take-off is sent only while it can belong to the flight now (not older than the route at 150 m/s and
+  an hour more).
+- **The airline of an airframe**: the airline callsign prefixes each transponder (hex) sent, a sighting a callsign
+  and at most one an hour (also the callsigns in an adsb.lol trace), each weighing half after three weeks; over 80 %
+  of the weight and two sightings make it the airframe's airline (`ownerFrom`), kept 90 days. A new owner (a sale,
+  a merger) after its newest three sightings on two days, the old one as `was`; one day under another callsign (a
+  wet lease) changes nothing and shows as "betrieben von". A live callsign always wins. `callsigns.json` (the last
+  callsign per hex, three days) and `owners.json` are kept in `AIR_STATE_DIR` next to the day files.
+- **Earlier flights today** (`/trace`): adsb.lol's `/1/trace/full/{hex}` (readsb's trace format) through the relay,
+  once per card, kept ten minutes, at most `AIR_TRACE_PER_DAY` (400) a day, and never when adsb.lol says fewer than
+  100 of the address's 500 are left: the fallback keeps those (`AIR_FALLBACK_PER_DAY` now 100 by default, was 400).
+  Each stretch in the air is a flight (split on the trace's new-leg flag or a gap of 20 minutes while low); its
+  airports the world airport nearest its last point on the ground before (first after), or its first (last) point
+  when low. Checked on one real trace (an A350-1000 in cruise: the stretch before has no airport, so it is left out)
+  and on made-up ones; ODbL, the card credits "adsb.lol (ODbL)".
+- **Usual times**: the take-offs and landings the relay sees (board airports: from the boards, not worked-out ones;
+  other airports: ground to air or back between two readings at most 90 s apart, within 6 km of a world airport),
+  per callsign, with the route it had then; no extra request. Kept in memory for 21 days and, with `AIR_STATE_DIR`,
+  in a file a day (`events-YYYY-MM-DD.ndjson`), those older than 45 days deleted, read back at start. A usual time
+  only with at least three on the same route in the last 14 days, their spread (median distance from the median)
+  under 15 minutes; the same weekday's when there are three in three weeks; a new schedule once its newest three all
+  lie over half an hour away on one side (two: none yet); one late day changes nothing. A go-around is no landing.
+- **Avinor** (NLOD 2.0): `https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=OSL` per airport, only
+  while someone looks at its board, every three minutes at most, kept: planned and new times, cancelled, departed,
+  arrived, matched to what the relay saw by callsign (IATA flight number to ICAO by the airlines file). For OSL and
+  Norway's other airports in the world list; each board says "Flight data from Avinor." with a link to avinor.no.
+- **Go-arounds**: an aircraft that was landing and climbs away low and close is marked "G:" for two minutes, counted
+  neither as landed nor as departed, and not learnt as a landing.
+- **Model class**, **replay**, **ages and ground tracks**: as before. `AIR_SYNTH=world` plays made-up traffic (9,000
+  flights between 95 hubs, `relay/synth.mjs`) in adsb.fi's form, for tests and screenshots: no network.
 
 ### What it needs to run on a server
 
-Deno 2 on the VPS (or the Pi), the two files of `relay/`, outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol` and
-`raw.githubusercontent.com`, and a public HTTPS name in front of it (for example `air.nenaj.at` through Caddy or the
-existing reverse proxy, proxying to `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1` so the per-address limit sees the real
-address). Run it as its own unprivileged user under systemd:
-`deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,127.0.0.1:8790 --allow-env --allow-read=/opt/air relay/air.mjs`
-with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR_ALWAYS=wien`, `Restart=always`,
-memory not measured (it holds a few thousand aircraft at most). Then on the site: set `AIR_ONLINE` in `site/app.js` to the relay's base URL (standalone it
-answers at the root, so `https://air.nenaj.at`; the client asks `<base>?b=...`, `<base>/board` and `<base>/flight`),
-and add that origin to `connect-src` in the three places that write
-the pages' Content Security Policy: the `/*` rule in `site/_headers`, `scripts/pages.py` (the static pages' rules)
-and `pageCsp()` in `worker.js`. Until `AIR_ONLINE` is set the feature stays dormant online: no setting, no request.
-Later, an own receiver on the Pi (readsb) can feed the relay directly instead of adsb.fi for the `wien` region (and,
-fed to adsb.lol, gives a feeder key with 7,200 requests a day).
+Deno 2 on the VPS (or the Pi), the files of `relay/` (`air.mjs`, `airports.json`, `grid.json`,
+`world-airports.json`), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
+`asrv.avinor.no`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
+`127.0.0.1:8790`, with `AIR_TRUST_PROXY=1`). As its own unprivileged user under systemd, with `StateDirectory=air`:
+`deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
+with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR_GAP_MS=2000 AIR_STATE_DIR=/var/lib/air`,
+`Restart=always`. Check whether the unit sets `AIR_FALLBACK_PER_DAY` itself: the default is now 100 (the traces take
+up to 400 of adsb.lol's 500). `ADSBLOL_KEY`, when there is one, is sent with the traces and the fallback. Memory:
+the grid test with 9,000 synthetic flights held 2,800 aircraft in a 22 to 98 MB heap (200 MB RSS with the test
+around it); up to 600 standing-data files come on top, not measured. Site side as before (`AIR_ONLINE`, CSP).
 
 ### On your own computer
 
@@ -291,6 +343,135 @@ aircraft 2.8 ms. Building the models, once, on the first frame with aircraft: 47
 `scripts/test_air_motion.mjs` passes on both recordings at 60, 30, 2 and 1 frames a second, also with every answer
 handed over twice (a client polls more often than the relay reads a region; a repeated answer is no new reading).
 
+### 2026-12-06 (later): the world, the card, flying along
+
+In the browser:
+
+- **Readings far apart**: the page sends the view's middle and radius. A row the relay moved on comes with the age
+  of its real reading: the aircraft fades from 30 s (to 40 % at about five minutes), and a reading kilometres from
+  where it is drawn is blended in slowly, never faster than 60 % of its speed backwards, so it never goes back nor
+  stands (an 8 km correction: never under 40 m/s, no step back).
+- **On final**: on a runway's approach it flies on down the approach for up to two and a half minutes without a
+  reading, still descending, to touchdown and roll-out (it stopped after 25 s and stood in the air); a reading after
+  a gap there is blended in; the never-backwards hold lets an aircraft in the air creep on at a third of its speed.
+  On the ground off a runway's roll a reading is carried on a few seconds only, easing to a stop.
+- **Go-arounds**: a reading on short final that climbs, stands higher or speeds up releases the glide path at once;
+  the drawn height never moves more than 15 m/s faster than the reading's climb or descent unless a runway's line
+  holds it fully. The card says "Startet durch in ..." or "Durchstarten".
+- **Shadow**: each model's own outline from above (fuselage strips, wings and tailplanes from its sides out, the
+  engines' parts ahead of the wing, a rotor's disc faint), pieces that do not overlap, straight under the aircraft,
+  turned with it, drawn twice (core and a wider fainter edge; the higher, the softer); after the models, depth tested.
+- **Route on the map**: for the aircraft whose card is open (switch "Route auf der Karte", remembered in
+  `tv-air-route`, on by default) or that one flies along with: the flown part (the relay's trail and the page's own
+  readings) as a ribbon four pixels wide in the airline's colour at the heights flown, with lines down to the ground
+  now and then; the rest to a known destination dashed along the great circle, climbing to a cruise level when it
+  climbs, coming down on 3 degrees. Pieces of one strip mesh, flat or on the globe as the models.
+- **Card**: whole at once from the row (route, airline, take-off, landing, usual time); /flight only adds the
+  profiles (asked ahead when the pointer rests on an aircraft), their line keeps its place. A take-off not seen by the
+  relay is worked out from a typical speed for the kind (780 km/h jets, 500 turboprops, 250 small and helicopters,
+  plus 4 minutes), not from the ground speed (on final it made a 2 h 30 flight 7 h 50). Against the usual landing
+  time: "voraussichtlich 15:12 · ca. 20 min später als üblich" (or "pünktlich wie üblich" within 5 minutes) with a
+  "?"; nothing when the relay is not sure. "Heute schon geflogen" from the trace (the viewer's today only).
+- **Card, redesigned** (Bogen, six states): what it does now first and large ("Landet in Frankfurt in 1 min",
+  "Steigt nach dem Start in Wien", "Reiseflug", "Startet durch in Wien", "Parkt in Paris"); under it "aktualisiert vor
+  3 s" from the real reading's age, ticking (amber over 20 s "vor 40 s, letzte Messung", red past 2 min "keine
+  aktuellen Daten"); the route as one calm row; the values in a quiet grid (parked: no climb or course, the last
+  landing from the trace); the times; "Transponder 2000 · Kennung 3C6444", 7700 "allgemeiner Notfall" red (and the
+  badge's rim red), 7600 "Funkausfall" amber, 7500 "widerrechtlicher Eingriff". Without a callsign the airline comes
+  from the airframe ("laut letztem Flug (AFR1234, 08:40)", "laut früheren Flügen dieses Flugzeugs").
+- **The cabin's sound** (`site/cabin.mjs`, WebAudio only, no sound files): engines by type and phase (turbofan roar
+  and whine, the neo's buzz, a wide body deeper, a turboprop's blade-pass drone, a business jet's whine, a rotor's
+  thump; spool-up, cruise, idle, reverse on the roll-out, the A320ceo's PTU bark), a cabin hum, the two-tone chime,
+  announcements at the real phases with only known facts through a PA filter (German or English pages; others the
+  chime only), and in the cockpit view the autopilot's disconnect cue on final and height callouts as tones. Quiet;
+  off with the map's sound switch and the strip's own button. Not yet listened to on real speakers.
+- **Mitfliegen** (fly along): from the card (Mitfliegen, Cockpit, the side view) or a link `#...&flug=hex&mitfliegen`
+  (`&cockpit`). The camera follows where the model is drawn (`air.poseNow`, a frame ahead), its heading eased:
+  behind and above it, further back the faster and higher it flies; in the cockpit (model not drawn; round the view
+  the family's cockpit from `cockpit(cockpitFamily(model))` in site/aircraft-shapes.mjs, the windscreen open, the
+  camera's middle moved up into it, speed, height, heading and climb on the flight display, where to, how far and the
+  track on the navigation display; on a phone cropped round the captain's displays, which end above the buttons); or
+  beside it. The map's own drag and zoom are off meanwhile; a drag looks round. A strip at the top (callsign in the airline's
+  colour, phase, route with progress and times, height, speed, course), the views, the route switch and Aussteigen at
+  the bottom (Bogen, page "Flugzeuge"). Gone from the readings: out after 4 s with a note.
+
+Measured (made-up world traffic, the relay on a clock of its own, `scripts/test_air_grid.mjs`, 10 minutes each, gap
+2 s): every view at most one request per 2 s (0.50 a second), never closer; nobody looking: none; adsb.fi refusing
+during a world view: 2 requests in 10 minutes, none to adsb.lol for the grid.
+
+| View | Requests (fast / grid) | Circles wanted | Interval median, p90, traffic-weighted | Readings shown, median / p90 age |
+|---|---|---|---|---|
+| Globe over the Atlantic (z 2) | 0 / 300 | 99 | 3.1, 4.8, 2.1 min | 88 / 216 s |
+| Globe over Asia (z 2) | 0 / 300 | 76 | 2.1, 3.5, 1.9 min | 72 / 156 s |
+| Globe over the Americas (z 2) | 0 / 300 | 64 | 1.8, 3.6, 1.2 min | 74 / 212 s |
+| Globe at z 3, as the page asks it | 0 / 300 | 98 | 2.8, 4.8, 2.0 min | 80 / 206 s |
+| Europe (z 4) | 0 / 300 | 35 | 50 s, 2.2 min, 42 s | 24 / 60 s |
+| Central Europe (z 5.5) | 300 / 0 | 8 (left to the capitals) | - | 10 / 20 s |
+| Austria (z 7) | 300 / 0 | 3 | - | 10 / 10 s |
+| Vienna (z 10) | 300 / 0 | 0 | - | 2 / 2 s |
+| Frankfurt (z 11, at two regions' edges) | 201 / 78 | 1 | 8 s | 2 / 4 s |
+| New York (z 9) | 0 / 100 | 1 | 6 s | 4 / 4 s |
+| Nobody | 0 | 0 | - | - |
+| Globe with a ride along | 0 / 300 | 99 | the ridden circle 4 s | |
+
+The globe's screenshots (`AIR_SYNTH=world`, headless Chromium) drew 108 aircraft over the Americas, 122 over Asia, 424
+over Europe at zoom 2.6 and 508 at zoom 4. The route block of a card, from the tap to complete (replay round VIE, the
+relay started 45 s before, six aircraft): median 10 ms, at most 0.7 s (was 32 ms and 2.4 s; aircraft near VIE had
+their routes looked up in the background before as well, those en route did not). Flying along: the aircraft's drawing
+0.08 ms CPU a frame (at most 2.2), 0.13 ms with the card open. Checks: `test_air_grid.mjs`, `test_air_learn.mjs` (17:
+usual times with a late day, a new schedule, another route, round midnight; the relay learning over five days and
+reading its state back; trace legs; Avinor's feed), `test_air_goaround.mjs` (VIE 29 and FRA 25C, readings every 2
+and every 30 s: no touchdown, steps under 0.8 m a frame beyond the climb), `test_air_final.mjs` (readings every 10
+s, every 30 s, none for 20 s, none after 8 km: never under 64 m/s in the air), `test_air_motion.mjs` (now fails any
+aircraft standing in the air) on both recordings.
+
+### On the ground: the taxiway network (2026-12-06)
+
+ADS-B positions on the ground are tens of metres off and come seldom; drawn straight between them aircraft stood and
+slid on the grass beside the taxiways. Now `site/ground.mjs` moves a ground aircraft along its airport's network:
+`site/data/taxiways/<ICAO>.json` (OpenStreetMap, ODbL: taxiways, taxilanes, runways, stands' lead-in lines with their
+heading, holding points; per airport 20 to 210 KB before compression, in decimetres from the airport), built offline
+by `scripts/fetch_taxiways.py` for the relay's 46 airports (Austria's six, the European capitals' and hubs'); the site
+only serves the files, nothing asks Overpass when a page is open. Ways that end a few metres short of another (a
+stand's lead-in line) are joined to it.
+
+- A reading is snapped within 60 m (edges along its track first). On the way already planned it only says how far
+  along it is (behind where it is drawn: it waits). Else the shortest way from where it is drawn (A*, no U-turns),
+  from the junction behind it when it went the other way there (moved across over 3 s), never a long detour. Once
+  unexplained a reading is left out; twice running it is followed freely, blended (a tow to a hangar, a taxiway OSM
+  lacks).
+- Between readings it rolls on at the reading's speed, easing off over 30 s, slower in curves (1.5 m/s2 sideways),
+  never backwards; standing it stays put. Its nose looks along the line ahead.
+- A slow reading within 45 m of a stand: onto the stand and turned to its heading. Stopped on a runway: lined up
+  along it, facing the way the aircraft reports it faces (its own track as sent, not the course since the last
+  reading, which may still be the taxiway it came along). A stop read up to 150 m behind where it is drawn on the way
+  planned: it stops where it is (no turning round to it).
+- The take-off roll and a fast roll-out stay with the runway logic (which waits while the network has the aircraft
+  and starts afresh from where it is drawn); any ground reading over 22 m/s (43 kt) is a roll, never held to taxi
+  speed. Below 12 m/s after landing the network takes it to the next exit ahead (and a late roll-out reading does not
+  hand it back). Every hand-over blends from where it is drawn.
+
+Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
+FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
+centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
+1.7 m and 0 degrees, parked on the stand.
+
+Since: beyond the last reading it never runs past a fork the readings have not shown (two or more ways on within 70
+degrees, stand lead-ins not counted), braking for it; after landing the guessed way leaves the runway at the first
+rapid exit; a reading the network cannot explain keeps the way it has, and only the second one over 30 m off moves
+it onto the network at the reading's place (blended over 5 s): it never leaves the network for this (off the
+network p95 0 m in every run). Standing under 1 kt on a taxiway it brakes to a stop where it is (2 m/s2); a stop on
+its way nearer the way than a stand is a hold, not parking. The VIE runway-exit zig-zag and middle knot and the FRA
+exit, crossing and stand tangles are gone from the frame sheets.
+
+Weak: the back-and-forth count (a half second's move against the one before) is 0 to 3 per run, not 0 (re-anchoring
+after a wrong branch, and once a spur up a taxilane past the turn to the VIE apron); with readings every 10 to 30 s
+it lags the truth by 50 to 200 m (median), more than before at forks (it waits there for a reading), and it still
+rolls on to a stand or a line-up the real one already stands at (200 m in the worst run); in the 20 s mid-taxi hold
+it moves 0 to 25 m at VIE and up to 115 m at FRA with readings every 10 s (an overshoot, then a re-anchor); with
+readings every 30 s an aircraft may line up past the real place and turn round there; pushback is not drawn tail
+first; holding points are not stopped at unless the readings stop there.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
@@ -307,4 +488,12 @@ handed over twice (a client polls more often than the relay reads a region; a re
   runway, attitude).
 - Ground height is the nearest airport's, so over the Alps planes are drawn above a flat map at their height above
   the sea.
-- Outside the configured regions (and far from European capitals) there are no aircraft.
+- Far from the fast regions an aircraft is read every one to five minutes and flown on in between: a turn made
+  meanwhile shows as a slow correction; where adsb.fi has no receivers (much of Africa, Siberia, the oceans) there are
+  none, and the grid leaves empty ocean out.
+- The usual times need three days of the same flight seen by the relay; the take-off where the relay did not see it
+  is an estimate from a typical speed.
+- On the ground at airports without a network file (beyond the relay's 46) aircraft are still drawn straight
+  between readings.
+- Far out with many aircraft the frame cost has not been profiled with the grid's extra aircraft (no point sprites
+  below a pixel size yet).
