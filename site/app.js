@@ -895,6 +895,8 @@ map.on("idle", roofBlips);
 let introMoving = false;
 // box: [west, south, east, north] to load an area other than the screen (the landing spot of the start flight)
 async function loadCells(box) {
+  // (none while flying along: the camera crosses a cell every few seconds, and the blips are hidden then anyway)
+  if (flying) return;
   if (introMoving && !box) return;
   if (!META || (!box && map.getZoom() < LEVELS[1] - 0.6)) return;
   const bb = map.getBounds();
@@ -4218,11 +4220,11 @@ function flyQuiet(on) {
   } catch { /* as before */ }
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
-    flyGate(true); flyPixels(true);
+    flyGate(true); flyPixels(true); flyBlips(true);
     try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
-    flyGate(false); flyPixels(false);
+    flyGate(false); flyPixels(false); flyBlips(false);
     try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
   }
 }
@@ -4625,6 +4627,23 @@ function flyPixels(on) {
     if (full <= 1.5) return;
     map.setPixelRatio(on ? 1.5 : full);
   } catch { /* an older MapLibre: as before */ }
+}
+// flying along: the blips, saved places and traffic lights off the map in every view (they stood up in the side and
+// chase views and loading them as the camera crossed the land made the flight lag); back as they were after
+function flyBlips(on) {
+  try {
+    if (on && !flyBlips.was) {
+      flyBlips.was = new Map();
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^ampel/.test(l.id)) {
+        flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && flyBlips.was) {
+      for (const [id, v] of flyBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      flyBlips.was = null;
+      loadCells();
+    }
+  } catch { /* the style is being replaced */ }
 }
 function flyGate(on) {
   if (!on) {
