@@ -2294,6 +2294,7 @@ function closeCard() {
   if (riding) stopRide();
   // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
   if ($("card").dataset.kind === "flugzeug") {
+    air?.select?.(null);
     if (!flying) air?.showRoute(null);
     $("cardEgo").hidden = true; $("cardSide").hidden = true;
     if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
@@ -3100,6 +3101,7 @@ function showAircraft(hex) {
   closeCard();
   const card = $("card");
   card.dataset.kind = "flugzeug";
+  air.select?.(hex);
   cardPlace = { pos: [a.lon, a.lat], name: a.label };
   $("cardIcon").hidden = true;
   // (no link to share: by the time it is opened the aircraft is elsewhere)

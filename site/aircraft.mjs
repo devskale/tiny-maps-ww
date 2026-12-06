@@ -851,7 +851,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   /* ---------- the readings ---------- */
-  let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null;
+  // (selHex: the aircraft whose card is open: kept at every zoom, also further out than the others are shown, never
+  // thinned out, and asked of the relay by name like the one flown along with)
+  let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null, selHex = null;
   const km = (la1, lo1, la2, lo2) => {
     const a = Math.sin(((la2 - la1) * R) / 2) ** 2 + Math.cos(la1 * R) * Math.cos(la2 * R) * Math.sin(((lo2 - lo1) * R) / 2) ** 2;
     return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
@@ -865,7 +867,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   async function poll() {
     pollTimer = 0;
     // nothing while hidden, switched off, navigating, too far out, or left alone for a quarter of an hour
-    if (!on || document.hidden || paused() || map.getZoom() < minZoom || performance.now() - lastInput > 900000) { clear(); return; }
+    if (!on || document.hidden || paused() || (map.getZoom() < minZoom && !selHex) || performance.now() - lastInput > 900000) { clear(); return; }
     if (busy) return schedule();
     busy = true;
     try {
@@ -880,7 +882,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const c = map.getCenter(), b = map.getBounds(), clon = ((((c.lng + 180) % 360) + 360) % 360) - 180;
       const far = Math.max(...[[b.getWest(), b.getSouth()], [b.getWest(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()]].map(([x, y]) => km(c.lat, c.lng, y, x)));
       const rk = Math.min(9000, Math.ceil((far * 1.25) / 50) * 50);
-      const extra = `&c=${Math.round(clon * 2) / 2},${Math.round(c.lat * 2) / 2}&r=${rk}${rideHex ? "&ride=" + rideHex : ""}`;
+      const extra = `&c=${Math.round(clon * 2) / 2},${Math.round(c.lat * 2) / 2}&r=${rk}${rideHex || selHex ? "&ride=" + (rideHex || selHex) : ""}`;
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
       const r = await fetch(`${base}?b=${box.join(",")}&z=${z}${extra}`, { signal: ctl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
       if (!r.ok) throw new Error(r.status);
@@ -1098,7 +1100,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     render(g, o) {
       drawn = [];
       const z = map.getZoom();
-      if (!on || z < minZoom || paused() || (!planes.size && !routeSel)) { pace(0, 0); return; }
+      if (!on || (z < minZoom && !selHex) || paused() || (!planes.size && !routeSel)) { pace(0, 0); return; }
+      // (further out than the aircraft are shown: only the one whose card is open)
+      const only = z < minZoom ? selHex : null;
       const t0 = TEST ? performance.now() : 0;
       const now = performance.now();
       // (flying along, the camera has already moved the poses on for this frame, and stands where they are: moved on
@@ -1127,7 +1131,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // own instead of the map's depth: neighbours cut through each other there too)
       const sep = z < 13;
       for (const p of planes.values()) {
-        if (!p.pose) continue;
+        if (!p.pose || (only && p.hex !== only)) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
         // (true size from the cockpit: the view's middle lies far ahead there, and the least size meant for an overview made
@@ -1150,7 +1154,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const sx = cx / cw, sy = cy / cw;
         // (flying along and zoomed far out, below zoom 8, to see the whole route: only that aircraft, the others faded out)
         if (rideHex && z < 8 && p.hex !== rideHex) p.thinA = (p.thinA ?? 1) * (1 - Math.min(1, fdt * 3));
-        else if (thin && p.hex !== rideHex && routeSel?.hex !== p.hex) {
+        else if (thin && p.hex !== rideHex && p.hex !== selHex && routeSel?.hex !== p.hex) {
           const key = Math.floor(((sx + 1) / 2) * W0 / thinPx) * 4096 + Math.floor(((1 - sy) / 2) * H0 / thinPx), show = thin.has(key) ? 0 : 1;
           if (show) thin.add(key);
           p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
@@ -1584,6 +1588,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
     ride(hex) { rideHex = hex || null; RIDE = rideHex; schedule(0); },
+    // (the aircraft whose card is open, or null)
+    select(hex) { const was = selHex; selHex = hex || null; if (selHex !== was) { schedule(0); map.triggerRepaint(); } },
     // (read only, for the departure's sounds in flying along, site/departure.mjs: where on its airport's taxiway network
     // the drawn aircraft is and where its latest reading is (a little ahead on the ground), the runway end that reading
     // is on, facing its way, and what the network made of the readings: pushed back, lined up, a take-off roll)
