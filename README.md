@@ -13,7 +13,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-FF3D8F?style=flat-square" alt="Code: MIT"></a>
   <a href="https://www.openstreetmap.org/copyright"><img src="https://img.shields.io/badge/data-ODbL-2E91B0?style=flat-square" alt="Data: ODbL"></a>
   <img src="https://img.shields.io/badge/runs%20on-Cloudflare%20Workers%20free-0A121E?style=flat-square" alt="Runs on the Cloudflare Workers free plan">
-  <a href="https://github.com/sponsors/marselnenaj"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-FFA23D?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
 **tiny maps** turns the real world into an open-world game map. Every café, ATM and tram stop is a blip. Tap one for its
@@ -23,7 +22,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 <img src="docs/img/map.webp" alt="Vienna's Innere Stadt in 3D with blips for every place, the legend with counts per kind and the minimap in the corner" width="100%">
 
-- **52 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
+- **55 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
   fountains, garages and stations. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
@@ -34,7 +33,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 
-## Vienna's public transport, live
+## Public transport, live
 
 <img src="docs/img/live.webp" alt="A U6 train on the arches along the Gürtel in 3D, tapped: its line, where it is going, on time, low-floor, and the stops ahead with their times" width="100%">
 
@@ -48,8 +47,23 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
+- **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
+  Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
   of a building at its real height.
+
+## Aircraft, live, all over the world
+
+- **Every aircraft in view, at its real height.** 3D models of about 70 aircraft types at their real size, from
+  the Cessna to the A380, in their airline's livery, with the callsign above them. Far out they stay visible at a
+  readable size; close up they are as big as they really are, with their shadow on the ground.
+- **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
+  and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands.
+- **Tap an aircraft** for its route, its scheduled and estimated times, height, speed and climb, and its track so
+  far. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
+- **Fly along**, behind the aircraft or from its cockpit.
+- The positions come from the community ADS-B networks adsb.fi and adsb.lol through one small relay, which asks only
+  for the areas someone is looking at (see [docs/aircraft.md](docs/aircraft.md)).
 
 ## Made for the phone
 
@@ -73,9 +87,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 | Map | What you get |
 | --- | --- |
+| [maps.nenaj.at](https://maps.nenaj.at) | the start page: the whole world, opening over your country. A globe that flattens as you zoom in, aircraft everywhere, all of Austria with about 181,000 places in 55 kinds; pick countries and they become one island, or line them up to compare their true sizes |
 | [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
 | [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
-| [maps.nenaj.at](https://maps.nenaj.at) | the whole world, opening over your country: a globe that flattens as you zoom in, all of Austria with about 141,000 places in 52 kinds; pick countries and they become one island, or line them up to compare their true sizes |
+| [helsinki](https://maps.nenaj.at/helsinki) · [oslo](https://maps.nenaj.at/oslo) · [london](https://maps.nenaj.at/london) | public transport live, in the city's own colours |
 | [maps.nenaj.at/deutschland](https://maps.nenaj.at/deutschland) · [/rom](https://maps.nenaj.at/rom) | every country as an island at its own address, every capital seen from above (the English names work too: /germany, /rome) |
 
 Every map speaks 53 languages, from Albanian to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
@@ -89,11 +104,11 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
 
 - **Open data in, small files out.** Python scripts fetch OpenStreetMap through Overpass and pack the places into cells
   of about 19 by 28 km. The page loads only the cells on screen, plus streets, districts and lines.
-- **One Worker.** Austria and every city live under maps.nenaj.at (`/`, `/wien`, `/graz` ...). The cities' pages and
-  all other files are served as they are; `worker.js` answers `/` (Austria or the world, by the address) and asks the
-  route, trip and address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of
+- **One Worker.** The world, every country and every city live under maps.nenaj.at (`/`, `/oesterreich`, `/wien` ...).
+  The pages and all other files are served as they are; `worker.js` asks the route, trip and address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of
   Cloudflare Workers, and when its daily limit is reached the maps still open and say what is paused.
-- **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
+- **One relay for the aircraft.** `relay/air.mjs` (Deno) runs on a small server of mine and asks adsb.fi, at most once
+  every two seconds for everyone together, about the areas maps are looking at; every open map reads from it.- **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
   version, so browsers can keep files for a year and still get a new deploy at once.
 
 ## Run it yourself
@@ -119,7 +134,8 @@ npx wrangler@4.169.1 dev --port 8790      # then open http://localhost:8790/linz
 deno run -A local/serve.mjs               # or this: the same Worker on http://localhost:8787 (the world, over Austria)
 ```
 
-`/` is all of Austria, every city has its own path, and the APIs run through the local Worker too.
+`/` is the world, `/oesterreich` Austria, every city has its own path, and the APIs run through the local Worker too.
+The local server also runs the aircraft relay (`AIR=off` turns it off, `AIR_REPLAY=<file>` plays a recording).
 `local/serve.mjs` is what the portable app runs; `.github/workflows/portable.yml` compiles it for every system.
 
 <details>
@@ -168,14 +184,6 @@ docs/img/        the pictures in this file
 No cookies, no ads, no accounts. Settings live in the link, and the voice switch and the preloaded data stay in the
 browser's own storage. Route and search requests go through the Worker to the services named below.
 
-## Support the project
-
-tiny maps is free, has no ads and runs on free plans. If the maps help you find your way, you can support it through
-[GitHub Sponsors](https://github.com/sponsors/marselnenaj). It keeps the maps running when more people use them than
-the free plans allow, and it buys time for new cities.
-
-<a href="https://github.com/sponsors/marselnenaj"><img src="https://img.shields.io/badge/Sponsor%20tiny%20maps-FF3D8F?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor tiny maps on GitHub"></a>
-
 ## Contributing
 
 Bug reports and ideas are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Places that are missing or wrong are best
@@ -188,7 +196,12 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   derived from it are under the ODbL as well.
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
-  live vehicles: Wiener Linien open data, CC BY 4.0.
+  live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered
+  by TfL Open Data (OGL).
+- Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
+  [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
+  [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports
+  (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
