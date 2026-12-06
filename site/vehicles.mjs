@@ -1175,17 +1175,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // the ads' pictures (see ADS): each fetched when a tram that carries it is first drawn (nothing for a map without
   // one), then kept on the GPU in 16-bit colour (the ads are flat colours; half the memory of 32-bit) with its
   // mipmaps and, where the GPU has it, anisotropic filtering, so the words stay sharp seen at a slant: 3.9 MB each
-  const AD_V = new URL(import.meta.url).search, adBits = [], adBusy = [];
+  // (adWait: per campaign, until when no new fetch of it starts. One under way has 20 s: a fetch or a decode that
+  // never settled, or one whose result came after the context it was for had gone, left every tram plain for the
+  // rest of the session. One that failed is asked again after half a minute, the tram plain until then)
+  const AD_V = new URL(import.meta.url).search, adBits = [], adWait = [];
   let adTex = [], adNone = null, aniso;
   function adWanted(c) {
-    if (adTex[c] || adBits[c] || adBusy[c]) return;
-    adBusy[c] = true;
+    const now = performance.now();
+    if (adTex[c] || adBits[c] || now < (adWait[c] || 0)) return;
+    adWait[c] = now + 20000;
     fetch(new URL(`./ads/${ADS[c].file}.png${AD_V}`, import.meta.url))
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
-      .then((bm) => { adBits[c] = bm; adBusy[c] = false; map.triggerRepaint(); })
-      // (not there: asked again in half a minute, the tram plain until then)
-      .catch(() => setTimeout(() => { adBusy[c] = false; }, 30000));
+      // (a second one for the same campaign, the first already there: let go at once, not kept beside it)
+      .then((bm) => { if (adTex[c] || adBits[c]) { bm.close(); return; } adBits[c] = bm; adWait[c] = 0; map.triggerRepaint(); })
+      .catch((e) => { adWait[c] = performance.now() + 30000; if (TEST) console.warn("ad picture", ADS[c].file, String(e?.message || e)); });
   }
   // its texture, made from the fetched picture on first use (null: not fetched yet)
   function adTexture(c) {
@@ -1194,11 +1198,22 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (!bm) return null;
     gl.activeTexture(gl.TEXTURE2);
     const t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(bm.width, bm.height))), gl.RGB565, bm.width, bm.height);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, bm);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    // (an upload that throws (a picture let go) or finds no memory: that texture deleted, not one more made and lost
+    // in every frame after; the picture fetched again in half a minute)
+    try {
+      if (!bm.width) throw new Error("picture let go");
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(bm.width, bm.height))), gl.RGB565, bm.width, bm.height);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, bm);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      if (gl.getError() === gl.OUT_OF_MEMORY) throw new Error("out of memory");
+    } catch (e) {
+      gl.deleteTexture(t); gl.activeTexture(gl.TEXTURE0);
+      bm.close(); adBits[c] = null; adWait[c] = performance.now() + 30000;
+      if (TEST) console.warn("ad texture", ADS[c].file, String(e?.message || e));
+      return null;
+    }
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     if (aniso === undefined) aniso = gl.getExtension("EXT_texture_filter_anisotropic");
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -1576,8 +1591,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const t of [signTex, atlasTex, adNone, ...adTex]) if (t) gl.deleteTexture(t);
     }
     progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = bidx = adNone = null;
-    // (the ads' pictures fetched again when next needed)
-    adTex = []; adBusy.length = 0;
+    // (the ads' pictures fetched again when next needed; the extension object belongs to the context that went)
+    adTex = []; adWait.length = 0; aniso = undefined;
     bidxCap = 0;
     signDirty = true;
   }
