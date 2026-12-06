@@ -1996,6 +1996,7 @@ function openSharedTrip(o) {
   let seq = goSeq;
   // (a train's trip: the trains' set, whose region is loaded once the map is there, so it is waited for a while)
   const train = o.hint >= RAIL_KEYS;
+  if (train) openTrains();
   const waitForVehicles = (hint = true) => {
     if (seq !== goSeq) return;
     const vehicles = train ? trains?.veh : vehiclesNow();
@@ -2938,9 +2939,9 @@ async function capitalVehicles(slug) {
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 /* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
-   the city's, anywhere over Austria from zoom 10 (the long-distance trains from 6.5), switched off in the settings
-   ("Züge auf der Karte"). Only between the timetable's first and last day: after its last, none (a quiet note) until
-   the next year's is built ---------- */
+   the city's, anywhere over Austria from zoom 10 (12 on the world page; the long-distance trains from 6.5, there
+   5.5), switched off in the settings ("Züge auf der Karte"). Only between the timetable's first and last day: after
+   its last, none (a quiet note) until the next year's is built ---------- */
 let trains = null, trainsLoading = false, trainsNone = false;
 const RAIL_KEYS = 50000 * 1e6;
 const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
@@ -2952,8 +2953,16 @@ const austriaDay = () => (new URLSearchParams(location.search).has("test") && wi
 // (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
 // the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
 const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 5.5 : 6.5;
+// (never while the page loads: the trains' code and data, about 700 KB with the network's tracks, come only after the
+// first touch of the map (a drag, a zoom, a tap) or five seconds after the map's first idle, whichever is first; a
+// shared train's link opens them at once)
+let trainsGate = false;
+const openTrains = () => { if (trainsGate) return; trainsGate = true; maybeTrains(); };
+map.once("idle", () => setTimeout(openTrains, 5000));
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (e.originalEvent) openTrains(); });
+map.on("click", openTrains);
 async function maybeTrains() {
-  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
+  if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
   // (the view over Austria: its middle close up, any part of it far out)
   const c = map.getCenter(), b = map.getBounds();
   if (map.getZoom() >= TRAINS_Z ? c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1 : b.getEast() < 9.3 || b.getWest() > 17.3 || b.getNorth() < 46.3 || b.getSouth() > 49.1) return;
@@ -2971,7 +2980,6 @@ async function maybeTrains() {
   trains = t;
 }
 map.on("moveend", maybeTrains);
-map.once("idle", maybeTrains);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
 // how smoothly the vehicles move (the settings): about 30 frames a second, 60, or fewer far out to save power
@@ -8102,7 +8110,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setTrains").addEventListener("change", (e) => {
     localStorage.setItem("tv-rail", e.target.checked ? "on" : "off");
     if (trains) { if (!e.target.checked && riding && trains.owns(riding.key)) stopRide(); if (!e.target.checked && $("card").dataset.kind === "fahrzeug" && trains.owns(shownVehicle?.key)) closeCard(); trains.show(e.target.checked); }
-    else maybeTrains();
+    else { trainsGate = true; maybeTrains(); }
   });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
