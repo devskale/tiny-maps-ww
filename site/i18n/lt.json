@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Įprastas: šio skrydžio nusileidimo laiko mediana per pastarąsias dienas, kaip ją matė pati ši paslauga (bent tris kartus per dvi savaites, tas pats maršrutas).",
   "Verfolger": "Iš galo",
   "Seite": "Iš šono",
-  "Ton im Flugzeug": "Garsas lėktuve"
+  "Ton im Flugzeug": "Garsas lėktuve",
+  "Züge auf der Karte": "Traukiniai žemėlapyje",
+  "Nach Fahrplan, nicht live": "Pagal tvarkaraštį, ne realiuoju laiku",
+  "Zugfahrpläne": "Traukinių tvarkaraščiai",
+  "verändert": "pakeista",
+  "Heute gibt es keinen Zugfahrplan.": "Šiandienai traukinių tvarkaraščio nėra.",
+  "Nächster Halt": "Kita stotelė",
+  "Fahrplan: {source}": "Tvarkaraštis: {source}"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

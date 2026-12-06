@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Gnách: an t-am tuirlingthe airmheánach don eitilt seo le laethanta beaga anuas, mar a chonaic an tseirbhís seo féin é (trí huaire ar a laghad in dhá sheachtain, an bealach céanna).",
   "Verfolger": "Ón gcúl",
   "Seite": "Ón taobh",
-  "Ton im Flugzeug": "Fuaim san eitleán"
+  "Ton im Flugzeug": "Fuaim san eitleán",
+  "Züge auf der Karte": "Traenacha ar an léarscáil",
+  "Nach Fahrplan, nicht live": "De réir an amchláir, ní beo",
+  "Zugfahrpläne": "Amchláir traenach",
+  "verändert": "athraithe",
+  "Heute gibt es keinen Zugfahrplan.": "Níl amchlár traenach ann don lá inniu.",
+  "Nächster Halt": "An chéad stad eile",
+  "Fahrplan: {source}": "Amchlár: {source}"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

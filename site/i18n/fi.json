@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Tavallinen: tämän lennon laskeutumisajan mediaani viime päivinä, kuten tämä palvelu sen itse näki (vähintään kolme kertaa kahdessa viikossa, sama reitti).",
   "Verfolger": "Takaa",
   "Seite": "Sivulta",
-  "Ton im Flugzeug": "Ääni koneessa"
+  "Ton im Flugzeug": "Ääni koneessa",
+  "Züge auf der Karte": "Junat kartalla",
+  "Nach Fahrplan, nicht live": "Aikataulun mukaan, ei reaaliaikainen",
+  "Zugfahrpläne": "Junien aikataulut",
+  "verändert": "muokattu",
+  "Heute gibt es keinen Zugfahrplan.": "Tälle päivälle ei ole junien aikataulua.",
+  "Nächster Halt": "Seuraava asema",
+  "Fahrplan: {source}": "Aikataulu: {source}"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

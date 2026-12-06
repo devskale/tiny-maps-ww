@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Venjulega: miðgildi lendingartíma þessa flugs síðustu daga, eins og þessi þjónusta sá það sjálf (minnst þrisvar á tveimur vikum, sama leið).",
   "Verfolger": "Aftan frá",
   "Seite": "Frá hlið",
-  "Ton im Flugzeug": "Hljóð í vélinni"
+  "Ton im Flugzeug": "Hljóð í vélinni",
+  "Züge auf der Karte": "Lestir á kortinu",
+  "Nach Fahrplan, nicht live": "Samkvæmt tímaáætlun, ekki í rauntíma",
+  "Zugfahrpläne": "Tímaáætlanir lesta",
+  "verändert": "breytt",
+  "Heute gibt es keinen Zugfahrplan.": "Engin tímaáætlun lesta er fyrir daginn í dag.",
+  "Nächster Halt": "Næsta stopp",
+  "Fahrplan: {source}": "Tímaáætlun: {source}"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

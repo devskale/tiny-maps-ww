@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Odatiy: bu reysning so‘nggi kunlardagi median qo‘nish vaqti, bu xizmat o‘zi ko‘rganidek (ikki haftada kamida uch marta, aynan shu yo‘nalish).",
   "Verfolger": "Orqadan",
   "Seite": "Yondan",
-  "Ton im Flugzeug": "Samolyotdagi ovoz"
+  "Ton im Flugzeug": "Samolyotdagi ovoz",
+  "Züge auf der Karte": "Xaritada poyezdlar",
+  "Nach Fahrplan, nicht live": "Jadval bo‘yicha, jonli emas",
+  "Zugfahrpläne": "Poyezdlar jadvali",
+  "verändert": "o‘zgartirilgan",
+  "Heute gibt es keinen Zugfahrplan.": "Bugun uchun poyezdlar jadvali yo‘q.",
+  "Nächster Halt": "Keyingi bekat",
+  "Fahrplan: {source}": "Jadval: {source}"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

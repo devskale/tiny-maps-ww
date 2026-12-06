@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "ปกติ: ค่ามัธยฐานของเวลาลงจอดของเที่ยวบินนี้ในช่วงไม่กี่วันที่ผ่านมา ตามที่บริการนี้เห็นเอง (อย่างน้อยสามครั้งในสองสัปดาห์ เส้นทางเดียวกัน)",
   "Verfolger": "ด้านหลัง",
   "Seite": "ด้านข้าง",
-  "Ton im Flugzeug": "เสียงในเครื่องบิน"
+  "Ton im Flugzeug": "เสียงในเครื่องบิน",
+  "Züge auf der Karte": "รถไฟบนแผนที่",
+  "Nach Fahrplan, nicht live": "ตามตารางเวลา ไม่ใช่แบบสด",
+  "Zugfahrpläne": "ตารางเวลารถไฟ",
+  "verändert": "มีการแก้ไข",
+  "Heute gibt es keinen Zugfahrplan.": "วันนี้ไม่มีตารางเวลารถไฟ",
+  "Nächster Halt": "สถานีถัดไป",
+  "Fahrplan: {source}": "ตารางเวลา: {source}"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

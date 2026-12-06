@@ -979,6 +979,8 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .stop.is-next .stop-dot { width: 19px; height: 19px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / .2); }
 .stop.is-next .stop-name, .stop.is-next .stop-time { color: #fff; font-weight: 700; }
 .stop-end { margin: 10px 0 0; color: var(--dim); font: 600 14px/1.3 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
+.stop-src { margin: 10px 0 0; color: var(--dim); font: 500 12px/1.35 var(--font-ui); }
+.stop-src a { color: inherit; }
 /* a stop in a vehicle's list is pointed at and clicked, not selected as text */
 .stop { cursor: pointer; user-select: none; -webkit-user-select: none; }
 /* riding along: the next stop as on the vehicle's own display, at the top */

@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "සුපුරුදු: පසුගිය දිනවල මෙම ගුවන් ගමනේ මධ්‍යස්ථ ගොඩබෑමේ වේලාව, මෙම සේවාව විසින්ම දුටු පරිදි (සති දෙකකදී අවම වශයෙන් තුන් වතාවක්, එකම මාර්ගය).",
   "Verfolger": "පිටුපසින්",
   "Seite": "පැත්තෙන්",
-  "Ton im Flugzeug": "ගුවන් යානයේ ශබ්දය"
+  "Ton im Flugzeug": "ගුවන් යානයේ ශබ්දය",
+  "Züge auf der Karte": "සිතියමේ දුම්රිය",
+  "Nach Fahrplan, nicht live": "කාලසටහන අනුව, සජීවී නොවේ",
+  "Zugfahrpläne": "දුම්රිය කාලසටහන්",
+  "verändert": "වෙනස් කළ",
+  "Heute gibt es keinen Zugfahrplan.": "අද දින සඳහා දුම්රිය කාලසටහනක් නැත.",
+  "Nächster Halt": "ඊළඟ නැවතුම",
+  "Fahrplan: {source}": "කාලසටහන: {source}"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Habitual: l'hora mediana d'aterratge d'aquest vol els últims dies, tal com l'ha vista aquest servei (com a mínim tres vegades en dues setmanes, mateixa ruta).",
   "Verfolger": "Darrere",
   "Seite": "Lateral",
-  "Ton im Flugzeug": "So a l'avió"
+  "Ton im Flugzeug": "So a l'avió",
+  "Züge auf der Karte": "Trens al mapa",
+  "Nach Fahrplan, nicht live": "Segons l'horari, no en directe",
+  "Zugfahrpläne": "Horaris de trens",
+  "verändert": "modificats",
+  "Heute gibt es keinen Zugfahrplan.": "Avui no hi ha horari de trens.",
+  "Nächster Halt": "Propera parada",
+  "Fahrplan: {source}": "Horari: {source}"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Gebruikelijk: de mediane landingstijd van deze vlucht op de afgelopen dagen, zoals deze dienst die zelf zag (minstens drie keer in twee weken, dezelfde route).",
   "Verfolger": "Achter",
   "Seite": "Zijkant",
-  "Ton im Flugzeug": "Geluid in het vliegtuig"
+  "Ton im Flugzeug": "Geluid in het vliegtuig",
+  "Züge auf der Karte": "Treinen op de kaart",
+  "Nach Fahrplan, nicht live": "Volgens dienstregeling, niet live",
+  "Zugfahrpläne": "Dienstregelingen van treinen",
+  "verändert": "aangepast",
+  "Heute gibt es keinen Zugfahrplan.": "Er is geen treindienstregeling voor vandaag.",
+  "Nächster Halt": "Volgende halte",
+  "Fahrplan: {source}": "Dienstregeling: {source}"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

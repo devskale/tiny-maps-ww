@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "通常：這個航班最近幾天降落時間的中位數，由本服務自己觀測得出（兩週內至少三次，同一航線）。",
   "Verfolger": "後方",
   "Seite": "側面",
-  "Ton im Flugzeug": "機上聲音"
+  "Ton im Flugzeug": "機上聲音",
+  "Züge auf der Karte": "地圖上的火車",
+  "Nach Fahrplan, nicht live": "依時刻表，非即時",
+  "Zugfahrpläne": "火車時刻表",
+  "verändert": "已修改",
+  "Heute gibt es keinen Zugfahrplan.": "今天沒有火車時刻表。",
+  "Nächster Halt": "下一站",
+  "Fahrplan: {source}": "時刻表：{source}"
  },
  "cats": {
   "sehenswert": "景點",

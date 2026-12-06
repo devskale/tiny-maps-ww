@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Uobičajeno: medijana vremena sletanja ovog leta poslednjih dana, kako ju je ova usluga sama videla (najmanje tri puta u dve nedelje, ista ruta).",
   "Verfolger": "Otpozadi",
   "Seite": "Sa strane",
-  "Ton im Flugzeug": "Zvuk u avionu"
+  "Ton im Flugzeug": "Zvuk u avionu",
+  "Züge auf der Karte": "Vozovi na karti",
+  "Nach Fahrplan, nicht live": "Prema redu vožnje, nije uživo",
+  "Zugfahrpläne": "Redovi vožnje vozova",
+  "verändert": "izmenjeno",
+  "Heute gibt es keinen Zugfahrplan.": "Za danas nema reda vožnje vozova.",
+  "Nächster Halt": "Sledeća stanica",
+  "Fahrplan: {source}": "Red vožnje: {source}"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

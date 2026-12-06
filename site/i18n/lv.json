@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Ierastais: šī lidojuma nolaišanās laika mediāna pēdējās dienās, kā to redzējis pats šis pakalpojums (vismaz trīs reizes divās nedēļās, tas pats maršruts).",
   "Verfolger": "No aizmugures",
   "Seite": "No sāniem",
-  "Ton im Flugzeug": "Skaņa lidmašīnā"
+  "Ton im Flugzeug": "Skaņa lidmašīnā",
+  "Züge auf der Karte": "Vilcieni kartē",
+  "Nach Fahrplan, nicht live": "Pēc saraksta, nevis tiešraidē",
+  "Zugfahrpläne": "Vilcienu saraksti",
+  "verändert": "mainīts",
+  "Heute gibt es keinen Zugfahrplan.": "Šodienai vilcienu saraksta nav.",
+  "Nächster Halt": "Nākamā pietura",
+  "Fahrplan: {source}": "Saraksts: {source}"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

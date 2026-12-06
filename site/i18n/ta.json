@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "வழக்கமானது: கடந்த சில நாட்களில் இந்த விமானத்தின் இடைநிலை (median) தரையிறங்கும் நேரம், இந்தச் சேவை தானே பார்த்தபடி (இரண்டு வாரங்களில் குறைந்தது மூன்று முறை, அதே பாதை).",
   "Verfolger": "பின்னால் இருந்து",
   "Seite": "பக்கவாட்டில்",
-  "Ton im Flugzeug": "விமானத்தில் ஒலி"
+  "Ton im Flugzeug": "விமானத்தில் ஒலி",
+  "Züge auf der Karte": "வரைபடத்தில் ரயில்கள்",
+  "Nach Fahrplan, nicht live": "கால அட்டவணைப்படி, நேரலை அல்ல",
+  "Zugfahrpläne": "ரயில் கால அட்டவணைகள்",
+  "verändert": "மாற்றப்பட்டது",
+  "Heute gibt es keinen Zugfahrplan.": "இன்றைக்கு ரயில் கால அட்டவணை இல்லை.",
+  "Nächster Halt": "அடுத்த நிறுத்தம்",
+  "Fahrplan: {source}": "கால அட்டவணை: {source}"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

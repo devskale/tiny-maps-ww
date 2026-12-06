@@ -540,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Obișnuit: ora mediană de aterizare a acestui zbor în ultimele zile, așa cum a văzut-o acest serviciu (de cel puțin trei ori în două săptămâni, aceeași rută).",
   "Verfolger": "Din spate",
   "Seite": "Lateral",
-  "Ton im Flugzeug": "Sunet în avion"
+  "Ton im Flugzeug": "Sunet în avion",
+  "Züge auf der Karte": "Trenuri pe hartă",
+  "Nach Fahrplan, nicht live": "După orar, nu în timp real",
+  "Zugfahrpläne": "Mersul trenurilor",
+  "verändert": "modificat",
+  "Heute gibt es keinen Zugfahrplan.": "Pentru azi nu există mersul trenurilor.",
+  "Nächster Halt": "Următoarea stație",
+  "Fahrplan: {source}": "Orar: {source}"
  },
  "cats": {
   "sehenswert": "Obiective turistice",
