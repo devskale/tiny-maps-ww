@@ -4,7 +4,7 @@
 //   never a step backwards along its heading; no jump; the speed, climb, turn and their changes bounded; on a runway
 //   (drawn on the ground while the runway has it) within its width and between its ends.
 //
-//   deno run --allow-read scripts/test_air_motion.mjs recording.jsonl [--fps 30|60] [--drop HEX:FROM:TO]... [--trace HEX] [--late 0.3]
+//   deno run --allow-read scripts/test_air_motion.mjs recording.jsonl [--fps 30|60] [--drop HEX:FROM:TO]... [--trace HEX] [--late 0.3] [--repeat 2]
 // --drop leaves an aircraft's readings out from FROM to TO seconds into the recording (late or missing data);
 // --trace prints one aircraft frame by frame (CSV). Exits 1 if an invariant fails.
 import { ingest, advance, newPlane, prepareRunways } from "../site/aircraft.mjs";
@@ -14,7 +14,7 @@ import { normalise } from "../relay/air.mjs";
 
 const args = Deno.args, file = args[0];
 const opt = (k, d) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : d; };
-const fps = Number(opt("--fps", "30")), late = Number(opt("--late", "0.3")), traceHex = opt("--trace", "");
+const fps = Number(opt("--fps", "30")), late = Number(opt("--late", "0.3")), traceHex = opt("--trace", ""), repeat = Number(opt("--repeat", "1"));
 const drops = args.flatMap((a, i) => (a === "--drop" ? [args[i + 1].split(":")] : [])).map(([h, a, b]) => ({ hex: h, from: Number(a), to: Number(b) }));
 const R = Math.PI / 180, FT = 0.3048;
 const frames = (await Deno.readTextFile(file)).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l))
@@ -40,13 +40,16 @@ function rows(f) {
 
 const planes = new Map(), stats = { back: 0 }, track = new Map();
 const dt = 1 / fps;
+// (--repeat n: every answer handed over n times, a second apart, as a client polls more often than the relay reads a
+// region and gets the same positions again)
+const deliveries = frames.flatMap((f) => Array.from({ length: repeat }, (_, k) => ({ f, at: f.t + late + k }))).sort((a, b) => a.at - b.at);
 let fi = 0, failures = [];
 const fail = (hex, what) => { if (failures.length < 40) failures.push(`${hex} ${what}`); };
 if (traceHex) console.log("t,mode,K,s,x,h,v,hdg,pitch,roll,gear,air,step,sf,xf");
 for (let T = t0; T < tEnd; T += dt) {
   const nowMs = (T - t0) * 1000;
-  while (fi < frames.length && frames[fi].t + late <= T) {
-    const f = frames[fi++];
+  while (fi < deliveries.length && deliveries[fi].at <= T) {
+    const f = deliveries[fi++].f;
     for (const row of rows(f)) {
       let p = planes.get(row[0]);
       if (!p) { p = newPlane(row[0]); planes.set(row[0], p); }
@@ -67,7 +70,8 @@ for (let T = t0; T < tEnd; T += dt) {
     if (prev) {
       const cl = Math.cos(q.lat * R), e = (q.lon - prev.lon) * 111320 * cl, n = (q.lat - prev.lat) * 111320, vz = (q.h - prev.h) / dt;
       const v = [e / dt, n / dt], speed = Math.hypot(...v);
-      const along = e * Math.sin(prevHdg * R) + n * Math.cos(prevHdg * R);
+      // (against its track, as the hold in advance() has it: a heading may lag the track, standing to rolling)
+      const along = e * Math.sin(p.base.trk * R) + n * Math.cos(p.base.trk * R);
       if (along < -0.5 && p.base.gs > 2) { m.back++; fail(hex, `back ${along.toFixed(2)} m at ${(T - t0).toFixed(1)} s`); }
       if (Math.hypot(e, n) > (p.base.gs + 40) * dt * 3 + 3) { m.jumps++; fail(hex, `jump ${Math.hypot(e, n).toFixed(1)} m at ${(T - t0).toFixed(1)} s`); }
       if (m.last && T - m.since > 3) {
@@ -81,7 +85,7 @@ for (let T = t0; T < tEnd; T += dt) {
     const w = p.rw;
     if (w && p.onRw && p.onRw.K > 0.99 && p.onRw.wl > 0.99 && q.h < 0.5) {
       const { s, x, r } = p.onRw;
-      if (Math.abs(x) > r.w / 2 || s < -60 || s > r.L + 60) { m.offRw++; fail(hex, `on the ground off runway ${r.ap.icao} ${r.ref}: s ${s.toFixed(0)} x ${x.toFixed(1)}`); }
+      if (Math.abs(x) > r.w / 2 || s < -60 - r.pre || s > r.L + 60 + r.post) { m.offRw++; fail(hex, `on the ground off runway ${r.ap.icao} ${r.ref}: s ${s.toFixed(0)} x ${x.toFixed(1)}`); }
     }
     const mode = w ? `${w.mode}:${w.r.ref}` : "-";
     if (m.modes.at(-1)?.[0] !== mode) m.modes.push([mode, Math.round(T - t0)]);

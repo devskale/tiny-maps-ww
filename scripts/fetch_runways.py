@@ -80,11 +80,31 @@ def main():
         if not joined:
             print("no runway:", ap["icao"], file=sys.stderr)
             continue
+        # (paving beyond an end: a short piece without numbers that goes on from it in the same direction, a displaced
+        # threshold's or a stopway's; at LOWS 299 and 241 m beyond the numbered 2,311 m. The thresholds stay where the
+        # numbered way ends; take-offs may line up on the piece, and it is drawn)
+        for r in joined:
+            r["ext"] = [0, 0]
+            ax, ay = metres(ap["lat"], ap["lon"], *r["a"]); bx, by = metres(ap["lat"], ap["lon"], *r["b"])
+            L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L
+            for w in raw["elements"]:
+                g = w.get("geometry") or []
+                if w.get("type") != "way" or len(g) < 2 or w.get("tags", {}).get("ref") or w.get("tags", {}).get("surface", "asphalt") in ("grass", "dirt", "gravel", "ground", "unpaved", "sand"):
+                    continue
+                for k, (ex, ey, sgn) in enumerate([(ax, ay, -1), (bx, by, 1)]):
+                    p0 = metres(ap["lat"], ap["lon"], g[0]["lat"], g[0]["lon"]); p1 = metres(ap["lat"], ap["lon"], g[-1]["lat"], g[-1]["lon"])
+                    for P, Q in ((p0, p1), (p1, p0)):
+                        if math.hypot(P[0] - ex, P[1] - ey) < 15:
+                            d = ((Q[0] - ex) * ux + (Q[1] - ey) * uy) * sgn
+                            side = abs(-(Q[0] - ex) * uy + (Q[1] - ey) * ux)
+                            if 20 < d < 800 and side < 15:
+                                r["ext"][k] = max(r["ext"][k], round(d))
         out.append({"icao": ap["icao"], "lat": ap["lat"], "lon": ap["lon"], "m": round(ap["ft"] * 0.3048),
-                    "rw": [[r["a"][0], r["a"][1], r["b"][0], r["b"][1], r["w"], r["ref"]] for r in sorted(joined, key=lambda r: -r["len"])]})
-        print(ap["icao"], " ".join(f'{r["ref"] or "?"}:{r["len"]}m' for r in joined))
+                    "rw": [[r["a"][0], r["a"][1], r["b"][0], r["b"][1], r["w"], r["ref"], *r["ext"]] for r in sorted(joined, key=lambda r: -r["len"])]})
+        print(ap["icao"], " ".join(f'{r["ref"] or "?"}:{r["len"]}m' + (f'+{r["ext"][0]}/{r["ext"][1]}' if any(r["ext"]) else "") for r in joined))
     head = ("// The runways of the airports the aircraft relay knows: per airport its field height (m) and per runway its\n"
-            "// centreline's two ends [lat, lon, lat, lon], its width (m) and its numbers. Written by scripts/fetch_runways.py.\n"
+            "// centreline's two ends [lat, lon, lat, lon] (the thresholds), its width (m), its numbers, and the paving beyond\n"
+            "// each end (m: a displaced threshold's, a stopway). Written by scripts/fetch_runways.py.\n"
             "// Data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).\n")
     body = ",\n".join(json.dumps(a, separators=(",", ":")) for a in out)
     open(OUT, "w").write(head + "export default [\n" + body + "\n];\n")

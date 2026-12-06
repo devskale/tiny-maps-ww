@@ -131,11 +131,12 @@ export function prepareRunways(list) {
   return (list || []).map((a) => {
     const kx = 111320 * Math.cos(a.lat * R), ky = 111320, dirs = [];
     const ap = { icao: a.icao, lat: a.lat, lon: a.lon, kx, ky, m: a.m, dirs };
-    for (const [la1, lo1, la2, lo2, w, ref] of a.rw) {
+    for (const [la1, lo1, la2, lo2, w, ref, e1 = 0, e2 = 0] of a.rw) {
       const A = [(lo1 - a.lon) * kx, (la1 - a.lat) * ky], B = [(lo2 - a.lon) * kx, (la2 - a.lat) * ky], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-      for (const [P, Q] of [[A, B], [B, A]]) {
+      // (pre: paving before the threshold it starts at, post: beyond the far end)
+      for (const [P, Q, pre, post] of [[A, B, e1, e2], [B, A, e2, e1]]) {
         const ux = (Q[0] - P[0]) / L, uy = (Q[1] - P[1]) / L;
-        dirs.push({ ap, ref, ax: P[0], ay: P[1], ux, uy, vx: -uy, vy: ux, L, w, hd: (Math.atan2(ux, uy) / R + 360) % 360 });
+        dirs.push({ ap, ref, ax: P[0], ay: P[1], ux, uy, vx: -uy, vy: ux, L, w, pre, post, hd: (Math.atan2(ux, uy) / R + 360) % 360 });
       }
     }
     return ap;
@@ -181,11 +182,12 @@ export function predict(b, T, mode = null) {
 export function ingest(p, row, Tans, T, nowMs, apts = []) {
   const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground] = row;
   const t0 = Tans - (age || 0), was = p.base;
-  if (was && Math.abs(was.t0 - t0) < 0.05 && was.lat === lat && was.lon === lon) return false;   // (the same reading again)
+  // (the same reading again: compared with what came, not with the base the noise filter below made of it)
+  if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
   const air = alt != null;
   const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0 };
+    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
   if (!air && was && !was.air) {
@@ -264,7 +266,7 @@ function assoc(p, b, apts, nowMs) {
           b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000)) && (b.gs > 25 || p.spec.kind === "single")) mode = "app";
         else if ((wasGround || (!cur && b.vr > 2 && b.h < 400 && s > 0)) && s < r.L + 6000 && off < (wasGround ? 35 : 15) && b.h < 900 &&
           x < r.w / 2 + 60 + 0.1 * past) mode = "climb";
-      } else if (x < (r.w / 2 + 20) * k && s > -150 && s < r.L + 150) {
+      } else if (x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post) {
         if (b.gs > 14 && off < 25 * k) mode = same && (cur.mode === "to" || cur.mode === "climb") ? "to" : same ? "out" : !(nowMs - (p.landedAt ?? -1e9) < 120000) && (b.acc > 0.3 || (b.gs < 40 && s < r.L * 0.5)) ? "to" : "out";
         else if (same && off < 30 && x < r.w / 2 + 15) mode = cur.mode === "app" ? "out" : cur.mode;
         else if (b.gs <= 14 && off < 25 && s < r.L * 0.35 && !(nowMs - (p.landedAt ?? -1e9) < 120000)) mode = "to";   // (lined up, or about to roll)
@@ -350,13 +352,19 @@ function onRunway(p, P, n, dt, nowMs) {
   if (!p.fol && (w.mode !== "app" || s > -1500)) p.fol = { s: s - along * dt, v: along };
   let sR = s;
   if (p.fol) {
-    const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), lagging = s - F.s;
-    const flying = (w.mode === "app" && !landed) || w.mode === "climb";
-    const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
-    F.v = Math.max(0, F.v + a * dt);
+    const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), flying = (w.mode === "app" && !landed) || w.mode === "climb";
+    // (in steps of at most 50 ms: far out frames come a second apart, and one long step would overshoot; the target
+    // moves on at its own speed within the frame)
+    const n = Math.ceil(dt / 0.05), h = dt / n, s0 = s - along * dt;
+    for (let i = 1; i <= n; i++) {
+      const lagging = s0 + along * h * i - F.s;
+      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
+      F.v = Math.max(0, F.v + a * h);
+      if (i < n) F.s += F.v * h;
+    }
     // (on the ground with no fresh reading: slowing down as a roll-out does, never running on at landing speed)
     if (landed) F.v = Math.min(F.v, Math.max(TAXI, Math.min(along, 18), b.gs - 1.6 * Math.max(0, (p.free?.T ?? 0) - b.t0 - 2), F.v - 3 * dt));
-    F.s += F.v * dt;
+    F.s += F.v * h;
     sR = F.s;
   }
   // how much the centreline and the profile take over: along the approach the closer the more, on the runway all, on
@@ -381,9 +389,12 @@ function onRunway(p, P, n, dt, nowMs) {
     const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
     w.hPrev = H;
     if (w.y == null) { w.y = H; w.yv = 0; }
-    w.yv = clamp(w.yv + clamp(1.2 * (H - w.y) + 2.2 * (Hv - w.yv), -4, 4) * dt, -20, 30);
-    w.y = Math.max(0, w.y + w.yv * dt);
-    if (w.y === 0 && w.yv < 0) w.yv = 0;
+    const n = Math.ceil(dt / 0.05), h = dt / n, H0 = H - Hv * dt;
+    for (let i = 1; i <= n; i++) {
+      w.yv = clamp(w.yv + clamp(1.2 * (H0 + Hv * h * i - w.y) + 2.2 * (Hv - w.yv), -4, 4) * h, -20, 30);
+      w.y = Math.max(0, w.y + w.yv * h);
+      if (w.y === 0 && w.yv < 0) w.yv = 0;
+    }
     hT = w.y;
     // (on the runway's heading until it turns: then the line lets go)
     if (w.mode === "climb") { wl = (1 - smooth(r.L + 1500, r.L + 5000, sR)) * (1 - smooth(5, 20, Math.abs(wrap(P.hdg - r.hd)))); if (sR > r.L + 5000 || P.h > 900 || wl <= 0) w.target = 0; }
@@ -445,9 +456,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
   function pavement(list) {
     const fs = [];
-    for (const a of list) for (const [la1, lo1, la2, lo2, w] of a.rw) {
+    for (const a of list) for (let [la1, lo1, la2, lo2, w, , e1 = 0, e2 = 0] of a.rw) {
       const kx = 111320 * Math.cos(a.lat * R), dx = (lo2 - lo1) * kx, dy = (la2 - la1) * 111320, L = Math.hypot(dx, dy);
       const ox = ((-dy / L) * w) / 2 / kx, oy = ((dx / L) * w) / 2 / 111320;
+      // (the paving beyond the thresholds too)
+      lo1 -= ((dx / L) * e1) / kx; la1 -= ((dy / L) * e1) / 111320; lo2 += ((dx / L) * e2) / kx; la2 += ((dy / L) * e2) / 111320;
       fs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
       fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lo1, la1], [lo2, la2]] } });
     }
@@ -531,7 +544,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // every frame: each aircraft's pose (see advance)
   let lastPoseAt = performance.now();
   function poses(now) {
-    const T = relayNow(), dt = Math.min(0.5, (now - lastPoseAt) / 1000);
+    const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
     for (const [hex, p] of planes) {
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
