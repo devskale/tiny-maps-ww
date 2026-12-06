@@ -3,14 +3,14 @@
   // capitals with live Öffis (/helsinki ...). The cities' former subdomains stay routed here only to send every visitor
   // on to the new address; world.nenaj.at, the world's former address, only hands over (worker.js movePage).
   // Deploy only with scripts/deploy.sh (build, stamp, pages, upload).
-  // run_worker_first: only what needs the Worker. The cities' pages (/wien, /graz ...), the world's (/welt) and the
-  // capitals' (/helsinki ...) are plain files (site/wien.html ..., from scripts/pages.py, headers in site/_headers): they cost nothing against the day's limit of
+  // run_worker_first: only what needs the Worker. The cities' pages (/wien, /graz ...), the capitals' (/helsinki ...)
+  // and the countries' (/deutschland ...) are plain files (site/wien.html ..., from scripts/pages.py, headers in site/_headers): they cost nothing against the day's limit of
   // Worker requests (100,000 for the whole account) and still open when it is reached; /wien/ is sent on to /wien.
-  // "/" stays here: maps.nenaj.at/ is Austria, world.nenaj.at/ the hand-over page (site/move.html) and on the cities'
+  // "/" stays here: maps.nenaj.at/ is the world, opening over the visitor's country, world.nenaj.at/ the hand-over page (site/move.html) and on the cities'
   // former addresses it is a redirect; the assets cannot look at the host. (On world.nenaj.at the files a path names
   // are served as on maps.nenaj.at, without the Worker: the map pages' start script sends a visit there on to the
   // hand-over page, site/boot.js.) So do the capitalised and index.html forms of the city paths (redirects), /s/*
-  // and /world (to /welt).
+  // and /world (to /).
   // !/api/live: the live readings of older versions of the page (tabs still open) are answered by the file
   // site/api/live, without the Worker, so they do not count against the day's limit; this version asks /api/live2.
   "name": "tiny-vienna",

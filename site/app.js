@@ -10,20 +10,32 @@ const DV = "ea3ceee1ffc1";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-// One app on one address, maps.nenaj.at: all Austria (/), every city (/wien, /graz ...), the world (/welt) and the
-// capitals with live Öffis (/helsinki ...), with one list of favourites and one set of settings. The world's former
-// address, world.nenaj.at, only hands over (site/move.js). Austria and its cities change in the page (enterCity); the
-// world is a page of its own on the same address (another map style: a globe).
+// One app on one address, maps.nenaj.at: the whole world (/, opening over the visitor's country), every Austrian city
+// (/wien, /graz ...) and the capitals with live Öffis (/helsinki ...), with one list of favourites and one set of
+// settings. The world's former addresses, maps.nenaj.at/welt and world.nenaj.at, lead to / (world.nenaj.at hands
+// over, site/move.js). The cities change in the page (enterCity); the world is a page of its own on the same address
+// (another map style: a globe).
 // (run on your own computer, local/serve.mjs names its addresses on the page: OLD_WORLD is its second port)
 const OLD_WORLD = document.documentElement.dataset.world || "https://world.nenaj.at";
-const cityUrl = (c, hash = "") => (c.mode === "world" ? "/welt" : c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
-// which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
+const cityUrl = (c, hash = "") => (c.mode === "world" ? "/" : c.mode === "tiles" ? "/oesterreich" : `/${c.slug}`) + hash;
+// which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else the world
 // (FEEDS: the cities whose public transport moves on the map, with their timetable and real-time sources,
 // site/data/feeds.json; the capitals among them are the world page opening on the city, maps.nenaj.at/helsinki)
+// the world's countries, asked for at once when the page names its visitor's country (the Worker adds it on
+// maps.nenaj.at/, see "where the world map starts" below): the map is made fitted to that country
+const COUNTRY_LIST = document.documentElement.dataset.country ? fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json()).catch(() => []) : null;
 const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
-  || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
-const FOCUS = FEEDS[document.documentElement.dataset.focus]?.page === "world" && CITY.mode === "world" ? { slug: document.documentElement.dataset.focus, ...FEEDS[document.documentElement.dataset.focus] } : null;
+  || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.welt;
+// a capital's page (maps.nenaj.at/london, /rom): the world page opening over the city. One with live Öffis has its
+// view in feeds.json; any other capital names its place and German name in the page (data-at, data-name: scripts/pages.py)
+const FOCUS = (() => {
+  const el = document.documentElement, id = el.dataset.focus;
+  if (!id || CITY.mode !== "world") return null;
+  if (FEEDS[id]?.page === "world") return { slug: id, ...FEEDS[id] };
+  const at = (el.dataset.at || "").split(",").map(Number);
+  return at.length === 2 && at.every(Number.isFinite) ? { slug: id, name: el.dataset.name || id, start: at, zoom: 12.5, cap: true } : null;
+})();
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
 if (LANG !== "de") for (const c of Object.values(CITIES)) c.name = placeName(c.name);
 // (also in German: the world's pages are written with an English title for link previews, "World, Map")
@@ -48,12 +60,12 @@ document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
 document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
-// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/welt
-// showing Austria): then throw away what is kept here and load fresh, once
+// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/
+// showing Austria from before the world moved there): then throw away what is kept here and load fresh, once
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-  // (the world and the capitals are world pages: data-city "welt")
-  const expected = sub === "maps" ? (path === "welt" || FEEDS[path]?.page === "world" ? "welt" : CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
+  // (the world at "/" and the capitals are world pages: data-city "welt")
+  const expected = sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
     (async () => {
       try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
@@ -107,8 +119,11 @@ const AT_BOX = [[9.53, 46.37], [17.16, 49.02]];
 const fitPad = () => (innerWidth <= 640 ? { top: 70, bottom: 170, left: 14, right: 14 } : { top: 60, bottom: 150, left: 60, right: 60 });
 // one map for all of Austria: every page may roam the whole country, it only starts in its own city
 // a generous frame of sea around Austria, so a tall phone screen can show the whole island
-const BOUNDS = CITY.mode === "world" ? null : [[5.5, 41.5], [21.2, 53.5]];
-const TILE_MODE = CITY.mode === "tiles"; // maps.nenaj.at: all of Austria
+const TILE_MODE = CITY.mode === "tiles"; // all of Austria as an island (its former page; the world's country pages now)
+// only Austria's own map ends at the border, as a game map does (sea around it, no tiles beyond); a city's page (/wien,
+// /linz ...) lies in the world around it, as the world map shows it
+const ISLE = TILE_MODE;
+const BOUNDS = ISLE ? [[5.5, 41.5], [21.2, 53.5]] : null;
 // the world page asks the route and address services for the whole world, also inside an installed city app (/s/welt)
 const SCOPE = CITY.mode === "world" ? "&scope=world" : "";
 // world.nenaj.at: the whole world, blips straight from the map tiles (no island, no data of our own)
@@ -259,14 +274,15 @@ function layers({ radar = false } = {}) {
   const off = { visibility: "none" };
   const under = radar || UNDERLAY_MODE || WORLD ? [] : [
     { id: "u-bild", type: "raster", source: "underlay", paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } },
-    // abroad: the plain ground and the big roads, drawn only while a route goes there (see showAbroad)
-    { id: "x-land", type: "background", layout: off, paint: { "background-color": C.land } },
+    // abroad: the plain ground and the big roads, drawn only while a route goes there (see showAbroad; on Austria's
+    // own map, the cities' pages show the land beyond the border anyway)
+    ...(!ISLE ? [] : [{ id: "x-land", type: "background", layout: off, paint: { "background-color": C.land } },
     { id: "x-block", type: "fill", source: "out", "source-layer": "landuse", layout: off, filter: ["match", ["get", "class"], ["residential", "commercial", "industrial", "retail"], true, false], paint: { "fill-color": C.block } },
     { id: "x-wald", type: "fill", source: "out", "source-layer": "landcover", layout: off, filter: ["==", ["get", "class"], "wood"], paint: { "fill-color": C.wald } },
     { id: "x-wasser", type: "fill", source: "out", "source-layer": "water", layout: off, paint: { "fill-color": C.wasser } },
     { id: "x-strasse", type: "line", source: "out", "source-layer": "transportation", layout: { ...off, "line-cap": "round", "line-join": "round" },
       filter: ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary"], true, false],
-      paint: { "line-color": C.gelb, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 6, 1, 12, 3, 16, 10] } },
+      paint: { "line-color": C.gelb, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 6, 1, 12, 3, 16, 10] } }]),
   ];
   const L = [
     { id: "bg", type: "background", paint: { "background-color": radar ? C.block : C.land } },
@@ -374,8 +390,8 @@ function layers({ radar = false } = {}) {
     L.push({ id: "bezirk-grenze", type: "line", source: "bezirke",
       paint: { "line-color": C.ink, "line-opacity": .32, "line-dasharray": [3, 2], "line-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 16, 2] } });
   }
-  // outside Austria: open water, the coast drawn as a soft bright line
-  if (!WORLD) L.push({ id: "aussen", type: "fill", source: "mask", paint: { "fill-color": "#2E91B0" } },
+  // outside Austria: open water, the coast drawn as a soft bright line (on Austria's own map)
+  if (ISLE) L.push({ id: "aussen", type: "fill", source: "mask", paint: { "fill-color": "#2E91B0" } },
     // shallow water along the coast and a darker channel further out, worked out from the distance to the border (scripts/sea.py)
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
@@ -420,8 +436,8 @@ function style({ radar = false } = {}) {
       "sky-color": "#2A0F3D", "horizon-color": "#FF5FA8", "fog-color": "#FF5FA8", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 } } : {}),
     sources: {
       // like a game map the world ends at the border: no tiles are fetched outside Austria at all
-      omt: WORLD ? { type: "vector", url: TILES, attribution: "" } : { type: "vector", url: TILES, attribution: "", bounds: [9.4, 46.3, 17.3, 49.1] },
-      ...(WORLD ? {} : {
+      omt: !ISLE ? { type: "vector", url: TILES, attribution: "" } : { type: "vector", url: TILES, attribution: "", bounds: [9.4, 46.3, 17.3, 49.1] },
+      ...(!ISLE ? {} : {
         mask: { type: "geojson", data: `/data/at/mask.json?v=${DV}` },
         // the same tiles without the border, only switched on while a route leaves Austria
         ...(radar ? {} : { out: { type: "vector", url: TILES, attribution: "" } }),
@@ -471,6 +487,27 @@ function writeHash(p) {
 const hadHash = hashParams().has("map");
 const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
 const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD;
+/* where the world map starts (maps.nenaj.at/; the Bogen page "Die ganze Welt"): a link with a view of its own goes there
+   (#map=, the countries of an island #land=, a capital's page); else the country the visitor is in, fitted to the
+   screen (Cloudflare names it, the Worker writes it into the page: data-country, two letters; laender.json "a2");
+   a position this browser already allowed then takes over (see "your real position"); else the whole world */
+// a country's own page (maps.nenaj.at/deutschland, scripts/pages.py) starts fitted to its island: data-land names it,
+// data-box is its main land (as the island picker fits it, below)
+const LAND_PAGE = WORLD ? document.documentElement.dataset.land || "" : "";
+const LAND_BOX = LAND_PAGE && !hadHash && !hashParams().has("land") ? (document.documentElement.dataset.box || "").split(",").map(Number) : null;
+const landPad = () => (innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 });
+// the world's countries by their id, once the island picker has them (laender.json); a country's name in the page's language
+let LAND_INFO = null;
+// the capitals with an address of their own (staedte.json "s", loaded with the world's cities below), for worldPlace
+let CAPS = null;
+// the island's outlines with their boxes, while countries are picked (and not moved to compare): what is on it
+let ISLAND_RINGS = null;
+const onIsland = (p) => ISLAND_RINGS.some(({ r, b }) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3] && inRing(p, r));
+const landName = (x) => (LANG === "de" ? x.de : x.n?.[LANG] ?? x.en);
+// one country alone as an island: its name (else null)
+const islandName = () => { const x = ISLAND.size === 1 ? LAND_INFO?.get([...ISLAND][0]) : null; return x ? landName(x) : null; };
+const VISIT_COUNTRY = WORLD && !FOCUS && !LAND_PAGE && !hadHash && !hashParams().has("land") ? document.documentElement.dataset.country || "" : "";
+const COUNTRY_BOX = VISIT_COUNTRY && COUNTRY_LIST ? (await COUNTRY_LIST).find((c) => c.a2 === VISIT_COUNTRY)?.mb || null : null;
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
@@ -479,7 +516,13 @@ try {
   map = new maplibregl.Map({
     container: "map", style: style(),
     // the start: all Austria as an island, fitted to the screen, then a flight down into the city
-    ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } } : HOME),
+    ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } }
+      // (a small country is not shown closer than a region: Monaco or Malta with what is around them)
+      // (clear of the legend on the left on a large screen, as Austria's page fitted Austria)
+      : COUNTRY_BOX ? { bounds: [[COUNTRY_BOX[0], COUNTRY_BOX[1]], [COUNTRY_BOX[2], COUNTRY_BOX[3]]], fitBoundsOptions: { maxZoom: 7.5,
+        padding: innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 } } }
+      : LAND_BOX?.length === 4 && LAND_BOX.every(Number.isFinite) ? { bounds: [[LAND_BOX[0], LAND_BOX[1]], [LAND_BOX[2], LAND_BOX[3]]], fitBoundsOptions: { padding: landPad(), maxZoom: 8 } }
+      : HOME),
     maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 21, maxPitch: 62,
     hash: "map", attributionControl: false, fadeDuration: 200,
     // sharp enough on any phone, without drawing 3x3 pixels per point
@@ -1545,17 +1588,20 @@ function updateWhere() {
   // outside this page's districts: the city whose area you are in, else the Bundesland (never just this page's name)
   const here = [center.lng, center.lat];
   const inCity = Object.values(CITIES).find((c) => c.mode !== "tiles" && c.bounds && here[0] >= c.bounds[0][0] && here[0] <= c.bounds[1][0] && here[1] >= c.bounds[0][1] && here[1] <= c.bounds[1][1]);
-  let name = b?.name || inCity?.name || (WORLD ? CITY.name : placeName(landAt(here) || "Österreich"));
+  // (on an island: the country's name where no place of it is near, never one from the sea around it, see below)
+  let name = b?.name || inCity?.name || (WORLD ? islandName() || CITY.name : placeName(landAt(here) || "Österreich"));
   // far out the readout names the Bundesland, as a game map names its regions
   const farOut = map.getZoom() < 9;
   if (farOut && !WORLD) name = placeName(landAt(here) || "Österreich");
-  if (WORLD && map.getZoom() < 3.2) name = CITY.name;
+  if (WORLD && map.getZoom() < 3.2) name = islandName() || CITY.name;
   // comparing sizes the map lies on made-up ground: no place names from under it
   if (COMPARE.on) name = tr("Größen vergleichen");
   if (!b && !COMPARE.on && (!farOut || WORLD) && !(WORLD && map.getZoom() < 3.2) && map.getLayer("places-q")) {
     const c = map.project(center), cv = map.getCanvas(), r = Math.max(120, Math.min(cv.clientWidth, cv.clientHeight) / 2);
+    // (on an island only a place on it: worked out here, the map's own test for that, "within", misses names of the
+    // tiles at some zooms)
     const near = map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ["places-q"] })
-      .map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
+      .filter((f) => !ISLAND_RINGS || onIsland(f.geometry.coordinates)).map((f) => [map.project(f.geometry.coordinates), f]).sort((a, b2) => Math.hypot(a[0].x - c.x, a[0].y - c.y) - Math.hypot(b2[0].x - c.x, b2[0].y - c.y))[0];
     const pr = near?.[1].properties;
     if (near) name = (LANG === "de" ? pr["name:de"] : NAME_KEYS.map((k) => pr[k]).find(Boolean) || pr["name:en"]) || pr["name:latin"] || pr.name || name;
   }
@@ -1649,7 +1695,7 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/welt${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }
@@ -3728,7 +3774,7 @@ function placeMe(p) {
   if (!inside(p)) {
     const inAT = p[0] > 9.3 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1;
     if (inAT && CITY.mode !== "tiles") {
-      flash(tr("Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.", { city: CITY.name }), cityUrl(CITIES.oesterreich, `#map=15/${p[1].toFixed(5)}/${p[0].toFixed(5)}/0/40`), tr("Dorthin"));
+      flash(tr("Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.", { city: CITY.name }), cityUrl(CITIES.welt, `#map=15/${p[1].toFixed(5)}/${p[0].toFixed(5)}/0/40`), tr("Dorthin"));
     } else flash(tr("Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.", { city: placeName("Österreich") }));
     return;
   }
@@ -3740,6 +3786,11 @@ function placeMe(p) {
     if (!startPick) setStartField(tr("Mein Standort"));
     updateRoute();
   }
+}
+// opened on maps.nenaj.at/ with no place of its own in the link, and the position already allowed in this browser:
+// the map goes there once it stands, as the button would. Never asked for here: the question only comes with a tap
+if (WORLD && !FOCUS && !LAND_PAGE && !hadHash && !hashParams().has("land") && navigator.permissions?.query) {
+  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => locBtn.click()); }).catch(() => {});
 }
 locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
@@ -3837,24 +3888,39 @@ if (!WORLD) map.on("moveend", () => {
   if (c && c.slug !== shownPlace?.slug) enterCity(c, false);
 });
 
-/* ---------- the world page follows where the view is: a capital with live Öffis (/london), an Austrian city (/wien),
-   Austria (/) or the world (/welt) names the legend, the tab and the address, so a reload or a shared link opens the
+/* ---------- the world page follows where the view is: a country alone as an island (/deutschland), a capital with live
+   Öffis (/london), an Austrian city (/wien), Austria or the world (both /) names the legend, the tab and the address,
+   so a reload or a shared link opens the
    page for that place. (The Öffis already follow the view, see the vehicles' city below, and so does Miniatur.) A new
    place counts once the middle of the view has stayed in it for a second, at a zoom where it means something: no
    flapping at a border, and a flight that only passes over a city changes nothing ---------- */
 function worldPlace() {
   const z = map.getZoom(), c = map.getCenter(), p = [c.lng, c.lat];
   const inB = (b) => b && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1];
+  // one country as an island: its own address (maps.nenaj.at/deutschland), which opens it so again
+  if (ISLAND.size === 1) {
+    const x = LAND_INFO?.get([...ISLAND][0]);
+    if (x?.s) return { slug: "land-" + x.id, name: landName(x), path: `/${x.s}` };
+  }
+  // (a country's page before the island is drawn: still that country, so the address stays; a capital's the same
+  // before the list of capitals is there)
+  if (LAND_PAGE && !LAND_INFO) return { slug: "land-" + LAND_PAGE, name: CITY.name, path: location.pathname };
+  if (FOCUS?.cap && !CAPS) return { slug: FOCUS.slug, name: placeName(FOCUS.name), path: location.pathname };
   if (z >= 9) {
     for (const [slug, F] of Object.entries(FEEDS)) if (F.page === "world" && inB(F.bounds)) return { slug, name: placeName(F.name), path: `/${slug}` };
     for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
+    // any other capital: the nearest one within about 30 km of the middle of the view (maps.nenaj.at/rom)
+    const k = Math.cos((p[1] * Math.PI) / 180);
+    let best = null, bd = 0.3;
+    for (const x of CAPS || []) { const d = Math.hypot((x.at[0] - p[0]) * k, x.at[1] - p[1]); if (d < bd) { bd = d; best = x; } }
+    if (best) return { slug: best.s, name: landName(best), path: `/${best.s}` };
   }
   if (z >= 6 && inAustria(p)) return { slug: "oesterreich", name: CITIES.oesterreich.name, path: "/" };
-  return { slug: "welt", name: CITY.name, path: "/welt" };
+  return { slug: "welt", name: CITY.name, path: "/" };
 }
 // (Austria's border once it is loaded on the world page, else the box around it)
 const inAustria = (p) => (AT_AREA ? inRing(p, AT_AREA.coordinates[0]) : p[0] > AT_BOX[0][0] && p[0] < AT_BOX[1][0] && p[1] > AT_BOX[0][1] && p[1] < AT_BOX[1][1]);
-let worldHere = WORLD ? (FOCUS?.slug || "welt") : null;
+let worldHere = WORLD ? (FOCUS?.slug || (LAND_PAGE ? "land-" + LAND_PAGE : "welt")) : null;
 if (WORLD) {
   let timer = 0, pending = null;
   const apply = (pl) => {
@@ -3872,8 +3938,16 @@ if (WORLD) {
     timer = setTimeout(() => { pending = null; const now = worldPlace(); if (now.slug === pl.slug && now.slug !== worldHere) apply(now); }, 1000);
   };
   map.on("moveend", follow);
-  // (and once the map is up: opened as /welt#map=15/48.2/16.37 it is in Wien from the start)
+  // (and once the map is up: opened as /#map=15/48.2/16.37 it is in Wien from the start; and when an island is picked
+  // or let go of, also without the view moving)
   map.once("idle", follow);
+  // (a country picked or let go of is a choice, not a passing view: its address and name come at once)
+  // (once the capitals are there, a capital's page takes its name in the page's language: Rome, not Rom)
+  document.addEventListener("capitals", () => { const pl = worldPlace(); if (pl.slug === worldHere && FOCUS?.cap) apply(pl); });
+  document.addEventListener("island", () => setTimeout(() => {
+    const pl = worldPlace();
+    if (pl.slug.startsWith("land-") || worldHere?.startsWith("land-")) { clearTimeout(timer); pending = null; apply(pl); } else follow();
+  }, 0));
 }
 
 /* ---------- the phone keyboard: browsers lay it over the page instead of shrinking it, so the route planner's fields
@@ -5193,7 +5267,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
-  // the world is a page of its own (/welt), not a city to fly into
+  // the world is a page of its own (/), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
@@ -6418,7 +6492,7 @@ async function applyLook() {
     if (!mod) return;
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
       onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
-      outside: WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
+      outside: !ISLE ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
   const go = () => { mini.set(miniWanted()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
@@ -6672,7 +6746,7 @@ let AT_RING = null;
 fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => { AT_RING = fc.features[0].geometry.coordinates[0]; }).catch(() => {});
 let abroad = false;
 function showAbroad(on) {
-  if (on === abroad || !map.getLayer("x-land")) return;
+  if (on === abroad || !map.getLayer("x-land") || !map.getLayer("aussen")) return;
   abroad = on;
   for (const id of ["x-land", "x-block", "x-wald", "x-wasser", "x-strasse"]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   map.setPaintProperty("aussen", "fill-color", on ? "rgba(10,18,30,0.58)" : "#2E91B0");
@@ -6978,6 +7052,7 @@ const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
 })).get(file);
+if (WORLD) fetchWorld("staedte.json", "cities").then((list) => { CAPS = list.filter((c) => c.s); document.dispatchEvent(new Event("capitals")); }).catch(() => { CAPS = []; });
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
    A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
@@ -6995,7 +7070,8 @@ if (WORLD) {
   nbBtn.textContent = tr("Nachbarn dazu");
   allBtn.textContent = tr("Ganze Welt");
   let LAND = [], byId = new Map();
-  const picked = new Set((hashParams().get("land") || "").split(",").filter(Boolean));
+  // (a country's own page, maps.nenaj.at/deutschland, is the world with that country picked: data-land)
+  const picked = new Set((hashParams().get("land") || document.documentElement.dataset.land || "").split(",").filter(Boolean));
   COMPARE.on = hashParams().get("vgl") === "1";
   const shapes = new Map();
   const label = (c) => (LANG === "de" ? c.de : c.n?.[LANG] ?? c.en);
@@ -7007,7 +7083,7 @@ if (WORLD) {
     MKD: "mazedonien macedonia", BIH: "bosnien bosnia", VAT: "vatikan vatican", TWN: "taiwan", PSE: "palastina palestine", VNM: "vietnam" };
   const names = (c) => (c._names ??= [c.de, c.en, label(c), c.id, ALIAS[c.id] || ""].map(norm));
   fetchWorld("laender.json", "countries").then((list) => {
-    LAND = list; byId = new Map(list.map((c) => [c.id, c]));
+    LAND = list; byId = new Map(list.map((c) => [c.id, c])); LAND_INFO = byId;
     for (const id of [...picked]) if (!byId.has(id)) picked.delete(id);
     render(); if (picked.size) map.loaded() ? apply(true) : map.once("load", () => apply(true));
   });
@@ -7157,6 +7233,7 @@ if (WORLD) {
       map.setProjection({ type: "globe" }); map.setRenderWorldCopies(true); if (baseMinZoom != null) map.setMinZoom(baseMinZoom);
       map.getSource("w-mask").setData(emptyFC); map.getSource("w-coast").setData(emptyFC); map.getSource("w-insel").setData(emptyFC); map.getSource("w-glow").setData(emptyFC);
       for (const id of Object.keys(BASE_FILTER)) if (map.getLayer(id)) map.setFilter(id, BASE_FILTER[id]);
+      ISLAND_RINGS = null;
       return;
     }
     let sets = await Promise.all([...picked].map(async (id) => {
@@ -7193,9 +7270,13 @@ if (WORLD) {
     // (moved countries carry no cities: the ones under them belong to somewhere else)
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
     for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
-    // the tiles' place names too, kept above the sea but under the route and the player
+    // and the place the readout names (updateWhere): one on the island, not one under the sea around it
+    ISLAND_RINGS = COMPARE.on ? null : merged.map((r) => ({ r, b: r.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]) }));
+    // the tiles' place names: under the sea, which covers the ones off the island (a filter to the island's outline,
+    // "within", is not reliable on the tiles' names: at some zooms it hid all of them, at others it let foreign ones
+    // through); comparing, none, the ground under a moved country belongs to somewhere else
     // (from the bottom up, so the stand-ins end on top and are still placed first)
-    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id, "route-casing"); }
+    for (const id of [...ORT_LAYERS].reverse()) if (map.getLayer(id)) { if (BASE_FILTER[id]) map.setFilter(id, COMPARE.on ? ["all", BASE_FILTER[id], inside] : BASE_FILTER[id]); map.moveLayer(id, "w-aussen"); }
     // compared countries get their own ground over the sea: what lies under a moved country belongs to somewhere else
     // comparing: sea, shallow band, the country's glow, its ground, the sand line on top
     if (COMPARE.on) { map.moveLayer("w-insel", "w-sand"); for (const id of ["w-glow3", "w-glow2", "w-glow"]) map.moveLayer(id, "w-insel"); } else map.moveLayer("w-insel", map.getStyle().layers.find((l) => l.id !== "bg" && l.id !== "w-insel")?.id);
@@ -7242,7 +7323,7 @@ if (WORLD) {
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
     } else if (!noFit && (!first || !hadHash)) {
       const bb = placed ? placed.bbox : [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
-      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 }, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: landPad(), duration: reduceMotion || (first && LAND_BOX) ? 0 : 1400, maxZoom: 8 });
     }
   }
 }
@@ -7425,12 +7506,13 @@ Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", 
     map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
     if (l.filter) BASE_FILTER[l.id] = l.filter;
   }
-  // On the Austria map only Austria's own names: the land around is sea there. The map's "within" test does not hold at
+  // On the Austria map only Austria's own names: the land around is sea there (the cities' pages lie in the world and
+  // name the towns across the border too). The map's "within" test does not hold at
   // low zoom (it hid every name at 7 and let German ones through at 7.5), so the names are sorted here instead: each
   // place the loaded tiles carry is tested once against Austria's outline, and the names found only outside are left
   // out by name (a name found inside too, a namesake across the border, stays). The filter changes only when that list
   // grows, so panning around costs nothing once the region is known
-  if (!WORLD) {
+  if (ISLE) {
     const away = new Set(), home = new Set();
     let count = -1;
     const sweep = () => {

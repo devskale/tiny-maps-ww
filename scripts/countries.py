@@ -2,7 +2,9 @@
 """Countries for the island picker on world.nenaj.at, from Natural Earth 1:50m (public domain).
 site/data/welt/laender.json: [{id, de, en, bbox, nb: [neighbour ids]}]; site/data/welt/land/<id>.json: {rings: [outer rings]}.
 Coordinates rounded to 3 decimals and not simplified, so neighbours keep their shared borders vertex for vertex
-(the page drops shared edges to draw one coast around several countries)."""
+(the page drops shared edges to draw one coast around several countries).
+Then scripts/country_codes.py, on the same Natural Earth file, adds each country's two-letter code and its addresses
+(maps.nenaj.at/deutschland), which this script does not keep."""
 import json, os, sys
 SRC = sys.argv[1]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "data", "welt")

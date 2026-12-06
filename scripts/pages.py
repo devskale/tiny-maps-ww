@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """One HTML page per map (title, link preview, canonical), made from site/index.html (the Wien page).
-Everything on one address, so one cache, one app, one list of favourites and one set of settings: Austria at
-maps.nenaj.at/, each city at maps.nenaj.at/<slug>, the world at maps.nenaj.at/welt.
+Everything on one address, so one cache, one app, one list of favourites and one set of settings: the whole world at
+maps.nenaj.at/ (opening over the visitor's country, see worker.js), each city at maps.nenaj.at/<slug>. The world's
+former address maps.nenaj.at/welt leads to "/" (site/_redirects, written here).
 
 The capitals with live public transport (site/data/feeds.json, page "world") are the world page opening on the city:
-maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages and the world's.
+maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages. Every country is the world
+page with that country as an island: maps.nenaj.at/deutschland is site/deutschland.html (its German name; the English
+one and a few short forms, maps.nenaj.at/germany, lead there through site/_redirects). And every capital is the world
+page opening over that city: maps.nenaj.at/rom is site/rom.html (maps.nenaj.at/rome leads there).
 
 The world's former address, world.nenaj.at, only hands over: the Worker answers it with site/move.html (move.js
 carries the browser's favourites and settings there along), and its policy and Cache-Control are written here too.
@@ -13,7 +17,7 @@ Every page goes to site/c/<slug>.html, where the Worker picks it by address. The
 site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
 Cache-Control from site/_headers, written here too: they cost nothing against the day's limit of Worker requests and
 still open when that limit is reached."""
-import base64, hashlib, json, os, re
+import base64, hashlib, html, json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 src = open(os.path.join(ROOT, "index.html")).read()
 # the legal notice and privacy policy belong to whoever runs the site: an instance without its own pages (a fork, the
@@ -50,7 +54,7 @@ for slug, c in cities.items():
     h = src.replace('<script type="module" src="/boot.js', BEACON + '<script type="module" src="/boot.js', 1)  # (inlined below)
     name = c["name"]
     base = "https://maps.nenaj.at/"
-    url = base if c.get("mode") == "tiles" else f"{base}{slug}"
+    url = base if c.get("mode") == "world" else f"{base}{slug}"
     h = h.replace('data-city="wien"', f'data-city="{slug}"')
     h = h.replace('<p class="intro-city">Wien</p>', f'<p class="intro-city">{name}</p>')
     h = h.replace('aria-label="Karte von Wien"', f'aria-label="Karte von {name}"')
@@ -82,7 +86,8 @@ for slug, c in cities.items():
     h = h.replace('<meta name="apple-mobile-web-app-title" content="Wien">', f'<meta name="apple-mobile-web-app-title" content="{short}">')
     h = h.replace('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', f'<link rel="apple-touch-icon" href="/icons/{slug}-180.png">')
     h = h.replace('<link rel="manifest" href="/site.webmanifest">', f'<link rel="manifest" href="/m/{slug}.webmanifest">')
-    start = "/" if c.get("mode") == "tiles" else f"/{slug}"
+    # (Austria's own app opens its island, maps.nenaj.at/oesterreich; the world's opens the world, "/")
+    start = "/" if c.get("mode") == "world" else f"/{slug}"
     man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
            "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
            "background_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "theme_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "lang": "de-AT",
@@ -93,31 +98,28 @@ for slug, c in cities.items():
     os.makedirs(os.path.join(ROOT, "m"), exist_ok=True)
     json.dump(man, open(os.path.join(ROOT, "m", f"{slug}.webmanifest"), "w"), ensure_ascii=False)
     if c.get("mode") == "world":
-        # the world speaks to everyone: an English preview, its own picture
-        desc = ("The whole world as a map with a video game look: a globe in a dusk sky, every country as an island you can pick, "
-                "capitals and cities, places and routes. A map from OpenStreetMap.")
-        h = h.replace(f"{name}, Karte", "World, Map").replace('<p class="intro-sub">Karte</p>', '<p class="intro-sub">Map</p>')
+        # the world is the start page now (maps.nenaj.at/): in German like the rest of the site, with its own picture;
+        # the page itself speaks the visitor's language (i18n.js)
+        desc = ("Die ganze Welt als Karte im Look eines Videospiels: jedes Land als Insel, Hauptstädte und Städte, Orte und Routen, "
+                "in Österreich mit allen Lokalen, Öffis und Trinkbrunnen. Eine Karte aus OpenStreetMap.")
         h = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', h)
         h = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', h)
-        h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="The world as a globe in a purple dusk sky">', h)
-        h = h.replace('<meta property="og:locale" content="de_AT">', '<meta property="og:locale" content="en_US">')
-        h = h.replace('<html lang="de-AT"', '<html lang="en"')
+        h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Die Welt als Globus in einem violetten Abendhimmel">', h)
         # the status bar takes the colour of the night sky at the top of the globe, so it reads as one with the page
         h = h.replace('content="#2E91B0"', 'content="#110B2B"')
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     if c.get("mode") == "world":
         world_page = h
-    # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html, the world
-    # site/welt.html; /wien/ is sent on to /wien by Cloudflare). Austria shares the address "/" with the cities'
-    # former addresses (vienna.nenaj.at/ moves on) and the world's (world.nenaj.at/ hands over): the Worker
-    # (worker.js) answers that one. (These files are build output, listed in .gitignore.)
-    if c.get("mode") != "tiles":
+    # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html; /wien/ is sent on
+    # to /wien by Cloudflare). The world is "/", which the Worker answers (it adds the visitor's country, and the
+    # cities' former addresses move on from there: vienna.nenaj.at/). (These files are build output, in .gitignore.)
+    if not c.get("mode"):
         open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
         static.append(f"/{slug}")
-    # Austria also where a rewrite rule would look for it: maps.nenaj.at/ -> /p/maps.nenaj.at/
-    if c.get("mode") == "tiles":
-        os.makedirs(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at"), exist_ok=True)
-        open(os.path.join(ROOT, "p", f"{c['host']}.nenaj.at", "index.html"), "w").write(h)
+    # the world also where a rewrite rule would look for it: maps.nenaj.at/ -> /p/maps.nenaj.at/
+    if c.get("mode") == "world":
+        os.makedirs(os.path.join(ROOT, "p", "maps.nenaj.at"), exist_ok=True)
+        open(os.path.join(ROOT, "p", "maps.nenaj.at", "index.html"), "w").write(h)
     # the page's own stylesheet and start script, allowed by their hashes (every page has the same two today; all
     # of them are listed, so a page that ever differs still runs)
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
@@ -135,10 +137,10 @@ for slug, F in feeds.items():
         continue
     name, url = F["name"], f"https://maps.nenaj.at/{slug}"
     h = world_page.replace('data-city="welt"', f'data-city="welt" data-focus="{slug}"', 1)
-    h = h.replace("World, Map", f"{name}, Map")
-    assert '<link rel="canonical" href="https://maps.nenaj.at/welt">' in h and '<meta property="og:url" content="https://maps.nenaj.at/welt">' in h
-    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/welt">', f'<link rel="canonical" href="{url}">')
-    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/welt">', f'<meta property="og:url" content="{url}">')
+    h = h.replace("Welt, Karte", f"{name}, Karte")
+    assert '<link rel="canonical" href="https://maps.nenaj.at/">' in h and '<meta property="og:url" content="https://maps.nenaj.at/">' in h
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/">', f'<meta property="og:url" content="{url}">')
     h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{F["desc"]}">', h)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{F["desc"]}">', h)
     h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
@@ -149,10 +151,85 @@ for slug, F in feeds.items():
         assert n == 2 and slug in OG_ALT, slug   # og:image and twitter:image
         h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', lambda m: f'<meta property="og:image:alt" content="{OG_ALT[slug]}">', h)
         h = re.sub(r'(<meta name="twitter:image" content="[^"]*">)', lambda m: m.group(1) + f'\n<meta name="twitter:image:alt" content="{OG_ALT[slug]}">', h)
-    assert f'data-focus="{slug}"' in h and f"{name}, Map" in h and url in h, slug
+    assert f'data-focus="{slug}"' in h and f"{name}, Karte" in h and url in h, slug
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
     static.append(f"/{slug}")
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+# the countries as islands (site/data/welt/laender.json, "s" and "al" from scripts/country_codes.py): the world page with
+# the country picked (data-land) and its main land (data-box, so the map starts fitted to it), as a plain file at the
+# country's German name. Their security policy is the "/*" rule's of site/_headers (below), so the 242 pages need no rule
+# of their own (Cloudflare allows 100) and no Worker request. /oesterreich is Austria's island; Austria with all its
+# places is the world page itself.
+LAND = json.load(open(os.path.join(ROOT, "data", "welt", "laender.json")))
+# addresses a country cannot have: the cities' and capitals' pages, the site's folders and fixed pages, and what the
+# Worker answers (worker.js, wrangler.jsonc run_worker_first)
+TAKEN = ({s for s, c in cities.items() if not c.get("mode")} | {s for s, F in feeds.items() if F.get("page") == "world"}
+         | {f for f in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, f))}
+         | {"welt", "world", "move", "index", "404", "impressum", "datenschutz", "legal", "privacy", "sitemap", "robots", "llms"})
+LAND_REDIRECTS = []
+for L in LAND:
+    s, de = L["s"], L["de"]
+    for x in [s, *L.get("al", [])]:
+        assert re.fullmatch(r"[a-z0-9-]+", x) and x not in TAKEN, f"/{x} ({L['id']}): taken or not a plain address"
+    url, name = f"https://maps.nenaj.at/{s}", html.escape(de)
+    box = ",".join(f"{v:g}" for v in (L.get("mb") or L["bbox"]))
+    h = world_page.replace('data-city="welt"', f'data-city="welt" data-land="{L["id"]}" data-box="{box}"', 1)
+    h = h.replace("Welt, Karte", f"{name}, Karte")
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    what = "mit allen Lokalen, Öffis und Trinkbrunnen" if L["id"] == "AUT" else "mit Städten, Orten und Straßen"
+    desc = (f"{name} als Insel im Look eines Videospiels: das ganze Land allein im Meer, {what}. Nachbarländer dazunehmen "
+            "oder Größen vergleichen, die ganze Welt ist einen Klick entfernt. Eine Karte aus OpenStreetMap.")
+    h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{desc}">', h)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{desc}">', h)
+    h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    if L["id"] == "AUT":
+        # Austria's island is Austria's app when installed (its name, icon and start, see the manifests above) and
+        # shows Austria's picture
+        h = h.replace('href="/m/welt.webmanifest"', 'href="/m/oesterreich.webmanifest"').replace('href="/icons/welt-180.png"', 'href="/icons/oesterreich-180.png"')
+        h = h.replace('<meta name="apple-mobile-web-app-title" content="Welt">', '<meta name="apple-mobile-web-app-title" content="Österreich">')
+        og = os.path.join(ROOT, "og-oesterreich.jpg")
+        if os.path.exists(og):
+            h = re.sub(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", f"https://maps.nenaj.at/og-oesterreich.jpg?v={int(os.path.getmtime(og))}", h)
+            h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Österreich als Insel im Meer, mit seinen Städten">', h)
+        assert "/m/oesterreich.webmanifest" in h and 'content="Österreich"' in h
+    assert f'data-land="{L["id"]}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
+    open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+    LAND_REDIRECTS += [(f"/{a}{end}", f"/{s}") for a in L.get("al", []) for end in ("", "/")]
+# the capitals (site/data/welt/staedte.json, "s" and "al" from scripts/country_codes.py): the world page opening over
+# the city from above (data-focus with data-at and data-name, as a capital with live Öffis opens), as a plain file at
+# its German name, like the countries. Wien, London, Oslo and Helsinki have their pages already: only their other names
+# lead there
+CAPITALS = [c for c in json.load(open(os.path.join(ROOT, "data", "welt", "staedte.json"))) if c.get("s")]
+LAND_TAKEN = {x for L in LAND for x in [L["s"], *L.get("al", [])]}
+CAP_REDIRECTS, cap_pages = [], 0
+for C in CAPITALS:
+    s, de = C["s"], C["de"]
+    have = s in TAKEN
+    assert not have or s in cities or s in feeds, f"/{s} ({de}): taken"
+    for x in C.get("al", []):
+        assert re.fullmatch(r"[a-z0-9-]+", x) and x not in TAKEN and x not in LAND_TAKEN, f"/{x} ({de}): taken or not a plain address"
+    assert re.fullmatch(r"[a-z0-9-]+", s) and s not in LAND_TAKEN, f"/{s} ({de}): a country's address"
+    CAP_REDIRECTS += [(f"/{a}{end}", f"/{s}") for a in C.get("al", []) for end in ("", "/")]
+    if have:
+        continue
+    url, name = f"https://maps.nenaj.at/{s}", html.escape(de)
+    h = world_page.replace('data-city="welt"', f'data-city="welt" data-focus="{s}" data-at="{C["at"][0]:g},{C["at"][1]:g}" data-name="{name}"', 1)
+    h = h.replace("Welt, Karte", f"{name}, Karte")
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    desc = (f"{name} als 3D-Karte im Look eines Videospiels: die Stadt von oben, mit Straßen, Gebäuden und Orten, und die "
+            "ganze Welt rundherum, jedes Land auch als Insel. Eine Karte aus OpenStreetMap.")
+    h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{desc}">', h)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{desc}">', h)
+    h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    assert f'data-focus="{s}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
+    open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
+    cap_pages += 1
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # headers for the pages served as files, without the Worker (/p/ and the cities): the same security policy as the
@@ -182,5 +259,19 @@ block = ("# >>> static pages (scripts/pages.py)\n"
          + f"/move\n  ! Content-Security-Policy\n  Content-Security-Policy: {MOVE_CSP}\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n"
          + "# <<< static pages\n")
 hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
+# and the same policy for every other file (the "/*" rule): the countries' pages have no rule of their own, and a policy
+# in the page (<meta http-equiv>) could not help them: a page's policy only adds limits to the header's, which without
+# the hashes blocks the inline start script, and frame-ancestors (no framing by other sites) works only as a header.
+# The hand-written rule keeps the same policy apart from the hashes: checked here
+_strip = lambda x: re.sub(r" 'sha256-[^']+'", "", x)
+_root = re.search(r"^/\*\n  Content-Security-Policy: (.*)$", hd, re.M)
+assert _root and _strip(_root.group(1)) == _strip(CSP), "the policy of the \"/*\" rule in site/_headers and pages.py's CSP differ"
+hd = hd[:_root.start(1)] + CSP + hd[_root.end(1):]
 open(hp, "w").write(hd)
-print("pages", len(cities), "as files", len(static))
+# addresses that lead elsewhere, answered by Cloudflare from the files without the Worker (site/_redirects, build
+# output): the world's former address /welt (and in English /world) is "/" now; a link's #map=... stays with it
+# (and the countries' and capitals' other names, see above; Cloudflare reads up to 2000 lines)
+REDIRECTS = [("/welt", "/"), ("/welt/", "/"), ("/world", "/"), ("/world/", "/"), *LAND_REDIRECTS, *CAP_REDIRECTS]
+assert len(REDIRECTS) <= 2000 and len({a for a, _ in REDIRECTS}) == len(REDIRECTS)
+open(os.path.join(ROOT, "_redirects"), "w").write("".join(f"{a} {b} 301\n" for a, b in REDIRECTS))
+print("pages", len(cities), "as files", len(static), "countries", len(LAND), "capitals", cap_pages, "redirects", len(REDIRECTS))
