@@ -919,8 +919,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // (no need to put the map's range back, and no asking the GPU for it, which made every frame wait: the map
         // sets its whole state afresh after a layer of its own)
         if (sep) { gl.depthRange(0, 1); gl.depthMask(true); }
-        gl.uniform1f(prog.u.u_outline, 1);
-        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        // (the outline is a pixel and a half wide at the view's middle; from the cockpit that middle lies far ahead and an
+        // aircraft near the window got a border many pixels thick: none in the cockpit view, the aircraft are big there)
+        if (!hidden) {
+          gl.uniform1f(prog.u.u_outline, 1);
+          for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        }
         gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
