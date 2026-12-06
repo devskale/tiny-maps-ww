@@ -999,9 +999,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // (the time of the screen frame this is drawn in, not of this line in it)
       lastDrawAt = document.timeline?.currentTime ?? performance.now();
       const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      // (far out, below the city's Öffis, the trains move a pixel in a second or more: drawn only as often as that, as
+      // in the power saving mode, so a view of all Austria does not redraw the map 30 times a second)
+      const eco = fpsMode === "eco" || calm.matches || z < 13;
       // (a repaint asked for now is drawn in the next screen frame: where that is late enough, asked for at once)
-      if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches) && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
-      else if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches)) {
+      if ((live.length || pending.length) && !nextFrame && !eco && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
+      else if ((live.length || pending.length) && !nextFrame && !eco) {
         // by the screen's frames, not by a timer. A repaint asked for in a frame is drawn in the one after it (the
         // map asks for its own frame), so it is asked for one frame ahead: in the frame from which the next is a 30th
         // (60th) of a second after the last drawing, with half a frame to spare
@@ -1015,9 +1018,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         requestAnimationFrame(tick);
       } else if ((live.length || pending.length) && !nextFrame) {
         let every = 33;
-        if (fpsMode === "eco" || (calm.matches && fpsMode !== "60")) {
+        if (fpsMode === "eco" || (calm.matches && fpsMode !== "60") || z < 13) {
           const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
-          every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
+          // (a train as fast as 40 m/s, the others 10)
+          every = Math.min(500, Math.max(33, 1000 / ((z < 13 ? 40 : 10) / metresPerPx)));
           if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
           if (calm.matches) every = Math.max(every, 1000);
         }

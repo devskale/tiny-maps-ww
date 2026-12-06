@@ -18,7 +18,8 @@ const LAT = 47.6, KY = 110540, KX = 111320 * Math.cos((LAT * Math.PI) / 180);
 //   today: () => the day in Austria as YYYYMMDD (the timetable is only shown between its first and last day),
 //   onNone: (reason) => a quiet note when there is no timetable for today
 export async function startRail(map, maplibregl, opts) {
-  const { base = "/data/rail", v = "", vehicles: mod, today, onNone = () => {} } = opts;
+  // (minZoom: from which zoom they are drawn; on the world page's globe, flat only from 12)
+  const { base = "/data/rail", v = "", vehicles: mod, today, onNone = () => {}, minZoom = 10 } = opts;
   const get = (name) => fetch(`${base}/${name}?v=${v}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const index = await get("index.json");
   if (!index) return null;
@@ -73,7 +74,7 @@ export async function startRail(map, maplibregl, opts) {
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
     colour: (line, own) => own,
     now: opts.now, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
-    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom: 10, lifted: () => false, trains: true,
+    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, lifted: () => false, trains: true,
   });
   const have = new Set(), busy = new Set();
   let longDone = false;
@@ -85,7 +86,7 @@ export async function startRail(map, maplibregl, opts) {
     return out;
   };
   async function update() {
-    if (!on || map.getZoom() < 10) return;
+    if (!on || map.getZoom() < minZoom) return;
     if (!inRange()) { veh.show(false); onNone("out"); return; }
     const want = cells();
     if (!want.length) return;
