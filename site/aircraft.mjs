@@ -103,6 +103,8 @@ function climb(d, small) {
 // it starts at: unit vectors along and to the left, length, width, heading)
 // aircraft on the ground along the taxiway network (site/ground.mjs, loaded with the runways; the checks set it)
 let GROUND = null;
+// (the aircraft flown along with: never started afresh, never faded out for an answer without it)
+let RIDE = null;
 export function useGround(g) { GROUND = g; }
 
 export function prepareRunways(list) {
@@ -271,7 +273,12 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
     // (on a runway's line the runway follower draws it, not the free prediction this compares: a reading after a gap there
     // (it went on down the approach and landed meanwhile) is blended in as well, never taken at once)
     const onRw = !!p.fol && p.rw?.K > 0.5 && off < 20000;
-    const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw;
+    // (and in the air while drawn behind real time, after a take-off say: blended however far, never
+    // started afresh there (that made it vanish and come back somewhere else, the gear coming down again))
+    // (and in the air when flown along with, drawn behind real time, or above 3000 m: blended however far (over 3 km at
+    // cruise speed is a 12 s gap), never started afresh: that made it vanish for a moment and appear elsewhere)
+    const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw ||
+      (b.air && off < 150000 && ((p.dly || 0) > 0.05 || p.hex === RIDE || (was.air && b.h > 3000)));
     // (a noisy one's difference given way more slowly, up to 8 s: see p.noise above)
     const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : clamp((p.noise || 0) / 25, 3, 8);
     if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
@@ -625,7 +632,11 @@ function attitude(p, P, dt) {
   // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
   // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
   // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
-  const down = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  let down = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  // (once up in the air it comes down again only on the way down: descending for some seconds or on an approach held
+  // by a runway; a level stretch in the climb, or a step in the heights read, no longer let it down and up again)
+  p.vzS = (p.vzS ?? p.vz) + (p.vz - (p.vzS ?? p.vz)) * Math.min(1, dt / 5);
+  if (down && up && !sp.fixed && p.gearDown === false && !(p.vzS < -1.5 || (p.rw?.target && p.rw.mode === "app"))) down = false;
   if (!prev) p.gear = down ? 1 : 0;
   if (down !== p.gearDown) { if (p.gearDown != null) p.gearT = performance.now(); p.gearDown = down; }
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt / 9, 0, 1);
@@ -772,6 +783,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     // two such answers it fades out
     for (const [hex, p] of planes) {
       if (seen.has(hex)) continue;
+      // (the one flown along with: the relay always sends it (ride=); missing from one answer it stays, faded only once
+      // nothing came for 30 s)
+      if (hex === rideHex) continue;
       const q = p.pose || p.base;
       if (q.lon >= box[0] && q.lon <= box[2] && q.lat >= box[1] && q.lat <= box[3]) p.miss++;
       else p.miss = 9;
@@ -1386,7 +1400,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
-    ride(hex) { rideHex = hex || null; schedule(0); },
+    ride(hex) { rideHex = hex || null; RIDE = rideHex; schedule(0); },
     // (an aircraft's route over the map: { hex, trail (the relay's), to: { lat, lon } or null }; null takes it away)
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
