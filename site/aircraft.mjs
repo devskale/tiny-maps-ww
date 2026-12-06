@@ -1039,7 +1039,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     id: "aircraft-badges", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 9 || !drawn.length || !progTag) { groups = []; return; }
+      // (and none from the cockpit: the view out of the windows stays clean)
+      if (!on || z < 9 || !drawn.length || !progTag || hidden) { groups = []; return; }
       // (a badge only where it does not cover another: those in the air first, then the ones shown last frame, so the
       // set does not flicker as they move. Aircraft on the ground whose badge has no room join the nearest shown badge
       // of one on the ground as a "+3" beside it, the crowd at a gate; a tap on that zooms in until they part)
@@ -1149,10 +1150,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // otherwise lie over them, a station's symbol over a badge, a café's blip over a "+3")
   map.on("styledata", () => {
     try {
-      const order = map.getLayersOrder();
-      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only)
-      const top = order.at(-1) === "cockpit3d" ? order.at(-2) : order.at(-1);
-      if (top !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id, map.getLayer("cockpit3d") ? "cockpit3d" : undefined);
+      // (none in the cockpit view: no badges drawn there, so nothing to keep in place)
+      if (!map.getLayer(badgeLayer.id) || hidden) return;
+      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only. Moved
+      // only when not already in that exact place: with any third layer on top it moved on every change of the style,
+      // each move one more change, and the page hung while looking round in the cockpit)
+      const order = map.getLayersOrder(), i = order.indexOf(badgeLayer.id), deck = map.getLayer("cockpit3d") ? "cockpit3d" : null;
+      if (deck ? order[i + 1] !== deck : i !== order.length - 1) map.moveLayer(badgeLayer.id, deck || undefined);
     } catch { /* the style is being replaced */ }
   });
 
