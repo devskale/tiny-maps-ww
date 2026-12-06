@@ -845,7 +845,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
-        const k = Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
+        // (true size from the cockpit: the view's middle lies far ahead there, and the least size meant for an overview made
+        // the aircraft on the ground beside the window giants)
+        const k = hidden ? 1 : Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
         // flat: in Mercator units from the middle of the view; on the globe on the unit sphere from the view's middle
         let x = mx - origin[0], y = my - origin[1], hz = drawnHeight(h) / mpu, s = k / mpu, u = 0;
         let [cx, cy, cw] = clip(m, x, y, hz);

@@ -4173,7 +4173,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4360,7 +4360,7 @@ async function cockpit3d(f) {
     cockpit3dOff(f);
     return false;
   }
-  document.body.classList.add("in-cockpit");
+  inCockpit(true);
   camLimits();
   return true;
 }
@@ -4369,6 +4369,22 @@ function ck3Note(e) {
   if (ck3Note.done) return;
   ck3Note.done = true;
   flash(`3D cockpit: ${String(e?.message || e).slice(0, 140)}`);
+}
+// in the cockpit: no blips and saved places on the map (they stood up in the windscreen like signs); back as they were after
+function inCockpit(on) {
+  document.body.classList.toggle("in-cockpit", on);
+  try {
+    if (on && !inCockpit.was) {
+      inCockpit.was = new Map();
+      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+        inCockpit.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && inCockpit.was) {
+      for (const [id, v] of inCockpit.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      inCockpit.was = null;
+    }
+  } catch { /* the style is being replaced */ }
 }
 function cockpit3dOff(f) {
   if (!f.ck3) return;
@@ -4399,7 +4415,7 @@ function cockpitSky(f, on) {
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
   cockpit3dOff(f);
-  document.body.classList.remove("in-cockpit");
+  inCockpit(false);
   cockpitSky(f, f.view === "cockpit");
   if (f.view !== "cockpit") return;
   if (await cockpit3d(f)) return;
@@ -4433,7 +4449,7 @@ async function cockpitOverlay(f) {
   box.fit = fit;
   f.cockpit = box;
   $("app").append(box);
-  document.body.classList.add("in-cockpit");
+  inCockpit(true);
   f.ctl && $("app").append(f.ctl);
 }
 function cockpitValues(f, a) {
