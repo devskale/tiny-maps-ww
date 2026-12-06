@@ -3799,9 +3799,36 @@ function startFollow(what) {
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   map.setTransformCameraUpdate?.(followHold);
+  followGate(true);
   followButton();
   following.raf = requestAnimationFrame(followStep);
   return true;
+}
+// At 30 a second (or Sparsam) the map's other frames (the vehicles' and the aircraft's own, tiles coming in) are held for
+// the camera's next step and drawn with it: drawn between two steps, the vehicle had moved on and the camera not, a jerk
+// every other frame. As flyGate does when flying along, a copy of its own; a timer in case no step comes
+function followGate(on) {
+  const g = followGate;
+  if (!on) {
+    if (!g.own) return;
+    const own = g.own;
+    map.triggerRepaint = own; clearTimeout(g.timer); g.own = null; g.timer = 0;
+    if (g.held) { g.held = false; own.call(map); }
+    return;
+  }
+  if (g.own) return;
+  const own = (g.own = map.triggerRepaint);
+  map.triggerRepaint = function () {
+    if (!(following?.every > 0)) return own.call(map);
+    g.held = true;
+    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, following.every + 100);
+  };
+}
+function followPaint() {
+  const g = followGate;
+  if (!g.own) return;
+  clearTimeout(g.timer); g.timer = 0; g.held = false;
+  g.own.call(map);
 }
 // a vehicle asked for from a station's departures (goToVehicle): followed as from its card's button
 function followVehicle(key) { return startFollow({ key, name: shownVehicle?.key === key ? shownVehicle.line : "" }); }
@@ -3877,17 +3904,20 @@ function followStep(ts) {
   f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle)
   if (moving) return;
-  // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map)
+  // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05) return;
-  f.sent = [center[0], center[1], f.padB, f.padR];
-  try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+  if (!(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
+    f.sent = [center[0], center[1], f.padB, f.padR];
+    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+  }
+  if (followGate.held) followPaint();
 }
 function stopFollow(note = "") {
   const f = following;
   if (!f) return;
   cancelAnimationFrame(f.raf);
   following = null;
+  followGate(false);
   map.setTransformCameraUpdate?.(null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   // (the card still open: the picture stays as it is, the padding from before goes back when the card closes)
@@ -3929,6 +3959,8 @@ function toggleFollow() {
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
 if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every };
+// (?test: a key that is drawn nowhere, as a trip that has left the map)
+if (new URLSearchParams(location.search).has("test")) window.__followLose = () => { if (following && !following.hex) following.key = -1; };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
 // screen stays there)
 function restorePadding(pad) {
