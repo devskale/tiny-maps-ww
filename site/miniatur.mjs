@@ -311,7 +311,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     kept.clear();
   };
   // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, tracks
-  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste",
+  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
     "weg", "gasse", "gleis", "gleis-schwellen", "schienen", "bim-schiene-1", "bim-schiene1", "ubahn-bett", "ubahn-schwellen",
     "ubahn-schiene-1", "ubahn-schiene1", "bezirk-grenze"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];

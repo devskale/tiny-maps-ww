@@ -666,7 +666,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
   // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
-  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); lights(apts); }).catch(() => {});
+  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); lights(apts); markings(); }).catch(() => {});
   // their lights (site/runway-lights.mjs, the same version): the PAPI of each landing direction, and at dusk and night
   // the edges and ends; a layer of their own under the aircraft, drawn with or without aircraft in view
   function lights(list) {
@@ -675,8 +675,16 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
   // the taxiway networks (OpenStreetMap, site/data/taxiways), an airport's when an aircraft is on the ground there
   const ver = new URL(import.meta.url).search;
-  import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => useGround(m.createGround((icao) =>
-    fetch(new URL(`./data/taxiways/${icao}.json${ver}`, import.meta.url)).then((r) => (r.ok ? r.json() : null))))).catch(() => {});
+  import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => { useGround(m.createGround((icao) =>
+    fetch(new URL(`./data/taxiways/${icao}.json${ver}`, import.meta.url)).then((r) => (r.ok ? r.json() : null)))); markings(); }).catch(() => {});
+  // the airports' surface close up (site/taxi-markings.mjs): the taxiways paved at their width, their yellow lines and
+  // holding positions, the runways' edge lines; from the same networks, once both they and the runways are there
+  let marked = false;
+  function markings() {
+    if (marked || !GROUND || !apts.length) return;
+    marked = true;
+    import(new URL("./taxi-markings.mjs" + ver, import.meta.url).href).then((m) => m.startTaxiMarkings(map, apts, GROUND, { beforeId: modelLayer.id })).catch(() => {});
+  }
   // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
   // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
   function pavement(list) {
