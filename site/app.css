@@ -1289,6 +1289,7 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .fly-deck[hidden] { display: none; }
 .fly-deck button { padding: 0 10px; min-height: 40px; border: 0; background: transparent; color: #F2F5F8; font: 700 15px/1 var(--font-ui); cursor: pointer; }
 .fly-deck button[aria-pressed="true"] { background: #F2F5F8; color: #0E141B; }
+.fly-deck .fly-lab { border-left: 2px solid #F2F5F8; }
 /* flying along on a narrow phone: the views and the 3D/2D switch share the row, so the views get less air and the
    switch is compact (the German "Verfolger Cockpit Seite" ran together) */
 @media (max-width: 480px) {

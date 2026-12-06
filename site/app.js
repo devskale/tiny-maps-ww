@@ -4239,6 +4239,15 @@ function buildFlyHud() {
     b.addEventListener("click", () => { localStorage.setItem("tv-cockpit", k); flyDeckButtons(); cockpitOverlay(f); });
     deck.append(b); f.deckBtns[k] = b;
   }
+  // (the map's labels in the cockpit, the reader's choice, kept: off by default, the view out of the windows clean)
+  const lab = el("button", "fly-lab", "Aa"); lab.type = "button"; lab.title = tr("Beschriftung"); lab.setAttribute("aria-label", tr("Beschriftung"));
+  lab.setAttribute("aria-pressed", String(localStorage.getItem("tv-ck-labels") === "on"));
+  lab.addEventListener("click", () => {
+    const on = localStorage.getItem("tv-ck-labels") !== "on";
+    localStorage.setItem("tv-ck-labels", on ? "on" : "off"); lab.setAttribute("aria-pressed", String(on));
+    if (document.body.classList.contains("in-cockpit")) { inCockpit(false); inCockpit(true); }
+  });
+  deck.append(lab);
   f.deck = deck;
   const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
   rb.querySelector(".fly-dot").style.background = f.colour;
@@ -4375,7 +4384,7 @@ function ck3Note(e) {
 function inCockpit(on) {
   document.body.classList.toggle("in-cockpit", on);
   try {
-    if (on && !inCockpit.was) {
+    if (on && !inCockpit.was && localStorage.getItem("tv-ck-labels") !== "on") {
       inCockpit.was = new Map();
       // (every label of the map: blips, street and place names; the aircraft's own badges are drawn apart and stay)
       for (const l of map.getStyle().layers) if (l.type === "symbol") {
