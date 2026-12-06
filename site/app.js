@@ -4489,6 +4489,16 @@ function flyPhase(f, a, P) {
     f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
       here: g?.here || null, ahead: g?.ahead || null, rwAhead: g?.rwAhead || "" });
   }
+  // (the take-off's calls made ahead, in the cockpit on the ground: the crew's own voices, the V1 in the synthetic one)
+  if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
+    f.toWords = true;
+    const fam = flyFamily(a), V1 = { airbus: [0.699, -0.53], boeing: [0.698, -0.268] }[fam] || [0.698, -0.268];
+    const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
+    enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
+      const [text, who] = W[k];
+      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.1, pitchShift: -0.05, pitchRange: 1 } : { voice: "M2", speed: 1.05, pitchShift: 0.15, pitchRange: 1 });
+    }));
+  }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
   if ((f.view === "cockpit" || ph === "approach" || st === "L") && f.cabin && flySound() && a.cls !== "H") calloutWords(f, flyFamily(a));
 }
@@ -4828,7 +4838,9 @@ function flyStep() {
   f.lostAt = 0;
   f.last = { ground: a.ground, gs: a.gs };
   // (the height callouts: every frame against the drawn height, in the cockpit and the chase view)
-  if (f.cabin && (f.view === "cockpit" || f.view === "chase") && flySound() && a.cls !== "H") f.cabin.radioAlt(P.h, { ground: a.ground });
+  if (f.cabin && (f.view === "cockpit" || f.view === "chase") && flySound() && a.cls !== "H") f.cabin.radioAlt(P.h, { ground: a.ground, phase: f.phase0 || "", gearDown: P.gearDown });
+  // (the take-off's speed calls: in the cockpit only, from the drawn roll; see site/cabin.mjs takeoffCalls)
+  if (f.cabin && f.view === "cockpit" && flySound() && a.cls !== "H") f.cabin.takeoffCalls({ ground: (P.h ?? 0) < 0.5, kt: (P.v ?? 0) / 0.5144, pitch: P.pitch, h: P.h ?? 0, family: flyFamily(a), type: a.t || "" });
   // (where the sound is heard from, twelve times a second: in the cockpit, or outside at the camera, f.ear from the last
   // frame's camera, turned as it looks)
   if (f.cabin && now - (f.sndAt || 0) > 80) {
