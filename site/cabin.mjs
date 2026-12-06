@@ -458,11 +458,14 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   }
   // the autopilot's disconnect cue, once: an Airbus's rising trumpet notes, a Boeing's wailer, else a two-tone
   function apDisconnect(family) {
+    // (its own level, twice the engines' bus scale: a warning is meant to cut through; the cockpit has no PA effect)
+    const cue = ctx.createGain();
+    cue.gain.value = 2; cue.connect(master);
     const t0 = ctx.currentTime + 0.05, tone = (f, t, d, type = "sawtooth", gain = 0.12) => {
       const o = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter();
       o.type = type; o.frequency.value = f; bp.type = "bandpass"; bp.frequency.value = f * 2; bp.Q.value = 1.5;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + d - 0.03); g.gain.linearRampToValueAtTime(0, t + d);
-      o.connect(bp).connect(g).connect(master); o.start(t); o.stop(t + d + 0.02);
+      o.connect(bp).connect(g).connect(cue); o.start(t); o.stop(t + d + 0.02);
     };
     // Airbus: the "cavalry charge", a short brass bugle call (the "Charge!" call: G C E G-held, E G-long), each note a
     // brassy sawtooth whose filter opens at its start, with a little vibrato; heard once, as on an instinctive disconnect
@@ -473,11 +476,13 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
         vib.frequency.value = 5.5; vd.gain.value = f * 0.006; vib.connect(vd); vd.connect(o.frequency); vd.connect(o2.frequency);
         lp.type = "lowpass"; lp.Q.value = 2.5; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.04); lp.frequency.setTargetAtTime(f * 3.5, t + 0.05, 0.08);
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.setTargetAtTime(0.1, t + 0.04, 0.06); g.gain.setValueAtTime(0.1, t + d - 0.04); g.gain.linearRampToValueAtTime(0, t + d);
-        o.connect(lp); o2.connect(lp); lp.connect(g).connect(master);
+        o.connect(lp); o2.connect(lp); lp.connect(g).connect(cue);
         for (const x of [o, o2, vib]) { x.start(t); x.stop(t + d + 0.03); }
       };
       let t = t0;
-      for (const [f, d] of [[392, 0.13], [523.3, 0.13], [659.3, 0.13], [784, 0.34], [659.3, 0.13], [784, 0.55]]) { brass(f, t, d - 0.015); t += d; }
+      // (an octave above the bugle's own G4: the flight deck's call is bright and high, and below 600 Hz the engines would
+      // cover its first notes)
+      for (const [f, d] of [[784, 0.13], [1046.5, 0.13], [1318.5, 0.13], [1568, 0.34], [1318.5, 0.13], [1568, 0.55]]) { brass(f, t, d - 0.015); t += d; }
     }
     // Boeing: the "wailer", a harsh siren that rises slowly and falls at once, about twice a second, for two seconds
     else if (family === "boeing") {
@@ -491,15 +496,95 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.2 * x); } sh.curve = curve;
       bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.7;
       g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 0.03); g.gain.setValueAtTime(0.1, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
-      o.connect(sh).connect(bp).connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
+      o.connect(sh).connect(bp).connect(g).connect(cue); o.start(t0); o.stop(t0 + dur + 0.02);
     } else { tone(880, t0, 0.25, "sine", 0.14); tone(660, t0 + 0.3, 0.25, "sine", 0.14); }
   }
-  // a height callout as a short tone (lower the nearer the ground)
+  // a height callout as a short tone (lower the nearer the ground): what is heard while the words are not there
   function callout(ft) {
     const t = ctx.currentTime + 0.02, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = "square"; o.frequency.value = ft >= 1000 ? 990 : ft >= 500 ? 880 : 660;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.linearRampToValueAtTime(0, t + (ft >= 500 ? 0.35 : 0.12));
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
+  }
+
+  /* the radio altimeter's callouts on final, as the flight deck's own synthetic voice says them: a flat male voice
+     (made ahead by the English voice, see prepareCallouts) from the cockpit's loudspeaker, dry and plain, louder than
+     the PA and not under the engines' bus. Airbus: 2,500, 1,000, 500, 100, 50, 40, 30, 20, 10 and "retard" from 20 ft
+     until the wheels are down; Boeing: 500, "minimums" at 200, 100, 50 to 10; others as Boeing without minimums. Each
+     word as the drawn height crosses its value, a tenth of a second ahead for the time the sound takes to start; once
+     per approach, armed again when the aircraft climbs away (a go-around) */
+  const RA = {
+    airbus: [[2500, "two thousand five hundred"], [1000, "one thousand"], [500, "five hundred"], [100, "one hundred"], [50, "fifty"], [40, "forty"], [30, "thirty"], [20, "twenty"], [10, "ten"]],
+    boeing: [[500, "five hundred"], [200, "minimums"], [100, "one hundred"], [50, "fifty"], [40, "forty"], [30, "thirty"], [20, "twenty"], [10, "ten"]],
+    other: [[500, "five hundred"], [100, "one hundred"], [50, "fifty"], [40, "forty"], [30, "thirty"], [20, "twenty"], [10, "ten"]],
+  };
+  const raWords = new Map(), raIn = ctx.createGain();
+  {
+    const f = (type, freq, q = 0.707, g = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = freq; b.Q.value = q; b.gain.value = g; return b; };
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -24; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.1;
+    raIn.gain.value = 3.2;
+    raIn.connect(f("highpass", 220)).connect(f("lowpass", 5200)).connect(f("peaking", 2200, 1, 4)).connect(comp).connect(master);
+  }
+  let raFamily = "other", raFired = new Set(), raLast = null, raVs = 0, raSrc = null, raEnd = 0, raRetard = false, raNext = 0;
+  // the words of a family made once, in the order they are needed: synth(text) gives { audio, rate }
+  async function prepareCallouts(family, synth) {
+    raFamily = RA[family] ? family : "other";
+    for (const w of [...RA[raFamily].map(([, w]) => w), ...(raFamily === "airbus" ? ["retard"] : [])]) {
+      if (raWords.has(w) || closed) continue;
+      try {
+        const r = await synth(w);
+        if (!r?.audio?.length) continue;
+        const b = ctx.createBuffer(1, r.audio.length, r.rate);
+        b.copyToChannel(r.audio instanceof Float32Array ? r.audio : Float32Array.from(r.audio), 0);
+        raWords.set(w, trimBuffer(b));
+      } catch {}
+    }
+  }
+  // (the silence before and after a word cut off, so it starts the moment it is played)
+  function trimBuffer(b) {
+    const d = b.getChannelData(0);
+    let peak = 0; for (const x of d) peak = Math.max(peak, Math.abs(x));
+    const floor = peak * 0.02;
+    let i = 0, j = d.length - 1;
+    while (i < j && Math.abs(d[i]) < floor) i++;
+    while (j > i && Math.abs(d[j]) < floor) j--;
+    i = Math.max(0, i - Math.round(b.sampleRate * 0.005)); j = Math.min(d.length - 1, j + Math.round(b.sampleRate * 0.03));
+    const out = ctx.createBuffer(1, j - i + 1, b.sampleRate);
+    out.copyToChannel(d.slice(i, j + 1), 0);
+    return out;
+  }
+  // a word now: the one still speaking stops for it (the lower height matters more); the tone if the word is missing
+  function raSay(word, ft) {
+    const b = raWords.get(word), t = ctx.currentTime;
+    if (!b) { callout(ft); raEnd = t + 0.4; return; }
+    try { raSrc?.stop(t); } catch {}
+    const s = ctx.createBufferSource();
+    s.buffer = b; s.connect(raIn); s.start(t);
+    raSrc = s; raEnd = t + b.duration;
+  }
+  // every frame: the drawn height above the ground (metres), on the ground or not
+  function radioAlt(h, { ground = false } = {}) {
+    if (muted || h == null) return;
+    const t = realtime ? performance.now() / 1000 : ctx.currentTime, ft = h / 0.3048;
+    if (raLast && t - raLast.t > 0.005) raVs += (((ft - raLast.ft) / (t - raLast.t)) - raVs) * Math.min(1, (t - raLast.t) * 4);
+    raLast = { t, ft };
+    // (down: the retard calls end; climbing away above 100 ft: armed again for the next approach)
+    if (ground || h < 0.3) { raRetard = false; return; }
+    if (raVs > 8 && ft > 100) { raFired.clear(); raRetard = false; return; }
+    if (raVs < -1) {
+      const ahead = ft + raVs * 0.1;
+      // (the lowest value crossed this frame is said; the ones above it, passed meanwhile, count as said; a value
+      // crossed long ago, as when flying along starts low, is not said at all)
+      let say = null;
+      for (const [v, w] of RA[raFamily]) if (!raFired.has(v) && ahead <= v) { raFired.add(v); if (ft > v - (v >= 100 ? 120 : 8)) say = [v, w]; }
+      if (say) {
+        raSay(say[1], say[0]);
+        if (raFamily === "airbus" && say[0] === 20) { raRetard = true; raNext = 0; }
+      }
+    }
+    // (Airbus: "retard" after "twenty", again every second and a half until the wheels are down, never over a number)
+    if (raRetard && ctx.currentTime >= Math.max(raEnd + 0.08, raNext)) { raSay("retard", 0); raNext = ctx.currentTime + 1.5; }
   }
   let muted = false, closed = false;
   // (suspended while muted or the page is hidden, running otherwise)
@@ -511,7 +596,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   return {
     ctx,
     setKind(k) { kind = k; startFor(k); },
-    phase, chime, announce, apDisconnect, callout, touchdown, liftoff,
+    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt,
     pa: say,
     words: cabinWords,
     // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)
