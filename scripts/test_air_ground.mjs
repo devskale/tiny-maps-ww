@@ -146,7 +146,7 @@ function run(icao, ref, kind, every) {
       win = [x, y];
     }
     if (Deno.env.get("TRACE") === `${icao}-${kind}-${every}` && i % Number(Deno.env.get("EVERY") || 90) === 0 && T >= Number(Deno.env.get("FROM") || 0) && T <= Number(Deno.env.get("TO") || 1e9)) { const g = p.gr; console.log(T.toFixed(0), "truth v", tr[4].toFixed(1), "h", tr[3].toFixed(0), "| drawn h", p.pose.h.toFixed(0), "lag", Math.hypot(x - tr[1], y - tr[2]).toFixed(0), "| gr", g?.active ? `s ${g.s.toFixed(0)}/${g.path.len.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} stop ${g.stop} exit ${!!g.exit}` : "off", "| rw", p.rw ? p.rw.mode + " K" + p.rw.K.toFixed(2) : "-", "| hdg", p.hdg.toFixed(0), "line", p.gr?.lineHd?.toFixed?.(0) ?? "-", "trk", p.base?.trk?.toFixed(0)); }
-    if (i % 150 === 0) frames.push({ T, x, y, h: p.pose.h, hdg: p.hdg, tx: tr[1], ty: tr[2] });
+    if (i % 15 === 0) frames.push({ T, x, y, h: p.pose.h, hdg: p.hdg, tx: tr[1], ty: tr[2], m: i % 150 === 0 });
     if (meta.lineupAt && Math.abs(T - meta.lineupAt) < 1 / 60) {
       const dx = x - meta.thr[0], dy = y - meta.thr[1];
       meta.lineOff = Math.abs(dx * meta.uy - dy * meta.ux); meta.lineHd = Math.abs(((p.hdg - meta.rhd + 540) % 360) - 180);

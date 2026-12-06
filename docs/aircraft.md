@@ -454,12 +454,23 @@ stand's lead-in line) are joined to it.
 Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
 FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
 centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
-1.7 m and 0 degrees, parked on the stand. Weak: with readings every 10 to 30 s it lags the truth by 100 to 465 m and
-moves on while the real one already stands (up to 316 m "moved while standing" in the worst run); at FRA a few runs
-let go of the network for a while (off the centreline p95 up to 26 m, max 90 m; one landing parked 67 m and 10 degrees
-off its stand); "noroute" hand-offs in 6 of 12 runs; the top-down frame sheets show tangles at the VIE runway exit and
-a middle junction; with readings every 30 s an aircraft may line up 90 m past the real place and turn round there;
-pushback is not drawn tail first; holding points are not stopped at unless the readings stop there.
+1.7 m and 0 degrees, parked on the stand.
+
+Since: beyond the last reading it never runs past a fork the readings have not shown (two or more ways on within 70
+degrees, stand lead-ins not counted), braking for it; after landing the guessed way leaves the runway at the first
+rapid exit; a reading the network cannot explain keeps the way it has, and only the second one over 30 m off moves
+it onto the network at the reading's place (blended over 5 s): it never leaves the network for this (off the
+network p95 0 m in every run). Standing under 1 kt on a taxiway it brakes to a stop where it is (2 m/s2); a stop on
+its way nearer the way than a stand is a hold, not parking. The VIE runway-exit zig-zag and middle knot and the FRA
+exit, crossing and stand tangles are gone from the frame sheets.
+
+Weak: the back-and-forth count (a half second's move against the one before) is 0 to 3 per run, not 0 (re-anchoring
+after a wrong branch, and once a spur up a taxilane past the turn to the VIE apron); with readings every 10 to 30 s
+it lags the truth by 50 to 200 m (median), more than before at forks (it waits there for a reading), and it still
+rolls on to a stand or a line-up the real one already stands at (200 m in the worst run); in the 20 s mid-taxi hold
+it moves 0 to 25 m at VIE and up to 115 m at FRA with readings every 10 s (an overshoot, then a re-anchor); with
+readings every 30 s an aircraft may line up past the real place and turn round there; pushback is not drawn tail
+first; holding points are not stopped at unless the readings stop there.
 
 ## Weak points
 
