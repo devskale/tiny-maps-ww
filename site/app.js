@@ -4736,8 +4736,11 @@ function flyStep() {
   if (!f) return;
   f.raf = requestAnimationFrame(flyStep);
   const now = performance.now();
-  // (on a phone, to keep it cool: thirty a second also in turns and low over the ground, faster only under a finger)
-  f.every = now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : 33;
+  // (with "60 fps" chosen in the settings: every frame the screen has, also on a phone, the choice is the visitor's.
+  // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
+  // finger; on "eco" twenty)
+  const fps = localStorage.getItem("tv-fps");
+  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   const dt = Math.min(0.25, (now - f.t) / 1000);
