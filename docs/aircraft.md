@@ -540,6 +540,15 @@ with the follower's own speed). Now the delayed playback reaches into the air:
   centreline (the taxi part scattered over the apron, the V in the user's screenshot), no place turning back by more
   than 120 degrees, and climbing after a take-off never lower than the place before up to 2 km.
 
+Vanishing for a moment (2026-12-06, late): a reading over 3 km from where the aircraft was drawn started it afresh
+(no blend): it jumped, and the gear, judged by the drawn climb, came down and went up again. Now in the air it is
+blended however far (up to 150 km) when it is drawn behind real time, flown along with, or above 3000 m; once the gear
+is up in the air it comes down again only descending for some seconds (climb smoothed over 5 s) or on an approach held
+by a runway. The aircraft flown along with is never counted missing from an answer, and the relay always sends it
+(`ride=`), also outside the box asked: a replay check answered it 60 of 60 times from a box 100 km away (before 0 of
+60). On the two VIE recordings: jumps in the air 0 and 2 (the 2 a reading 9 km off below 3000 m, not flown along
+with), the gear down again while not descending 3 and 5 (was 23 and 12).
+
 Roll-outs on the two VIE recordings (14 landings on runway 34, `--roll`): U-turns 0, back onto the runway 0, delay at
 touchdown 17 to 18 s (6 s where the approach was short); the drawn exit against the readings' first place off the
 runway p50 -68 / +17 m (14 m to 323 m early in 4 cases, where the drawn aircraft left the line in a blend); largest

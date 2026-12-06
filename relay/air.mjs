@@ -1171,7 +1171,9 @@ export function createRelay(opts = {}) {
       const age = now - a.pt;
       if (age > (a.ground ? GROUND_KEEP : KEEP)) continue;
       const p = now_(a, now) || a;
-      if (p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n) list.push([a, p, age]);
+      // (the aircraft ridden along with always, also outside the box asked: the page's view and the relay's place of it
+      // can differ, and an answer without it faded it out)
+      if ((p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n) || (rideHex && a.hex === rideHex)) list.push([a, p, age]);
     }
     // far out: one aircraft per cell of the view, those in the air and the larger first. One already shown at this
     // zoom in the last two minutes keeps its place before any other: as aircraft cross the cells' edges the choice

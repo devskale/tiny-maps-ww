@@ -32,7 +32,8 @@ const G = (await import("../site/ground.mjs")).buildGraph(json);
 const xy = (lat, lon) => [(lon - G.lon) * G.kx, (lat - G.lat) * 111320];
 const mx = (L) => L.reduce((a, b) => Math.max(a, b), 0);
 const f1 = (v) => v.toFixed(1);
-let cruiseDly = 0;
+let cruiseDly = 0, airJumps = 0, gearFlips = 0;
+const airJumpAt = [], gearAt = [];
 const pct = (L, q) => { if (!L.length) return 0; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 function nearestEdge(x, y) {
@@ -60,6 +61,14 @@ function stepTo(Tf) {
       A.advance(p, T, (T - T0) * 1000, step);
       if (!p.pose) continue;
       if (p.pose.h > 3000) cruiseDly = Math.max(cruiseDly, p.dly || 0);
+      // (in the air: a frame's step over twice its speed and 30 m more, a jump; the gear going down again while
+      // climbing after it had gone up)
+      {
+        const pv = p.__prev, [x1, y1] = xy(p.pose.lat, p.pose.lon);
+        if (pv && p.pose.h > 3 && Math.hypot(x1 - pv[0], y1 - pv[1], p.pose.h - pv[2]) > 2 * Math.max(p.vh || 0, 30) * step + 30) { airJumps++; airJumpAt.push(`${hex}@${(T - T0).toFixed(0)}`); }
+        if (pv && pv[3] === false && p.gearDown === true && p.pose.h > 30 && (p.vz ?? 0) > -1) { gearFlips++; gearAt.push(`${hex}@${(T - T0).toFixed(0)}`); }
+        p.__prev = [x1, y1, p.pose.h, p.gearDown];
+      }
       if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K }, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
@@ -337,7 +346,7 @@ console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
 console.log(`  roll-outs: drawn exit minus the readings' exit p50 ${f1(pct(exitDiff, 0.5))} min ${f1(Math.min(0, ...exitDiff))} max ${f1(mx(exitDiff))} m (${exitDiff.length} with both)`);
 if (args.includes("--roll")) for (const l of rollLines.concat(delayLines)) console.log(l);
-console.log(`  largest delay above 3000 m (cruise): ${f1(cruiseDly)} s`);
+console.log(`  largest delay above 3000 m (cruise): ${f1(cruiseDly)} s; jumps in the air ${airJumps} ${airJumpAt.slice(0, 12).join(" ")}; gear down again while not descending ${gearFlips} ${gearAt.slice(0, 12).join(" ")}`);
 console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);
 if (args.includes("--wrong")) console.log("   holds", holdAt.join(" "));
 console.log(`  holds ${holds}, delay while moving p50 ${f1(pct(delays, 0.5))} p95 ${f1(pct(delays, 0.95))} max ${f1(maxDelay)} s; largest acceleration within 15 s of touchdown p50 ${f1(pct(touchA, 0.5))} max ${f1(mx(touchA))}, of lift-off p50 ${f1(pct(liftA, 0.5))} max ${f1(mx(liftA))} m/s2`);
