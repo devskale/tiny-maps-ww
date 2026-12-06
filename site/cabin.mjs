@@ -380,6 +380,9 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (gear != null) gearMove(gear, ground, kt, quiet);
     if (!ground && h != null && h > 900) gearDown = false;
     const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
+    // (the engines must run: rolling faster than a tug pushes, or in the air, whatever the departure's sounds missed)
+    if (engOff && (kt > 25 || !ground)) enginesOn();
+    if (startAt != null && t - startAt > 100) startAt = null;
     // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
     // seconds, as no taxiing aircraft does; the page calls it taxiing until 40 knots)
     speeds.push([t, kt]); while (speeds.length > 1 && t - speeds[0][0] > 2.2) speeds.shift();
@@ -435,10 +438,19 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       a.o.stop(at + 15); a.o2.stop(at + 15);
     }
   }
-  function enginesOff() { engF.gain.value = 0; engB.gain.value = 0; apuOn(true); }
-  function enginesOn() { const t = ctx.currentTime; engF.gain.setTargetAtTime(1, t, 0.8); engB.gain.setTargetAtTime(1, t, 0.8); apuOn(false, t + 30); }
+  // (engOff: off and not being started; startAt: the start's beginning on a clock that runs on while the context is
+  // suspended: one muted or hidden through it is simply running when it comes back)
+  let engOff = false, startAt = null;
+  function enginesOff() { engF.gain.cancelScheduledValues(0); engB.gain.cancelScheduledValues(0); engF.gain.value = 0; engB.gain.value = 0; apuOn(true); engOff = true; }
+  function enginesOn() {
+    const t = ctx.currentTime;
+    engOff = false; startAt = null;
+    for (const g of [engF.gain, engB.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.8); }
+    apuOn(false, t + 30);
+  }
   function engineStart() {
     const t0 = ctx.currentTime + 1;
+    engOff = false; startAt = realtime ? performance.now() / 1000 : t0;
     apuOn(true);
     for (let i = 0; i < 2; i++) {
       const t = t0 + i * 45;
@@ -476,11 +488,13 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       .connect(f("peaking", 1500, 1, 5)).connect(drive).connect(sat).connect(f("lowpass", 3000)).connect(out).connect(master);
     whiteSrc.connect(f("bandpass", 1800, 0.6)).connect(radioHiss).connect(out);
   }
+  const radioNow = [];
+  function radioStop() { for (const s of radioNow.splice(0)) { try { s.stop(); } catch {} } radioHiss.gain.setTargetAtTime(0, ctx.currentTime, 0.01); }
   function radio(samples, rate, at = ctx.currentTime + 0.05) {
     const b = ctx.createBuffer(1, samples.length, rate);
     b.copyToChannel(samples instanceof Float32Array ? samples : Float32Array.from(samples), 0);
     const s = ctx.createBufferSource(), end = at + 0.12 + b.duration;
-    s.buffer = b; s.connect(radioIn); s.start(at + 0.12);
+    s.buffer = b; s.connect(radioIn); s.start(at + 0.12); radioNow.push(s); s.onended = () => radioNow.splice(radioNow.indexOf(s) >>> 0, 1);
     radioHiss.gain.setTargetAtTime(0.02, at, 0.005); radioHiss.gain.setTargetAtTime(0, end + 0.05, 0.005);
     // (the squelch: a click as the carrier comes, a short burst of noise as it goes)
     const burst = (t, len, level) => { const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = white; g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(g).connect(radioIn); n.start(t, Math.random(), len + 0.01); };
@@ -803,7 +817,11 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   // (suspended while muted or the page is hidden, running otherwise)
   function sync() {
     if (!realtime || closed || ctx.state === "closed") return;
-    (muted || document.hidden ? ctx.suspend() : ctx.resume())?.catch?.(() => {});
+    const off = muted || document.hidden;
+    if (off) { paStop(); radioStop(); }
+    // (back after the engine start should have ended: running now, the rest of it not played late)
+    else if (startAt != null && performance.now() / 1000 - startAt > 95) enginesOn();
+    (off ? ctx.suspend() : ctx.resume())?.catch?.(() => {});
   }
   if (realtime) document.addEventListener("visibilitychange", sync);
   return {
@@ -816,6 +834,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     mute(on) {
       muted = on;
       if (on) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => muted && sync(), 400); }
+      // (nothing scheduled may wait in the suspended context: what was being said is cut now)
       else { sync(); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.1); }
     },
     close() {

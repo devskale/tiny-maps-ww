@@ -86,7 +86,7 @@ export const cabinLine = (lang, key, x = {}) => CABIN[lang]?.[key]?.(x) || "";
      ft       height above the field in feet (drawn)
    Gives a list of { id, kind: "cabin" | "atc" | "engines" | "skip", key, lines, ok } in the order to say them; ok(obs)
    is asked again when it is about to be said (a line no longer true is dropped) */
-export function createDeparture({ cs = "", lang = "de", airline = "", city = "", single = "" } = {}) {
+export function createDeparture({ cs = "", lang = "de", airline = "", city = "", single = "", arrived = false } = {}) {
   const said = new Set();
   let first = null, mode = "", t0 = 0, pushedAt = null, taxiAt = null, airAt = null, runway = single;
   const callsign = sayCallsign(cs);
@@ -100,7 +100,10 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
       if (first == null) {
         first = o;
         t0 = o.t;
-        mode = !o.ground || o.gs > 40 ? "none" : o.gs < 1 && o.v < 0.5 && !o.push ? "stand" : "moving";
+        // (at the stand: standing on a stand's lead-in, as the network has it; standing elsewhere, holding short or in
+        // a queue, is a departure already on its way)
+        mode = !o.ground || o.gs > 40 ? "none" : o.gs < 1 && o.v < 0.5 && !o.push && o.here?.cls === 4 ? "stand" : "moving";
+        if (mode === "stand") fire(out, "engines-off", "engines", "off", []);
       }
       if (mode === "none") return out;
       const onRwAhead = o.ahead?.cls === 3, onRwHere = o.here?.cls === 3;
@@ -113,7 +116,8 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
       }
       if (mode === "stand") {
         // boarding complete a few seconds after opening, at the stand
-        if (o.t - t0 > 3 && !o.push && o.gs < 1) fire(out, "cabin-boarding", "cabin", "boarding", [cabinLine(lang, "boarding", { airline, city })], (q) => q.gs < 3 && !onRwOf(q));
+        // (not for an aircraft standing at the end of its flight: its route is the one that brought it here)
+        if (!arrived && o.t - t0 > 3 && !o.push && o.gs < 1) fire(out, "cabin-boarding", "cabin", "boarding", [cabinLine(lang, "boarding", { airline, city })], (q) => q.gs < 3 && !onRwOf(q));
         // the pushback seen in the readings: the doors armed, the clearance, the engines started while pushed
         if (o.push && pushedAt == null) pushedAt = o.t;
         if (pushedAt != null) {
@@ -160,8 +164,8 @@ const onRwOf = (q) => q.here?.cls === 3;
    the flight is opened, the taxi clearance as the taxi starts (its taxiway's name is known only then); each item asked
    once more just before it is said whether it is still true, and dropped if not. The safety briefing gives way to the
    take-off. quiet(): the sound off, nothing is said (and nothing kept for later) */
-export function departureSound({ cabin, cabinSynth, ctrlSynth, crewSynth, quiet = () => false, cs = "", lang = "de", airline = "", city = "", ends = [], onSaid = () => {} }) {
-  const seq = createDeparture({ cs, lang, airline, city }), callsign = sayCallsign(cs);
+export function departureSound({ cabin, cabinSynth, ctrlSynth, crewSynth, quiet = () => false, cs = "", lang = "de", airline = "", city = "", ends = [], arrived = false, onSaid = () => {} }) {
+  const seq = createDeparture({ cs, lang, airline, city, arrived }), callsign = sayCallsign(cs);
   const made = new Map();
   const make = (synth, text) => { if (!text || !synth) return Promise.resolve(null); if (!made.has(text)) made.set(text, Promise.resolve().then(() => synth(text)).catch(() => null)); return made.get(text); };
   // (ahead: one at a time, as the voices take them in turn anyway)
@@ -207,7 +211,7 @@ export function departureSound({ cabin, cabinSynth, ctrlSynth, crewSynth, quiet 
       last = obs;
       for (const e of seq.step(obs)) {
         // (the engines whatever the sound: muted now, they must still be running when it is on again)
-        if (e.kind === "engines") { (e.key === "start" ? cabin.engineStart() : cabin.enginesOn()); continue; }
+        if (e.kind === "engines") { (e.key === "start" ? cabin.engineStart() : e.key === "off" ? cabin.enginesOff() : cabin.enginesOn()); continue; }
         // (the taxi clearance rendered now, while the aircraft starts to roll; it plays as soon as it is ready)
         if (e.kind === "atc") { make(ctrlSynth, e.lines[0]); make(crewSynth, e.lines[1]); }
         if (urgent.has(e.id)) {

@@ -4390,8 +4390,7 @@ function flyPhase(f, a, P) {
       if (flying !== f) return;
       const g = air.groundOf?.(f.hex), names = f.cabin.names(LANG, a.airline || f.info?.airline?.name || "", r?.to ? r.to.city || r.to.name || "" : "");
       const say = (opts) => (text) => enVoice().then((e) => e?.synthesize(text, opts));
-      if ((a.gs ?? 0) < 1) f.cabin.enginesOff();
-      f.dep = m.departureSound({ cabin: f.cabin, cs: a.cs || "", lang: LANG, airline: names.airline, city: names.city, ends: g?.ends || [], quiet: () => !flySound(),
+      f.dep = m.departureSound({ cabin: f.cabin, cs: a.cs || "", lang: LANG, airline: names.airline, city: names.city, ends: g?.ends || [], arrived: !!(r?.to?.icao && r.to.icao === g?.icao), quiet: () => !flySound(),
         cabinSynth: (LANG === "de" || LANG === "en") && HAS_VOICE ? (text) => loadVoice()?.then(() => voice.engine?.synthesize(text, 0)) : null,
         ctrlSynth: say({ voice: "F2", speed: 1.12, pitchRange: 0.8 }), crewSynth: say({ voice: "M2", speed: 1.15, pitchShift: -0.1, pitchRange: 0.7 }),
         onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
