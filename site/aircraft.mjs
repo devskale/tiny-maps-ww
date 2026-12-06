@@ -751,15 +751,19 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
         gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.bindVertexArray(vao);
-        // the shadows and lines first (no depth written), then each model's outline (no depth written), then the models
+        // each model's outline first (no depth written), then the models (depth written), and only then the shadows and
+        // lines (tested against that depth, none written): an aircraft is nearer than the ground under it, so its shadow
+        // and line never lie on the aircraft itself (drawn before it, the soft shadow darkened the model as it moved)
         gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-        drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
-        drawMesh(STALK, starts[STALK], counts[STALK]);
         gl.uniform1f(prog.u.u_outline, 1);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        gl.depthMask(false);
+        drawMesh(SHADOW, starts[SHADOW], counts[SHADOW]);
+        drawMesh(STALK, starts[STALK], counts[STALK]);
+        gl.depthMask(true);
         gl.bindVertexArray(null);
       }
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
