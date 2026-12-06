@@ -246,7 +246,59 @@ export function deckValues(id, spec, engines = 2) {
 export function flatDeck(model) {
   const { fam, engines } = cockpitFor(model), id = familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320;
   const style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing"), V = deckValues(id, spec, engines);
-  return { id, th: spec.th, values: (v, now = performance.now()) => V.update(v, now), paint: (name, g, w, h) => paintPage(name, g, w, h, V.vals, style) };
+  return { id, th: spec.th, values: (v, now = performance.now()) => V.update(v, now), paint: (name, g, w, h) => paintPage(name, g, w, h, V.vals, style), drawing: flatDrawing(spec) };
+}
+
+// the drawn deck itself, from the 3D deck's own numbers seen from the captain's eye (a picture 1600 by 900, the eye
+// looking ahead at 800 across, the horizon at 360 down, about 70 degrees high): the window posts and the windows
+// between them, the roof and walls round them, the glareshield with the autopilot and EFIS panels on its face, the
+// main panel with each screen in its bezel and the standby instruments, the pedestal; in the family's colours as the
+// 3D deck lights them by day. spots: the captain's flight, navigation and engine displays [x, y, w, h] for the live pages
+function flatDrawing(spec) {
+  const th = spec.th, E = [0, spec.eyeY, 0], Fo = 643, H0 = 360;
+  const pr = (p) => { const r = sub(p, E), x = Math.max(0.05, r[0]); return [800 - (Fo * r[1]) / x, H0 - (Fo * r[2]) / x]; };
+  const P = (pts) => "M" + pts.map((q) => pr(q).map((v) => Math.round(v)).join(" ")).join(" L") + " Z";
+  const sh = (hex, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("");
+  const g = [], mir = (q) => [q[0], -q[1], q[2]];
+  // (the roof and the walls: one surface round the windows, the windows cut out of it)
+  const L = spec.posts, ring = [...L.slice(1).reverse(), L[0], ...L.slice(1).map(([b, t, w]) => [mir(b), mir(t), w])];
+  const wins = [];
+  for (let i = 0; i + 1 < ring.length; i++) wins.push(P([ring[i][0], ring[i + 1][0], ring[i + 1][1], ring[i][1]]));
+  g.push(`<path fill-rule="evenodd" d="M-2400 -400 H4000 V1400 H-2400 Z ${wins.join(" ")}" fill="${sh(th.lining, 0.62)}"/>`);
+  // (the window posts, each as wide as the deck has it, along the ring)
+  for (let i = 0; i < ring.length; i++) {
+    const [b, t, w] = ring[i], nb = ring[Math.min(ring.length - 1, i + 1)][0], pb = ring[Math.max(0, i - 1)][0];
+    const d = norm(sub(nb, pb)), o = mul(d, w / 2);
+    g.push(`<path d="${P([sub(b, o), add(b, o), add(t, o), sub(t, o)])}" fill="${sh(th.frame, 0.78)}"/>`);
+  }
+  // (the glareshield: its top from the windscreen's foot to the lip, its face down from the lip)
+  const G = spec.glare, lip = [...G.lip.slice(1).reverse().map(([y, x, z]) => [x, -y, z]), ...G.lip.map(([y, x, z]) => [x, y, z])];
+  const foot = ring.filter(([b]) => Math.abs(b[1]) <= Math.abs(L[1][0][1]) + 1e-6).map(([b]) => b);
+  g.push(`<path d="${P([...lip, ...foot.slice().reverse()])}" fill="${sh(th.glare, 1.15)}"/>`);
+  g.push(`<path d="${P([...lip, ...lip.slice().reverse().map((q) => [q[0], q[1], q[2] - G.h])])}" fill="${sh(th.glare, 0.85)}"/>`);
+  // (the autopilot panel in the middle of the face, the EFIS panels either side)
+  const lx = G.lip[0][1], lz = G.lip[0][2], face = (y0, w, h) => P([[lx - 0.01, y0 - w / 2, lz - 0.008], [lx - 0.01, y0 + w / 2, lz - 0.008], [lx - 0.01, y0 + w / 2, lz - 0.008 - h], [lx - 0.01, y0 - w / 2, lz - 0.008 - h]]);
+  if (G.ap) g.push(`<path d="${face(0, G.ap.w, G.ap.h * 0.85)}" fill="${sh(th.ap, 0.95)}"/>`);
+  if (G.efis) for (const y of [G.efis, -G.efis]) g.push(`<path d="${face(y, G.efisW || 0.18, G.h * 0.8)}" fill="${sh(th.ap, 0.95)}"/>`);
+  // (the main panel, tilted back; on it the screens in their bezels and the standby instruments)
+  const Pn = spec.panel, t = (Pn.tilt * Math.PI) / 180, onP = (y, z) => [Pn.x - Math.tan(t) * (Pn.zTop - z), y, z];
+  g.push(`<path d="${P([onP(Pn.half, Pn.zTop), onP(-Pn.half, Pn.zTop), onP(-Pn.half, Pn.zBot - 0.3), onP(Pn.half, Pn.zBot - 0.3)])}" fill="${sh(th.panel, 0.78)}"/>`);
+  const rect = (y, z, w, h) => { const a = pr(onP(y + w / 2, z + h / 2)), b = pr(onP(y - w / 2, z - h / 2)); return [a[0], a[1], b[0] - a[0], b[1] - a[1]].map((v) => Math.round(v)); };
+  const spots = {};
+  for (const [page, y0, z, w, h, mirrored] of spec.displays) for (const y of mirrored ? [y0, -y0] : [y0]) {
+    const [x, yy, ww, hh] = rect(y, z, w, h), [bx, by, bw, bh] = rect(y, z, w + 0.036, h + 0.036);
+    g.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${Math.round(bw * 0.06)}" fill="#1A1D21"/><rect x="${x}" y="${yy}" width="${ww}" height="${hh}" rx="2" fill="#05070A"/>`);
+    const cap = y >= 0, base = page.replace(/w$/, "");
+    if (cap && base === "pfd" && !spots.pfd) spots.pfd = [x, yy, ww, hh];
+    if (cap && base === "nd" && !spots.nd) spots.nd = [x, yy, ww, hh];
+    if (base === "ewd" && !spots.ecam) spots.ecam = [x, yy, ww, hh];
+  }
+  for (const [y, z] of spec.standby || []) { const [x, yy, ww] = rect(y, z, 0.075, 0.075); g.push(`<circle cx="${x + ww / 2}" cy="${yy + ww / 2}" r="${ww / 2 + 3}" fill="#1A1D21"/><circle cx="${x + ww / 2}" cy="${yy + ww / 2}" r="${ww / 2 - 2}" fill="#05070A"/>`); }
+  // (the pedestal between the seats, its top from the panel back)
+  const Pd = spec.pedestal;
+  if (Pd) { const w = (Pd.w || 0.5) / 2, z = Pd.zf ?? Pd.z ?? -0.8; g.push(`<path d="${P([[Pd.x0 ?? 0.8, w, z], [Pd.x0 ?? 0.8, -w, z], [0.25, -w, (Pd.z ?? z) - 0.02], [0.25, w, (Pd.z ?? z) - 0.02]])}" fill="${sh(th.panel, 0.6)}"/>`); }
+  spots.pfd ||= spots.nd; spots.nd ||= spots.pfd;
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">${g.join("")}</svg>`, spots, below: sh(th.panel, 0.78) };
 }
 
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */

@@ -4664,8 +4664,9 @@ async function cockpitOverlay(f) {
   if (flying !== f || f.view !== "cockpit") return;
   let flat = null;
   try { flat = m3?.flatDeck?.(a.model) || null; } catch { flat = null; }
-  const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
-  box.innerHTML = flat ? flatColours(c.svg, flat.th) : c.svg;
+  // (the drawing: from the 3D deck's own numbers where its module is here, else the hand-drawn one of before)
+  const c = flat?.drawing?.spots?.pfd ? flat.drawing : m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
+  box.innerHTML = c.svg;
   const svg = box.querySelector("svg"), NS = "http://www.w3.org/2000/svg";
   svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   // (the live values: on the flight display speed, height, heading, climb; on the navigation display where to)
@@ -4696,7 +4697,7 @@ async function cockpitOverlay(f) {
     to: text(nx + nw / 2, ny + nh * 0.3, nh * 0.15), dist: text(nx + nw / 2, ny + nh * 0.55, nh * 0.13), trk: text(nx + nw / 2, ny + nh * 0.85, nh * 0.12) };
   // (below the panel, where the buttons sit across the whole width on a phone: more panel, so the displays end above them)
   const below = document.createElementNS(NS, "rect");
-  Object.entries({ x: -2000, y: 899, width: 6000, height: 0, fill: "#343A41" }).forEach(([k, v]) => below.setAttribute(k, v));
+  Object.entries({ x: -2000, y: 899, width: 6000, height: 0, fill: c.below || "#343A41" }).forEach(([k, v]) => below.setAttribute(k, v));
   svg.prepend(below);
   const fit = () => {
     const W = innerWidth, H = innerHeight, r = f.ctl?.getBoundingClientRect();
@@ -4725,14 +4726,6 @@ async function cockpitOverlay(f) {
   box.place();
   inCockpit(true);
   f.ctl && $("app").append(f.ctl);
-}
-// the drawing in the 3D deck's colours for its family: the lining (in shade round the windows), the window posts, the
-// glareshield, the panel and its screens' bezels, the autopilot panel
-function flatColours(svg, th) {
-  const sh = (hex, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("").toUpperCase();
-  const to = { "#262B31": sh(th.lining, 0.5), "#1D2126": sh(th.lining, 0.36), "#30363D": sh(th.frame, 0.72), "#15181C": sh(th.glare, 0.9), "#22272D": sh(th.glare, 1.2),
-    "#3B424A": sh(th.panel, 0.82), "#343A41": sh(th.panel, 0.7), "#4D555E": sh(th.ap, 0.75), "#2A3037": sh(th.ap, 0.85) };
-  return svg.replace(/#[0-9A-F]{6}\b/g, (c) => to[c] || c);
 }
 function cockpitValues(f, a) {
   const P = f.pfd;
