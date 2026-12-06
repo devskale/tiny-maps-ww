@@ -967,7 +967,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
 
   /* ---------- the badges: the callsign in the airline's colour, above the model, from mid zoom ---------- */
   // (drawn at twice the size on sharp screens, where a badge is shown at two or three device pixels per CSS pixel: AS)
-  const AS = devicePixelRatio >= 1.5 ? 2 : 1, SW = 128 * AS, SH = 32 * AS, COLS = 8, ROWS = 32, slots = new Map();
+  const AS = Math.min(devicePixelRatio || 1, 2) >= 1.5 ? 2 : 1, SW = 128 * AS, SH = 32 * AS, COLS = 8, ROWS = 32, slots = new Map();
   let atlas = null, atlasTex = null, atlasDirty = false, tagV = new Float32Array(64 * 32), slotUse = 0, groups = [];
   const more = new Map();   // the "+3" badges, one per count
   function slotFor(p) {
@@ -1062,7 +1062,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         atlasDirty = false;
       }
       gl.useProgram(progTag.p);
-      gl.uniform2f(progTag.u.u_px, (2 * devicePixelRatio) / gl.drawingBufferWidth, (2 * devicePixelRatio) / gl.drawingBufferHeight);
+      // (CSS pixels to clip space by the canvas's own size: the map draws at most two device pixels per CSS pixel, so on
+      // a phone with three the device pixel ratio made every badge half as big again as meant)
+      const cw = map.getCanvas().clientWidth || 1, ch = map.getCanvas().clientHeight || 1;
+      gl.uniform2f(progTag.u.u_px, 2 / cw, 2 / ch);
       gl.uniform1i(progTag.u.u_tex, 0);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindBuffer(gl.ARRAY_BUFFER, tagBuf); gl.bufferData(gl.ARRAY_BUFFER, tagV.subarray(0, n * 32), gl.DYNAMIC_DRAW);
