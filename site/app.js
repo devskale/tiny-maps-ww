@@ -1378,6 +1378,7 @@ function linkParam(key, value) {
   writeHash(p);
 }
 function clearWaypoint() {
+  $("trip")._sheet?.leaving();   // (on a phone it slides out at the height it shows now)
   // (the goal's own marker clicked while navigating: the navigation ends with it)
   if (nav.on) stopNav();
   waypoint = null;
@@ -2288,11 +2289,12 @@ async function openCard(f) {
   }
 }
 function closeCard() {
+  $("card")._sheet?.leaving();   // (on a phone it slides out at the height it shows now, its content cleared below)
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
   // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
   if ($("card").dataset.kind === "flugzeug") {
-    $("card").style.removeProperty("--half");
+    air?.select?.(null);
     if (!flying) air?.showRoute(null);
     $("cardEgo").hidden = true; $("cardSide").hidden = true;
     if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
@@ -2998,7 +3000,7 @@ function maybeStands() {
   if (standsOn || map.getZoom() < 15.5) return;
   standsOn = true;
   Promise.all([import(`./stands.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startStands(map, { airports: r.default,
-    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id }))
+    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id, hidden: () => !!flying }))
     .catch(() => { standsOn = false; });
 }
 map.on("moveend", maybeStands);
@@ -3099,6 +3101,7 @@ function showAircraft(hex) {
   closeCard();
   const card = $("card");
   card.dataset.kind = "flugzeug";
+  air.select?.(hex);
   cardPlace = { pos: [a.lon, a.lat], name: a.label };
   $("cardIcon").hidden = true;
   // (no link to share: by the time it is opened the aircraft is elsewhere)
@@ -3109,7 +3112,8 @@ function showAircraft(hex) {
   card.style.setProperty("--livery-ink", air.ink?.(a.colour) || "#FFFFFF");
   $("cardName").textContent = a.label;
   const kindLine = (type) => {
-    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean);
+    // (the registration with a hyphen that never breaks: "G-JZEB" wrapped after "G-" on a narrow phone)
+    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r?.replace(/-/g, "\u2011")].filter(Boolean);
     $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · ");
     // (no callsign now, parked: the airline from the last one it sent, said so)
     const s0 = air?.get(hex);
@@ -3161,16 +3165,9 @@ function showAircraft(hex) {
   // its transponder code (only while current) and its Mode-S address, in a quiet row; the three special codes said plainly
   const ids = el("p", "air-ids"), idsText = el("span"), sqNote = el("span", "air-sq");
   ids.append(idsText, sqNote);
-  box.replaceChildren(stateEl, trip, usual, whyText, vals, timesBox, ids, rtRow, today, prof, credit);
-  // (on a phone, half open: tall enough that the route switch shows whole without scrolling; measured again as the
-  // card fills in, from /flight and the trace)
-  const fitHalf = () => {
-    if (card.dataset.kind !== "flugzeug" || !matchMedia("(max-width: 640px)").matches || card.classList.contains("expanded")) return;
-    const top = card.getBoundingClientRect().top, b = rtRow.getBoundingClientRect().bottom + card.scrollTop;
-    const after = [...card.querySelectorAll(".card-ride, .card-ride-row")].filter((x) => x.offsetParent && getComputedStyle(x).position === "sticky").reduce((h, x) => h + x.offsetHeight, 0);
-    if (b > top) card.style.setProperty("--half", Math.ceil(b - top + 18 + after) + "px");
-  };
-  requestAnimationFrame(fitHalf); setTimeout(fitHalf, 1200); setTimeout(fitHalf, 3500);
+  // (the route switch right under what it does now: above everything that comes in later (the trip, the usual time),
+  // so it shows in the half open card from the start and nothing pushes it down)
+  box.replaceChildren(stateEl, rtRow, trip, usual, whyText, vals, timesBox, ids, today, prof, credit);
   // flying along: the same row of buttons as a vehicle's ride (Mitfliegen, the cockpit, the side view)
   $("cardRide").textContent = tr("Mitfliegen"); $("cardRide").hidden = false; $("cardRide").onclick = () => startFly(hex, { info });
   $("cardEgo").textContent = tr("Cockpit"); $("cardEgo").hidden = false; $("cardEgo").onclick = () => startFly(hex, { info, view: "cockpit" });
@@ -3761,13 +3758,13 @@ function goToVehicle(line, towards, pos) {
 // dragged, its card closed or another opened; on the phone in the middle of the map above the card
 let following = null;
 // on a phone the card covers the lower part of the map: how much, as the camera's bottom padding. Measured from the
-// card's place without the drag of a swipe (a card pulled below the screen gave a negative padding, MapLibre's camera
-// broke on it and the map stood still), and never below 0 or above 60 % of the screen
+// card's place: while a finger moves it the place it had (the sheet's _sheetTop; a card pulled below the screen gave a
+// negative padding, MapLibre's camera broke on it and the map stood still), while it glides where it is on screen,
+// so a followed vehicle moves with it; never below 0 or above 60 % of the screen
 function cardPad() {
   const card = $("card");
   if (card.hidden || innerWidth > 640) return 0;
-  const drag = parseFloat(card.style.translate?.split(" ")[1]) || 0;
-  const top = card.getBoundingClientRect().top - drag;
+  const top = card._sheetTop ?? card.getBoundingClientRect().top;
   return Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - top)));
 }
 function followVehicle(key) {
@@ -4150,7 +4147,7 @@ function rideFoldButton() {
   if (!b) {
     b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
     b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); setFold(k); });
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); card._sheet ? card._sheet.change(() => setFold(k)) : setFold(k); });
     $("cardClose").before(b);
   }
   const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
@@ -4369,7 +4366,7 @@ function buildFlyHud() {
   const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
   fold.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9 L7 5 L11 9"/></svg>';
   head.append(fold);
-  hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k); });
+  hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k, true); });
   f.fold = fold;
   cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
   const prog = el("div", "fly-prog"); f.from = el("span", "fly-code"); f.to = el("span", "fly-code"); const bar = el("span", "fly-bar"); f.done = el("span");
@@ -4683,8 +4680,16 @@ async function cockpitOverlay(f) {
     // display and the navigation display, the left window post beside them)
     if (k < 1600 / vh) {
       const w = vh * k, mid = (px + nx + nw) / 2;
-      svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} ${vh}`);
-    } else svg.setAttribute("viewBox", `0 0 1600 ${vh}`);
+      box.vb = [Math.max(0, Math.min(1600 - w, mid - w / 2)), w, vh];
+    } else box.vb = [0, 1600, vh];
+    box.look = null; box.turn(0, 0);
+  };
+  // (the head turned: the drawing's window moved over it by as many pixels as the view turned, dx to the right, dy up)
+  box.turn = (dx, dy) => {
+    const [x0, w, vh] = box.vb, s = Math.min(innerWidth / w, innerHeight / vh), key = `${Math.round(dx)},${Math.round(dy)}`;
+    if (box.look === key) return;
+    box.look = key;
+    svg.setAttribute("viewBox", `${(x0 + dx / s).toFixed(1)} ${(-dy / s).toFixed(1)} ${w} ${vh}`);
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
@@ -4705,11 +4710,20 @@ function cockpitValues(f, a) {
   P.dist.textContent = r?.to ? `${Math.round(gcm(a, r.to) / 1852)} NM` : "";
   P.trk.textContent = a.trk != null ? `TRK ${String(Math.round(a.trk) % 360).padStart(3, "0")}` : "";
 }
-// the strip folded or open; the deck's switch (3D or the drawn frame) as chosen
-function flyFold(k) {
+// the strip folded or open; the deck's switch (3D or the drawn frame) as chosen. Tapped on a phone it moves (Bogen
+// "Sheets motion"): opening, the strip is revealed down to its new lower edge as its rows fade in; folding, the slim
+// line fades in where the strip was. Only clip and opacity, the layout changes once
+function flyFold(k, tapped) {
   const f = flying;
   if (!f?.hud) return;
-  f.hud.classList.toggle("folded", k);
+  const hud = f.hud, move = tapped && sheetPhone.matches && !sheetStill.matches && hud.animate && hud.classList.contains("folded") !== k;
+  const h0 = move ? hud.offsetHeight : 0;
+  hud.classList.toggle("folded", k);
+  if (move) {
+    const h1 = hud.offsetHeight, r = getComputedStyle(hud).borderTopLeftRadius, opt = { duration: sheetMs(Math.abs(h1 - h0)), easing: SHEET_EASE };
+    if (h1 > h0) hud.animate([{ clipPath: `inset(0 0 ${h1 - h0}px 0 round ${r})` }, { clipPath: `inset(0 0 0 0 round ${r})` }], opt);
+    for (const x of hud.children) if (x.offsetParent) x.animate([{ opacity: 0.2, translate: k ? "0 4px" : "0 -6px" }, { opacity: 1, translate: "0 0" }], opt);
+  }
   f.fold?.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen"));
   f.fold?.setAttribute("aria-expanded", String(!k));
 }
@@ -4799,19 +4813,22 @@ function flyPixels(on) {
     map.setPixelRatio(on ? 1.5 : full);
   } catch { /* an older MapLibre: as before */ }
 }
-// flying along: the blips, saved places and traffic lights off the map in every view (they stood up in the side and
+// flying along: the blips, saved places, traffic lights and the stands' numbers (labels are drawn over the houses, so
+// from the cockpit they showed through the terminal) off the map in every view (they stood up in the side and
 // chase views and loading them as the camera crossed the land made the flight lag); back as they were after
 function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer)/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
     } else if (!on && flyBlips.was) {
       for (const [id, v] of flyBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
       flyBlips.was = null;
+      // (the stands' numbers may have come in hidden while flying: back, as the other labels are)
+      if (map.getLayer("stands")) map.setLayoutProperty("stands", "visibility", "visible");
       loadCells(); maybeSignals(); maybeBlitzer();
     }
   } catch { /* the style is being replaced */ }
@@ -5007,6 +5024,15 @@ function flyStep(ts) {
   if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
   else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  // (the drawn cockpit turns with the head: the panel moved against the look by as much as the view turned (its
+  // bearing from the aircraft's, its pitch from the resting 86 degrees, as far as the map tilts), so a drag looks round
+  // in the cockpit; with the panel left standing the world swung round behind it, as if the aircraft turned)
+  if (f.view === "cockpit" && f.cockpit) {
+    const fl = (map.getCanvas().clientHeight || 800) / 2 / Math.tan(((map.getVerticalFieldOfView?.() || 36.87) * Math.PI) / 360);
+    const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
+    const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
+    f.cockpit.turn?.(sh(yaw), sh(up));
+  }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
   // (nothing changed, a parked aircraft: no new frame of the whole map)
@@ -5054,7 +5080,9 @@ function flyStep(ts) {
     // pulled round with the finger, as before)
     flying.dragAt = performance.now();
     // (zoomed in, the head turns as much less as the view is narrower)
-    const zk = flying.view === "cockpit" ? flying.ckZoom || 1 : 1;
+    // (the drawn cockpit's view is half as wide as the 3D one's: the head turns half as fast, so the panel moving against
+    // the look keeps near the finger)
+    const zk = flying.view === "cockpit" ? (flying.ckZoom || 1) * (flying.ck3 ? 1 : 2) : 1;
     flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
@@ -5444,63 +5472,281 @@ if (window.visualViewport) {
   };
   vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
 }
-/* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
-// a swipe down closes a sheet, as its bar on top promises: from anywhere but a text field, once its content is at the top
-for (const [el, close] of [[$("trip"), () => clearWaypoint()], [$("card"), () => closeCard()], [$("settings"), () => $("settingsClose").click()]]) {
-  let y0 = null, x0 = 0, dy = 0, t0 = 0, dragging = false;
+/* ---------- phone sheets: they glide like a phone's own sheets (Bogen "tiny vienna", page "Sheets motion") ----------
+   The place, vehicle and aircraft card (peek, half, full), the route planner (half, full) and the settings (open) are
+   sheets at the bottom of a phone. They only ever move with translate, on the graphics card: a change of state sets
+   the taller of the two heights once, slides the sheet, and takes the final height in the frame it arrives (growing:
+   at once, the sheet starting that much lower). The finger moves the sheet over all its states, with some resistance
+   past the tallest; letting go glides on at the finger's speed to the nearest state, or after a flick to the next one
+   in its direction. Content that arrives while it is open (a flight, departures, a route's legs) slides it up instead
+   of making it jump. Opening slides it in from below, closing out (the display flip waits for that, app.css). The
+   sticky buttons at a card's bottom edge stay on the screen's bottom edge between half and full. Reduced motion: every
+   state at once, the finger still moves the sheet while it is down */
+const SHEET_EASE = "cubic-bezier(.32, .72, 0, 1)";
+const sheetPhone = matchMedia("(max-width: 640px)"), sheetStill = matchMedia("(prefers-reduced-motion: reduce)");
+// by distance: 260 ms for a short way, 500 ms for most of the screen
+const sheetMs = (d) => Math.round(Math.min(500, Math.max(260, 240 + 0.45 * Math.abs(d))));
+// after a flick: the curve starts at 2.25 times its mean speed, so this duration starts the glide at the finger's speed
+const flickMs = (d, v) => Math.round(Math.min(500, Math.max(180, (2.25 * Math.abs(d)) / Math.max(0.05, Math.abs(v)))));
+const rubber = (x, h) => (1 - 1 / ((x * 0.55) / Math.max(1, h) + 1)) * h;
+const sheetY = (el) => { const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(el).translate || ""); return m ? +m[1] : 0; };
+function makeSheet(el, { states, close, get, set }) {
+  const s = { el, states, close, get, set, anims: [], busy: false, lastH: 0, shown: !el.hidden, v: 0, visibleH: null };
+  // the buttons stuck to a card's bottom edge (the route, the ride row), as they are drawn now
+  s.docks = () => [...el.querySelectorAll(".card-ride-row, #cardRoute")].filter((d) => d.offsetParent && getComputedStyle(d).position === "sticky");
+  s.k = () => el.getBoundingClientRect().height / (el.offsetHeight || 1) || 1;   // (the text size zooms the sheet)
+  s.below = () => [...el.children].filter((x) => x.offsetParent && !x.matches(".card-head, .card-ride-row, #cardRoute"));
+  s.scrolls = () => [el, ...el.querySelectorAll(".trip-legs")].some((x) => x.scrollHeight > x.clientHeight + 4);
+  // about to close (before its content is cleared): the height it shows now is kept for the slide out
+  s.leaving = () => { if (!el.hidden && s.visibleH == null && el.offsetHeight) s.visibleH = el.offsetHeight - (s.anims.length ? sheetY(el) : parseFloat(el.style.translate?.split(" ")[1]) || 0); };
+  el._sheet = s;
+  // where it is now, also half-way through a glide: the glide stops there, the sheet stays put
+  s.grab = () => {
+    let off = s.anims.length ? sheetY(el) : parseFloat(el.style.translate?.split(" ")[1]) || 0;
+    const docks = s.docks().map((d) => [d, s.anims.length ? sheetY(d) : parseFloat(d.style.translate?.split(" ")[1]) || 0]);
+    for (const a of s.anims) a.cancel();
+    s.anims = []; el._sheetTop = null;
+    // (caught in the glide of a shorter content: its own height again, as far down as it looked)
+    if (s.frozen) { const seen = el.offsetHeight - off; el.style.height = el.style.maxHeight = ""; s.frozen = false; s.busy = false; off = Math.max(0, el.offsetHeight - seen); for (const d of docks) d[1] = 0; }
+    el.style.translate = off ? `0 ${off}px` : "";
+    for (const [d, c] of docks) d.style.translate = c ? `0 ${c}px` : "";
+    return off;
+  };
+  // each state's height, and how far each bottom button sits above the sheet's bottom edge in it (layouts, once)
+  s.measure = () => {
+    const was = s.get(), out = {}, base = el.getBoundingClientRect(), k = s.k();
+    const docks = s.docks(), dc = docks.map((d) => d.style.translate);
+    for (const d of docks) d.style.translate = "";
+    for (const st of s.states) {
+      s.set(st);
+      const r = el.getBoundingClientRect();
+      out[st] = { h: el.offsetHeight, d: docks.map((d) => (r.bottom - d.getBoundingClientRect().bottom) / k) };
+    }
+    docks.forEach((d, i) => { d.style.translate = dc[i]; });
+    s.set(was);
+    return { H: out, docks, bottom: base.bottom, k };
+  };
+  // ready to move: the tallest state's height, the sheet as far down as it looks now. Offsets per state from there
+  s.begin = () => {
+    s.busy = true;
+    const from = s.get(), off = s.grab();
+    el._sheetTop = el.getBoundingClientRect().top;   // (the map below keeps its padding while the finger moves the sheet)
+    const m = s.measure(), L = s.states[0], hL = m.H[L].h;
+    const docksNow = m.docks.map((d) => parseFloat(d.style.translate?.split(" ")[1]) || 0);
+    const visible = m.H[from].h - off;
+    const snaps = {};
+    for (const st of s.states) snaps[st] = hL - m.H[st].h;
+    snaps.closed = hL + 16;
+    s.set(L);
+    const g = { m, L, hL, snaps, from, bottom: m.bottom - off * m.k, off: hL - visible };
+    // the bottom buttons: on the screen's bottom edge between half and full (as they are in either), below half
+    // they go down with the sheet. y: how far above the screen's bottom edge, c: their own shift for that
+    const half = s.states.includes("half") ? "half" : null;
+    g.dockC = (i, o) => {
+      if (!half) return 0;
+      const yF = m.H[L].d[i], yH = m.H[half].d[i], sh = snaps[half];
+      const y = o <= sh ? yF + (yH - yF) * (sh > 0 ? Math.max(0, o) / sh : 1) : yH - (o - sh);
+      return yF - o - y;
+    };
+    // (from peek the buttons were hidden: they come with the sheet. Otherwise from where they are on screen now)
+    g.dock0 = m.docks.map((d, i) => (from === "peek" ? g.dockC(i, g.off) : m.H[L].d[i] - g.off - (m.H[from].d[i] - off - docksNow[i])));
+    s.place(g, g.off, g.dock0);
+    // (out of its title only: what was hidden under it fades in rather than appearing in one frame)
+    if (from === "peek" && !sheetStill.matches && el.animate) for (const x of s.below()) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+    return g;
+  };
+  s.place = (g, o, dk) => {
+    el.style.translate = `0 ${o}px`;
+    g.m.docks.forEach((d, i) => { const c = dk ? dk[i] : g.dockC(i, o); d.style.translate = c ? `0 ${c}px` : ""; });
+  };
+  // glide from offset o (in the tallest state's height) to a state, at the finger's speed v (px/ms, + is down)
+  s.settle = (g, o, target, v = 0) => {
+    if (target === "closed") { s.v = v; s.busy = false; s.leaving(); s.close(); return; }
+    const end = g.snaps[target], d = end - o;
+    const done = () => {
+      for (const a of s.anims) a.cancel();
+      s.anims = [];
+      s.set(target); el.style.translate = "";
+      for (const dd of g.m.docks) dd.style.translate = "";
+      s.busy = false; s.lastH = el.offsetHeight;
+    };
+    el._sheetTop = null;
+    if (sheetStill.matches || !el.animate || Math.abs(d) < 0.5) { done(); return; }
+    const ms = v && Math.sign(v) === Math.sign(d) && Math.abs(v) > 0.05 ? flickMs(d, v) : sheetMs(d);
+    const opt = { duration: ms, easing: SHEET_EASE, fill: "forwards" };
+    s.anims = [el.animate([{ translate: `0 ${o}px` }, { translate: `0 ${end}px` }], opt)];
+    g.m.docks.forEach((dd, i) => {
+      const c0 = parseFloat(dd.style.translate?.split(" ")[1]) || 0, c1 = g.dockC(i, end);
+      if (Math.abs(c1 - c0) > 0.5) s.anims.push(dd.animate([{ translate: `0 ${c0}px` }, { translate: `0 ${c1}px` }], opt));
+    });
+    // (folding to its title: what goes under it fades out on the way, the last frame hides nothing that still shows)
+    if (target === "peek") for (const x of s.below()) s.anims.push(x.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], opt));
+    const a = s.anims[0];
+    a.onfinish = () => { if (s.anims[0] === a) done(); };
+  };
+  // shorter content (departures that left, the line card's stops folded away while riding): the sheet keeps its
+  // height h0 for a glide down by what went, the bottom buttons on the screen's bottom edge, and takes the new height
+  // in the frame it arrives
+  s.shrink = (off, h0, d) => {
+    el.style.maxHeight = "none"; el.style.height = h0 + "px"; s.frozen = true; s.busy = true;
+    const docks = s.get() === "peek" ? [] : s.docks(), opt = { duration: sheetMs(d), easing: SHEET_EASE, fill: "forwards" };
+    s.anims = [el.animate([{ translate: `0 ${off}px` }, { translate: `0 ${off + d}px` }], opt), ...docks.map((x) => x.animate([{ translate: "0 0" }, { translate: `0 ${-d}px` }], opt))];
+    const a = s.anims[0];
+    a.onfinish = () => {
+      if (s.anims[0] !== a) return;
+      for (const x of s.anims) x.cancel();
+      s.anims = []; el.style.height = el.style.maxHeight = ""; el.style.translate = off ? `0 ${off}px` : ""; s.frozen = false;
+      s.busy = false; s.lastH = el.offsetHeight;
+    };
+  };
+  // its content changed by code: taller, it slides up (the ResizeObserver below), shorter as above
+  s.change = (fn) => {
+    if (!sheetPhone.matches || sheetStill.matches || el.hidden || !el.animate) { fn(); return; }
+    const off = s.grab(), h0 = el.offsetHeight;
+    s.busy = true; fn();
+    const d = h0 - el.offsetHeight;
+    s.busy = false;
+    if (d <= 2) { s.lastH = h0; return; }
+    s.shrink(off, h0, d);
+  };
+  // a change of state from code or a tap
+  s.go = (target) => {
+    if (target === "closed") { s.leaving(); s.close(); return; }
+    if (!sheetPhone.matches || el.hidden || sheetStill.matches) { s.grab(); s.set(target); return; }
+    const g = s.begin();
+    s.settle(g, g.off, target);
+  };
+  // opened and closed (the hidden attribute, set by whatever opens or closes it): slides in from below, out down
+  new MutationObserver(() => {
+    const shown = !el.hidden, keep = s.visibleH;
+    s.visibleH = null;
+    if (shown === s.shown) return;
+    s.shown = shown;
+    if (shown) {
+      for (const a of s.anims) a.cancel();
+      s.anims = []; s.busy = false; el.style.translate = el.style.height = el.style.maxHeight = ""; el._sheetTop = null; s.frozen = false;
+      for (const d of s.docks()) d.style.translate = "";
+      s.lastH = el.offsetHeight;
+      if (!sheetPhone.matches || sheetStill.matches || !el.animate) return;
+      const h = s.lastH + 16;
+      const a = el.animate([{ translate: `0 ${h}px` }, { translate: "0 0" }], { duration: sheetMs(h), easing: SHEET_EASE });
+      s.anims = [a];
+      a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
+      return;
+    }
+    // (still drawn for the glide out: app.css keeps it until the display flip half a second later)
+    let off = s.grab();
+    const v = s.v;
+    s.v = 0; el._sheetTop = null; s.busy = false; s.dragging = false;
+    for (const d of s.docks()) d.style.translate = "";
+    if (!sheetPhone.matches || sheetStill.matches || !el.animate || getComputedStyle(el).display === "none") { el.style.translate = ""; return; }
+    // (its content was cleared as it closed: it keeps the height it showed, and slides down from where it was)
+    if (keep > 0) { el.style.maxHeight = "none"; el.style.height = keep + "px"; off = 0; el.style.translate = ""; }
+    const end = el.offsetHeight + 16, d = end - off;
+    if (d <= 0) return;
+    const a = el.animate([{ translate: `0 ${off}px` }, { translate: `0 ${end}px` }], { duration: v > 0.05 ? flickMs(d, v) : sheetMs(d), easing: SHEET_EASE, fill: "forwards" });
+    s.anims = [a];
+    a.onfinish = () => { if (s.anims[0] === a) { el.style.translate = `0 ${end}px`; a.cancel(); s.anims = []; } };
+  }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+  // content that came in while open: the sheet slides up by what was added (and the buttons stay on the bottom edge);
+  // content that went: it glides down by that (s.shrink)
+  new ResizeObserver(() => {
+    const h = el.offsetHeight, dh = h - s.lastH;
+    if (s.fixed || el.hidden || !h || s.busy || s.dragging || !sheetPhone.matches || sheetStill.matches || !el.animate || Math.abs(dh) <= 2 || !s.lastH) { if (!s.busy && !s.dragging) s.lastH = h; return; }
+    if (dh < 0) { const h0 = s.lastH, off = s.grab(); s.shrink(off, h0, -dh); return; }
+    s.lastH = h;
+    const off = s.grab() + dh, docks = s.get() === "peek" ? [] : s.docks();
+    const opt = { duration: sheetMs(dh), easing: SHEET_EASE };
+    s.anims = [el.animate([{ translate: `0 ${off}px` }, { translate: "0 0" }], opt), ...docks.map((d) => d.animate([{ translate: `0 ${-dh}px` }, { translate: "0 0" }], opt))];
+    el.style.translate = "";
+    for (const d of docks) d.style.translate = "";
+    const a = s.anims[0];
+    a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
+  }).observe(el);
+  // the finger: from anywhere but a text field, once the content is at its top
+  let y0 = null, x0 = 0, g = null, samples = [], mine = false;
   el.addEventListener("touchstart", (e) => {
     const inner = e.target.closest?.(".trip-legs, .card-body");
-    if (innerWidth > 640 || e.touches.length > 1 || e.target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return; }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = performance.now(); dragging = false;
+    g = null;
+    if (!sheetPhone.matches || e.touches.length > 1 || e.target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; samples = []; mine = false;
   }, { passive: true });
   el.addEventListener("touchmove", (e) => {
     if (y0 === null) return;
-    const d = e.touches[0].clientY - y0, sideways = Math.abs(e.touches[0].clientX - x0) > Math.abs(d);
-    // a finger going up: the sheet unfolds (from its title) or grows to nearly the whole screen (once); the gesture
-    // is the sheet's until then, so its content does not scroll away under the finger. Grown already, or nothing to
-    // grow: the content scrolls as usual
-    if (!dragging && d < 0) {
-      // (the settings have no taller state: a finger going up just scrolls them, nothing eats the first swipe)
-      const grows = el !== $("settings") && (el.classList.contains("peek") || (!el.classList.contains("expanded") && el.scrollHeight > el.clientHeight + 4));
-      if (sideways || !grows) { if (d < -8 || sideways) y0 = null; return; }
+    const y = e.touches[0].clientY, d = y - y0;
+    if (!g) {
+      const dx = Math.abs(e.touches[0].clientX - x0);
+      if (dx > Math.abs(d) && dx > 4) { y0 = null; return; }
+      // decided on the first move up or down (Safari lets a page keep its content from scrolling only then): a finger
+      // going up grows the sheet while it has a taller state (its content does not scroll away under the finger); at
+      // its tallest the content scrolls as usual, or the sheet stretches a little. Down it is the sheet's anyway
+      if (d < 0 && !mine) {
+        const st = s.get(), scrolls = s.scrolls(), grows = st !== s.states[0] && (st === "peek" || scrolls);
+        if (!grows && scrolls) { y0 = null; return; }
+      }
+      if (d) mine = true;
       e.preventDefault();
-      if (d > -24) return;
-      if (el.classList.contains("peek")) el.classList.remove("peek"); else el.classList.add("expanded");
-      y0 = null; return;
+      if (Math.abs(d) < 8) return;
+      s.dragging = true;
+      g = s.begin(); g.y0 = y0; g.base = g.off;   // (from where the finger went down: the sheet stays under it)
     }
-    if (!dragging && (d < 8 || sideways)) return;
-    dragging = true; dy = Math.max(0, d);
     e.preventDefault();
-    el.style.transition = "none"; el.style.translate = `0 ${dy}px`;
+    const raw = g.base + (y - g.y0) / g.m.k, o = raw < 0 ? -rubber(-raw, g.hL) : raw;
+    g.o = o;
+    s.place(g, o);
+    const t = e.timeStamp || performance.now();   // (when the finger was there, not when the page got to it)
+    samples.push([t, o]);
+    while (samples.length > 2 && t - samples[0][0] > 100) samples.shift();
   }, { passive: false });
   const end = () => {
     if (y0 === null) return;
     y0 = null;
-    const fast = dy / Math.max(1, performance.now() - t0) > 0.5;
-    el.style.transition = "";
-    // pulled down from full height: back to its normal height; from there further down, or far, closes it
-    if (dragging && el.classList.contains("expanded") && dy > 40 && dy < 220) { el.classList.remove("expanded"); el.style.translate = ""; return; }
-    const down = dragging && (dy > 90 || (fast && dy > 30));
-    // a place's or a vehicle's card folds down to its title first, so the map (a vehicle's line and its stations)
-    // is free to look at; a tap on the title brings it back, a second swipe down closes it
-    if (down && el === $("card") && !el.classList.contains("peek")) { el.classList.remove("expanded"); peekCard(); el.style.translate = ""; return; }
-    // closing fades the sheet out where the finger left it; otherwise it springs back
-    // (the settings slide on down off the screen from where the finger let go, then close)
-    if (down && el === $("settings")) { el.style.transition = "translate .18s ease-out"; el.style.translate = "0 100%"; setTimeout(() => { close(); el.style.transition = ""; el.style.translate = ""; }, 180); return; }
-    if (down) { el.classList.remove("expanded", "peek"); close(); setTimeout(() => { el.style.translate = ""; }, 320); } else el.style.translate = "";
+    if (!g) return;
+    const gg = g; g = null; s.dragging = false;
+    const o = gg.o ?? gg.off, [ta, oa] = samples[0] || [0, o], [tb, ob] = samples.at(-1) || [0, o];
+    const v = tb - ta > 8 ? (ob - oa) / (tb - ta) : 0;
+    // a flick (faster than 0.45 px/ms on the screen): the next state in its direction; otherwise the nearest
+    // (two states of the same height, a short card's half and full: the smaller one)
+    const order = [...s.states, "closed"].filter((st, i, a) => !a.slice(i + 1).some((b) => Math.abs(gg.snaps[b] - gg.snaps[st]) < 1)).sort((a, b) => gg.snaps[a] - gg.snaps[b]);
+    // (where it would come to rest on its own, 100 ms of the finger's speed further, as a phone's sheet projects it)
+    const p = o + v * 100, near = (list) => list.reduce((a, b) => (Math.abs(gg.snaps[b] - p) < Math.abs(gg.snaps[a] - p) ? b : a));
+    let target = near(order);
+    if (Math.abs(v * gg.m.k) > 0.45) {
+      // a flick: the next state from where the finger began; carried more than 24 px past that one already, the
+      // nearest to its projection beyond it (never back against the flick)
+      const at = gg.snaps[gg.from], ahead = order.filter((st) => (v > 0 ? gg.snaps[st] > at + 1 : gg.snaps[st] < at - 1));
+      const next = v > 0 ? ahead[0] : ahead.at(-1);
+      target = !next ? (v > 0 ? order.at(-1) : order[0]) : (v > 0 ? o - gg.snaps[next] > 24 : gg.snaps[next] - o > 24) ? near(ahead) : next;
+    }
+    if (window.__tv) window.__sheetLast = { v, k: gg.m.k, o, target, snaps: gg.snaps };   // (?test: what the last release did)
+    s.settle(gg, o, target, v);
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+  return s;
 }
-function peekCard() {
+const cardSheet = makeSheet($("card"), {
+  states: ["full", "half", "peek"], close: () => closeCard(),
+  get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
+  set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
+});
+makeSheet($("trip"), {
+  states: ["full", "half"], close: () => clearWaypoint(),
+  get: () => ($("trip").classList.contains("expanded") ? "full" : "half"),
+  set: (st) => $("trip").classList.toggle("expanded", st === "full"),
+});
+// (the settings grow and shrink with their groups' folds, which move the sheet themselves)
+makeSheet($("settings"), { states: ["open"], close: () => $("settingsClose").click(), get: () => "open", set: () => {} }).fixed = true;
+// folded to its title: as tall as its head (measured: the head grows with a long name)
+function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
-  card.style.setProperty("--peek", Math.ceil(head.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 14) + "px");
-  card.classList.add("peek");
+  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k() + 14) + "px");
 }
 $("card").addEventListener("click", (e) => {
   if (!$("card").classList.contains("peek") || e.target.closest("#cardClose")) return;
   e.preventDefault(); e.stopPropagation();
-  $("card").classList.remove("peek");
+  cardSheet.go("half");
 }, true);
+/* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
 new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
 $("creditToggle").addEventListener("click", () => {
   const open = !document.body.classList.contains("credits-open");
@@ -7463,6 +7709,18 @@ document.addEventListener("visibilitychange", async () => {
   if (!nav.lastFix || performance.now() - nav.lastFix > 5000) navWatch();
   if (!nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} }
 });
+// every sound quiet as soon as the page goes to the background, and shut on leaving it: the cabin's context does this
+// itself, the voice's and the sirens' did not (an iPhone kept speaking with the app swiped away or hanging)
+const allAudio = () => [voice.ctx, sirenState.ctx, flying?.cabin?.ctx].filter((c) => c && c.state !== "closed");
+document.addEventListener("visibilitychange", () => {
+  for (const c of allAudio()) (document.hidden ? c.suspend() : c.resume())?.catch?.(() => {});
+  if (document.hidden) try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
+});
+addEventListener("pagehide", () => {
+  try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
+  for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
+  try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
+});
 // (a closed window: no other one asks about it; a reload brings it back from the address)
 addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
 
@@ -7993,10 +8251,68 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     };
     requestAnimationFrame(step);
   };
+  // on a phone the panel is a sheet, and a fold moves only with translate (Bogen "tiny vienna", page "Sheets motion"):
+  // the final layout is measured once, then everything slides there, the sheet's top, the groups below. The opened
+  // group shows down to its moving lower edge (a clip: painted, not laid out) as its rows fade in; the one folding shut
+  // the other way. While it moves both stay open and the panel shows all of its content (nothing scrolled, the panel
+  // clips what is outside it); the last frame swaps to the final layout. Same curve and timing by distance as the sheets
+  let run = null;
+  const phoneFold = (g, show) => {
+    const kids = [...panel.children].filter((x) => x.offsetParent), before = kids.map((x) => x.getBoundingClientRect().top), pTop0 = panel.getBoundingClientRect().top;
+    run?.end();
+    const shut = show ? grps.find((o) => o !== g && o.open) : g, open = show ? g : null;
+    const k = panel.getBoundingClientRect().height / (panel.offsetHeight || 1) || 1, start = panel.scrollTop;
+    const shutH = shut?.querySelector(".set-gb").offsetHeight || 0;
+    const above = shut && open && shut.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING ? shutH : 0;
+    // the end: scrolled as little as shows the opened group's title and the start of its rows
+    if (shut) shut.open = false;
+    if (open) open.open = true;
+    panel.scrollTop = start - above;
+    if (open) {
+      const r = open.getBoundingClientRect(), pr = panel.getBoundingClientRect(), view = panel.clientHeight, pad = 8;
+      const top = (r.top - pr.top) / k, want = top + open.querySelector("summary").offsetHeight + Math.min(open.querySelector(".set-gb").offsetHeight, 160);
+      if (top - pad < 0) panel.scrollTop += top - pad;
+      else if (want + pad > view) panel.scrollTop += Math.min(want + pad - view, top - pad);
+    }
+    const to = panel.scrollTop, pTopF = panel.getBoundingClientRect().top, fin = kids.map((x) => x.getBoundingClientRect().top);
+    if (still.matches || !panel.animate) return;
+    if (shut) { shut.open = true; shut.classList.add("is-closing"); }
+    panel.style.maxHeight = "none";
+    const pTopM = panel.getBoundingClientRect().top, mid = kids.map((x) => x.getBoundingClientRect().top);
+    const p0 = (pTop0 - pTopM) / k, p1 = (pTopF - pTopM) / k, openH = open?.querySelector(".set-gb").offsetHeight || 0;
+    const ms = sheetMs(Math.max(openH, shutH)), opt = { duration: ms, easing: SHEET_EASE, fill: "forwards" };
+    const anims = [panel.animate([{ translate: `0 ${p0}px` }, { translate: `0 ${p1}px` }], opt)];
+    kids.forEach((x, i) => {
+      const t0 = (before[i] - mid[i]) / k - p0, t1 = (fin[i] - mid[i]) / k - p1;
+      if (Math.abs(t0) > 0.5 || Math.abs(t1) > 0.5) anims.push(x.animate([{ translate: `0 ${t0}px` }, { translate: `0 ${t1}px` }], opt));
+    });
+    const round = getComputedStyle(g).borderTopLeftRadius;
+    if (open) {
+      anims.push(open.animate([{ clipPath: `inset(0 0 ${openH}px 0 round ${round})` }, { clipPath: `inset(0 0 0 0 round ${round})` }], opt));
+      anims.push(open.querySelector(".set-gb").animate([{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 1 }], { duration: ms, easing: "ease-out", fill: "forwards" }));
+    }
+    if (shut) {
+      anims.push(shut.animate([{ clipPath: `inset(0 0 0 0 round ${round})` }, { clipPath: `inset(0 0 ${shutH}px 0 round ${round})` }], opt));
+      anims.push(shut.querySelector(".set-gb").animate([{ opacity: 1 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], { duration: ms, fill: "forwards" }));
+    }
+    const R = {
+      end: () => {
+        if (run !== R) return;
+        run = null;
+        for (const a of anims) a.cancel();
+        panel.style.maxHeight = "";
+        if (shut) { shut.open = false; shut.classList.remove("is-closing"); }
+        panel.scrollTop = to;
+      },
+    };
+    run = R;
+    anims[0].onfinish = R.end;
+  };
   for (const g of grps) {
     g.removeAttribute("name");
     g.querySelector("summary").addEventListener("click", (e) => {
       e.preventDefault();
+      if (sheetPhone.matches) { phoneFold(g, !g.open || g.classList.contains("is-closing")); return; }
       const show = !g.open || g.classList.contains("is-closing");
       const shut = show ? grps.find((o) => o !== g && o.open && !o.classList.contains("is-closing")) : null;
       if (shut) fold(shut, false);

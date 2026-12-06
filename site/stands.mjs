@@ -7,7 +7,9 @@ const FROM = 16;
 const LOAD_FROM = 15.5;   // (a little before, so the numbers are there as the zoom reaches them)
 const INK = "#0A121E", GATE = "#1E3A5C";   // (a gate in the blue of the map's signs)
 
-export function startStands(map, { airports, file, before = () => undefined }) {
+// (hidden: while it says so, the layer comes in hidden: flying along, where labels drawn over the houses showed through
+// the terminal from the cockpit)
+export function startStands(map, { airports, file, before = () => undefined, hidden = () => false }) {
   const feats = [], loaded = new Map();   // icao -> "loading" | "ok" | "none"
   let busy = false;
   const data = () => ({ type: "FeatureCollection", features: feats });
@@ -21,7 +23,7 @@ export function startStands(map, { airports, file, before = () => undefined }) {
     try {
       if (!map.getSource("stands")) map.addSource("stands", { type: "geojson", data: data() });
       map.addLayer({ id: "stands", type: "symbol", source: "stands", minzoom: FROM,
-        layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], FROM, 10, 18, 13], "text-padding": 3 },
+        layout: { visibility: hidden() ? "none" : "visible", "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], FROM, 10, 18, 13], "text-padding": 3 },
         paint: { "text-color": ["match", ["get", "g"], 1, GATE, INK], "text-opacity": 0.72, "text-halo-color": "rgba(255,255,255,0.25)", "text-halo-width": 0.6 } }, before());
     } catch {} finally { busy = false; }
   }

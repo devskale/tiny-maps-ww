@@ -766,6 +766,45 @@ at 10 NM and coming back; the drawn one passed within 15 m of the centreline on 
 10 s within 15 m (the readings: three in a row); measured so, the code before this round has 0 crossings and 8.6 and
 7.7 m too: a change of the measure, not of the motion.
 
+#### Spinning on the ground (2026-12-06, late)
+
+Reported live: EXS45YF (A21N) turning in circles on the ground at VIE. Its relay trace has no places (one fetch, legs
+only), so the case was looked for in the recordings and made up: `scripts/test_air_real.mjs` now counts the drawn
+heading turning over 270 degrees within 60 s while the place moves under 30 m net. Found once at VIE (346185, an
+A320 pushed back 120 s with a turn of about 250 degrees: 414 degrees in 60 s drawn), and in a made-up A21N standing
+where EXS45YF stood with its readings scattered 15 m, 0 to 3 kt, any track (271 degrees on the code before).
+
+- The way that may explain a reading is at most 1.25 times the straight line and 15 m while creeping or pushed back
+  (under 3 m/s; 1.6 times and 40 m faster): the pushback's antenna swinging over to the next lane went round a block
+  of stands, a 109 m way for a reading 40 m off, a circle drawn.
+- Pushed back, or creeping with the way turning back on it (over 120 degrees off the nose), the heading turns no
+  quicker than a radius of half the length allows (22 m for an A321); standing it turns only onto its stand, by
+  under 20 degrees, or in its first half minute.
+
+Spinning on the ground: 1 to 0 in the three VIE recordings, 1 to 0 in the made-up stand. The nose against the way
+it moves (p95) 4.4 to 4.9, 7.9 to 8.3 and 16.6 to 20.4 degrees: an aircraft whose standing heading was wrong (none
+read at the stand) now turns to its way over its radius as it starts, not on the spot.
+
+#### The gear once up stays up (2026-12-06, late)
+
+Reported: the gear came up after take-off and then retracted a second time passing 2,500 ft. Not in the recordings
+as played (0 in 20 lift-offs), but at once when an aircraft is taken in afresh in the climb, as the page does after
+missed answers or on opening, flying along anew: a new aircraft had no gear state, the "stays up" rule did not hold,
+the gear was drawn down below 760 m (2,500 ft) near the airport and went up again there (`RENEW=40` in
+`scripts/test_air_real.mjs`, the aircraft dropped and taken in again 40 s after lift-off: 11 of 12 and 5 of 8
+departures).
+
+- Taken in afresh in the air and not descending (nor on an approach a runway holds), or above 2,500 ft: drawn with
+  the gear up at once, no movement, no sound.
+- Once up it comes down only after descending for 4 s or more (smoothed under -1.5 m/s), on an approach a runway
+  holds, or drawn on the ground for over 2 s (a frame's touch of the ground in the hand-overs around lift-off no
+  longer counts).
+
+Gear commanded down within 5 minutes of a lift-off: 0 in both VIE recordings, as played and with the aircraft taken
+in afresh 10, 20, 40 or 90 s after lift-off (before, at 40 s: 11 of 12 and 5 of 8), 0 in the made-up EDDF departure; the gear down
+at every drawn touchdown (7 and 6). The cabin's sounds follow p.gearDown and p.gearT, which no longer change on
+such a re-take.
+
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).
@@ -1064,8 +1103,29 @@ folder, not in the repository.
   the nine seconds), the legs fold with an ease in and out, the doors close. Going down, the doors open, the legs fall
   free (speeding up, the dampers slowing the last part), the doors close again. Doors: the nose gear's ahead of the
   strut and one riding on it, a door on each main strut, a wide body's wheel-well doors near the keel, the body
-  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg is hinged high enough that its
-  folded wheels lie inside the belly.
+  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg's folded wheels lie inside the belly.
+- Nothing of the gear through the wing (2026-12-07): the wing legs were hinged high enough for their wheels to fold
+  into the round belly (the models have no belly fairing), and on every low-wing jet that put the hinge 0.3 to 1.7 m
+  above the wing's upper skin: with the gear down the leg's top and its light grey strut door stood out of the wing
+  by the fuselage, stowed the folded leg and door lay on top of the wing root (A320 family 0.27 m, A330 1 m, 777 and
+  A380 0.8 m and more). Now the hinge lies in the wing box: under the upper skin over the strut door's width and,
+  folded, 0.16 m under it all the way across to the fuselage (`wingCap`, from the airfoil as the mesh has it). The
+  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it over the second half of the fold
+  (packed in `a_z.w`, see `GEAR_GLSL`), so the wheels stow where the high hinge had them. The A380's body gear lies
+  its six-wheel bogie flat as it folds aft (a stowing tilt over 45 degrees turns with the leg; standing on end its
+  wheels came out of the fuselage's sides) and the body gear's doors are hinged under the belly, not on its side. The
+  RJ85 (BAe 146) has its gear fairings low on the fuselage like the ATR (the legs hung from the high wing and their
+  folded wheels stood out of its top; its track is now 3 m, not the real 4.7); flap track fairings are no thicker
+  than 0.4 of the wing over them (on the small business jets they came through it), and their part behind the wing
+  goes aft and down with the flap over it (material 14.2): fixed, the light fairings stood up through every jet's
+  flaps once they were set.
+- Checked with `scripts/aircraft-pierce.html`: every airliner model rendered by its parts' classes with and without
+  the gear, doors and fairings, straight from above, the gear every 0.05 of its travel going down and coming up, down
+  on the ground and in the air, up, with flaps up, half and full and spoilers down and up: nothing shows over the
+  wing, the fuselage or the moving surfaces. Left: on the large business jet model, for about half a second of each
+  cycle, the edge of a wheel at the wing root by the fuselage (dark, 10 to 30 pixels of 700 by 700 from above); one
+  pixel of the MD-11's nose gear door; the 747's and A380's open body gear doors seen from above beside the set
+  flaps, which is where they are.
 - Bogies tilt about their pivot in the air and come level on the ground. Direction per type, from text sources
   (manuals quoted on forums, accident reports): 777 13 degrees toe up and 5 down to stow; 787 up to land and down to
   stow; 767 down; 757 and 747 up; A330/A340 wing gear up and level to stow; A340 centre gear, A350 and A380 down. The
@@ -1076,6 +1136,13 @@ folder, not in the repository.
   atan(wheelbase / turn radius), with the radius from the drawn turn rate and speed. It stops at the tiller's limit
   (A320 75, 737 78, 777/747/A380/787/A350 70 degrees), keeps its angle standing, turns the other way when pushed
   back, and is none in the air. `p.steerT`, set by the ground code, wins.
+- Steered rear axles (2026-12-07): the 777's main bogies' aft axle (up to 8 degrees) and the A380's body gear's aft
+  axle (up to 15) turn the other way from the nose wheels, by atan(the axle's distance behind the turn's centre line
+  times tan(the nose wheel's angle) / the wheelbase) (`aftSteer` in site/aircraft-shapes.mjs: the 777-300ER 4.6
+  degrees at 60 of nose wheel, 7.3 at 70; the A380 10.9 and 15). Real systems switch in only above 13 (777) or 20
+  (A380) degrees of nose wheel; drawn from the start they are under a degree there. The angle rides in the instance
+  with the share off the ground (`i_x.x` plus 2 x tenths of a degree), its wheels are flagged in `a_z.w` (5e6). The
+  hangar page turns them with `steer=` and has a view from below (`view=below&zoom=4&at=-2`).
 - The wing's moving parts (`SURF_GLSL`, detail models; materials 14 to 18; the instance is 24 floats with `i_ms`):
   - Fowler flaps in two panels a wing, sliding aft and down, then turning down.
   - Slats forward and drooping.
@@ -1084,6 +1151,17 @@ folder, not in the repository.
   - Ailerons: the outboard trailing edge (the wing ends at 78 % of its chord there), deflecting with the roll rate.
   - Reversers: the sleeves slide aft by 16 % of the cowl and open the dark cascades. The A320's CFM pivoting doors
     are drawn as sleeves too.
+  - Elevators (material 19, 2026-12-07): the tailplane's rear 30 % from the fuselage's side (a T-tail's fin) to the
+    tip, up to 20 degrees, both up for the nose up: full up at 3 degrees a second of pitching up (the rotation, about
+    0.9 of it on the VIE departure), part of it in the flare, down as the nose is lowered (at most 0.6), none
+    standing or taxiing slowly.
+  - Rudder (material 20): the fin's rear 30 % from just above its root (the MD-11 above its engine, the ATR above
+    its tailplane) to under the tip (a T-tail's tailplane), up to 25 degrees about its leaning hinge line. A quarter
+    at 3 degrees a second of turn in the air, more on the runway above 25 m/s where the centreline is held with it,
+    none taxiing (the nose wheel steers). Painted as the fin (its `a_z` keeps the fin's chord and height shares, the
+    hinge's lean in `a_z.z`), outlined along its own normals. The wind is not known, so no crosswind rudder or de-crab.
+  - Both packed into the instance without growing it: `i_ms.y` the spoilers plus 2 x the elevator in fiftieths,
+    `i_ms.w` the reversers plus 2 x the rudder (see `SURF_GLSL`). The hangar page takes `elev=` and `rud=` (-1 to 1).
 - Scheduled as crews use them (`moving()` in site/aircraft.mjs):
   - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
     an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
@@ -1123,6 +1201,50 @@ Each family was checked side by side with its drawing (hangar side view over the
 
 The sibling variants (A332, A346, 772, 788, E175, CRJ7 and so on) take the family-wide numbers. Their wing, track and
 tail cone still follow the rules of thumb.
+
+### Engine ground clearance (2026-12-07)
+
+A user asked whether the A320neo's engines touch the ground. They nearly did: the nacelles' lowest point stood 0.23 m
+over the ground (A20N, A19N) and 0.17 m (A21N), not the printed 0.46 to 0.56 m. The cause was the nacelle's height
+rule, not the gear or the ground placement. Types without measured engine heights hung the nacelle a share of its own
+diameter under the wing, so the neo's larger LEAP-1A and PW1100G (2.4 and 2.45 m against the CFM56's 2.0 m) came out
+0.4 m lower. On the real aircraft they sit higher and further forward on new pylons.
+
+Now `eg` (the nacelle's lowest point over the ground, inboard and outboard, metres) places the nacelle where the maker
+prints it, standing at a usual weight. That is the middle of Boeing's minimum and maximum, or Airbus's MRW and light
+figures. The nacelle's axis lies `eg` plus its largest radius under it (a flattened inlet's, or the reverser sleeve's)
+over the ground; the pylon follows it. Measured in the model: the ground is z = 0 with the gear down (wheels on it).
+
+| type | printed (source) | was | now |
+| --- | --- | --- | --- |
+| A320ceo CFM | MRW 0.58 to 0.59, light 0.67 (Airbus AC A320 2-3-0) | 0.61 | 0.62 |
+| A320neo LEAP-1A and PW1100G | MRW 0.46 to 0.47, light 0.56 (same) | 0.23 | 0.50 (A19N, A20N, A21N) |
+| 737-800, -900 | 0.48 to 0.64 (D6-58325-7 2.3.2) | 0.37 | 0.56 |
+| 737-700 | 0.46 to 0.61 | 0.37 | 0.54 |
+| 737 MAX 7, 8, 9, 10 | 0.43 to 0.56 (D6-38A004 rev K 2.3) | 0.33, 0.38 | 0.50 |
+| A220-100, -300 | 0.50 to 0.61, 0.58 to 0.66 (A220 ACP 3.1) | 0.47 | 0.56, 0.62 |
+| E190, E195 | 0.49 to 0.51 (E190 APM 2.3) | 0.68 | 0.50 |
+| E190-E2, E195-E2 | 0.38 to 0.39 (E2 APM 2.3) | 0.61 | 0.38 |
+| 757-200 | 0.74 to 0.86 (D6-58327 2.3.1) | 0.71 | 0.80 |
+| 767-300ER | 0.56 to 1.12 (767 ACAP 2.3.2) | 0.91 | 0.84 |
+| A330-200, -300 | MRW 0.69 to 0.72, light 0.87 (AC A330 2-3-0) | 0.91 | 0.79 |
+| A330-800, -900 | MRW 0.65 to 0.67, light 0.82 to 0.85 | 0.76 | 0.75 |
+| A340-300 | inboard 1.25 to 1.42, outboard 2.35 to 2.59 (AC A340) | 1.60, 2.52 | 1.34, 2.47 |
+| A380 | inboard 1.05 to 1.30, outboard 1.90 to 2.27 (AC A380 2-3-0) | 1.09, 2.28 | 1.18, 2.08 |
+| 777-200LR, -300ER | 0.70 to 0.88, 0.73 to 0.99 (D6-58329-2 2.3) | 0.75 | 0.79, 0.86 |
+| 777-9 | 0.84 to 0.86 (D6-86073 2.3.1) | 0.53 | 0.85 |
+| 747-400 (and -400F) | inboard 0.71 to 0.93, outboard 1.32 to 1.80 (D6-58326-1) | 1.05, 2.09 | 0.82, 1.56 |
+| 747-8 (and -8F) | inboard 0.73 to 0.96, outboard 1.90 to 2.07 (D6-58326-3) | 0.83, 1.86 | 0.85, 1.98 |
+
+Already within 5 cm and left as they were: A350-900 (0.82, printed 0.76 to 0.95), 787-9 (0.71, printed 0.61 to
+0.79). Without a planning document here, left as they were: 737-300 (0.41), E170 and E175 (0.86), A340-600, 777-200
+and -300 with the GE90-94 (0.93), 787-8 and -10, MD-11, KC-135R (0.27, low), the rear-engined and high-wing types.
+Checked with side and front hangar views before and after (A20N, A21N, B38M, B738, B77W, B779, A359, E290: the raised
+nacelles stay under the wing) and the pierce page (no change).
+
+The ground placement is not the cause: on the ground the model stands with its wheels at the drawn height 0 (the
+reading's height minus the airport's, `drawnHeight(0)` is 0, and the per-aircraft lift that keeps two planes apart is
+off below 5 m), and the model's own ground is its wheels' bottom.
 
 ## Weak points
 
