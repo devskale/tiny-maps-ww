@@ -32,7 +32,7 @@ const dpr = Math.min(2, devicePixelRatio || 1);
 const gc = document.createElement("canvas");
 gc.width = W * dpr; gc.height = H * dpr;
 const gl = gc.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, alpha: true });
-const vals = { pitch: 3, roll: 6, gs: 268, ias: 268, alt: 14250, hdg: 124, trk: 126, ground: false, phase: q.get("phase") || "climb", to: { id: "LOWW", brg: 140, dist: 86 }, from: { id: "EDDF" }, vsReported: 1800 };
+const vals = { pitch: 3, roll: 6, gs: 268, ias: 268, alt: 14250, hdg: 124, trk: 126, ground: false, phase: q.get("phase") || "climb", to: { id: "LOWW", brg: 140, dist: 86 }, from: { id: "EDDF" }, vsReported: 1800, std: true, selAlt: 24000, selHdg: 130, modes: ["autopilot", "vnav", "lnav", "tcas"], squawk: "4721", gear: 0 };
 // the backdrop: a sky and ground at the horizon the look puts on screen (the aircraft level)
 function backdrop(g, night) {
   const f = 1 / Math.tan(fov / 2), yH = (1 + Math.tan(look.pitch * Math.PI / 180) * f) / 2 * H * dpr;

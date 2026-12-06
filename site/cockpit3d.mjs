@@ -10,7 +10,7 @@
 
 import { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } from "./cockpit-kit.mjs";
 import { FAMILIES, familyOf, build } from "./cockpit-decks.mjs";
-import { atlas, pfd, nd, ewd, sd, mcdu, lcd, six } from "./cockpit-paint.mjs";
+import { atlas, pfd, nd, ewd, sd, mcdu, lcd, six, xpdr } from "./cockpit-paint.mjs";
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);
@@ -153,7 +153,7 @@ function program(gl, vs, fs) {
 const PAGES = {
   pfd: [512, 512, 0], nd: [512, 512, 0], ewd: [512, 512, 400], sd: [512, 512, 900],
   pfdw: [768, 512, 0], ndw: [768, 512, 0], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
-  mcdu: [256, 256, 1500], mfd: [256, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], six: [768, 512, 0],
+  mcdu: [256, 256, 1500], mfd: [256, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000],
 };
 function paintPage(name, g, w, h, s, style) {
   if (name === "pfd" || name === "pfdw") return pfd(g, w, h, s, style);
@@ -162,6 +162,7 @@ function paintPage(name, g, w, h, s, style) {
   if (name === "sd" || name === "sdw") return sd(g, w, h, s, style);
   if (name === "mcdu" || name === "mfd" || name === "oit") return mcdu(g, w, h, s);
   if (name === "lcd") return lcd(g, w, h, s, style);
+  if (name === "xpdr") return xpdr(g, w, h, s, style);
   if (name === "six") return six(g, w, h, s);
   if (name === "stby") {
     // (the standby attitude: a small ball)
@@ -251,9 +252,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   function update(v, now) {
     const dt = lastT ? Math.min(0.2, (now - lastT) / 1000) : 0;
     Object.assign(vals, v);
-    // (the climb from the height's own change, smoothed; the reported one when there is no change yet)
-    if (lastH != null && dt > 0) { const rate = ((v.alt - lastH) / dt) * 60; vals.vs += (rate - vals.vs) * Math.min(1, dt * 1.5); }
-    else if (v.vsReported != null) vals.vs = v.vsReported;
+    // (the climb as the aircraft reports it, eased so the needle moves and does not jump)
+    if (v.vsReported != null) vals.vs = lastT ? vals.vs + (v.vsReported - vals.vs) * Math.min(1, dt * 1.2) : v.vsReported;
     lastH = v.alt; lastT = now;
     // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;

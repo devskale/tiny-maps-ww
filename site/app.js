@@ -4492,7 +4492,7 @@ function flyStep() {
   }
   f.lostAt = 0;
   if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
-  if (Date.now() - f.infoAt > 30000) flyInfo();
+  if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
   else f.bear += ((((P.hdg - f.bear) % 360) + 540) % 360 - 180) * Math.min(1, dt * 1.2);
@@ -4526,8 +4526,16 @@ function flyStep() {
     // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
     if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
     const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852 } : null;
-    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
-      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0 }, now);
+    // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
+    // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
+    // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
+    // the squawk; the gear as drawn)
+    const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
+    if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
+    const std = !a.ground && msl > 10000 && f.baroOff != null;
+    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0,
+      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0) }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     try { map.jumpTo(c); } catch {}
     return;

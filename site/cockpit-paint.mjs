@@ -299,6 +299,15 @@ const txt = (g, t, x, y, size, c = C.white, align = "center", base = "middle") =
 // the flight mode annunciations (as the modes read in that phase: the autothrust, the vertical and lateral modes)
 function modes(s, style) {
   const ph = s.phase, airbus = style === "airbus";
+  if (Array.isArray(s.modes) && !s.ground) {
+    const m = new Set(s.modes), climb = (s.vs || 0) > 300, desc = (s.vs || 0) < -300;
+    const ap = m.has("autopilot") ? (airbus ? "AP1" : "CMD") : "";
+    const lat = m.has("approach") ? (airbus ? "LOC" : "VOR/LOC") : m.has("lnav") ? (airbus ? "NAV" : "LNAV") : (airbus ? "HDG" : "HDG SEL");
+    const ver = m.has("approach") ? "G/S" : m.has("althold") ? (airbus ? (ph === "cruise" ? "ALT CRZ" : "ALT") : "ALT HOLD")
+      : m.has("vnav") ? (airbus ? (climb ? "CLB" : desc ? "DES" : "ALT CRZ") : (climb ? "VNAV SPD" : "VNAV PTH")) : (airbus ? (climb ? "OP CLB" : desc ? "OP DES" : "ALT") : (climb || desc ? "V/S" : "ALT HOLD"));
+    const thr = airbus ? (climb ? "THR CLB" : desc ? "THR IDLE" : "SPEED") : (climb ? "N1" : desc ? "RETARD" : "SPD");
+    return [thr, ver, lat, m.has("approach") ? (airbus ? "CAT 3" : "") : "", ap];
+  }
   if (s.ground && (s.gs ?? 0) > 40 && ph === "takeoff") return airbus ? ["MAN TOGA", "SRS", "RWY", "", "A/THR"] : ["THR REF", "TO/GA", "TO/GA", "", "FD"];
   if (s.ground) return airbus ? ["", "", "", "", ""] : ["", "", "", "", ""];
   return ({
@@ -308,7 +317,7 @@ function modes(s, style) {
     descent: airbus ? ["SPEED", "DES", "NAV", "", "AP1"] : ["SPD", "LNAV", "VNAV PTH", "", "CMD"],
     approach: airbus ? ["SPEED", "G/S", "LOC", "CAT 3", "AP1+2"] : ["SPD", "VOR/LOC", "G/S", "", "LAND 3"],
     goaround: airbus ? ["MAN TOGA", "SRS", "GA TRK", "", "AP1"] : ["THR", "TO/GA", "TO/GA", "", "CMD"],
-  })[ph] || (airbus ? ["SPEED", "ALT", "NAV", "", "AP1"] : ["SPD", "LNAV", "ALT HOLD", "", "CMD"]);
+  })[ph] || (airbus ? ["SPEED", "ALT", "NAV", "", ""] : ["SPD", "LNAV", "ALT HOLD", "", ""]);
 }
 
 // the primary flight display: the attitude, the speed tape left, the height tape and the climb right, the heading
@@ -365,6 +374,7 @@ export function pfd(g, w, h, s, style) {
   g.restore();
   g.fillStyle = "#000"; g.fillRect(tx + tw * 0.05, cy - H * 0.035, tw * 0.9, H * 0.07); g.strokeStyle = C.white; g.strokeRect(tx + tw * 0.05, cy - H * 0.035, tw * 0.9, H * 0.07);
   txt(g, String(Math.round(ias)), tx + tw * 0.5, cy, H * 0.05);
+  txt(g, "GS", tx + tw * 0.5, ty - H * 0.03, H * 0.034, C.cyan);
   // (the height tape and the climb beside it)
   const ax = cx + r * 1.08 + W * 0.02, aw = W * 0.17, alt = s.alt ?? 0;
   g.fillStyle = style === "airbus" ? "#3A3F46" : "#262B31"; g.fillRect(ax, ty, aw, th);
@@ -378,6 +388,11 @@ export function pfd(g, w, h, s, style) {
   g.restore();
   g.fillStyle = "#000"; g.fillRect(ax + aw * 0.06, cy - H * 0.035, aw * 0.94, H * 0.07); g.strokeStyle = style === "airbus" ? "#FFE14D" : C.white; g.strokeRect(ax + aw * 0.06, cy - H * 0.035, aw * 0.94, H * 0.07);
   txt(g, String(Math.round(alt / 10) * 10), ax + aw * 0.53, cy, H * 0.048, C.green);
+  const sel = style === "airbus" ? C.cyan : C.magenta;
+  txt(g, s.selAlt != null ? String(Math.round(s.selAlt / 100) * 100) : "-----", ax + aw * 0.5, ty - H * 0.03, H * 0.04, sel);
+  txt(g, s.std ? "STD" : s.qnh != null ? `QNH ${Math.round(s.qnh)}` : "-----", ax + aw * 0.5, ty + th + H * 0.035, H * 0.036, s.std || s.qnh != null ? C.cyan : C.grey);
+  // (the selected altitude's bug on the tape, where it lies within it)
+  if (s.selAlt != null && Math.abs(s.selAlt - alt) < 600) { const by = cy - (s.selAlt - alt) * (th / 1000); g.fillStyle = sel; g.fillRect(ax, by - H * 0.012, aw * 0.12, H * 0.024); }
   // (the climb: a pointer on its scale)
   const vx = ax + aw + W * 0.015, vh = th * 0.8, vs = clamp((s.vs || 0) / 6000, -1, 1);
   g.fillStyle = "#262B31"; g.beginPath(); g.moveTo(vx, cy - vh / 2); g.lineTo(vx + W * 0.05, cy - vh * 0.35); g.lineTo(vx + W * 0.05, cy + vh * 0.35); g.lineTo(vx, cy + vh / 2); g.fill();
@@ -396,6 +411,7 @@ export function pfd(g, w, h, s, style) {
     }
     g.restore();
     g.fillStyle = "#FFE14D"; g.fillRect(cx - 1.5, hy - H * 0.012, 3, H * 0.03);
+    if (s.selHdg != null) { const dx = ((((s.selHdg - hd) % 360) + 540) % 360 - 180) * (r / 25); if (Math.abs(dx) < r) { g.fillStyle = C.cyan; g.beginPath(); g.moveTo(cx + dx, hy + H * 0.002); g.lineTo(cx + dx - H * 0.014, hy + H * 0.024); g.lineTo(cx + dx + H * 0.014, hy + H * 0.024); g.fill(); } }
   } else {
     g.save(); g.beginPath(); g.rect(cx - r * 1.3, hy, r * 2.6, H - hy); g.clip();
     const R0 = r * 1.0, oy = hy + R0 + H * 0.02;
@@ -408,6 +424,7 @@ export function pfd(g, w, h, s, style) {
     }
     g.restore();
     txt(g, p3(hd), cx, hy + H * 0.012, H * 0.04, C.white, "center", "top");
+    if (s.selHdg != null) txt(g, `${p3(s.selHdg)} H`, cx - r * 1.05, hy + H * 0.03, H * 0.034, C.magenta, "left", "top");
   }
   // (the modes along the top, the first three green, the last white)
   const M = modes(s, style), mw = W / 5;
@@ -462,7 +479,8 @@ export function nd(g, w, h, s, style, x0 = 0) {
   // (the heading in its box at the top, the speeds and the destination's distance in the corners)
   g.fillStyle = "#000"; g.fillRect(cx - h * 0.06, h * 0.015, h * 0.12, h * 0.06); g.strokeStyle = C.white; g.lineWidth = 1.5; g.strokeRect(cx - h * 0.06, h * 0.015, h * 0.12, h * 0.06);
   txt(g, p3(hd), cx, h * 0.046, h * 0.045);
-  txt(g, `GS ${Math.round(s.gs || 0)}`, w * 0.03, h * 0.04, h * 0.04, C.white, "left");
+  txt(g, `GS ${Math.round(s.gs || 0)}  TAS ---`, w * 0.03, h * 0.04, h * 0.04, C.white, "left");
+  if (s.selHdg != null && Math.abs(((s.selHdg - hd + 540) % 360) - 180) < 50) { const a = (s.selHdg - hd) * R; g.fillStyle = style === "airbus" ? C.cyan : C.magenta; g.save(); g.translate(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.rotate(a); g.fillRect(-h * 0.014, -h * 0.03, h * 0.028, h * 0.03); g.restore(); }
   if (s.to) { txt(g, s.to.id || "", w * 0.97, h * 0.04, h * 0.04, C.white, "right"); txt(g, `${Math.round(s.to.dist)} NM`, w * 0.97, h * 0.09, h * 0.04, C.green, "right"); }
   txt(g, String(range / 2), cx - R0 * 0.5 * 0.7, cy - R0 * 0.5 * 0.7, h * 0.03, C.cyan);
   g.restore();
@@ -488,6 +506,14 @@ export function ewd(g, w, h, s, style) {
       txt(g, row < 0.3 ? val.toFixed(1) : String(Math.round(val)), cx + r * 0.48, cy - r * 0.41, h * 0.045, C.green);
     }
     txt(g, String(Math.round(400 + n1 * 2600)), cx, h * 0.8, h * 0.04, C.green);
+  }
+  {
+    const down = (s.gear ?? 0) > 0.5, gx = style === "airbus" ? w * 0.86 : w * 0.78, gy = h * 0.72;
+    txt(g, style === "airbus" ? "LDG GEAR" : "GEAR", gx, gy - h * 0.05, h * 0.032, C.white);
+    for (const [dx, dy] of [[0, 0], [-0.05, 0.06], [0.05, 0.06]]) {
+      g.strokeStyle = down ? C.green : C.grey; g.lineWidth = 2; g.strokeRect(gx + w * dx - h * 0.025, gy + h * dy, h * 0.05, h * 0.04);
+      if (down) txt(g, "DN", gx + w * dx, gy + h * dy + h * 0.021, h * 0.026, C.green);
+    }
   }
   if (style === "airbus") {
     txt(g, "N1", w * 0.06 + (n * cw) / 2, h * 0.31, h * 0.035, C.white);
@@ -563,8 +589,15 @@ export function mcdu(g, w, h, s) {
 export function lcd(g, w, h, s, style) {
   g.fillStyle = "#050505"; g.fillRect(0, 0, w, h);
   const c = style === "airbus" ? "#FF9A1F" : "#F4F1E8";
-  const vals = [String(Math.round(s.gs ? Math.max(140, Math.round(s.ias ?? s.gs)) : 0)).padStart(3, "0"), p3(s.hdg ?? 0), String(Math.round((s.selAlt ?? s.alt ?? 0) / 100) * 100).padStart(5, "0"), s.vs ? (s.vs > 0 ? "+" : "-") + String(Math.round(Math.abs(s.vs) / 100)).padStart(2, "0") + "00" : "-----"];
+  const vals = ["---", s.selHdg != null ? p3(s.selHdg) : "---", s.selAlt != null ? String(Math.round(s.selAlt / 100) * 100).padStart(5, "0") : "-----", "-----"];
   for (let i = 0; i < 4; i++) txt(g, vals[i], w * (0.125 + i * 0.25), h * 0.55, h * 0.72, c);
+}
+
+// the transponder's window: the code the aircraft squawks, dashes when none came
+export function xpdr(g, w, h, s) {
+  g.fillStyle = "#050505"; g.fillRect(0, 0, w, h);
+  txt(g, "ATC", w * 0.12, h * 0.55, h * 0.36, "#8E9AA6");
+  txt(g, s.squawk || "----", w * 0.6, h * 0.55, h * 0.7, "#FF9A1F");
 }
 
 // a small aircraft's six round instruments: speed, attitude, height (top), turn, heading, climb (bottom)

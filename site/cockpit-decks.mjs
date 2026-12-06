@@ -380,6 +380,9 @@ function pedestal(m, spec, S, C, tile, o) {
   const Ft = frame([mix(xs, xa, 0.5), 0, mix(zs, zs - 0.03, 0.5)], [0, -1, 0], norm([xs - xa, 0, 0.03]), [0.02, 0, 1]);
   const tl = Math.hypot(xs - xa, 0.03) / 2;
   m.prism(Ft, [[-w, -tl], [w, -tl], [w, tl], [-w, tl]], -0.02, 0, C("panel", 0.95), { uv: tile("ped"), bevel: 0.008, occ: 0.6 });
+  // (the transponder's window aft on the pedestal, its code live)
+  m.prism(Ft, rrect(-0.06, -tl * 0.62, 0.06, -tl * 0.62 + 0.04, 0.004), 0, 0.006, col("#121417"), { bevel: 0.002, occ: 0.6 });
+  S.displays.push({ page: "xpdr", F: Ft, x: 0, y: -tl * 0.62 + 0.02, z: 0.0065, w: 0.1, h: 0.025 });
   // (the quadrant: a raised block on the forward third of the top, the levers in its slots)
   const qx = xs - 0.18, qz = zs + 0.02, n = Math.max(1, o.levers || p.levers || 2), qw = p.kind === "turboprop" ? w * 0.8 : Math.min(w * 0.7, 0.07 * n + 0.08);
   const Fq = frame([qx, 0, qz], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
