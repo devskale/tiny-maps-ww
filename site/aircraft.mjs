@@ -646,6 +646,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       counts.fill(0);
       let fastest = 0;
       const stalks = pitch > 20 && z >= 9;
+      // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
+      const shadows = z >= 9;
       for (const p of planes.values()) {
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
@@ -669,7 +671,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
-        counts[mi]++; counts[SHADOW]++;
+        counts[mi]++; if (shadows) counts[SHADOW]++;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
       }
@@ -696,12 +698,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.fade;
         inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
         // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
+        if (shadows) {
         i = at[SHADOW]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
         // (i_col carries the outline's kind for the shadow: r 1 for a rotor (a round patch), g the wing's sweep)
         inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = sp.kind === "heli" ? 1 : 0; inst[i + 9] = Math.min(1, (sp.sw || 0) / 40); inst[i + 10] = 0;
         inst[i + 11] = p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
+        }
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
           inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
