@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://air.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://service.pdok.nl https://data.geopf.fr https://www.ign.es https://wmts1.geoportail.lu https://geo.api.vlaanderen.be https://geoservices-grid.irisnet.be https://tiles.maaamet.ee https://gdi.berlin.de https://isk.geobasis-bb.de https://geodienste.sachsen.de https://www.geoproxy.geoportal-th.de https://opendata.lgln.niedersachsen.de https://geo4.service24.rlp.de https://geodienste.bremen.de https://geodienste.hamburg.de https://www.wms.nrw.de https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://air.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://service.pdok.nl https://data.geopf.fr https://www.ign.es https://wmts1.geoportail.lu https://geo.api.vlaanderen.be https://geoservices-grid.irisnet.be https://tiles.maaamet.ee https://gdi.berlin.de https://isk.geobasis-bb.de https://geodienste.sachsen.de https://www.geoproxy.geoportal-th.de https://opendata.lgln.niedersachsen.de https://geo4.service24.rlp.de https://geodienste.bremen.de https://geodienste.hamburg.de https://www.wms.nrw.de https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp https://mapas.ide.uy https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(self), interest-cohort=()
@@ -30,6 +30,8 @@
 /i18n/*
   Cache-Control: public, max-age=31536000, immutable
 /fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/offline/t/*
   Cache-Control: public, max-age=31536000, immutable
 /sw.js
   ! Cache-Control

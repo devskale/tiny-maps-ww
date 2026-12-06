@@ -1,0 +1,583 @@
+// The driver's cab and the passenger room in 3D for riding along (site/app.js, the driver's view): the family's cab
+// (site/cab-decks.mjs) drawn as the top layer of the map's own WebGL context from the driver's eye, with its own near
+// projection and depth (the map's near plane lies far beyond a cab), the windows open so the map shows through. The
+// map's camera stands at the same eye (vehicles.cabAt), turned by the vehicle's way and the head's look; the cab is
+// drawn from the angles the map got. Its screens show what the ride knows: the speed from the vehicle as drawn, the
+// line, the destination and the next stop from the timetable, the doors open while it stands at a stop, the time.
+// Light from the sun where the vehicle is; at night the panel's own light, the screens' glow and the dome light.
+//
+// Cheap on a phone: the cab is a few thousand triangles. It is drawn into a cached texture only once the look, the
+// zoom, the light and the size have stayed the same for a moment (CACHE_SETTLE); while the head turns or the zoom
+// changes it is drawn straight each frame (never more than once a frame, never from an input event), and every
+// frame only the live screens and one copy of the cache. The cache is at most about two million pixels. Loaded only
+// when someone takes the driver's view of a vehicle that has a cab; nothing of it costs anyone else.
+
+// (each part asked for with this module's own version (?v=), as the aircraft's cockpit does)
+const { R, clamp, mix, smooth, norm, cross, dot, sub, lerp3, STRIDE } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { FAMILIES, familyOf, build } = await import(new URL("./cab-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+export { FAMILIES, familyOf };
+
+/* ---------- the sun: its height and bearing at a place and time (the usual approximation, as site/cockpit3d.mjs) ---------- */
+export function sunAt(lat, lon, date = new Date()) {
+  const d = date.getTime() / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * R, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, e = (23.439 - 0.00000036 * d) * R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24, ha = ((gmst * 15 + lon) * R - ra);
+  const la = lat * R, el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha));
+  return { el: el / R, az: ((az / R) + 360) % 360 };
+}
+// the light in the cab from the sun's height (degrees) and its direction in the vehicle's frame: by day the sky
+// through the windows and the sun on what faces it; at dusk warmer; at night the dome light's warm fill, the panels'
+// own dim light, the screens' glow on what is near them
+function lighting(el, dirA) {
+  const day = smooth(-4, 10, el), dusk = smooth(-10, 0, el) * (1 - smooth(4, 18, el)), night = 1 - smooth(-9, 2, el);
+  const sunCol = lerp3([1.0, 0.62, 0.38], [1.0, 0.96, 0.9], smooth(2, 25, el)).map((v) => v * 2.0 * day * smooth(-2, 6, el));
+  const skyCol = lerp3([0.006, 0.007, 0.012], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
+  return {
+    sunCol, sunDir: dirA, skyCol, skyDir: norm([0.3, 0, 1]),
+    amb: [0.26, 0.27, 0.29].map((v) => v * day + 0.0015),
+    // (the dome light and the panel's light: a dim warm fill from above at night)
+    flood: [0.05, 0.042, 0.032].map((v) => v * (night + dusk * 0.4)),
+    spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.7)),
+    glassRefl: day, expo: 1.5 - night * 0.2, disp: 1.0 - night * 0.3, night,
+  };
+}
+
+/* ---------- shaders (as the aircraft's deck's: materials 0 matte, 1 painted from the atlas, 2 a live screen, 3 glass,
+   4 a lamp, 5 metal, 6 cloth) ---------- */
+const VS = `#version 300 es
+uniform mat4 u_pv;
+in vec3 a_p; in vec3 a_n; in vec4 a_c; in vec2 a_t; in float a_m;
+out vec3 v_p; out vec3 v_n; out vec4 v_c; out vec2 v_t; flat out int v_m;
+void main() { v_p = a_p; v_n = a_n; v_c = a_c; v_t = a_t; v_m = int(a_m + 0.5); gl_Position = u_pv * vec4(a_p, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_atlas; uniform sampler2D u_disp;
+uniform vec3 u_eye; uniform vec3 u_skyCol; uniform vec3 u_skyDir; uniform vec3 u_sunCol; uniform vec3 u_sunDir; uniform vec3 u_amb; uniform vec3 u_flood;
+uniform vec3 u_spill; uniform float u_hole; uniform vec4 u_lights[6]; uniform int u_nl; uniform float u_dispK; uniform float u_refl; uniform float u_expo; uniform float u_night;
+in vec3 v_p; in vec3 v_n; in vec4 v_c; in vec2 v_t; flat in int v_m; out vec4 o;
+vec3 lin(vec3 c) { return c * c * (c * 0.3 + 0.7); }
+vec3 tone(vec3 c) { c = 1.0 - exp(-c * u_expo); return pow(c, vec3(1.0 / 2.2)); }
+void main() {
+  vec3 n = normalize(v_n), V = normalize(u_eye - v_p);
+  if (dot(n, V) < 0.0) n = -n;
+  float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  if (v_m == 3) {
+    float refl = 0.035 * u_refl * smoothstep(0.35, 1.0, fr * 4.0);
+    o = vec4(min(u_skyCol, vec3(1.0)) * refl, refl); return;
+  }
+  if (v_m == 2) {
+    if (u_hole > 0.5) { o = vec4(0.0); return; }
+    vec3 e = lin(texture(u_disp, v_t).rgb) * u_dispK * 1.25;
+    o = vec4(tone(e + u_skyCol * (0.012 + 0.04 * fr) * occ), 1.0); return;
+  }
+  vec3 base = v_m == 1 ? lin(texture(u_atlas, v_t).rgb) : v_c.rgb;
+  if (v_m == 4) { o = vec4(tone(base * (1.2 + 1.8 * u_night)), 1.0); return; }
+  float hemi = 0.5 + 0.5 * dot(n, u_skyDir);
+  vec3 L = u_amb * (0.6 + 0.4 * occ) + u_skyCol * hemi * occ * 0.8 + u_sunCol * max(dot(n, u_sunDir), 0.0) * occ * occ;
+  L += u_flood * (0.5 + 0.5 * max(-n.z, 0.0) + 0.4 * max(n.z, 0.0)) * (0.5 + 0.5 * occ);
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_nl) break;
+    vec3 d = u_lights[i].xyz - v_p; float dd = dot(d, d);
+    L += u_spill * u_lights[i].w * max(dot(n, d * inversesqrt(dd)), 0.0) / (1.0 + dd * 18.0);
+  }
+  vec3 c = base * L;
+  float k = v_m == 5 ? 0.5 : v_m == 6 ? 0.0 : 0.1, p = v_m == 5 ? 50.0 : 12.0;
+  vec3 H = normalize(u_skyDir + V);
+  c += (u_skyCol + u_sunCol * 0.3) * pow(max(dot(n, H), 0.0), p) * k * occ + u_skyCol * fr * 0.035 * occ;
+  o = vec4(tone(c), 1.0);
+}`;
+const BLIT_VS = `#version 300 es
+in vec3 a_p; out vec2 v_t;
+void main() { v_t = a_p.xy * 0.5 + 0.5; gl_Position = vec4(a_p.xy, 0.0, 1.0); }`;
+const BLIT_FS = `#version 300 es
+precision mediump float; uniform sampler2D u_tex; in vec2 v_t; out vec4 o;
+void main() { o = texture(u_tex, v_t); }`;
+function program(gl, vs, fs) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(), v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f);
+  ["a_p", "a_n", "a_c", "a_t", "a_m"].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+  gl.linkProgram(p); gl.deleteShader(v); gl.deleteShader(f);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ""); u[n] = gl.getUniformLocation(p, n); }
+  return { p, u };
+}
+
+/* ---------- the painted panels (the atlas): plain shapes, legends as bars of light, no words, no maker's art ---------- */
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+const legend = (g, x, y, w, h) => { g.fillStyle = "#3F444B"; rr(g, x - 3, y - 3, w + 6, h + 6, 4); g.fill(); g.fillStyle = "#B8BDC3"; g.fillRect(x + w * 0.15, y + h * 0.35, w * 0.7, h * 0.3); };
+const PAINT = {
+  // the on-board computer's panel: grey, the display's black surround upper left, the switches' grey legend plates
+  ibisPanel(g, w, h) {
+    g.fillStyle = "#5F646B"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1A1C1F"; rr(g, w * 0.07, h * 0.08, w * 0.4, h * 0.55, 10); g.fill();
+    for (const [x, y] of [[0.62, 0.12], [0.75, 0.1], [0.88, 0.12], [0.62, 0.42], [0.78, 0.46], [0.9, 0.46], [0.1, 0.72], [0.24, 0.72], [0.36, 0.72], [0.5, 0.72], [0.62, 0.7], [0.75, 0.75], [0.88, 0.75]]) legend(g, x * w - 22, y * h, 44, 12);
+    g.fillStyle = "#C9CDD1"; for (const [x, y] of [[0.02, 0.04], [0.97, 0.04], [0.02, 0.93], [0.97, 0.93]]) { g.beginPath(); g.arc(x * w, y * h, 5, 0, 7); g.fill(); }
+  },
+  // the fuse board: rows of small breakers, light, with their dark levers
+  fuseBoard(g, w, h) {
+    g.fillStyle = "#8E9399"; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
+      const x = 22 + i * 24, y = 24 + r * 90;
+      g.fillStyle = "#F0EFEA"; g.fillRect(x, y, 18, 58); g.fillStyle = "#E4C93A"; g.fillRect(x, y, 18, 8);
+      g.fillStyle = "#2A2D31"; g.fillRect(x + 5, y + 22, 8, 16);
+    }
+  },
+  // a column of rotary switches and push buttons beside the seat
+  knobColumn(g, w, h) {
+    g.fillStyle = "#4A4F56"; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 2; i++) {
+      const x = 48 + i * 96, y = 36 + r * 58, c = ["#2A2D31", "#C93A3A", "#2F66C9", "#2A2D31"][(r + i) % 4];
+      g.fillStyle = "#C9CDD1"; g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
+    }
+  },
+  // the floor's chequer plate
+  chequer(g, w, h) {
+    g.fillStyle = "#4B4F54"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#5F646A"; g.lineWidth = 4;
+    for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { const o = ((y / 32) | 0) % 2 ? 16 : 0; g.beginPath(); g.moveTo(x + o, y); g.lineTo(x + o + 12, y + 12); g.stroke(); }
+  },
+  parkBox(g, w, h) { g.fillStyle = "#6A6F76"; g.fillRect(0, 0, w, h); legend(g, w * 0.2, h * 0.86, w * 0.6, 10); },
+};
+function atlas(tiles, size) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = size;
+  const g = cv.getContext("2d"), out = {};
+  let x = 0, y = 0, row = 0;
+  for (const [id, w0, h0, painter] of tiles) {
+    const k = size / 1024, w = Math.round(w0 * k), h = Math.round(h0 * k);
+    if (x + w > size) { x = 0; y += row + 2; row = 0; }
+    g.save(); g.translate(x, y); g.scale(k, k); PAINT[painter]?.(g, w0, h0); g.restore();
+    // (v from the bottom, as the texture is uploaded flipped)
+    out[id] = [(x + 1) / size, 1 - (y + h - 1) / size, (x + w - 1) / size, 1 - (y + 1) / size];
+    x += w + 2; row = Math.max(row, h);
+  }
+  return { canvas: cv, tiles: out };
+}
+
+/* ---------- the screens' pages: per page its canvas size and how often at most it is painted (ms); painted again only
+   when what it shows changes ---------- */
+const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000] };
+const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+const fit = (g, text, max, size, weight = 700) => { let s = size; g.font = `${weight} ${s}px ${FONT}`; while (s > 10 && g.measureText(text).width > max) { s -= 1; g.font = `${weight} ${s}px ${FONT}`; } return text; };
+const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+function paintPage(name, g, w, h, s) {
+  const night = s.night > 0.5;
+  if (name === "speed") {
+    // (the vehicle's screen: the speed large, a bar under it to 70 km/h, the line and the time, the state of the
+    // drive in small fields)
+    g.fillStyle = "#0E1A24"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#18303F"; g.fillRect(0, 0, w, 34);
+    g.fillStyle = "#CFE3EE"; g.font = `700 22px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(s.line ? `${s.line}` : "", 12, 18);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 12, 18);
+    const v = Math.max(0, Math.round(s.kmh || 0));
+    g.textAlign = "right"; g.fillStyle = "#F2F6F8"; g.font = `700 118px ${FONT}`; g.fillText(String(v), w * 0.66, h * 0.46);
+    g.textAlign = "left"; g.fillStyle = "#8FB3C6"; g.font = `600 30px ${FONT}`; g.fillText("km/h", w * 0.69, h * 0.52);
+    const bx = 18, bw = w - 36, by = h * 0.74;
+    g.fillStyle = "#1F3646"; g.fillRect(bx, by, bw, 16);
+    g.fillStyle = v > (s.limit || 70) ? "#E2563B" : "#4FC38A"; g.fillRect(bx, by, bw * clamp(v / 80, 0, 1), 16);
+    g.fillStyle = "#8FB3C6"; for (let i = 0; i <= 8; i++) g.fillRect(bx + (bw * i) / 8 - 1, by + 18, 2, i % 2 ? 6 : 10);
+    // (the fields: doors, brake, pantograph up)
+    const f = [[s.doors > 0.05 ? "#E2A93B" : "#2E4B5C"], [v < 1 ? "#E2563B" : "#2E4B5C"], ["#4FC38A"]];
+    f.forEach(([c], i) => { g.fillStyle = c; g.fillRect(18 + i * 60, h - 34, 50, 18); });
+    return;
+  }
+  if (name === "doors") {
+    // (the doors' screen: the tram from above, its doors on the right side, green closed, amber open; under it the
+    // next stop)
+    g.fillStyle = "#101418"; g.fillRect(0, 0, w, h);
+    const n = s.doorCount || 6, x0 = 26, x1 = w - 26, y = h * 0.3, hh = 46;
+    g.fillStyle = "#2A3138"; rr(g, x0, y, x1 - x0, hh, 18); g.fill();
+    g.strokeStyle = "#596570"; g.lineWidth = 2; rr(g, x0, y, x1 - x0, hh, 18); g.stroke();
+    for (let i = 0; i < n; i++) {
+      const dx = x0 + 30 + ((x1 - x0 - 60) * i) / Math.max(1, n - 1);
+      g.fillStyle = s.doors > 0.05 ? "#F0A830" : "#3CC07A"; g.fillRect(dx - 12, y + hh - 2, 24, 10);
+    }
+    g.fillStyle = "#AEB8C1"; g.font = `600 20px ${FONT}`; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    g.fillText(s.doors > 0.05 ? s.t.open : s.t.closed, x0, y - 14);
+    g.fillStyle = "#F2F4F6"; g.fillText(fit(g, s.next || "", w - 52, 30), x0, h * 0.8);
+    g.fillStyle = "#7F8A94"; g.font = `600 16px ${FONT}`; g.fillText(s.t.next, x0, h * 0.8 - 30);
+    return;
+  }
+  if (name === "ibis") {
+    // (the on-board computer: a pale display with dark text: the direction, line and route, the next stops, the date
+    // and time; buttons in a grid along its foot)
+    g.fillStyle = night ? "#7C8A86" : "#C9D3CF"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#18201E"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    g.font = `700 22px "DejaVu Sans Mono", monospace`; g.fillText(fit(g, `${s.t.dir}: ${s.dest || ""}`, w - 20, 22, 700), 10, 26);
+    g.font = `700 20px "DejaVu Sans Mono", monospace`; g.fillText(`${s.line || ""}  ${String(s.run ?? 1).padStart(2, "0")}`, 10, 52);
+    g.font = `600 13px "DejaVu Sans Mono", monospace`; g.textAlign = "right";
+    const d = s.now; g.fillText(`${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`, w - 10, 50); g.fillText(hhmm(d), w - 10, 66);
+    g.textAlign = "left"; g.font = `600 14px "DejaVu Sans Mono", monospace`;
+    (s.ahead || []).slice(0, 3).forEach((x, i) => g.fillText(fit(g, x, w * 0.5, 14, 600), 18, 84 + i * 16));
+    g.strokeStyle = "#18201E"; g.lineWidth = 1.5;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const bx = w * 0.53 + c * 36, by = 76 + r * 28; g.strokeRect(bx, by, 32, 24); if (r === 2 && c === 1) { g.fillStyle = "#3A7BE0"; g.fillRect(bx + 1, by + 1, 30, 22); } }
+    for (let c = 0; c < 5; c++) g.strokeRect(10 + c * 30, h - 34, 26, 26);
+    return;
+  }
+  if (name === "mirror") {
+    // (the camera monitor: the side of the tram and the street behind, as a soft picture)
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, night ? "#141820" : "#8FA4B8"); gr.addColorStop(0.55, night ? "#1C1F24" : "#7D8186"); gr.addColorStop(1, night ? "#0D0F12" : "#55595E");
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = night ? "#3A2224" : "#A33A33"; g.beginPath(); g.moveTo(0, h * 0.25); g.lineTo(w * 0.35, h * 0.5); g.lineTo(w * 0.35, h * 0.7); g.lineTo(0, h); g.fill();
+  }
+}
+
+/* ---------- one cab: made for a family, drawn into the given WebGL2 context ---------- */
+const CACHE_SETTLE = 180, CACHE_PIXELS = 2.1e6;
+export function createCab(gl, { family, small = false } = {}) {
+  const spec = FAMILIES[family];
+  if (!spec) throw new Error("no cab for " + family);
+  const t0 = performance.now();
+  const A = atlas(spec.tiles || [], small ? 512 : 1024);
+  const { mesh, screens, lights } = build(spec, { tiles: A.tiles });
+  // the pages: one canvas each, packed into one texture; each screen a quad with its page's place
+  const k = small ? 0.75 : 1, pages = {}, TW = 1024;
+  let px = 0, py = 0, rowH = 0;
+  for (const name of new Set(screens.map((s) => s.page))) {
+    const [w0, h0, every] = PAGES[name], w = Math.round(w0 * k), h = Math.round(h0 * k);
+    if (px + w > TW) { px = 0; py += rowH + 2; rowH = 0; }
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const g = cv.getContext("2d"); g.scale(k, k);
+    pages[name] = { cv, g, x: px, y: py, w, h, w0, h0, every, at: -1e9, key: null };
+    px += w + 2; rowH = Math.max(rowH, h);
+  }
+  const TH = Math.max(64, 2 ** Math.ceil(Math.log2(py + rowH + 2)));
+  const dispFirst = mesh.ix.length;
+  for (const d of screens) {
+    const pg = pages[d.page], [u0, v0, u1, v1] = [pg.x / TW, 1 - (pg.y + pg.h) / TH, (pg.x + pg.w) / TW, 1 - pg.y / TH];
+    const F = d.F, hw = d.w / 2, hh = d.h / 2;
+    const P = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => [F.o[0] + F.u[0] * (d.x + a) + F.v[0] * (d.y + b) + F.w[0] * d.z, F.o[1] + F.u[1] * (d.x + a) + F.v[1] * (d.y + b) + F.w[1] * d.z, F.o[2] + F.u[2] * (d.x + a) + F.v[2] * (d.y + b) + F.w[2] * d.z]);
+    mesh.face(P, [0, 0, 0], { n: F.w, m: 2, occ: 0.6, uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] });
+  }
+  const dispCount = mesh.ix.length - dispFirst, data = mesh.data();
+
+  /* GL objects */
+  const prog = program(gl, VS, FS), blit = program(gl, BLIT_VS, BLIT_FS);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data.v, gl.STATIC_DRAW);
+  const attrib = (i, size, off) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, off * 4); };
+  attrib(0, 3, 0); attrib(1, 3, 3); attrib(2, 4, 6); attrib(3, 2, 10); attrib(4, 1, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.ix, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  const tex = (src, w, h, mip) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const tAtlas = tex(A.canvas, 0, 0, true), tDisp = tex(null, TW, TH, false);
+  const bvao = gl.createVertexArray(), bvbo = gl.createBuffer();
+  gl.bindVertexArray(bvao); gl.bindBuffer(gl.ARRAY_BUFFER, bvbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+  gl.bindVertexArray(null);
+  const stats = { buildMs: performance.now() - t0, tris: data.ix.length / 3, frames: 0, direct: 0, cached: 0, blits: 0, ms: 0, pagePaints: 0 };
+
+  /* the values the screens show */
+  const vals = { kmh: 0, line: "", dest: "", next: "", ahead: [], doors: 0, now: new Date(), night: 0, t: { dir: "Richtung", next: "Nächste Haltestelle", open: "Türen frei", closed: "Türen zu" } };
+  const keyOf = (name, s) => {
+    const m = Math.floor(s.now.getTime() / 60000);
+    if (name === "speed") return [Math.round(s.kmh), s.line, m, s.doors > 0.05, s.night > 0.5].join();
+    if (name === "doors") return [s.doors > 0.05, s.next, s.doorCount].join();
+    if (name === "ibis") return [s.dest, s.line, m, ...(s.ahead || []).slice(0, 3), s.night > 0.5].join();
+    return String(s.night > 0.5);
+  };
+  function paint(now, force) {
+    gl.bindTexture(gl.TEXTURE_2D, tDisp);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    for (const [name, p] of Object.entries(pages)) {
+      if (!force && now - p.at < p.every) continue;
+      const key = keyOf(name, vals);
+      if (!force && key === p.key) continue;
+      p.key = key; p.at = now; stats.pagePaints++;
+      paintPage(name, p.g, p.w0, p.h0, vals);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+
+  // the projection and view: the map's field of view and middle, a near plane 2 cm out
+  const pv = new Float32Array(16);
+  function matrices(ax, eye, fovy, aspect) {
+    const f = 1 / Math.tan(fovy / 2), n = 0.02, fa = 40;
+    const P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0];
+    const { r, u, d } = ax;
+    const V = [r[0], u[0], -d[0], 0, r[1], u[1], -d[1], 0, r[2], u[2], -d[2], 0, -dot(r, eye), -dot(u, eye), dot(d, eye), 1];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let q = 0; q < 4; q++) s += P[q * 4 + j] * V[i * 4 + q]; pv[i * 4 + j] = s; }
+  }
+  // the view's axes in the vehicle's frame from the look (yaw right, pitch up, degrees); the eye turned about the
+  // neck 10 cm behind it, leaning a little toward a side window when looking out of it
+  const axesOf = (yaw, pitch) => {
+    const y = yaw * R, e = pitch * R, d = [Math.cos(e) * Math.cos(y), -Math.cos(e) * Math.sin(y), Math.sin(e)], r = [-Math.sin(y), -Math.cos(y), 0];
+    return { r, u: cross(r, d), d };
+  };
+  const eyeOf = (ax) => { const d = ax.d, yaw = Math.atan2(-d[1], d[0]); return [0.1 * (d[0] - 1), 0.1 * d[1] - smooth(0.7, 1.5, Math.abs(yaw)) * 0.07 * Math.sign(yaw), 0.08 * d[2]]; };
+
+  let L = lighting(30, norm([0.4, 0.3, 0.8])), lightV = 0, lastPaint = 0;
+  const lightArr = new Float32Array(lights.slice(0, 6).flat());
+  const cache = { fb: null, tex: null, depth: null, w: 0, h: 0, look: null };
+  let noCache = false, last = null, movedAt = -1e9, sunWas = null;
+  function cacheSize(w, h) {
+    if (cache.w === w && cache.h === h && cache.fb) return;
+    if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
+    cache.w = w; cache.h = h; cache.look = null;
+    gl.activeTexture(gl.TEXTURE3);
+    cache.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, cache.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    cache.depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, cache.depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    cache.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, cache.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cache.tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, cache.depth);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("cab cache incomplete");
+  }
+  const uniforms = (eye) => {
+    gl.useProgram(prog.p);
+    gl.uniformMatrix4fv(prog.u.u_pv, false, pv);
+    gl.uniform3fv(prog.u.u_eye, eye);
+    gl.uniform3fv(prog.u.u_skyCol, L.skyCol); gl.uniform3fv(prog.u.u_skyDir, L.skyDir);
+    gl.uniform3fv(prog.u.u_sunCol, L.sunCol); gl.uniform3fv(prog.u.u_sunDir, L.sunDir);
+    gl.uniform3fv(prog.u.u_amb, L.amb); gl.uniform3fv(prog.u.u_flood, L.flood); gl.uniform3fv(prog.u.u_spill, L.spill);
+    gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo); gl.uniform1f(prog.u.u_refl, L.glassRefl); gl.uniform1f(prog.u.u_night, L.night);
+    const nl = L.spill[2] > 0.06 ? Math.min(6, lights.length) : 0;
+    gl.uniform1i(prog.u.u_nl, nl);
+    if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tAtlas); gl.uniform1i(prog.u.u_atlas, 0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.uniform1i(prog.u.u_disp, 2);
+  };
+  // (the whole cab with depth: opaque near to far, then the glass blended over)
+  const drawAll = (hole) => {
+    gl.depthRange(0, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.uniform1f(prog.u.u_hole, hole ? 1 : 0);
+    gl.bindVertexArray(vao);
+    gl.drawElements(gl.TRIANGLES, data.opaque, gl.UNSIGNED_INT, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
+    gl.depthMask(true); gl.bindVertexArray(null);
+  };
+  return {
+    family, spec, stats,
+    // what the screens show: { kmh, line, dest, next, ahead: [names], doors (0 to 1), now (Date) }
+    values(v) { Object.assign(vals, v); },
+    get shown() { return vals; },
+    get pages() { return pages; },
+    // the sun: its height (degrees) and its bearing from the vehicle's nose (degrees, right positive)
+    // (made anew, and so the cached cab, only when the sun has moved enough to be seen: a quarter of a degree up or
+    // down, five round as the vehicle turns; the cockpit's lesson: light made anew every few seconds redrew the deck)
+    sun(el, azRel) {
+      if (sunWas && Math.abs(el - sunWas[0]) < 0.25 && Math.abs((((azRel - sunWas[1]) % 360) + 540) % 360 - 180) < 5) return;
+      sunWas = [el, azRel];
+      const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); vals.night = L.night; lightV++;
+    },
+    // draw: the look (yaw, pitch: degrees, in the vehicle's frame), the vertical field of view in radians, the aspect
+    draw(yaw, pitch, fovy, aspect, now = performance.now(), eyeAt = null) {
+      const t = performance.now();
+      paint(now, !lastPaint); lastPaint = now;
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      // (moving: the look or the zoom changed beyond a hair since the last frame (0.01 degree, a fifth of a pixel))
+      const near = (a, b, e) => Math.abs(a - b) < e, base = `${aspect.toFixed(4)}|${lightV}|${W}x${H}|${eyeAt}`;
+      if (!last || !near(yaw, last.yaw, 0.01) || !near(pitch, last.pitch, 0.01) || !near(fovy, last.fovy, 1e-4) || base !== last.base) movedAt = now;
+      last = { yaw, pitch, fovy, base };
+      // (the cached cab still fits this look within the hair: drawn from the cache's own angles, so the screens sit in
+      // its holes)
+      const fits = cache.look && cache.look.base === base && near(yaw, cache.look.yaw, 0.01) && near(pitch, cache.look.pitch, 0.01) && near(fovy, cache.look.fovy, 1e-4);
+      const look = fits ? cache.look : { yaw, pitch, fovy, base };
+      const ax = axesOf(look.yaw, look.pitch), eye = eyeAt || eyeOf(ax);
+      matrices(ax, eye, look.fovy, aspect);
+      uniforms(eye);
+      gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true);
+      // (straight, one pass, while the look or the zoom moves and where no cache can be made; into the cache once
+      // they have rested CACHE_SETTLE ms: never a cache pass per frame of a drag)
+      const settled = now - movedAt >= CACHE_SETTLE || globalThis.__cabSettleNow;
+      if (noCache || globalThis.__cabNoCache || (!fits && !settled)) {
+        gl.clear(gl.DEPTH_BUFFER_BIT); drawAll(false); gl.activeTexture(gl.TEXTURE0);
+        stats.direct++; stats.ms += performance.now() - t; stats.frames++;
+        return;
+      }
+      let was = null, vp = null;
+      try {
+        if (!fits) {
+          // (the cab into the cache, its screens left as holes; at most about two million pixels, then scaled up)
+          was = gl.getParameter(gl.FRAMEBUFFER_BINDING); vp = gl.getParameter(gl.VIEWPORT);
+          const s = Math.min(1, Math.sqrt(CACHE_PIXELS / (W * H))), cw = Math.max(1, Math.round(W * s)), ch = Math.max(1, Math.round(H * s));
+          cacheSize(cw, ch);
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, cache.fb); gl.viewport(0, 0, cw, ch);
+          gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          drawAll(true);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]); was = vp = null;
+          cache.look = look; stats.cached++;
+        }
+        // (every frame: the screens, then the cached cab over them and the map, its holes showing the screens)
+        gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+        gl.uniform1f(prog.u.u_hole, 0);
+        gl.bindVertexArray(vao);
+        gl.drawElements(gl.TRIANGLES, dispCount, gl.UNSIGNED_INT, 0);
+        gl.useProgram(blit.p);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, cache.tex); gl.uniform1i(blit.u.u_tex, 3);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(bvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+        stats.blits++;
+      } catch (e) {
+        console.warn("cab cache off:", e);
+        stats.cacheError = String(e?.message || e); noCache = true;
+        try { if (vp) { gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]); } } catch {}
+        uniforms(eye); gl.clear(gl.DEPTH_BUFFER_BIT); drawAll(false);
+      }
+      stats.ms += performance.now() - t; stats.frames++;
+    },
+    dispose() {
+      for (const b of [vbo, ibo, bvbo]) gl.deleteBuffer(b);
+      gl.deleteVertexArray(vao); gl.deleteVertexArray(bvao);
+      for (const tt of [tAtlas, tDisp]) gl.deleteTexture(tt);
+      gl.deleteProgram(prog.p); gl.deleteProgram(blit.p);
+      if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
+    },
+  };
+}
+
+/* ---------- riding along (site/app.js): the cab hooked into the driver's view. attach() is called when the driver's
+   view is taken; it returns null when the vehicle's type has no cab (the view stays as it was). Then, every frame of
+   the ride: pose() gives the eye's place for the camera (vehicles.cabAt), frame() hands over what the screens show
+   and turns the cab on or off (off in a tunnel, where the view is from above); the cab draws itself as the map's top
+   layer. While it is on, the ridden vehicle is not drawn (the camera is inside it), the field of view is wider (a
+   wheel or a pinch narrows it, as a zoom), and all is put back by detach() ---------- */
+// the field of view in the cab: about 58 degrees high on a wide screen, wider on an upright one so the windscreen keeps
+// some 75 degrees across, at most 84 (as the cockpit: wider costs the map more than it shows)
+const cabFov = (k) => Math.min(84, Math.max(58, (2 * Math.atan(Math.tan(37.5 * R) / k)) / R));
+export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
+  const r0 = ride(), V0 = vehicles();
+  const probe = V0?.cabAt?.(r0.key, { part: 0, back: 1, h: 2 });
+  let fam = familyOf(probe?.type);
+  if (!fam || !FAMILIES[fam]) return null;
+  const small = Math.min(innerWidth, innerHeight) < 600;
+  const st = { cab: null, dead: false, on: false, at: null, fov0: map.getVerticalFieldOfView(), zoom: 1, sunAt: 0, last: null, kmh: 0, still: 0, doors: 0, hiddenKey: null };
+  const ctl = {
+    mode: "cab",
+    get family() { return fam; },
+    // (the look's rest under the horizon: lower on an upright screen, where the ride's card covers the screen's foot)
+    get rest() { if (!st.on) return 0; const cv = map.getCanvas(), sp = FAMILIES[fam]; return cv.clientWidth < cv.clientHeight * 0.8 ? sp.restUpright ?? -18 : sp.rest ?? -10; },
+    get stats() { return st.cab?.stats || null; },
+    // the eye's place for the camera: at the driver's eye in the cab (or a passenger's), on the vehicle's course
+    pose(veh) {
+      const r = ride(), spec = FAMILIES[fam];
+      const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : spec.eye);
+      if (!p) return null;
+      const f = familyOf(p.type);
+      // (the vehicle turned at its terminus into a trip of a type without a cab: the view as before)
+      if (!f) return null;
+      if (f !== fam) { fam = f; st.rebuild = true; }
+      st.at = p;
+      return p;
+    },
+    // every frame of the ride, after the pose: on in the driver's view above ground, the screens' values, the sun
+    frame(at, now = performance.now()) {
+      const r = ride(), on = !!(r && r.ego && at && at === st.at && !at.under && !st.dead);
+      if (on !== st.on) turn(on);
+      if (!on) return;
+      // (the speed from the eye's own way, eased; standing still a moment at a stop the doors open, they close as it
+      // pulls away)
+      if (st.last) {
+        const dt = (now - st.last.t) / 1000;
+        if (dt > 0.02) {
+          const kx = 111320 * Math.cos(at.lat * R), d = Math.hypot((at.lng - st.last.lng) * kx, (at.lat - st.last.lat) * 110540);
+          st.kmh += (Math.min(120, (d / dt) * 3.6) - st.kmh) * Math.min(1, dt * 2.5);
+          st.still = st.kmh < 0.8 ? st.still + dt : 0;
+          const want = at.stop < 4 && st.still > 1.2 ? 1 : 0;
+          st.doors += Math.max(-dt / 1.2, Math.min(dt / 1.6, want - st.doors));
+          st.last = { lng: at.lng, lat: at.lat, t: now };
+        }
+      } else st.last = { lng: at.lng, lat: at.lat, t: now };
+      const v = r.v || {}, k = r.k ?? -1, stops = v.stops || [];
+      st.vals = { kmh: st.kmh, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, now: new Date(),
+        doorCount: FAMILIES[fam].doorCount || 6, t: { dir: tr("Richtung"), next: tr("Nächste Haltestelle"), open: tr("Türen frei"), closed: tr("Türen zu") } };
+      // (the sun where the vehicle is, every five seconds; the cab takes it only when it has moved enough to be seen)
+      if (now - st.sunAt > 5000) { st.sunAt = now; const s = sunAt(at.lat, at.lng, new Date(Date.now() + (globalThis.__cabSun || 0))); st.sun = [s.el, s.az - (r.bear ?? at.bearing)]; }
+      // (the field of view: wider in the cab, narrowed by the zoom)
+      const cv = map.getCanvas(), fov = Math.max(14, cabFov(cv.clientWidth / Math.max(1, cv.clientHeight)) / st.zoom);
+      if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
+    },
+    detach() {
+      turn(false);
+      try { if (map.getLayer(LAYER)) map.removeLayer(LAYER); } catch {}
+      map.off("styledata", top);
+      box.removeEventListener("wheel", wheel, true);
+      for (const [ev, f] of ptr) (ev === "pointerdown" ? box : window).removeEventListener(ev, f, true);
+    },
+  };
+  // on: the ridden vehicle hidden, the wider view; off: all as it was
+  function turn(on) {
+    st.on = on;
+    const veh = vehicles(), key = ride()?.key;
+    if (on) { st.hiddenKey = key; veh?.hide?.(key); st.fov0 = map.getVerticalFieldOfView(); st.last = null; }
+    else {
+      if (st.hiddenKey != null) veh?.hide?.(null);
+      st.hiddenKey = null;
+      try { map.setVerticalFieldOfView(st.fov0); } catch {}
+    }
+    fold(on);
+    map.triggerRepaint();
+  }
+  // on a phone the ride's card folds to its head while the cab is on, as the cockpit's strip does (the desk is in the
+  // screen's lower half), and unfolds after; the person's own choice for the card is kept as it was
+  function fold(on) {
+    const b = document.getElementById("cardFold"), card = document.getElementById("card");
+    if (!b || !card) return;
+    const keep = () => { const was = localStorage.getItem("tv-ride-fold"); b.click(); if (was == null) localStorage.removeItem("tv-ride-fold"); else localStorage.setItem("tv-ride-fold", was); };
+    if (on && innerWidth < 700 && !card.classList.contains("ride-fold")) { keep(); st.folded = true; }
+    else if (!on && st.folded) { if (card.classList.contains("ride-fold")) keep(); st.folded = false; }
+  }
+  // the layer: made in its first frame inside the map's drawing (the map puts its state back after a layer's frame)
+  const LAYER = "cab3d";
+  map.addLayer({ id: LAYER, type: "custom", renderingMode: "3d",
+    render(gl) {
+      if (!st.on || st.dead) return;
+      try {
+        if (st.rebuild && st.cab) { st.cab.dispose(); st.cab = null; }
+        st.rebuild = false;
+        if (!st.cab) { st.cab = createCab(gl, { family: fam, small }); if (test) globalThis.__cab = st.cab; }
+        if (st.sun) { st.cab.sun(...st.sun); }
+        if (st.vals) st.cab.values(st.vals);
+        const r = ride(), cv = map.getCanvas();
+        // (the look the camera was given: its turn, and its tilt from the horizon with the cab's rest)
+        st.cab.draw(r.lookB || 0, (r.lookP || 0) + ctl.rest - 6, (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+      } catch (e) {
+        console.warn("cab 3D", e);
+        st.dead = true;
+        setTimeout(() => turn(false));
+      }
+    },
+    onRemove() { try { st.cab?.dispose(); } catch {} st.cab = null; } });
+  // (the cab stays the top layer: other layers move themselves to the top on their own events)
+  const top = () => { try { if (map.getLayer(LAYER) && map.getLayersOrder().at(-1) !== LAYER) map.moveLayer(LAYER); } catch {} };
+  map.on("styledata", top);
+  // the zoom: a wheel or a pinch narrows the field of view (1 to 3 times), the eye stays where it is; the drag to look
+  // round is app.js's own
+  const box = map.getCanvasContainer(), touches = new Map();
+  let pinch = null;
+  const wheel = (e) => { if (!st.on) return; e.preventDefault(); e.stopPropagation(); st.zoom = clamp(st.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), 1, 3); };
+  const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+  const ptr = [
+    ["pointerdown", (e) => { if (!st.on) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) pinch = { d: spread(), z: st.zoom }; }],
+    ["pointermove", (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && touches.size === 2) st.zoom = clamp((pinch.z * spread()) / Math.max(10, pinch.d), 1, 3); }],
+    ["pointerup", (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }],
+    ["pointercancel", (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }],
+  ];
+  box.addEventListener("wheel", wheel, { capture: true, passive: false });
+  for (const [ev, f] of ptr) (ev === "pointerdown" ? box : window).addEventListener(ev, f, true);
+  return ctl;
+}

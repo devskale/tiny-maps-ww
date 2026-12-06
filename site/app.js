@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206174646";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206174646";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206174646";
-const V = "20261206174646"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206190311";
+const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "47154a705468";
+const DV = "953250189ef2";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1996,6 +1996,7 @@ function openSharedTrip(o) {
   let seq = goSeq;
   // (a train's trip: the trains' set, whose region is loaded once the map is there, so it is waited for a while)
   const train = o.hint >= RAIL_KEYS;
+  if (train) openTrains();
   const waitForVehicles = (hint = true) => {
     if (seq !== goSeq) return;
     const vehicles = train ? trains?.veh : vehiclesNow();
@@ -2938,8 +2939,9 @@ async function capitalVehicles(slug) {
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 /* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
-   the city's, anywhere over Austria from zoom 10, switched off in the settings ("Züge auf der Karte"). Only between
-   the timetable's first and last day: after its last, none (a quiet note) until the next year's is built ---------- */
+   the city's, anywhere over Austria from zoom 10 (12 on the world page; the long-distance trains from 6.5, there
+   4.5), switched off in the settings ("Züge auf der Karte"). Only between the timetable's first and last day: after
+   its last, none (a quiet note) until the next year's is built ---------- */
 let trains = null, trainsLoading = false, trainsNone = false;
 const RAIL_KEYS = 50000 * 1e6;
 const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
@@ -2948,14 +2950,26 @@ const vehOf = (key) => (key >= RAIL_KEYS ? trains?.veh : vehicles) || null;
 const vehiclesNow = () => vehicles;
 // the day in Austria as YYYYMMDD (?test: window.__railToday)
 const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
+// (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
+// the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
+const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 4.5 : 6.5;
+// (never while the page loads: the trains' code and data, about 700 KB with the network's tracks, come only after the
+// first touch of the map (a drag, a zoom, a tap) or five seconds after the map's first idle, whichever is first; a
+// shared train's link opens them at once)
+let trainsGate = false;
+const openTrains = () => { if (trainsGate) return; trainsGate = true; maybeTrains(); };
+map.once("idle", () => setTimeout(openTrains, 5000));
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (e.originalEvent) openTrains(); });
+map.on("click", openTrains);
 async function maybeTrains() {
-  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < (WORLD ? 12 : 10)) return;
-  const c = map.getCenter();
-  if (c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1) return;
+  if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
+  // (the view over Austria: its middle close up, any part of it far out)
+  const c = map.getCenter(), b = map.getBounds();
+  if (map.getZoom() >= TRAINS_Z ? c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1 : b.getEast() < 9.3 || b.getWest() > 17.3 || b.getNorth() < 46.3 || b.getSouth() > 49.1) return;
   trainsLoading = true;
   const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   const t = rail && mod ? await rail.startRail(map, maplibregl, {
-    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: WORLD ? 12 : 10,
+    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
     now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
@@ -2966,7 +2980,6 @@ async function maybeTrains() {
   trains = t;
 }
 map.on("moveend", maybeTrains);
-map.once("idle", maybeTrains);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
 // how smoothly the vehicles move (the settings): about 30 frames a second, 60, or fewer far out to save power
@@ -3882,7 +3895,8 @@ function startRide(v) {
       $("cardRide").textContent = tr("Aussteigen"); $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
       if (!riding.sign.isConnected) $("app").append(riding.sign);
     }
-    const at = vehicles.ride(riding.key);
+    // (in the 3D cab or the passenger room: the camera at the eye inside, see rideCab)
+    const at = (riding.ego && riding.cab?.pose(vehicles)) || vehicles.ride(riding.key);
     // the stop it left last, looked at twice a second: a new one, the next stop is announced
     if (performance.now() - riding.kAt > 500) {
       riding.kAt = performance.now();
@@ -3900,6 +3914,7 @@ function startRide(v) {
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
       const to = rideGlide(riding, at, dt);
+      riding.cab?.frame(at, now);
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
@@ -3909,7 +3924,7 @@ function startRide(v) {
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
+        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -4085,6 +4100,19 @@ function egoSharp(on) {
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
 function setEgo(on) { setView(on ? "ego" : "top"); }
+// the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
+// draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
+// hands back the look's rest (riding.cab.rest). Without one, or on any failure, the driver's view stays as it was
+async function rideCab(on) {
+  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; return; }
+  if (!riding || riding.cab || rideCab.failed) return;
+  const r = riding, m = await import(`./cabs.mjs?v=${V}`).catch((e) => { console.warn("cab", e); return null; });
+  if (!m || riding !== r || !r.ego || r.cab) return;
+  try {
+    if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
+    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST });
+  } catch (e) { console.warn("cab", e); rideCab.failed = true; }
+}
 /* the views while riding along: from above ("top"), from the driver's seat ("ego") or from the side ("side": standing
    beside the vehicle, see sideCam). Fahrersicht says where it leads (in the cab: Von oben); the side view's square (a
    tram drawn from the side) is pressed while it is on and leads back up */
@@ -4103,6 +4131,7 @@ function setView(view) {
   if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
+  rideCab(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
@@ -4323,7 +4352,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
+  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.arr?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4485,10 +4514,15 @@ function flyPhase(f, a, P) {
   vars.cs = a.cs || "";
   for (const key of f.cabin?.next?.(f, { now: Date.now(), ground: a.ground, ft, vr: a.vr ?? 0, gs: a.gs ?? 0, ph, landing: st === "L", h: P?.h ?? 0, left: leftS,
     near: !!(r?.to && gcm(a, r.to) < 60000), city: !!city }) || []) cabinSay(f, key, vars);
-  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
-  if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
-    const agl = P.h / 0.3048;
-    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(flyFamily(a)); }
+  // (in the cockpit: the autopilot let go once per flight, as crews do. A hand-flown landing: on final somewhere between
+  // 1,000 and 500 ft above the field, each flight its own height; after an autoland (one flight in six) only on the
+  // runway, once slowed below 60 kt. Its cue by type: site/cabin.mjs apDisconnect)
+  if (f.view === "cockpit" && f.cabin && flySound() && !f.apOff) {
+    f.apAt ??= Math.random() < 1 / 6 ? 0 : 500 + Math.random() * 500;
+    const agl = (P?.h ?? 0) / 0.3048;
+    if (f.apAt ? !a.ground && (st === "L" || ph === "approach") && agl < f.apAt && agl > f.apAt - 300 : a.ground && f.wasAir && (a.gs ?? 0) < 60) {
+      f.apOff = true; f.cabin.apDisconnect(flyFamily(a), a.t || "");
+    }
   }
   // (the departure: opened on the ground at the stand or rolling to the runway, never after flying in to land; see
   // site/departure.mjs. Once, the voices for it made ahead now)
@@ -4504,6 +4538,12 @@ function flyPhase(f, a, P) {
         onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
     }).catch(() => {});
   }
+  // (the arrival: once it has landed while flown along, or it is seen arriving on the ground; see site/departure.mjs)
+  if (!f.arr && f.cabin && a.ground && (f.wasAir || /^L:/.test(a.st || ""))) import(`./departure.mjs?v=${V}`).then((m) => {
+    if (flying !== f || f.arr) return;
+    f.arr = m.createArrival({ cabin: f.cabin, quiet: () => !flySound(), say: (key) => cabinSay(f, key, { airline: a.airline || f.info?.airline?.name || "", city, cs: a.cs || "" }) });
+  }).catch(() => {});
+  if (f.arr) { const g = air.groundOf?.(f.hex); f.arr.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, here: g?.here ?? null, landed: true }); }
   if (f.dep) {
     const g = air.groundOf?.(f.hex);
     f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
@@ -4941,7 +4981,9 @@ function flyStep(ts) {
     // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
     // off, the usual end of a flight, said so; gone in the air: out of range)
     const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
-    if (now - f.lostAt > 4000) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    // (parked at the gate: the arrival's sounds may still be running; they end first, two and a half minutes at most)
+    if (parked && now - f.lostAt > 4000 && f.arr && !f.arr.started && flySound()) f.arr.start();
+    if (now - f.lostAt > 4000 && !(parked && f.arr?.busy() && now - f.lostAt < 170000)) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;
@@ -6881,11 +6923,22 @@ function choose(i) {
 async function geocodeList(q, typing) {
   // the view you look at steers it (the city you are in comes first, see the Worker), wherever the page started
   const b = map.getBounds(), vb = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-  const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000);
+  const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000)
+    .catch(() => null);
   const ref = searchRef();
+  // without the server (no network, the day's limit): the places of the downloaded offline maps, if there are any
+  if (!r?.ok) { const own = await offlineFind(q, ref); if (own) return own; }
   // (no answer from the service is not the same as nothing found: the caller says which)
+  if (!r) throw new Error("offline");
   if (!r.ok) throw new Error(r.status);
   return (await r.json()).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
+}
+// the downloaded places (site/offline.mjs searchPlaces), as suggestions: null when no offline map is on the device
+async function offlineFind(q, ref) {
+  if (!("caches" in self) || !(await caches.keys().catch(() => [])).some((k) => k.startsWith("pack-"))) return null;
+  const m = await import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href).catch(() => null);
+  const hits = m ? await m.searchPlaces(norm(q), norm, ref).catch(() => []) : [];
+  return hits.map(([name, lon, lat, c]) => ({ name, sub: [fmtDist(dist(ref[0], ref[1], lon, lat)), CATS?.[c]?.label].filter(Boolean).join(", "), pos: [lon, lat], cat: CATS?.[c] }));
 }
 async function remoteSearch(field, q) {
   showSuggest(field, [], tr("Suche Adresse..."));
@@ -8154,7 +8207,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setTrains").addEventListener("change", (e) => {
     localStorage.setItem("tv-rail", e.target.checked ? "on" : "off");
     if (trains) { if (!e.target.checked && riding && trains.owns(riding.key)) stopRide(); if (!e.target.checked && $("card").dataset.kind === "fahrzeug" && trains.owns(shownVehicle?.key)) closeCard(); trains.show(e.target.checked); }
-    else maybeTrains();
+    else { trainsGate = true; maybeTrains(); }
   });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
@@ -8201,7 +8254,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   // apply here (aircraft without a relay, voice in a language without one) are left out, a group with none is gone
   const groups = () => {
     $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
-    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys)")) {
+    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys):not(#grpOffline)")) {
       const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
       g.hidden = !rows.length;
       g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
@@ -8209,6 +8262,22 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
+  // offline maps (site/offline.mjs, Bogen page "Offline"): the packages to download, loaded the first time the group
+  // opens; a browser without a service worker or the Cache API does not get the group
+  {
+    const g = $("grpOffline");
+    g.hidden = !("caches" in self) || !navigator.serviceWorker;
+    const helpers = { tr, LOCALE, LANG, V, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" };
+    const mod = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+    const load = () => mod().then((m) => m.mount($("offlineBody"), helpers)).catch((err) => console.warn("offline maps", err));
+    g.addEventListener("toggle", () => { if (g.open) load(); });
+    btn.addEventListener("click", () => { if (g.open && !panel.hidden) load(); });
+    // a package on the device and a new deploy: its pages and this deploy's app files kept again, quietly, a little
+    // after the start (offline.mjs keepCurrent)
+    if (!g.hidden) caches.keys().then((k) => {
+      if (k.some((n) => n.startsWith("pack-")) && localStorage.getItem("tv-offline-v") !== V) setTimeout(() => mod().then((m) => m.keepCurrent(helpers)).catch(() => {}), 20000);
+    }).catch(() => {});
+  }
   // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
   // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,
   // the closing one moving at the same time (the details' shared name is taken over here, so the closing one is not
