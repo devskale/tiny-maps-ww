@@ -190,6 +190,65 @@ function paintPage(name, g, w, h, s, style) {
   }
 }
 
+/* ---------- the values the displays show, smoothed from the pose every frame: for a family's deck (also the drawn
+   2D cockpit's screens, which have no WebGL of their own) ---------- */
+export function deckValues(id, spec, engines = 2) {
+  const vals = { pitch: 0, roll: 0, gs: 0, ias: null, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
+  let lastH = null, lastT = 0, n1 = 0.2;
+  // the flaps' detents as the crew sees them (Airbus by the lever's names, Boeing in degrees: the 737 to 40, the rest
+  // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
+  // and the speed as crews set them
+  const airbusDeck = spec.pedestal?.kind === "airbus" || spec.th.style === "airbus";
+  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"]
+    : id === "atr" ? ["0", "15", "30"] : id === "dh8" ? ["0", "5", "10", "15", "35"] : id === "crj" ? ["0", "1", "8", "20", "30", "45"] : ["UP", "1", "5", "15", "20", "25", "30"];
+  const fmax = id.startsWith("b737") ? 40 : id === "crj" ? 45 : id === "dh8" ? 35 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
+  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" || d === "0" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  // (a detent named in another type's terms: the one of this type nearest its share of travel)
+  const nearest = (sh) => DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - sh) < Math.abs(shareOf(b) - sh) ? d : b), DETENTS[0]);
+  function flapsFor(v, ias) {
+    const ph = v.phase, gr = v.ground;
+    if (airbusDeck) {
+      if (gr) return ph === "taxi" || ph === "takeoff" ? "1+F" : ph === "rollout" ? "FULL" : "0";
+      if (ph === "approach") return ias < 150 ? "FULL" : ias < 165 ? "3" : ias < 185 ? "2" : ias < 210 ? "1" : "0";
+      if (ph === "goaround") return "3";
+      if (ph === "takeoff" || ph === "climb") return ias < 200 ? "1+F" : ias < 225 ? "1" : "0";
+      return "0";
+    }
+    if (gr) return ph === "taxi" || ph === "takeoff" ? "5" : ph === "rollout" ? "30" : "UP";
+    if (ph === "approach") return ias < 155 ? "30" : ias < 170 ? "15" : ias < 190 ? "5" : ias < 210 ? "1" : "UP";
+    if (ph === "goaround") return "15";
+    if (ph === "takeoff" || ph === "climb") return ias < 190 ? "5" : ias < 215 ? "1" : "UP";
+    return "UP";
+  }
+  function update(v, now) {
+    const dt = lastT ? Math.min(0.2, (now - lastT) / 1000) : 0;
+    Object.assign(vals, v);
+    // (the climb as the aircraft reports it, eased so the needle moves and does not jump)
+    if (v.vsReported != null) vals.vs = lastT ? vals.vs + (v.vsReported - vals.vs) * Math.min(1, dt * 1.2) : v.vsReported;
+    lastH = v.alt; lastT = now;
+    // (the approach from the geometry, the flaps, the gear lever; the radio altitude is the pose's height over the
+    // ground, as the callouts hear it)
+    vals.app = approach(vals);
+    const ias = airData(vals).ias;
+    const fd = v.flapDetent ?? flapsFor(vals, ias);
+    vals.flapDetent = DETENTS.includes(fd) ? fd : nearest(v.flap ?? (fd === "UP" || fd === "0" ? 0 : (AB_SHARE[fd] ?? Number(fd) / 30) || 0));
+    vals.flap = v.flap ?? shareOf(vals.flapDetent); vals.flapUp = DETENTS[0];
+    vals.gearDown = v.gearDown ?? (v.gear ?? 1) > 0.5;
+    // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
+    const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
+    n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
+  }
+  return { vals, DETENTS, update };
+}
+
+// the drawn (2D) cockpit's part of a deck: the family's colours, its readings smoothed as the 3D deck's, and its pages
+// painted as the 3D deck paints them (pfd, nd, ewd ...), no WebGL
+export function flatDeck(model) {
+  const { fam, engines } = cockpitFor(model), id = familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320;
+  const style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing"), V = deckValues(id, spec, engines);
+  return { id, th: spec.th, values: (v, now = performance.now()) => V.update(v, now), paint: (name, g, w, h) => paintPage(name, g, w, h, V.vals, style) };
+}
+
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */
 export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null } = {}) {
   const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing");
@@ -262,52 +321,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   if (anis) for (const t of [tAtlas, tGlow]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameterf(gl.TEXTURE_2D, anis.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
   const buildMs = performance.now() - t0;
 
-  /* the values the displays show: smoothed from the pose every frame */
-  const vals = { pitch: 0, roll: 0, gs: 0, ias: null, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
-  let lastH = null, lastT = 0, n1 = 0.2;
-  // the flaps' detents as the crew sees them (Airbus by the lever's names, Boeing in degrees: the 737 to 40, the rest
-  // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
-  // and the speed as crews set them
-  const airbusDeck = spec.pedestal?.kind === "airbus" || spec.th.style === "airbus";
-  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"]
-    : id === "atr" ? ["0", "15", "30"] : id === "dh8" ? ["0", "5", "10", "15", "35"] : id === "crj" ? ["0", "1", "8", "20", "30", "45"] : ["UP", "1", "5", "15", "20", "25", "30"];
-  const fmax = id.startsWith("b737") ? 40 : id === "crj" ? 45 : id === "dh8" ? 35 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
-  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" || d === "0" ? 0 : clamp(Number(d) / fmax, 0, 1));
-  // (a detent named in another type's terms: the one of this type nearest its share of travel)
-  const nearest = (sh) => DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - sh) < Math.abs(shareOf(b) - sh) ? d : b), DETENTS[0]);
-  function flapsFor(v, ias) {
-    const ph = v.phase, gr = v.ground;
-    if (airbusDeck) {
-      if (gr) return ph === "taxi" || ph === "takeoff" ? "1+F" : ph === "rollout" ? "FULL" : "0";
-      if (ph === "approach") return ias < 150 ? "FULL" : ias < 165 ? "3" : ias < 185 ? "2" : ias < 210 ? "1" : "0";
-      if (ph === "goaround") return "3";
-      if (ph === "takeoff" || ph === "climb") return ias < 200 ? "1+F" : ias < 225 ? "1" : "0";
-      return "0";
-    }
-    if (gr) return ph === "taxi" || ph === "takeoff" ? "5" : ph === "rollout" ? "30" : "UP";
-    if (ph === "approach") return ias < 155 ? "30" : ias < 170 ? "15" : ias < 190 ? "5" : ias < 210 ? "1" : "UP";
-    if (ph === "goaround") return "15";
-    if (ph === "takeoff" || ph === "climb") return ias < 190 ? "5" : ias < 215 ? "1" : "UP";
-    return "UP";
-  }
-  function update(v, now) {
-    const dt = lastT ? Math.min(0.2, (now - lastT) / 1000) : 0;
-    Object.assign(vals, v);
-    // (the climb as the aircraft reports it, eased so the needle moves and does not jump)
-    if (v.vsReported != null) vals.vs = lastT ? vals.vs + (v.vsReported - vals.vs) * Math.min(1, dt * 1.2) : v.vsReported;
-    lastH = v.alt; lastT = now;
-    // (the approach from the geometry, the flaps, the gear lever; the radio altitude is the pose's height over the
-    // ground, as the callouts hear it)
-    vals.app = approach(vals);
-    const ias = airData(vals).ias;
-    const fd = v.flapDetent ?? flapsFor(vals, ias);
-    vals.flapDetent = DETENTS.includes(fd) ? fd : nearest(v.flap ?? (fd === "UP" || fd === "0" ? 0 : (AB_SHARE[fd] ?? Number(fd) / 30) || 0));
-    vals.flap = v.flap ?? shareOf(vals.flapDetent); vals.flapUp = DETENTS[0];
-    vals.gearDown = v.gearDown ?? (v.gear ?? 1) > 0.5;
-    // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
-    const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
-    n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
-  }
+  const { vals, DETENTS, update } = deckValues(id, spec, engines);
   // the autopilot and EFIS panels' lights that follow the flight, from the modes the aircraft sends (the autopilot, the
   // approach, VNAV, LNAV, altitude hold); the autothrust taken as on whenever the autopilot flies in the air (it is not
   // in the data), the flight directors on, LS pressed on an approach the geometry finds
@@ -372,7 +386,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   function levers() {
     const ph = vals.phase, airbus = spec.pedestal?.kind === "airbus";
     const rev = (vals.rev ?? (ph === "rollout" ? 1 : 0)) > 0.2;
-    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : Math.round(mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1)) / 3) * 3;
+    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : Math.round(mix(-24, 26, clamp((vals.n1 - 0.2) / 0.75, 0, 1)) / 3) * 3;
     // (the speed brake lever in its three places, retracted, flight detent half way, full (ground spoilers): the
     // surfaces' eased travel in tenths rebuilt the levers' mesh, and with it the cached deck, five times a deployment)
     const spv = clamp(vals.spoiler ?? 0, 0, 1), sp = spv > 0.7 ? 1 : spv > 0.15 ? 0.4 : 0;

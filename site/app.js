@@ -4659,14 +4659,40 @@ async function cockpitOverlay(f) {
   if (await cockpit3d(f)) return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return;
+  // (the 3D deck's part without WebGL: its family's colours and its screens' pages, painted as there)
+  const m3 = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null);
+  if (flying !== f || f.view !== "cockpit") return;
+  let flat = null;
+  try { flat = m3?.flatDeck?.(a.model) || null; } catch { flat = null; }
   const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
-  box.innerHTML = c.svg;
+  box.innerHTML = flat ? flatColours(c.svg, flat.th) : c.svg;
   const svg = box.querySelector("svg"), NS = "http://www.w3.org/2000/svg";
   svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   // (the live values: on the flight display speed, height, heading, climb; on the navigation display where to)
   const text = (x, y, size, anchor = "middle") => { const t = document.createElementNS(NS, "text"); Object.entries({ x, y, "font-size": size, "text-anchor": anchor, fill: "#7CE6A2", "font-family": "Barlow Condensed, Arial Narrow, sans-serif", "font-weight": 700 }).forEach(([k, v]) => t.setAttribute(k, v)); svg.append(t); return t; };
   const [px, py, pw, ph] = c.spots.pfd, [nx, ny, nw, nh] = c.spots.nd;
-  f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
+  // (with the 3D deck's pages: the flight display, the navigation display and the engine display live on their screens,
+  // canvases laid over the drawing's screens, painted a few times a second each (the flight display fifteen))
+  if (flat) {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    box.flat = { deck: flat, screens: [["pfd", c.spots.pfd, 66], ["nd", c.spots.nd, 150], ["ewd", c.spots.ecam || c.spots.eicas || c.spots.ed, 500]].filter(([, r]) => r).map(([page, r, every]) => {
+      const cv = document.createElement("canvas");
+      cv.className = "fly-screen"; cv.style.cssText = "position: absolute; border-radius: 2px"; box.append(cv);
+      return { page, r, every, at: -1e9, cv, g: cv.getContext("2d"), dpr };
+    }) };
+  }
+  // (the screens' canvases over the drawing's screens, where the drawing's window puts them)
+  box.place = () => {
+    const m2 = svg.getScreenCTM(), o = box.getBoundingClientRect();
+    if (!m2 || !box.flat) return;
+    for (const sc of box.flat.screens) {
+      const [x, y, w, h] = sc.r, l = m2.a * x + m2.e - o.left, t = m2.d * y + m2.f - o.top, cw = m2.a * w, ch = m2.d * h;
+      Object.assign(sc.cv.style, { left: `${l.toFixed(1)}px`, top: `${t.toFixed(1)}px`, width: `${cw.toFixed(1)}px`, height: `${ch.toFixed(1)}px` });
+      const W = Math.max(64, Math.min(512, Math.round(cw * sc.dpr))), H = Math.max(64, Math.min(512, Math.round(ch * sc.dpr)));
+      if (sc.cv.width !== W || sc.cv.height !== H) { sc.cv.width = W; sc.cv.height = H; sc.at = -1e9; }
+    }
+  };
+  if (!flat) f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
     to: text(nx + nw / 2, ny + nh * 0.3, nh * 0.15), dist: text(nx + nw / 2, ny + nh * 0.55, nh * 0.13), trk: text(nx + nw / 2, ny + nh * 0.85, nh * 0.12) };
   // (below the panel, where the buttons sit across the whole width on a phone: more panel, so the displays end above them)
   const below = document.createElementNS(NS, "rect");
@@ -4690,13 +4716,23 @@ async function cockpitOverlay(f) {
     if (box.look === key) return;
     box.look = key;
     svg.setAttribute("viewBox", `${(x0 + dx / s).toFixed(1)} ${(-dy / s).toFixed(1)} ${w} ${vh}`);
+    box.place();
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
   f.cockpit = box;
   $("app").append(box);
+  box.place();
   inCockpit(true);
   f.ctl && $("app").append(f.ctl);
+}
+// the drawing in the 3D deck's colours for its family: the lining (in shade round the windows), the window posts, the
+// glareshield, the panel and its screens' bezels, the autopilot panel
+function flatColours(svg, th) {
+  const sh = (hex, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const to = { "#262B31": sh(th.lining, 0.5), "#1D2126": sh(th.lining, 0.36), "#30363D": sh(th.frame, 0.72), "#15181C": sh(th.glare, 0.9), "#22272D": sh(th.glare, 1.2),
+    "#3B424A": sh(th.panel, 0.82), "#343A41": sh(th.panel, 0.7), "#4D555E": sh(th.ap, 0.75), "#2A3037": sh(th.ap, 0.85) };
+  return svg.replace(/#[0-9A-F]{6}\b/g, (c) => to[c] || c);
 }
 function cockpitValues(f, a) {
   const P = f.pfd;
@@ -4863,6 +4899,26 @@ function flyPaint() {
   clearTimeout(flyGate.timer); flyGate.timer = 0; flyGate.held = false;
   flyGate.own.call(map);
 }
+// the cockpit's readings for its displays this frame (the 3D deck's and the drawn deck's screens): att its pitch and roll
+function deckReadings(f, a, P, dt, att) {
+  // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
+  if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
+  const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852, lat: r.to.lat, lon: r.to.lon } : null;
+  // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
+  // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
+  // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
+  // the squawk; the gear as drawn)
+  const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
+  if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
+  const std = !a.ground && msl > 10000 && f.baroOff != null;
+  return { pitch: att.pitch, roll: att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+    ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
+    selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
+    ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
+    // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
+    // reversers as the pose has them, null where it does not)
+    ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null };
+}
 function flyStep(ts) {
   const f = flying;
   if (!f) return;
@@ -4959,23 +5015,7 @@ function flyStep(ts) {
     } catch { /* as MapLibre gave it */ }
     c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
-    // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
-    if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
-    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852, lat: r.to.lat, lon: r.to.lon } : null;
-    // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
-    // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
-    // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
-    // the squawk; the gear as drawn)
-    const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
-    if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
-    const std = !a.ground && msl > 10000 && f.baroOff != null;
-    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
-      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
-      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
-      ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
-      // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
-      // reversers as the pose has them, null where it does not)
-      ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null }, now);
+    f.ck3.ck?.values(deckReadings(f, a, P, dt, f.att), now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     if (!blind) try { map.jumpTo(c); } catch {}
     flyPaint();
@@ -5032,6 +5072,11 @@ function flyStep(ts) {
     const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
     const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
     f.cockpit.turn?.(sh(yaw), sh(up));
+    const fd = f.cockpit.flat;
+    if (fd) {
+      fd.deck.values(deckReadings(f, a, P, dt, { pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 }), now);
+      for (const sc of fd.screens) if (now - sc.at >= sc.every) { sc.at = now; try { fd.deck.paint(sc.page, sc.g, sc.cv.width, sc.cv.height); } catch { /* as before */ } }
+    }
   }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
