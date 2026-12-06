@@ -80,7 +80,10 @@ function lighting(el, dirA) {
     spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
     disp: 1.0 - night * 0.25,
-    glass: night > 0.01 || dusk > 0.01 ? { c: lerp3([0.12, 0.08, 0.14], [0.01, 0.015, 0.035], night), a: Math.max(night * 0.72, dusk * 0.3) } : { c: [0.6, 0.7, 0.8], a: 0.04 },
+    // (the world outside through the glass: darkened by a factor, never lifted (a grey layer over a bright map reads as
+    // fog): 1 by day, 0.85 at sunset, 0.35 at night; a faint warm cast at sunset and a blue one at night, added only
+    // where the map is dark already)
+    glass: { k: mix(1, 0.35, night) * (1 - 0.15 * dusk * (1 - night)), c: add(mul([0.012, 0.006, 0.0], dusk * (1 - night)), mul([0.002, 0.004, 0.012], night)) },
     expo: 1.6 - night * 0.25,
   };
 }
@@ -105,7 +108,13 @@ void main() {
   float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
   // (under the glareshield's hood the panel lies in its shade, darkest just under the lip)
   if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.55, 1.0, smoothstep(0.0, 0.3, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
-  if (v_m == 3) { float a = clamp(u_glass.a + fr * 0.12, 0.0, 0.92); o = vec4(u_glass.rgb * a, a); return; }
+  // (the glass, premultiplied over the map: the outside times u_glass.a, plus the sky's reflection only at grazing
+  // angles and only where the sky is behind the pane, at most 4 per cent; clear glass by day shows nothing)
+  if (v_m == 3) {
+    float refl = 0.04 * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
+    float a = (1.0 - u_glass.a) + refl * u_glass.a;
+    o = vec4(u_glass.rgb + min(u_skyCol, vec3(1.0)) * refl * u_glass.a, a); return;
+  }
   if (v_m == 2) {
     if (u_hole > 0.5) { o = vec4(0.0); return; }
     vec3 e = lin(texture(u_disp, v_t).rgb) * u_dispK * 1.3;
@@ -401,7 +410,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform3fv(prog.u.u_amb, L.amb); gl.uniform3fv(prog.u.u_flood, L.flood); gl.uniform3fv(prog.u.u_spill, L.spill);
       gl.uniform3f(prog.u.u_hood, spec.glare.lip[0][1], spec.glare.lip[0][2] - spec.glare.h, spec.panel.half + 0.05);
       gl.uniform1f(prog.u.u_backlit, L.backlit); gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo);
-      gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.a);
+      gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.k);
       const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
       if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));
