@@ -1392,3 +1392,7 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 
 /* the fly strip's second unit, small under the first (metres under feet, km/h under knots) */
 .fly-vals dd .fly-sub { display: block; margin-top: 2px; font: 600 12px/1 var(--font-ui); color: #C9D3DF; letter-spacing: .02em; }
+
+/* flying along: a long press on the phone selects nothing and opens no callout (the cockpit, the strip, the map) */
+.flying, .flying * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.flying input, .flying textarea { -webkit-user-select: text; user-select: text; }
