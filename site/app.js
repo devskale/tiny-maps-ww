@@ -2962,17 +2962,13 @@ const gcm = (a, b) => {   // (metres between two places on the earth)
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
-// when it took off, not seen by the relay: the way flown from the airport it came from over a typical average speed
-// for its kind (about 780 km/h for a jet, 500 for a turboprop, 250 for a small aeroplane or a helicopter, climb and
-// the turns out included), plus 4 minutes for the climb's slow start; not today's ground speed, which on final is a
-// third of it (an Airbus from Algiers on short final at Frankfurt was "off 7 h 50 min ago"). Nothing when that is
-// not plausible: in the future, or longer than the whole way at 400 km/h and an hour more
+// when it took off, not seen by the relay (the fly-along strip; the card does the same in drawTrip): the way flown at
+// a typical block speed for the kind, plus 15 minutes for taxi and climb, after the first 50 km, and only when it
+// is plausible
 function takeoffGuess(a, flown, left, now) {
-  if (!(flown > 0)) return null;
-  const slow = a.prop || a.cls === "S" || a.cls === "H", kmh = a.cls === "S" || a.cls === "H" ? 250 : slow ? 500 : 780;
-  const sec = flown / (kmh / 3.6) + 240;
-  if (sec > (flown + left) / (400 / 3.6) + 3600) return null;
-  return now - sec * 1000;
+  const block = { W: 235, N: 215, R: 190, S: 120, H: 60 }[a.cls || "N"] || 215;
+  const t = flown > 50000 ? now - (flown / block + 900) * 1000 : null;
+  return t && now - t < ((flown + left) / (block * 0.6) + 1800) * 1000 ? t : null;
 }
 const PLANE_SVG = '<svg class="air-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12c0-.8-.7-1.3-1.5-1.3h-5.2L10 3.5H8l2.4 7.2H5.8L4 8.4H2.5l1.2 3.6-1.2 3.6H4l1.8-2.3h4.6L8 20.5h2l4.8-7.2H20c.8 0 1.5-.5 1.5-1.3z"/></svg>';
 // a small chart of one value over time: a line with a faint fill under it, as wide as the card
@@ -3147,7 +3143,13 @@ function showAircraft(hex) {
     let a1, a2, b1, b2;
     if (atStart) { a1 = tr("Noch am Boden"); a2 = ""; }
     else {
-      const dep = j.dep ? (j.dep.t - off) * 1000 : takeoffGuess(s, flown, left, now), est = !j.dep || j.dep.est;
+      // (not seen by the relay: worked out from the way flown at a typical block speed for the kind of aircraft, not
+      // today's speed, which on the approach is a third of the cruise and made a 2 h 30 flight look 7 h 50 long;
+      // shown only when it is plausible: after the first 50 km, and never longer than the whole way at a slow pace)
+      const kind = s.cls || j.cls || "N", block = { W: 235, N: 215, R: 190, S: 120, H: 60 }[kind] || 215;
+      const guess = flown > 50000 ? now - (flown / block + 900) * 1000 : null;
+      const plausible = (t) => t && now - t < ((flown + left) / (block * 0.6) + 1800) * 1000;
+      const dep = j.dep && !j.dep.est ? (j.dep.t - off) * 1000 : plausible(guess) ? guess : null, est = !j.dep || j.dep.est;
       if (dep) {
         a1 = tr(est ? "Start ca. {time}" : "Start {time}", { time: clockAt(dep) });
         a2 = tr(est ? "vor ca. {d}" : "vor {d}", { d: fmtTime((now - dep) / 1000) });
@@ -6970,6 +6972,40 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });
+  // the choices of three (orbit, the Öffis' motion, text size) as segments side by side: buttons made from the
+  // select's options (already translated), the select stays hidden and keeps the value and its own change handler
+  for (const sel of panel.querySelectorAll(".set-seg select")) {
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-labelledby", sel.getAttribute("aria-labelledby"));
+    const sync = () => { for (const b of seg.children) b.setAttribute("aria-pressed", String(b.value === sel.value)); };
+    for (const o of sel.options) {
+      const b = Object.assign(document.createElement("button"), { type: "button", value: o.value, textContent: o.textContent });
+      b.addEventListener("click", () => { if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); } });
+      seg.append(b);
+    }
+    sel.addEventListener("change", sync);
+    sel.after(seg);
+    sync();
+    btn.addEventListener("click", sync);
+  }
+  // the (i) beside a row folds its longer explanation out under it
+  for (const b of panel.querySelectorAll(".set-info")) {
+    b.addEventListener("click", () => { const note = $(b.getAttribute("aria-controls")), show = note.hidden; note.hidden = !show; b.setAttribute("aria-expanded", String(show)); });
+  }
+  // the groups (one open at a time): closed, each names what is in it, in the words of its rows; rows that do not
+  // apply here (aircraft without a relay, voice in a language without one) are left out, a group with none is gone
+  const groups = () => {
+    $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
+    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys)")) {
+      const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
+      g.hidden = !rows.length;
+      g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
+    }
+  };
+  groups();
+  btn.addEventListener("click", groups);
 }
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, after) {
