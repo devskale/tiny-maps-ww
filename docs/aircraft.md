@@ -259,7 +259,9 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   of 2.2 CSS px for the PAPI, 1.3 for the others), so a PAPI still shows 4 to 7 km out on final; tested against the
   map's depth, writing none. Only from zoom 12.5 or with the camera under 2.5 km, only for the airports within 25 km of
   the camera or 8 km of the view's middle; positions and colours worked out per frame in JS, one instanced draw.
-  Not on the globe (below zoom 12 on the world map). Not drawn: approach lights, centreline and touchdown zone
+  On the globe (the world map below zoom 12, where the cockpit lies 6 km out on final) their places are blended from
+  the flat map's and the globe's as MapLibre blends its tiles; the angles are the flat camera's (the earth's curve over
+  7 km lowers a PAPI 4 m, 0.03 degree). Not drawn: approach lights, centreline and touchdown zone
   lights, the yellow last 600 m of the edges, the real PAPI places (OpenStreetMap rarely has them). `?test`:
   `__papi()` lists each unit near the camera with its angle and share of white, `__lightStats` the time per frame,
   `__lightsSun = -10` makes it night, `__lightsOff` switches them off. Measured 2026-12-06 (headless Chromium,
