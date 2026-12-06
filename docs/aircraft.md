@@ -532,10 +532,18 @@ colours only, nothing copied):
 | biz | business jets | large landscape screens, dark panels, cream headliner and seats, touch controllers |
 | ga | Cessna 172 and kin (twins and helicopters share it) | one-piece windshield, the six round instruments live, radios' stack, yokes out of the panel |
 
-Measured (headless Chromium, software GL): 1,750 to 3,550 triangles a deck, 3 draw calls, the deck built in 60 to
-900 ms (mostly painting the atlas; 1024 px atlas and smaller pages on a phone). In the app on a phone-sized viewport
-(390 x 844, two device pixels) at night the cockpit layer took 1.2 ms a frame on average, 3.4 ms at most, painting the
-flight and map displays every frame included; the frame rate there is set by the map in software GL.
+Measured (headless Chromium, software GL, so the GPU's work is done by the CPU; no real phone was measured): 1,750
+to 3,550 triangles a deck, 3 draw calls, the deck built in 60 to 900 ms (mostly painting the atlas; 1024 px atlas and
+smaller pages on a phone). The deck's JavaScript a frame: about 1 ms on average, 4.8 ms at most, painting the flight
+and map displays every frame included. In the app on a phone-sized viewport (390 x 844, two device pixels), cockpit
+view, frames a second: 30 with the drawn 2D frame, 21 with the 3D camera but the deck left out (the wider view shows
+more map), 9.5 with the deck. The difference is the deck's pixels shaded on the CPU by the software renderer; a
+phone's GPU does that work itself, but it was not measured on one. The deck is drawn near to far so hidden walls are
+not shaded, and the screens' glow on the panels is only computed from dusk on.
+
+What the displays show and do not: speed is the ground speed (no airspeed in the data); the engine values are
+estimates from the flight phase; height is the reported altitude, moved on smoothly by the drawn pose between
+readings; attitude, heading and climb come from the drawn pose every frame.
 
 Checking: `scripts/aircraft-cockpits.html` renders every family standalone over a painted sky and ground (`?f=a320`,
 `&sun=-20` night, `&sun=1` dusk, `&yaw=`, `&pitch=`, `&fov=`, `&eye=x,y,z` a free eye for looking at the whole deck,
@@ -554,7 +562,9 @@ The upper deck runs to about 40 % of the length on the -400 and the -8I and rise
 the nose. The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck (27 %), no cabin
 windows, the main deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type
 code, so the cargo airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux,
-Kalitta, Atlas, AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others).
+Kalitta, Atlas, AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others). Not done: the cargo door is painted on
+both sides (the real one is on the left only), the nose cargo door's seam is not drawn, the nose and cockpit windows
+are as before.
 
 ## Weak points
 
