@@ -4235,7 +4235,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
+  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4367,7 +4367,7 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h });
+  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h, gear: P?.gear, gearDown: P?.gearDown, gearT: P?.gearT });
   if (!a.ground) f.wasAir = true;
   // (the announcements: what is known, put in words by cabinWords)
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
@@ -4379,12 +4379,45 @@ function flyPhase(f, a, P) {
   if (st === "L" || (ph === "approach" && r?.to && gcm(a, r.to) < 60000)) cabinSay(f, "approach", vars);
   if (a.ground && f.said?.has("approach") && (a.gs ?? 0) < 40 && city) cabinSay(f, "landed", vars);
   if (ph === "goaround" && !f.said?.has("goaround")) cabinSay(f, "goaround", vars);
-  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field, and the height called down)
+  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
   if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
     const agl = P.h / 0.3048;
-    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(/^A[0-9]/.test(a.t || "") || /^BCS/.test(a.t || "") ? "airbus" : /^B[0-9]/.test(a.t || "") ? "boeing" : "other"); }
-    for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
+    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(flyFamily(a)); }
   }
+  // (the departure: opened on the ground at the stand or rolling to the runway, never after flying in to land; see
+  // site/departure.mjs. Once, the voices for it made ahead now)
+  if (!f.depTried && f.cabin && flySound()) {
+    f.depTried = true;
+    if (a.ground && !f.wasAir && (a.gs ?? 0) < 40 && !/^L:/.test(a.st || "")) import(`./departure.mjs?v=${V}`).then((m) => {
+      if (flying !== f) return;
+      const g = air.groundOf?.(f.hex), names = f.cabin.names(LANG, a.airline || f.info?.airline?.name || "", r?.to ? r.to.city || r.to.name || "" : "");
+      const say = (opts) => (text) => enVoice().then((e) => e?.synthesize(text, opts));
+      f.dep = m.departureSound({ cabin: f.cabin, cs: a.cs || "", lang: LANG, airline: names.airline, city: names.city, ends: g?.ends || [], arrived: !!(r?.to?.icao && r.to.icao === g?.icao), quiet: () => !flySound(),
+        cabinSynth: (LANG === "de" || LANG === "en") && HAS_VOICE ? (text) => loadVoice()?.then(() => voice.engine?.synthesize(text, 0)) : null,
+        ctrlSynth: say({ voice: "F2", speed: 1.12, pitchRange: 0.8 }), crewSynth: say({ voice: "M2", speed: 1.15, pitchShift: -0.1, pitchRange: 0.7 }),
+        onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
+    }).catch(() => {});
+  }
+  if (f.dep) {
+    const g = air.groundOf?.(f.hex);
+    f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
+      here: g?.here || null, ahead: g?.ahead || null, rwAhead: g?.rwAhead || "" });
+  }
+  // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
+  if ((f.view === "cockpit" || ph === "approach" || st === "L") && f.cabin && flySound() && a.cls !== "H") calloutWords(f, flyFamily(a));
+}
+const flyFamily = (a) => (/^A[0-9]/.test(a.t || "") || /^BCS/.test(a.t || "") ? "airbus" : /^B[0-9]/.test(a.t || "") ? "boeing" : "other");
+// the radio altimeter's callouts ("five hundred", "fifty", "retard"): the English voice's male voice, flat and a
+// little low as a flight deck's synthetic voice, in a worker of its own (tts/en.mjs without the German voice); each
+// word made once a page and kept, handed to the cabin as samples (site/cabin.mjs prepareCallouts, radioAlt). Without
+// the voice the cabin plays a tone for each
+let raVoice = null;
+const raMade = new Map();
+const enVoice = () => (raVoice ??= voiceEngine(new URL(`/tts/en.mjs?v=${DV}&de=0`, location.href).href).catch(() => { raVoice = null; return null; }));
+function calloutWords(f, family) {
+  if (f.raFor === family) return;
+  f.raFor = family;
+  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => raMade.get(w) ?? e.synthesize(w, { voice: "M2", speed: 1.05, pitchShift: -0.25, pitchRange: 0.15 }).then((r) => (raMade.set(w, r), r))));
 }
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
@@ -4686,6 +4719,14 @@ function flyStep() {
   }
   f.lostAt = 0;
   f.last = { ground: a.ground, gs: a.gs };
+  // (the height callouts: every frame against the drawn height, in the cockpit and the chase view)
+  if (f.cabin && (f.view === "cockpit" || f.view === "chase") && flySound() && a.cls !== "H") f.cabin.radioAlt(P.h, { ground: a.ground });
+  // (where the sound is heard from, twelve times a second: in the cockpit, or outside at the camera, f.ear from the last
+  // frame's camera, turned as it looks)
+  if (f.cabin && now - (f.sndAt || 0) > 80) {
+    f.sndAt = now;
+    f.cabin.listen({ view: f.view, ear: f.ear, hdg: P.hdg, bearing: (f.cam?.bearing ?? f.bear) + f.lookB, pitch: Math.max(0, Math.min(89, (f.cam?.pitch ?? 70) + f.lookP)), v: P.v });
+  }
   if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
@@ -4773,6 +4814,8 @@ function flyStep() {
     } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    // (the aircraft as heard from the camera: metres east, north and up)
+    f.ear = [-Math.sin(b * Math.PI / 180) * D, -Math.cos(b * Math.PI / 180) * D, S * 0.1 - up];
     // (zoomed far out, on a long flight to see its whole route: the camera turns from behind the aircraft to above it,
     // over a factor of 40 to 4,000 of the distance, the aircraft staying in the middle)
     if ((f.far || 1) > 40) { const t = Math.min(1, Math.log(f.far / 40) / Math.log(100)); cam.pitch = cam.pitch + (20 - cam.pitch) * t; }

@@ -31,7 +31,14 @@ export async function load() {
     rate: 24000,
     ready: german.loading,
     // F2: the female voice, like the German one
-    async synthesize(text) {
+    async synthesize(text, speaker) {
+      // a voice of its own for plain English words (the flight deck's callouts in flying along: { voice: 'M2', pitchShift,
+      // speed, pitchRange }): no German names, no mix, as asked
+      if (speaker && typeof speaker === 'object') {
+        const { ids, stress } = phonemizer.phonemize(text);
+        const audio = voca.synthesize(ids, stress, { voice: speaker.voice || 'M2', speed: speaker.speed || 1, pitchShift: speaker.pitchShift || 0, pitchRange: speaker.pitchRange ?? 1 }).audio;
+        return { audio: mix.limit(audio), rate: 24000 };
+      }
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
       if (!NOMIX && !german.de && germanWords(text, isEnglish).length) await mix.waitFor(german.loading, 8000);
       const parts = german.de ? germanSpans(text, isEnglish) : null;
