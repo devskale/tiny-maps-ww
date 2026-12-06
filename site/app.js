@@ -4067,8 +4067,12 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   if (flying) stopFly(true);
   closeCard();
   flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
-    pad: map.getPadding(), route: airRouteOn(), infoAt: 0 };
+    pad: map.getPadding(), route: airRouteOn(), infoAt: 0, clamp: map.getCenterClampedToGround?.() ?? true };
   document.body.classList.add("flying");
+  // (the camera looks at the aircraft where it flies, its centre up there: MapLibre pulls the centre down to the
+  // ground unless told not to, and the chase camera then aimed at the ground under the aircraft, the cockpit's sat a
+  // few metres over the fields)
+  map.setCenterClampedToGround?.(false);
   air.ride(hex);
   // (the map's own dragging, turning and zooming off while flying along: a drag looks round instead, see below)
   flying.handlers = ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "keyboard", "doubleClickZoom"].filter((k) => map[k]?.isEnabled?.());
@@ -4098,6 +4102,8 @@ function stopFly(quiet = false, note = "") {
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  try { map.jumpTo({ elevation: 0 }); } catch {}
+  map.setCenterClampedToGround?.(f.clamp);
   camLimits();
   map.setPadding(f.pad || { top: 0, bottom: 0, left: 0, right: 0 });
   if (!quiet) map.easeTo({ pitch: Math.min(60, map.getPitch()), zoom: Math.min(map.getZoom(), 14), bearing: map.getBearing(), duration: reduceMotion ? 0 : 900 });
