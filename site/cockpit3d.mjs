@@ -250,7 +250,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   const buildMs = performance.now() - t0;
 
   /* the values the displays show: smoothed from the pose every frame */
-  const vals = { pitch: 0, roll: 0, gs: 0, ias: 0, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
+  const vals = { pitch: 0, roll: 0, gs: 0, ias: null, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
   let lastH = null, lastT = 0, n1 = 0.2;
   function update(v, now) {
     const dt = lastT ? Math.min(0.2, (now - lastT) / 1000) : 0;
@@ -262,12 +262,36 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
     n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
   }
+  // what each page shows, rounded to about a quarter of its pixels: a page is painted and uploaded again only when
+  // that changes, at most 30 times a second (a quiet cruise repaints almost nothing)
+  const q = (v, s) => Math.round((v || 0) / s);
+  function keyOf(name, s) {
+    const hd = s.hdg ?? 0, to = s.to ? [s.to.id, q(s.to.brg - hd, 0.1), q(s.to.dist, 0.1)].join() : "";
+    const sel = [s.selAlt, s.selHdg, s.qnh, s.std, s.modes?.join("+")].join();
+    const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg].join();
+    const pf = [q(s.pitch, 0.04), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.1), q(s.alt, 1), q(s.vs, 25), q(hd, 0.06), s.phase, s.ground, sel].join();
+    switch (name) {
+      case "pfd": return pf;
+      case "pfdw": return pf + "|" + ndk;
+      case "nd": case "ndw": return ndk;
+      case "stby": return [q(s.pitch, 0.2), q(s.roll, 0.3)].join();
+      case "six": return [q(s.pitch, 0.1), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.2), q(s.alt, 1), q(s.vs, 10), q(hd, 0.1)].join();
+      case "lcd": return sel;
+      case "baro": return [s.std, s.qnh].join();
+      case "xpdr": return s.squawk || "";
+      case "ewd": case "ewdw": return [q(s.n1, 0.002), s.gear > 0.5, s.phase, s.ground, q(s.alt, 500)].join();
+      case "sd": case "sdw": return [s.ground, q(s.alt, 50), q(s.vs, 50), Math.floor((s.t || 0) / 30), Math.floor(Date.now() / 60000)].join();
+      default: return [s.from?.id, s.to?.id, q(s.to?.dist, 1)].join();
+    }
+  }
   function paint(now, force) {
     gl.bindTexture(gl.TEXTURE_2D, tDisp);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (const [name, p] of Object.entries(pages)) {
-      if (!force && now - p.at < p.every) continue;
-      p.at = now;
+      if (!force && now - p.at < Math.max(33, p.every)) continue;
+      const key = keyOf(name, vals);
+      if (!force && key === p.key) continue;
+      p.key = key; p.at = now;
       paintPage(name, p.g, p.w, p.h, vals, style);
       // (the page into its place: WebGL's rows run bottom up, the texture's v from the bottom as the quads take it)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);
@@ -318,6 +342,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   }
 
   let L = lighting(30, norm([0.4, 0.3, 0.8])), lastPaint = 0, lightV = 0;
+  // (the screens' glow: their places once, in one array)
+  const lightArr = new Float32Array(S.lights.slice(0, 8).flat());
   /* the cache: the deck drawn into a texture only when what it shows changes (the look, the light, a lever, the size);
      every frame only the screens and one copy of the texture over the whole view. The deck is fixed to the camera,
      so a quiet cockpit costs a fraction of drawing it */
@@ -367,7 +393,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform4f(prog.u.u_glass, L.glass.c[0], L.glass.c[1], L.glass.c[2], L.glass.a);
       const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
-      if (nl) gl.uniform4fv(prog.u.u_lights, new Float32Array(S.lights.slice(0, nl).flat()));
+      if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tAtlas); gl.uniform1i(prog.u.u_atlas, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tGlow); gl.uniform1i(prog.u.u_glow, 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.uniform1i(prog.u.u_disp, 2);
