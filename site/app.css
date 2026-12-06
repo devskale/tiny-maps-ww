@@ -1263,7 +1263,8 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-vals div { padding: 6px 8px; background: rgb(255 255 255 / .07); }
 .fly-vals dt { font: 600 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #C9D3DF; }
 .fly-vals dd { margin: 4px 0 0; font: 700 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.fly-ctl { position: absolute; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px)); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
+/* (above the footer's links, which must stay readable: the map's credits) */
+.fly-ctl { position: absolute; left: 50%; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
 .fly-row { display: flex; gap: 8px; }
 .fly-views { display: flex; background: rgba(10, 14, 20, 0.92); }
 .fly-views button, .fly-route { padding: 14px 16px; border: 0; background: transparent; color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
@@ -1278,7 +1279,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 /* flying along: the map's own buttons make room for the strip (it has its own), and the place's name stands above the
    strip's buttons, a little smaller */
 .flying .controls { display: none; }
-.flying .where { bottom: calc(max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px)) + var(--fly-ctl-h, 110px) + 8px); }
+.flying .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 8px); }
 .flying .bezirk { font-size: 34px; -webkit-text-stroke-width: 4px; }
 .flying .sign { font-size: 15px; }
 @media (max-width: 640px) {
@@ -1337,4 +1338,49 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-cockpit { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .fly-cockpit svg { width: 100%; height: 100%; display: block; }
 /* (the side windows are open too: the legend would show through them) */
-body.in-cockpit .legend { visibility: hidden; }
+/* (in the cockpit the map shows only through the windows: no place pins or names floating over the deck) */
+body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-marker, body.in-cockpit .radar { visibility: hidden; }
+/* the place below as a third line in the strip (cockpit view), the strip folding to one slim line by a tap */
+.fly-strip { pointer-events: auto; cursor: pointer; }
+/* the place below in the cockpit: one calm line in the sky under the strip, white on nothing, fading in when it changes */
+.fly-over { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: baseline; gap: 8px; max-width: calc(100vw - 48px);
+  pointer-events: none; color: #F5F8FC; white-space: nowrap; text-shadow: 0 1px 3px rgb(10 18 30 / .55), 0 0 1px rgb(10 18 30 / .6); opacity: 0; transition: opacity .6s; }
+.fly-over.on { opacity: 1; }
+.fly-over small { font: 600 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.fly-over span { font: 700 20px/1.1 var(--font-ui); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; }
+.fly-over[hidden] { display: none; }
+.fly-fold { margin-left: auto; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: #F2F5F8; cursor: pointer; }
+.fly-fold svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.fly-strip.folded { flex-direction: row; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; width: auto; max-width: calc(100vw - 24px); }
+.fly-strip.folded .fly-times, .fly-strip.folded .fly-vals, .fly-strip.folded .fly-bar, .fly-strip.folded .fly-text b { display: none; }
+.fly-strip.folded .fly-head { gap: 10px; min-width: 0; }
+.fly-strip.folded .fly-cs { font-size: 17px; padding: 5px 6px; }
+.fly-strip.folded .fly-text { flex-direction: row; align-items: center; gap: 10px; }
+.fly-strip.folded .fly-prog { order: 2; gap: 4px; }
+.fly-strip.folded .fly-fold { order: 3; }
+.fly-strip.folded .fly-fold svg { transform: rotate(180deg); }
+/* the cockpit's deck switch: 3D or the drawn frame, only while the cockpit is chosen */
+.fly-deck { display: flex; border: 2px solid #F2F5F8; }
+.fly-deck[hidden] { display: none; }
+.fly-deck button { padding: 0 10px; min-height: 40px; border: 0; background: transparent; color: #F2F5F8; font: 700 15px/1 var(--font-ui); cursor: pointer; }
+.fly-deck button[aria-pressed="true"] { background: #F2F5F8; color: #0E141B; }
+.fly-deck .fly-lab { border-left: 2px solid #F2F5F8; }
+/* flying along on a narrow phone: the views and the 3D/2D switch share the row, so the views get less air and the
+   switch is compact (the German "Verfolger Cockpit Seite" ran together) */
+@media (max-width: 480px) {
+  .fly-views button { padding: 14px 9px; font-size: 13px; letter-spacing: .02em; }
+  .fly-deck button { padding: 0 7px; font-size: 13px; }
+  .fly-row { gap: 6px; }
+}
+
+/* riding along: the card's fold chevron (only then), and the folded card: its head and the ride buttons, no stops */
+.card-fold { display: none; }
+.riding .card-fold { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.card-fold svg { width: 20px; height: 20px; transition: transform .2s; }
+.card.ride-fold .card-fold svg { transform: rotate(180deg); }
+.riding .card.ride-fold .stops, .riding .card.ride-fold .card-status, .riding .card.ride-fold .card-lines, .riding .card.ride-fold .veh-ad { display: none; }
+/* riding along the ride buttons are the card's last row: with "route here" and "report" below them the sticky row slid up
+   to its own place at the end of the list */
+.riding #cardRoute, .riding #cardReport { display: none !important; }
+/* the ride buttons' band across the whole card, over its side padding (it stopped 14 px short of either edge) */
+.card-ride-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }

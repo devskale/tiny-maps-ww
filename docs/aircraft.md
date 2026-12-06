@@ -428,49 +428,266 @@ aircraft standing in the air) on both recordings.
 ### On the ground: the taxiway network (2026-12-06)
 
 ADS-B positions on the ground are tens of metres off and come seldom; drawn straight between them aircraft stood and
-slid on the grass beside the taxiways. Now `site/ground.mjs` moves a ground aircraft along its airport's network:
+slid on the grass beside the taxiways. `site/ground.mjs` moves a ground aircraft along its airport's network:
 `site/data/taxiways/<ICAO>.json` (OpenStreetMap, ODbL: taxiways, taxilanes, runways, stands' lead-in lines with their
-heading, holding points; per airport 20 to 210 KB before compression, in decimetres from the airport), built offline
-by `scripts/fetch_taxiways.py` for the relay's 46 airports (Austria's six, the European capitals' and hubs'); the site
-only serves the files, nothing asks Overpass when a page is open. Ways that end a few metres short of another (a
-stand's lead-in line) are joined to it.
+heading, holding points; per airport 20 to 235 KB before compression, in decimetres from the airport), built offline
+by `scripts/fetch_taxiways.py` for the relay's 46 airports; the site only serves the files, nothing asks Overpass when
+a page is open. Ways that end a few metres short of another (a stand's lead-in line) are joined to it. Since
+2026-12-06 (later) a file also has the taxiways' names (`r`, and `w` per edge); only LOWW and EDDF are fetched again
+so far, the other 44 work without them.
 
-- A reading is snapped within 60 m (edges along its track first). On the way already planned it only says how far
-  along it is (behind where it is drawn: it waits). Else the shortest way from where it is drawn (A*, no U-turns),
-  from the junction behind it when it went the other way there (moved across over 3 s), never a long detour. Once
-  unexplained a reading is left out; twice running it is followed freely, blended (a tow to a hangar, a taxiway OSM
-  lacks).
-- Between readings it rolls on at the reading's speed, easing off over 30 s, slower in curves (1.5 m/s2 sideways),
-  never backwards; standing it stays put. Its nose looks along the line ahead.
-- A slow reading within 45 m of a stand: onto the stand and turned to its heading. Stopped on a runway: lined up
-  along it, facing the way the aircraft reports it faces (its own track as sent, not the course since the last
-  reading, which may still be the taxiway it came along). A stop read up to 150 m behind where it is drawn on the way
-  planned: it stops where it is (no turning round to it).
-- The take-off roll and a fast roll-out stay with the runway logic (which waits while the network has the aircraft
-  and starts afresh from where it is drawn); any ground reading over 22 m/s (43 kt) is a roll, never held to taxi
-  speed. Below 12 m/s after landing the network takes it to the next exit ahead (and a late roll-out reading does not
-  hand it back). Every hand-over blends from where it is drawn.
+#### Drawn a little behind real time (2026-12-06, later)
 
-Measured (`scripts/test_air_ground.mjs`: taxi-out, line-up and take-off; landing, roll-out, exit and stand; VIE 29 and
-FRA 25C; readings with a wandering 15 m bias and 6 m noise, every 2, 10 and 30 s): see the commit; at VIE off the
-centrelines p95 0 to 1 m (was 15 to 32 m), sideways p95 1 to 2 m/s (was 10 to 40), jumps under 1 m, lined up within
-1.7 m and 0 degrees, parked on the stand.
+The first version guessed: between readings it ran on along the network and picked a branch at every fork. With
+readings every 4 s at VIE it still took wrong exits ("er fährt da irgendwelche Ausfahrten"), turned round after
+landing and rolled on past stops. Now nothing is guessed:
 
-Since: beyond the last reading it never runs past a fork the readings have not shown (two or more ways on within 70
-degrees, stand lead-ins not counted), braking for it; after landing the guessed way leaves the runway at the first
-rapid exit; a reading the network cannot explain keeps the way it has, and only the second one over 30 m off moves
-it onto the network at the reading's place (blended over 5 s): it never leaves the network for this (off the
-network p95 0 m in every run). Standing under 1 kt on a taxiway it brakes to a stop where it is (2 m/s2); a stop on
-its way nearer the way than a stand is a hold, not parking. The VIE runway-exit zig-zag and middle knot and the FRA
-exit, crossing and stand tangles are gone from the frame sheets.
+- What each edge is, from the network's shape for every airport (`buildGraph`, `cls`): taxiway, apron taxilane (or a
+  taxiway named "TL ..."), a way off or onto a runway (a run of taxiway under 900 m between junctions that ends on a
+  runway: exits, rapid exits, entries, crossings), runway, stand lead-in. Not by the name "Exit": at VIE OSM names the
+  bends between the two parallel taxiways so.
+- Each ground reading becomes a key on the way the aircraft took: the cheapest route from the last key (`route`: a
+  metre of taxiway costs 1, taxilane 1.2, way to a runway 1.7, runway or lead-in 4 (a runway 1 when the way starts or
+  ends on it), every turn over 35 degrees 0.25 m a degree; no U-turn: no turn over 135 degrees at a junction, over 100
+  at speed; no detour over 1.6 times the straight line plus 40 m). The reading's place is chosen with the way: each
+  edge within 60 m is scored by its distance, its angle to the track and its kind, plus half the route's cost beyond
+  the straight line, so a reading beside a junction goes on the way the aircraft can come along.
+- The aircraft is drawn at a time `tau` behind real time: 1.6 times the gap between its ground readings plus their
+  age plus 3 s (5 to 30 s; at VIE 7 to 10 s). Between keys the distance runs as a cubic with the readings' speeds as
+  slopes (never back); the drawn time runs at 0.6 to 1.35 times real time to keep the delay, up to 6 times where the
+  readings show it standing (unseen); it never passes the last key: the aircraft brakes and holds there until the next
+  reading. A standing aircraft is wound on in time at its place, and a reading that moves on gets its key after the
+  drawn time.
+- After landing the network takes the roll-out at the first ground reading after touchdown (the runway logic's
+  roll-out, or simply the first ground reading after air ones: at VIE the runway logic sometimes called a landing a
+  take-off), at any speed, from where the aircraft is drawn: 4 s guessed on along the runway braking at 2.5 m/s2,
+  then the readings. The drawn time slows to 0.75 of real time over a few seconds, so the roll-out is drawn a little
+  longer and gentler than the real one while the delay builds up, and the exit is known from the readings before the
+  aircraft gets there: it turns off where the readings did, never rolls past it and never turns round on the runway.
+  Rolling on the runway a reading counts on the runway rather than on an exit beside it. A reading behind where it is
+  drawn on its own way is left out. When the network takes an aircraft from a free or runway-logic drawing past the
+  exit it took (a page opened mid roll-out), it starts from the junction behind it (up to 80 m), as far along the exit
+  as it had come, moved across over 3 s. Once the network has it, only a take-off roll (getting faster on a runway,
+  not within 3 minutes of a landing) gives it back to the runway logic.
+- Lining up (standing on a runway, or rolling on it over 13 m/s) the delay is worked off; the take-off roll goes to
+  the runway logic from where it is drawn, blended into real time over 4 to 12 s (a slightly quicker roll). The hand-
+  over sets the free prediction's last place to the drawn one too: before, the free prediction had already moved on
+  to real time and "never backwards" pulled the aircraft there in one frame (a jump of up to 360 m at lift-off).
+- Pushback: slowly (0.3 to 4 m/s) against the heading it reports (the relay sends the heading on the ground), from
+  standing: drawn tail first until it stands again. A slow reading within 45 m of a stand: onto the stand, turned to
+  its heading. Standing on a runway: lined up the way it faces. The nose turns at most 25 degrees a second.
+- A reading after a long gap far along the network (over 400 m, or 40 s at its speed) starts it afresh there,
+  blended over 5 s; one the network cannot explain is left out, the second running over 30 m off starts it afresh.
+  After any gap over 20 s it sets off for the new reading only shortly before it (the wait skipped, unseen).
+- Rows the relay carries on (a ground reading over 15 s old is sent again at the same place with the age 0 and the
+  real age in the last column) are no new reading: taken as one, they put a key at "now" and squeezed the next real
+  reading's way into a fraction of a second (drawn at up to 312 m/s). `scripts/test_air_real.mjs` sends rows as the
+  relay does.
+- The route ribbon's flown part (`flown()` in site/aircraft.mjs) is the way the aircraft was drawn (a place whenever
+  the heading turned 3 degrees, the height changed 25 m or 15 s went by), after the relay's trail up to where the page
+  started drawing it (its ground points put on the network, its heights eased into the drawn one over 4 km). Before,
+  this page's readings were drawn into it: they lie ahead of the aircraft (seconds old, the aircraft drawn behind or
+  braking), beside the taxiway and at barometric height, which drew the spike forward and back at taxi, take-off and
+  landing.
 
-Weak: the back-and-forth count (a half second's move against the one before) is 0 to 3 per run, not 0 (re-anchoring
-after a wrong branch, and once a spur up a taxilane past the turn to the VIE apron); with readings every 10 to 30 s
-it lags the truth by 50 to 200 m (median), more than before at forks (it waits there for a reading), and it still
-rolls on to a stand or a line-up the real one already stands at (200 m in the worst run); in the 20 s mid-taxi hold
-it moves 0 to 25 m at VIE and up to 115 m at FRA with readings every 10 s (an overshoot, then a re-anchor); with
-readings every 30 s an aircraft may line up past the real place and turn round there; pushback is not drawn tail
-first; holding points are not stopped at unless the readings stop there.
+#### Behind real time in the air too, near the ground (2026-12-06, evening)
+
+The roll-out still went too far: the readings say "on the ground" up to 20 s after the drawn touchdown, and until
+then the runway logic carried the aircraft on at the readings' approach speed (its brake limit never braked: a `max`
+with the follower's own speed). Now the delayed playback reaches into the air:
+
+- A reading that comes while the aircraft is drawn behind waits in `p.q`; `advance` plays it when the drawn time
+  (real time less `p.dly`) reaches it. On an approach held by a runway's line, below 1200 m, the delay grows to 20 s,
+  the drawn time running 8 % slower (unseen at approach speed); otherwise it shrinks, the drawn time 6 % faster; in
+  cruise there is none (0.0 s above 3000 m in both recordings). So at touchdown the readings of the next 17 to 18 s
+  are already there: the roll-out follows them, and the network takes it at the first ground reading with the delay
+  it has, every later reading at once, so the exit it takes is known.
+- After touchdown the drawn speed is never above the last reading's less 1.8 m/s2 (1.5 long bodies, 2.1 small) from
+  2 s after it, and the follower never speeds up on the ground.
+- Rolling on a runway with no newer reading, the network brakes on along the runway (4 s at a time) instead of
+  holding there; a reading behind it on the runway lets it brake harder, one far ahead is reached along the runway.
+- A take-off handed to the runway logic keeps the network's delay: the readings after the drawn time are played again
+  (`p.rx`, the last two minutes of rows, `p.bh` of bases), the ground readings among them left to the runway logic;
+  the delay is worked off in the climb. No catching up while lining up any more.
+- The route ribbon's relay part (from before the page drew the aircraft): ground places only on a runway, on its
+  centreline (the taxi part scattered over the apron, the V in the user's screenshot), no place turning back by more
+  than 120 degrees, and climbing after a take-off never lower than the place before up to 2 km.
+
+Roll-outs on the two VIE recordings (14 landings on runway 34, `--roll`): U-turns 0, back onto the runway 0, delay at
+touchdown 17 to 18 s (6 s where the approach was short); the drawn exit against the readings' first place off the
+runway p50 -68 / +17 m (14 m to 323 m early in 4 cases, where the drawn aircraft left the line in a blend); largest
+acceleration within 15 s of touchdown p50 5.6 and 4.7 m/s2, of lift-off p50 4.5 m/s2. The drawn speed 500 m past the
+drawn touchdown is still 5 to 15 m/s above the readings' (the drawn touchdown is 400 m past the threshold, the real
+one often later). A still of a departure's card at VIE (local replay) shows the ribbon along the runway, no
+apron zigzag.
+
+Measured with `scripts/test_air_real.mjs REC.jsonl ICAO [--site DIR] [--sheets DIR] [--wrong]`: real adsb.fi
+answers recorded on 2026-12-06 (VIE 10 nm and FRA 6 nm, each every 4 s, 22 min; and a second 24 min VIE recording),
+played through the page's code at 10 frames a second, judged against the readings. Before = the round before
+(2026-12-06, commit e2dd8bbc), after = now.
+
+| VIE, 22 min, 36 aircraft | before | after |
+| --- | --- | --- |
+| drawn way to each taxiing reading (30 s before to 90 s after it), p95 / max | 13 / 57 m | 5 / 28 m |
+| stretches of 30 m that no reading within 60 s shows | 19 | 8 |
+| fastest drawn by the network (half second) | - | 77 m/s (a roll-out at touchdown speed) |
+| U-turns / back onto the runway, 7 landings | 2 / 0 | 0 / 0 |
+| back and forth (a half second's move against the one before) | 34 | 4 |
+| rolled past a stop, max | 67 m | 0.3 m |
+| pushbacks drawn tail first | 0 of 3 | 2 of 3 |
+| heading rate max | 540 deg/s | 54 deg/s |
+| ribbon off the drawn way p95 / max, height off max | 16 / 537 m, 108 m | 4 / 29 m, 2.5 m |
+| largest acceleration within 15 s of touchdown, p50 / max | 5.5 / 51 m/s2 | 7.1 / 57 m/s2 |
+| largest acceleration within 15 s of lift-off, p50 / max | 4.5 / 76 m/s2 | 4.5 / 59 m/s2 |
+| delay while moving p50 / p95 / max | 0 | 10 / 21 / 56 s |
+| holds (drawn standing while the readings at its time move) | 66 | 70, about 2 per aircraft |
+
+Second VIE recording (24 min, 49 aircraft, 7 landings on 34): U-turns after landing 4 to 0, back onto the runway 0
+to 0, back and forth 31 to 11, stretches no reading shows 20 to 8, rolled past a stop max 51 to 12 m, ribbon max 520
+to 24 m, delay p50 7.5 s. FRA (readings on the ground 20 to 60 s apart): drawn way to each reading p95 170 to 23 m,
+stretches no reading shows 50 to 22, U-turns after landing 2 to 1, back onto the runway 2 to 2, delay p50 20 s.
+
+Stills of flying along at VIE with the route on (local replay of the recording): the ribbon comes along the entry
+taxiway onto the runway and ends at the aircraft at line-up, climbs with it after lift-off, and follows runway 34 and
+the exit after landing, without the spike.
+
+`scripts/test_air_ground.mjs` (made-up readings) still runs; its "behind the truth" and the line-up and parking
+checks are taken at the truth's moment and now count the delay.
+
+### Cockpits in 3D (2026-12-06)
+
+The fly-along cockpit view (`&cockpit`) draws the aircraft's own flight deck in 3D from the captain's seat, the map
+showing through the windows. Four modules, loaded only when someone takes the cockpit (nothing of it is fetched or
+built for anyone else):
+
+- `site/cockpit-kit.mjs`: the geometry kit. Frames, bevelled prisms over any outline (ear-clipped), rounded boxes,
+  cylinders, tubes, smoothed grids; per corner its place, normal, colour, how open it is to the windows' light, a
+  texture coordinate and a material (matte, painted panel, display, glass, lamp, metal, cloth).
+- `site/cockpit-decks.mjs`: the families as numbers (metres, x forward of the eyes, y left, z up, the origin on the
+  centreline at eye height) and the builder: the window ring from the posts (bars with depth, the glass, the top and
+  sill frames), the roof and ceiling, the side walls and consoles, the rear wall and door, the floor, the glareshield
+  (rounded lip, the autopilot panel with its knobs and windows, the EFIS panels), the main panel with every screen in
+  its bezel and the standby instruments, the pedestal (flight computers or keyboards or touch screens, the levers'
+  quadrant, the radio panels, trim wheels), the overhead panel, sidesticks and armrests or yokes on columns, the
+  Airbus tables, the 787's folded head-up displays, the sun visors and window handles, the seats.
+- `site/cockpit-paint.mjs`: the panels' faces painted into an atlas and its glow (switches, push buttons, toggles,
+  knobs, annunciators, keypads; legends are bars of light, never words or a maker's art), and the display pages drawn
+  from the flight: the flight display (attitude from the drawn pitch and bank, speed and height tapes, the climb, the
+  heading tape or arc, the modes for the phase), the navigation display (arc, range rings, track line, the route's
+  end on its bearing and distance), the engine display (fan speed, exhaust temperature, fuel flow: estimated from the
+  phase, the engines' own readings are not in the data), the systems page, the flight computer's plan, the autopilot
+  panel's windows, a small aircraft's six round instruments.
+- `site/cockpit3d.mjs`: the renderer and the camera maths. Drawn as the map's top custom layer in MapLibre's own
+  context, with its own projection (near plane 2 cm; the map's lies far beyond a cockpit) and its own cleared depth.
+  The map's camera stands at the captain's eye (`calculateCameraOptionsFromCameraLngLatAltRotation`), turned by the
+  aircraft's attitude (eased heading, pitch, bank) and the head's look (`camOrient`); the deck is drawn from the angles
+  the map actually got (`viewAxes`), so the two never part. The head turns about the neck 10 cm behind the eyes and
+  leans toward a side window: the near posts move against the far panel. The field of view is wider in the cockpit
+  (62 degrees high on a wide screen, up to 96 on an upright phone so the windscreen keeps some 52 degrees across), the
+  maximum pitch 150 so a drag up shows the overhead; both are put back on leaving. The flight and navigation displays
+  are drawn every frame from the pose the map draws the aircraft at (`air.poseNow`), smooth as in a simulator, the
+  climb from the drawn height's own change; the other pages a few times a second. Light from the sun at the
+  aircraft's place (`sunAt`): sky through the windows and the sun on what faces it by day, warm at dusk, at night only
+  the screens' glow, the backlit legends, faint floods, and the world outside darkened through the glass (the map
+  itself has no night). If anything fails (no WebGL2, a shader that does not compile) the drawn 2D frame of before
+  stays the fallback; `?cockpit=2d` forces it.
+
+Families and what defines them (studied from photos of the real decks on Wikimedia Commons; proportions, layout and
+colours only, nothing copied):
+
+| family | types | what makes it |
+| --- | --- | --- |
+| a320 | A319/320/321, neo | 6 windows (2 flat windscreen panes, a sliding and a fixed side window a side); 6 square screens: PFD outboard, ND inboard, engine display over systems display in the middle, standby instruments beside; FCU with EFIS panels; sidesticks on the consoles, pull-out tables; 2 levers in detents; slate blue-grey |
+| a330 | A330, A340 | the A320 layout wider, lighter blue-grey; 4 levers on the A340 |
+| a350 | A350 | 6 large landscape screens in one row (outer ones side displays); the windscreen in a dark mask; keyboards with trackballs on the pedestal |
+| a380 | A380 | 8 screens across, keyboards, 4 levers, sidesticks |
+| a220 | A220 | 5 large landscape screens, white-grey lining, light seats, sidesticks |
+| b737 | 737 NG, MD-80, 717, 707 | 3 windows a side; the deep glareshield hood with its ends curving down; MCP; 6 screens; yokes; black trim wheels with a white stripe each side of the pedestal; light Boeing grey |
+| b737max | 737 MAX | 4 large landscape screens |
+| b767 | 757, 767 | classic Boeing EFIS layout, round standby gauges, brown-grey |
+| b777 | 777, MD-11 | 6 large square screens, beige-grey MCP, brown-grey panels, 3 flight computers |
+| b747 | 747-400, -8, freighters | 6 screens, tan-brown, 4 levers, 3 flight computers, on the upper deck |
+| b787 | 787 | 2 windows a side (windscreen, one large side window); 5 large landscape screens; dark panels in a light lining; folded head-up displays |
+| ejet | E170 to E195-E2 | 5 screens in a row, grey-blue, yokes |
+| crj | CRJ, ERJ, RJ85 | narrow and low; 6 small screens; teal grey; yokes with horns |
+| atr, dh8 | ATR 42/72, Q400, C-130, A400M | 5 screens; power and condition levers on a broad pedestal; yokes |
+| biz | business jets | large landscape screens, dark panels, cream headliner and seats, touch controllers |
+| ga | Cessna 172 and kin (twins and helicopters share it) | one-piece windshield, the six round instruments live, radios' stack, yokes out of the panel |
+
+Measured (headless Chromium, software GL, so the GPU's work is done by the CPU; no real phone was measured): 1,750
+to 3,550 triangles a deck, 3 draw calls, the deck built in 60 to 900 ms (mostly painting the atlas; 1024 px atlas and
+smaller pages on a phone). The deck's JavaScript a frame: about 1 ms on average, 4.8 ms at most, painting the flight
+and map displays every frame included. In the app on a phone-sized viewport (390 x 844, two device pixels), cockpit
+view, frames a second: 30 with the drawn 2D frame, 21 with the 3D camera but the deck left out (the wider view shows
+more map), 9.5 with the deck. The difference is the deck's pixels shaded on the CPU by the software renderer; a
+phone's GPU does that work itself, but it was not measured on one. The deck is drawn near to far so hidden walls are
+not shaded, and the screens' glow on the panels is only computed from dusk on.
+
+What the displays show and do not: speed is the ground speed (no airspeed in the data); the engine values are
+estimates from the flight phase; height is the reported altitude, moved on smoothly by the drawn pose between
+readings; attitude, heading and climb come from the drawn pose every frame.
+
+Checking: `scripts/aircraft-cockpits.html` renders every family standalone over a painted sky and ground (`?f=a320`,
+`&sun=-20` night, `&sun=1` dusk, `&yaw=`, `&pitch=`, `&fov=`, `&eye=x,y,z` a free eye for looking at the whole deck,
+`&bare` for cutting stills). The Bogen file "tiny vienna", page "Cockpits 3D", keeps per family the notes, a drawn
+study of the captain's view from the deck's numbers (every screen by its page) and the day and night renders.
+
+Still missing (honestly): the overheads are painted modules, not each type's real layout; the side windows lack
+their rails and the sliding window's mechanism; no tillers, oxygen boxes or flight bags; the A350's and 787's sculpted
+glareshield ends, the E2's landscape screens, the Gulfstream's sidesticks, the Q400's striped lever gate, the
+Cessna's wing roots over the doors are not modelled; helicopters use the small aircraft's deck; no shadows inside
+(the light is per surface, an occlusion share per part and the glareshield's hood shading the panel).
+
+Second round (2026-12-06, later):
+
+- The panels as on the real decks (`site/cockpit-panels.mjs`): the Airbus FCU (speed, heading, altitude and vertical
+  speed windows over their knobs, AP1, AP2, A/THR, LOC, EXPED, APPR, METRIC ALT) and EFIS panels (the pressure window,
+  FD, LS, the map filters, the ND's mode and range rings); the Boeing MCP (course, IAS/MACH, heading, altitude,
+  vertical speed windows; N1, SPEED, VNAV, LVL CHG, LNAV, VOR LOC, APP, HDG SEL, ALT HLD, V/S, CMD and CWS) and its
+  EFIS panels; one layout for the paint and the 3D knobs and windows. The overheads with their systems in place and
+  titled (Airbus: fire panel aft, ADIRS, hydraulics, fuel, electrics, air conditioning, the lights forward; Boeing:
+  IRS, flight controls, fuel, electrics with meters, anti-ice, bleed, pressurization, the lights). The main panels'
+  labelled controls round the screens, the gear lever, the master warning and caution lights.
+- The instruments show what the aircraft sends and nothing made up: speed is labelled GS (ground speed); the altimeter
+  reads on standard pressure above 10,000 ft (the barometric altitude), with STD or QNH under it; the selected altitude
+  and heading as bugs and in the autopilot panel's windows (speed and vertical speed dashed, as when the flight
+  computer flies them); the modes from the modes the aircraft sends; the climb as reported, eased; the squawk on the
+  transponder; the gear as drawn. Dashes where nothing came. The relay passes the autopilot's settings in /flight
+  (`nav`: readsb's nav_altitude_mcp or nav_altitude_fms, nav_heading, nav_qnh, nav_modes, alt_baro; only while the
+  reading is a minute old at most); without it the windows show dashes. The made-up test traffic sends them too.
+- The deck is cached: drawn into a texture only when the look, the light, a lever or the size changes; every frame
+  only the screens and one copy of the texture. Phone-sized viewport, software GL: 23 frames a second with the 3D deck
+  (9.5 before), 55 with the drawn frame; the deck's JavaScript 0.5 ms a frame.
+- In the fly controls a 3D/2D switch while the cockpit is chosen (remembered as `tv-cockpit`; `?cockpit=2d` still
+  forces 2D). A drag right in the cockpit looks right. The world map's purple sky and pink haze (blended in by zoom,
+  so it came and went as one looked up and down) give way to a day's sky in the cockpit. The big place name is hidden
+  there; the place below is a line in the strip ("über Liffol-le-Petit"). The strip folds to one slim line by a tap
+  (remembered as `tv-fly-strip`), folded at first in the cockpit on a phone.
+
+Third round (2026-12-06, evening):
+
+- The Boeing flight and navigation displays drawn in their own manner (the large attitude with the L-shaped aircraft
+  symbol, grey tapes, the vertical speed scale at the right edge, the heading arc, the green mode boxes and CMD; the
+  map mode with the magenta route, its star, the track box, ground speed, the arrival time from distance and ground
+  speed; the true airspeed and the wind dashed, not in the data). Airbus decks keep the Airbus style.
+- The decks' colours and screens after the user's reference pictures: the 737 and 777 dark grey, the A320 a lighter
+  blue-grey, the A350 near black with grey-blue autopilot panels, the A380 light with three more screens on the centre
+  console, the business jet with six screens in a row and three flight computers.
+- Fixed: the speed tape read 0 (the values started with an airspeed of 0, so the ground speed never showed). Each
+  display is painted and uploaded again only when what it shows changes, at most 30 times a second.
+- Outside: the cockpit windows with posts leaning aft, rounded panes with a dark rim, the 787's and A350's curved lower
+  edge (CPW: lean, rad, rim, sag per family); the aft door kept ahead of the tailplane's root; Ryanair's and Wizz Air's
+  colours that read from far away.
+
+### The 747 outside (2026-12-06)
+
+The upper deck runs to about 40 % of the length on the -400 and the -8I and rises over the first six metres behind
+the nose. The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck (27 %), no cabin
+windows, the main deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type
+code, so the cargo airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux,
+Kalitta, Atlas, AirBridgeCargo, Nippon Cargo, Air China Cargo, UPS and others). Not done: the cargo door is painted on
+both sides (the real one is on the left only), the nose cargo door's seam is not drawn, the nose and cockpit windows
+are as before.
 
 ## Weak points
 
@@ -495,5 +712,14 @@ first; holding points are not stopped at unless the readings stop there.
   is an estimate from a typical speed.
 - On the ground at airports without a network file (beyond the relay's 46) aircraft are still drawn straight
   between readings.
+- On the ground an aircraft is drawn 5 to 30 s behind real time (at VIE about 10 s) and holds when its next reading is
+  late; where ground readings come a minute apart (FRA in the 2026-12-06 recording) it holds often and is re-anchored
+  after long gaps; after landing at FRA (no ground readings during the roll-out there) it is still drawn back onto the
+  runway or turned now and then. Near the ground in the air it is drawn up to 20 s behind as well; take-offs still
+  show a hop now and then (up 20 m and down again before the climb: 3 per recording, on main before this round too),
+  and a departure's card can say "Going around" (seen once at VIE). Holds: 70 in 22 min at VIE (a late reading), each a few seconds. The card's speed is the reading's,
+  not the delayed drawn one.
+- Only LOWW and EDDF have the taxiways' names in their network files; the classes come from the network's shape for
+  all, but `python3 -I scripts/fetch_taxiways.py` (46 Overpass requests) would add names everywhere.
 - Far out with many aircraft the frame cost has not been profiled with the grid's extra aircraft (no point sprites
   below a pixel size yet).

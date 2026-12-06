@@ -50,7 +50,7 @@ export function inkOn(hex) {
    version: the .mjs files are cached for a year). SPEC per model id its numbers (kind, cls, L, S, sw, lof, fixed ...),
    modelOf an ICAO type code's model ---------- */
 const SHAPES = await import(new URL("./aircraft-shapes.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-export const { SPEC, modelOf } = SHAPES;
+export const { SPEC, modelOf, freighterOf } = SHAPES;
 // the models of site/aircraft-shapes.mjs, and on top: each model's shadow, its outline from above as flat triangles
 // (from its `plans`; the normal's z the strength there), and the strip a route is drawn with (material 10)
 export function geometry() {
@@ -162,7 +162,45 @@ export function predict(b, T, mode = null) {
 // a reading for an aircraft: its new base, the turn rate and the change of speed from the reading before, the error
 // to where it is drawn (fading out, see advance), and whether it is on a runway's line
 // (Tans: the answer's time, its rows' ages count back from it; T: now, both on the relay's clock)
+// Near an airport an aircraft is drawn a little behind real time (p.dly seconds), so that what it does next is
+// already known from readings that came: on the approach it falls behind gradually (drawn 8 % slower, up to 20 s by
+// touchdown), and the touchdown, roll-out and exit are played from readings already there (on the ground
+// site/ground.mjs keeps the delay and runs it down while taxiing); after take-off the delay the ground playback had is
+// kept through lift-off and worked off in the climb (drawn 6 % faster). In cruise none. A reading that comes while
+// the aircraft is drawn behind waits in p.q until the drawn time reaches it; the last two minutes of readings stay in
+// p.rx, to be played again when a delay is taken on at take-off
 export function ingest(p, row, Tans, T, nowMs, apts = []) {
+  p.apts = apts;
+  const t0 = Tans - (row[10] || 0), lr = p.rx?.[p.rx.length - 1];
+  if (lr && Math.abs(lr.t0 - t0) < 0.05 && lr.row[4] === row[4] && lr.row[5] === row[5]) return false;
+  (p.rx ||= []).push({ row, Tans, t0 });
+  while (p.rx.length > 1 && p.rx[0].t0 < t0 - 120) p.rx.shift();
+  if ((p.dly || 0) > 0.05 || p.q?.length) { (p.q ||= []).push({ row, Tans, t0 }); return true; }
+  return apply(p, row, Tans, T, nowMs, apts);
+}
+// how far behind real time an aircraft is drawn (see ingest): towards 20 s on an approach held by a runway, back to
+// none otherwise, 8 % of the time going up and 6 % going down; on the ground the network keeps its own
+function delayStep(p, T, dt) {
+  if (p.gr?.active) return;
+  const w = p.rw, app = p.base?.air && w?.target && w.mode === "app" && w.K > 0.2 && (p.pose?.h ?? 1e9) < 1200;
+  const want = app ? 20 : 0, d = p.dly || 0;
+  p.dly = d < want ? Math.min(want, d + 0.08 * dt) : Math.max(want, d - 0.06 * dt);
+  if (p.dly < 0.05 && !app) p.dly = 0;
+}
+// a delay taken on (at take-off, from the ground playback): the readings after the drawn time waiting again, the
+// reading before it the one drawn from
+function holdBack(p, T, d) {
+  p.dly = (p.dly || 0) + d;
+  const Td = T - p.dly, rx = p.rx || [];
+  p.q = rx.filter((e) => e.t0 > Td + 0.05);
+  const bh = (p.bh || []).filter((x) => x.t0 <= Td + 0.05);
+  if (bh.length) p.base = bh[bh.length - 1];
+  // (the ground readings played again are not the network's any more: it handed the aircraft over)
+  if (p.gr) p.gr.noUntil = T;
+  if (p.free) p.free.T = Td;
+  if (p.old) p.old.T = Td;
+}
+function apply(p, row, Tans, T, nowMs, apts = []) {
   const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground, real] = row;
   const t0 = Tans - (age || 0), was = p.base;
   // (how old the real reading behind this row is: the relay moves an aircraft on along its way when its reading is
@@ -172,9 +210,15 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   // (the same reading again: compared with what came, not with the base the noise filter below made of it)
   if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
-  const air = alt != null;
-  const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
+  // (around lift-off transponders often still say "on the ground" for a reading or two after the first in the air, and
+  // the aircraft was put back on the runway, rolled and rose again: a ground reading at flying speed right after air
+  // ones, while the height carried on from those is still well above the ground, is taken as in the air, its height and
+  // climb carried on. A real landing is slower or comes down to the ground on its own)
+  let air = alt != null, held = null;
+  if (!air && was?.air && (gs || 0) > 70 && t0 - was.t0 < 20) { const q = predict(was, t0); if (q.h > 8) held = q; }
+  if (held) air = true;
+  const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
+    vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
   if (!air && was && !was.air) {
@@ -182,7 +226,7 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     if (b.gs > 3 && Math.hypot(de, dn) > 20 && t0 - was.t0 > 0.8) { const c = (Math.atan2(de, dn) / R + 360) % 360; if (Math.abs(wrap(c - b.trk)) > 25) b.trk = c; }
     if (b.gs < 2) b.trk = was.trk;
   }
-  if (p.cls !== cls || p.t !== t) { p.cls = cls; p.t = t; p.model = modelOf(t, cls); p.spec = SPEC[p.model]; }
+  if (p.cls !== cls || p.t !== t || (cs && cs !== p.modelCs)) { p.cls = cls; p.t = t; p.modelCs = cs || p.modelCs; p.model = freighterOf(modelOf(t, cls), p.modelCs); p.spec = SPEC[p.model]; }
   if (was) {
     const dt = t0 - was.t0;
     if (dt > 0.8 && dt < 30) {
@@ -245,9 +289,8 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   // (on the ground at an airport with its network: where along the taxiways it heads, see site/ground.mjs)
   GROUND?.reading(p, b, nowMs);
   p.base = b;
-  // (its way as read, a place every 4 s at most, half an hour: the flown part of its route on the map)
-  const tr = p.trail || (p.trail = []), lt = tr[tr.length - 1];
-  if (!lt || b.t0 - lt[0] >= 4) { tr.push([b.t0, b.lat, b.lon, b.air ? b.h : 0]); while (tr.length > 450) tr.shift(); }
+  (p.bh ||= []).push(b);
+  while (p.bh.length > 1 && p.bh[0].t0 < b.t0 - 120) p.bh.shift();
   p.gnd = ground || 0;
   return true;
 }
@@ -311,7 +354,15 @@ const rollMode = (p) => (!(p.rw?.K > 0) ? null : p.rw.mode === "app" ? (p.fol &&
 
 // every frame: an aircraft's pose (place, height, heading, pitch, bank, gear) at the relay's time T; nowMs is a
 // steady clock in ms, dt the seconds since the last frame
-export function advance(p, T, nowMs, dt, stats = null) {
+export function advance(p, T0, nowMs, dt, stats = null) {
+  // (the drawn time: real time less the delay; the readings it has reached played now; on the ground the network
+  // takes the delay over (its own drawn time starts where this one is) and gets every reading at once)
+  if (p.gr?.handTau != null) { const d = T0 - (p.dly || 0) - p.gr.handTau; p.gr.handTau = null; if (d > 1) holdBack(p, T0, d); }
+  delayStep(p, T0, dt);
+  if (p.gr?.active && (p.dly > 0 || p.q?.length)) { p.dly = 0; while (p.q?.length) { const e = p.q.shift(); apply(p, e.row, e.Tans, T0, nowMs, p.apts || []); } }
+  let T = T0 - (p.dly || 0);
+  while (p.q?.length && p.q[0].t0 <= T) { const e = p.q.shift(); apply(p, e.row, e.Tans, T, nowMs, p.apts || []); }
+  if (!p.base) return;
   const b = p.base, w = p.rw;
   const n = predict(b, T, b.mode ?? (b.air && w?.target && w.mode === "app" ? "app" : null));
   let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
@@ -357,6 +408,89 @@ export function advance(p, T, nowMs, dt, stats = null) {
     if (Math.abs(dh) > lim) P = { ...P, h: p.pose.h + Math.sign(dh) * lim };
   }
   attitude(p, P, dt);
+  drawnTrail(p, T);
+}
+
+// the way it was drawn, for the flown part of its route on the map (see flown): a place whenever the heading has
+// turned by 3 degrees, the height changed by 25 m, or 15 s went by since the last (on the ground every 150 m), half an
+// hour at most: [T, lat, lon, height, heading]. So the route drawn is the way the aircraft went on the map, on the
+// taxiways it followed and at the heights it was drawn at, never the readings (which lie ahead of it, beside the
+// taxiway, at the barometric height)
+function drawnTrail(p, T) {
+  const P = p.pose, tr = p.dtrail || (p.dtrail = []), lt = tr[tr.length - 1];
+  if (lt) {
+    if (T - lt[0] < 0.5) return;
+    const m = Math.hypot((P.lon - lt[2]) * 111320 * Math.cos(P.lat * R), (P.lat - lt[1]) * 111320);
+    if (m < 1.5 || !(Math.abs(wrap(p.hdg - lt[4])) >= 3 || Math.abs(P.h - lt[3]) >= 25 || T - lt[0] >= 15 || (P.h < 5 && m >= 150))) return;
+  }
+  tr.push([T, P.lat, P.lon, P.h, p.hdg]);
+  while (tr.length > 700 || T - tr[0][0] > 1800) tr.shift();
+}
+
+// the flown part of an aircraft's route, as places { lat, lon, h } from its oldest to where it is drawn now: the
+// relay's trail (its readings over the last half hour, relay/air.mjs) up to where this page started drawing it, then
+// the way it was drawn (see drawnTrail). The relay's readings on the ground are put onto the taxiway network; the
+// relay's trail ends where the drawn way begins (its readings after that point lie ahead of where it was first drawn,
+// and drew a spike forward and back); its heights are eased into the drawn ones over the last 4 km before that
+export function flown(p, trail = []) {
+  if (!p.pose) return [];
+  const mine = p.dtrail || [], first = mine[0], gnd = p.gnd || 0, out = [];
+  // (the relay's places on the ground: only those on a runway (a take-off roll, a landing's roll-out), put onto its
+  // centreline; taxiing they scatter beside the taxiways and drew a zigzag over the apron. Then no place that turns
+  // back on the way by more than 120 degrees (a spike or a V), and climbing out after a take-off never lower than the
+  // place before, up to 2 km: barometric heights step and scatter near the ground)
+  const icao = p.near?.icao, raw = [];
+  for (const q of trail) {
+    if (first && q[0] >= first[0] - 1) continue;
+    const o = { lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 };
+    if (!q[3]) {
+      const s = icao && GROUND?.runwayLL ? GROUND.runwayLL(icao, o.lat, o.lon) : null;
+      if (!s) continue;
+      o.lat = s.lat; o.lon = s.lon;
+    }
+    raw.push(o);
+  }
+  const rel = [], kxy = (a, b2) => [(b2.lon - a.lon) * 111320 * Math.cos(a.lat * R), (b2.lat - a.lat) * 111320];
+  for (const o of raw) {
+    const last = rel[rel.length - 1];
+    if (last) { const [dx, dy] = kxy(last, o); if (Math.hypot(dx, dy) < 5) continue; }
+    while (rel.length >= 2) {
+      const [ax, ay] = kxy(rel[rel.length - 2], rel[rel.length - 1]), [bx, by] = kxy(rel[rel.length - 1], o);
+      if ((ax * bx + ay * by) / ((Math.hypot(ax, ay) || 1) * (Math.hypot(bx, by) || 1)) < Math.cos(120 * R)) rel.pop(); else break;
+    }
+    rel.push(o);
+  }
+  for (let i = 1, up = false; i < rel.length; i++) {
+    if (rel[i - 1].h <= 0 && rel[i].h > 0) up = true;
+    else if (rel[i].h <= 0) up = false;
+    if (up && rel[i].h < 2000) rel[i].h = Math.max(rel[i].h, rel[i - 1].h);
+  }
+  if (first && rel.length) {
+    // (where the drawn way begins on the relay's line: the nearest point of its last pieces)
+    const kx = 111320 * Math.cos(first[1] * R), f = { x: first[2] * kx, y: first[1] * 111320 };
+    let best = null;
+    for (let i = Math.max(1, rel.length - 25); i < rel.length; i++) {
+      const a = rel[i - 1], b = rel[i], ax = a.lon * kx, ay = a.lat * 111320, dx = b.lon * kx - ax, dy = b.lat * 111320 - ay, L2 = dx * dx + dy * dy || 1;
+      const t = clamp(((f.x - ax) * dx + (f.y - ay) * dy) / L2, 0, 1), d = Math.hypot(ax + dx * t - f.x, ay + dy * t - f.y);
+      if (!best || d < best.d) best = { i, t, d };
+    }
+    const last = rel[rel.length - 1], dLast = Math.hypot((last.lon - first[2]) * kx, (last.lat - first[1]) * 111320);
+    if (best && best.d < Math.min(300, dLast)) rel.length = best.t > 0.02 ? best.i : best.i - 1;
+    // (the heights eased into the drawn one at the join)
+    const j = rel[rel.length - 1];
+    if (j) {
+      const dh = first[3] - j.h;
+      let along = 0;
+      for (let i = rel.length - 1; i >= 0 && along < 4000; i--) {
+        if (i < rel.length - 1) along += Math.hypot((rel[i + 1].lon - rel[i].lon) * kx, (rel[i + 1].lat - rel[i].lat) * 111320);
+        if (rel[i].h > 0 || dh > 0) rel[i].h = Math.max(0, rel[i].h + dh * (1 - along / 4000));
+      }
+    }
+  }
+  out.push(...rel);
+  for (const q of mine) out.push({ lat: q[1], lon: q[2], h: q[3] });
+  out.push({ lat: p.pose.lat, lon: p.pose.lon, h: p.pose.h });
+  return out;
 }
 
 // on (or on the line of) a runway: the pose drawn moves from the free one onto the runway's, by a weight that grows
@@ -382,15 +516,22 @@ function onRunway(p, P, n, dt, nowMs) {
     const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), flying = (w.mode === "app" && !landed) || w.mode === "climb";
     // (in steps of at most 50 ms: far out frames come a second apart, and one long step would overshoot; the target
     // moves on at its own speed within the frame)
-    const n = Math.ceil(dt / 0.05), h = dt / n, s0 = s - along * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, s0 = s - along * dt;
     for (let i = 1; i <= n; i++) {
       const lagging = s0 + along * h * i - F.s;
-      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
+      const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? 0 : flying ? 2 : 3);
       F.v = Math.max(0, F.v + a * h);
       if (i < n) F.s += F.v * h;
     }
-    // (on the ground with no fresh reading: slowing down as a roll-out does, never running on at landing speed)
-    if (landed) F.v = Math.min(F.v, Math.max(TAXI, Math.min(along, 18), b.gs - 1.6 * Math.max(0, (p.free?.T ?? 0) - b.t0 - 2), F.v - 3 * dt));
+    // (on the ground after the drawn touchdown: never faster than the last reading's speed less braking at 1.8 m/s2
+    // (1.5 for long bodies, 2.1 for small aircraft) from 2 s after it, down to taxi speed: the prediction no longer runs
+    // on at approach speed while the readings say "on the ground" up to 20 s late. Drawn behind on the approach (see
+    // ingest) the readings of the roll-out are mostly there in time, and this holds only when they are not; the network
+    // takes it at the first ground reading, see site/ground.mjs, and turns it off where the readings did)
+    if (landed) {
+      const T = p.free?.T ?? 0, L = p.spec?.L || 38, aB = L > 50 ? 1.5 : L < 25 ? 2.1 : 1.8;
+      F.v = Math.min(F.v, Math.max(TAXI, b.gs - aB * Math.max(0, T - b.t0 - 2)));
+    }
     F.s += F.v * h;
     sR = F.s;
   }
@@ -416,7 +557,7 @@ function onRunway(p, P, n, dt, nowMs) {
     const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
     w.hPrev = H;
     if (w.y == null) { w.y = H; w.yv = 0; }
-    const n = Math.ceil(dt / 0.05), h = dt / n, H0 = H - Hv * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, H0 = H - Hv * dt;
     for (let i = 1; i <= n; i++) {
       w.yv = clamp(w.yv + clamp(1.2 * (H0 + Hv * h * i - w.y) + 2.2 * (Hv - w.yv), -4, 4) * h, -20, 30);
       w.y = Math.max(0, w.y + w.yv * h);
@@ -464,6 +605,12 @@ function attitude(p, P, dt) {
     const gam = Math.atan2(p.vzS, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
+    // (near the ground the tail limits the nose: an airliner strikes it at about 12 degrees, a long one (A321, 737-900,
+    // 777-300) already at 9 to 10; so below 30 m at most that less a margin, growing with the height gained)
+    if (sp.kind !== "heli" && !sp.fixed) {
+      const tail = clamp(12.5 - (sp.L - 33) * 0.12, 9.5, 12.5) - 1.5;
+      pitch = Math.min(pitch, tail + Math.max(0, P.h) * 0.35);
+    }
     // the bank of a coordinated turn, from the turn the readings show (their track rate, not the drawn heading's, which
     // also carries the small corrections as each reading is blended in and set the wings rocking), none under a slow
     // drift of the track, at most 25 degrees as airliners fly, and rolled in and out at an airliner's pace
@@ -621,7 +768,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9;
   function poses(now) {
     const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
@@ -653,12 +800,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function routePieces(gt, V) {
     const p = routeSel && planes.get(routeSel.hex);
     if (!p || !p.pose) return NONE_ROUTE;
-    const col = hex3(p.colour || NONE), pieces = [], drops = [], gnd = p.gnd || 0;
-    // (the flown part: the relay's older places, then this page's, then where it is drawn now)
-    const mine = p.trail || [], first = mine.length ? mine[0][0] : Infinity;
-    const pts = routeSel.trail.filter((q) => q[0] < first - 2).map((q) => ({ t: q[0], lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 }));
-    for (const q of mine) pts.push({ t: q[0], lat: q[1], lon: q[2], h: q[3] });
-    pts.push({ lat: p.pose.lat, lon: p.pose.lon, h: p.pose.h });
+    const col = hex3(p.colour || NONE), pieces = [], drops = [];
+    // (the flown part: the relay's older places, then the way this page drew it, up to where it is drawn now)
+    const pts = flown(p, routeSel.trail);
     const seg = (a, b, w, alpha, dash, along) => {
       const e = (b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
       if (len < 0.5) return 0;
@@ -676,8 +820,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       last = q;
     }
     // the rest: the great circle to the destination in pieces of at most 60 km, the height along a plausible profile
+    // (only in the air above 1,000 m and on an overview, below zoom 12: on the ground, on take-off and landing and close
+    // up behind the aircraft a line shooting off its nose to a far city tells nothing and is in the way)
     const to = routeSel.to;
-    if (to && Number.isFinite(to.lat) && !(p.base && !p.base.air && Math.hypot((to.lon - p.pose.lon) * 111320 * Math.cos(to.lat * R), (to.lat - p.pose.lat) * 111320) < 5000)) {
+    if (to && Number.isFinite(to.lat) && p.base?.air && p.pose.h > 1000 && map.getZoom() < 12) {
       const a = { lat: p.pose.lat, lon: p.pose.lon }, d = gcDist(a, to), n = Math.min(120, Math.max(4, Math.ceil(d / 60000)));
       const h0 = p.pose.h, climbing = (p.base?.vr || 0) > 2.5 && h0 < 9000, cruise = climbing ? Math.min(11000, Math.max(h0, 3000 + d / 40)) : h0;
       let prev = { lat: a.lat, lon: a.lon, h: h0 }, at2 = 0;
@@ -752,7 +898,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const now = performance.now();
       // (flying along, the camera has already moved the poses on for this frame, and stands where they are: moved on
       // again here, the aircraft would sit a little ahead of where the camera looks, and rock to and fro with the frames)
-      if (!stepped) poses(now);
+      // (and while the camera steps them every frame, a frame the layer's own timer asks for does not move them on either:
+      // the aircraft would be drawn a few milliseconds ahead of where the camera stands, a metre or two at cruise)
+      if (!stepped && now - stepAt > 150) poses(now);
       stepped = false;
       const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
@@ -777,7 +925,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
-        const k = Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
+        // (true size from the cockpit: the view's middle lies far ahead there, and the least size meant for an overview made
+        // the aircraft on the ground beside the window giants)
+        const k = hidden ? 1 : Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
         // flat: in Mercator units from the middle of the view; on the globe on the unit sphere from the view's middle
         let x = mx - origin[0], y = my - origin[1], hz = drawnHeight(h) / mpu, s = k / mpu, u = 0;
         let [cx, cy, cw] = clip(m, x, y, hz);
@@ -804,7 +954,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         if (p.hex === hidden) continue;
         if (routeSel?.hex === p.hex || rideHex === p.hex) lastScale.set(p.hex, k);
-        drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
+        // (where the top of its tail is on screen, flat map only: close up the badge goes above that, not onto the aircraft)
+        let tsy = sy;
+        if (!gt) { const [, ty, tw] = clip(m, x, y, hz + (sp.H || 10) * s); if (tw > 0) tsy = Math.max(sy, ty / tw); }
+        drawn.push({ p, sx, sy, tsy, x, y, hz, s, mi, mpu, u });
         counts[mi]++; if (shadows) counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
@@ -909,8 +1062,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // (no need to put the map's range back, and no asking the GPU for it, which made every frame wait: the map
         // sets its whole state afresh after a layer of its own)
         if (sep) { gl.depthRange(0, 1); gl.depthMask(true); }
-        gl.uniform1f(prog.u.u_outline, 1);
-        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        // (the outline is a pixel and a half wide at the view's middle; from the cockpit that middle lies far ahead and an
+        // aircraft near the window got a border many pixels thick: none in the cockpit view, the aircraft are big there)
+        if (!hidden) {
+          gl.uniform1f(prog.u.u_outline, 1);
+          for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        }
         gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
@@ -1042,7 +1199,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         n++;
       };
       for (const d of list) {
-        const px = ((d.sx + 1) / 2) * W, py = ((1 - d.sy) / 2) * H;
+        const px = ((d.sx + 1) / 2) * W, py = ((1 - (d.tsy ?? d.sy)) / 2) * H;
         d.px = px; d.py = py;
         // (none on the aircraft flown along with: the camera is right behind it)
         if (d.p.hex === rideHex) continue;
@@ -1117,7 +1274,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!count || nextFrame || document.hidden) return;
     let ms = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
     // (slow on screen, far out: fewer frames, but never under 10 a second, so they still glide instead of stepping)
-    if (pxPerSec > 0) ms = Math.max(ms, Math.min(100, 1000 / pxPerSec));
+    // (nothing moving on screen, all parked: ten a second, as slow ones far out)
+    ms = Math.max(ms, Math.min(100, pxPerSec > 0 ? 1000 / pxPerSec : 100));
     if (fpsMode === "eco" || calm.matches) ms = Math.max(ms, 100);
     nextFrame = setTimeout(() => { nextFrame = 0; if (!document.hidden) map.triggerRepaint(); }, Math.max(0, ms - 4));
   }
@@ -1128,8 +1286,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // otherwise lie over them, a station's symbol over a badge, a café's blip over a "+3")
   map.on("styledata", () => {
     try {
-      const order = map.getLayersOrder();
-      if (order.at(-1) !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id);
+      if (!map.getLayer(badgeLayer.id)) return;
+      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only. Moved
+      // only when not already in that exact place: with any third layer on top it moved on every change of the style,
+      // each move one more change, and the page hung while looking round in the cockpit)
+      const order = map.getLayersOrder(), i = order.indexOf(badgeLayer.id), deck = map.getLayer("cockpit3d") ? "cockpit3d" : null;
+      if (deck ? order[i + 1] !== deck : i !== order.length - 1) map.moveLayer(badgeLayer.id, deck || undefined);
     } catch { /* the style is being replaced */ }
   });
 
@@ -1215,14 +1377,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
-    step(now) { poses(now); stepped = true; },
+    step(now) { poses(now); stepped = true; stepAt = now; },
     poseNow(hex) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;
       const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
-        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air };
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1 };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },
@@ -1311,7 +1473,9 @@ void main() {
   // (close in, two planes standing over each other at a gate (drawn larger than they are, and their positions a
   // little off) have their wings at the same height, and the two fought over those pixels: each is lifted by its own
   // fraction of a metre, so one is always above)
-  float lift = u_sep > 0.5 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
+  // (close up a little lift per aircraft keeps two in the same place from flickering through each other; only in the air,
+  // on the ground it made them hover a metre or two over the runway)
+  float lift = u_sep > 0.5 || i_ll.z * 6378137.0 < 5.0 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
   gl_Position = place(vec3(en * i_s, (p.z + lift) * i_s));
   // (far out each plane is drawn many times its size, and two near each other then cut through one another in space,
   // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
@@ -1325,7 +1489,7 @@ void main() {
   }
 }`;
 // the paint: the airline's livery, the windows, doors and cockpit windows (paint() in site/aircraft-shapes.mjs), lit by
-// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line dashed; a propeller
+// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line solid and faint; a propeller
 // or rotor: its blades turning over a faint disc
 const PLANE_FS = `#version 300 es
 precision highp float; uniform float u_dash; uniform float u_time;
@@ -1335,7 +1499,9 @@ void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
   if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
-  if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
+  // (the line down to the ground: solid and faint; dashed, its dashes slid along it with every change of zoom and
+  // looked like falling rain)
+  if (m == 7) { o = vec4(v_c, 1.0) * v_a * 0.55; return; }
   if (m == 10) { if (v_bl > 0.5 && fract(v_z / max(u_dash * 1.8, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);

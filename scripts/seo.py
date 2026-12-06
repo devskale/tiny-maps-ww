@@ -39,13 +39,13 @@ SCHEMA = {"restaurant": "Restaurant", "wirtshaus": "Restaurant", "kaffeehaus": "
           "post": "PostOffice", "citybike": "Place", "laden": "Place", "tanke": "GasStation", "spital": "Hospital", "polizei": "PoliceStation",
           "uni": "CollegeOrUniversity", "bad": "PublicSwimmingPool", "spielplatz": "Playground", "hundezone": "Park", "fitness": "HealthClub",
           "stadion": "StadiumOrArena", "werkstatt": "AutoRepair", "waschanlage": "AutoWash", "sehenswert": "TouristAttraction", "aussicht": "TouristAttraction", "ubahn": "SubwayStation",
-          "bahnhof": "TrainStation", "fernbahnhof": "TrainStation", "tram": "BusOrTramStop", "bus": "BusStop", "flughafen": "Airport"}
+          "bahnhof": "TrainStation", "fernbahnhof": "TrainStation", "tram": "BusOrTramStop", "bus": "BusStop", "flughafen": "Airport", "taxi": "TaxiStand"}
 # how a page names a kind: "Vegane Lokale in Linz", "Vegan restaurants in Linz"
 TITLE = {
     "de": {"vegan": "Vegane Lokale", "vegetarisch": "Vegetarische Lokale", "koscher": "Koschere Lokale", "halal": "Halal-Lokale",
-           "sehenswert": "Sehenswürdigkeiten", "ubahn": "U-Bahn-Stationen", "bahnhof": "S-Bahn-Stationen und Bahnhöfe", "fernbahnhof": "Fernbahnhöfe", "tram": "Straßenbahn-Haltestellen", "bus": "Bushaltestellen", "flughafen": "Flughäfen",
+           "sehenswert": "Sehenswürdigkeiten", "ubahn": "U-Bahn-Stationen", "bahnhof": "S-Bahn-Stationen und Bahnhöfe", "fernbahnhof": "Fernbahnhöfe", "tram": "Straßenbahn-Haltestellen", "bus": "Bushaltestellen", "flughafen": "Flughäfen", "taxi": "Taxistandplätze",
            "wc": "Öffentliche WCs", "laden": "E-Ladestationen", "citybike": "Leihräder", "fastfood": "Fast Food", "bad": "Bäder und Badeplätze"},
-    "en": {"sehenswert": "Sights", "aussicht": "Viewpoints", "ubahn": "U-Bahn stations", "bahnhof": "S-Bahn and train stations", "fernbahnhof": "Long-distance train stations", "tram": "Tram stops", "bus": "Bus stops", "flughafen": "Airports",
+    "en": {"sehenswert": "Sights", "aussicht": "Viewpoints", "ubahn": "U-Bahn stations", "bahnhof": "S-Bahn and train stations", "fernbahnhof": "Long-distance train stations", "tram": "Tram stops", "bus": "Bus stops", "flughafen": "Airports", "taxi": "Taxi ranks",
            "restaurant": "Restaurants", "wirtshaus": "Taverns (Wirtshaus)", "kaffeehaus": "Coffee houses", "heuriger": "Wine taverns (Heuriger)",
            "wuerstel": "Sausage stands", "kebab": "Kebab", "pizza": "Pizza", "fastfood": "Fast food", "eis": "Ice cream", "baeckerei": "Bakeries",
            "vegan": "Vegan restaurants", "vegetarisch": "Vegetarian restaurants", "koscher": "Kosher restaurants", "halal": "Halal restaurants",

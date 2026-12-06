@@ -116,7 +116,19 @@ export function normalise(a, now, src) {
     pt: now - age, cat: a.category || "", cls: modelClass(t, a.category), src,
     // (the transponder code it sends, four octal digits)
     sq: typeof a.squawk === "string" && /^[0-7]{4}$/.test(a.squawk) ? a.squawk : "",
+    // (what the crew set on the autopilot, where it is sent: the selected altitude and heading, the pressure set, the
+    // engaged modes, and the barometric altitude as the altimeter reads it; for the cockpit's instruments, see /flight)
+    nav: navOf(a, num),
   };
+}
+
+// the autopilot's settings in a reading (readsb's nav_* fields), null when none came
+function navOf(a, num) {
+  const alt = num(a.nav_altitude_mcp) ?? num(a.nav_altitude_fms), hdg = num(a.nav_heading), qnh = num(a.nav_qnh);
+  const modes = Array.isArray(a.nav_modes) ? a.nav_modes.filter((m) => typeof m === "string").slice(0, 8) : null;
+  const baro = num(a.alt_baro);
+  if (alt == null && hdg == null && qnh == null && !modes) return null;
+  return { alt, hdg, qnh, modes, baro };
 }
 
 // distances on the sphere, in metres, and bearings in degrees
@@ -1259,6 +1271,8 @@ export function createRelay(opts = {}) {
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
         eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending,
         squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
+        // (the autopilot's settings, while the reading is at most a minute old: the cockpit's instruments)
+        nav: a.nav && clock() / 1000 - a.pt <= 60 ? a.nav : null,
         owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
           was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending ? 1 : 10);
     }

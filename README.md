@@ -22,8 +22,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 <img src="docs/img/map.webp" alt="Vienna's Innere Stadt in 3D with blips for every place, the legend with counts per kind and the minimap in the corner" width="100%">
 
-- **55 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
-  fountains, garages and stations. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
+- **56 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
+  fountains, garages, stations and taxi ranks. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
@@ -59,9 +59,12 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   readable size; close up they are as big as they really are, with their shadow on the ground.
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
   and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands.
+  Close up, the stands and gates carry their numbers on the apron ("C35", "F12").
 - **Tap an aircraft** for its route, its scheduled and estimated times, height, speed and climb, and its track so
   far. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
-- **Fly along**, behind the aircraft or from its cockpit.
+- **Fly along**, behind it, beside it or from its cockpit: a 3D flight deck for 17 aircraft families, from the A320 and
+  737 to the 787, A350, 747 and A380, the ATR, the Dash 8 and the Cessna, with the instruments moving live and the
+  light following the sun. A wheel or a pinch zooms out, the aircraft staying in the middle.
 - The positions come from the community ADS-B networks adsb.fi and adsb.lol through one small relay, which asks only
   for the areas someone is looking at (see [docs/aircraft.md](docs/aircraft.md)).
 
@@ -87,7 +90,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 | Map | What you get |
 | --- | --- |
-| [maps.nenaj.at](https://maps.nenaj.at) | the start page: the whole world, opening over your country. A globe that flattens as you zoom in, aircraft everywhere, all of Austria with about 181,000 places in 55 kinds; pick countries and they become one island, or line them up to compare their true sizes |
+| [maps.nenaj.at](https://maps.nenaj.at) | the start page: the whole world, opening over your country. A globe that flattens as you zoom in, aircraft everywhere, all of Austria with about 182,000 places in 56 kinds; pick countries and they become one island, or line them up to compare their true sizes |
 | [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
 | [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
 | [helsinki](https://maps.nenaj.at/helsinki) · [oslo](https://maps.nenaj.at/oslo) · [london](https://maps.nenaj.at/london) | public transport live, in the city's own colours |
@@ -146,6 +149,8 @@ The local server also runs the aircraft relay (`AIR=off` turns it off, `AIR_REPL
 ```sh
 python3 -I scripts/fetch_city.py bregenz 75073   # one city: slug and OpenStreetMap boundary relation
 python3 -I scripts/addresses.py                  # every address in Austria, from the BEV's address register
+python3 -I scripts/fetch_taxi.py                 # the taxi ranks of Austria and each city (one Overpass request)
+python3 -I scripts/fetch_stands.py               # stand and gate numbers at the 46 airports (one request)
 sh scripts/deploy.sh                             # build all data, stamp versions, write pages, upload
 sh scripts/deploy.sh none                        # code and pages only
 ```

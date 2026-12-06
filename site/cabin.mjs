@@ -2,13 +2,175 @@
 // - the engines and the cabin by kind: a turbofan's roar and fan whine (the A320neo and 737 MAX with their buzz on
 //   spool-up), a wide body deeper, a turboprop's drone at its blade-pass frequency with harmonics, a business jet's
 //   rear-engine whine, a helicopter's rotor thump; spooled up on the take-off roll and the climb, steady in cruise,
-//   at idle coming down, the reverse thrust's roar on the roll-out, the A320ceo's power transfer unit barking once on
-//   the ground after landing; a soft cabin hum under it all
-// - the two-tone cabin chime, and a sentence of the map's own voice through a cabin PA: band-pass 300 Hz to 3.4 kHz,
-//   a little saturation and room, a click on and off
+//   at idle coming down, the reverse thrust's roar on the roll-out down to 70 knots, the A320ceo's power transfer unit
+//   barking once on the ground after landing; a soft cabin hum under it all
+// - the wheels: the runway's rumble and the knocks of its centre-line lights with the speed on the take-off roll and
+//   the landing, quiet at once on lift-off; the gear coming up after take-off and going down on the approach; the
+//   touchdown (the tyres' short squeal, the gear taking the weight, the nose wheel after), the spoilers' rush and the
+//   brakes on the roll-out. From the readings: on the ground or not, the ground speed, the height as drawn
+// - the two-tone cabin chime, and a sentence of the map's own voice through a cabin PA: a telephone band, the small
+//   speakers' peaks, a compressor, a little saturation, the next speakers down the aisle and a short room, the line's
+//   hiss and 400 Hz mains while it is open, a pop on and off; the engines a little lower meanwhile
 // - in the cockpit: the autopilot's disconnect cue on final (an Airbus's quick rising trumpet notes, a Boeing's
 //   wailing siren, a short two-tone for others) and the height callouts as short tones
 // Quiet: the whole of it at about a sixth of full scale. Made only when flying along starts (inside its tap).
+// - the announcements' words (cabinWords): every number, time and height written out in words, the places with
+//   their German or English names, the airlines by their brand; what the voice hears is plain words and commas
+
+/* ---------- the announcements' words ---------- */
+// Written out here rather than left to a voice's own text rules: the words are the same whatever model says them
+// (tiny-voca-de now, its next version, the English voice), and a voice cannot drop or misread a digit it never sees.
+const DE_ONES = ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+  "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"];
+const DE_TENS = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+export function deNumber(n) {
+  n = Math.round(n);
+  if (n < 0) return "minus " + deNumber(-n);
+  if (n < 20) return DE_ONES[n];
+  if (n < 100) { const o = n % 10; return (o ? (o === 1 ? "ein" : DE_ONES[o]) + "und" : "") + DE_TENS[Math.floor(n / 10)]; }
+  if (n < 1000) { const h = Math.floor(n / 100), r = n % 100; return (h === 1 ? "ein" : DE_ONES[h]) + "hundert" + (r ? deNumber(r) : ""); }
+  const k = Math.floor(n / 1000), r = n % 1000;
+  return (k === 1 ? "ein" : deNumber(k)) + "tausend" + (r ? deNumber(r) : "");
+}
+const EN_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+  "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+export function enNumber(n) {
+  n = Math.round(n);
+  if (n < 0) return "minus " + enNumber(-n);
+  if (n < 20) return EN_ONES[n];
+  if (n < 100) return EN_TENS[Math.floor(n / 10)] + (n % 10 ? "-" + EN_ONES[n % 10] : "");
+  if (n < 1000) return EN_ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " and " + enNumber(n % 100) : "");
+  return enNumber(Math.floor(n / 1000)) + " thousand" + (n % 1000 ? (n % 1000 < 100 ? " and " : " ") + enNumber(n % 1000) : "");
+}
+// a duration: "eine Stunde und zwanzig Minuten", "twenty-five minutes"; to five minutes once it is half an hour or more
+export function sayDuration(sec, lang) {
+  let all = Math.max(1, Math.round(sec / 60));
+  if (all >= 30) all = Math.round(all / 5) * 5;
+  const h = Math.floor(all / 60), m = all % 60, de = lang === "de";
+  const hours = h && (de ? (h === 1 ? "eine Stunde" : `${deNumber(h)} Stunden`) : h === 1 ? "one hour" : `${enNumber(h)} hours`);
+  const mins = m && (de ? (m === 1 ? "eine Minute" : `${deNumber(m)} Minuten`) : m === 1 ? "one minute" : `${enNumber(m)} minutes`);
+  return [hours, mins].filter(Boolean).join(de ? " und " : " and ");
+}
+// a clock time as a crew says it: "vierzehn Uhr fünf", "five past two in the afternoon"
+export function sayClock(h, m, lang) {
+  if (lang === "de") return `${h === 1 ? "ein" : deNumber(h)} Uhr${m ? " " + deNumber(m) : ""}`;
+  if (m === 0 && h === 0) return "midnight";
+  if (m === 0 && h === 12) return "twelve noon";
+  const to = m > 30, hh = (to ? h + 1 : h) % 24, h12 = hh % 12 || 12, mm = to ? 60 - m : m;
+  const part = hh === 0 && !to ? "" : hh < 5 || hh >= 22 ? " at night" : hh < 12 ? " in the morning" : hh < 18 ? " in the afternoon" : " in the evening";
+  if (m === 0) return `${enNumber(h12)} o'clock${part}`;
+  const lead = mm === 15 ? "a quarter" : mm === 30 ? "half" : mm % 5 ? `${enNumber(mm)} minute${mm === 1 ? "" : "s"}` : enNumber(mm);
+  return `${lead} ${to ? "to" : "past"} ${hh === 0 ? "midnight" : hh === 12 ? "noon" : enNumber(h12)}${hh === 0 || hh === 12 ? "" : part}`;
+}
+// the hour and minute now in a time zone
+export function clockIn(tz, now = new Date()) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: tz }).formatToParts(now).map((x) => [x.type, x.value]));
+    return { h: Number(p.hour) % 24, m: Number(p.minute) };
+  } catch { return null; }
+}
+// a height, said "rund": German in metres to the five hundred ("elftausendfünfhundert Metern"), English in feet to the
+// thousand
+export function sayHeight(ft, lang) {
+  if (lang === "de") { const m = Math.round((ft * 0.3048) / 500) * 500; return `${deNumber(m)} Metern`; }
+  return `${enNumber(Math.round(ft / 1000) * 1000)} feet`;
+}
+// places as the relay names them (relay/airports.json and world-airports.json: English, local, or with the airport's
+// own place after a slash or in brackets) with the name a German or English crew uses; checked against those files
+const DE_PLACE = { Vienna: "Wien", Munich: "München", Prague: "Prag", Milan: "Mailand", Milano: "Mailand", Rome: "Rom", Roma: "Rom",
+  Venezia: "Venedig", Venice: "Venedig", Brussels: "Brüssel", Bruxelles: "Brüssel", Copenhagen: "Kopenhagen", Lisbon: "Lissabon",
+  Lisboa: "Lissabon", Athens: "Athen", Bucharest: "Bukarest", Warsaw: "Warschau", Kiev: "Kiew", Kyiv: "Kiew", Belgrade: "Belgrad",
+  "Frankfurt-am-Main": "Frankfurt", "Frankfurt am Main": "Frankfurt", "Chişinău": "Chisinau", "Chișinău": "Chisinau", Cologne: "Köln",
+  Nuremberg: "Nürnberg", Hanover: "Hannover", Moscow: "Moskau", Naples: "Neapel", Napoli: "Neapel", Florence: "Florenz",
+  Firenze: "Florenz", Geneva: "Genf", "Genève": "Genf", Torino: "Turin", Genova: "Genua", Krakow: "Krakau", "Kraków": "Krakau",
+  Gothenburg: "Göteborg", Seville: "Sevilla", Cairo: "Kairo", Tenerife: "Teneriffa", Larnaca: "Larnaka", Corfu: "Korfu",
+  Kerkyra: "Korfu", Rhodes: "Rhodos", Crete: "Kreta", "Santorini Island": "Santorin", Santorini: "Santorin", Nicosia: "Nikosia",
+  Antwerp: "Antwerpen", Strasbourg: "Straßburg", Nice: "Nizza", Trieste: "Triest", Bolzano: "Bozen", "Gdańsk": "Danzig",
+  "Wrocław": "Breslau", "Poznań": "Posen", Katowice: "Kattowitz", Zurich: "Zürich", "Bâle": "Basel", Luxembourg: "Luxemburg",
+  Beijing: "Peking", Tokyo: "Tokio", "Saint Petersburg": "Sankt Petersburg", "St. Petersburg": "Sankt Petersburg",
+  "Palma De Mallorca": "Palma de Mallorca", "The Hague": "Den Haag" };
+const EN_PLACE = { Wien: "Vienna", Venezia: "Venice", Belgrad: "Belgrade", "Frankfurt-am-Main": "Frankfurt", "Frankfurt am Main": "Frankfurt",
+  "Zürich": "Zurich", Kiev: "Kyiv", "Chişinău": "Chisinau", "Chișinău": "Chisinau", "München": "Munich", Prag: "Prague",
+  Bruxelles: "Brussels", "Genève": "Geneva", "Kraków": "Krakow", "Palma De Mallorca": "Palma de Mallorca", "Düsseldorf": "Dusseldorf",
+  "Köln": "Cologne", "Nürnberg": "Nuremberg", "Malmö": "Malmo", "Göteborg": "Gothenburg", "Málaga": "Malaga", Napoli: "Naples",
+  Milano: "Milan", Roma: "Rome", Torino: "Turin", Firenze: "Florence", Genova: "Genoa", Lisboa: "Lisbon", Kerkyra: "Corfu",
+  "Santorini Island": "Santorini", "Bâle": "Basel", "Gdańsk": "Gdansk", "Wrocław": "Wroclaw", "Poznań": "Poznan" };
+export function placeWords(city, lang) {
+  city = String(city || "").trim();
+  if (!city) return "";
+  // ("Frankfurt am Main (Lautzenhausen)", "Bâle / Mulhouse", "Birmingham, West Midlands": the place itself)
+  const own = city.replace(/\s*\([^)]*\)/g, "").split(/\s*[/,]\s*/)[0].trim() || city, M = lang === "de" ? DE_PLACE : EN_PLACE;
+  return M[city] || M[own] || own.replace(/-am-/g, " am ");
+}
+// an airline as its crew names it: the brand without the operating company's country or legal form ("Wizz Air Malta"
+// is Wizz Air, "Lauda Europe" Lauda, "easyJet Europe" easyJet); two- and three-letter codes letter by letter
+const BRAND = { "Scandinavian Airlines System": "SAS", "Scandinavian Airlines": "SAS", "KLM Royal Dutch Airlines": "KLM",
+  "Swiss International Air Lines": "Swiss", "Deutsche Lufthansa": "Lufthansa", "TAP Air Portugal": "TAP Air Portugal",
+  "Air Baltic": "airBaltic", "Norwegian Air Shuttle": "Norwegian", "Norwegian Air International": "Norwegian",
+  "Turk Hava Yollari": "Turkish Airlines", "British Airways": "British Airways", "LOT Polish Airlines": "LOT" };
+const SUFFIX = /\s+(Hungary|Malta|UK|Europe|Austria|Switzerland|Abu Dhabi|Germany|Ltd\.?|Limited|GmbH|AG|S\.?A\.?|SpA|DAC|Inc\.?|PLC|plc|Co\.?)$/;
+const LETTERS_DE = { A: "A", B: "Be", C: "Ze", D: "De", E: "E", F: "Eff", G: "Ge", H: "Ha", I: "I", J: "Jott", K: "Ka", L: "Ell", M: "Emm",
+  N: "Enn", O: "O", P: "Pe", Q: "Ku", R: "Err", S: "Ess", T: "Te", U: "U", V: "Vau", W: "We", X: "Ix", Y: "Ypsilon", Z: "Zett" };
+export function airlineWords(name, lang) {
+  let s = String(name || "").trim();
+  if (!s) return "";
+  s = BRAND[s] || s;
+  for (let k = 0; k < 2; k++) s = s.replace(SUFFIX, "");
+  // a code of capitals (KLM, SAS, TAP, LOT, DHL, UPS) said letter by letter, as passengers hear it; LOT is a word
+  return s.split(/\s+/).map((w) => (/^[A-Z]{2,4}$/.test(w) && w !== "LOT" && w !== "TAP"
+    ? [...w].map((c) => (lang === "de" ? LETTERS_DE[c] : c)).join(" ")
+    : w)).join(" ");
+}
+// the sentences, with what is known and nothing made up. facts: airline, city (as named), tz (the destination's time
+// zone), left (seconds of flight left), ft (the height now). German and English; other languages have none (chime only)
+const SAY = {
+  de: {
+    climb: (x) => `Meine Damen und Herren, willkommen an Bord${x.airline ? ` von ${x.airline}` : ""}${x.city ? `, auf unserem Flug nach ${x.city}` : ""}.${x.left}`,
+    cruise: (x) => `Wir haben unsere Reiseflughöhe${x.height ? ` von rund ${x.height}` : ""} erreicht.${x.local}`,
+    descent: (x) => `Wir haben den Sinkflug${x.city ? ` nach ${x.city}` : ""} begonnen.${x.left}`,
+    approach: () => "Kabinenpersonal, bitte für die Landung vorbereiten.",
+    landed: (x) => `Willkommen in ${x.city}.${x.local}`,
+    goaround: () => "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
+    left: (t) => ` Die restliche Flugzeit beträgt etwa ${t}.`,
+    local: (t) => ` Die Ortszeit ist ${t}.`,
+  },
+  en: {
+    climb: (x) => `Ladies and gentlemen, welcome aboard${x.airline ? ` this ${x.airline} flight` : x.city ? " our flight" : ""}${x.city ? ` to ${x.city}` : ""}.${x.left}`,
+    cruise: (x) => `We have reached our cruising altitude${x.height ? ` of ${x.height}` : ""}.${x.local}`,
+    descent: (x) => `We have begun our descent${x.city ? ` to ${x.city}` : ""}.${x.left}`,
+    approach: () => "Cabin crew, please prepare for landing.",
+    landed: (x) => `Welcome to ${x.city}.${x.local}`,
+    goaround: () => "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
+    left: (t) => ` The remaining flight time is about ${t}.`,
+    local: (t) => ` The local time is ${t}.`,
+  },
+};
+// Austrian places the English voice leaves to the German one (en.mjs: a capitalised word it does not know); every
+// other name in an English sentence is written small, so the English voice says it (Vienna, Paris, Ryanair)
+// (and names the English voice's letter rules get wrong, written as they sound; checked with a speech recogniser)
+const EN_SAY = { lauda: "louder", mallorca: "mayorka", eurowings: "euro wings" };
+const AT_NAMES = new Set(["Salzburg", "Graz", "Linz", "Innsbruck", "Klagenfurt", "Bregenz", "Altenrhein", "Friedrichshafen"]);
+export function cabinWords(lang, key, facts = {}) {
+  const S = SAY[lang];
+  if (!S?.[key]) return "";
+  const clock = facts.tz ? clockIn(facts.tz, facts.now) : null;
+  const x = {
+    airline: airlineWords(facts.airline, lang),
+    city: placeWords(facts.city, lang),
+    height: facts.ft > 5000 ? sayHeight(facts.ft, lang) : "",
+    left: facts.left > 300 ? S.left(sayDuration(facts.left, lang)) : "",
+    local: clock ? S.local(sayClock(clock.h, clock.m, lang)) : "",
+  };
+  if (key === "landed" && !x.city) return "";
+  if (lang === "en") {
+    // (single capitals of a code stay: the voice says them as letters, and too short for the German voice)
+    const small = (w) => { const l = w.toLowerCase(); return EN_SAY[l] ?? l; };
+    if (x.airline) x.airline = x.airline.replace(/\p{L}{2,}/gu, small);
+    if (x.city && !AT_NAMES.has(x.city)) x.city = x.city.replace(/\p{L}{2,}/gu, small);
+  }
+  return S[key](x).replace(/\s+/g, " ").trim();
+}
 
 const noiseBuf = (ctx, sec, brown = false) => {
   const n = Math.round(ctx.sampleRate * sec), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
@@ -29,60 +191,180 @@ export function engineKind(model = "", cls = "N", type = "") {
   return "fan";
 }
 
-export function createCabin({ volume = 0.16 } = {}) {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  ctx.resume?.();
+// ctx: an AudioContext of the caller's (an OfflineAudioContext renders the whole of it to a file, for checks)
+export function createCabin({ volume = 0.16, ctx = null } = {}) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+  const realtime = typeof OfflineAudioContext === "undefined" || !(ctx instanceof OfflineAudioContext);
+  if (realtime) ctx.resume?.()?.catch?.(() => {});
+  // (a phone kept cool: one white and one brown noise for all that hisses and rumbles, the oscillators of an engine
+  // kind started only for that kind, the anti-skid's wobble only from a touchdown, the PA's mains only while it
+  // speaks; the whole context suspended while muted or the page is hidden, and every source stopped on close)
+  const live = [], started = new Set();
+  const once = (...nodes) => { for (const n of nodes) if (!started.has(n)) { started.add(n); n.start(); live.push(n); } };
   const master = ctx.createGain();
   master.gain.value = volume;
   master.connect(ctx.destination);
-  const white = noiseBuf(ctx, 2), brown = noiseBuf(ctx, 3, true);
+  // the engines, the hum and the wheels on a bus of their own: it gives way a little while the PA speaks
+  const eng = ctx.createGain();
+  eng.connect(master);
+  const white = noiseBuf(ctx, 2), brown = noiseBuf(ctx, 3, true), whiteSrc = loop(ctx, white), brownSrc = loop(ctx, brown);
+  live.push(whiteSrc, brownSrc);
   // the cabin's hum: brown noise below 220 Hz
   const hum = ctx.createGain(), humLp = ctx.createBiquadFilter();
   humLp.type = "lowpass"; humLp.frequency.value = 220; hum.gain.value = 0.35;
-  loop(ctx, brown).connect(humLp).connect(hum).connect(master);
+  brownSrc.connect(humLp).connect(hum).connect(eng);
   // the engines: a roar (noise, low-passed), a whine (two detuned oscillators through a band-pass), a buzz (the neo's,
   // a sawtooth wobbling), a drone (a turboprop's, a sawtooth at blade-pass), a thump (a rotor's, noise pulsed)
   const roar = ctx.createGain(), roarLp = ctx.createBiquadFilter();
   roarLp.type = "lowpass"; roar.gain.value = 0;
-  loop(ctx, white).connect(roarLp).connect(roar).connect(master);
+  whiteSrc.connect(roarLp).connect(roar).connect(eng);
   const whine = ctx.createGain(), whineBp = ctx.createBiquadFilter(), w1 = ctx.createOscillator(), w2 = ctx.createOscillator();
   whineBp.type = "bandpass"; whineBp.Q.value = 6; whine.gain.value = 0;
-  w1.type = w2.type = "sawtooth"; w1.connect(whineBp); w2.connect(whineBp); whineBp.connect(whine).connect(master); w1.start(); w2.start();
+  w1.type = w2.type = "sawtooth"; w1.connect(whineBp); w2.connect(whineBp); whineBp.connect(whine).connect(eng);
   const buzz = ctx.createGain(), bz = ctx.createOscillator(), bzLfo = ctx.createOscillator(), bzDepth = ctx.createGain(), bzLp = ctx.createBiquadFilter();
   bz.type = "sawtooth"; bzLfo.frequency.value = 7; bzDepth.gain.value = 12; bzLfo.connect(bzDepth).connect(bz.frequency);
   bzLp.type = "lowpass"; bzLp.frequency.value = 900; buzz.gain.value = 0;
-  bz.connect(bzLp).connect(buzz).connect(master); bz.start(); bzLfo.start();
+  bz.connect(bzLp).connect(buzz).connect(eng);
   const drone = ctx.createGain(), dr = ctx.createOscillator(), drLp = ctx.createBiquadFilter();
   dr.type = "sawtooth"; drLp.type = "lowpass"; drLp.frequency.value = 600; drone.gain.value = 0;
-  dr.connect(drLp).connect(drone).connect(master); dr.start();
+  dr.connect(drLp).connect(drone).connect(eng);
   const thump = ctx.createGain(), thLp = ctx.createBiquadFilter(), thAm = ctx.createGain(), thLfo = ctx.createOscillator(), thDepth = ctx.createGain();
   thLp.type = "lowpass"; thLp.frequency.value = 180; thump.gain.value = 0; thAm.gain.value = 0.5;
   thLfo.type = "square"; thLfo.frequency.value = 21; thDepth.gain.value = 0.5; thLfo.connect(thDepth).connect(thAm.gain);
-  loop(ctx, brown).connect(thLp).connect(thAm).connect(thump).connect(master); thLfo.start();
+  brownSrc.connect(thLp).connect(thAm).connect(thump).connect(eng);
+  // (the sources an engine kind needs, started once it is known)
+  const startFor = (k) => {
+    if (k === "fan" || k === "neo" || k === "ceo" || k === "wide" || k === "biz") once(w1, w2);
+    if (k === "neo") once(bz, bzLfo);
+    if (k === "prop") once(dr);
+    if (k === "heli") once(thLfo);
+  };
+  // the wheels: the runway's rumble (brown noise below 140 Hz and the tyres' roar round 400 Hz, with the speed), a knock for every centre-line light run
+  // over (one every 15 m: a loop of one knock a second, played faster with the speed), the brakes (a dull roar round
+  // 250 Hz, the anti-skid working it at 9 Hz) and the air on the spoilers and the lowered gear (a broad rush)
+  const rumble = ctx.createGain(), ruLp = ctx.createBiquadFilter();
+  ruLp.type = "lowpass"; ruLp.frequency.value = 140; rumble.gain.value = 0;
+  brownSrc.connect(ruLp).connect(rumble).connect(eng);
+  const knockBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), kd = knockBuf.getChannelData(0);
+  for (let i = 0; i < kd.length * 0.09; i++) { const t = i / ctx.sampleRate; kd[i] = Math.exp(-t / 0.018) * (Math.sin(2 * Math.PI * 75 * t) + 0.35 * (Math.random() * 2 - 1) * Math.exp(-t / 0.004)); }
+  const knocks = ctx.createGain(), knLp = ctx.createBiquadFilter(), knSrc = ctx.createBufferSource();
+  knLp.type = "lowpass"; knLp.frequency.value = 420; knocks.gain.value = 0;
+  knSrc.buffer = knockBuf; knSrc.loop = true; knSrc.playbackRate.value = 0.5; knSrc.connect(knLp).connect(knocks).connect(eng);
+  const tyres = ctx.createGain(), tyBp = ctx.createBiquadFilter();
+  tyBp.type = "bandpass"; tyBp.frequency.value = 420; tyBp.Q.value = 0.7; tyres.gain.value = 0;
+  whiteSrc.connect(tyBp).connect(tyres).connect(eng);
+  const brake = ctx.createGain(), brBp = ctx.createBiquadFilter(), brAm = ctx.createGain(), brLfo = ctx.createOscillator(), brDepth = ctx.createGain();
+  brBp.type = "bandpass"; brBp.frequency.value = 250; brBp.Q.value = 0.8; brake.gain.value = 0; brAm.gain.value = 0.8;
+  brLfo.frequency.value = 9; brDepth.gain.value = 0.2; brLfo.connect(brDepth).connect(brAm.gain);
+  whiteSrc.connect(brBp).connect(brAm).connect(brake).connect(eng);
+  const rush = ctx.createGain(), rushBp = ctx.createBiquadFilter();
+  rushBp.type = "bandpass"; rushBp.frequency.value = 600; rushBp.Q.value = 0.5; rush.gain.value = 0;
+  whiteSrc.connect(rushBp).connect(rush).connect(eng);
 
-  let kind = "fan", lastPhase = "", rollAt = 0, ptuDone = false;
+  let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, gearHigh = false, offAt = -1, speeds = [], lastH = null;
   const glide = (param, v, t = 1.5) => param.setTargetAtTime(v, ctx.currentTime, t / 3);
-  // the engines at a phase: their spool (0 idle .. 1 take-off power), and the reverse on the roll-out
-  function phase(p, { ground = false, v = 0 } = {}) {
+  // the engines at a phase: their spool (0 idle .. 1 take-off power); the wheels and the landing from the readings:
+  // ground (on the ground or not), gs (ground speed, knots), h (height above the field, metres, as drawn)
+  function phase(p, { ground = false, gs = 0, h = null } = {}) {
+    // (now: the audio clock, for scheduling; t: a clock that runs on while the context is suspended, for the state)
+    const now = ctx.currentTime, t = realtime ? performance.now() / 1000 : now, kt = gs || 0, ms = kt * 0.5144, quiet = muted;
+    startFor(kind);
+    // (the touchdown: the first reading on the ground after one in the air, or the drawn wheels at the runway first,
+    // as they often are: the readings may say "ground" ten or twenty seconds late; once, until it is well up in the
+    // air again. On the ground from then on as heard, whatever the readings say. The lift-off: the readings in the
+    // air, or the drawn wheels 3 m up. The drawn touchdown only as the wheels come down through 0.8 m from up to 30 m:
+    // an aircraft already on the runway when flying along starts is on it without a sound. Muted: the state kept,
+    // nothing played, so nothing waits in the suspended context to sound when it is on again)
+    const down = h != null && h < 0.8, crossed = down && lastH != null && lastH >= 0.8 && lastH < 30;
+    if (!lastPhase && !ground && down) tdDone = true;
+    if (!ground && h != null && h > 60) { seenAir = true; tdDone = false; }
+    if (!ground) seenAir = seenAir || wasGround === false || (h != null && h > 15);
+    const descending = p === "approach" || p === "descent" || lastPhase === "approach" || lastPhase === "rollout";
+    if (seenAir && !tdDone && kt > 40 && ((ground && wasGround === false) || (!ground && descending && crossed))) { tdDone = true; tdAt = t; if (!quiet) touchdown(kt); }
+    const gnd = ground ? tdDone || !(h != null && h > 3) : tdDone && down;
+    if (gnd && !ground && p === "approach") p = kt > 40 ? "rollout" : "taxi";
+    if (!gnd && wasGround === true && kt > 50) { offAt = t; if (!quiet) liftoff(); }
+    // (the gear lowered on the approach, about 2,000 ft above the field: a clunk, then the air on it)
+    if (!ground && h != null && h > 650) gearHigh = true;
+    if (gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; if (!quiet) clunk(now + 0.2, 0.5); }
+    if (!ground && h != null && h > 900) gearDown = false;
+    const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
+    // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
+    // seconds, as no taxiing aircraft does; the page calls it taxiing until 40 knots)
+    speeds.push([t, kt]); while (speeds.length > 1 && t - speeds[0][0] > 2.2) speeds.shift();
+    const gain = speeds.length > 1 && t - speeds[0][0] > 1 ? (kt - speeds[0][1]) / (t - speeds[0][0]) : 0;
+    if (gnd && (p === "taxi" || p === "parked") && gain > 2.5 && kt > 10 && sinceTd > 60) p = "takeoff";
+    if (quiet) { wasGround = gnd; lastPhase = p; lastH = h; return; }
     const spool = { takeoff: 1, climb: 0.88, cruise: 0.74, descent: 0.3, approach: 0.5, rollout: 0.35, taxi: 0.22, parked: 0.05, goaround: 1 }[p] ?? 0.5;
-    const rev = p === "rollout" && ctx.currentTime - rollAt < 14 ? 1 : 0;
-    if (p === "rollout" && lastPhase !== "rollout") rollAt = ctx.currentTime;
-    const deep = kind === "wide" ? 0.65 : 1, slow = p === "takeoff" || p === "goaround" ? 3 : 6;
+    // (reverse thrust: from a second and a half after the touchdown, full down to 70 knots, then back to idle)
+    const rev = gnd && sinceTd > 1.5 && sinceTd < 40 && kt > 70 ? 1 : 0;
+    const deep = kind === "wide" ? 0.65 : 1, slow = p === "takeoff" || p === "goaround" ? 3 : rev ? 2 : 6;
     const fan = kind === "fan" || kind === "neo" || kind === "ceo" || kind === "wide" || kind === "biz";
-    glide(roar.gain, fan ? (0.25 + 0.75 * spool) * (rev ? 1.6 : 1) * (kind === "biz" ? 0.5 : 1) : kind === "prop" ? 0.25 + 0.3 * spool : 0.3, slow);
-    glide(roarLp.frequency, (fan ? 500 + 1600 * spool : 400) * deep, slow);
-    const wf = (kind === "biz" ? 3800 : kind === "wide" ? 1500 : 2400) * (0.55 + 0.45 * spool);
+    glide(roar.gain, fan ? (0.25 + 0.75 * spool) * (rev ? 2 : 1) * (kind === "biz" ? 0.5 : 1) : kind === "prop" ? (0.25 + 0.3 * spool) * (rev ? 1.6 : 1) : 0.3, slow);
+    glide(roarLp.frequency, (fan ? 500 + 1600 * (rev ? 0.9 : spool) : 400) * deep, slow);
+    const wf = (kind === "biz" ? 3800 : kind === "wide" ? 1500 : 2400) * (0.55 + 0.45 * (rev ? 0.8 : spool));
     glide(w1.frequency, wf, slow); glide(w2.frequency, wf * 1.006, slow); glide(whineBp.frequency, wf, slow);
-    glide(whine.gain, fan ? (kind === "biz" ? 0.16 : 0.07) * (0.3 + spool) : 0, slow);
+    glide(whine.gain, fan ? (kind === "biz" ? 0.16 : 0.07) * (0.3 + (rev ? 0.8 : spool)) : 0, slow);
     // (the neo's and the MAX's buzz: strongest on the spool-up)
     glide(bz.frequency, 140 + 160 * spool, slow); glide(buzz.gain, kind === "neo" && spool > 0.6 ? 0.05 * spool : 0, 2);
     // (a turboprop: 82 to 102 Hz blade-pass at take-off power, a little lower in cruise)
     glide(dr.frequency, 70 + 30 * spool, slow); glide(drone.gain, kind === "prop" ? 0.12 + 0.12 * spool : 0, slow);
     glide(thump.gain, kind === "heli" ? 0.9 : 0, 2);
-    glide(hum.gain, ground && p === "parked" ? 0.15 : 0.35, 4);
+    glide(hum.gain, gnd && p === "parked" ? 0.15 : 0.35, 4);
+    // (the wheels: rumble and knocks with the speed on the ground, gone at once on lift-off; a helicopter has none)
+    const wheels = rolling && kind !== "heli" ? Math.min(1, kt / 140) : 0;
+    if (wheels) once(knSrc);
+    glide(rumble.gain, 0.9 * wheels ** 1.2, gnd ? 0.6 : 0.25);
+    glide(knocks.gain, 0.5 * wheels, gnd ? 0.6 : 0.25);
+    glide(tyres.gain, 0.09 * wheels, gnd ? 0.6 : 0.25);
+    knSrc.playbackRate.setTargetAtTime(Math.max(0.3, ms / 15), now, 0.2);
+    // (the brakes: from two seconds after the touchdown until walking pace; the spoilers' rush while it is fast)
+    glide(brake.gain, gnd && sinceTd > 2 && sinceTd < 90 && kt > 8 ? 0.12 + 0.18 * Math.min(1, kt / 100) : 0, 1);
+    glide(rush.gain, (gnd && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!gnd && gearDown ? 0.05 : 0), gnd ? 0.8 : 3);
     // (the A320ceo's power transfer unit barks once on the ground after landing)
     if (kind === "ceo" && p === "taxi" && lastPhase === "rollout" && !ptuDone) { ptuDone = true; bark(); }
-    lastPhase = p;
+    wasGround = gnd; lastPhase = p; lastH = h;
+  }
+  // a short low knock: a gear leg, a door
+  function clunk(t, level = 1, f = 85) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.createBufferSource(), ng = ctx.createGain(), lp = ctx.createBiquadFilter();
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.3);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * level, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    n.buffer = white; lp.type = "lowpass"; lp.frequency.value = 700;
+    ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.7 * level, t + 0.004); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g).connect(eng); n.connect(lp).connect(ng).connect(eng);
+    o.start(t); o.stop(t + 0.45); n.start(t, Math.random()); n.stop(t + 0.25);
+  }
+  // the tyres meeting the runway: a short squeal (noise round 1.5 kHz and a falling tone, muffled by the cabin), the
+  // two main gears a moment apart, the thump of the gear taking the weight, the nose wheel a second and a half later
+  function touchdown(kt) {
+    once(brLfo);
+    const t0 = ctx.currentTime + 0.02, firm = Math.min(1, 0.6 + kt / 400);
+    for (const [dt, side] of [[0, 1], [0.06, 0.8]]) {
+      const t = t0 + dt, n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = white; bp.type = "bandpass"; bp.frequency.setValueAtTime(1700, t); bp.frequency.exponentialRampToValueAtTime(900, t + 0.16); bp.Q.value = 1.4;
+      lp.type = "lowpass"; lp.frequency.value = 2600;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.6 * side * firm, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      n.connect(bp).connect(lp).connect(g).connect(eng); n.start(t, Math.random()); n.stop(t + 0.25);
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.setValueAtTime(1150, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.14);
+      og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.08 * side * firm, t + 0.01); og.gain.exponentialRampToValueAtTime(0.0005, t + 0.16);
+      o.connect(og).connect(lp); o.start(t); o.stop(t + 0.2);
+      clunk(t + 0.01, firm * side, 70);
+    }
+    clunk(t0 + 1.6, 0.45, 95);
+    // (the struts and the runway's joints shaking the cabin for a moment)
+    rumble.gain.setTargetAtTime(1.1, t0, 0.05); rumble.gain.setTargetAtTime(0.9 * Math.min(1, kt / 140) ** 1.2, t0 + 0.4, 0.3);
+  }
+  // the lift-off: the wheels quiet at once; the gear coming up a few seconds later (the hydraulics' whine, then the
+  // knock of the gear in its bay and the doors shut)
+  function liftoff() {
+    const t = ctx.currentTime + 3.5, o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(390, t + 2.4);
+    bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 2;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.4); g.gain.setValueAtTime(0.09, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 2.6);
+    o.connect(bp).connect(g).connect(eng); o.start(t); o.stop(t + 2.7);
+    clunk(t + 2.5, 0.8, 75); clunk(t + 3.1, 0.45, 95);
   }
   function bark() {
     const t0 = ctx.currentTime + 0.3;
@@ -90,42 +372,89 @@ export function createCabin({ volume = 0.16 } = {}) {
       const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + k * 0.42;
       o.type = "square"; o.frequency.setValueAtTime(360, t); o.frequency.linearRampToValueAtTime(420, t + 0.18);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.03); g.gain.linearRampToValueAtTime(0, t + 0.22);
-      o.connect(g).connect(master); o.start(t); o.stop(t + 0.25);
+      o.connect(g).connect(eng); o.start(t); o.stop(t + 0.25);
     }
   }
-  // the cabin chime: two tones, high then low, as a bell
+
+  /* the cabin PA: the voice as the cabin's small ceiling speakers give it. A telephone band (300 Hz to 3.4 kHz, two
+     filters on each side, 24 dB an octave), the speakers' own peaks (a honk round 1 kHz, presence at 2.5 kHz), a
+     compressor that keeps every word at one loudness, a little uneven saturation, then the cabin: the next speakers
+     down the aisle a few metres away (four echoes 11 to 41 ms later, duller) and a short soft tail. The open line
+     hisses faintly with the aircraft's 400 Hz mains under it, a pop as the handset's key goes down and up, and the
+     engines give way a little while it speaks. */
+  const spk = ctx.createGain(), pa = { in: ctx.createGain() };
+  {
+    const f = (type, freq, q = 0.707, g = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = freq; b.Q.value = q; b.gain.value = g; return b; };
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -32; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.12;
+    const drive = ctx.createGain(), sat = ctx.createWaveShaper(), curve = new Float32Array(2048);
+    // (uneven: the positive half a little harder than the negative, so even harmonics too, as a small amplifier)
+    for (let i = 0; i < curve.length; i++) { const x = (i / (curve.length - 1)) * 2 - 1; curve[i] = x >= 0 ? Math.tanh(2.6 * x) / Math.tanh(2.6) : Math.tanh(1.9 * x) / Math.tanh(1.9); }
+    sat.curve = curve; sat.oversample = "2x"; drive.gain.value = 3.2;
+    pa.in.connect(f("highpass", 320)).connect(f("highpass", 320)).connect(f("lowpass", 3400)).connect(f("lowpass", 3400))
+      .connect(f("peaking", 1000, 1.4, 3)).connect(f("peaking", 2500, 1.1, 6)).connect(comp).connect(drive).connect(sat)
+      .connect(f("highpass", 280)).connect(f("lowpass", 3800)).connect(spk);
+    // (the speaker at the seat, then the next ones down the aisle, and a short soft tail)
+    spk.gain.value = 1;
+    spk.connect(master);
+    const far = f("lowpass", 2600);
+    spk.connect(far);
+    for (const [d, g] of [[0.011, 0.42], [0.019, 0.32], [0.029, 0.24], [0.041, 0.17]]) { const dl = ctx.createDelay(0.1), gg = ctx.createGain(); dl.delayTime.value = d; gg.gain.value = g; far.connect(dl).connect(gg).connect(master); }
+    const n = Math.round(ctx.sampleRate * 0.45), room = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = room.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.16)); }
+    const conv = ctx.createConvolver(), wet = ctx.createGain(), wetLp = f("lowpass", 2200);
+    conv.buffer = room; wet.gain.value = 0.22;
+    spk.connect(wetLp).connect(conv).connect(wet).connect(master);
+    // (the open line: hiss and the 400 Hz mains, keyed with the handset)
+    pa.line = ctx.createGain(); pa.line.gain.value = 0;
+    whiteSrc.connect(f("bandpass", 2800, 0.4)).connect(pa.line);
+    pa.mains = ctx.createGain(); pa.mains.gain.value = 0.25; pa.mains.connect(pa.line);
+    pa.line.connect(spk);
+  }
+  // the cabin chime: two tones, high then low, as a bell, through the PA's speakers (not its compressor)
+  const chimeIn = ctx.createGain();
+  { const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 250; lp.type = "lowpass"; lp.frequency.value = 5000; chimeIn.connect(hp).connect(lp).connect(spk); }
   function chime(at = ctx.currentTime) {
     for (const [f, t] of [[1046.5, 0], [830.6, 0.55]]) {
-      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f; o2.frequency.value = f * 2.76; o2.connect(g); o.connect(g); g.connect(master);
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+      o.frequency.value = f; o2.frequency.value = f * 2.76; g2.gain.value = 0.35; o2.connect(g2).connect(g); o.connect(g); g.connect(chimeIn);
       g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(0.5, at + t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, at + t + 1.6);
       o.start(at + t); o2.start(at + t); o.stop(at + t + 1.7); o2.stop(at + t + 1.7);
     }
     return at + 1.6;
   }
-  // a sentence through the cabin PA: a click, the voice band-passed, saturated a little, in a small room, a click
-  let room = null;
-  function pa(samples, rate, at = ctx.currentTime) {
-    if (!room) {
-      const n = Math.round(ctx.sampleRate * 0.18), b = ctx.createBuffer(2, n, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.18)); }
-      room = b;
-    }
+  // the handset's key: a short dull pop through the PA
+  function pop(at, level = 0.25) {
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = brown; g.gain.setValueAtTime(level, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.03);
+    s.connect(g).connect(pa.in); s.start(Math.max(ctx.currentTime, at), Math.random(), 0.04);
+  }
+  // the engines a little lower from..to
+  function duck(from, to) {
+    eng.gain.setTargetAtTime(0.6, from, 0.15);
+    eng.gain.setTargetAtTime(1, to, 0.4);
+  }
+  // a sentence through the cabin PA: the key, the line open, the voice, the key again
+  function say(samples, rate, at = ctx.currentTime) {
     const buf = ctx.createBuffer(1, samples.length, rate);
     buf.copyToChannel(samples instanceof Float32Array ? samples : Float32Array.from(samples), 0);
-    const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), sat = ctx.createWaveShaper(), dry = ctx.createGain(), wet = ctx.createGain(), conv = ctx.createConvolver();
-    hp.type = "highpass"; hp.frequency.value = 300; lp.type = "lowpass"; lp.frequency.value = 3400;
-    const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); }
-    sat.curve = curve; conv.buffer = room; dry.gain.value = 2.2; wet.gain.value = 0.5;
-    src.buffer = buf;
-    src.connect(hp).connect(lp).connect(sat); sat.connect(dry).connect(master); sat.connect(conv).connect(wet).connect(master);
-    click(at - 0.05); src.start(at); click(at + buf.duration + 0.05);
-    return at + buf.duration + 0.1;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = 1.4; src.connect(g).connect(pa.in);
+    const end = at + buf.duration;
+    pop(at - 0.25);
+    pa.line.gain.setTargetAtTime(0.012, at - 0.25, 0.01); pa.line.gain.setTargetAtTime(0, end + 0.2, 0.01);
+    const mains = ctx.createOscillator();
+    mains.type = "triangle"; mains.frequency.value = 400; mains.connect(pa.mains); mains.start(Math.max(ctx.currentTime, at - 0.3)); mains.stop(end + 0.4);
+    src.start(at);
+    pop(end + 0.2, 0.18);
+    duck(at - 0.3, end + 0.3);
+    return end + 0.25;
   }
-  function click(at) {
-    const s = ctx.createBufferSource(), g = ctx.createGain(), b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.012), ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.2));
-    s.buffer = b; g.gain.value = 0.6; s.connect(g).connect(master); s.start(Math.max(ctx.currentTime, at));
+  // an announcement: the chime, then (with a sentence) the voice as the chime fades
+  function announce(samples, rate, at = ctx.currentTime + 0.05) {
+    chime(at);
+    if (!samples?.length) { duck(at, at + 1.6); return at + 1.6; }
+    return say(samples, rate, at + 1.5);
   }
   // the autopilot's disconnect cue, once: an Airbus's rising trumpet notes, a Boeing's wailer, else a two-tone
   function apDisconnect(family) {
@@ -135,12 +464,34 @@ export function createCabin({ volume = 0.16 } = {}) {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + d - 0.03); g.gain.linearRampToValueAtTime(0, t + d);
       o.connect(bp).connect(g).connect(master); o.start(t); o.stop(t + d + 0.02);
     };
-    if (family === "airbus") { for (let r = 0; r < 2; r++) [392, 523, 659, 784].forEach((f, i) => tone(f, t0 + r * 0.62 + i * 0.13, 0.12)); }
+    // Airbus: the "cavalry charge", a short brass bugle call (the "Charge!" call: G C E G-held, E G-long), each note a
+    // brassy sawtooth whose filter opens at its start, with a little vibrato; heard once, as on an instinctive disconnect
+    if (family === "airbus") {
+      const brass = (f, t, d) => {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), vib = ctx.createOscillator(), vd = ctx.createGain();
+        o.type = "sawtooth"; o2.type = "square"; o.frequency.value = f; o2.frequency.value = f * 1.003;
+        vib.frequency.value = 5.5; vd.gain.value = f * 0.006; vib.connect(vd); vd.connect(o.frequency); vd.connect(o2.frequency);
+        lp.type = "lowpass"; lp.Q.value = 2.5; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.04); lp.frequency.setTargetAtTime(f * 3.5, t + 0.05, 0.08);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.setTargetAtTime(0.1, t + 0.04, 0.06); g.gain.setValueAtTime(0.1, t + d - 0.04); g.gain.linearRampToValueAtTime(0, t + d);
+        o.connect(lp); o2.connect(lp); lp.connect(g).connect(master);
+        for (const x of [o, o2, vib]) { x.start(t); x.stop(t + d + 0.03); }
+      };
+      let t = t0;
+      for (const [f, d] of [[392, 0.13], [523.3, 0.13], [659.3, 0.13], [784, 0.34], [659.3, 0.13], [784, 0.55]]) { brass(f, t, d - 0.015); t += d; }
+    }
+    // Boeing: the "wailer", a harsh siren that rises slowly and falls at once, about twice a second, for two seconds
     else if (family === "boeing") {
-      const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), dep = ctx.createGain();
-      o.type = "triangle"; o.frequency.value = 700; lfo.frequency.value = 2.6; dep.gain.value = 220; lfo.connect(dep).connect(o.frequency);
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.14, t0 + 0.05); g.gain.setValueAtTime(0.14, t0 + 1.9); g.gain.linearRampToValueAtTime(0, t0 + 2.1);
-      o.connect(g).connect(master); o.start(t0); lfo.start(t0); o.stop(t0 + 2.2); lfo.stop(t0 + 2.2);
+      const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), dur = 2.2, rate = 2.2;
+      o.type = "square";
+      for (let k = 0, t = t0; t < t0 + dur; k++, t += 1 / rate) {
+        o.frequency.setValueAtTime(640, t);
+        o.frequency.linearRampToValueAtTime(1320, t + 0.86 / rate);
+        o.frequency.linearRampToValueAtTime(640, t + 1 / rate - 0.005);
+      }
+      const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.2 * x); } sh.curve = curve;
+      bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.7;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 0.03); g.gain.setValueAtTime(0.1, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(sh).connect(bp).connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
     } else { tone(880, t0, 0.25, "sine", 0.14); tone(660, t0 + 0.3, 0.25, "sine", 0.14); }
   }
   // a height callout as a short tone (lower the nearer the ground)
@@ -150,11 +501,30 @@ export function createCabin({ volume = 0.16 } = {}) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.linearRampToValueAtTime(0, t + (ft >= 500 ? 0.35 : 0.12));
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
   }
+  let muted = false, closed = false;
+  // (suspended while muted or the page is hidden, running otherwise)
+  function sync() {
+    if (!realtime || closed || ctx.state === "closed") return;
+    (muted || document.hidden ? ctx.suspend() : ctx.resume())?.catch?.(() => {});
+  }
+  if (realtime) document.addEventListener("visibilitychange", sync);
   return {
     ctx,
-    setKind(k) { kind = k; },
-    phase, chime, pa, apDisconnect, callout,
-    mute(on) { master.gain.setTargetAtTime(on ? 0 : volume, ctx.currentTime, 0.1); },
-    close() { master.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => ctx.close().catch(() => {}), 600); },
+    setKind(k) { kind = k; startFor(k); },
+    phase, chime, announce, apDisconnect, callout, touchdown, liftoff,
+    pa: say,
+    words: cabinWords,
+    // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)
+    mute(on) {
+      muted = on;
+      if (on) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => muted && sync(), 400); }
+      else { sync(); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.1); }
+    },
+    close() {
+      closed = true;
+      if (realtime) document.removeEventListener("visibilitychange", sync);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      setTimeout(() => { for (const n of live) { try { n.stop(); } catch {} } master.disconnect(); ctx.close?.().catch(() => {}); }, 600);
+    },
   };
 }

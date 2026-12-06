@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206015553";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206015553";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206015553";
-const V = "20261206015553"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206140318";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206140318";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206140318";
+const V = "20261206140318"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "ea3ceee1ffc1";
+const DV = "6545caeb0e24";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -162,7 +162,7 @@ const GLYPH = {
   vegan: "#9BE67A", vegetarisch: "#9BE67A", koscher: "#8FB8FF", halal: "#7FE0B0", bibliothek: "#FFFFFF", kirche: "#FFFFFF",
   buch: "#FFFFFF", hotel: "#8FB8FF", trinkbrunnen: "#7EDCFF", wc: "#FFFFFF", bankomat: "#9BE67A", post: "#FFCC3D",
   laden: "#9BE67A", uni: "#FFFFFF", spielplatz: "#FFCC3D", hundezone: "#F6D9A8", fastfood: "#FFB45E",
-  werkstatt: "#FF86B0", waschanlage: "#7EDCFF",
+  werkstatt: "#FF86B0", waschanlage: "#7EDCFF", taxi: "#FFCC3D",
 };
 // diet kinds repeat places that already have a blip, so they only show when picked in the legend
 const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
@@ -585,8 +585,8 @@ if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() 
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
 /* ---------- blips ---------- */
-// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, then legend order
-const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, ["get", "c"]];
+// when blips collide the airport keeps the spot, then long-distance stations, U-Bahn, S-Bahn, tram, bus, taxi rank, then legend order
+const SORT_KEY = ["match", ["get", "k"], "flughafen", -6, "fernbahnhof", -5, "ubahn", -3, "bahnhof", -2, "tram", -1, "bus", -0.5, "taxi", -0.4, ["get", "c"]];
 let CATS = [], GROUPS = [], poiFC = null;
 const IMAGES = new Map();
 // The zoom at which a kind comes into view while many kinds are on: rare ones from far away, everyday shops close up.
@@ -596,6 +596,7 @@ const FROM = {
   koscher: 12.4, halal: 12.4, uni: 12.4, apotheke: 15, werkstatt: 15,
   kaffeehaus: 15, bar: 15, club: 15, eis: 15, trafik: 15, polizei: 15, tanke: 15, wirtshaus: 15, kebab: 15, pizza: 15,
   vegan: 15, hotel: 15, bibliothek: 15, kirche: 15, buch: 15, post: 15, restaurant: 15, tram: 15, fastfood: 15,
+  taxi: 15,
   bus: 15,   // (in the tram's layer, so it wins over shops as the tram does, but only from street level: see BUS_FROM)
 };
 // thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
@@ -2252,7 +2253,8 @@ async function openCard(f) {
   }
   if (!det || cardPlace !== me) return;
   // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
-  const [hours, addr, web, phone, cuisine, , lines, diva, buses] = det;
+  // (a taxi rank's operator and number of places at 9 and 10)
+  const [hours, addr, web, phone, cuisine, , lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2267,6 +2269,7 @@ async function openCard(f) {
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
+  if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
   if (lines || buses) {
@@ -2947,6 +2950,17 @@ async function maybeAircraft() {
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
 map.on("moveend", maybeAircraft);
+// the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
+let standsOn = false;
+function maybeStands() {
+  if (standsOn || map.getZoom() < 15.5) return;
+  standsOn = true;
+  Promise.all([import(`./stands.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startStands(map, { airports: r.default,
+    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id }))
+    .catch(() => { standsOn = false; });
+}
+map.on("moveend", maybeStands);
+map.once("idle", maybeStands);
 map.once("idle", maybeAircraft);
 if (AIR_BASE) {
   $("rowAircraft").hidden = false;
@@ -2976,6 +2990,12 @@ const gcm = (a, b) => {   // (metres between two places on the earth)
   const R = Math.PI / 180, dLat = (b.lat - a.lat) * R, dLon = (b.lon - a.lon) * R;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLon / 2) ** 2;
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+// (the bearing from one place to another, degrees from north)
+const brgTo = (a, b) => {
+  const R = Math.PI / 180, y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R);
+  const x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R);
+  return ((Math.atan2(y, x) / R) + 360) % 360;
 };
 const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 // when it took off, not seen by the relay (the fly-along strip; the card does the same in drawTrip): the way flown at
@@ -3755,6 +3775,9 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
+  try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  rideFoldButton();
   $("cardRide").textContent = tr("Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
@@ -3790,7 +3813,9 @@ function startRide(v) {
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
-      if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
+      // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
+      const pinching = performance.now() - (riding.pinchAt || 0) < 250;
+      if (riding.free || (pinching && (riding.ego || riding.side))) {}
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
@@ -3806,7 +3831,7 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
       }
     } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
     riding.raf = requestAnimationFrame(step);
@@ -3824,10 +3849,15 @@ const SIDE_D = 11;
 function sideCam(r, now, dt) {
   const H = map.getContainer().clientHeight || 1, pad = cardPad(), f = (H / 2) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 360);
   // (above the card at least 5.5 m from top to bottom: the vehicle and some street)
-  const want = r.sideD || Math.max(SIDE_D, Math.min(30, (5.5 * f) / Math.max(1, H - pad)));
+  // (and the whole vehicle across the width the card leaves free, a tram 34 m long too, up to 70 m away; the houses
+  // beside it still bring the camera nearer where the street is narrow, see sideRoom)
+  const W = map.getContainer().clientWidth || 1, cardEl = $("card"), cw = !cardEl.hidden && innerWidth > 640 ? cardEl.offsetWidth + 24 : 0;
+  const lenW = r.len ? ((r.len / 2 + 2) * f) / Math.max(80, (W - cw) / 2 - 16) : 0;
+  const want = r.sideD || Math.max(SIDE_D, Math.min(70, Math.max((5.5 * f) / Math.max(1, H - pad), lenW)));
   r.sideAt = want;
   const s = vehicles?.side?.(r.key, want);
   if (!s) return;
+  r.len = s.len;
   if (r.sbear == null) r.sbear = s.bearing;
   else { const d = ((s.bearing - r.sbear + 540) % 360) - 180; r.sbear += d * Math.min(1, dt * 2); }
   const h = (r.sbear * Math.PI) / 180, kx = 111320 * Math.cos((s.lat * Math.PI) / 180), room = sideRoom(r, s, h, kx, want, now);
@@ -3979,6 +4009,7 @@ function setView(view) {
   const was = riding.ego ? "ego" : riding.side ? "side" : "top";
   if (was === view) return;
   riding.ego = view === "ego"; riding.side = view === "side";
+  rideBlips(view !== "top");
   if (!riding.side) vehicles?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
@@ -3987,7 +4018,10 @@ function setView(view) {
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
   // further); "Von oben" or getting off gives the map back
   riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; $("rideRecenter").hidden = true;
-  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[low ? "disable" : "enable"]();
+  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) {
+    // (back from the cab or the side: the zoom round the middle again, see startRide)
+    if (low) map[h]?.disable(); else map[h]?.enable(h === "scrollZoom" || h === "touchZoomRotate" ? { around: "center" } : undefined);
+  }
   if (low) {
     if (was === "top") {
       riding.sky = map.getSky?.();
@@ -4006,12 +4040,42 @@ function setView(view) {
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
 function camLimits() {
   // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
-  if (flying) { if (map.getMaxPitch() !== 89) map.setMaxPitch(89); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
+  // (in the 3D cockpit up past the horizon: the overhead panel)
+  if (flying) { const mp = flying.ck3 ? 150 : 89; if (map.getMaxPitch() !== mp) map.setMaxPitch(mp); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
   const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
   const close = !!riding || $("card").dataset.kind === "fahrzeug";
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
   if (map.getMaxPitch() !== p) map.setMaxPitch(p);
   if (map.getMaxZoom() !== z) map.setMaxZoom(z);
+}
+// riding along: the card's list of stops folds away with a tap on the chevron in its head (kept), so the view is free
+function rideFoldButton() {
+  const card = $("card");
+  let b = $("cardFold");
+  if (!b) {
+    b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
+    b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); setFold(k); });
+    $("cardClose").before(b);
+  }
+  const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
+  setFold(localStorage.getItem("tv-ride-fold") === "on");
+}
+// riding in the driver's or the side view: the blips and saved places off the map (drawn over everything, they shone
+// through the tram and the houses); back as they were after
+function rideBlips(on) {
+  try {
+    if (on && !rideBlips.was) {
+      rideBlips.was = new Map();
+      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+        rideBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && rideBlips.was) {
+      for (const [id, v] of rideBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      rideBlips.was = null;
+    }
+  } catch { /* the style is being replaced */ }
 }
 function stopRide() {
   if (!riding) return;
@@ -4023,6 +4087,8 @@ function stopRide() {
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
+  try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
+  rideBlips(false);
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
   camLimits();
@@ -4052,7 +4118,8 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointerdown", (e) => { if (!(riding?.ego || riding?.side) || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
-    riding.lookB = look.b - (e.clientX - look.x) * 0.25;
+    // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
   });
@@ -4079,6 +4146,12 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
     pad: map.getPadding(), route: airRouteOn(), infoAt: 0, clamp: map.getCenterClampedToGround?.() ?? true };
   document.body.classList.add("flying");
+  // (the cabin's sound starts only inside a tap on iPhones, and its own AudioContext comes a moment later, after the
+  // tap that started the flight: the audio opened now, as playback (also with the ring switch on silent), and the
+  // cabin woken by the next touch if it still sleeps)
+  if (flySound()) unlockAudio();
+  addEventListener("pointerdown", wakeCabin, true);
+  flyQuiet(true);
   // (the camera looks at the aircraft where it flies, its centre up there: MapLibre pulls the centre down to the
   // ground unless told not to, and the chase camera then aimed at the ground under the aircraft, the cockpit's sat a
   // few metres over the fields)
@@ -4095,6 +4168,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   import(`./cabin.mjs?v=${V}`).then((m) => {
     if (flying?.hex !== hex) return;
     flying.cabin = m.createCabin();
+    wakeCabin();
     flying.cabin.setKind(m.engineKind(a.model, a.cls, a.t));
     flying.cabin.mute(!flySound());
   }).catch(() => {});
@@ -4102,17 +4176,64 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying.raf = requestAnimationFrame(flyStep);
   return true;
 }
+// flying along, quieter work for the phone: (1) the map's tiles no finer than the view's own zoom. The camera's middle is
+// up at the aircraft, so MapLibre took the ground for tens of metres away and asked for levels 15 to 21 of tiles that end
+// at 14: the same tile fetched and parsed again for every level as the camera neared it (at cruise 784 fetches in ten
+// seconds, with this 84, the picture the same). (2) The address bar not rewritten three times a second (the view is
+// written once the flight ends). Every source is wrapped, also those added during the flight
+function flyQuiet(on) {
+  // (MapLibre's own defaults put in place once, on entry: called again they replaced every wrapped function with a fresh
+  // default, and the cap was gone within the first second of a flight. After that only what is not wrapped yet)
+  const wrap = (reset) => {
+    try {
+      if (reset) map.setSourceTileLodParams?.(9.314, 3);
+      let changed = false;
+      for (const id of Object.keys(map.style?.tileManagers || {})) {
+        const src = map.getSource(id);
+        if (!src || typeof src.calculateTileZoom !== "function" || src.calculateTileZoom.fly) continue;
+        const own = src.calculateTileZoom, M = src.maxzoom ?? 14;
+        src.flyLod = own;
+        // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
+        // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
+        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? M : E; };
+        src.calculateTileZoom.fly = true; changed = true;
+      }
+      if (changed) map._update?.(true);
+    } catch { /* an older MapLibre: everything as before */ }
+  };
+  const unwrap = () => {
+    try {
+      for (const id of Object.keys(map.style?.tileManagers || {})) { const src = map.getSource(id); if (src?.flyLod) { src.calculateTileZoom = src.flyLod; delete src.flyLod; } }
+      map._update?.(true);
+    } catch { /* as above */ }
+  };
+  const hash = map._hash;
+  if (on) {
+    wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
+    flyGate(true); flyPixels(true);
+    try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
+  } else {
+    unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
+    flyGate(false); flyPixels(false);
+    try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
+  }
+}
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
   cancelAnimationFrame(f.raf);
   flying = null;
   f.ctlSize?.disconnect();
-  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
+  f.over?.remove();
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
+  cockpit3dOff(f);
+  cockpitSky(f, false);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  removeEventListener("pointerdown", wakeCabin, true);
+  flyQuiet(false);
   try { map.jumpTo({ elevation: 0 }); } catch {}
   map.setCenterClampedToGround?.(f.clamp);
   camLimits();
@@ -4140,8 +4261,15 @@ function flyRoute() {
 function buildFlyHud() {
   const f = flying;
   const hud = el("header", "fly-strip"), head = el("div", "fly-head"), cs = el("span", "fly-cs", f.label), text = el("div", "fly-text");
-  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label);
+  f.phase = el("small", "", tr("Mitfliegen")); f.title = el("b", "", f.label); f.over = el("div", "fly-over"); f.over.hidden = true;
   text.append(f.phase, f.title); head.append(cs, text);
+  // (a tap on the strip folds it to one slim line, the windscreen free; again opens it. Remembered; with nothing
+  // remembered it starts folded in the cockpit on a phone)
+  const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
+  fold.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9 L7 5 L11 9"/></svg>';
+  head.append(fold);
+  hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k); });
+  f.fold = fold;
   cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
   const prog = el("div", "fly-prog"); f.from = el("span", "fly-code"); f.to = el("span", "fly-code"); const bar = el("span", "fly-bar"); f.done = el("span");
   bar.append(f.done); prog.append(f.from, bar, f.to);
@@ -4155,6 +4283,24 @@ function buildFlyHud() {
   for (const [v, label] of [["chase", "Verfolger"], ["cockpit", "Cockpit"], ["side", "Seite"]]) {
     const b = el("button", "", tr(label)); b.type = "button"; b.addEventListener("click", () => flyView(v)); views.append(b); f.viewBtns[v] = b;
   }
+  // (the cockpit's deck in 3D or the drawn frame: shown while the cockpit is chosen, remembered)
+  const deck = el("div", "fly-deck"); deck.setAttribute("role", "group"); deck.setAttribute("aria-label", tr("Cockpit"));
+  f.deckBtns = {};
+  for (const k of ["3d", "2d"]) {
+    const b = el("button", "", k.toUpperCase()); b.type = "button";
+    b.addEventListener("click", () => { localStorage.setItem("tv-cockpit", k); flyDeckButtons(); cockpitOverlay(f); });
+    deck.append(b); f.deckBtns[k] = b;
+  }
+  // (the map's labels in the cockpit, the reader's choice, kept: off by default, the view out of the windows clean)
+  const lab = el("button", "fly-lab", "Aa"); lab.type = "button"; lab.title = tr("Beschriftung"); lab.setAttribute("aria-label", tr("Beschriftung"));
+  lab.setAttribute("aria-pressed", String(localStorage.getItem("tv-ck-labels") === "on"));
+  lab.addEventListener("click", () => {
+    const on = localStorage.getItem("tv-ck-labels") !== "on";
+    localStorage.setItem("tv-ck-labels", on ? "on" : "off"); lab.setAttribute("aria-pressed", String(on));
+    if (document.body.classList.contains("in-cockpit")) { inCockpit(false); inCockpit(true); }
+  });
+  deck.append(lab);
+  f.deck = deck;
   const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
   rb.querySelector(".fly-dot").style.background = f.colour;
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
@@ -4164,45 +4310,42 @@ function buildFlyHud() {
   const snd = el("button", "fly-sound"); snd.type = "button"; snd.setAttribute("aria-label", tr("Ton im Flugzeug"));
   snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="w" d="M16.5 9 C 18 10.5, 18 13.5, 16.5 15"/><path class="w" d="M19 6.5 C 22 9.5, 22 14.5, 19 17.5"/></svg>';
   snd.setAttribute("aria-pressed", String(flySound()));
-  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); });
-  const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
-  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
+  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); if (flySound()) wakeCabin(); });
+  const back = el("button", "fly-back", tr("Ansicht zurücksetzen")); back.type = "button"; back.hidden = true;
+  back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; f.ckZoom = 1; f.far = 1; back.hidden = true; });
   f.back = back;
   ctl.append(back, el("div", "fly-row"), out);
-  ctl.querySelector(".fly-row").append(views, rb, snd);
-  $("app").append(hud, ctl);
+  ctl.querySelector(".fly-row").append(views, deck, rb, snd);
+  // (the place below, in the cockpit only: a calm line of its own in the sky under the strip, not in the strip)
+  $("app").append(hud, ctl, f.over);
   // (the place's name, bottom right, stands above the buttons while flying along: see app.css .flying .where)
   f.ctlSize = new ResizeObserver(() => document.documentElement.style.setProperty("--fly-ctl-h", ctl.offsetHeight + "px"));
   f.ctlSize.observe(ctl);
   f.hud = hud; f.ctl = ctl;
 }
 const flySound = () => voice.on && localStorage.getItem("tv-fly-sound") !== "off";
+function wakeCabin() {
+  const c = flying?.cabin?.ctx;
+  if (!c || !flySound()) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  if (c.state !== "running") c.resume?.().catch(() => {});
+}
 // the cabin's announcements, at the real phases, with what is known and nothing made up: the airline, the
-// destination, the flight time left, the local time there where its time zone is known. German or English as the
-// page is; in other languages the chime only. Said by the map's own voice through the cabin's PA
-function cabinSay(f, key, vars) {
+// destination, the flight time left, the height, the local time there where its time zone is known. German or
+// English as the page is, the words from site/cabin.mjs (cabinWords: numbers and times written out, the places' and
+// airlines' names as a crew says them); in other languages the chime only. Said by the map's own voice through the
+// cabin's PA: the chime rings when the sentence is ready, the voice comes in as it fades
+function cabinSay(f, key, facts) {
   if (!f.cabin || f.said?.has(key)) return;
   (f.said ??= new Set()).add(key);
   if (!flySound()) return;
-  const at = f.cabin.chime();
-  const T = (LANG === "de" ? {
-    climb: "Meine Damen und Herren, willkommen an Bord{airline}{to}.{left}",
-    cruise: "Wir haben unsere Reiseflughöhe erreicht.{local}",
-    descent: "Wir haben den Sinkflug{toCity} begonnen.{left}",
-    approach: "Kabinenpersonal, bitte für die Landung vorbereiten.",
-    landed: "Willkommen in {city}.{local}",
-    goaround: "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
-  } : LANG === "en" ? {
-    climb: "Ladies and gentlemen, welcome aboard{airline}{to}.{left}",
-    cruise: "We have reached our cruising altitude.{local}",
-    descent: "We have begun our descent{toCity}.{left}",
-    approach: "Cabin crew, please prepare for landing.",
-    landed: "Welcome to {city}.{local}",
-    goaround: "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
-  } : null)?.[key];
-  if (!T || !voice.on || !HAS_VOICE) return;
-  const text = T.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
-  loadVoice()?.then(() => voice.engine?.synthesize(text, 0)).then((r) => { if (r && flying === f && flySound()) f.cabin.pa(r.audio, r.rate, Math.max(at, f.cabin.ctx.currentTime)); }).catch(() => {});
+  const text = voice.on && HAS_VOICE ? f.cabin.words(LANG, key, facts) : "";
+  if (!text) { f.cabin.announce(); return; }
+  // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
+  // may take a minute on a phone; the announcement waits for it)
+  let rung = false;
+  const ring = (r) => { if (rung || flying !== f || !flySound()) return; rung = true; f.cabin.announce(r?.audio, r?.rate); };
+  loadVoice()?.then(() => { setTimeout(ring, 15000); return voice.engine?.synthesize(text, 0); }).then(ring, () => ring());
 }
 // the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
 function flyPhase(f, a, P) {
@@ -4214,15 +4357,12 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground });
+  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h });
   if (!a.ground) f.wasAir = true;
-  // (the announcements: their words with what is known)
-  const city = r?.to ? placeName(r.to.city || r.to.name || r.to.icao) : "", tz = f.info?.route?.to?.tz;
-  const local = tz ? " " + (LANG === "de" ? "Die Ortszeit ist " : "The local time is ") + new Date().toLocaleTimeString(LANG === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }) + "." : "";
-  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : null;
-  const left = leftS && leftS > 300 ? " " + (LANG === "de" ? `Die restliche Flugzeit beträgt etwa ${sayTime(leftS)}.` : `The remaining flight time is about ${sayTime(leftS)}.`) : "";
-  const airline = a.airline ? (LANG === "de" ? ` von ${a.airline}` : ` this ${a.airline} flight`) : "";
-  const vars = { airline, to: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", toCity: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", city, local, left };
+  // (the announcements: what is known, put in words by cabinWords)
+  const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
+  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
+  const vars = { airline: a.airline || f.info?.airline?.name || "", city, tz: f.info?.route?.to?.tz, left: leftS, ft };
   if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
   if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
   if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
@@ -4236,13 +4376,112 @@ function flyPhase(f, a, P) {
     for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
   }
 }
+// the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
+// with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
+// displays live from the drawn pose every frame, the light from the sun where the aircraft is. Loaded only here; on
+// any failure (no WebGL2, a shader that does not compile) the drawn frame of before (cockpitOverlay below) instead
+const CK3_TEST = new URLSearchParams(location.search).has("test");
+if (CK3_TEST) window.__fly = (hex, view) => startFly(hex, { view });
+async function cockpit3d(f) {
+  if (cockpit3d.failed || deckWanted() === "2d") return false;
+  const m = await import(`./cockpit3d.mjs?v=${V}`).catch((e) => { ck3Note(e); return null; }), a = air?.get(f.hex);
+  if (!m || !a || flying !== f || f.view !== "cockpit") return false;
+  try {
+    if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
+    const small = Math.min(innerWidth, innerHeight) < 600, which = m.cockpitFor(a.model);
+    f.ck3 = { m, ck: null, fov0: map.getVerticalFieldOfView(), sunAt: 0 };
+    // (made in the layer's first frame, inside the map's drawing, as the aircraft's layer does: the map puts its own
+    // state back after a layer's frame. Failing there: the drawn frame instead)
+    map.addLayer({ id: "cockpit3d", type: "custom", renderingMode: "3d",
+      render(gl) {
+        const c = flying?.ck3;
+        if (!c || !flying.att || c.dead || (CK3_TEST && window.__ck3skip)) return;
+        try {
+          if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) { window.__ck3info = { id: c.ck.id, ...c.ck.stats }; window.__ck3ck = c.ck; } }
+          const cv = map.getCanvas(), t = performance.now();
+          c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+          if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
+        } catch (e) {
+          console.warn("cockpit 3D", e);
+          ck3Note(e);
+          c.dead = true; cockpit3d.failed = true;
+          const fl = flying;
+          setTimeout(() => { if (flying === fl && fl.view === "cockpit") cockpitOverlay(fl); });
+        }
+      },
+      // (its GL objects let go as the layer goes, inside the map's own call)
+      onRemove() { try { f.ck3?.ck?.dispose(); } catch {} } });
+    // (the deck stays the top layer: the world map's places and pins move themselves to the top on their own events)
+    f.ck3.top = () => { try { if (map.getLayer("cockpit3d") && map.getLayersOrder().at(-1) !== "cockpit3d") map.moveLayer("cockpit3d"); } catch {} };
+    map.on("styledata", f.ck3.top);
+  } catch (e) {
+    console.warn("cockpit 3D", e);
+    ck3Note(e);
+    cockpit3d.failed = true;
+    cockpit3dOff(f);
+    return false;
+  }
+  inCockpit(true);
+  camLimits();
+  return true;
+}
+// (why the 3D deck could not start on this device, said once, so it can be reported: the drawn frame shows instead)
+function ck3Note(e) {
+  if (ck3Note.done) return;
+  ck3Note.done = true;
+  flash(`3D cockpit: ${String(e?.message || e).slice(0, 140)}`);
+}
+// in the cockpit: no labels of the map at all, blips, saved places, street and place names (they stood up in the
+// windscreen like signs); back as they were after
+function inCockpit(on) {
+  document.body.classList.toggle("in-cockpit", on);
+  try {
+    if (on && !inCockpit.was && localStorage.getItem("tv-ck-labels") !== "on") {
+      inCockpit.was = new Map();
+      // (every label of the map: blips, street and place names; the aircraft's own badges are drawn apart and stay)
+      for (const l of map.getStyle().layers) if (l.type === "symbol") {
+        inCockpit.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
+        map.setLayoutProperty(l.id, "visibility", "none");
+      }
+    } else if (!on && inCockpit.was) {
+      for (const [id, v] of inCockpit.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+      inCockpit.was = null;
+    }
+  } catch { /* the style is being replaced */ }
+}
+function cockpit3dOff(f) {
+  if (!f.ck3) return;
+  if (f.ck3.top) map.off("styledata", f.ck3.top);
+  try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
+  try { map.setVerticalFieldOfView(f.ck3.fov0); } catch {}
+  f.ck3 = null;
+  camLimits();
+}
+// the field of view in the 3D cockpit: about 62 degrees high on a wide screen, up to 84 on an upright one so the
+// windscreen keeps some 45 degrees across (wider costs the map more than it shows); the eye rests a little down
+const ck3Fov = (k) => (CK3_TEST && window.__ck3fov) || Math.min(84, Math.max(62, (2 * Math.atan(Math.tan(26 * Math.PI / 180) / k) * 180) / Math.PI));
+const ck3Rest = (k) => (k < 0.8 ? -17 : -12);
 // the cockpit around the view (site/aircraft-shapes.mjs: per family its window frames, glareshield, panel, screens,
 // sidestick or yoke, drawn there): the windscreen open, live values on the flight display and the navigation display.
 // On a narrow or upright screen cropped round the captain's windscreen, its lower edge kept
+// the sky seen from the cockpit: a day's sky and haze over the horizon. The world map's own is a deep purple with a
+// pink horizon, blended in by the zoom; from the cockpit the zoom changes as one looks up and down, and the purple
+// came and went over the map. Put back when the cockpit is left
+function cockpitSky(f, on) {
+  try {
+    if (on && f.sky0 === undefined) {
+      f.sky0 = map.getSky?.() ?? null;
+      map.setSky?.({ "sky-color": "#8DB6E2", "horizon-color": "#D3DEEA", "fog-color": "#D3DEEA", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.75, "fog-ground-blend": 0.9, "atmosphere-blend": 0 });
+    } else if (!on && f.sky0 !== undefined) { map.setSky?.(f.sky0 || {}); f.sky0 = undefined; }
+  } catch {}
+}
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
-  document.body.classList.remove("in-cockpit");
+  cockpit3dOff(f);
+  inCockpit(false);
+  cockpitSky(f, f.view === "cockpit");
   if (f.view !== "cockpit") return;
+  if (await cockpit3d(f)) return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return;
   const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
@@ -4273,7 +4512,7 @@ async function cockpitOverlay(f) {
   box.fit = fit;
   f.cockpit = box;
   $("app").append(box);
-  document.body.classList.add("in-cockpit");
+  inCockpit(true);
   f.ctl && $("app").append(f.ctl);
 }
 function cockpitValues(f, a) {
@@ -4288,11 +4527,30 @@ function cockpitValues(f, a) {
   P.dist.textContent = r?.to ? `${Math.round(gcm(a, r.to) / 1852)} NM` : "";
   P.trk.textContent = a.trk != null ? `TRK ${String(Math.round(a.trk) % 360).padStart(3, "0")}` : "";
 }
+// the strip folded or open; the deck's switch (3D or the drawn frame) as chosen
+function flyFold(k) {
+  const f = flying;
+  if (!f?.hud) return;
+  f.hud.classList.toggle("folded", k);
+  f.fold?.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen"));
+  f.fold?.setAttribute("aria-expanded", String(!k));
+}
+const deckWanted = () => (/[?&]cockpit=2d/.test(location.search) || localStorage.getItem("tv-cockpit") === "2d" ? "2d" : "3d");
+function flyDeckButtons() {
+  const f = flying;
+  if (!f?.deck) return;
+  f.deck.hidden = f.view !== "cockpit";
+  for (const [k, b] of Object.entries(f.deckBtns)) b.setAttribute("aria-pressed", String(k === deckWanted()));
+}
 function flyView(v) {
   const f = flying;
   if (!f) return;
   f.view = v; f.lookB = 0; f.lookP = 0; f.cam = null; f.back.hidden = true;
   for (const [k, b] of Object.entries(f.viewBtns)) b.setAttribute("aria-pressed", String(k === v));
+  flyDeckButtons();
+  const kept = localStorage.getItem("tv-fly-strip");
+  flyFold(kept ? kept === "folded" : v === "cockpit" && innerWidth < 700);
+  f.over.hidden = v !== "cockpit" || !f.over.textContent;
   air.hide(v === "cockpit" ? f.hex : null);
   cockpitOverlay(f);
 }
@@ -4319,28 +4577,78 @@ function flyStrip(a) {
     f.t1.textContent = depMs ? tr(dep && !dep.est ? "Start {time}" : "Start ca. {time}", { time: clockAt(depMs) }) : "";
     f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
   }
+  // (the map's place name; over open country it falls back to the map's own name, "World": then none)
+  const shown = $("bezirk")?.textContent.trim() || "", below = shown && ![CITY.name, placeName(CITY.name), tr(CITY.name), "Welt", placeName("Welt"), tr("Welt")].includes(shown) ? shown : "";
+  if (f.overText !== below) {
+    f.overText = below;
+    f.over.classList.remove("on"); void f.over.offsetWidth;
+    f.over.replaceChildren(...(below ? [el("small", "", tr("über")), el("span", "", below)] : []));
+    if (below) f.over.classList.add("on");
+  }
+  f.over.hidden = f.view !== "cockpit" || !below;
+  if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
   f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
   f.vv.textContent = a.gs != null ? fmt(Math.round(a.gs * 1.852)) + " km/h" : "–";
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
+}
+// flying along, frames as the view needs them: every display frame while looking round (and a second after), in turns,
+// low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
+// gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
+// whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+// a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
+// (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
+const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+function flyPixels(on) {
+  try {
+    if (!PHONE_COOL || !map.setPixelRatio) return;
+    const full = Math.min(devicePixelRatio || 1, 2);
+    if (full <= 1.5) return;
+    map.setPixelRatio(on ? 1.5 : full);
+  } catch { /* an older MapLibre: as before */ }
+}
+function flyGate(on) {
+  if (!on) {
+    if (flyGate.own) { map.triggerRepaint = flyGate.own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0; }
+    return;
+  }
+  if (flyGate.own) return;
+  const own = (flyGate.own = map.triggerRepaint);
+  let last = 0;
+  map.on("render", (flyGate.mark = () => { last = performance.now(); }));
+  map.triggerRepaint = function () {
+    const wait = last + (flying?.every || 0) - performance.now();
+    if (wait <= 1) return own.call(map);
+    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; own.call(map); }, wait);
+  };
 }
 function flyStep() {
   const f = flying;
   if (!f) return;
   f.raf = requestAnimationFrame(flyStep);
-  const now = performance.now(), dt = Math.min(0.1, (now - f.t) / 1000);
+  const now = performance.now();
+  // (on a phone, to keep it cool: thirty a second also in turns and low over the ground, faster only under a finger)
+  f.every = now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : 33;
+  if (now - (f.stepAt || 0) < f.every - 4) return;
+  f.stepAt = now;
+  const dt = Math.min(0.25, (now - f.t) / 1000);
   f.t = now;
   // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
   air?.step?.(now);
   const P = air?.poseNow(f.hex), a = air?.get(f.hex);
+  if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
     f.lostAt ||= now;
-    if (now - f.lostAt > 4000) stopFly(false, tr("{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
+    // off, the usual end of a flight, said so; gone in the air: out of range)
+    const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
+    if (now - f.lostAt > 4000) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;
+  f.last = { ground: a.ground, gs: a.gs };
   if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
-  if (Date.now() - f.infoAt > 30000) flyInfo();
+  if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
   else f.bear += ((((P.hdg - f.bear) % 360) + 540) % 360 - 180) * Math.min(1, dt * 1.2);
@@ -4359,6 +4667,49 @@ function flyStep() {
       pitch: 90 - (Math.atan2(-dz, dh) * 180) / Math.PI, bearing: (Math.atan2(e, n) * 180) / Math.PI };
   };
   let cam = null;
+  if (f.view === "cockpit" && f.ck3) {
+    // (in the 3D cockpit: the camera at the captain's eye, turned with the aircraft's attitude and the head's look;
+    // the deck drawn from the same angles the map was given, so the two never part)
+    // (zoomed as in a flight simulator: a wheel or a pinch narrows the field of view, the eye stays where it is)
+    const cv = map.getCanvas(), k = cv.clientWidth / Math.max(1, cv.clientHeight), fov = Math.max(14, ck3Fov(k) / (f.ckZoom || 1));
+    if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
+    f.att = { hdg: f.bear, pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 };
+    if (CK3_TEST && window.__ck3att) Object.assign(f.att, window.__ck3att);
+    const o = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
+    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42);
+    const eyeH = P.drawnH + S * 0.12 + 1.5;
+    const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, eyeH, o.bearing, o.pitch, o.roll);
+    // (the map's middle a fixed 300 m along the line of sight, up in the air if need be: from the ground where the look
+    // met it, its distance and so the map's zoom changed as the head went up and down, and the tiles, the runway and
+    // the aircraft with them. Same camera, same angles; only the middle and the zoom that goes with it)
+    try {
+      const cc = Array.isArray(c.center) ? { lng: c.center[0], lat: c.center[1] } : c.center;
+      const cl = Math.cos(lat * Math.PI / 180), dx = (cc.lng - lon) * 111320 * cl, dy = (cc.lat - lat) * 111320, dz = (c.elevation ?? 0) - eyeH;
+      const d0 = Math.hypot(dx, dy, dz), D = 300, pr = (o.pitch * Math.PI) / 180;
+      if (d0 > 1 && Number.isFinite(c.zoom)) {
+        const [tl, tt] = off(lat, lon, o.bearing, D * Math.sin(pr));
+        c.center = [tl, tt]; c.elevation = eyeH - D * Math.cos(pr); c.zoom += Math.log2(d0 / D);
+      }
+    } catch { /* as MapLibre gave it */ }
+    c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
+    // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
+    // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
+    if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
+    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852 } : null;
+    // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
+    // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
+    // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
+    // the squawk; the gear as drawn)
+    const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
+    if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
+    const std = !a.ground && msl > 10000 && f.baroOff != null;
+    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0,
+      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0) }, now);
+    if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
+    try { map.jumpTo(c); } catch {}
+    return;
+  }
   if (f.view === "cockpit") {
     // (from the cockpit, looking along its heading and a little down; where it looks: 300 m ahead)
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = 4 - f.lookP;
@@ -4399,6 +4750,11 @@ function flyStep() {
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
+  // (nothing changed, a parked aircraft: no new frame of the whole map)
+  const last = f.sent, same = (x, y) => Math.abs((x ?? 0) - (y ?? 0)) < 1e-7;
+  if (last && same(last.center[0], cam.center[0]) && same(last.center[1], cam.center[1]) && Math.abs((last.elevation ?? 0) - (cam.elevation ?? 0)) < 0.01
+    && same(last.zoom, cam.zoom) && same(last.pitch, cam.pitch) && same(last.bearing, cam.bearing) && same(last.roll, cam.roll) && !cam.padding) return;
+  f.sent = { center: cam.center.slice(), elevation: cam.elevation, zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing, roll: cam.roll };
   try { map.jumpTo(cam); } catch {}
 }
 // a drag while flying along looks round without moving the camera (as in the tram's cab); a click on the map does not end it
@@ -4412,23 +4768,35 @@ function flyStep() {
   box.addEventListener("pointerdown", (e) => {
     if (!flying) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1 }; e.stopPropagation(); return; }
+    if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1, zoom: flying.ckZoom || 1 }; e.stopPropagation(); return; }
     if (!e.isPrimary) return;
     look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation();
   }, true);
   const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
   addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
   box.addEventListener("wheel", (e) => {
-    if (!flying || flying.view === "cockpit") return;
+    if (!flying) return;
     e.preventDefault(); e.stopPropagation();
+    flying.dragAt = performance.now();
+    if (flying.view === "cockpit") { flying.ckZoom = Math.max(1, Math.min(4, (flying.ckZoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)))); if (flying.ckZoom > 1.05) flying.back.hidden = false; return; }
     flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
   }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
+    if (pinch && flying && touches.size === 2) {
+      flying.dragAt = performance.now();
+      if (flying.view === "cockpit") flying.ckZoom = Math.max(1, Math.min(4, pinch.zoom * spread() / Math.max(10, pinch.d)));
+      else flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread())));
+      return;
+    }
     if (!look || !flying || !e.isPrimary) return;
-    flying.lookB = look.b - (e.clientX - look.x) * 0.25;
-    flying.lookP = Math.max(-40, Math.min(20, look.p - (e.clientY - look.y) * 0.15));
+    // (in the cockpit as turning one's head: a drag right looks right; behind or beside the aircraft the view is
+    // pulled round with the finger, as before)
+    flying.dragAt = performance.now();
+    // (zoomed in, the head turns as much less as the view is narrower)
+    const zk = flying.view === "cockpit" ? flying.ckZoom || 1 : 1;
+    flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
+    flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
   });
   addEventListener("pointerup", () => { look = null; });
@@ -4729,7 +5097,9 @@ function showPlace(c) {
     applyFilters();
   }
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
-  history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+  // (all of Austria is /oesterreich since the world became "/": with "/" here, a city page zoomed out wrote the world's
+  // address over the Austria view, and anything that reloaded it, or shared it, showed something else)
+  history.replaceState(history.state, "", (all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
@@ -8003,10 +8373,14 @@ const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","i
   ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
 // (each file asked for once, however many parts of the page want it)
 const WORLD_FILES = new Map();
-const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+// (a file that could not be read, as when a phone wakes and its network is not back yet, is asked again: up to five
+// times, 2, 4, 8 ... seconds apart. Kept as a failure, the world's capitals stayed away until the page was reloaded)
+const getWorld = (file, tries = 0) => fetch(`/data/welt/${file}?v=${DV}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .catch((err) => (tries < 5 ? new Promise((ok) => setTimeout(ok, 2000 * 2 ** tries)).then(() => getWorld(file, tries + 1)) : Promise.reject(err)));
+const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([getWorld(file), WORLD_NAMES]).then(([list, names]) => {
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
-})).get(file);
+}).catch((err) => { WORLD_FILES.delete(file); throw err; })).get(file);
 if (WORLD) fetchWorld("staedte.json", "cities").then((list) => { CAPS = list.filter((c) => c.s); document.dispatchEvent(new Event("capitals")); }).catch(() => { CAPS = []; });
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------

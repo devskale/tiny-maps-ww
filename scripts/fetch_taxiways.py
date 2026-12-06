@@ -13,7 +13,8 @@ Data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/cop
 A file: { icao, lat, lon (the airport's reference point), n: [e, n, ...] node places in decimetres east and north of
 it, e: [a, b, kind, ...] edges between node indices (kind 0 taxiway, 1 taxilane, 2 runway, 3 a stand's lead-in line),
 s: [node, heading or -1, ...] stands (the node the aircraft stops at, and its heading when the lead-in line tells it),
-h: [node, ...] holding points }. Straight runs of a way are thinned (a node kept where the way turns by 2 degrees or
+h: [node, ...] holding points, r: [the taxiways' names ("ref"), the first ""], w: [per edge its way's name in r] }.
+Straight runs of a way are thinned (a node kept where the way turns by 2 degrees or
 more, at least every 150 m, and wherever ways meet).
 """
 import json, math, os, sys, time, urllib.parse, urllib.request
@@ -59,24 +60,24 @@ def build(ap, elements):
             for nid, g in zip(el["nodes"], el.get("geometry") or []):
                 if g:
                     pos[nid] = metres(lat0, lon0, g["lat"], g["lon"])
-            ways.append((KIND[t["aeroway"]], [n for n in el["nodes"] if n in pos]))
+            ways.append((KIND[t["aeroway"]], [n for n in el["nodes"] if n in pos], (t.get("ref") or t.get("name") or "").strip()[:24]))
     # only what lies within 6 km of the airport's reference point
-    ways = [(k, ns) for k, ns in ways if len(ns) >= 2 and any(math.hypot(*pos[n]) < 6000 for n in ns)]
+    ways = [(k, ns, r) for k, ns, r in ways if len(ns) >= 2 and any(math.hypot(*pos[n]) < 6000 for n in ns)]
     # a way that ends a few metres short of another (common: a stand's lead-in line, a taxiway stub): joined to the
     # nearest point of another way within 25 m, a new node put into that way there
     count = {}
-    for k, ns in ways:
+    for k, ns, r in ways:
         for n in ns:
             count[n] = count.get(n, 0) + 1
     cells = {}
-    for wi, (k, ns) in enumerate(ways):
+    for wi, (k, ns, r) in enumerate(ways):
         for i in range(len(ns) - 1):
             (ax, ay), (bx, by) = pos[ns[i]], pos[ns[i + 1]]
             for cx in range(int(min(ax, bx) // 50) - 1, int(max(ax, bx) // 50) + 2):
                 for cy in range(int(min(ay, by) // 50) - 1, int(max(ay, by) // 50) + 2):
                     cells.setdefault((cx, cy), set()).add((wi, i))
     new_id, extra = -1, []
-    for wi, (k, ns) in enumerate(ways):
+    for wi, (k, ns, ref) in enumerate(ways):
         for end in (ns[0], ns[-1]):
             if count.get(end, 0) != 1:
                 continue
@@ -107,15 +108,15 @@ def build(ap, elements):
                 pos[target] = (qx, qy)
                 nj.insert(i + 1, target)
             count[end] = 2
-            extra.append((k, [end, target]))
+            extra.append((k, [end, target], ref))
     ways += extra
     use = {}
-    for k, ns in ways:
+    for k, ns, r in ways:
         for i, n in enumerate(ns):
             use[n] = use.get(n, 0) + (1 if i in (0, len(ns) - 1) else 2)
     # a stand's lead-in line: the aircraft stops at its end that is not on the network, facing along the line
     stands = {}
-    for k, ns in ways:
+    for k, ns, r in ways:
         if k != 3:
             continue
         a, b = ns[0], ns[-1]
@@ -128,14 +129,15 @@ def build(ap, elements):
             stands.setdefault(n, h)
     # thin straight runs, keep junctions, ends, stands and holding points
     keep = lambda n: use.get(n, 0) != 2 or n in stands or n in holds
-    index, nodes, edges = {}, [], []
+    index, nodes, edges, refs = {}, [], [], {"": 0}
 
     def idx(n):
         if n not in index:
             index[n] = len(nodes)
             nodes.append(pos[n])
         return index[n]
-    for k, ns in ways:
+    for k, ns, ref in ways:
+        ri = refs.setdefault(ref, len(refs)) if k in (0, 1) else 0
         last = ns[0]
         for i in range(1, len(ns)):
             n = ns[i]
@@ -146,7 +148,7 @@ def build(ap, elements):
                 if turn < 2 and math.hypot(bx - ax, by - ay) < 150:
                     continue
             if n != last:
-                edges.append((idx(last), idx(n), k))
+                edges.append((idx(last), idx(n), k, ri))
             last = n
     # stand nodes that are not on any way (a point only): joined to the nearest node, as a short lead-in
     for n, h in stands.items():
@@ -155,13 +157,14 @@ def build(ap, elements):
         x, y = pos[n]
         best = min(range(len(nodes)), key=lambda i: (nodes[i][0] - x) ** 2 + (nodes[i][1] - y) ** 2, default=None)
         if best is not None and math.hypot(nodes[best][0] - x, nodes[best][1] - y) < 120:
-            edges.append((best, idx(n), 3))
+            edges.append((best, idx(n), 3, 0))
     holds_out = [index[n] for n in holds if n in index]
     stands_out = [[index[n], h] for n, h in stands.items() if n in index]
     return {"icao": ap["icao"], "lat": lat0, "lon": lon0,
             "n": [v for x, y in nodes for v in (round(x * 10), round(y * 10))],
-            "e": [v for a, b, k in edges for v in (a, b, k)],
-            "s": [v for st in stands_out for v in st], "h": holds_out}
+            "e": [v for a, b, k, ri in edges for v in (a, b, k)],
+            "s": [v for st in stands_out for v in st], "h": holds_out,
+            "r": sorted(refs, key=refs.get), "w": [ri for a, b, k, ri in edges]}
 
 
 def main():

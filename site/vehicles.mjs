@@ -1446,7 +1446,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const nx = poses[k + 1];
           if (part.joint && nx && k + 1 < V.parts.length) {
             const h = part.gap / 2, mx = ux + nx.ux, my = uy + nx.uy, ml = Math.hypot(mx, my) || 1;
-            put(geo.ad.panel[ad], ox - ux * h * sx, oy - uy * h * sy, mx / ml, my / ml, sx, sy, sz, liftB - slope * h, slope, 0, k, V, p);
+            // (in a curve the two parts bend against each other at the joint and their walls, half a metre along, came
+            // through the panel: it stands out from the side as far as the bend needs, passed on in its flags as
+            // 1000 + centimetres, see CAR_VS)
+            const half = Math.sqrt(Math.max(0, (1 - (ux * nx.ux + uy * nx.uy)) / 2)), push = Math.min(0.4, 0.55 * half + 0.01);
+            put(geo.ad.panel[ad], ox - ux * h * sx, oy - uy * h * sy, mx / ml, my / ml, sx, sy, sz, liftB - slope * h, slope, 1000 + Math.round(push * 100), k, V, p);
           }
         }
       }
@@ -2095,6 +2099,8 @@ void main() {
     a = c * da - sn * s - gap / 2.0; s = sn * da + c * s;
     n = vec3(c * n.x - sn * n.y, sn * n.x + c * n.y, n.z);
   }
+  // (an ad panel over a joint, in a curve: out from the side by the centimetres in its flags, see the panels' put)
+  if (i_t.y >= 1000.0) s += sign(s) * (i_t.y - 1000.0) / 100.0;
   vec2 xy = i_o.xy + vec2((i_o.z * a - i_o.w * s) * i_s.x, (i_o.w * a + i_o.z * s) * i_s.y);
   float z = (a_p.z + i_s.w + i_t.x * a) * i_s.z;
   gl_Position = u_matrix * vec4(xy, z, 1.0);
