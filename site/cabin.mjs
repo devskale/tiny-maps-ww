@@ -140,6 +140,8 @@ const SAY = {
 };
 // Austrian places the English voice leaves to the German one (en.mjs: a capitalised word it does not know); every
 // other name in an English sentence is written small, so the English voice says it (Vienna, Paris, Ryanair)
+// (and names the English voice's letter rules get wrong, written as they sound; checked with a speech recogniser)
+const EN_SAY = { lauda: "louder", mallorca: "mayorka", eurowings: "euro wings" };
 const AT_NAMES = new Set(["Salzburg", "Graz", "Linz", "Innsbruck", "Klagenfurt", "Bregenz", "Altenrhein", "Friedrichshafen"]);
 export function cabinWords(lang, key, facts = {}) {
   const S = SAY[lang];
@@ -155,8 +157,9 @@ export function cabinWords(lang, key, facts = {}) {
   if (key === "landed" && !x.city) return "";
   if (lang === "en") {
     // (single capitals of a code stay: the voice says them as letters, and too short for the German voice)
-    if (x.airline) x.airline = x.airline.replace(/\p{L}{2,}/gu, (w) => w.toLowerCase());
-    if (x.city && !AT_NAMES.has(x.city)) x.city = x.city.toLowerCase();
+    const small = (w) => { const l = w.toLowerCase(); return EN_SAY[l] ?? l; };
+    if (x.airline) x.airline = x.airline.replace(/\p{L}{2,}/gu, small);
+    if (x.city && !AT_NAMES.has(x.city)) x.city = x.city.replace(/\p{L}{2,}/gu, small);
   }
   return S[key](x).replace(/\s+/g, " ").trim();
 }
@@ -183,84 +186,105 @@ export function engineKind(model = "", cls = "N", type = "") {
 // ctx: an AudioContext of the caller's (an OfflineAudioContext renders the whole of it to a file, for checks)
 export function createCabin({ volume = 0.16, ctx = null } = {}) {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-  if (typeof OfflineAudioContext === "undefined" || !(ctx instanceof OfflineAudioContext)) ctx.resume?.()?.catch?.(() => {});
+  const realtime = typeof OfflineAudioContext === "undefined" || !(ctx instanceof OfflineAudioContext);
+  if (realtime) ctx.resume?.()?.catch?.(() => {});
+  // (a phone kept cool: one white and one brown noise for all that hisses and rumbles, the oscillators of an engine
+  // kind started only for that kind, the anti-skid's wobble only from a touchdown, the PA's mains only while it
+  // speaks; the whole context suspended while muted or the page is hidden, and every source stopped on close)
+  const live = [], started = new Set();
+  const once = (...nodes) => { for (const n of nodes) if (!started.has(n)) { started.add(n); n.start(); live.push(n); } };
   const master = ctx.createGain();
   master.gain.value = volume;
   master.connect(ctx.destination);
   // the engines, the hum and the wheels on a bus of their own: it gives way a little while the PA speaks
   const eng = ctx.createGain();
   eng.connect(master);
-  const white = noiseBuf(ctx, 2), brown = noiseBuf(ctx, 3, true);
+  const white = noiseBuf(ctx, 2), brown = noiseBuf(ctx, 3, true), whiteSrc = loop(ctx, white), brownSrc = loop(ctx, brown);
+  live.push(whiteSrc, brownSrc);
   // the cabin's hum: brown noise below 220 Hz
   const hum = ctx.createGain(), humLp = ctx.createBiquadFilter();
   humLp.type = "lowpass"; humLp.frequency.value = 220; hum.gain.value = 0.35;
-  loop(ctx, brown).connect(humLp).connect(hum).connect(eng);
+  brownSrc.connect(humLp).connect(hum).connect(eng);
   // the engines: a roar (noise, low-passed), a whine (two detuned oscillators through a band-pass), a buzz (the neo's,
   // a sawtooth wobbling), a drone (a turboprop's, a sawtooth at blade-pass), a thump (a rotor's, noise pulsed)
   const roar = ctx.createGain(), roarLp = ctx.createBiquadFilter();
   roarLp.type = "lowpass"; roar.gain.value = 0;
-  loop(ctx, white).connect(roarLp).connect(roar).connect(eng);
+  whiteSrc.connect(roarLp).connect(roar).connect(eng);
   const whine = ctx.createGain(), whineBp = ctx.createBiquadFilter(), w1 = ctx.createOscillator(), w2 = ctx.createOscillator();
   whineBp.type = "bandpass"; whineBp.Q.value = 6; whine.gain.value = 0;
-  w1.type = w2.type = "sawtooth"; w1.connect(whineBp); w2.connect(whineBp); whineBp.connect(whine).connect(eng); w1.start(); w2.start();
+  w1.type = w2.type = "sawtooth"; w1.connect(whineBp); w2.connect(whineBp); whineBp.connect(whine).connect(eng);
   const buzz = ctx.createGain(), bz = ctx.createOscillator(), bzLfo = ctx.createOscillator(), bzDepth = ctx.createGain(), bzLp = ctx.createBiquadFilter();
   bz.type = "sawtooth"; bzLfo.frequency.value = 7; bzDepth.gain.value = 12; bzLfo.connect(bzDepth).connect(bz.frequency);
   bzLp.type = "lowpass"; bzLp.frequency.value = 900; buzz.gain.value = 0;
-  bz.connect(bzLp).connect(buzz).connect(eng); bz.start(); bzLfo.start();
+  bz.connect(bzLp).connect(buzz).connect(eng);
   const drone = ctx.createGain(), dr = ctx.createOscillator(), drLp = ctx.createBiquadFilter();
   dr.type = "sawtooth"; drLp.type = "lowpass"; drLp.frequency.value = 600; drone.gain.value = 0;
-  dr.connect(drLp).connect(drone).connect(eng); dr.start();
+  dr.connect(drLp).connect(drone).connect(eng);
   const thump = ctx.createGain(), thLp = ctx.createBiquadFilter(), thAm = ctx.createGain(), thLfo = ctx.createOscillator(), thDepth = ctx.createGain();
   thLp.type = "lowpass"; thLp.frequency.value = 180; thump.gain.value = 0; thAm.gain.value = 0.5;
   thLfo.type = "square"; thLfo.frequency.value = 21; thDepth.gain.value = 0.5; thLfo.connect(thDepth).connect(thAm.gain);
-  loop(ctx, brown).connect(thLp).connect(thAm).connect(thump).connect(eng); thLfo.start();
+  brownSrc.connect(thLp).connect(thAm).connect(thump).connect(eng);
+  // (the sources an engine kind needs, started once it is known)
+  const startFor = (k) => {
+    if (k === "fan" || k === "neo" || k === "ceo" || k === "wide" || k === "biz") once(w1, w2);
+    if (k === "neo") once(bz, bzLfo);
+    if (k === "prop") once(dr);
+    if (k === "heli") once(thLfo);
+  };
   // the wheels: the runway's rumble (brown noise below 140 Hz and the tyres' roar round 400 Hz, with the speed), a knock for every centre-line light run
   // over (one every 15 m: a loop of one knock a second, played faster with the speed), the brakes (a dull roar round
   // 250 Hz, the anti-skid working it at 9 Hz) and the air on the spoilers and the lowered gear (a broad rush)
   const rumble = ctx.createGain(), ruLp = ctx.createBiquadFilter();
   ruLp.type = "lowpass"; ruLp.frequency.value = 140; rumble.gain.value = 0;
-  loop(ctx, brown).connect(ruLp).connect(rumble).connect(eng);
+  brownSrc.connect(ruLp).connect(rumble).connect(eng);
   const knockBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), kd = knockBuf.getChannelData(0);
   for (let i = 0; i < kd.length * 0.09; i++) { const t = i / ctx.sampleRate; kd[i] = Math.exp(-t / 0.018) * (Math.sin(2 * Math.PI * 75 * t) + 0.35 * (Math.random() * 2 - 1) * Math.exp(-t / 0.004)); }
   const knocks = ctx.createGain(), knLp = ctx.createBiquadFilter(), knSrc = ctx.createBufferSource();
   knLp.type = "lowpass"; knLp.frequency.value = 420; knocks.gain.value = 0;
-  knSrc.buffer = knockBuf; knSrc.loop = true; knSrc.playbackRate.value = 0.5; knSrc.connect(knLp).connect(knocks).connect(eng); knSrc.start();
+  knSrc.buffer = knockBuf; knSrc.loop = true; knSrc.playbackRate.value = 0.5; knSrc.connect(knLp).connect(knocks).connect(eng);
   const tyres = ctx.createGain(), tyBp = ctx.createBiquadFilter();
   tyBp.type = "bandpass"; tyBp.frequency.value = 420; tyBp.Q.value = 0.7; tyres.gain.value = 0;
-  loop(ctx, white).connect(tyBp).connect(tyres).connect(eng);
+  whiteSrc.connect(tyBp).connect(tyres).connect(eng);
   const brake = ctx.createGain(), brBp = ctx.createBiquadFilter(), brAm = ctx.createGain(), brLfo = ctx.createOscillator(), brDepth = ctx.createGain();
   brBp.type = "bandpass"; brBp.frequency.value = 250; brBp.Q.value = 0.8; brake.gain.value = 0; brAm.gain.value = 0.8;
-  brLfo.frequency.value = 9; brDepth.gain.value = 0.2; brLfo.connect(brDepth).connect(brAm.gain); brLfo.start();
-  loop(ctx, white).connect(brBp).connect(brAm).connect(brake).connect(eng);
+  brLfo.frequency.value = 9; brDepth.gain.value = 0.2; brLfo.connect(brDepth).connect(brAm.gain);
+  whiteSrc.connect(brBp).connect(brAm).connect(brake).connect(eng);
   const rush = ctx.createGain(), rushBp = ctx.createBiquadFilter();
   rushBp.type = "bandpass"; rushBp.frequency.value = 600; rushBp.Q.value = 0.5; rush.gain.value = 0;
-  loop(ctx, white).connect(rushBp).connect(rush).connect(eng);
+  whiteSrc.connect(rushBp).connect(rush).connect(eng);
 
-  let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, offAt = -1, speeds = [];
+  let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, gearHigh = false, offAt = -1, speeds = [];
   const glide = (param, v, t = 1.5) => param.setTargetAtTime(v, ctx.currentTime, t / 3);
   // the engines at a phase: their spool (0 idle .. 1 take-off power); the wheels and the landing from the readings:
   // ground (on the ground or not), gs (ground speed, knots), h (height above the field, metres, as drawn)
   function phase(p, { ground = false, gs = 0, h = null } = {}) {
     const now = ctx.currentTime, kt = gs || 0, ms = kt * 0.5144;
-    // (the touchdown: the first reading on the ground after one in the air, or the drawn wheels at the runway first;
-    // once, until it is well up in the air again. The lift-off: the other way round)
+    startFor(kind);
+    // (the touchdown: the first reading on the ground after one in the air, or the drawn wheels at the runway first,
+    // as they often are: the readings may say "ground" ten or twenty seconds late; once, until it is well up in the
+    // air again. On the ground from then on as heard, whatever the readings say. The lift-off: the readings in the
+    // air, or the drawn wheels 3 m up)
+    const down = h != null && h < 0.8;
     if (!ground && h != null && h > 60) { seenAir = true; tdDone = false; }
     if (!ground) seenAir = seenAir || wasGround === false || (h != null && h > 15);
-    const descending = p === "approach" || p === "descent" || lastPhase === "approach";
-    if (seenAir && !tdDone && kt > 40 && ((ground && wasGround === false) || (!ground && descending && h != null && h < 0.8))) { tdDone = true; tdAt = now; touchdown(kt); }
-    if (!ground && wasGround === true && kt > 50) { offAt = now; liftoff(); }
+    const descending = p === "approach" || p === "descent" || lastPhase === "approach" || lastPhase === "rollout";
+    if (seenAir && !tdDone && kt > 40 && ((ground && wasGround === false) || (!ground && descending && down))) { tdDone = true; tdAt = now; touchdown(kt); }
+    const gnd = ground ? tdDone || !(h != null && h > 3) : tdDone && down;
+    if (gnd && !ground && p === "approach") p = kt > 40 ? "rollout" : "taxi";
+    if (!gnd && wasGround === true && kt > 50) { offAt = now; liftoff(); }
     // (the gear lowered on the approach, about 2,000 ft above the field: a clunk, then the air on it)
-    if (!ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; clunk(now + 0.2, 0.5); }
+    if (!ground && h != null && h > 650) gearHigh = true;
+    if (gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; clunk(now + 0.2, 0.5); }
     if (!ground && h != null && h > 900) gearDown = false;
-    const sinceTd = tdAt >= 0 ? now - tdAt : 1e9, rolling = ground && kt > 2;
+    const sinceTd = tdAt >= 0 ? now - tdAt : 1e9, rolling = gnd && kt > 2;
     // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
     // seconds, as no taxiing aircraft does; the page calls it taxiing until 40 knots)
     speeds.push([now, kt]); while (speeds.length > 1 && now - speeds[0][0] > 2.2) speeds.shift();
     const gain = speeds.length > 1 && now - speeds[0][0] > 1 ? (kt - speeds[0][1]) / (now - speeds[0][0]) : 0;
-    if (ground && (p === "taxi" || p === "parked") && gain > 2.5 && kt > 10 && sinceTd > 60) p = "takeoff";
+    if (gnd && (p === "taxi" || p === "parked") && gain > 2.5 && kt > 10 && sinceTd > 60) p = "takeoff";
     const spool = { takeoff: 1, climb: 0.88, cruise: 0.74, descent: 0.3, approach: 0.5, rollout: 0.35, taxi: 0.22, parked: 0.05, goaround: 1 }[p] ?? 0.5;
     // (reverse thrust: from a second and a half after the touchdown, full down to 70 knots, then back to idle)
-    const rev = ground && sinceTd > 1.5 && sinceTd < 40 && kt > 70 ? 1 : 0;
+    const rev = gnd && sinceTd > 1.5 && sinceTd < 40 && kt > 70 ? 1 : 0;
     const deep = kind === "wide" ? 0.65 : 1, slow = p === "takeoff" || p === "goaround" ? 3 : rev ? 2 : 6;
     const fan = kind === "fan" || kind === "neo" || kind === "ceo" || kind === "wide" || kind === "biz";
     glide(roar.gain, fan ? (0.25 + 0.75 * spool) * (rev ? 2 : 1) * (kind === "biz" ? 0.5 : 1) : kind === "prop" ? (0.25 + 0.3 * spool) * (rev ? 1.6 : 1) : 0.3, slow);
@@ -273,19 +297,20 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     // (a turboprop: 82 to 102 Hz blade-pass at take-off power, a little lower in cruise)
     glide(dr.frequency, 70 + 30 * spool, slow); glide(drone.gain, kind === "prop" ? 0.12 + 0.12 * spool : 0, slow);
     glide(thump.gain, kind === "heli" ? 0.9 : 0, 2);
-    glide(hum.gain, ground && p === "parked" ? 0.15 : 0.35, 4);
+    glide(hum.gain, gnd && p === "parked" ? 0.15 : 0.35, 4);
     // (the wheels: rumble and knocks with the speed on the ground, gone at once on lift-off; a helicopter has none)
     const wheels = rolling && kind !== "heli" ? Math.min(1, kt / 140) : 0;
-    glide(rumble.gain, 0.9 * wheels ** 1.2, ground ? 0.6 : 0.25);
-    glide(knocks.gain, 0.5 * wheels, ground ? 0.6 : 0.25);
-    glide(tyres.gain, 0.09 * wheels, ground ? 0.6 : 0.25);
+    if (wheels) once(knSrc);
+    glide(rumble.gain, 0.9 * wheels ** 1.2, gnd ? 0.6 : 0.25);
+    glide(knocks.gain, 0.5 * wheels, gnd ? 0.6 : 0.25);
+    glide(tyres.gain, 0.09 * wheels, gnd ? 0.6 : 0.25);
     knSrc.playbackRate.setTargetAtTime(Math.max(0.3, ms / 15), now, 0.2);
     // (the brakes: from two seconds after the touchdown until walking pace; the spoilers' rush while it is fast)
-    glide(brake.gain, ground && sinceTd > 2 && sinceTd < 90 && kt > 8 ? 0.12 + 0.18 * Math.min(1, kt / 100) : 0, 1);
-    glide(rush.gain, (ground && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!ground && gearDown ? 0.05 : 0), ground ? 0.8 : 3);
+    glide(brake.gain, gnd && sinceTd > 2 && sinceTd < 90 && kt > 8 ? 0.12 + 0.18 * Math.min(1, kt / 100) : 0, 1);
+    glide(rush.gain, (gnd && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!gnd && gearDown ? 0.05 : 0), gnd ? 0.8 : 3);
     // (the A320ceo's power transfer unit barks once on the ground after landing)
     if (kind === "ceo" && p === "taxi" && lastPhase === "rollout" && !ptuDone) { ptuDone = true; bark(); }
-    wasGround = !!ground; lastPhase = p;
+    wasGround = gnd; lastPhase = p;
   }
   // a short low knock: a gear leg, a door
   function clunk(t, level = 1, f = 85) {
@@ -300,6 +325,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   // the tyres meeting the runway: a short squeal (noise round 1.5 kHz and a falling tone, muffled by the cabin), the
   // two main gears a moment apart, the thump of the gear taking the weight, the nose wheel a second and a half later
   function touchdown(kt) {
+    once(brLfo);
     const t0 = ctx.currentTime + 0.02, firm = Math.min(1, 0.6 + kt / 400);
     for (const [dt, side] of [[0, 1], [0.06, 0.8]]) {
       const t = t0 + dt, n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -368,9 +394,8 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     spk.connect(wetLp).connect(conv).connect(wet).connect(master);
     // (the open line: hiss and the 400 Hz mains, keyed with the handset)
     pa.line = ctx.createGain(); pa.line.gain.value = 0;
-    loop(ctx, white).connect(f("bandpass", 2800, 0.4)).connect(pa.line);
-    const mains = ctx.createOscillator(), mg = ctx.createGain();
-    mains.type = "triangle"; mains.frequency.value = 400; mg.gain.value = 0.25; mains.connect(mg).connect(pa.line); mains.start();
+    whiteSrc.connect(f("bandpass", 2800, 0.4)).connect(pa.line);
+    pa.mains = ctx.createGain(); pa.mains.gain.value = 0.25; pa.mains.connect(pa.line);
     pa.line.connect(spk);
   }
   // the cabin chime: two tones, high then low, as a bell, through the PA's speakers (not its compressor)
@@ -405,6 +430,8 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     const end = at + buf.duration;
     pop(at - 0.25);
     pa.line.gain.setTargetAtTime(0.012, at - 0.25, 0.01); pa.line.gain.setTargetAtTime(0, end + 0.2, 0.01);
+    const mains = ctx.createOscillator();
+    mains.type = "triangle"; mains.frequency.value = 400; mains.connect(pa.mains); mains.start(Math.max(ctx.currentTime, at - 0.3)); mains.stop(end + 0.4);
     src.start(at);
     pop(end + 0.2, 0.18);
     duck(at - 0.3, end + 0.3);
@@ -439,13 +466,30 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.linearRampToValueAtTime(0, t + (ft >= 500 ? 0.35 : 0.12));
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
   }
+  let muted = false, closed = false;
+  // (suspended while muted or the page is hidden, running otherwise)
+  function sync() {
+    if (!realtime || closed || ctx.state === "closed") return;
+    (muted || document.hidden ? ctx.suspend() : ctx.resume())?.catch?.(() => {});
+  }
+  if (realtime) document.addEventListener("visibilitychange", sync);
   return {
     ctx,
-    setKind(k) { kind = k; },
+    setKind(k) { kind = k; startFor(k); },
     phase, chime, announce, apDisconnect, callout, touchdown, liftoff,
     pa: say,
     words: cabinWords,
-    mute(on) { master.gain.setTargetAtTime(on ? 0 : volume, ctx.currentTime, 0.1); },
-    close() { master.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => ctx.close().catch(() => {}), 600); },
+    // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)
+    mute(on) {
+      muted = on;
+      if (on) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => muted && sync(), 400); }
+      else { sync(); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.1); }
+    },
+    close() {
+      closed = true;
+      if (realtime) document.removeEventListener("visibilitychange", sync);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      setTimeout(() => { for (const n of live) { try { n.stop(); } catch {} } master.disconnect(); ctx.close?.().catch(() => {}); }, 600);
+    },
   };
 }
