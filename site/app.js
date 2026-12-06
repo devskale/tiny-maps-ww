@@ -119,8 +119,11 @@ const AT_BOX = [[9.53, 46.37], [17.16, 49.02]];
 const fitPad = () => (innerWidth <= 640 ? { top: 70, bottom: 170, left: 14, right: 14 } : { top: 60, bottom: 150, left: 60, right: 60 });
 // one map for all of Austria: every page may roam the whole country, it only starts in its own city
 // a generous frame of sea around Austria, so a tall phone screen can show the whole island
-const BOUNDS = CITY.mode === "world" ? null : [[5.5, 41.5], [21.2, 53.5]];
-const TILE_MODE = CITY.mode === "tiles"; // maps.nenaj.at: all of Austria
+const TILE_MODE = CITY.mode === "tiles"; // all of Austria as an island (its former page; the world's country pages now)
+// only Austria's own map ends at the border, as a game map does (sea around it, no tiles beyond); a city's page (/wien,
+// /linz ...) lies in the world around it, as the world map shows it
+const ISLE = TILE_MODE;
+const BOUNDS = ISLE ? [[5.5, 41.5], [21.2, 53.5]] : null;
 // the world page asks the route and address services for the whole world, also inside an installed city app (/s/welt)
 const SCOPE = CITY.mode === "world" ? "&scope=world" : "";
 // world.nenaj.at: the whole world, blips straight from the map tiles (no island, no data of our own)
@@ -271,14 +274,15 @@ function layers({ radar = false } = {}) {
   const off = { visibility: "none" };
   const under = radar || UNDERLAY_MODE || WORLD ? [] : [
     { id: "u-bild", type: "raster", source: "underlay", paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } },
-    // abroad: the plain ground and the big roads, drawn only while a route goes there (see showAbroad)
-    { id: "x-land", type: "background", layout: off, paint: { "background-color": C.land } },
+    // abroad: the plain ground and the big roads, drawn only while a route goes there (see showAbroad; on Austria's
+    // own map, the cities' pages show the land beyond the border anyway)
+    ...(!ISLE ? [] : [{ id: "x-land", type: "background", layout: off, paint: { "background-color": C.land } },
     { id: "x-block", type: "fill", source: "out", "source-layer": "landuse", layout: off, filter: ["match", ["get", "class"], ["residential", "commercial", "industrial", "retail"], true, false], paint: { "fill-color": C.block } },
     { id: "x-wald", type: "fill", source: "out", "source-layer": "landcover", layout: off, filter: ["==", ["get", "class"], "wood"], paint: { "fill-color": C.wald } },
     { id: "x-wasser", type: "fill", source: "out", "source-layer": "water", layout: off, paint: { "fill-color": C.wasser } },
     { id: "x-strasse", type: "line", source: "out", "source-layer": "transportation", layout: { ...off, "line-cap": "round", "line-join": "round" },
       filter: ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary"], true, false],
-      paint: { "line-color": C.gelb, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 6, 1, 12, 3, 16, 10] } },
+      paint: { "line-color": C.gelb, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 6, 1, 12, 3, 16, 10] } }]),
   ];
   const L = [
     { id: "bg", type: "background", paint: { "background-color": radar ? C.block : C.land } },
@@ -383,8 +387,8 @@ function layers({ radar = false } = {}) {
     L.push({ id: "bezirk-grenze", type: "line", source: "bezirke",
       paint: { "line-color": C.ink, "line-opacity": .32, "line-dasharray": [3, 2], "line-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 16, 2] } });
   }
-  // outside Austria: open water, the coast drawn as a soft bright line
-  if (!WORLD) L.push({ id: "aussen", type: "fill", source: "mask", paint: { "fill-color": "#2E91B0" } },
+  // outside Austria: open water, the coast drawn as a soft bright line (on Austria's own map)
+  if (ISLE) L.push({ id: "aussen", type: "fill", source: "mask", paint: { "fill-color": "#2E91B0" } },
     // shallow water along the coast and a darker channel further out, worked out from the distance to the border (scripts/sea.py)
     // the coarse sea picture only from afar; up close the exact border line does the work, so no haze spills onto land
     ...(UNDERLAY_MODE ? [] : [{ id: "meer", type: "raster", source: "meer", maxzoom: 11, paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 1, 10.5, 0] } }]),
@@ -429,8 +433,8 @@ function style({ radar = false } = {}) {
       "sky-color": "#2A0F3D", "horizon-color": "#FF5FA8", "fog-color": "#FF5FA8", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 } } : {}),
     sources: {
       // like a game map the world ends at the border: no tiles are fetched outside Austria at all
-      omt: WORLD ? { type: "vector", url: TILES, attribution: "" } : { type: "vector", url: TILES, attribution: "", bounds: [9.4, 46.3, 17.3, 49.1] },
-      ...(WORLD ? {} : {
+      omt: !ISLE ? { type: "vector", url: TILES, attribution: "" } : { type: "vector", url: TILES, attribution: "", bounds: [9.4, 46.3, 17.3, 49.1] },
+      ...(!ISLE ? {} : {
         mask: { type: "geojson", data: `/data/at/mask.json?v=${DV}` },
         // the same tiles without the border, only switched on while a route leaves Austria
         ...(radar ? {} : { out: { type: "vector", url: TILES, attribution: "" } }),
@@ -6483,7 +6487,7 @@ async function applyLook() {
     if (!mod) return;
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
       onWien: (v) => { $("miniCreditWien").hidden = !v; document.body.classList.toggle("mini-wien", v); },
-      outside: WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
+      outside: !ISLE ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
   }
   const go = () => { mini.set(miniWanted()); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
@@ -6737,7 +6741,7 @@ let AT_RING = null;
 fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => { AT_RING = fc.features[0].geometry.coordinates[0]; }).catch(() => {});
 let abroad = false;
 function showAbroad(on) {
-  if (on === abroad || !map.getLayer("x-land")) return;
+  if (on === abroad || !map.getLayer("x-land") || !map.getLayer("aussen")) return;
   abroad = on;
   for (const id of ["x-land", "x-block", "x-wald", "x-wasser", "x-strasse"]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   map.setPaintProperty("aussen", "fill-color", on ? "rgba(10,18,30,0.58)" : "#2E91B0");
