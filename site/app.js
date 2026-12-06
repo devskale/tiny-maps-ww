@@ -7765,11 +7765,16 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   {
     const g = $("grpOffline");
     g.hidden = !("caches" in self) || !navigator.serviceWorker;
-    const load = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href)
-      .then((m) => m.mount($("offlineBody"), { tr, LOCALE, LANG, V, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" }))
-      .catch((err) => console.warn("offline maps", err));
+    const helpers = { tr, LOCALE, LANG, V, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" };
+    const mod = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+    const load = () => mod().then((m) => m.mount($("offlineBody"), helpers)).catch((err) => console.warn("offline maps", err));
     g.addEventListener("toggle", () => { if (g.open) load(); });
     btn.addEventListener("click", () => { if (g.open && !panel.hidden) load(); });
+    // a package on the device and a new deploy: its pages and this deploy's app files kept again, quietly, a little
+    // after the start (offline.mjs keepCurrent)
+    if (!g.hidden) caches.keys().then((k) => {
+      if (k.some((n) => n.startsWith("pack-")) && localStorage.getItem("tv-offline-v") !== V) setTimeout(() => mod().then((m) => m.keepCurrent(helpers)).catch(() => {}), 20000);
+    }).catch(() => {});
   }
   // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
   // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,

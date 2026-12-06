@@ -126,20 +126,25 @@ async function warmShell() {
 }
 
 async function download(p) {
+  // (one download per package at a time, also for a package that comes along with another)
+  if (runs.has(p.id) && !runs.get(p.id).stopped) return;
   const ctrl = new AbortController(), signal = ctrl.signal;
   const have = await installed();
   const todo = await withNeeds(p, have);
   let total = 0;
   for (const q of todo) total += await missing(q, have);
   const run = { ctrl, done: 0, total, rate: 0, t0: performance.now(), err: "" };
-  runs.set(p.id, run);
+  // (the packages that come along show the same progress and the same pause)
+  for (const q of todo) runs.set(q.id, run);
   // (the first download asks the browser to keep the packages: Chrome and Safari decide without asking anyone)
   navigator.storage?.persist?.().then(() => storage()).catch(() => {});
   paint();
   try {
     await warmShell();
     for (const q of todo) await fetchPack(q, run, signal, have);
-    runs.delete(p.id);
+    for (const q of todo) runs.delete(q.id);
+    // (its pages and this deploy's app files are fresh now: nothing to keep again until the next deploy)
+    try { localStorage.setItem("tv-offline-v", ctx.V); } catch {}
   } catch (err) {
     if (signal.aborted) run.paused = true;
     else run.err = err?.name === "QuotaExceededError" ? ctx.tr("Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.")
@@ -424,6 +429,31 @@ export async function mount(body, helpers) {
   storage();
   // (a package on the device: this deploy's app files kept too, quietly)
   if ([...(await installed()).values()].some((l) => l.some((x) => x.meta.complete))) warmShell();
+}
+
+/* ---------- after a deploy ----------
+   (app.js calls this a little after the start, online, while a package is on the device.) The packages' pages and
+   this deploy's app files are kept again, once per deploy: a page kept on the day of the download names that day's
+   files, which the service worker no longer has after the next deploy */
+export async function keepCurrent(helpers) {
+  if (localStorage.getItem("tv-offline-v") === helpers.V) return;
+  ctx ??= helpers;
+  const l = await fetch(`/offline/packs.json?v=${helpers.DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!l) return;
+  list ??= l;
+  await warmShell();
+  for (const [id, entries] of await installed()) {
+    const p = l.packs.find((q) => q.id === id);
+    for (const x of entries) {
+      if (!x.meta.complete || !p?.pages?.length) continue;
+      const c = await caches.open(x.name);
+      for (const page of p.pages) {
+        const r = await fetch(page, { credentials: "same-origin" }).catch(() => null);
+        if (r?.ok) await c.put(page, new Response(await r.arrayBuffer(), { headers: { "content-type": r.headers.get("content-type") || "text/html" } }));
+      }
+    }
+  }
+  try { localStorage.setItem("tv-offline-v", helpers.V); } catch {}
 }
 
 /* ---------- search without the server: the places of the downloaded packages ----------

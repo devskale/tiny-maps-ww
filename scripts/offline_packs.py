@@ -87,6 +87,39 @@ def box_tiles(w, s, e, n, zmin, zmax):
     return {z: {(x, y) for x in range(lon2x(w, z), lon2x(e, z) + 1) for y in range(lat2y(n, z), lat2y(s, z) + 1)} for z in range(zmin, zmax + 1)}
 
 
+def inside_area(rings, Z=14):
+    """whole(z, x, y) for a country: at zoom Z a tile is whole when its centre is inside the border and neither it nor
+    a tile next to it holds a point of the border (the precise outline, site/data/at/outline.json); a coarser tile
+    only when every one of its tiles at zoom Z is whole"""
+    from collections import Counter
+    fill, border = set(), set()
+    edges = [(r[i], r[i - 1]) for r in rings for i in range(len(r))]
+    lats = [p[1] for r in rings for p in r]
+    for y in range(lat2y(max(lats), Z), lat2y(min(lats), Z) + 1):
+        lat = y2lat(y + .5, Z)
+        xs = sorted((x2 - x1) * (lat - y1) / (y2 - y1) + x1 for (x1, y1), (x2, y2) in edges if (y1 > lat) != (y2 > lat))
+        for a, b in zip(xs[0::2], xs[1::2]):
+            for x in range(lon2x(a, Z), lon2x(b, Z) + 1):
+                if a <= x2lon(x + .5, Z) <= b:
+                    fill.add((x, y))
+    for r in rings:
+        for lon, lat in r:
+            bx, by = lon2x(lon, Z), lat2y(lat, Z)
+            border.update((bx + dx, by + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    inside = fill - border
+    count = {Z: Counter({t: 1 for t in inside})}
+    for z in range(Z - 1, -1, -1):
+        c = Counter()
+        for (x, y), n in count[z + 1].items():
+            c[(x >> 1, y >> 1)] += n
+        count[z] = c
+    return lambda z, x, y: count[z].get((x, y), 0) == 4 ** (Z - z)
+
+
+def inside_box(bw, bs, be, bn):
+    return lambda z, x, y: x2lon(x, z) >= bw and x2lon(x + 1, z) <= be and y2lat(y + 1, z) >= bs and y2lat(y, z) <= bn
+
+
 def mbtiles(path):
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     meta = dict(db.execute("SELECT name, value FROM metadata"))
@@ -138,6 +171,13 @@ def write_parts(name, entries, folder, url_base):
     return parts
 
 
+def part_index(path):
+    with open(path, "rb") as f:
+        magic, n = f.read(4), struct.unpack("<I", f.read(4))[0]
+        assert magic == b"TMP1", path
+        return json.loads(f.read(n))["k"]
+
+
 def osm_date(meta):
     for k in ("planetiler:osm:osmosisreplicationtime", "planetiler:osm:replicationtime"):
         if meta.get(k):
@@ -159,28 +199,32 @@ def cmd_tiles(a):
     def add(pid, zoom, bbox, entries, **extra):
         parts = write_parts(pid, entries, folder, url)
         packs[pid] = {"zoom": zoom, "bbox": bbox, "parts": parts, "bytes": sum(p["b"] for p in parts), "tiles": sum(p["n"] for p in parts), **extra}
-        print(f"{pid:10s} {packs[pid]['tiles']:7d} tiles {packs[pid]['bytes'] / 1e6:7.1f} MB in {len(parts)} files", flush=True)
+        edge = sum(1 for p in parts for k in part_index(os.path.join(folder, p["u"].rsplit("/", 1)[1])) if k[0].startswith("e/"))
+        print(f"{pid:10s} {packs[pid]['tiles']:7d} tiles ({edge} at the edge) {packs[pid]['bytes'] / 1e6:7.1f} MB in {len(parts)} files", flush=True)
 
     at = area_tiles(rings_at, 14)
     W = min(p[0] for r in rings_at for p in r); E = max(p[0] for r in rings_at for p in r)
     S = min(p[1] for r in rings_at for p in r); N = max(p[1] for r in rings_at for p in r)
     box = [round(W - .1, 3), round(S - .1, 3), round(E + .1, 3), round(N + .1, 3)]
-    tile = lambda it: ((f"{z}/{x}/{y}", d) for z, x, y, d in it)
-    add("at", [0, 13], box, tile(read_tiles(db, at, 0, 13)))
-    add("at14", [14, 14], box, tile(read_tiles(db, at, 14, 14)))
+    def tile(it, whole):
+        return ((f"{'' if whole(z, x, y) else 'e/'}{z}/{x}/{y}", d) for z, x, y, d in it)
+    outline = json.load(open(os.path.join(DATA, "at", "outline.json")))["features"][0]["geometry"]
+    in_at = inside_area(outline["coordinates"] if outline["type"] in ("MultiLineString", "Polygon") else [r for p in outline["coordinates"] for r in p])
+    add("at", [0, 13], box, tile(read_tiles(db, at, 0, 13), in_at))
+    add("at14", [14, 14], box, tile(read_tiles(db, at, 14, 14), in_at))
     cities = json.load(open(os.path.join(DATA, "cities.json")))
     feeds = json.load(open(os.path.join(DATA, "feeds.json")))
     for slug in CITIES_AT:
         (w, s), (e, n) = cities[slug]["bounds"]
-        add(slug, [0, 14], [w, s, e, n], tile(read_tiles(db, box_tiles(w, s, e, n, 0, 14), 0, 14)))
+        add(slug, [0, 14], [w, s, e, n], tile(read_tiles(db, box_tiles(w, s, e, n, 0, 14), 0, 14), in_at))
     for spec in a.capital or []:
         slug, path = spec.split("=", 1)
         (w, s), (e, n) = feeds[slug]["bounds"]
         cdb, _ = mbtiles(path)
-        add(slug, [0, 14], [w, s, e, n], tile(read_tiles(cdb, box_tiles(w, s, e, n, 0, 14), 0, 14)))
+        add(slug, [0, 14], [w, s, e, n], tile(read_tiles(cdb, box_tiles(w, s, e, n, 0, 14), 0, 14), inside_box(w, s, e, n)))
     if a.world:
         wdb, _ = mbtiles(a.world)
-        add("welt", [0, 6], [-180, -85.0511, 180, 85.0511], tile(read_tiles(wdb, None, 0, 6)), world=True)
+        add("welt", [0, 6], [-180, -85.0511, 180, 85.0511], tile(read_tiles(wdb, None, 0, 6), lambda z, x, y: True), world=True)
     # the map's letters: the three fonts the style names, every range but the ones drawn by the device
     glyphs = []
     for font in FONTS:

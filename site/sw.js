@@ -119,7 +119,9 @@ self.addEventListener("message", (e) => { if (e.data?.type === "packs") PACKS = 
 const unpack = (res, type) => new Response(res.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "content-type": type } });
 const tileLon = (x, z) => (x / 2 ** z) * 360 - 180;
 const tileLat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
-async function packTile(z, x, y) {
+// (edge: a tile that reaches past the area its package was built from, stored under /offline/k/e/: it holds only
+// that area's side, so it is served only when the network fails; a whole tile is served first)
+async function packTile(z, x, y, edge = false) {
   const { tiles } = await packIndex();
   const w = tileLon(x, z), e = tileLon(x + 1, z), n = tileLat(y, z), s = tileLat(y + 1, z);
   const hits = tiles.filter((p) => z >= p.zoom[0] && z <= p.zoom[1] && p.bbox[0] <= e && p.bbox[2] >= w && p.bbox[1] <= n && p.bbox[3] >= s);
@@ -127,7 +129,7 @@ async function packTile(z, x, y) {
   // complete package before one still loading
   hits.sort((a, b) => (z <= 6 ? b.world - a.world : 0) || b.complete - a.complete);
   for (const p of hits) {
-    const hit = await (await caches.open(p.name)).match(`/offline/k/${z}/${x}/${y}`);
+    const hit = await (await caches.open(p.name)).match(`/offline/k/${edge ? "e/" : ""}${z}/${x}/${y}`);
     if (hit) return unpack(hit, "application/x-protobuf");
   }
   return null;
@@ -189,7 +191,11 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.hostname === "tiles.openfreemap.org") {
     const t = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(url.pathname);
-    if (t && !url.pathname.startsWith("/fonts/")) return e.respondWith(packTile(+t[1], +t[2], +t[3]).catch(() => null).then((own) => own || kept(req, TILES, MAX_TILES, e)));
+    if (t && !url.pathname.startsWith("/fonts/")) {
+      const [z, x, y] = [+t[1], +t[2], +t[3]];
+      const edge = (err) => packTile(z, x, y, true).catch(() => null).then((own) => own || Promise.reject(err));
+      return e.respondWith(packTile(z, x, y).catch(() => null).then((own) => own || kept(req, TILES, MAX_TILES, e).then((res) => (res.ok ? res : edge(res).catch(() => res)), edge)));
+    }
     if (url.pathname === "/planet") return e.respondWith(described(req, e));
     if (url.pathname.startsWith("/fonts/") && url.pathname.endsWith(".pbf")) return e.respondWith(glyphs(req, e));
   }
