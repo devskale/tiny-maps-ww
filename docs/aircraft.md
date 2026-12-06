@@ -478,6 +478,11 @@ landing and rolled on past stops. Now nothing is guessed:
   its heading. Standing on a runway: lined up the way it faces. The nose turns at most 25 degrees a second.
 - A reading after a long gap far along the network (over 400 m, or 40 s at its speed) starts it afresh there,
   blended over 5 s; one the network cannot explain is left out, the second running over 30 m off starts it afresh.
+  After any gap over 20 s it sets off for the new reading only shortly before it (the wait skipped, unseen).
+- Rows the relay carries on (a ground reading over 15 s old is sent again at the same place with the age 0 and the
+  real age in the last column) are no new reading: taken as one, they put a key at "now" and squeezed the next real
+  reading's way into a fraction of a second (drawn at up to 312 m/s). `scripts/test_air_real.mjs` sends rows as the
+  relay does.
 - The route ribbon's flown part (`flown()` in site/aircraft.mjs) is the way the aircraft was drawn (a place whenever
   the heading turned 3 degrees, the height changed 25 m or 15 s went by), after the relay's trail up to where the page
   started drawing it (its ground points put on the network, its heights eased into the drawn one over 4 km). Before,
@@ -494,6 +499,7 @@ played through the page's code at 10 frames a second, judged against the reading
 | --- | --- | --- |
 | drawn way to each taxiing reading (30 s before to 90 s after it), p95 / max | 13 / 57 m | 5 / 28 m |
 | stretches of 30 m that no reading within 60 s shows | 19 | 8 |
+| fastest drawn by the network (half second) | - | 77 m/s (a roll-out at touchdown speed) |
 | U-turns / back onto the runway, 7 landings | 2 / 0 | 0 / 0 |
 | back and forth (a half second's move against the one before) | 34 | 4 |
 | rolled past a stop, max | 67 m | 0.3 m |
@@ -502,7 +508,8 @@ played through the page's code at 10 frames a second, judged against the reading
 | ribbon off the drawn way p95 / max, height off max | 16 / 537 m, 108 m | 4 / 29 m, 2.5 m |
 | largest acceleration within 15 s of touchdown, p50 / max | 5.5 / 51 m/s2 | 7.1 / 57 m/s2 |
 | largest acceleration within 15 s of lift-off, p50 / max | 4.5 / 76 m/s2 | 4.5 / 59 m/s2 |
-| delay while moving p50 / p95 | 0 | 10 / 22 s |
+| delay while moving p50 / p95 / max | 0 | 10 / 21 / 56 s |
+| holds (drawn standing while the readings at its time move) | 66 | 70, about 2 per aircraft |
 
 Second VIE recording (24 min, 49 aircraft, 7 landings on 34): U-turns after landing 4 to 0, back onto the runway 0
 to 0, back and forth 31 to 11, stretches no reading shows 20 to 8, rolled past a stop max 51 to 12 m, ribbon max 520
