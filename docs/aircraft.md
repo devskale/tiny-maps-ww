@@ -774,6 +774,19 @@ the windscreen up to 1.15 m at the centre so its two panes meet at the centre po
 crown always counted as the top, and from above the panes showed as two separate blotches); the 737's from 1.35 m,
 the lower edge falling aft from 0.43 to 0.22 m. Other families keep their older numbers (shares of the half height).
 
+### Airport surface close up (2026-12-06, late)
+
+`site/taxi-markings.mjs`, started by site/aircraft.mjs once the runways and the ground module are there: from the
+taxiway networks (an airport's file asked for when the map's middle is within about 15 km of it, from zoom 12; no
+other download) one GeoJSON source with the taxiways' and taxilanes' runs, the stands' lead-in lines and the holding
+positions before the runways, and these layers over the map's paving, under its labels and the aircraft:
+`taxi-paving` and `taxi-paving-lane` (the runs drawn at 23 and 15 m in the map's paving colour: the tiles have the
+aprons, but many taxiways only as thin lines, and the grass showed where aircraft taxi; hidden in the photo look),
+`taxi-centre` (yellow centrelines and lead-ins, 0.7 to 2.5 px, fading in from zoom 13), `taxi-hold-solid` and
+`taxi-hold-dashed` (two solid lines on the taxiway's side, two dashed ones on the runway's, across 23 m, from zoom 14)
+and `runway-edges` (white edge lines on the runways' paving). Checked from above at VIE and FRA and from the cockpit
+lining up on VIE 29 (local replay).
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
