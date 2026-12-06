@@ -3042,7 +3042,9 @@ function showAircraft(hex) {
     const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
     const bits = [];
     if (m && city) bits.push([tr(m[1] === "L" ? "Landet in {place}" : "Startet in {place}", { place: placeName(city) }), " is-ok"]);
-    bits.push([s.age > 20000 ? tr("Nicht mehr im Empfang") : tr("Live-Position"), s.age > 20000 ? " is-late" : ""]);
+    // (a reading over 20 s old says how old it is: the height and place drawn are carried on from it, not live)
+    const old = Math.round((s.real || 0) + (s.age || 0) / 1000);
+    bits.push([s.age > 20000 && old > 300 ? tr("Nicht mehr im Empfang") : old > 20 ? tr("Position vor {d}", { d: old < 90 ? `${old} s` : fmtTime(old) }) : tr("Live-Position"), old > 20 ? " is-late" : ""]);
     const sig = bits.map((b) => b.join()).join("|");
     if (sig === chips) return;
     chips = sig;

@@ -20,6 +20,8 @@ const VIEWS = {
   austria: { b: [8.5, 45.7, 18, 49.6], z: 7, c: [13.3, 47.6], r: 450, every: 4000 },
   vienna: { b: [15.75, 47.75, 17.25, 48.5], z: 10, c: [16.5, 48.1], r: 60, every: 2000 },
   "new-york": { b: [-75.5, 40, -72.5, 41.5], z: 9, c: [-74, 40.7], r: 140, every: 2000 },
+  // (Frankfurt close up: at the edge of the Zurich region, which reads it every 15 s at best)
+  frankfurt: { b: [8.2, 49.8, 8.95, 50.25], z: 11, c: [8.57, 50.03], r: 40, every: 2000 },
   nobody: null,
 };
 const ARGS = Deno.args.length ? Deno.args : ["world", "world-asia", "world-americas", "globe-z3", "europe", "europe-close", "austria", "vienna", "new-york", "nobody", "world-fallback", "ride"];

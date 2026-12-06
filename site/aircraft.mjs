@@ -618,9 +618,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
       p.fade = Math.max(0, Math.min(1, p.fade + (stale ? -dt * 2 : dt * 3)));
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
-      // (the older its real reading, the fainter: full for a minute, then down to 40 % at about four and a half
+      // (the older its real reading, the fainter: full for half a minute, then down to 40 % at about four and a half
       // minutes, when the relay lets it go; eased both ways, so a new reading brings it back without a flash)
-      const ageA = p.real > 60 ? Math.max(0.4, 1 - (p.real + (Date.now() - p.seen) / 1000 - 60) / 350) : 1;
+      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.4, 1 - (old - 30) / 300) : 1;
       p.ageA = p.ageA == null ? ageA : p.ageA + (ageA - p.ageA) * Math.min(1, dt * 0.7);
       p.alpha = p.fade * p.ageA;
       advance(p, T, now, dt, TEST ? stats : null);

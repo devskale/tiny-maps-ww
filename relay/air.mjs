@@ -59,12 +59,15 @@ for (const g of [...REGIONS, ...CELLS]) {
 export const FAST_ZOOM = 5;
 // a grid circle: read at most every CELL_MIN ms (one a ride along is in: RIDE_MIN), at least every CELL_MAX ms while
 // it is wanted (then before any busier one), and one whose middle lies this deep inside a fast region that is read
-// is left to that region
-const CELL_MIN = 6000, RIDE_MIN = 3000, CELL_MAX = 600000, COVER_NM = 62, SPARSE = 10;
+// is left to that region (150 nm deep: most of the circle inside it; one at a region's edge, as Frankfurt in the
+// Austria and Zurich regions, is read on its own)
+const CELL_MIN = 6000, RIDE_MIN = 3000, CELL_MAX = 600000, COVER_NM = 150, SPARSE = 10;
 // how long an aircraft is kept without a reading: moved on along its way meanwhile. A fast region's aircraft that
 // its region's next readings no longer have is gone after MISSING s (as before: the boards' landings rely on it); any
 // other after KEEP s (the grid's circles come round every few minutes); one standing on the ground after GROUND_KEEP s
-export const MISSING = 60, KEEP = 270, GROUND_KEEP = 90;
+export const MISSING = 60, KEEP = 270, GROUND_KEEP = 90, MISSING_LOW = 25;
+// (low near an airport: under 3,000 ft within 15 km of one: an aircraft gone from a reading there has most likely
+// landed or dropped below the receivers; it goes after MISSING_LOW s, not flown on at its last height)
 
 // what kind of model an aircraft gets: S small (propeller, business jet), R regional, N narrow body, W wide body,
 // H helicopter. By its type code first, by its emitter category only where the type says nothing (a Cessna 441
@@ -148,6 +151,8 @@ export function travel(lat, lon, b, d) {
 // height or 41,000 ft, whichever is more; and never past its destination. Returns place, height (ft) and track
 export function moveOn(a, s, route = null) {
   if (!(s > 0) || a.ground || !(a.gs > 30)) return { lat: a.lat, lon: a.lon, alt: a.alt, trk: a.trk };
+  // (low and coming down: about to land; not flown on past half a minute, it would sail over the field at its height)
+  if (a.alt != null && a.alt < 3000 && (a.vr ?? 0) < -300) s = Math.min(s, 30);
   let d = a.gs * KT * s, trk = a.trk ?? 0, at;
   const to = route?.to;
   if (to && Number.isFinite(to.lat) && a.trk != null) {
@@ -545,7 +550,8 @@ export function createRelay(opts = {}) {
     const now = clock() / 1000;
     for (const [hex, a] of store) {
       const s = now - a.pt;
-      if (s <= MISSING) continue;
+      const low = !a.ground && a.alt != null && a.alt < 3000 && airportNear(a.lat, a.lon, 15000);
+      if (s <= (low ? MISSING_LOW : MISSING)) continue;
       let out = s > (a.ground ? GROUND_KEEP : KEEP);
       for (let i = reads.length - 1; i >= 0 && !out; i--) {
         const r = reads[i], gb = r.g.box;
