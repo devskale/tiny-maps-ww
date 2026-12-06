@@ -7652,22 +7652,25 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     const above = shut && shut.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING ? shutH : 0;
     const start = panel.scrollTop, view = panel.clientHeight, pad = 8;
     const r = g.getBoundingClientRect();
-    const top = (r.top - pr.top) / k + start - above, bottom = top + r.height / k + grow;
+    // (enough to see the title and the start of what it holds, not the whole group: the panel moves as little as it can)
+    const top = (r.top - pr.top) / k + start - above, bottom = top + g.querySelector("summary").offsetHeight + Math.min(grow, 160);
     let to = start - above;
     if (top - pad < to) to = top - pad;
     else if (bottom + pad > to + view) to = Math.min(bottom + pad - view, top - pad);
     to = Math.max(0, Math.min(to, panel.scrollHeight + grow - shutH - view));
-    if (still.matches) { panel.scrollTop = to; return; }
+    if (still.matches || !g.fold) { panel.scrollTop = to; return; }
     if (Math.abs(to - start) < 1 && (!above || !start)) return;
-    // the title glides from where it is to where it ends; with a group folding shut above it, in step with that fold
-    // (so the panel never scrolls against it)
-    const t0 = performance.now(), y0 = (r.top - pr.top) / k, y1 = top - to;
-    const step = (t) => {
-      const p = Math.min(1, (t - t0) / 260);
+    // the title glides from where it is to where it ends, in the fold's own time; with a group folding shut above it,
+    // in step with that fold (so the panel never scrolls against it)
+    const a = g.fold, y0 = (r.top - pr.top) / k, y1 = top - to;
+    const step = () => {
+      const done = a.playState === "finished";
+      if (!done && g.fold !== a) return;   // (folded again meanwhile: that fold leads now)
+      const p = done ? 1 : Math.min(1, (a.currentTime || 0) / 260);
       const gone = above ? above - (shut.open ? shutBody.offsetHeight : 0) : 0;   // (what has folded away above so far)
-      const q = above ? gone / above : 1 - (1 - p) ** 3;
+      const q = above ? (done ? 1 : gone / above) : 1 - (1 - p) ** 3;
       panel.scrollTop = top + above - gone - (y0 + (y1 - y0) * q);
-      if (p < 1) requestAnimationFrame(step);
+      if (!done) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   };
