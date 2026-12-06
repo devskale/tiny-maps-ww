@@ -571,16 +571,18 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   gearBus.gain.value = 0.6; gearBus.connect(engBody);
   gaBp.type = "bandpass"; gaBp.frequency.value = 380; gaBp.Q.value = 0.6; gearAir.gain.value = 0;
   whiteSrc.connect(gaBp).connect(gearAir).connect(gearBus);
-  let gearAt = null, gearT0 = null, gearWhine = null;
+  let gearAt = null, gearT0 = null, gearWhine = null, gearPend = null;
   // g: the gear as drawn, 0 up .. 1 down; down: commanded down; gT: when it last started moving (performance.now() ms;
   // the motion takes about 9 s, see site/aircraft.mjs)
   function gearMove(g, down, gT, ground, kt, quiet) {
     const t = ctx.currentTime, nowMs = realtime ? performance.now() : t * 1000;
-    if (gT != null && gT !== gearT0) {
-      const first = gearT0 === null && gearAt === null, age = (nowMs - gT) / 1000;
-      gearT0 = gT;
-      // (a movement that starts now, not one already under way when flying along began, nor one long done)
-      if (!first && !ground && !quiet && age < 2) {
+    // (a new movement waits a second before it is heard: the page's command may flap up and down for a moment)
+    if (gT != null && gT !== gearT0) { gearPend = gearT0 === null && gearAt === null ? null : gT; gearT0 = gT; }
+    if (gearPend != null && gearPend === gT && (nowMs - gT) / 1000 >= 1) {
+      const age = (nowMs - gT) / 1000;
+      gearPend = null;
+      // (a movement that started just now, not one already under way when flying along began, nor one long done)
+      if (!ground && !quiet && age < 3) {
         const left = Math.max(1, 9 - age), dir = down ? 1 : -1;
         if (gearWhine) { try { gearWhine.o.stop(t); } catch {} }
         // (the doors, then the hydraulics' whine for as long as it moves, then it locks)
