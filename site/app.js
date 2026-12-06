@@ -4642,7 +4642,10 @@ function flyStrip(a) {
   if (a.ground) f.vh.replaceChildren(tr("Am Boden"));
   else if (a.alt != null) f.vh.replaceChildren(...two(fmt(Math.round(a.alt / 10) * 10) + " ft", fmt(Math.round(a.alt * 0.3048)) + " m"));
   else f.vh.replaceChildren("–");
-  if (a.gs != null) f.vv.replaceChildren(...two(fmt(Math.round(a.gs)) + " kt", fmt(Math.round(a.gs * 1.852)) + " km/h"));
+  // (in cruise, as the crew flies it: the Mach number the aircraft reports, from about FL 250 up; the ground speed small)
+  const mach = f.info?.nav?.mach;
+  if (mach != null && !a.ground && (a.alt ?? 0) >= 25000) f.vv.replaceChildren(...two("M " + mach.toFixed(2).replace(/^0/, ""), fmt(Math.round(a.gs ?? 0)) + " kt · " + fmt(Math.round((a.gs ?? 0) * 1.852)) + " km/h"));
+  else if (a.gs != null) f.vv.replaceChildren(...two(fmt(Math.round(a.gs)) + " kt", fmt(Math.round(a.gs * 1.852)) + " km/h"));
   else f.vv.replaceChildren("–");
   f.vk.textContent = a.trk != null ? Math.round(a.trk) + "°" : "–";
 }
@@ -4785,7 +4788,8 @@ function flyStep() {
     const std = !a.ground && msl > 10000 && f.baroOff != null;
     f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
       ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
-      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0) }, now);
+      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
+      ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     try { map.jumpTo(c); } catch {}
     return;

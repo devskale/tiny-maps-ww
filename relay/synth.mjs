@@ -97,7 +97,9 @@ export function createSynth({ seed = 7, flights = 9000 } = {}) {
         gs: alt < 10000 ? Math.min(f.kt, 250) : f.kt, track: bearing(at[0], at[1], nxt[0], nxt[1]), baro_rate: vr, seen_pos: 0.4, category: "A3",
         // (the autopilot's settings as readsb sends them: the cleared level, the heading, the pressure, the modes)
         nav_altitude_mcp: vr < 0 ? Math.max(3000, Math.floor((alt - 1) / 4000) * 4000) : f.cruise, nav_heading: Math.round(bearing(at[0], at[1], nxt[0], nxt[1])),
-        nav_qnh: 1013.2, nav_modes: alt === f.cruise ? ["autopilot", "althold", "lnav", "tcas"] : ["autopilot", "vnav", "lnav", "tcas"] });
+        nav_qnh: 1013.2, nav_modes: alt === f.cruise ? ["autopilot", "althold", "lnav", "tcas"] : ["autopilot", "vnav", "lnav", "tcas"],
+        // (the speeds it reports: a rough indicated airspeed and, high up, the Mach number, as readsb passes them on)
+        ias: Math.round((alt < 10000 ? Math.min(f.kt, 250) : f.kt) / (1 + alt / 1000 * 0.02)), mach: alt > 20000 ? Math.round(f.kt / 576 * 1000) / 1000 : undefined });
     }
     return { now: t, ac };
   }

@@ -127,8 +127,10 @@ function navOf(a, num) {
   const alt = num(a.nav_altitude_mcp) ?? num(a.nav_altitude_fms), hdg = num(a.nav_heading), qnh = num(a.nav_qnh);
   const modes = Array.isArray(a.nav_modes) ? a.nav_modes.filter((m) => typeof m === "string").slice(0, 8) : null;
   const baro = num(a.alt_baro);
-  if (alt == null && hdg == null && qnh == null && !modes) return null;
-  return { alt, hdg, qnh, modes, baro };
+  // (and the speeds the aircraft reports itself, where it does: indicated and true airspeed in knots, the Mach number)
+  const ias = num(a.ias), tas = num(a.tas), mach = num(a.mach);
+  if (alt == null && hdg == null && qnh == null && !modes && ias == null && tas == null && mach == null) return null;
+  return { alt, hdg, qnh, modes, baro, ias, tas, mach };
 }
 
 // distances on the sphere, in metres, and bearings in degrees
