@@ -387,8 +387,11 @@ In the browser:
   off with the map's sound switch and the strip's own button. Not yet listened to on real speakers.
 - **Mitfliegen** (fly along): from the card (Mitfliegen, Cockpit, the side view) or a link `#...&flug=hex&mitfliegen`
   (`&cockpit`). The camera follows where the model is drawn (`air.poseNow`, a frame ahead), its heading eased:
-  behind and above it, further back the faster and higher it flies; in the cockpit (model not drawn); or beside
-  it. The map's own drag and zoom are off meanwhile; a drag looks round. A strip at the top (callsign in the airline's
+  behind and above it, further back the faster and higher it flies; in the cockpit (model not drawn; round the view
+  the family's cockpit from `cockpit(cockpitFamily(model))` in site/aircraft-shapes.mjs, the windscreen open, the
+  camera's middle moved up into it, speed, height, heading and climb on the flight display, where to, how far and the
+  track on the navigation display; on a phone cropped round the captain's displays, which end above the buttons); or
+  beside it. The map's own drag and zoom are off meanwhile; a drag looks round. A strip at the top (callsign in the airline's
   colour, phase, route with progress and times, height, speed, course), the views, the route switch and Aussteigen at
   the bottom (Bogen, page "Flugzeuge"). Gone from the readings: out after 4 s with a note.
 
