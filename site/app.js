@@ -4075,6 +4075,11 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
     pad: map.getPadding(), route: airRouteOn(), infoAt: 0, clamp: map.getCenterClampedToGround?.() ?? true };
   document.body.classList.add("flying");
+  // (the cabin's sound starts only inside a tap on iPhones, and its own AudioContext comes a moment later, after the
+  // tap that started the flight: the audio opened now, as playback (also with the ring switch on silent), and the
+  // cabin woken by the next touch if it still sleeps)
+  if (flySound()) unlockAudio();
+  addEventListener("pointerdown", wakeCabin, true);
   flyQuiet(true);
   // (the camera looks at the aircraft where it flies, its centre up there: MapLibre pulls the centre down to the
   // ground unless told not to, and the chase camera then aimed at the ground under the aircraft, the cockpit's sat a
@@ -4092,6 +4097,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   import(`./cabin.mjs?v=${V}`).then((m) => {
     if (flying?.hex !== hex) return;
     flying.cabin = m.createCabin();
+    wakeCabin();
     flying.cabin.setKind(m.engineKind(a.model, a.cls, a.t));
     flying.cabin.mute(!flySound());
   }).catch(() => {});
@@ -4144,6 +4150,7 @@ function stopFly(quiet = false, note = "") {
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  removeEventListener("pointerdown", wakeCabin, true);
   flyQuiet(false);
   try { map.jumpTo({ elevation: 0 }); } catch {}
   map.setCenterClampedToGround?.(f.clamp);
@@ -4196,7 +4203,7 @@ function buildFlyHud() {
   const snd = el("button", "fly-sound"); snd.type = "button"; snd.setAttribute("aria-label", tr("Ton im Flugzeug"));
   snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="w" d="M16.5 9 C 18 10.5, 18 13.5, 16.5 15"/><path class="w" d="M19 6.5 C 22 9.5, 22 14.5, 19 17.5"/></svg>';
   snd.setAttribute("aria-pressed", String(flySound()));
-  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); });
+  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); if (flySound()) wakeCabin(); });
   const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
   back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
   f.back = back;
@@ -4209,6 +4216,12 @@ function buildFlyHud() {
   f.hud = hud; f.ctl = ctl;
 }
 const flySound = () => voice.on && localStorage.getItem("tv-fly-sound") !== "off";
+function wakeCabin() {
+  const c = flying?.cabin?.ctx;
+  if (!c || !flySound()) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  if (c.state !== "running") c.resume?.().catch(() => {});
+}
 // the cabin's announcements, at the real phases, with what is known and nothing made up: the airline, the
 // destination, the flight time left, the local time there where its time zone is known. German or English as the
 // page is; in other languages the chime only. Said by the map's own voice through the cabin's PA
