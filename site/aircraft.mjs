@@ -442,7 +442,9 @@ function attitude(p, P, dt) {
   p.pose = { lat: P.lat, lon: P.lon, h: P.h };
 }
 
-export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, minZoom = 6, beforeId } = {}) {
+// keep(lon, lat): which aircraft to show at all (the Austria map: only those over Austria, the land around is sea there);
+// one that leaves that area fades out like one gone from the readings
+export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, minZoom = 6, beforeId, keep = null } = {}) {
   let on = true, fpsMode = fps, gl = null;
   const planes = new Map();              // hex -> its state, see newPlane()
   let offset = null;                     // the relay's clock minus ours, in seconds
@@ -522,6 +524,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     stats.readings++;
     const seen = new Set(), T = relayNow(), nowMs = performance.now();
     for (const row of j.ac || []) {
+      if (keep && !keep(row[5], row[4])) continue;
       const [hex, cs, t, r, , , alt, gs, , vr, , cls, st] = row;
       seen.add(hex);
       let p = planes.get(hex);

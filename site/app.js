@@ -2833,7 +2833,9 @@ async function maybeAircraft() {
   const mod = await import(`./aircraft.mjs?v=${V}`).catch(() => null);
   airLoading = false;
   if (!mod || air) return;
-  air = mod.startAircraft(map, maplibregl, { base: AIR_BASE, fps: localStorage.getItem("tv-fps") || "30", paused: () => nav.on, onTap: showAircraft, minZoom: AIR_MIN });
+  air = mod.startAircraft(map, maplibregl, { base: AIR_BASE, fps: localStorage.getItem("tv-fps") || "30", paused: () => nav.on, onTap: showAircraft, minZoom: AIR_MIN,
+    // (on the Austria map only the aircraft over Austria: around it is sea, as for the place names)
+    keep: WORLD ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
 map.on("moveend", maybeAircraft);
 map.once("idle", maybeAircraft);
