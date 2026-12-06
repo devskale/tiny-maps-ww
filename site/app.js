@@ -4155,6 +4155,7 @@ function stopFly(quiet = false, note = "") {
   f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
+  cockpitSky(f, false);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
@@ -4354,10 +4355,22 @@ const ck3Rest = (k) => (k < 0.8 ? -17 : -12);
 // the cockpit around the view (site/aircraft-shapes.mjs: per family its window frames, glareshield, panel, screens,
 // sidestick or yoke, drawn there): the windscreen open, live values on the flight display and the navigation display.
 // On a narrow or upright screen cropped round the captain's windscreen, its lower edge kept
+// the sky seen from the cockpit: a day's sky and haze over the horizon. The world map's own is a deep purple with a
+// pink horizon, blended in by the zoom; from the cockpit the zoom changes as one looks up and down, and the purple
+// came and went over the map. Put back when the cockpit is left
+function cockpitSky(f, on) {
+  try {
+    if (on && f.sky0 === undefined) {
+      f.sky0 = map.getSky?.() ?? null;
+      map.setSky?.({ "sky-color": "#8DB6E2", "horizon-color": "#D3DEEA", "fog-color": "#D3DEEA", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.75, "fog-ground-blend": 0.9, "atmosphere-blend": 0 });
+    } else if (!on && f.sky0 !== undefined) { map.setSky?.(f.sky0 || {}); f.sky0 = undefined; }
+  } catch {}
+}
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
   cockpit3dOff(f);
   document.body.classList.remove("in-cockpit");
+  cockpitSky(f, f.view === "cockpit");
   if (f.view !== "cockpit") return;
   if (await cockpit3d(f)) return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
