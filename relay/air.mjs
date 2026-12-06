@@ -655,6 +655,13 @@ export function createRelay(opts = {}) {
         if (s === "L" || s === "D") a.st = s + ":" + ap.icao;
         if (x.goAround && now - x.goAround < 120 && s !== "L") a.st = "G:" + ap.icao;
         const onGround = s === "T" || s === "G" || s === "R";
+        // (a new leg at this airport: on the ground here again 20 minutes after it took off from here, or coming in to
+        // land here after it took off from here: the old take-off and landing belong to an earlier leg; the same
+        // airframe flies BUD-X-BUD-TLV, and its first take-off was shown hours later as the last one)
+        if (x.departed && ((onGround && now - x.departed > 1200) || (s === "L" && now - x.departed > 600))) {
+          if (x.landed && x.landed < x.departed) x.landed = 0;
+          x.departed = 0; x.est = false; x.goAround = 0;
+        }
         if (onGround && x.last && (x.last === "L" || x.lastAir) && !x.landed && d < 6000) x.landed = now;
         // (first seen rolling fast on the runway, nothing known before: landing or taking off, not told apart yet)
         if (s === "R" && !x.last && (a.vr ?? 0) <= 0) x.firstS = "R";
@@ -712,6 +719,8 @@ export function createRelay(opts = {}) {
       now: Math.round(now), arr: await rows(arr, "arr"), dep: await rows(dep, "dep"), avinor: avinorBoard(ap, B, now) };
   }
   const regionOf = (ap) => REGIONS.find((g) => dist(g.lat, g.lon, ap.lat, ap.lon) < g.nm * NM * 0.8);
+  // (a take-off that can belong to the leg flown now: not older than the whole route at 150 m/s and an hour more)
+  const legOk = (x, r, now) => !!x?.departed && now - x.departed < dist(r.from.lat, r.from.lon, r.to.lat, r.to.lon) / 150 + 3600;
 
   /* ---------- the usual times: take-offs and landings seen, per callsign, kept 45 days ---------- */
   // Nothing is asked for this: it is what the readings already show. An event: callsign, D (take-off) or L (landing),
@@ -1185,7 +1194,7 @@ export function createRelay(opts = {}) {
     const ac = list.slice(0, 800).map(([a, p, age]) => {
       const moved = p !== a, vr = moved ? p.vr : a.vr, hit = a.cs && routeCache.get(a.cs), r = routeOf(a);
       // (its take-off as the relay saw it at the airport it came from, est. when worked out; the landing it expects)
-      const off = r && boards.get(r.from.icao)?.get(a.hex), on = r && boards.get(r.to.icao)?.get(a.hex);
+      const off0 = r && boards.get(r.from.icao)?.get(a.hex), on = r && boards.get(r.to.icao)?.get(a.hex), off = legOk(off0, r, now) ? off0 : null;
       return [a.hex, a.cs, a.t, a.r, Math.round(p.lat * 1e5) / 1e5, Math.round(p.lon * 1e5) / 1e5, a.ground ? null : p.alt == null ? null : Math.round(p.alt),
         a.gs == null ? null : Math.round(a.gs), p.trk == null ? null : Math.round(p.trk * 10) / 10, vr == null ? null : Math.round(vr),
         moved ? 0 : Math.round(age * 100) / 100, a.cls, a.st || "", groundOf(a), Math.round(age * 10) / 10,
@@ -1238,10 +1247,11 @@ export function createRelay(opts = {}) {
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
       const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null]);
       const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
-      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon };
+      // (the time zone where it is known: the airports with boards; never guessed)
+      const pl = (p) => p && { icao: p.icao, iata: p.iata, name: p.name, city: p.city, lat: p.lat, lon: p.lon, tz: apByIcao.get(p.icao)?.tz || null };
       // (its take-off, when the relay saw it at the airport it came from: then, or estimated from how far it had come
       // when first seen climbing out; and the landing it expects when it is coming down at the one it goes to)
-      const off = rt && boards.get(rt.from.icao)?.get(a.hex), on = rt && boards.get(rt.to.icao)?.get(a.hex);
+      const off0 = rt && boards.get(rt.from.icao)?.get(a.hex), on = rt && boards.get(rt.to.icao)?.get(a.hex), off = legOk(off0, rt, clock() / 1000) ? off0 : null;
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
