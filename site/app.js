@@ -4468,7 +4468,8 @@ function flyStrip(a) {
     f.t1.textContent = depMs ? tr(dep && !dep.est ? "Start {time}" : "Start ca. {time}", { time: clockAt(depMs) }) : "";
     f.t2.textContent = eta ? tr("Landung ca. {time}", { time: clockAt(eta) }) + " · " + tr("noch ca. {d}", { d: fmtTime((eta - now) / 1000) }) : "";
   }
-  const below = $("bezirk")?.textContent.trim() || "";
+  // (the map's place name; over open country it falls back to the map's own name, "World": then none)
+  const shown = $("bezirk")?.textContent.trim() || "", below = shown && shown !== CITY.name ? shown : "";
   f.over.textContent = below ? tr("über {place}", { place: below }) : "";
   f.over.hidden = f.view !== "cockpit" || !below;
   f.vh.textContent = a.ground ? tr("Am Boden") : a.alt != null ? fmt(Math.round(a.alt * 0.3048)) + " m" : "–";
