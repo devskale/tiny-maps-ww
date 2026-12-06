@@ -360,8 +360,11 @@ async function states() {
     const whole = mine.find((x) => x.meta.complete);
     const partial = mine.find((x) => !x.meta.complete);
     if (partial || run?.stopped) {
-      const left = await missing(p, have), total = run?.total || p.bytes;
-      out.set(p.id, run?.err ? { kind: "error", err: run.err, done: run.done, total: run.total } : { kind: "paused", done: Math.max(0, total - left), total });
+      // (stopped in this visit: the numbers of that download, shared by the packages that came along; after a
+      // reload: what this package still lacks)
+      if (run?.stopped) { out.set(p.id, run.err ? { kind: "error", err: run.err, done: run.done, total: run.total } : { kind: "paused", done: run.done, total: run.total }); continue; }
+      const left = await missing(p, have);
+      out.set(p.id, { kind: "paused", done: Math.max(0, p.bytes - left), total: p.bytes });
       continue;
     }
     if (whole) {
