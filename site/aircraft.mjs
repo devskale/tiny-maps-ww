@@ -730,13 +730,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // lines (tested against that depth, none written): an aircraft is nearer than the ground under it, so its shadow
         // and line never lie on the aircraft itself (drawn before it, the soft shadow darkened the model as it moved)
         gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-        // (the outline only close enough to matter: far out the planes are a few pixels and the outline and the model
-        // fought over the same pixels from frame to frame, every plane flickering)
-        if (shadows) {
-          gl.uniform1f(prog.u.u_outline, 1);
-          for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
-          gl.uniform1f(prog.u.u_outline, 0);
-        }
+        // (far out, below zoom 9, the planes are tested only against each other, not the map: a few pixels high over a
+        // ground hundreds of kilometres away, their depth and the map's fought from frame to frame and every plane
+        // flickered; up there nothing on the map stands in front of them (no houses that far out), and the far side of
+        // the globe is left out before. Each plane still hides its own far wing)
+        if (!shadows) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); }
+        gl.uniform1f(prog.u.u_outline, 1);
+        for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
+        gl.uniform1f(prog.u.u_outline, 0);
         gl.depthMask(true);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.depthMask(false);
