@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "بعدی {n} دقیقه دیرتر از برنامه حرکت می‌کند.",
   "Fahrersicht": "نمای راننده",
   "Von oben": "از بالا",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "تبلیغ روی این تراموا: {name}، یکی از پروژه‌های متن‌باز من.",
+  "Seitenansicht": "نمای کناری",
   "Nächste Haltestelle": "ایستگاه بعدی",
   "Bitte alle aussteigen.": "لطفاً همه پیاده شوید.",
   "Umsteigen zu {lines}": "تعویض به {lines}",

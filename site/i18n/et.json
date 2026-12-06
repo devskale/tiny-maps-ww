@@ -44,6 +44,8 @@
   "Die nächste fährt {n} Minuten später als geplant.": "Järgmine sõidab plaanist {n} minutit hiljem.",
   "Fahrersicht": "Juhi vaade",
   "Von oben": "Ülevalt",
+  "Werbung auf dieser Bim: {name}, eines meiner Open‑Source‑Projekte.": "Reklaam sellel trammil: {name}, üks minu avatud lähtekoodiga projektidest.",
+  "Seitenansicht": "Külgvaade",
   "Nächste Haltestelle": "Järgmine peatus",
   "Bitte alle aussteigen.": "Palun kõik väljuge.",
   "Umsteigen zu {lines}": "Ümberistumine: {lines}",

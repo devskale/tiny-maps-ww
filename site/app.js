@@ -2123,13 +2123,13 @@ let reportMod = null;   // site/report.mjs once "Stimmt etwas nicht?" was used
 let goSeq = 0;   // (a vehicle asked for from a station's departures is still waited for: see goToVehicle)
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
-  $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
+  $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; adLine(null);
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
   if (typeof riding !== "undefined" && riding) stopRide();
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   chargeMod?.cardOff();
-  $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardShare").hidden = false;
+  $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardSide").hidden = true; $("cardShare").hidden = false;
   $("cardReport").hidden = true; reportMod?.close();
 }
 // The card's title never splits a word: each word (a hyphenated name counts as one) is kept whole, a line may break
@@ -2233,6 +2233,7 @@ function closeCard() {
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
   markStop(null);
   if (map.getLayer("ubahn")) map.setFilter("ubahn", null);
+  queueMicrotask(camLimits);   // (after whatever opens next: another card, or the ride going on with its next trip)
 }
 $("cardClose").addEventListener("click", closeCard);
 // on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
@@ -2866,7 +2867,7 @@ map.once("idle", maybeVehicles);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); egoSharp(!!riding?.ego); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); egoSharp(!!(riding?.ego || riding?.side)); });
   }
 }
 
@@ -3180,6 +3181,23 @@ function markStop(pos) {
   stopMark.setLngLat(pos).addTo(map);
 }
 let shownVehicle = null;   // the vehicle whose card is open (riding along takes it over when the vehicle turns)
+// a tram that carries an ad (an easter egg, vehicles.mjs ADS: the maker's own open-source projects): one quiet line
+// under its card's chips, a square in the campaign's colour and its name. No link, no button. (The words joined by a
+// non-breaking hyphen, U+2011, never break; the card's font has no such glyph, so they are shown with a plain hyphen
+// in a piece that does not wrap)
+function adLine(ad) {
+  let el = $("cardAd");
+  if (!ad) { if (el) el.hidden = true; return; }
+  if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
+  const text = document.createElement("span");
+  for (const bit of tr("Werbung auf dieser Bim: {name}, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
+    if (bit.includes("\u2011")) text.append(Object.assign(document.createElement("span"), { className: "nowrap", textContent: bit.replaceAll("\u2011", "-") }));
+    else if (bit) text.append(bit);
+  }
+  const sq = document.createElement("i"); sq.style.background = ad.colour; sq.setAttribute("aria-hidden", "true");
+  el.replaceChildren(sq, text);
+  el.hidden = false;
+}
 function showVehicle(v) {
   closeCard();
   shownVehicle = v;
@@ -3197,6 +3215,7 @@ function showVehicle(v) {
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
+  adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
   // stop still ahead, the time on the right; at the end of the line it says so. It runs on with the vehicle: every
   // few seconds the stop it passed, its times (a live vehicle's from its real place) and whether it is live
@@ -3245,6 +3264,7 @@ function showVehicle(v) {
   placeCard();
   renderSave();
   document.body.classList.add("card-open");
+  queueMicrotask(camLimits);
   vehicles?.follow(v.key);
   // the network's own line of this U-Bahn steps aside while its train is shown: one line, the train's, not two side by side
   if (map.getLayer("ubahn")) map.setFilter("ubahn", v.kind === "metro" ? ["!=", ["get", "ref"], v.line] : null);
@@ -3399,15 +3419,17 @@ function startRide(v) {
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
   $("cardRide").textContent = tr("Aussteigen");
-  $("cardEgo").hidden = false; $("cardEgo").textContent = tr("Fahrersicht");
-  $("cardEgo").onclick = () => setEgo(!riding?.ego);
+  $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
+  $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
+  $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
+  camLimits();
   const step = () => {
     if (!riding) return;
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
       const was = riding; riding = null; vehicles.open(turned); riding = was;
       riding.key = turned; riding.k = null; riding.v = shownVehicle || riding.v;
-      $("cardRide").textContent = tr("Aussteigen"); $("cardEgo").hidden = false; $("cardEgo").textContent = tr(riding.ego ? "Von oben" : "Fahrersicht");
+      $("cardRide").textContent = tr("Aussteigen"); $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
       if (!riding.sign.isConnected) $("app").append(riding.sign);
     }
     const at = vehicles.ride(riding.key);
@@ -3432,6 +3454,7 @@ function startRide(v) {
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       if (riding.free || performance.now() - (riding.pinchAt || 0) < 250) {}
+      else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
         try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
@@ -3453,6 +3476,81 @@ function startRide(v) {
   };
   riding.raf = requestAnimationFrame(step);
 }
+/* the side view: the camera beside the vehicle on its right, SIDE_D metres from its middle, at a person's eye height
+   (2 m above its track, on a viaduct up there too), looking straight at its middle. Nearer where a house stands closer
+   (see sideRoom); on a phone, where the card covers the lower part of the screen, further, so the vehicle fits above
+   it; the wheel sets it (5 to 40 m). The way the vehicle points comes from its whole length (steady through a curve)
+   and turns the camera round it gently; the place rides on the driver's view's smoothed path (egoSmooth), the
+   distance eases to a new one. On the phone the camera also looks down a little more, so the vehicle stands in the
+   middle of the part of the screen above the card */
+const SIDE_D = 11;
+function sideCam(r, now, dt) {
+  const H = map.getContainer().clientHeight || 1, pad = cardPad(), f = (H / 2) / Math.tan(((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 360);
+  // (above the card at least 5.5 m from top to bottom: the vehicle and some street)
+  const want = r.sideD || Math.max(SIDE_D, Math.min(30, (5.5 * f) / Math.max(1, H - pad)));
+  r.sideAt = want;
+  const s = vehicles?.side?.(r.key, want);
+  if (!s) return;
+  if (r.sbear == null) r.sbear = s.bearing;
+  else { const d = ((s.bearing - r.sbear + 540) % 360) - 180; r.sbear += d * Math.min(1, dt * 2); }
+  const h = (r.sbear * Math.PI) / 180, kx = 111320 * Math.cos((s.lat * Math.PI) / 180), room = sideRoom(r, s, h, kx, want, now);
+  const k = Math.min(1, dt * 2.5), eye = r.room?.eye ?? 2;
+  r.sideNow = r.sideNow == null ? room : r.sideNow + (room - r.sideNow) * k;
+  r.sideEye = r.sideEye == null ? eye : r.sideEye + (eye - r.sideEye) * k;
+  const D = r.sideNow, E = r.sideEye;
+  const c = egoSmooth(r, { lng: s.lng + (Math.cos(h) * D) / kx, lat: s.lat - (Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
+  // (towards the vehicle's middle, 1.6 m up)
+  const pitch = Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0));
+  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+}
+// (the room beside it: the first house to its right, along lines from its middle out to where the camera would stand,
+// there and up to 8 m behind and 16 m ahead (the camera moves on with it), looked for every second or 6 m. The camera
+// stays a metre and a half in front of the nearest, never nearer than 5.5 m to the vehicle; a house on pillars above the
+// camera's eyes does not count. The houses: the city's model where it is shown, else the map's own, only those of the
+// tiles the lines cross. Under a millisecond)
+const SIDE_AHEAD = [-8, -4, 0, 4, 8, 12, 16];
+function sideRoom(r, s, h, kx, want, now) {
+  const R = r.room;
+  if (R && R.want === want && now - R.t < 1000 && Math.hypot((s.lng - R.x) * kx, (s.lat - R.y) * 110540) < 6) return R.d;
+  const nx = Math.cos(h) / kx, ny = -Math.sin(h) / 110540, ax = Math.sin(h) / kx, ay = Math.cos(h) / 110540;
+  const xs = [], ys = [];
+  for (const o of [SIDE_AHEAD[0], SIDE_AHEAD[SIDE_AHEAD.length - 1]]) for (const t of [0, want + 2]) { xs.push(s.lng + ax * o + nx * t); ys.push(s.lat + ay * o + ny * t); }
+  const w = Math.min(...xs) - 1e-5, e = Math.max(...xs) + 1e-5, so = Math.min(...ys) - 1e-5, no = Math.max(...ys) + 1e-5;
+  const rings = [], box = (ring) => { let a = 180, b = 90, c = -180, d = -90; for (const [x, y] of ring) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; };
+  // (only houses: a footprint under 30 m², an advertising column, a shaft, a kiosk, is passed by)
+  const area = (ring) => { let A = 0; for (let i = 1; i < ring.length; i++) A += (ring[i - 1][0] - ring[i][0]) * (ring[i - 1][1] + ring[i][1]); return Math.abs(A / 2) * kx * 110540; };
+  const keep = (ring, b, top) => { if (b[0] <= e && b[2] >= w && b[1] <= no && b[3] >= so && area(ring) >= 30) rings.push([ring, top]); };
+  try {
+    if (bkmActive) {
+      for (const k of bkmIn.keys()) for (const f of bkmCells.get(k) || []) if (!(f.properties.b > 2.5)) keep(f.geometry.coordinates[0], (f.bb ||= box(f.geometry.coordinates[0])), f.properties.h);
+    } else {
+      const lat = (t, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / 2 ** z))) * 180) / Math.PI;
+      for (const f of map.querySourceFeatures("omt", { sourceLayer: "building" })) {
+        // (its tile from the feature itself, before its shape is worked out: most lie in tiles far from the line)
+        if (f._z != null) { const n = 2 ** f._z; if ((f._x / n) * 360 - 180 > e || ((f._x + 1) / n) * 360 - 180 < w || lat(f._y + 1, f._z) > no || lat(f._y, f._z) < so) continue; }
+        if (f.properties?.render_min_height > 2.5) continue;
+        const g = f.geometry, ring = g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null;
+        if (ring) keep(ring, box(ring), f.properties?.render_height ?? 10);
+      }
+    }
+  } catch {}
+  // (a low one, a shelter or a kiosk under 4.5 m, is looked over instead: the eyes a metre above its roof)
+  let d = want, low = 0;
+  if (rings.length) for (const o of SIDE_AHEAD) for (let t = 2; t <= Math.min(want, d) + 1.5; t += 0.5) {
+    const pt = [s.lng + ax * o + nx * t, s.lat + ay * o + ny * t], hit = rings.filter(([ring]) => inRing(pt, ring));
+    if (!hit.length) continue;
+    const top = Math.max(...hit.map(([, z]) => z || 10));
+    if (top < 4.5) { low = Math.max(low, top); continue; }
+    d = Math.max(5.5, Math.min(d, t - 1.5)); break;
+  }
+  r.room = { t: now, want, d, eye: Math.max(2, low + 1), x: s.lng, y: s.lat, h };
+  return d;
+}
+map.getCanvasContainer().addEventListener("wheel", (e) => {
+  if (!riding?.side) return;
+  e.preventDefault();
+  riding.sideD = Math.max(5, Math.min(40, (riding.sideD || riding.sideAt || SIDE_D) * Math.exp(e.deltaY * 0.0012)));
+}, { passive: false });
 /* a jump of the ridden vehicle is no cut of the camera. A reading that moves it a long way at once (the first one
    after it ran by the timetable, one over five minutes off), or a frame in which it is not drawn and its place comes
    from the timetable, moved the picture by metres to hundreds of metres in one frame, and back. The camera keeps
@@ -3468,7 +3566,7 @@ function rideGlide(r, at, dt) {
   g.lng = at.lng; g.lat = at.lat;
   if (j > 3) {
     // (its speed stays the one from before the jump)
-    if (j > (r.ego && !at.under ? 30 : 500)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
+    if (j > ((r.ego || r.side) && !at.under ? 30 : 500)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
     g.ox -= jx; g.oy -= jy;
   } else { g.vx = mx / dt; g.vy = my / dt; }
   if (!g.ox && !g.oy) return at;
@@ -3529,29 +3627,57 @@ function egoSharp(on) {
   if (!egoRatio) egoRatio = base;
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
-function setEgo(on) {
-  if (!riding || !!riding.ego === on) return;
-  riding.ego = on;
-  egoSharp(on);
-  $("cardEgo").textContent = tr(on ? "Von oben" : "Fahrersicht");
-  // in the cab the camera stays at the driver's seat: dragging turns the head (see "looking around from the cab"),
-  // nothing moves or zooms the camera away from the vehicle; "Von oben" or getting off gives the map back
-  riding.free = false; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true;
-  for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[on ? "disable" : "enable"]();
-  if (on) {
-    riding.sky = map.getSky?.();
-    map.setMaxZoom(24); map.setMaxPitch(85);
-    map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
+function setEgo(on) { setView(on ? "ego" : "top"); }
+/* the views while riding along: from above ("top"), from the driver's seat ("ego") or from the side ("side": standing
+   beside the vehicle, see sideCam). Fahrersicht says where it leads (in the cab: Von oben); the side view's square (a
+   tram drawn from the side) is pressed while it is on and leads back up */
+function rideLabels() {
+  $("cardEgo").textContent = tr(riding?.ego ? "Von oben" : "Fahrersicht");
+  const sv = $("cardSide");
+  sv.setAttribute("aria-pressed", String(!!riding?.side)); sv.setAttribute("aria-label", tr("Seitenansicht"));
+  sv.title = tr(riding?.side ? "Von oben" : "Seitenansicht");
+}
+function setView(view) {
+  if (!riding) return;
+  const was = riding.ego ? "ego" : riding.side ? "side" : "top";
+  if (was === view) return;
+  riding.ego = view === "ego"; riding.side = view === "side";
+  if (!riding.side) vehicles?.side?.(riding.key, -1);
+  const low = view !== "top";
+  egoSharp(low);
+  rideLabels();
+  // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
+  // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
+  // further); "Von oben" or getting off gives the map back
+  riding.free = false; riding.lookB = 0; riding.lookP = 0; riding.cam = null; riding.sbear = null; riding.room = null; riding.sideNow = null; riding.sideEye = null; $("rideRecenter").hidden = true;
+  if (low !== (was !== "top")) for (const h of ["dragPan", "dragRotate", "scrollZoom", "touchZoomRotate", "touchPitch", "doubleClickZoom", "boxZoom"]) map[h]?.[low ? "disable" : "enable"]();
+  if (low) {
+    if (was === "top") {
+      riding.sky = map.getSky?.();
+      map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
+    }
+    camLimits();
   } else {
     map.jumpTo({ pitch: 55, zoom: riding.zoom });
-    map.setMaxPitch(62); map.setMaxZoom(21);
+    camLimits();
     if (riding.sky !== undefined) try { map.setSky(riding.sky); } catch {}
   }
 }
+/* how close the map may come: zoom 21 and a tilt of 62 degrees as a rule. With a vehicle's card open (followed or
+   ridden along with) zoom 23, close enough to read the ads on a tram's side (see vehicles.mjs ADS); in the cab and
+   beside the vehicle the camera's own place decides (zoom 24, up to the horizon) */
+const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
+function camLimits() {
+  const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
+  const close = !!riding || $("card").dataset.kind === "fahrzeug";
+  const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
+  if (map.getMaxPitch() !== p) map.setMaxPitch(p);
+  if (map.getMaxZoom() !== z) map.setMaxZoom(z);
+}
 function stopRide() {
   if (!riding) return;
-  setEgo(false);
-  $("cardEgo").hidden = true;
+  setView("top");
+  $("cardEgo").hidden = true; $("cardSide").hidden = true;
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
   $("rideRecenter").hidden = true;
@@ -3560,6 +3686,7 @@ function stopRide() {
   document.body.classList.remove("riding");
   $("cardRide").textContent = tr("Mitfahren");
   restorePadding(pad);
+  camLimits();
 }
 // a drag, a turn or a tilt by hand lets the camera go: the person looks around, the ride and its announcements go on,
 // and "Zurück zum Fahrzeug" brings the camera back (the camera's own moves have no original event). Getting off is
@@ -3570,11 +3697,11 @@ for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => {
   if (ev !== "dragstart" && performance.now() - (riding.pinchAt || 0) < 400) return;
   riding.free = true; $("rideRecenter").hidden = false;
 });
-map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(13.5, Math.min(20.5, map.getZoom())); } });
+map.on("zoom", (e) => { if (riding && e.originalEvent) { riding.pinchAt = performance.now(); riding.zoom = Math.max(13.5, Math.min(ZOOM_CLOSE - 0.5, map.getZoom())); } });
 $("rideRecenter").addEventListener("click", () => {
   if (!riding) return;
   // back to the ride's own view: its first zoom (a pinch or the wheel while looking around changed riding.zoom), eased
-  if (!riding.ego) riding.back = { t: performance.now(), c: map.getCenter(), z: map.getZoom(), p: map.getPitch() };
+  if (!riding.ego && !riding.side) riding.back = { t: performance.now(), c: map.getCenter(), z: map.getZoom(), p: map.getPitch() };
   riding.zoom = riding.zoom0 ?? riding.zoom;
   riding.free = false; riding.bear = null; riding.lookB = 0; riding.lookP = 0; $("rideRecenter").hidden = true;
 });
@@ -3583,9 +3710,9 @@ $("rideRecenter").addEventListener("click", () => {
 {
   let look = null;
   const box = map.getCanvasContainer();
-  box.addEventListener("pointerdown", (e) => { if (!riding?.ego || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
+  box.addEventListener("pointerdown", (e) => { if (!(riding?.ego || riding?.side) || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: riding.lookB || 0, p: riding.lookP || 0 }; });
   box.addEventListener("pointermove", (e) => {
-    if (!look || !riding?.ego || !e.isPrimary) return;
+    if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
     riding.lookB = look.b - (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;

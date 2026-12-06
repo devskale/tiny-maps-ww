@@ -353,6 +353,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
   // three, after a quarter of an hour no more. Each reading is one request against the day's limit, which every
   // visitor of the site shares: a tab left open must not use it up
+  let soloKey = null, soloD = 0;   // (the side view: the vehicle watched from beside it and the camera's distance, see buildModels)
   let followed = null;   // a vehicle whose card is open: it is being watched, so every 30 s (for half an hour untouched)
   // (the pace comes from the Worker with every answer, see pace(): known trips every two minutes, new ones after 25 s;
   // planOnly: readings stopped for now, the timetable's vehicles shown, one check every ten minutes)
@@ -940,6 +941,22 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // which vehicle a trip runs with (see pickType)
   const typeOf = (pi, key) => pickType(P[pi], key);
+  // the ad a trip's tram carries (see ADS): its campaign, or -1. Only Wien's own Flexity trams (not a capital's, not
+  // another city's), about one in ten, the five campaigns evenly. There is no vehicle number in the timetable or the
+  // readings, so it goes by the trip (its key): the same tram keeps it until its terminus, where it becomes another
+  // trip. A hash of its own (pickType's decides the type, and a tram of a mixed line is a Flexity for the low part of
+  // that one: reused, the ads would follow it)
+  // (?test: window.__forceAd: -1 none, -2 every Flexity one by its key, 0-4 every Flexity that one)
+  const adOf = (pi, key) => {
+    const p = P[pi];
+    if (p.anyLine || p.fleet || typeOf(pi, key) !== TYPES.FLEX) return -1;
+    const f = TEST ? window.__forceAd : null;
+    if (f != null) return f === -2 ? key % ADS.length : f;
+    let h = Math.imul((key | 0) ^ 0x5bd1e995, 3266489917) >>> 0;
+    h = (Math.imul(h ^ (h >>> 13), 668265263) >>> 0) ^ (h >>> 16);
+    const x = (h >>> 0) / 4294967296;
+    return x < AD_SHARE ? Math.floor((x / AD_SHARE) * ADS.length) : -1;
+  };
   // the destination displays on the vehicles' cabs: the line and where it goes, amber on black as on the real ones.
   // One slot each in a texture of 2 x 32 slots of 256 x 32 px, written when a new one is needed (the one used least
   // recently gives way)
@@ -974,6 +991,51 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     s.seen = signFrame;
     return s.slot;
+  }
+  // the ads' pictures (see ADS): each fetched when a tram that carries it is first drawn (nothing for a map without
+  // one), then kept on the GPU in 16-bit colour (the ads are flat colours; half the memory of 32-bit) with its
+  // mipmaps and, where the GPU has it, anisotropic filtering, so the words stay sharp seen at a slant: 3.9 MB each
+  const AD_V = new URL(import.meta.url).search, adBits = [], adBusy = [];
+  let adTex = [], adNone = null, aniso;
+  function adWanted(c) {
+    if (adTex[c] || adBits[c] || adBusy[c]) return;
+    adBusy[c] = true;
+    fetch(new URL(`./ads/${ADS[c].file}.png${AD_V}`, import.meta.url))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
+      .then((bm) => { adBits[c] = bm; adBusy[c] = false; map.triggerRepaint(); })
+      // (not there: asked again in half a minute, the tram plain until then)
+      .catch(() => setTimeout(() => { adBusy[c] = false; }, 30000));
+  }
+  // its texture, made from the fetched picture on first use (null: not fetched yet)
+  function adTexture(c) {
+    if (adTex[c]) return adTex[c];
+    const bm = adBits[c];
+    if (!bm) return null;
+    gl.activeTexture(gl.TEXTURE2);
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(bm.width, bm.height))), gl.RGB565, bm.width, bm.height);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, bm);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    if (aniso === undefined) aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.activeTexture(gl.TEXTURE0);
+    bm.close(); adBits[c] = null;
+    if (TEST) (window.__vehAdTex ||= []).push(ADS[c].file);
+    return (adTex[c] = t);
+  }
+  // (on the ads' unit while the vehicles are drawn: a texture of their own, never one the map may be drawing into)
+  function adBind(t) {
+    gl.activeTexture(gl.TEXTURE2);
+    if (!t && !adNone) {
+      adNone = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, adNone);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    } else gl.bindTexture(gl.TEXTURE_2D, t || adNone);
+    gl.activeTexture(gl.TEXTURE0);
   }
   // wholly out of the picture: its middle and both ends, on the ground and at roof height, all behind the camera
   // or all beyond the same edge of the screen by more than a third of it. Tilted, the view's box reaches far beyond
@@ -1231,12 +1293,21 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     signFrame++;
     if (!geo) geo = geometry();
     const detail = map.getZoom() >= DETAIL_FROM;
+    // (the side view, see side(): the vehicle watched from beside it. Another one passing between it and the camera
+    // would fill the picture, so a vehicle whose middle is on the camera's side of it, closer than the camera and
+    // alongside it, is left out for that time)
+    const S = soloKey == null ? null : live.find((q) => q.key === soloKey), Sh = S && shapeAt(P[S.pi], S.along);
     for (const q of live) {
       if (outOfSight(q, matrix)) continue;
+      if (S && q !== S) {
+        const dx = (q.x - S.x) * kx, dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = dx * hy - dy * hx;
+        if (right > 1 && right < soloD + 3 && Math.abs(dx * hx + dy * hy) < 40) continue;
+      }
       if (TEST) stats.models++;
       const p = P[q.pi], V = typeOf(q.pi, q.key);
       // the whole vehicle is either underground or on the street (decided at its middle, see vehicles())
-      const under = q.under, outline = [0, 0, 0];
+      const under = q.under, outline = [0, 0, 0], ad = under ? -1 : adOf(q.pi, q.key);
+      if (ad >= 0) adWanted(ad);
       placeParts(p, V, q.along, q.side);
       for (let k = 0; k < V.parts.length; k++) {
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
@@ -1268,6 +1339,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const bend = poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
           put(detail ? part.mi : part.li, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.inner ? 2 : 0, sign, V, p, bend);
           if (detail && part.di != null) put(part.di, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+        }
+        if (ad >= 0) {
+          // its ads (see ADS): the band on a long middle module; the panel over the joint behind this part (the k-th
+          // from the front) at the gap's middle, along the mean of this part's heading and the next one's
+          if (part.mesh === FLX_2) put(geo.ad.band[ad], ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+          const nx = poses[k + 1];
+          if (part.joint && nx && k + 1 < V.parts.length) {
+            const h = part.gap / 2, mx = ux + nx.ux, my = uy + nx.uy, ml = Math.hypot(mx, my) || 1;
+            put(geo.ad.panel[ad], ox - ux * h * sx, oy - uy * h * sy, mx / ml, my / ml, sx, sy, sz, liftB - slope * h, slope, 0, k, V, p);
+          }
         }
       }
     }
@@ -1306,9 +1387,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const p of [progTag, progBox, progCar]) if (p) gl.deleteProgram(p.p);
       for (const b of [buf, idx, instBuf, carVb, carIb, bidx]) if (b) gl.deleteBuffer(b);
       if (vao) gl.deleteVertexArray(vao);
-      for (const t of [signTex, atlasTex]) if (t) gl.deleteTexture(t);
+      for (const t of [signTex, atlasTex, adNone, ...adTex]) if (t) gl.deleteTexture(t);
     }
-    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = bidx = null;
+    progTag = progBox = progCar = buf = idx = instBuf = carVb = carIb = vao = signTex = atlasTex = bidx = adNone = null;
+    // (the ads' pictures fetched again when next needed)
+    adTex = []; adBusy.length = 0;
     bidxCap = 0;
     signDirty = true;
   }
@@ -1339,11 +1422,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     gl.uniform3fv(progCar.u.u_eye, eye);
     gl.uniform1f(progCar.u.u_mode, xray ? 1 : 0);
     if (progCar.u.u_sign) gl.uniform1i(progCar.u.u_sign, 1);
+    if (progCar.u.u_ad) { gl.uniform1i(progCar.u.u_ad, 2); adBind(null); }
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     for (let mi = 0; mi < geo.meshes.length; mi++) {
       const n = instN[mi], g = geo.meshes[mi];
       if (!n || (xray && (!g.metro || g.detail))) continue;
+      // (an ad: its campaign's picture, or none until it has come)
+      if (g.ad != null) { const t = adTexture(g.ad); if (!t) continue; adBind(t); }
       const base = instOff[mi] * IS * 4;
       for (const [name, size, off] of INST) {
         const loc = progCar.a[name];
@@ -1583,7 +1669,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const p = P[q.pi];
     // each stop where it sits on the line (the stop itself is on the pavement beside it), so its dot is on the line
     const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [T.stops[s][1], T.stops[s][2]] }));
-    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0 });
+    // (ad: the campaign its tram carries, see ADS: { name, colour }, or null)
+    const ad = adOf(q.pi, q.key);
+    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
+      ad: ad >= 0 ? { name: ADS[ad].name, colour: ADS[ad].colour } : null });
   }
   // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
   // badge, or from zoom 15 the line from its front to its back along the track, within a finger's width
@@ -1751,7 +1840,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped }));
+  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, ad: adOf(q.pi, q.key), raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();
@@ -1844,6 +1933,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
+    // the side view of a vehicle (app.js): its middle on its course, the height of its track there (on a viaduct up
+    // on it) and the way it points, from its back to its front (steady through a curve, as the whole length turns)
+    side(key, dist = 0) {
+      soloKey = dist > 0 ? key : null; soloD = dist;
+      if (dist < 0) return null;
+      const q = pose(key);
+      if (!q) return null;
+      const p = P[q.pi], half = pickType(p, q.key).total / 2;
+      const [x, y] = courseAt(p, q.along), [bx, by] = courseAt(p, q.along - half), [fx, fy] = courseAt(p, q.along + half);
+      return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kx, (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
+    },
     state(key) {
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
     },
@@ -1906,7 +2006,7 @@ void main() {
 // the painting (materials: see MT): the paint, glass that mirrors the sky, the windows between their pillars, the doors
 // with their leaves and panes, the destination display, lamps that glow; light from the sun with a gloss on the paint
 const CAR_FS = `#version 300 es
-precision highp float; uniform sampler2D u_sign; uniform float u_mode;
+precision highp float; uniform sampler2D u_sign; uniform sampler2D u_ad; uniform float u_mode;
 in vec3 v_p; in vec3 v_wn; in vec3 v_view; in vec2 v_uv;
 flat in float v_m; flat in vec2 v_t; flat in vec3 v_c1; flat in vec3 v_c2; flat in vec3 v_c3; flat in vec3 v_c4;
 out vec4 o;
@@ -1995,6 +2095,13 @@ void main() {
   else if (m == 21) { c = vec3(0.85, 0.02, 0.09); gloss = 0.5; }
   else if (m == 23) { c = vec3(0.16, 0.165, 0.18); gloss = 0.4; }
   else if (m == 20) { c = mix(vec3(0.05), vec3(0.16), step(0.5, fract(v_p.z * 9.0))); gloss = 0.1; }
+  else if (m == 26 || m == 27) {
+    // an ad (see AD_PANEL, AD_BAND): a panel's picture in its slot of the campaign's (which of the four: the part's
+    // display slot), the band's place written into its corners. Foil on the paint: a little gloss, and a little of its
+    // own colour kept in the shade, so the words still read on the side away from the sun
+    vec2 at = m == 27 ? v_uv : vec2((floor(v_t.y + 0.5) * 320.0 + 10.0 + clamp(v_uv.x, 0.0, 1.0) * 300.0) / 1280.0, (11.0 + clamp(v_uv.y, 0.0, 1.0) * 810.0) / 1152.0);
+    c = texture(u_ad, at).rgb; gloss = 0.35; emit = 0.25;
+  }
   // the light: the sun from the north-east and high, the sky all round, darker low down near the street; a gloss
   vec3 Ls = normalize(vec3(0.45, 0.62, 0.68));
   vec3 R = reflect(-V, N);
@@ -2051,7 +2158,8 @@ function invert4(m) {
    back, s to its left, z up from the rail or the road) and kept on the GPU ---------- */
 // what the shader paints on a face (see CAR_FS)
 const MT = { PAINT: 0, PAINT2: 1, PAINT3: 2, WIN: 3, DOOR: 4, DOORL: 5, DARK: 6, METAL: 7, WHEEL: 8, BELLOWS: 9, GLASS: 10,
-  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24, BELLOWG: 25 };
+  SIGN: 11, LAMP: 12, TAIL: 13, MASK: 14, PLASTIC: 15, ARCH: 16, LINE: 17, LED: 18, ROOF: 19, GRILLE: 20, REDL: 21, WINS: 22, GRAPH: 23, SHADOW: 24, BELLOWG: 25,
+  AD: 26, ADBAND: 27 };
 const VS = 9;   // numbers per corner: a, s, z, its normal (a, s, z), material, u, v
 // (LOD: building the plainer shapes drawn further out, below DETAIL_FROM: noses of fewer sections, doors flush with the
 // side, a wheel of fewer faces, no mirrors; a third of the corners)
@@ -2400,6 +2508,42 @@ const FLXP_2 = both("flexP2", (G) => { flexPBody(6.6, { doors: [1.4, 5.2] })(G);
 const FLXP_3 = both("flexP3", (G) => { flexPBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
 const FLXP_5 = both("flexP5", (G) => { flexPBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
 const TRP_JOINT = shape("trJointP", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
+/* the ads on some of Wien's Flexity trams (an easter egg: the maker's own free open-source projects, see ADS), as the
+   real ones are wrapped: a panel over each joint and a band above the windows of the two long middle modules, on both
+   sides. Their pictures: one per campaign, site/ads/<name>.png (scripts/ads_atlas.py), 1280 x 1152 px at 300 px a metre:
+   the four panels side by side in slots of 320 x 832, under them the band's two halves in slots of 928 x 160, each
+   piece in the middle of its slot. Drawn with the tram as two shapes of their own (only for a tram that carries one) */
+const AD_W = 1280, AD_H = 1152;
+// a panel: 1.0 x 2.7 m, from 0.3 m above the rail, centred on the joint (a = 0 here: drawn at the gap's middle, along the
+// mean of the two modules' headings, so it stays on both in a curve), 8 cm proud of the sides with a thin grey edge.
+// u across as you look at it, from its left (as sideSign: the same picture from either side, never mirrored); which
+// of the four it is comes with the part (its display slot, see CAR_FS)
+const AD_PANEL = shape("adPanel", (G) => {
+  const a0 = -0.5, a1 = 0.5, z0 = 0.3, z1 = 3.0, hw = TR.w / 2;
+  for (const side of [1, -1]) {
+    const s = side * (hw + 0.08), si = side * (hw + 0.01), c = [0, side * hw, (z0 + z1) / 2];
+    const uv = side > 0 ? [[1, 1], [0, 1], [0, 0], [1, 0]] : [[0, 1], [1, 1], [1, 0], [0, 0]];
+    quad(G, [[a0, s, z0], [a1, s, z0], [a1, s, z1], [a0, s, z1]], MT.AD, uv, c);
+    for (const a of [a0, a1]) quad(G, [[a, si, z0], [a, s, z0], [a, s, z1], [a, si, z1]], MT.METAL, null, c);
+    for (const z of [z0, z1]) quad(G, [[a0, si, z], [a1, si, z], [a1, s, z], [a0, s, z]], MT.METAL, null, c);
+  }
+});
+// the band: 5.9 x 0.43 m over the white above the windows (2.62 to 3.05 m) of a 6.6 m module, between the panels, 4 cm
+// proud; drawn in its two halves, their places in the picture written into the corners (u, v there)
+const AD_BAND = shape("adBand", (G) => {
+  const a0 = 0.35, a1 = 6.25, am = (a0 + a1) / 2, z0 = 2.62, z1 = 3.05, hw = TR.w / 2;
+  const U = (x) => (21 + x * 885) / AD_W, Vt = (h) => (832 + h * 160 + 15) / AD_H, Vb = (h) => (832 + h * 160 + 15 + 129) / AD_H;
+  for (const side of [1, -1]) {
+    const s = side * (hw + 0.04), si = side * (hw + 0.005), c = [am, side * hw, (z0 + z1) / 2];
+    // (from the left as you look at it: from the front on the left side, from the back on the right)
+    const halves = side > 0 ? [[a1, am], [am, a0]] : [[a0, am], [am, a1]];
+    halves.forEach(([from, to], h) => {
+      quad(G, [[from, s, z0], [to, s, z0], [to, s, z1], [from, s, z1]], MT.ADBAND, [[U(0), Vb(h)], [U(1), Vb(h)], [U(1), Vt(h)], [U(0), Vt(h)]], c);
+    });
+    for (const a of [a0, a1]) quad(G, [[a, si, z0], [a, s, z0], [a, s, z1], [a, si, z1]], MT.PAINT2, null, c);
+    for (const z of [z0, z1]) quad(G, [[a0, si, z], [a1, si, z], [a1, s, z], [a0, s, z]], MT.PAINT2, null, c);
+  }
+});
 
 const ulfStrips = [[0.95, MT.PAINT], [1.05, MT.PAINT3], [2.62, MT.WIN], [3.05, MT.PAINT3]];
 const ULF = { w: 2.4, H: 3.3, zb: 0.12, r: 0.25 };
@@ -2605,6 +2749,18 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
    - Oslo (Ruter): the trams blue with a blue-grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
      silver as Wien's (the MX3000 is too)
    - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too) */
+/* the ads (an easter egg, approved in Bogen: "tiny vienna", page "Bim-Werbung (Easter Egg)"): about one in ten of Wien's
+   Flexity trams carries one of five campaigns for the maker's own free open-source projects, the same one for as long
+   as its trip runs (see adOf). Per campaign its picture (site/ads/<file>.png) and, for the line in the tram's card
+   (app.js), its name and colour */
+export const ADS = [
+  { file: "bogen", name: "Bogen", colour: "#2b3df2" },
+  { file: "tomacco", name: "Tomacco", colour: "#f2361f" },
+  { file: "flightdeck", name: "Flightdeck", colour: "#72ebee" },
+  { file: "tinyvoca", name: "tiny‑voca‑de", colour: "#ff7a3d" },
+  { file: "console", name: "Console", colour: "#9ece6a" },
+];
+const AD_SHARE = 0.1;
 // (their destination displays' light: Wien's amber LEDs by default, London's white blinds)
 const SIGN_INK = { london: "#F3F1E8", oslo: "#FFB238", helsinki: "#FFC94A" };
 const LIVERY = {
@@ -2678,7 +2834,13 @@ function geometry() {
     if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
     else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
   }
-  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes };
+  // the ads' two shapes once more per campaign (the same corners: only the picture differs, bound per draw, see carPass)
+  const ad = { panel: [], band: [] };
+  for (let c = 0; c < ADS.length; c++) for (const [name, list] of [[AD_PANEL, ad.panel], [AD_BAND, ad.band]]) {
+    list.push(meshes.length);
+    meshes.push({ ...meshes[index.get(name)], name: name + "#" + c, ad: c });
+  }
+  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad };
 }
 
 function program(gl, vs, fs) {
