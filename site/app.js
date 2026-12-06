@@ -2956,6 +2956,8 @@ const austriaDay = () => (new URLSearchParams(location.search).has("test") && wi
 // (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
 // the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
 const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 4.5 : 6.5;
+// (where trains may be at all, west, south, east, north: Europe; the timetables' index names the regions with trains)
+const RAIL_AREA = [-11, 34, 42, 72];
 // (never while the page loads: the trains' code and data, about 700 KB with the network's tracks, come only after the
 // first touch of the map (a drag, a zoom, a tap) or five seconds after the map's first idle, whichever is first; a
 // shared train's link opens them at once)
@@ -2981,17 +2983,21 @@ function trainKeep(lon, lat) {
 }
 async function maybeTrains() {
   if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
-  // (the view over Austria: its middle close up, any part of it far out)
+  // (the view over Europe, where the timetables lie (scripts/rail_feeds.py; the index says which regions have trains):
+  // its middle close up, any part of it far out)
   const c = map.getCenter(), b = map.getBounds();
-  if (map.getZoom() >= TRAINS_Z ? c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1 : b.getEast() < 9.3 || b.getWest() > 17.3 || b.getNorth() < 46.3 || b.getSouth() > 49.1) return;
+  if (map.getZoom() >= TRAINS_Z ? c.lng < RAIL_AREA[0] || c.lng > RAIL_AREA[2] || c.lat < RAIL_AREA[1] || c.lat > RAIL_AREA[3]
+    : b.getEast() < RAIL_AREA[0] || b.getWest() > RAIL_AREA[2] || b.getNorth() < RAIL_AREA[1] || b.getSouth() > RAIL_AREA[3]) return;
   trainsLoading = true;
   const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
-  const t = rail && mod ? await rail.startRail(map, maplibregl, {
-    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
+  const start = (base) => rail.startRail(map, maplibregl, {
+    vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
     now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
-  }).catch(() => null) : null;
+  }).catch(() => null);
+  // (Europe's trains where the deploy has them, site/data/rail-eu; else Austria's alone, from the repository)
+  const t = rail && mod ? (await start("/data/rail-eu")) || (trainsNone ? null : await start("/data/rail")) : null;
   trainsLoading = false;
   if (!t) return;
   if (!trainsOn()) { t.remove(); return; }
@@ -3729,10 +3735,12 @@ function showVehicle(v) {
       // (a train: whose timetable it is, as its licence asks)
       const src = [];
       if (train && trains) {
+        // (each timetable it comes from: a train running through two countries is in two feeds)
         const p = Object.assign(document.createElement("p"), { className: "stop-src" });
         const [pre, post] = tr("Fahrplan: {source}", { source: "\u0000" }).split("\u0000");
-        p.append(pre, Object.assign(document.createElement("a"), { href: trains.source, target: "_blank", rel: "noopener", textContent: trains.credit }), ", ",
-          Object.assign(document.createElement("a"), { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener", textContent: trains.licence }), post || "");
+        const link = (href, text) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: text });
+        const parts = (train.src || [0]).map((i) => trains.sources[i]).filter(Boolean).flatMap((s, i) => [...(i ? ["; "] : []), link(s.source, s.credit), ", ", link(s.licence_url, s.licence)]);
+        p.append(pre, ...parts, post || "");
         src.push(p);
       }
       $("cardDeps").replaceChildren(...notes, list, ...src);
@@ -8811,7 +8819,7 @@ let photo = null;
 // where the credit does not name one: Wiener Linien Open Data, CC BY 4.0)
 const transitCredit = () => {
   const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
-  const rail = trains && trainsOn() && map.getZoom() >= 10 ? ` ${trains.credit}, ${trains.licence}.` : "";
+  const rail = trains && trainsOn() && map.getZoom() >= 10 ? " " + trains.sources.map((s) => `${s.credit}, ${s.licence}.`).join(" ") : "";
   if (!F?.credit) return rail;
   return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
 };

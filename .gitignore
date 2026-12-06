@@ -31,4 +31,7 @@ data/**/busmatch.json
 # offline maps (scripts/offline_build.sh and scripts/offline_packs.py, about 700 MB of tiles a month): built locally,
 # uploaded by the deploy; site/offline/t may be a link to another disk
 site/offline/
+# Europe's trains (scripts/fetch_rail.py europe, about 8 MB now, far more with every country): built on another disk
+# twice a week, site/data/rail-eu a link to the last good build; uploaded by the deploy
+site/data/rail-eu
 .offline/

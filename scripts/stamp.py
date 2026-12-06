@@ -6,7 +6,8 @@ stamp = time.strftime("%Y%m%d%H%M%S")
 # data, pictures, sounds and voices: a version from their content, so a code-only deploy keeps them in every cache
 h = hashlib.sha1()
 for top in ("data", "underlay", "sfx", "tts"):
-    for d, dirs, files in sorted(os.walk(os.path.join(ROOT, top))):
+    # (followlinks: Europe's trains, site/data/rail-eu, are a link to their build on another disk)
+    for d, dirs, files in sorted(os.walk(os.path.join(ROOT, top), followlinks=True)):
         dirs[:] = sorted(x for x in dirs if not x.startswith("."))
         for f in sorted(files):
             path = os.path.join(d, f)

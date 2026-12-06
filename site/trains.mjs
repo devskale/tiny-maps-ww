@@ -248,7 +248,8 @@ const near = (p, w, s, e, n) => { const x = (p.box[0] + p.box[2]) / 2, y = (p.bo
 export const railTypes = (p) => pick(p).map(([name, share]) => ["rl" + name, share]);
 function pick(p) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  if (c === "ICE") return [["ICE", 1]];
+  // (the EuroCity-Express, ECE, from gtfs.de: as the ICE until its own models are drawn)
+  if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {
     // (the new Railjet on the Brenner line: to and from Italy)
     const ng = /Bologna|Verona|Venezia|Roma|Milano|Brennero|Brenner/.test(dest) ? 0.5 : 0.06;
