@@ -382,7 +382,7 @@ function onRunway(p, P, n, dt, nowMs) {
     const F = p.fol, landed = w.mode === "out" || (w.mode === "app" && F.s >= TD), flying = (w.mode === "app" && !landed) || w.mode === "climb";
     // (in steps of at most 50 ms: far out frames come a second apart, and one long step would overshoot; the target
     // moves on at its own speed within the frame)
-    const n = Math.ceil(dt / 0.05), h = dt / n, s0 = s - along * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, s0 = s - along * dt;
     for (let i = 1; i <= n; i++) {
       const lagging = s0 + along * h * i - F.s;
       const a = clamp(0.5 * lagging + 1.4 * (along - F.v), flying ? -1.2 : -2.5, landed ? (lagging > 100 ? 2 : 1) : flying ? 2 : 3);
@@ -416,7 +416,7 @@ function onRunway(p, P, n, dt, nowMs) {
     const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
     w.hPrev = H;
     if (w.y == null) { w.y = H; w.yv = 0; }
-    const n = Math.ceil(dt / 0.05), h = dt / n, H0 = H - Hv * dt;
+    const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, H0 = H - Hv * dt;
     for (let i = 1; i <= n; i++) {
       w.yv = clamp(w.yv + clamp(1.2 * (H0 + Hv * h * i - w.y) + 2.2 * (Hv - w.yv), -4, 4) * h, -20, 30);
       w.y = Math.max(0, w.y + w.yv * h);
