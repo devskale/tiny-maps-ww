@@ -17,6 +17,7 @@ import AIRPORTS from "../relay/airports.json" with { type: "json" };
 const args = Deno.args, opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const [REC, ICAO] = args, TRACE = Deno.env.get("TRACE");
 if (TRACE) globalThis.__grDebug = 1;
+const RENEW = Number(Deno.env.get("RENEW") || 0);
 const SITE = new URL(opt("--site", new URL("../site/", import.meta.url).pathname).replace(/\/?$/, "/"), "file:///");
 const A = await import(new URL("aircraft.mjs", SITE).href), GR = await import(new URL("ground.mjs", SITE).href);
 const RUNWAYS = (await import(new URL("runways.mjs", SITE).href)).default;
@@ -72,14 +73,14 @@ function stepTo(Tf) {
         if (pv && pv[3] === false && p.gearDown === true && p.pose.h > 30 && (p.vz ?? 0) > -1) { gearFlips++; gearAt.push(`${hex}@${(T - T0).toFixed(0)}`); }
         p.__prev = [x1, y1, p.pose.h, p.gearDown];
       }
-      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K, lnd: p.rw.landed, x: p.fol?.x, s: p.fol?.s, v: p.fol?.v }, dly: p.dly, h: p.pose?.h, gt: p.grTouch && p.grTouch - T0, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), k.v]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
+      if (Deno.env.get("PEEK") === hex + "@" + Math.round((T - T0) * 10)) { const g = p.gr, [x, y] = xy(p.pose.lat, p.pose.lon); console.log("peek", x.toFixed(0), y.toFixed(0), JSON.stringify({ why: p.grWhy, rw: p.rw && { mode: p.rw.mode, K: p.rw.K, lnd: p.rw.landed, x: p.fol?.x, s: p.fol?.s, v: p.fol?.v }, dly: p.dly, h: p.pose?.h, gt: p.grTouch && p.grTouch - T0, gr: g?.active && { pts: g.path.pts.map((q) => q.map(Math.round)), keys: g.keys.map((k) => [+(k.t - T0).toFixed(1), Math.round(k.s), +k.v.toFixed(1), k.rev ? 1 : 0]), tau: g.tau - T0, ox: g.ox, oy: g.oy, oAt: g.oAt, s: g.s, x: g.x, y: g.y } })); }
       if (TRACE === hex && frames10 % 10 === 0 && p.gr?.active && p.gr.dbg) { const g = p.gr; console.log("   ", (T - T0).toFixed(0), `s ${g.s.toFixed(0)} sT ${g.dbg.sT.toFixed(0)} sTo ${g.sTo.toFixed(0)} v ${g.v.toFixed(1)} gs ${g.gs.toFixed(1)} fork ${g.dbg.fork < 1e9 ? g.dbg.fork.toFixed(0) : "-"} stop ${g.dbg.stopAt < 1e9 ? g.dbg.stopAt.toFixed(0) : "-"} len ${g.path.len.toFixed(0)}`); }
       const [x, y] = xy(p.pose.lat, p.pose.lon);
       if (Math.hypot(x, y) > 25000 || p.pose.h > 1500) continue;
       const d = data(hex);
       // (pushed back: the drawn segment's key, or the older version's flag; the delay the newer version keeps)
       const rev = p.gr?.active ? (p.gr.reverse || p.gr.keys?.[Math.min(p.gr.keys.length - 1, (p.gr.ki ?? 0) + 1)]?.rev) : false;
-      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, rev ? 1 : 0, (p.dly || 0) + (ground.delay ? ground.delay(p, T) : 0)]);
+      d.hist.push([T, x, y, p.pose.h, p.hdg, p.gr?.active ? p.gr.v : p.vh, p.gr?.active ? 1 : 0, rev ? 1 : 0, (p.dly || 0) + (ground.delay ? ground.delay(p, T) : 0), p.gearDown, p.vzS ?? 0, p.rw?.target ? p.rw.mode : "-"]);
       // (the ribbon every 5 s while low near the airport)
       if (frames10 % 50 === 0 && p.pose.h < 400) d.ribbon.push({ T, pts: ribbonOf(p, d.trail) });
     }
@@ -116,6 +117,8 @@ for (const f of frames) {
     if (f.t < pageOpen) continue;
     let p = planes.get(a.hex);
     if (!p) { p = A.newPlane(a.hex); planes.set(a.hex, p); }
+    // (RENEW=s: the aircraft dropped and taken in afresh s seconds after its lift-off, as the page does after misses)
+    if (RENEW && d.liftR && !d.renewed && a.pt - d.liftR[0] > RENEW) { d.renewed = true; p = A.newPlane(a.hex); planes.set(a.hex, p); }
     const row = [a.hex, a.cs, a.t, a.r, Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt == null ? null : Math.round(a.alt),
       a.gs == null ? null : Math.round(a.gs), a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), carried ? 0 : Math.round(age * 100) / 100, a.cls, "", fieldM, Math.round(age * 10) / 10];
     // (where the readings first say "in the air" after the ground: the real lift-off, give or take a reading)
@@ -156,10 +159,36 @@ const holdAt = [], delays = [];
 let landings = 0, landUturn = 0, landBack = 0;
 let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
+const spins = [], gearAfterLift = [], gearUpTouch = [];
+let liftN = 0, touchN = 0;
 for (const [hex, d] of D) {
   const h = d.hist;
-  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(1), h[i][2].toFixed(1), "v", (h[i][5] || 0).toFixed(1), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1)); }
+  if (Deno.env.get("DUMP")?.startsWith(hex)) { const [, a0, a1] = Deno.env.get("DUMP").split(":").map(Number); for (let i = 0; i < h.length; i += Number(Deno.env.get("DSTEP") || 5)) if (h[i][0] - T0 >= a0 && h[i][0] - T0 <= a1) console.log("  dump", (h[i][0] - T0).toFixed(1), h[i][1].toFixed(1), h[i][2].toFixed(1), "v", (h[i][5] || 0).toFixed(1), "h", h[i][3].toFixed(0), "hdg", h[i][4].toFixed(0), "gr", h[i][6], "delay", (h[i][8] || 0).toFixed(1), "gear", h[i][9], h[i][11]); }
   if (h.length < 20) continue;
+  // the gear after lift-off: commands down (up to down) within 5 minutes of a drawn lift-off (on the ground before,
+  // over 0.5 m after), with the height, smoothed climb and runway mode at that moment
+  for (let i = 1; i < h.length; i++) {
+    // (and at a drawn touchdown the gear down)
+    if (h[i][3] <= 0.5 && h[i - 1][3] > 0.5) { touchN++; if (h[i - 1][9] !== true) gearUpTouch.push(`${hex}@${(h[i][0] - T0).toFixed(0)}`); }
+    if (!(h[i][3] > 0.5 && h[i - 1][3] <= 0.5)) continue;
+    liftN++;
+    for (let k = i + 1; k < h.length && h[k][0] - h[i][0] < 300; k++) {
+      if (h[k][3] <= 0.5) break;
+      if (h[k][9] === true && h[k - 1][9] === false) gearAfterLift.push(`${hex}@${(h[k][0] - T0).toFixed(0)}:h${Math.round(h[k][3])}:vz${h[k][10].toFixed(1)}:${h[k][11]}`);
+    }
+  }
+  // spinning on the ground: the drawn heading turning over 270 degrees within 60 s while the place moves under 30 m
+  // net (start to end of the minute), on the ground; counted once a minute per aircraft
+  {
+    const tc = [0];
+    for (let i = 1; i < h.length; i++) tc.push(tc[i - 1] + (h[i][3] < 0.5 && h[i - 1][3] < 0.5 ? Math.abs(wrap(h[i][4] - h[i - 1][4])) : 0));
+    let j = 0, lastAt = -1e9;
+    for (let i = 1; i < h.length; i++) {
+      while (h[i][0] - h[j][0] > 60) j++;
+      if (h[i][0] - lastAt < 60) continue;
+      if (tc[i] - tc[j] > 270 && Math.hypot(h[i][1] - h[j][1], h[i][2] - h[j][2]) < 30) { spins.push(`${hex}@${(h[j][0] - T0).toFixed(0)}:${Math.round(tc[i] - tc[j])}`); lastAt = h[i][0]; }
+    }
+  }
   const cum = [0];
   for (let i = 1; i < h.length; i++) cum.push(cum[i - 1] + Math.hypot(h[i][1] - h[i - 1][1], h[i][2] - h[i - 1][2]));
   let moved = 0;
@@ -187,7 +216,7 @@ for (const [hex, d] of D) {
       const p2 = h[i - 2], d1 = Math.atan2(o[1] - p2[1], o[2] - p2[2]) / R, d2 = Math.atan2(q[1] - o[1], q[2] - o[2]) / R, turn = Math.abs(wrap(d2 - d1));
       if (Math.hypot(o[1] - p2[1], o[2] - p2[2]) > 0.05) {
         if (turn > 10) { corners++; if (cornerAt.length < 400) cornerAt.push(`${hex}@${(q[0] - T0).toFixed(1)}:${Math.round(turn)}:${v.toFixed(0)}${q[7] ? "r" : ""}`); }
-        if (!q[7]) crab.push(Math.abs(wrap(q[4] - d2)));
+        if (!q[7]) { crab.push(Math.abs(wrap(q[4] - d2))); if (Deno.env.get("CRAB") && Math.abs(wrap(q[4] - d2)) > 30) console.log("  crab", hex, (q[0] - T0).toFixed(1), Math.round(wrap(q[4] - d2)), v.toFixed(1)); }
         if (i >= 10 && h[i - 10][6]) {
           const a0 = h[i - 10], a1 = h[i - 9], ang = Math.abs(wrap(d2 - Math.atan2(a1[1] - a0[1], a1[2] - a0[2]) / R));
           if (ang > 3) radD.push((v * 0.9) / (ang * R));
@@ -442,6 +471,8 @@ for (const [, d] of D) for (let k = 1; k < d.reads.length; k++) {
 }
 if (args.includes("--wrong")) console.log("   corners", cornerAt.join(" "));
 console.log(`  turns on the network: corners over 10 degrees in 0.1 s ${corners}, nose off the way p95 ${f1(pct(crab, 0.95))} max ${f1(mx(crab))} deg, radius drawn p10 ${f1(pct(radD, 0.1))} p50 ${f1(pct(radD, 0.5))} m, read p10 ${f1(pct(radR, 0.1))} p50 ${f1(pct(radR, 0.5))} m`);
+console.log(`  gear down again within 5 min of a lift-off (${liftN} lift-offs): ${gearAfterLift.length} ${gearAfterLift.slice(0, 12).join(" ")}; not down at a drawn touchdown (${touchN}): ${gearUpTouch.length} ${gearUpTouch.slice(0, 8).join(" ")}`);
+console.log(`  spinning on the ground (over 270 deg in 60 s, under 30 m net) ${spins.length} ${spins.slice(0, 12).join(" ")}`);
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s, fastest drawn on the network ${f1(netMax)} m/s ${netAt}; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);

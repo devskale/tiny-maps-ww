@@ -2294,7 +2294,7 @@ function closeCard() {
   if (riding) stopRide();
   // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
   if ($("card").dataset.kind === "flugzeug") {
-    $("card").style.removeProperty("--half");
+    air?.select?.(null);
     if (!flying) air?.showRoute(null);
     $("cardEgo").hidden = true; $("cardSide").hidden = true;
     if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
@@ -3000,7 +3000,7 @@ function maybeStands() {
   if (standsOn || map.getZoom() < 15.5) return;
   standsOn = true;
   Promise.all([import(`./stands.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startStands(map, { airports: r.default,
-    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id }))
+    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id, hidden: () => !!flying }))
     .catch(() => { standsOn = false; });
 }
 map.on("moveend", maybeStands);
@@ -3101,6 +3101,7 @@ function showAircraft(hex) {
   closeCard();
   const card = $("card");
   card.dataset.kind = "flugzeug";
+  air.select?.(hex);
   cardPlace = { pos: [a.lon, a.lat], name: a.label };
   $("cardIcon").hidden = true;
   // (no link to share: by the time it is opened the aircraft is elsewhere)
@@ -3111,7 +3112,8 @@ function showAircraft(hex) {
   card.style.setProperty("--livery-ink", air.ink?.(a.colour) || "#FFFFFF");
   $("cardName").textContent = a.label;
   const kindLine = (type) => {
-    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r].filter(Boolean);
+    // (the registration with a hyphen that never breaks: "G-JZEB" wrapped after "G-" on a narrow phone)
+    const k = [a.label !== $("cardName").textContent ? a.label : "", type, a.r?.replace(/-/g, "\u2011")].filter(Boolean);
     $("cardKind").hidden = !k.length; $("cardKind").textContent = k.join(" · ");
     // (no callsign now, parked: the airline from the last one it sent, said so)
     const s0 = air?.get(hex);
@@ -3163,16 +3165,9 @@ function showAircraft(hex) {
   // its transponder code (only while current) and its Mode-S address, in a quiet row; the three special codes said plainly
   const ids = el("p", "air-ids"), idsText = el("span"), sqNote = el("span", "air-sq");
   ids.append(idsText, sqNote);
-  box.replaceChildren(stateEl, trip, usual, whyText, vals, timesBox, ids, rtRow, today, prof, credit);
-  // (on a phone, half open: tall enough that the route switch shows whole without scrolling; measured again as the
-  // card fills in, from /flight and the trace)
-  const fitHalf = () => {
-    if (card.dataset.kind !== "flugzeug" || !matchMedia("(max-width: 640px)").matches || card.classList.contains("expanded")) return;
-    const top = card.getBoundingClientRect().top, b = rtRow.getBoundingClientRect().bottom + card.scrollTop;
-    const after = [...card.querySelectorAll(".card-ride, .card-ride-row")].filter((x) => x.offsetParent && getComputedStyle(x).position === "sticky").reduce((h, x) => h + x.offsetHeight, 0);
-    if (b > top) card.style.setProperty("--half", Math.ceil(b - top + 18 + after) + "px");
-  };
-  requestAnimationFrame(fitHalf); setTimeout(fitHalf, 1200); setTimeout(fitHalf, 3500);
+  // (the route switch right under what it does now: above everything that comes in later (the trip, the usual time),
+  // so it shows in the half open card from the start and nothing pushes it down)
+  box.replaceChildren(stateEl, rtRow, trip, usual, whyText, vals, timesBox, ids, today, prof, credit);
   // flying along: the same row of buttons as a vehicle's ride (Mitfliegen, the cockpit, the side view)
   $("cardRide").textContent = tr("Mitfliegen"); $("cardRide").hidden = false; $("cardRide").onclick = () => startFly(hex, { info });
   $("cardEgo").textContent = tr("Cockpit"); $("cardEgo").hidden = false; $("cardEgo").onclick = () => startFly(hex, { info, view: "cockpit" });
@@ -4736,8 +4731,16 @@ async function cockpitOverlay(f) {
     // display and the navigation display, the left window post beside them)
     if (k < 1600 / vh) {
       const w = vh * k, mid = (px + nx + nw) / 2;
-      svg.setAttribute("viewBox", `${Math.max(0, Math.min(1600 - w, mid - w / 2))} 0 ${w} ${vh}`);
-    } else svg.setAttribute("viewBox", `0 0 1600 ${vh}`);
+      box.vb = [Math.max(0, Math.min(1600 - w, mid - w / 2)), w, vh];
+    } else box.vb = [0, 1600, vh];
+    box.look = null; box.turn(0, 0);
+  };
+  // (the head turned: the drawing's window moved over it by as many pixels as the view turned, dx to the right, dy up)
+  box.turn = (dx, dy) => {
+    const [x0, w, vh] = box.vb, s = Math.min(innerWidth / w, innerHeight / vh), key = `${Math.round(dx)},${Math.round(dy)}`;
+    if (box.look === key) return;
+    box.look = key;
+    svg.setAttribute("viewBox", `${(x0 + dx / s).toFixed(1)} ${(-dy / s).toFixed(1)} ${w} ${vh}`);
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
@@ -4861,19 +4864,22 @@ function flyPixels(on) {
     map.setPixelRatio(on ? 1.5 : full);
   } catch { /* an older MapLibre: as before */ }
 }
-// flying along: the blips, saved places and traffic lights off the map in every view (they stood up in the side and
+// flying along: the blips, saved places, traffic lights and the stands' numbers (labels are drawn over the houses, so
+// from the cockpit they showed through the terminal) off the map in every view (they stood up in the side and
 // chase views and loading them as the camera crossed the land made the flight lag); back as they were after
 function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer)/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
     } else if (!on && flyBlips.was) {
       for (const [id, v] of flyBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
       flyBlips.was = null;
+      // (the stands' numbers may have come in hidden while flying: back, as the other labels are)
+      if (map.getLayer("stands")) map.setLayoutProperty("stands", "visibility", "visible");
       loadCells(); maybeSignals(); maybeBlitzer();
     }
   } catch { /* the style is being replaced */ }
@@ -5069,6 +5075,15 @@ function flyStep(ts) {
   if (f.view === "cockpit" && f.cockpit) { cam.padding = { top: 0, left: 0, right: 0, bottom: Math.round(map.getCanvas().clientHeight * 0.3) }; f.padded = true; }
   else if (f.padded) { cam.padding = f.pad || { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = false; }
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
+  // (the drawn cockpit turns with the head: the panel moved against the look by as much as the view turned (its
+  // bearing from the aircraft's, its pitch from the resting 86 degrees, as far as the map tilts), so a drag looks round
+  // in the cockpit; with the panel left standing the world swung round behind it, as if the aircraft turned)
+  if (f.view === "cockpit" && f.cockpit) {
+    const fl = (map.getCanvas().clientHeight || 800) / 2 / Math.tan(((map.getVerticalFieldOfView?.() || 36.87) * Math.PI) / 360);
+    const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
+    const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
+    f.cockpit.turn?.(sh(yaw), sh(up));
+  }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
   // (nothing changed, a parked aircraft: no new frame of the whole map)
@@ -5116,7 +5131,9 @@ function flyStep(ts) {
     // pulled round with the finger, as before)
     flying.dragAt = performance.now();
     // (zoomed in, the head turns as much less as the view is narrower)
-    const zk = flying.view === "cockpit" ? flying.ckZoom || 1 : 1;
+    // (the drawn cockpit's view is half as wide as the 3D one's: the head turns half as fast, so the panel moving against
+    // the look keeps near the finger)
+    const zk = flying.view === "cockpit" ? (flying.ckZoom || 1) * (flying.ck3 ? 1 : 2) : 1;
     flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
@@ -7731,6 +7748,18 @@ document.addEventListener("visibilitychange", async () => {
   navLoop();
   if (!nav.lastFix || performance.now() - nav.lastFix > 5000) navWatch();
   if (!nav.lock) { try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {} }
+});
+// every sound quiet as soon as the page goes to the background, and shut on leaving it: the cabin's context does this
+// itself, the voice's and the sirens' did not (an iPhone kept speaking with the app swiped away or hanging)
+const allAudio = () => [voice.ctx, sirenState.ctx, flying?.cabin?.ctx].filter((c) => c && c.state !== "closed");
+document.addEventListener("visibilitychange", () => {
+  for (const c of allAudio()) (document.hidden ? c.suspend() : c.resume())?.catch?.(() => {});
+  if (document.hidden) try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
+});
+addEventListener("pagehide", () => {
+  try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
+  for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
+  try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
 });
 // (a closed window: no other one asks about it; a reload brings it back from the address)
 addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
