@@ -694,7 +694,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         i = at[SHADOW]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
-        inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
+        // (i_col carries the outline's kind for the shadow: r 1 for a rotor (a round patch), g the wing's sweep)
+        inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = sp.kind === "heli" ? 1 : 0; inst[i + 9] = Math.min(1, (sp.sw || 0) / 40); inst[i + 10] = 0;
         inst[i + 11] = p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
@@ -1000,7 +1001,20 @@ void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
   if (m == 5) {
-    float a = 1.0 - smoothstep(0.55, 1.0, length(v_uv));
+    // the shadow: the aircraft's outline seen from above (x along it, nose at +1; y to the wing tips at 1): a fuselage
+    // with a rounded nose and tapered tail, swept wings, a tailplane; a rotor's a round patch. Soft at the edges
+    float a;
+    if (v_c.r > 0.5) a = 1.0 - smoothstep(0.55, 1.0, length(v_uv));
+    else {
+      float x = v_uv.x, y = abs(v_uv.y), sw = v_c.g, e = 0.06;
+      float hw = 0.075 * smoothstep(-1.02, -0.6, x) * (1.0 - smoothstep(0.78, 1.02, x)) + 0.02;
+      float body = (1.0 - smoothstep(hw - e * 0.5, hw + e * 0.5, y)) * step(-1.0, x) * step(x, 1.0);
+      float le = 0.18 - (0.1 + 0.55 * sw) * y, ch = 0.36 - 0.22 * y;
+      float wing = (1.0 - smoothstep(0.97, 1.03, y)) * smoothstep(le - ch - e, le - ch + e, x) * (1.0 - smoothstep(le - e, le + e, x));
+      float tle = -0.7 - (0.08 + 0.3 * sw) * y, tch = 0.2 - 0.1 * y;
+      float tail = (1.0 - smoothstep(0.3, 0.36, y)) * smoothstep(tle - tch - e, tle - tch + e, x) * (1.0 - smoothstep(tle - e, tle + e, x));
+      a = max(body, max(wing, tail));
+    }
     o = vec4(0.04, 0.07, 0.12, 1.0) * a * v_a;
     return;
   }
