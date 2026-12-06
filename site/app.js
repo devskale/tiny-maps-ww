@@ -2999,7 +2999,7 @@ function maybeStands() {
   if (standsOn || map.getZoom() < 15.5) return;
   standsOn = true;
   Promise.all([import(`./stands.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startStands(map, { airports: r.default,
-    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id }))
+    file: (icao) => `/data/stands/${icao}.json?v=${V}`, before: () => map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id, hidden: () => !!flying }))
     .catch(() => { standsOn = false; });
 }
 map.on("moveend", maybeStands);
@@ -4803,19 +4803,22 @@ function flyPixels(on) {
     map.setPixelRatio(on ? 1.5 : full);
   } catch { /* an older MapLibre: as before */ }
 }
-// flying along: the blips, saved places and traffic lights off the map in every view (they stood up in the side and
+// flying along: the blips, saved places, traffic lights and the stands' numbers (labels are drawn over the houses, so
+// from the cockpit they showed through the terminal) off the map in every view (they stood up in the side and
 // chase views and loading them as the camera crossed the land made the flight lag); back as they were after
 function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer)/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
     } else if (!on && flyBlips.was) {
       for (const [id, v] of flyBlips.was) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
       flyBlips.was = null;
+      // (the stands' numbers may have come in hidden while flying: back, as the other labels are)
+      if (map.getLayer("stands")) map.setLayoutProperty("stands", "visibility", "visible");
       loadCells(); maybeSignals(); maybeBlitzer();
     }
   } catch { /* the style is being replaced */ }
