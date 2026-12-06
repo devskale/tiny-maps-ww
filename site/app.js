@@ -518,6 +518,10 @@ const COUNTRY_BOX = VISIT_COUNTRY && COUNTRY_LIST ? (await COUNTRY_LIST).find((c
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
+// smoothed edges (the settings, "tv-aa"): unset, on computers and off on phones. Fixed when the WebGL context is made,
+// so a change applies after a reload
+const AA = (() => { let v = null; try { v = localStorage.getItem("tv-aa"); } catch {}
+  return v === "on" ? true : v === "off" ? false : matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches; })();
 let map;
 try {
   map = new maplibregl.Map({
@@ -536,7 +540,7 @@ try {
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
     // smoothed edges on computers (the planes' and houses' edges shimmered as they moved); phones, sharp at their
     // pixel density anyway, keep the cheaper plain edges
-    canvasContextAttributes: { antialias: matchMedia("(any-pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches },
+    canvasContextAttributes: { antialias: AA },
     // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
     cancelPendingTileRequestsWhileZooming: true,
   });
@@ -7199,6 +7203,14 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setBauten").checked = bkmOn;
   $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); viaUpdate(); map.triggerRepaint(); });
+  // a word with a hyphen ("U-Bahn", "KI-Stimme") never breaks at it: the panel's hyphens between letters do not break
+  { const w = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (/\p{L}-\p{L}/u.test(n.data)) n.data = n.data.replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011"); }
+  // smoothed edges: the choice is kept now and used from the next start; until then a line offers the reload (the
+  // view stays, it is in the address)
+  $("setAA").checked = AA;
+  $("setAA").addEventListener("change", (e) => { try { localStorage.setItem("tv-aa", e.target.checked ? "on" : "off"); } catch {} $("aaReload").hidden = e.target.checked === AA; });
+  $("aaReloadBtn").addEventListener("click", () => location.reload());
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
