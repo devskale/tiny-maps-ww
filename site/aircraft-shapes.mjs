@@ -1016,10 +1016,10 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     float side2 = rpane(min(xm - x1 - post, x2 - xm), min(dB, (ht - drop - hc) * R), rad);
     if (C0.w <= C0.z + 0.01) side2 = -1.0;
     float inside = max(front, max(side1, side2));
-    float near = 1.0 - smoothstep(0.35, 0.6, fx);
-    float cp = cov(inside, fw) * near;
+    float closeK = 1.0 - smoothstep(0.35, 0.6, fx);
+    float cp = cov(inside, fw) * closeK;
     // (the dark rim round each pane: the seal and the frame's edge)
-    float rimK = (cov(inside + C5.y, fw) - cov(inside, fw)) * near;
+    float rimK = (cov(inside + C5.y, fw) - cov(inside, fw)) * closeK;
     c = mix(c, vec3(0.11, 0.12, 0.14), rimK * 0.85);
     if (C3.z > 0.5) { float region = min(min(xm - C0.x + 0.25, C0.w - xm + 0.3), min(dB + 0.22, (C3.x + 0.05 - hc) * R)); c = mix(c, vec3(0.05, 0.06, 0.08), cov(region, fw)); }
     vec3 cg = lum(body) < 0.33 ? light : vec3(0.05, 0.07, 0.1);

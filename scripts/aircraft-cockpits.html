@@ -21,6 +21,7 @@
 <script type="module">
 import { createCockpit, FAMILY_IDS, camOrient, viewAxes } from "../site/cockpit3d.mjs";
 const q = new URLSearchParams(location.search);
+if (q.has("nocache")) window.__ck3nocache = true;
 const fams = q.get("f") ? q.get("f").split(",") : FAMILY_IDS;
 const W = +(q.get("w") || 800), H = +(q.get("h") || 450), sun = +(q.get("sun") ?? 30), az = +(q.get("az") ?? 35);
 const look = { yaw: +(q.get("yaw") || 0), pitch: +(q.get("pitch") ?? -12) }, fov = +(q.get("fov") || 62) * Math.PI / 180;

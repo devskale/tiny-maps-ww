@@ -43,7 +43,7 @@ export function atlas(theme, size) {
     g.save(); q.save();
     g.beginPath(); g.rect(...r); g.clip(); q.beginPath(); q.rect(...r); q.clip();
     g.translate(r[0], r[1]); q.translate(r[0], r[1]);
-    paint(g, q, w, h, theme, rng(seed), w / 512);
+    try { paint(g, q, w, h, theme, rng(seed), w / 512); } catch (e) { console.warn("cockpit panel", name, e); }
     g.restore(); q.restore();
     // (the texture coordinates of the tile: u right, v up as WebGL reads a canvas flipped)
     tiles[name] = [r[0] / size, 1 - (r[1] + r[3]) / size, (r[0] + r[2]) / size, 1 - r[1] / size];

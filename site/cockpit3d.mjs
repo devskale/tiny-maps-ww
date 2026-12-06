@@ -353,6 +353,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
   gl.bindVertexArray(null);
   const cache = { fb: null, tex: null, depth: null, w: 0, h: 0, key: "" };
+  let noCache = false;
   function cacheSize(w, h) {
     if (cache.w === w && cache.h === h && cache.fb) return;
     if (cache.fb) { gl.deleteFramebuffer(cache.fb); gl.deleteTexture(cache.tex); gl.deleteRenderbuffer(cache.depth); }
@@ -363,7 +364,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     cache.depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, cache.depth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
     cache.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, cache.fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cache.tex, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, cache.depth);
@@ -400,11 +401,26 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tGlow); gl.uniform1i(prog.u.u_glow, 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.uniform1i(prog.u.u_disp, 2);
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true);
+      // (drawn straight, every frame, as at first: when the cache cannot be made or drawn on this GPU)
+      const direct = () => {
+        gl.depthRange(0, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND);
+        gl.uniform1f(prog.u.u_hole, 0);
+        gl.bindVertexArray(vao);
+        gl.drawElements(gl.TRIANGLES, data.opaque, gl.UNSIGNED_INT, 0);
+        if (leverCount) { gl.bindVertexArray(lvao); gl.drawElements(gl.TRIANGLES, leverCount, gl.UNSIGNED_INT, 0); gl.bindVertexArray(vao); }
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
+        gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+      };
+      if (noCache || globalThis.__ck3nocache) { direct(); stats.ms += performance.now() - t; stats.frames++; return; }
+      let was = null, vp = null;
+      try {
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
       const key = [...ax.r, ...ax.u, ...ax.d].map((v) => v.toFixed(4)).join() + `|${fovy.toFixed(4)}|${aspect.toFixed(4)}|${off}|${eye}|${lightV}|${leverKey}|${W}x${H}`;
       if (key !== cache.key) {
         // (the deck into the cache: the screens left as holes, the glass blended in; then back to the map's own target)
-        const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT);
+        was = gl.getParameter(gl.FRAMEBUFFER_BINDING); vp = gl.getParameter(gl.VIEWPORT);
         cacheSize(W, H);
         // (the cache's texture off every unit the deck's program reads while drawing into it)
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -418,7 +434,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
         gl.drawElements(gl.TRIANGLES, data.glass, gl.UNSIGNED_INT, data.opaque * 4);
         gl.depthMask(true);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]); was = vp = null;
         cache.key = key; stats.cached = (stats.cached || 0) + 1;
       }
       // (every frame: the screens, then the cached deck over them and the map, its holes showing the screens)
@@ -431,6 +447,14 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(bvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+      } catch (e) {
+        // (the cache failed here: back to the map's target, and from now on the deck drawn straight each frame)
+        console.warn("cockpit cache off:", e);
+        stats.cacheError = String(e?.message || e); noCache = true;
+        try { if (vp) { gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(vp[0], vp[1], vp[2], vp[3]); } } catch {}
+        gl.useProgram(prog.p);
+        direct();
+      }
       stats.ms += performance.now() - t; stats.frames++;
     },
     dispose() {
