@@ -189,6 +189,8 @@ export function engineKind(model = "", cls = "N", type = "") {
   if (cls === "H" || /^heli/.test(model)) return "heli";
   if (/^(dh8|at[47]|atr|kingair|caravan|pc12|tbm|c172|pa28|da4|single)/i.test(model)) return "prop";
   if (/^biz/.test(model)) return "biz";
+  // (four engines: the 747, the A340 and the A380, whose engines beat slowly against each other)
+  if (/^(B74|A34|A38)/.test(type)) return "quad";
   if (cls === "W") return "wide";
   if (/^(A20N|A21N|A19N|B38M|B39M|B3XM|B37M)$/.test(type)) return "neo";
   if (/^(A318|A319|A320|A321)$/.test(type)) return "ceo";
@@ -241,10 +243,22 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   thLfo.type = "square"; thLfo.frequency.value = 21; thDepth.gain.value = 0.5; thLfo.connect(thDepth).connect(thAm.gain);
   brownSrc.connect(thLp).connect(thAm).connect(thump).connect(engBody);
   // (the sources an engine kind needs, started once it is known)
+  // the fan's buzz-saw at high power (a fan's tips over the speed of sound make a comb of tones at the shaft's
+  // turning rate, 70 to 90 Hz at take-off: the CFM56's rasp on the A320 and the 737 as they roll), a second propeller
+  // a little off the first (their beat, the turboprop's "wow"), the other two engines of four a hair off the first two
+  const saw = ctx.createGain(), sw = ctx.createOscillator(), swBp = ctx.createBiquadFilter();
+  sw.type = "sawtooth"; swBp.type = "bandpass"; swBp.frequency.value = 520; swBp.Q.value = 0.8; saw.gain.value = 0;
+  sw.connect(swBp).connect(saw).connect(engF);
+  const dr2 = ctx.createOscillator();
+  dr2.type = "sawtooth"; dr2.connect(drLp);
+  const w3 = ctx.createOscillator(), w4 = ctx.createOscillator();
+  w3.type = w4.type = "sawtooth"; w3.connect(whineBp); w4.connect(whineBp);
   const startFor = (k) => {
-    if (k === "fan" || k === "neo" || k === "ceo" || k === "wide" || k === "biz") once(w1, w2);
+    if (k === "fan" || k === "neo" || k === "ceo" || k === "wide" || k === "quad" || k === "biz") once(w1, w2);
+    if (k === "fan" || k === "ceo" || k === "wide" || k === "quad") once(sw);
+    if (k === "quad") once(w3, w4);
     if (k === "neo") once(bz, bzLfo);
-    if (k === "prop") once(dr);
+    if (k === "prop") once(dr, dr2);
     if (k === "heli") once(thLfo);
   };
   // the wheels: the runway's rumble (brown noise below 140 Hz and the tyres' roar round 400 Hz, with the speed), a knock for every centre-line light run
@@ -314,7 +328,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     gearBus.gain.setTargetAtTime(m === "inside" ? 1.6 : 0.6, t, 0.15);
     (m === "inside" ? outG : inG).gain.setTargetAtTime(0, t, 0.15);
     paBus.gain.setTargetAtTime(m === "inside" ? 0.3 : 1, t, 0.15); paLp.frequency.setTargetAtTime(m === "inside" ? 1600 : 18000, t, 0.15);
-    for (const x of [w1, w2, bz, dr]) x.detune.setTargetAtTime(0, t, 0.2);
+    for (const x of [w1, w2, w3, w4, bz, dr, dr2, sw]) x.detune.setTargetAtTime(0, t, 0.2);
     const drop = () => { if (token !== modeAt) return; for (const [a, b] of routes[old]) { try { a.disconnect(b); } catch {} } };
     if (realtime) setTimeout(drop, 700); else drop();
   }
@@ -347,14 +361,14 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (dPrev && now - dPrev[1] > 0.02) vr += (Math.max(-25, Math.min(25, (d - dPrev[0]) / (now - dPrev[1]))) - vr) * 0.5;
     dPrev = [d, now];
     const cents = 1200 * Math.log2(343 / (343 + vr));
-    for (const w of [w1, w2, bz, dr]) w.detune.setTargetAtTime(cents, t, 0.1);
+    for (const w of [w1, w2, w3, w4, bz, dr, dr2, sw]) w.detune.setTargetAtTime(cents, t, 0.1);
   }
 
   let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, gearHigh = false, offAt = -1, speeds = [], lastH = null;
   const glide = (param, v, t = 1.5) => param.setTargetAtTime(v, ctx.currentTime, t / 3);
   // the engines at a phase: their spool (0 idle .. 1 take-off power); the wheels and the landing from the readings:
   // ground (on the ground or not), gs (ground speed, knots), h (height above the field, metres, as drawn)
-  function phase(p, { ground = false, gs = 0, h = null, gear = null } = {}) {
+  function phase(p, { ground = false, gs = 0, h = null, gear = null, gearDown = null, gearT = null } = {}) {
     // (now: the audio clock, for scheduling; t: a clock that runs on while the context is suspended, for the state)
     const now = ctx.currentTime, t = realtime ? performance.now() / 1000 : now, kt = gs || 0, ms = kt * 0.5144, quiet = muted;
     startFor(kind);
@@ -377,7 +391,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (!ground && h != null && h > 650) gearHigh = true;
     if (gear == null && gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; if (!quiet) clunk(now + 0.2, 0.5); }
     // (the drawn gear, where the page gives it (0 up .. 1 down): its sounds as it moves, and the air on it while down)
-    if (gear != null) gearMove(gear, ground, kt, quiet);
+    if (gear != null) gearMove(gear, gearDown ?? gear > 0.5, gearT, ground, kt, quiet);
     if (!ground && h != null && h > 900) gearDown = false;
     const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
     // (the engines must run: rolling faster than a tug pushes, or in the air, whatever the departure's sounds missed)
@@ -392,19 +406,24 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     const spool = { takeoff: 1, climb: 0.88, cruise: 0.74, descent: 0.3, approach: 0.5, rollout: 0.35, taxi: 0.22, parked: 0.05, goaround: 1 }[p] ?? 0.5;
     // (reverse thrust: from a second and a half after the touchdown, full down to 70 knots, then back to idle)
     const rev = gnd && sinceTd > 1.5 && sinceTd < 40 && kt > 70 ? 1 : 0;
-    const deep = kind === "wide" ? 0.65 : 1, slow = p === "takeoff" || p === "goaround" ? 3 : rev ? 2 : 6;
-    const fan = kind === "fan" || kind === "neo" || kind === "ceo" || kind === "wide" || kind === "biz";
+    const big = kind === "wide" || kind === "quad", deep = big ? 0.65 : 1, slow = p === "takeoff" || p === "goaround" ? 3 : rev ? 2 : 6;
+    const fan = kind === "fan" || kind === "neo" || kind === "ceo" || big || kind === "biz";
     glide(roar.gain, fan ? (0.25 + 0.75 * spool) * (rev ? 2 : 1) * (kind === "biz" ? 0.5 : 1) : kind === "prop" ? (0.25 + 0.3 * spool) * (rev ? 1.6 : 1) : 0.3, slow);
     glide(roarLp.frequency, (fan ? 500 + 1600 * (rev ? 0.9 : spool) : 400) * deep * (mode === "inside" ? 1 : 1.6), slow);
-    const wf = (kind === "biz" ? 3800 : kind === "wide" ? 1500 : 2400) * (0.55 + 0.45 * (rev ? 0.8 : spool));
-    glide(w1.frequency, wf, slow); glide(w2.frequency, wf * 1.006, slow); glide(whineBp.frequency, wf, slow);
-    glide(whine.gain, fan ? (kind === "biz" ? 0.16 : 0.07) * (0.3 + (rev ? 0.8 : spool)) : 0, slow);
+    const wf = (kind === "biz" ? 3800 : big ? 1500 : 2400) * (0.55 + 0.45 * (rev ? 0.8 : spool));
+    // (the core's whine follows the throttle faster than the fan's roar: N2 before N1)
+    glide(w1.frequency, wf, slow * 0.6); glide(w2.frequency, wf * (kind === "quad" ? 1.0012 : 1.006), slow * 0.6); glide(whineBp.frequency, wf, slow * 0.6);
+    if (kind === "quad") { glide(w3.frequency, wf * 0.9993, slow * 0.6); glide(w4.frequency, wf * 1.0021, slow * 0.6); }
+    // (the buzz-saw: only near full power, with the shaft's rate)
+    glide(sw.frequency, (big ? 45 : 60) + (big ? 25 : 30) * (rev ? 0.8 : spool), slow); glide(saw.gain, fan && kind !== "neo" && kind !== "biz" && spool > 0.8 && !rev ? 0.35 * (spool - 0.8) : 0, slow);
+    glide(whine.gain, fan ? (kind === "biz" ? 0.16 : kind === "quad" ? 0.045 : 0.07) * (0.3 + (rev ? 0.8 : spool)) : 0, slow);
     // (the neo's and the MAX's buzz: strongest on the spool-up)
     glide(bz.frequency, 140 + 160 * spool, slow); glide(buzz.gain, kind === "neo" && spool > 0.6 ? 0.05 * spool : 0, 2);
     // (a turboprop: 82 to 102 Hz blade-pass at take-off power, a little lower in cruise)
-    glide(dr.frequency, 70 + 30 * spool, slow); glide(drone.gain, kind === "prop" ? 0.12 + 0.12 * spool : 0, slow);
+    glide(dr.frequency, 70 + 30 * spool, slow); glide(dr2.frequency, 70.8 + 30 * spool, slow); glide(drone.gain, kind === "prop" ? 0.12 + 0.12 * spool : 0, slow);
     glide(thump.gain, kind === "heli" ? 0.9 : 0, 2);
-    glide(hum.gain, gnd && p === "parked" ? 0.15 : 0.35, 4);
+    // (the big engines' low rumble: the GE90's and the Trent's, more of the hum)
+    glide(hum.gain, (gnd && p === "parked" ? 0.15 : 0.35) * (big ? 1.5 : 1), 4);
     // (the wheels: rumble and knocks with the speed on the ground, gone at once on lift-off; a helicopter has none)
     const wheels = rolling && kind !== "heli" ? Math.min(1, kt / 140) : 0;
     if (wheels) once(knSrc);
@@ -552,30 +571,31 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   gearBus.gain.value = 0.6; gearBus.connect(engBody);
   gaBp.type = "bandpass"; gaBp.frequency.value = 380; gaBp.Q.value = 0.6; gearAir.gain.value = 0;
   whiteSrc.connect(gaBp).connect(gearAir).connect(gearBus);
-  let gearAt = null, gearDir = 0, gearWhine = null;
-  function gearMove(g, ground, kt, quiet) {
-    const t = ctx.currentTime;
-    if (gearAt != null && !ground && !quiet) {
-      if (!gearDir && Math.abs(g - gearAt) > 0.01) {
-        gearDir = g > gearAt ? 1 : -1;
-        // (the doors, then the hydraulics' whine for as long as it moves)
+  let gearAt = null, gearT0 = null, gearWhine = null;
+  // g: the gear as drawn, 0 up .. 1 down; down: commanded down; gT: when it last started moving (performance.now() ms;
+  // the motion takes about 9 s, see site/aircraft.mjs)
+  function gearMove(g, down, gT, ground, kt, quiet) {
+    const t = ctx.currentTime, nowMs = realtime ? performance.now() : t * 1000;
+    if (gT != null && gT !== gearT0) {
+      const first = gearT0 === null && gearAt === null, age = (nowMs - gT) / 1000;
+      gearT0 = gT;
+      // (a movement that starts now, not one already under way when flying along began, nor one long done)
+      if (!first && !ground && !quiet && age < 2) {
+        const left = Math.max(1, 9 - age), dir = down ? 1 : -1;
+        if (gearWhine) { try { gearWhine.o.stop(t); } catch {} }
+        // (the doors, then the hydraulics' whine for as long as it moves, then it locks)
         clunkTo(gearBus, t + 0.05, 0.35, 110);
         const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), w = ctx.createGain();
-        o.type = "sawtooth"; o.frequency.setValueAtTime(320, t); o.frequency.linearRampToValueAtTime(gearDir > 0 ? 300 : 400, t + 6);
+        o.type = "sawtooth"; o.frequency.setValueAtTime(320, t); o.frequency.linearRampToValueAtTime(dir > 0 ? 300 : 400, t + left);
         bp.type = "bandpass"; bp.frequency.value = 750; bp.Q.value = 2;
-        w.gain.setValueAtTime(0, t); w.gain.linearRampToValueAtTime(0.07, t + 0.4);
-        o.connect(bp).connect(w).connect(gearBus); o.start(t); o.stop(t + 15);
+        w.gain.setValueAtTime(0, t); w.gain.linearRampToValueAtTime(0.07, t + 0.4); w.gain.setValueAtTime(0.07, t + left - 0.2); w.gain.linearRampToValueAtTime(0, t + left + 0.1);
+        o.connect(bp).connect(w).connect(gearBus); o.start(t); o.stop(t + left + 0.2);
         gearWhine = { o, w };
-      }
-      const done = gearDir > 0 ? g >= 0.98 : gearDir < 0 ? g <= 0.02 : false;
-      if (done) {
         // (locked: down a heavy thump, up the up-locks' knock and the doors shutting)
-        if (gearDir > 0) clunkTo(gearBus, t + 0.02, 0.9, 70); else { clunkTo(gearBus, t + 0.02, 0.6, 80); clunkTo(gearBus, t + 0.6, 0.35, 105); }
-        if (gearWhine) { gearWhine.w.gain.setTargetAtTime(0, t + 0.1, 0.08); gearWhine.o.stop(t + 0.6); gearWhine = null; }
-        gearDir = 0;
+        if (dir > 0) clunkTo(gearBus, t + left, 0.9, 70); else { clunkTo(gearBus, t + left, 0.6, 80); clunkTo(gearBus, t + left + 0.6, 0.35, 105); }
       }
     }
-    if (ground || quiet) { if (gearWhine) { gearWhine.w.gain.setTargetAtTime(0, t, 0.05); gearWhine = null; } gearDir = 0; }
+    if ((ground || quiet) && gearWhine) { gearWhine.w.gain.cancelScheduledValues(t); gearWhine.w.gain.setTargetAtTime(0, t, 0.05); gearWhine = null; }
     gearAt = g;
     gearAir.gain.setTargetAtTime(!ground ? 0.12 * g * Math.min(1, kt / 160) ** 2 : 0, t, 0.5);
   }
