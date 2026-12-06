@@ -453,7 +453,7 @@
   "Schnell": "เร็ว",
   "Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}": "แผนที่โลกย้ายมาอยู่ที่นี่แล้ว รายการโปรดที่ย้ายมาจากที่นั่น: {n}",
   "Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.": "แผนที่โลกย้ายมาอยู่ที่นี่แล้ว รายการโปรดและการตั้งค่าของคุณย้ายตามมาด้วย",
-  "Miniatur gibt es vorerst nur über Österreich. Anderswo bleibt die Weltkarte im Spiel-Look.": "ตอนนี้แบบจำลองย่อส่วนมีเฉพาะเหนือออสเตรีย ที่อื่นแผนที่โลกยังคงเป็นแบบเกม",
+  "Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.": "แบบจำลองย่อส่วนวาดทั้งโลกจากภาพถ่ายดาวเทียม และวาดประเทศที่มีภาพถ่ายทางอากาศแบบเปิดอย่างคมชัด ที่อื่นเมื่อซูมใกล้มากจะกลับเป็นแบบเกม",
   "Aus Google Maps laden": "นำเข้าจาก Google Maps",
   "Gespeicherte Orte und Listen aus Google Takeout.": "สถานที่และรายการที่บันทึกไว้จาก Google Takeout",
   "Aus Google Maps": "จาก Google Maps",
