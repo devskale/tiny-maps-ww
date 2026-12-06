@@ -321,9 +321,9 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       case "pfdw": return pf + "|" + ndk;
       case "nd": case "ndw": return ndk + "|" + (s.app ? [s.app.rwy, q(s.app.dist, 0.05)].join() : "") + "|" + Math.round(s.tas ?? -1);
       case "stby": return [q(s.pitch, 0.2), q(s.roll, 0.3)].join();
-      case "isis": return [q(s.pitch, 0.1), q(s.roll, 0.2), q(airData(s).ias, 0.5), q(s.alt, 5), s.std, s.qnh].join();
-      case "sasi": return String(q(airData(s).ias, 0.5));
-      case "salt": return String(q(s.alt, 5));
+      case "isis": return [q(s.pitch, 0.25), q(s.roll, 0.5), q(airData(s).ias, 1), q(s.alt, 10), s.std, s.qnh].join();
+      case "sasi": return String(q(airData(s).ias, 1));
+      case "salt": return String(q(s.alt, 10));
       case "six": return [q(s.pitch, 0.1), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.2), q(s.alt, 1), q(s.vs, 10), q(hd, 0.1)].join();
       case "lcd": { const A = airData(s); return [sel, s.ground, (s.alt ?? 0) > 28000, Math.round(A.ias), A.mach.toFixed(3)].join(); }
       case "baro": return [s.std, s.qnh].join();
