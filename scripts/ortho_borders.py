@@ -26,6 +26,13 @@ REGIONS = {
     "ch": {"q": 'rel["boundary"="administrative"]["admin_level"="2"]["ISO3166-1"="CH"]'},
     "cz": {"q": 'rel["boundary"="administrative"]["admin_level"="2"]["ISO3166-1"="CZ"]'},
     "bz": {"q": 'rel["boundary"="administrative"]["ISO3166-2"="IT-BZ"]'},
+    "nl": {"q": 'rel(47796)', "eps": 0.0008},
+    "fr": {"q": 'rel(1403916)', "eps": 0.001},
+    "es": {"q": 'rel(1311341)', "eps": 0.001},
+    "lu": {"q": 'rel(2171347)'},
+    "vl": {"q": 'rel(53134)'},
+    "bru": {"q": 'rel(54094)'},
+    "ee": {"q": 'rel(79510)', "eps": 0.001},
 }
 
 
