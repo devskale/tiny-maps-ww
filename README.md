@@ -60,6 +60,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
   and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands.
   Close up, the stands and gates carry their numbers on the apron ("C35", "F12").
+- **Runway lights.** Beside every runway the four PAPI lights show red or white as a pilot would see them from where
+  your camera is: two red, two white on the 3 degree path. At dusk and night the edges and ends light up too.
 - **Tap an aircraft** for its route, its scheduled and estimated times, height, speed and climb, and its track so
   far. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
 - **Fly along**, behind it, beside it or from its cockpit: a 3D flight deck for 17 aircraft families, from the A320 and

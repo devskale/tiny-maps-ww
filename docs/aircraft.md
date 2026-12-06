@@ -240,6 +240,31 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   colour with a dashed centreline from zoom 14; `piste-linie` in `site/app.js` draws the tiles' taxiway lines at about
   their width from zoom 12 (not their runway lines: a grass strip would look paved). That is a change of the base
   map at every airport, made for the aircraft; it can go without them.
+- **Runway lights** (`site/runway-lights.mjs`, loaded by the aircraft module with its version once it has the
+  runways; a custom layer of its own, `runway-lights`, under the aircraft, drawn with or without aircraft in view).
+  The PAPI of both landing directions of every runway: four units in a row at right angles to the runway on its left,
+  the first 15 m from the edge, 9 m apart, 410 m past the threshold (the app's glide path crosses the threshold at
+  15 m and an airliner's cockpit eye is about 6 m above and 16 m ahead of its wheels: that eye's 3 degree line meets
+  the ground there; at most 30 % of the runway's length on short ones). Each unit is white above its angle and red
+  below it as seen from where the camera stands right now, read back from the view's matrix (in the cockpit the
+  captain's eye, in the chase view the chase camera): the ICAO settings for 3 degrees, 3.5, 3.17, 2.83 and 2.5 from
+  the runway outward (the highest nearest the runway, as ICAO and the FAA have it), so on the path two white outside
+  and two red by the runway, above all white, below all red; the change over 0.1 degree, pink in between. Each beam
+  faces its own approach (full within 10 degrees of the centreline and from 0.5 to 10 degrees up, gone by 30 and 25):
+  from behind only the unit's box shows, from the side or high above its lens faintly. At dusk and night (the sun at
+  the airport under 4 degrees and sinking, out by -4; the same formula as the cockpit's light, copied, the cockpit
+  module is too big to load for it) also the edge lights, white, every 60 m 1.5 m outside the paving, and a light every
+  3 m across each end, green seen from before the threshold and red from the runway (one fixture for both). Drawn as
+  small bright boxes (a metre for the PAPI, 35 cm for the others) with a glow that keeps a least size on screen (a core
+  of 2.2 CSS px for the PAPI, 1.3 for the others), so a PAPI still shows 4 to 7 km out on final; tested against the
+  map's depth, writing none. Only from zoom 12.5 or with the camera under 2.5 km, only for the airports within 25 km of
+  the camera or 8 km of the view's middle; positions and colours worked out per frame in JS, one instanced draw.
+  Not on the globe (below zoom 12 on the world map). Not drawn: approach lights, centreline and touchdown zone
+  lights, the yellow last 600 m of the edges, the real PAPI places (OpenStreetMap rarely has them). `?test`:
+  `__papi()` lists each unit near the camera with its angle and share of white, `__lightStats` the time per frame,
+  `__lightsSun = -10` makes it night, `__lightsOff` switches them off. Measured 2026-12-06 (headless Chromium,
+  software GL, the cockpit on final to VIE 29): 0.08 ms per frame for VIE's 16 PAPI units by day, 0.09 ms for its 320
+  lights at night; the frame interval with them on and off within the noise (64 to 71 ms either way).
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the

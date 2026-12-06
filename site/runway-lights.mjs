@@ -18,7 +18,7 @@ const R = Math.PI / 180, EARTH = 40075016.686;
 // cockpit eye is about 6 m over its wheels and 16 m ahead of them: that eye's 3 degree line meets the ground here),
 // the units' settings from the runway outward, the half width of the change in degrees, the lens height
 const PAPI_AT = 410, PAPI_SET = [3.5, 3 + 1 / 6, 3 - 1 / 6, 2.5], PAPI_EDGE = 0.05, LENS = 0.9;
-const RED = [1, 0.1, 0.07], WHITE = [1, 0.96, 0.9], GREEN = [0.15, 1, 0.45], EDGE = [1, 0.93, 0.78];
+const RED = [1, 0.16, 0.1], WHITE = [1, 0.96, 0.9], GREEN = [0.15, 1, 0.45], EDGE = [1, 0.93, 0.78];
 const NF = 10;   // floats per light: x, y, lens height (Mercator units), Mercator units per metre; r, g, b, glow; box (m), least px
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -265,7 +265,7 @@ void main() {
   if (d > 3.0) discard;
   float core = 1.0 - smoothstep(0.7, 1.15, d), hot = 1.0 - smoothstep(0.0, 0.6, d), halo = exp(-d * d * 0.7) * 0.5;
   float g = min(v_g, 1.6);
-  vec3 col = mix(v_c, vec3(1.0), hot * 0.45) * core + v_c * halo;
+  vec3 col = mix(v_c, vec3(1.0), hot * 0.3) * core + v_c * halo;
   o = vec4(col * min(g, 1.0) * (0.6 + 0.4 * g), core * min(g, 1.0) * 0.9);
 }`;
 
