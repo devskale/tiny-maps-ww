@@ -172,9 +172,15 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
   // (the same reading again: compared with what came, not with the base the noise filter below made of it)
   if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
-  const air = alt != null;
-  const b = { lat, lon, h: air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
+  // (around lift-off transponders often still say "on the ground" for a reading or two after the first in the air, and
+  // the aircraft was put back on the runway, rolled and rose again: a ground reading at flying speed right after air
+  // ones, while the height carried on from those is still well above the ground, is taken as in the air, its height and
+  // climb carried on. A real landing is slower or comes down to the ground on its own)
+  let air = alt != null, held = null;
+  if (!air && was?.air && (gs || 0) > 70 && t0 - was.t0 < 20) { const q = predict(was, t0); if (q.h > 8) held = q; }
+  if (held) air = true;
+  const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
+    vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
   if (!air && was && !was.air) {
@@ -1334,7 +1340,7 @@ void main() {
   }
 }`;
 // the paint: the airline's livery, the windows, doors and cockpit windows (paint() in site/aircraft-shapes.mjs), lit by
-// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line dashed; a propeller
+// the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line solid and faint; a propeller
 // or rotor: its blades turning over a faint disc
 const PLANE_FS = `#version 300 es
 precision highp float; uniform float u_dash; uniform float u_time;
@@ -1344,7 +1350,9 @@ void main() {
   if (v_m < -0.5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a; return; }
   int m = int(floor(v_m + 0.5));
   if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
-  if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
+  // (the line down to the ground: solid and faint; dashed, its dashes slid along it with every change of zoom and
+  // looked like falling rain)
+  if (m == 7) { o = vec4(v_c, 1.0) * v_a * 0.55; return; }
   if (m == 10) { if (v_bl > 0.5 && fract(v_z / max(u_dash * 1.8, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);
