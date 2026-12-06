@@ -82,12 +82,19 @@ function ribbonOf(p, trail) {
 }
 // (the page opens a little after the recording starts: the relay's trail from before is what it gets then)
 const pageOpen = T0 + 120;
+// (the relay's store: an aircraft's last reading, kept 90 s on the ground; one older than 15 s is sent as the relay
+// sends it, "moved on" to now: the same place, the age 0, its real age in the last column)
+const store = new Map();
 for (const f of frames) {
   stepTo(f.t);
   for (const raw of f.ac) {
     const a = normalise(raw, f.t, "adsbfi");
-    if (!a) continue;
+    if (a && !(store.get(a.hex)?.pt > a.pt)) store.set(a.hex, a);
+  }
+  for (const [hex0, a] of store) {
     const age = f.t - a.pt, d = data(a.hex);
+    if (age > (a.ground ? 90 : 15)) { if (age > 300) store.delete(hex0); continue; }
+    const carried = age > 15;
     // (the relay's trail, as relay/air.mjs keeps it)
     const lt = d.trail.at(-1);
     if ((!lt || a.pt - lt[0] >= 8) && (!lt || lt[1] !== a.lat || lt[2] !== a.lon)) d.trail.push([Math.round(a.pt), Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? 0 : Math.round(a.alt ?? 0)]);
@@ -95,9 +102,9 @@ for (const f of frames) {
     let p = planes.get(a.hex);
     if (!p) { p = A.newPlane(a.hex); planes.set(a.hex, p); }
     const row = [a.hex, a.cs, a.t, a.r, Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? null : a.alt == null ? null : Math.round(a.alt),
-      a.gs == null ? null : Math.round(a.gs), a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), Math.round(age * 100) / 100, a.cls, "", fieldM, Math.round(age * 10) / 10];
+      a.gs == null ? null : Math.round(a.gs), a.trk == null ? null : Math.round(a.trk * 10) / 10, a.vr == null ? null : Math.round(a.vr), carried ? 0 : Math.round(age * 100) / 100, a.cls, "", fieldM, Math.round(age * 10) / 10];
     const fresh = A.ingest(p, row, f.t, f.t, (f.t - T0) * 1000, apts);
-    if (fresh && a.ground) { const [x, y] = xy(a.lat, a.lon); d.reads.push([a.pt, x, y, (a.gs || 0) * 0.5144, a.trk]); }
+    if (fresh && a.ground && !carried) { const [x, y] = xy(a.lat, a.lon); d.reads.push([a.pt, x, y, (a.gs || 0) * 0.5144, a.trk]); }
     if (fresh && TRACE === a.hex && p.pose) {
       const g = p.gr, [x, y] = xy(a.lat, a.lon), [px, py] = xy(p.pose.lat, p.pose.lon), lk = g?.keys?.at(-1);
       console.log((f.t - T0).toFixed(1), "age", age.toFixed(1), "gs", ((a.gs || 0) * 0.5144).toFixed(1), "trk", a.trk, a.ground ? "ground" : "air", "| drawn off", Math.hypot(x - px, y - py).toFixed(0), "| gr", g?.active ? `s ${g.s.toFixed(0)}/${g.path.len.toFixed(0)} v ${g.v.toFixed(1)} delay ${(f.t - g.tau).toFixed(1)} keys ${g.keys.length} last ${(lk.t - T0).toFixed(1)} s ${lk.s.toFixed(0)} v ${lk.v.toFixed(1)} roll ${!!g.roll} catch ${!!g.catchUp}` : "off", "rw", p.rw?.mode ?? "-", JSON.stringify(p.grWhy || {}));
@@ -120,7 +127,7 @@ function nearestOn(h, x, y, t0, t1) {
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
 const bfAt = [], allD = [], landAt = [], passD = [], unshownAt = [], liftA = [], touchA = [];
-let unshown = 0, holds = 0, maxDelay = 0;
+let unshown = 0, holds = 0, maxDelay = 0, netMax = 0, netAt = "";
 const holdAt = [], delays = [];
 let landings = 0, landUturn = 0, landBack = 0;
 let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
@@ -148,6 +155,7 @@ for (const [hex, d] of D) {
         if (!d.reads.some((r) => Math.abs(r[0] - q[0]) < 20 && Math.hypot(r[1] - q[1], r[2] - q[2]) < 30 + 2.5 * v)) { if (c === 2) unconfirmedM += v * step; else unconfirmedRw += v * step; }
       }
     }
+    if (q[6] && i >= 5 && h[i - 5][6]) { const vv = Math.hypot(q[1] - h[i - 5][1], q[2] - h[i - 5][2]) / (5 * step); if (vv > netMax) { netMax = vv; netAt = `${hex}@${(q[0] - T0).toFixed(1)}`; } }
     if (v > 1 && v < 25) { spd.push(v); turnRate.push(Math.abs(wrap(q[4] - o[4])) / step); moved += v * step; }
     if (TRACE === "turns" && v > 1 && v < 25 && Math.abs(wrap(q[4] - o[4])) / step > 100) console.log("   turn", hex, (q[0] - T0).toFixed(1), o[4].toFixed(0), "->", q[4].toFixed(0), "v", v.toFixed(1), "gr", q[6], "rev", q[7]);
   }
@@ -288,7 +296,7 @@ console.log(`${label || SITE.pathname} ${ICAO} ${((frames.at(-1).t - T0) / 60).t
 console.log(`  off the network on the ground: p95 ${f1(pct(off, 0.95))} m, max ${f1(mx(off))} m; driven ${(groundM / 1000).toFixed(1)} km, on ways off or onto runways ${(exitM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedM)} m), on runways ${(rwM / 1000).toFixed(1)} km (no reading near ${Math.round(unconfirmedRw)} m)`);
 console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its time p50 ${f1(pct(allD, 0.5))} p90 ${f1(pct(allD, 0.9))} m; ${nOk} within 30 m, ${nBehind} behind (lag p50 ${f1(pct(lagD, 0.5))} p95 ${f1(pct(lagD, 0.95))} m), ${nPast} past (p50 ${f1(pct(past, 0.5))} max ${f1(mx(past))} m), ${nWrong} wrong way`);
 console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5))} p95 ${f1(pct(stopOver, 0.95))} max ${f1(mx(stopOver))} m`);
-console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
+console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s, fastest drawn on the network ${f1(netMax)} m/s ${netAt}; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
 console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
 console.log(`  the drawn way to each taxiing reading: p50 ${f1(pct(passD, 0.5))} p95 ${f1(pct(passD, 0.95))} max ${f1(mx(passD))} m, ${passD.filter((x) => x > 30).length} of ${passD.length} over 30 m; stretches no reading shows ${unshown} ${args.includes("--wrong") ? unshownAt.join(" ") : ""}`);

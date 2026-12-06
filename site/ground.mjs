@@ -409,13 +409,18 @@ export function createGround(load) {
     // known before it gets there: it is drawn behind, slowing down to the exit the readings show, never past it)
     // (touched down: the runway logic's roll-out, or simply the first ground readings after air ones, whatever mode
     // the runway logic made of it)
-    if (was?.air) p.grTouch = b.t0;
+    if (was?.air && b.acc < 0.3) p.grTouch = b.t0;
     const touched = p.rw?.mode === "out" || (p.grTouch != null && b.t0 - p.grTouch < 120);
     const rollOut = touched && p.pose && p.pose.h < 1 && b.gs < 80;
     if (!g?.active && runwayHas(p, b) && !rollOut && !(b.gs <= 22 && rwDist(G, rx, ry) > 20)) return;
     const st = p.gr || (p.gr = { active: false, off: 0, lost: 0 });
-    // (how far apart its readings on the ground come, and how old they are when they come)
-    if (st.active && was && !was.air) st.gap = st.gap == null ? Math.min(60, b.t0 - was.t0) : 0.7 * st.gap + 0.3 * Math.min(60, b.t0 - was.t0);
+    // (a row the relay carried on: its reading over 15 s old, sent again at the same place with the time of now; no
+    // new reading, and taken as one it put a key at now and the next real one's whole way into a fraction of a
+    // second: the aircraft held, then dashed)
+    if (st.active && st.G === G && (p.real ?? 0) > 15) return;
+    // (how far apart its real readings on the ground come, and how old they are when they come)
+    if (st.active && st.lastT != null && b.t0 > st.lastT) st.gap = st.gap == null ? Math.min(60, b.t0 - st.lastT) : 0.7 * st.gap + 0.3 * Math.min(60, b.t0 - st.lastT);
+    st.lastT = b.t0;
     st.age = st.age == null ? nowT - b.t0 : 0.7 * st.age + 0.3 * Math.max(0, nowT - b.t0);
     // pushed back: from standing, slowly and against the way the aircraft reports it faces (b.rtrk: on the ground
     // the relay sends the heading; a tug moves it tail first). Once pushed, until it stands (a push ends with a stop,
@@ -571,9 +576,9 @@ export function createGround(load) {
     }
     // (a reading after a long gap, far along the network (over 400 m, 40 s at its speed): started afresh there)
     if (pts.len > Math.max(400, 40 * b.gs) && t - prev.t > 20) { (p.grWhy ??= {}).gap = (p.grWhy.gap || 0) + 1; begin(p, st, G, b, to, nowT, nowMs, stand); st.oDur = 5000; return; }
-    // (standing a long while before it, the readings far apart: it started off shortly before this reading; the drawn
-    // time skips the standing, unseen)
-    if (prev.v < 0.5 && t - prev.t > 20) {
+    // (the readings far apart, over 20 s: it stood, or went slowly, and set off for this one only shortly before it; the
+    // drawn time skips the wait, unseen, instead of spreading the way over the whole gap or dashing it)
+    if (t - prev.t > 20) {
       const t1 = Math.max(prev.t, t - (1.3 * pts.len) / Math.max(2, b.gs / 2) - 2);
       if (t1 > prev.t + 0.5) { st.keys.push({ t: t1, s: prev.s, v: 0, line: prev.line, stand: prev.stand }); if (st.tau >= prev.t - 0.01) st.tau = Math.max(st.tau, t1); }
     }
@@ -628,7 +633,6 @@ export function createGround(load) {
     st.re = goal < st.re ? goal : Math.min(goal, st.re + 0.6 * dt);
     if (still) st.re = goal;
     st.tau = Math.min(standing ? T : last.t, st.tau + st.re * dt);
-    if (T - st.tau > 60) st.tau = Math.min(last.t, T - 60);
     const s = Math.max(st.s, sAt(st, st.tau)), k = keyAt(st, st.tau);
     st.v = dt > 0 ? (s - st.s) / dt : 0;
     st.s = s;
