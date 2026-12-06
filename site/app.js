@@ -4212,7 +4212,7 @@ function buildFlyHud() {
   snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="w" d="M16.5 9 C 18 10.5, 18 13.5, 16.5 15"/><path class="w" d="M19 6.5 C 22 9.5, 22 14.5, 19 17.5"/></svg>';
   snd.setAttribute("aria-pressed", String(flySound()));
   snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); if (flySound()) wakeCabin(); });
-  const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
+  const back = el("button", "fly-back", tr("Ansicht zurücksetzen")); back.type = "button"; back.hidden = true;
   back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
   f.back = back;
   ctl.append(back, el("div", "fly-row"), out);
