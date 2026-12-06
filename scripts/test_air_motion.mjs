@@ -62,6 +62,11 @@ for (let T = t0; T < tEnd; T += dt) {
     if (T - p.seenT > 30) continue;
     const prev = p.pose && { ...p.pose }, prevHdg = p.hdg;
     advance(p, T, nowMs, dt, stats);
+    // (in the air it never stands still, however late the next reading: on final the readings thin out)
+    if (prev && p.base.air && p.pose.h > 5 && p.base.gs > 30) {
+      const step = Math.hypot((p.pose.lon - prev.lon) * 111320 * Math.cos(p.pose.lat * R), (p.pose.lat - prev.lat) * 111320) / dt;
+      if (step < 1) fail(hex, `stands in the air at ${(T - t0).toFixed(1)} s (${(T - p.base.t0).toFixed(0)} s after its reading, ${p.pose.h.toFixed(0)} m up)`);
+    }
     if (T - p.base.t0 > 18) { const m = track.get(hex); if (m) m.last = null; continue; }
     const q = p.pose;
     let m = track.get(hex);

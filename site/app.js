@@ -2935,6 +2935,18 @@ const gcm = (a, b) => {   // (metres between two places on the earth)
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+// when it took off, not seen by the relay: the way flown from the airport it came from over a typical average speed
+// for its kind (about 780 km/h for a jet, 500 for a turboprop, 250 for a small aeroplane or a helicopter, climb and
+// the turns out included), plus 4 minutes for the climb's slow start; not today's ground speed, which on final is a
+// third of it (an Airbus from Algiers on short final at Frankfurt was "off 7 h 50 min ago"). Nothing when that is
+// not plausible: in the future, or longer than the whole way at 400 km/h and an hour more
+function takeoffGuess(a, flown, left, now) {
+  if (!(flown > 0)) return null;
+  const slow = a.prop || a.cls === "S" || a.cls === "H", kmh = a.cls === "S" || a.cls === "H" ? 250 : slow ? 500 : 780;
+  const sec = flown / (kmh / 3.6) + 240;
+  if (sec > (flown + left) / (400 / 3.6) + 3600) return null;
+  return now - sec * 1000;
+}
 const PLANE_SVG = '<svg class="air-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12c0-.8-.7-1.3-1.5-1.3h-5.2L10 3.5H8l2.4 7.2H5.8L4 8.4H2.5l1.2 3.6-1.2 3.6H4l1.8-2.3h4.6L8 20.5h2l4.8-7.2H20c.8 0 1.5-.5 1.5-1.3z"/></svg>';
 // a small chart of one value over time: a line with a faint fill under it, as wide as the card
 function airChart(points, label, unit, conv) {
@@ -3087,7 +3099,7 @@ function showAircraft(hex) {
     let a1, a2, b1, b2;
     if (atStart) { a1 = tr("Noch am Boden"); a2 = ""; }
     else {
-      const dep = j.dep ? (j.dep.t - off) * 1000 : v > 30 ? now - (flown / (0.85 * v)) * 1000 : null, est = !j.dep || j.dep.est;
+      const dep = j.dep ? (j.dep.t - off) * 1000 : takeoffGuess(s, flown, left, now), est = !j.dep || j.dep.est;
       if (dep) {
         a1 = tr(est ? "Start ca. {time}" : "Start {time}", { time: clockAt(dep) });
         a2 = tr(est ? "vor ca. {d}" : "vor {d}", { d: fmtTime((now - dep) / 1000) });

@@ -171,14 +171,16 @@ export function newPlane(hex) {
 // the turn it was in (for at most 10 s, at most 60 degrees), faster or slower as it was getting (15 s at most); a
 // roll-out slows to taxiing speed, a take-off roll gathers speed. Returns place, height, heading and speed
 export function predict(b, T, mode = null) {
-  // (25 s on at most, coming to that limit gently: no stop from one frame to the next)
-  const raw = Math.max(0, T - b.t0), dt = raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
+  // (25 s on at most, coming to that limit gently: no stop from one frame to the next. On a runway's approach
+  // ("app") on for two and a half minutes, still coming down: low on final the readings thin out, and an aircraft
+  // there must fly on to the runway, not stand in the air until the next one)
+  const raw = Math.max(0, T - b.t0), dt = mode === "app" ? Math.min(raw, 150) : raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
   let acc = b.acc;
   if (mode === "out" && b.gs > TAXI) acc = Math.min(acc, b.air ? -1.2 : -1.5);
   if (!b.air && mode === "to") acc = Math.max(acc, 1.8);
   const lo = acc < 0 ? (b.air && mode !== "out" ? b.gs * 0.85 : Math.min(b.gs, TAXI)) : b.gs, hi = acc > 0 ? (b.air ? b.gs * 1.15 : Math.max(b.gs, 90)) : b.gs;
   const tt = b.om ? Math.min(dt, b.air ? 10 : 3, 60 / Math.abs(b.om)) : 0;
-  const h = b.air ? Math.max(0, b.h + b.vr * Math.min(dt, 15)) : 0;
+  const h = b.air ? Math.max(0, b.h + b.vr * (mode === "app" ? dt : Math.min(dt, 15))) : 0;
   const speed = (t) => clamp(b.gs + acc * Math.min(t, 15), lo, hi);
   let e = 0, n = 0;
   if (!b.om && !acc) { const d = b.gs * dt; e = d * Math.sin(b.trk * R); n = d * Math.cos(b.trk * R); }
@@ -254,7 +256,10 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // away at most 1.5 times its share a second, kept under 60 % of the speed. Else as before: over 3 km taken at once)
     // (also while such a slow blend is still under way: the next reading takes over from where it is drawn, as slowly)
     const slow = p.err.pDur > 3 && nowMs - p.err.at < p.err.pDur * 1000;
-    const soft = b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000;
+    // (on a runway's line the runway follower draws it, not the free prediction this compares: a reading after a gap there
+    // (it went on down the approach and landed meanwhile) is blended in as well, never taken at once)
+    const onRw = !!p.fol && p.rw?.K > 0.5 && off < 20000;
+    const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw;
     const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : 3;
     if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
     else {
@@ -337,7 +342,7 @@ const rollMode = (p) => (!(p.rw?.K > 0) ? null : p.rw.mode === "app" ? (p.fol &&
 // steady clock in ms, dt the seconds since the last frame
 export function advance(p, T, nowMs, dt, stats = null) {
   const b = p.base, w = p.rw;
-  const n = predict(b, T, b.mode);
+  const n = predict(b, T, b.mode ?? (b.air && w?.target && w.mode === "app" ? "app" : null));
   let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
   if (p.old) {
     const g = smooth(0, (p.err.pDur || 3) * 1000, nowMs - p.err.at), gh = smooth(0, p.err.hDur * 1000, nowMs - p.err.at), O = p.old, t = Math.max(0, T - O.T);
@@ -359,7 +364,9 @@ export function advance(p, T, nowMs, dt, stats = null) {
     const e = (lon - p.free.lon) * 111320 * cl, nn = (lat - p.free.lat) * 111320, ux = Math.sin(n.hdg * R), uy = Math.cos(n.hdg * R);
     const along = e * ux + nn * uy;
     if (along < 0 && along > -3000) {
-      lat -= (along * uy) / 111320; lon -= (along * ux) / (111320 * cl);
+      // (in the air it creeps on at a third of its speed instead: an aircraft never stands still in the air)
+      const cut = along - (b.air ? Math.max(0, n.v) * dt * 0.35 : 0);
+      lat -= (cut * uy) / 111320; lon -= (cut * ux) / (111320 * cl);
       if (stats && along < -0.5) stats.back++;
     }
   }
@@ -1073,7 +1080,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const route = f && place(f) && place(t) ? { from: place(f), to: place(t) } : null;
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
-      route, routeKnown: p.rt === "-" || !!route, airline: p.cs ? alInfo.get(p.cs.slice(0, 3)) || null : null,
+      route, routeKnown: p.rt === "-" || !!route, airline: p.cs ? alInfo.get(p.cs.slice(0, 3)) || null : null, prop: p.spec.eng === "prop" || p.spec.kind !== "jet",
       dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0,
       goAround: performance.now() - (p.goAround ?? -1e9) < 90000 };
   }
