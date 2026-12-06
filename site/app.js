@@ -4182,11 +4182,11 @@ function cabinSay(f, key, facts) {
   if (!flySound()) return;
   const text = voice.on && HAS_VOICE ? f.cabin.words(LANG, key, facts) : "";
   if (!text) { f.cabin.announce(); return; }
-  // (a voice that takes more than 15 s, or fails: the chime alone)
+  // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
+  // may take a minute on a phone; the announcement waits for it)
   let rung = false;
   const ring = (r) => { if (rung || flying !== f || !flySound()) return; rung = true; f.cabin.announce(r?.audio, r?.rate); };
-  setTimeout(ring, 15000);
-  loadVoice()?.then(() => voice.engine?.synthesize(text, 0)).then(ring, () => ring());
+  loadVoice()?.then(() => { setTimeout(ring, 15000); return voice.engine?.synthesize(text, 0); }).then(ring, () => ring());
 }
 // the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
 function flyPhase(f, a, P) {

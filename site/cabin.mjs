@@ -76,24 +76,32 @@ export function sayHeight(ft, lang) {
   if (lang === "de") { const m = Math.round((ft * 0.3048) / 500) * 500; return `${deNumber(m)} Metern`; }
   return `${enNumber(Math.round(ft / 1000) * 1000)} feet`;
 }
-// places as the relay names them (English or the local name) with the name a German or English crew uses
-const DE_PLACE = { Vienna: "Wien", Munich: "München", Prague: "Prag", Milan: "Mailand", Rome: "Rom", Venezia: "Venedig", Venice: "Venedig",
-  Brussels: "Brüssel", Bruxelles: "Brüssel", Copenhagen: "Kopenhagen", Lisbon: "Lissabon", Athens: "Athen", Bucharest: "Bukarest",
-  Warsaw: "Warschau", Kiev: "Kiew", Kyiv: "Kiew", Belgrade: "Belgrad", "Frankfurt-am-Main": "Frankfurt", "Frankfurt am Main": "Frankfurt",
-  "Chişinău": "Chisinau", "Chișinău": "Chisinau", Cologne: "Köln", Nuremberg: "Nürnberg", Hanover: "Hannover", Moscow: "Moskau",
-  Naples: "Neapel", Florence: "Florenz", Geneva: "Genf", Genève: "Genf", Turin: "Turin", Krakow: "Krakau", "Kraków": "Krakau",
+// places as the relay names them (relay/airports.json and world-airports.json: English, local, or with the airport's
+// own place after a slash or in brackets) with the name a German or English crew uses; checked against those files
+const DE_PLACE = { Vienna: "Wien", Munich: "München", Prague: "Prag", Milan: "Mailand", Milano: "Mailand", Rome: "Rom", Roma: "Rom",
+  Venezia: "Venedig", Venice: "Venedig", Brussels: "Brüssel", Bruxelles: "Brüssel", Copenhagen: "Kopenhagen", Lisbon: "Lissabon",
+  Lisboa: "Lissabon", Athens: "Athen", Bucharest: "Bukarest", Warsaw: "Warschau", Kiev: "Kiew", Kyiv: "Kiew", Belgrade: "Belgrad",
+  "Frankfurt-am-Main": "Frankfurt", "Frankfurt am Main": "Frankfurt", "Chişinău": "Chisinau", "Chișinău": "Chisinau", Cologne: "Köln",
+  Nuremberg: "Nürnberg", Hanover: "Hannover", Moscow: "Moskau", Naples: "Neapel", Napoli: "Neapel", Florence: "Florenz",
+  Firenze: "Florenz", Geneva: "Genf", "Genève": "Genf", Torino: "Turin", Genova: "Genua", Krakow: "Krakau", "Kraków": "Krakau",
   Gothenburg: "Göteborg", Seville: "Sevilla", Cairo: "Kairo", Tenerife: "Teneriffa", Larnaca: "Larnaka", Corfu: "Korfu",
-  Rhodes: "Rhodos", Beijing: "Peking", Tokyo: "Tokio", "Saint Petersburg": "Sankt Petersburg", "St. Petersburg": "Sankt Petersburg",
-  Thessaloniki: "Thessaloniki", "Palma De Mallorca": "Palma de Mallorca", Mallorca: "Palma de Mallorca", Luxembourg: "Luxemburg",
-  "The Hague": "Den Haag", Bratislava: "Bratislava", Ljubljana: "Ljubljana", Belgrad: "Belgrad", Bern: "Bern", Basel: "Basel" };
+  Kerkyra: "Korfu", Rhodes: "Rhodos", Crete: "Kreta", "Santorini Island": "Santorin", Santorini: "Santorin", Nicosia: "Nikosia",
+  Antwerp: "Antwerpen", Strasbourg: "Straßburg", Nice: "Nizza", Trieste: "Triest", Bolzano: "Bozen", "Gdańsk": "Danzig",
+  "Wrocław": "Breslau", "Poznań": "Posen", Katowice: "Kattowitz", Zurich: "Zürich", "Bâle": "Basel", Luxembourg: "Luxemburg",
+  Beijing: "Peking", Tokyo: "Tokio", "Saint Petersburg": "Sankt Petersburg", "St. Petersburg": "Sankt Petersburg",
+  "Palma De Mallorca": "Palma de Mallorca", "The Hague": "Den Haag" };
 const EN_PLACE = { Wien: "Vienna", Venezia: "Venice", Belgrad: "Belgrade", "Frankfurt-am-Main": "Frankfurt", "Frankfurt am Main": "Frankfurt",
   "Zürich": "Zurich", Kiev: "Kyiv", "Chişinău": "Chisinau", "Chișinău": "Chisinau", "München": "Munich", Prag: "Prague",
   Bruxelles: "Brussels", "Genève": "Geneva", "Kraków": "Krakow", "Palma De Mallorca": "Palma de Mallorca", "Düsseldorf": "Dusseldorf",
-  "Köln": "Cologne", "Nürnberg": "Nuremberg", "Malmö": "Malmo", "Göteborg": "Gothenburg", "Málaga": "Malaga", "Zaragoza": "Zaragoza" };
+  "Köln": "Cologne", "Nürnberg": "Nuremberg", "Malmö": "Malmo", "Göteborg": "Gothenburg", "Málaga": "Malaga", Napoli: "Naples",
+  Milano: "Milan", Roma: "Rome", Torino: "Turin", Firenze: "Florence", Genova: "Genoa", Lisboa: "Lisbon", Kerkyra: "Corfu",
+  "Santorini Island": "Santorini", "Bâle": "Basel", "Gdańsk": "Gdansk", "Wrocław": "Wroclaw", "Poznań": "Poznan" };
 export function placeWords(city, lang) {
   city = String(city || "").trim();
   if (!city) return "";
-  return (lang === "de" ? DE_PLACE : EN_PLACE)[city] || city.replace(/-am-/g, " am ").replace(/\s*\/.*$/, "");
+  // ("Frankfurt am Main (Lautzenhausen)", "Bâle / Mulhouse", "Birmingham, West Midlands": the place itself)
+  const own = city.replace(/\s*\([^)]*\)/g, "").split(/\s*[/,]\s*/)[0].trim() || city, M = lang === "de" ? DE_PLACE : EN_PLACE;
+  return M[city] || M[own] || own.replace(/-am-/g, " am ");
 }
 // an airline as its crew names it: the brand without the operating company's country or legal form ("Wizz Air Malta"
 // is Wizz Air, "Lauda Europe" Lauda, "easyJet Europe" easyJet); two- and three-letter codes letter by letter
@@ -253,35 +261,40 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   rushBp.type = "bandpass"; rushBp.frequency.value = 600; rushBp.Q.value = 0.5; rush.gain.value = 0;
   whiteSrc.connect(rushBp).connect(rush).connect(eng);
 
-  let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, gearHigh = false, offAt = -1, speeds = [];
+  let kind = "fan", lastPhase = "", ptuDone = false, wasGround = null, seenAir = false, tdAt = -1, tdDone = false, gearDown = false, gearHigh = false, offAt = -1, speeds = [], lastH = null;
   const glide = (param, v, t = 1.5) => param.setTargetAtTime(v, ctx.currentTime, t / 3);
   // the engines at a phase: their spool (0 idle .. 1 take-off power); the wheels and the landing from the readings:
   // ground (on the ground or not), gs (ground speed, knots), h (height above the field, metres, as drawn)
   function phase(p, { ground = false, gs = 0, h = null } = {}) {
-    const now = ctx.currentTime, kt = gs || 0, ms = kt * 0.5144;
+    // (now: the audio clock, for scheduling; t: a clock that runs on while the context is suspended, for the state)
+    const now = ctx.currentTime, t = realtime ? performance.now() / 1000 : now, kt = gs || 0, ms = kt * 0.5144, quiet = muted;
     startFor(kind);
     // (the touchdown: the first reading on the ground after one in the air, or the drawn wheels at the runway first,
     // as they often are: the readings may say "ground" ten or twenty seconds late; once, until it is well up in the
     // air again. On the ground from then on as heard, whatever the readings say. The lift-off: the readings in the
-    // air, or the drawn wheels 3 m up)
-    const down = h != null && h < 0.8;
+    // air, or the drawn wheels 3 m up. The drawn touchdown only as the wheels come down through 0.8 m from up to 30 m:
+    // an aircraft already on the runway when flying along starts is on it without a sound. Muted: the state kept,
+    // nothing played, so nothing waits in the suspended context to sound when it is on again)
+    const down = h != null && h < 0.8, crossed = down && lastH != null && lastH >= 0.8 && lastH < 30;
+    if (!lastPhase && !ground && down) tdDone = true;
     if (!ground && h != null && h > 60) { seenAir = true; tdDone = false; }
     if (!ground) seenAir = seenAir || wasGround === false || (h != null && h > 15);
     const descending = p === "approach" || p === "descent" || lastPhase === "approach" || lastPhase === "rollout";
-    if (seenAir && !tdDone && kt > 40 && ((ground && wasGround === false) || (!ground && descending && down))) { tdDone = true; tdAt = now; touchdown(kt); }
+    if (seenAir && !tdDone && kt > 40 && ((ground && wasGround === false) || (!ground && descending && crossed))) { tdDone = true; tdAt = t; if (!quiet) touchdown(kt); }
     const gnd = ground ? tdDone || !(h != null && h > 3) : tdDone && down;
     if (gnd && !ground && p === "approach") p = kt > 40 ? "rollout" : "taxi";
-    if (!gnd && wasGround === true && kt > 50) { offAt = now; liftoff(); }
+    if (!gnd && wasGround === true && kt > 50) { offAt = t; if (!quiet) liftoff(); }
     // (the gear lowered on the approach, about 2,000 ft above the field: a clunk, then the air on it)
     if (!ground && h != null && h > 650) gearHigh = true;
-    if (gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; clunk(now + 0.2, 0.5); }
+    if (gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; if (!quiet) clunk(now + 0.2, 0.5); }
     if (!ground && h != null && h > 900) gearDown = false;
-    const sinceTd = tdAt >= 0 ? now - tdAt : 1e9, rolling = gnd && kt > 2;
+    const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
     // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
     // seconds, as no taxiing aircraft does; the page calls it taxiing until 40 knots)
-    speeds.push([now, kt]); while (speeds.length > 1 && now - speeds[0][0] > 2.2) speeds.shift();
-    const gain = speeds.length > 1 && now - speeds[0][0] > 1 ? (kt - speeds[0][1]) / (now - speeds[0][0]) : 0;
+    speeds.push([t, kt]); while (speeds.length > 1 && t - speeds[0][0] > 2.2) speeds.shift();
+    const gain = speeds.length > 1 && t - speeds[0][0] > 1 ? (kt - speeds[0][1]) / (t - speeds[0][0]) : 0;
     if (gnd && (p === "taxi" || p === "parked") && gain > 2.5 && kt > 10 && sinceTd > 60) p = "takeoff";
+    if (quiet) { wasGround = gnd; lastPhase = p; lastH = h; return; }
     const spool = { takeoff: 1, climb: 0.88, cruise: 0.74, descent: 0.3, approach: 0.5, rollout: 0.35, taxi: 0.22, parked: 0.05, goaround: 1 }[p] ?? 0.5;
     // (reverse thrust: from a second and a half after the touchdown, full down to 70 knots, then back to idle)
     const rev = gnd && sinceTd > 1.5 && sinceTd < 40 && kt > 70 ? 1 : 0;
@@ -310,7 +323,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     glide(rush.gain, (gnd && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!gnd && gearDown ? 0.05 : 0), gnd ? 0.8 : 3);
     // (the A320ceo's power transfer unit barks once on the ground after landing)
     if (kind === "ceo" && p === "taxi" && lastPhase === "rollout" && !ptuDone) { ptuDone = true; bark(); }
-    wasGround = gnd; lastPhase = p;
+    wasGround = gnd; lastPhase = p; lastH = h;
   }
   // a short low knock: a gear leg, a door
   function clunk(t, level = 1, f = 85) {
