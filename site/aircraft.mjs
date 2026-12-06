@@ -119,7 +119,8 @@ export function modelOf(t, cls) {
   if (BY_TYPE[t]) return BY_TYPE[t];
   if (/^(C25|C5[0-9]|LJ|PRM|E5[05]P)/.test(t || "")) return "bizS";
   if (/^(GLF|GL[0-9X])/.test(t || "")) return "bizL";
-  if (/^(P28|PA2|C1[5-8])/.test(t || "")) return /^C/.test(t) ? "c172" : "pa28";
+  // (the Cessnas by their full code, C150 to C185: "C17" is the four-engined C-17 transport, no Cessna)
+  if (/^(P28|PA2|C1[5-8]\d)/.test(t || "")) return /^C/.test(t) ? "c172" : "pa28";
   return BY_CLASS[cls] || "a320";
 }
 
@@ -722,7 +723,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (gt) { gl.uniformMatrix4fv(prog.u.u_flat, false, m); gl.uniform2f(prog.u.u_morg, origin[0], origin[1]); }
         gl.uniform1f(prog.u.u_dash, (7 * mpp) / unit);
         gl.uniform1f(prog.u.u_pxm, mpp / unit);
-        if (prog.u.u_time) gl.uniform1f(prog.u.u_time, tm % 600);
+        // (far out a turning propeller only strobes at that size: it stands still there)
+        if (prog.u.u_time) gl.uniform1f(prog.u.u_time, shadows ? tm % 600 : 0);
         gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
         gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.bindVertexArray(vao);
@@ -755,7 +757,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       }
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
-      pace(drawn.length, drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
+      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
     },
   };
   function drawMesh(mi, start, count) {
