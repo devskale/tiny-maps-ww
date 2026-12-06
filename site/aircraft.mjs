@@ -1019,7 +1019,11 @@ void main() {
   vec2 ne = f * n.x + l * n.y;
   v_n = vec3(ne, n.z);
   if (u_outline > 0.5) v_m = -1.0;
-  gl_Position = place(vec3(en * i_s, p.z * i_s));
+  // (close in, two planes standing over each other at a gate (drawn larger than they are, and their positions a
+  // little off) have their wings at the same height, and the two fought over those pixels: each is lifted by its own
+  // fraction of a metre, so one is always above)
+  float lift = u_sep > 0.5 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
+  gl_Position = place(vec3(en * i_s, (p.z + lift) * i_s));
   // (far out each plane is drawn many times its size, and two near each other then cut through one another in space,
   // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
   // the higher one in front (a little spread for the same height), its own shape kept inside it, the outline just behind)
