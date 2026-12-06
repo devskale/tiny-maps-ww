@@ -7504,12 +7504,13 @@ Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", 
     map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
     if (l.filter) BASE_FILTER[l.id] = l.filter;
   }
-  // On the Austria map only Austria's own names: the land around is sea there. The map's "within" test does not hold at
+  // On the Austria map only Austria's own names: the land around is sea there (the cities' pages lie in the world and
+  // name the towns across the border too). The map's "within" test does not hold at
   // low zoom (it hid every name at 7 and let German ones through at 7.5), so the names are sorted here instead: each
   // place the loaded tiles carry is tested once against Austria's outline, and the names found only outside are left
   // out by name (a name found inside too, a namesake across the border, stays). The filter changes only when that list
   // grows, so panning around costs nothing once the region is known
-  if (!WORLD) {
+  if (ISLE) {
     const away = new Set(), home = new Set();
     let count = -1;
     const sweep = () => {
