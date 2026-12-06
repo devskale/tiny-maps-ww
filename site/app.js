@@ -1509,6 +1509,8 @@ let lastPointer = "";
 map.getCanvasContainer().addEventListener("pointerdown", (e) => { lastPointer = e.pointerType; }, true);
 map.on("click", (e) => {
   if (pressRelease()) return;   // (the finger lifting after a long press, see the menu below)
+  // (flying along, a tap or a drag on the map looks round: no destination, no card)
+  if (flying) return;
   // (a click while the menu is open only closes it, see below: it must not also set a destination)
   if (!$("ctx").hidden) return;
   const town = cityTagAt(e.point);
@@ -4294,12 +4296,14 @@ function flyView(v) {
 function flyStrip(a) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
   const st = /^([LDG]):/.exec(a.st || "")?.[1];
+  // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
+  const type = j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, c, r) => (w.length <= 3 ? w : c + r.toLowerCase())) : a.t;
   f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
-    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug"));
+    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
   // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
   const airline = j.airline?.name || j.airline || a.airline;
-  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : [typeof airline === "string" ? airline : "", a.t].filter(Boolean).join(" · ") || a.label;
+  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : (typeof airline === "string" && airline) || a.label;
   f.from.textContent = r ? r.from.iata || r.from.icao : ""; f.to.textContent = r ? r.to.iata || r.to.icao : "";
   f.from.parentNode.hidden = !r; f.times.hidden = !r;
   if (r) {
@@ -6798,6 +6802,7 @@ $("startPick").addEventListener("click", () => { pickingStart = true; map.getCan
 // the menu takes it as its name
 let ctxAt = null, ctxSeq = 0, ctxFound = null, ctxLookup = null;
 function openCtx(point, lngLat) {
+  if (flying) return;
   ctxAt = [lngLat.lng, lngLat.lat];
   const m = $("ctx"), seq = ++ctxSeq, withAddress = map.getZoom() >= ADDR_ZOOM;
   ctxFound = null;
