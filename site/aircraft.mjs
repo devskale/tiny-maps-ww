@@ -697,7 +697,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.fade;
-        inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
+        inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
         // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
         if (shadows) {
         i = at[SHADOW]++ * ST;
@@ -1018,7 +1018,9 @@ void main() {
   // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
   // the higher one in front (a little spread for the same height), its own shape kept inside it, the outline just behind)
   if (u_sep > 0.5) {
-    float hm = i_ll.z * 6378137.0 + fract(sin(dot(i_ll.xy, vec2(127.1, 311.7))) * 43758.5453) * 30.0;
+    // (by height in steps of 300 m, and within a step by a number fixed per aircraft: two planes at the same flight
+    // level keep their order, where a number from their positions swapped it as they moved and they flickered)
+    float hm = floor(i_ll.z * 6378137.0 / 300.0) * 300.0 + fract(i_ph * 0.142857) * 299.0;
     float d = 0.9 - clamp(hm / 16000.0, 0.0, 1.0) * 0.8 - clamp(p.z / 40.0, -0.5, 0.5) * 4e-5 + (u_outline > 0.5 ? 4e-5 : 0.0);
     gl_Position.z = d * gl_Position.w;
   }
