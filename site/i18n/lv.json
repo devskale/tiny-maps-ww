@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "iespējamā izlidošanas vieta: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Ārpus darbības zonas: karte zina tikai lidmašīnas tur, kur kāds šobrīd skatās.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} izsaukuma signāli nav reisu numuri: šeit ir tās lidmašīnas tuvumā.",
+  "Strecke davor geschätzt": "Iepriekšējā daļa aplēsta",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Saraksta datos nav {cs} maršruta, kas atbilstu tā kursam.",
   "Seit {time} im Empfang": "Uztverts kopš {time}",
   "Höhe und Tempo, letzte {n} min": "Augstums un ātrums, pēdējās {n} min",

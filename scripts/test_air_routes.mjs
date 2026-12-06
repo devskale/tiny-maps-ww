@@ -139,5 +139,35 @@ ok(f.out === true && !f.ac.length, `"LH 999": not in range (${f.out})`);
 f = await find("Stephansplatz");
 ok(!f.out && !f.ac.length, `"Stephansplatz": nothing, no note (${f.kind || "none"})`);
 relay.close();
+// 5. the way before the relay's trail: a flight from Bangkok to Frankfurt, its trace from the take-off (a place a
+// minute, eleven hours), the relay reading it only since Budapest; /flight?path=1 asks nothing upstream, path=2 (a ride
+// along) asks the trace once and sends its way before the trail; a second ask uses the kept one
+const BKK = AP.get("VTBS"), FRA = AP.get("EDDF"), dBF = dist(BKK.lat, BKK.lon, FRA.lat, FRA.lon), bBF = bearing(BKK.lat, BKK.lon, FRA.lat, FRA.lon);
+const T5 = T0 + 86400, offT = T5 - 11 * 3600;
+let asked = 0;
+const ptsBF = [[0, BKK.lat, BKK.lon, "ground", 10, 0, 0]];
+for (let m = 1; m <= 600; m++) { const q = travel(BKK.lat, BKK.lon, bBF, Math.min(0.97, (m * 60 * 245) / dBF) * dBF); ptsBF.push([m * 60, q.lat, q.lon, Math.min(38000, m * 2000), 470, bBF, 0]); }
+now = T5 * 1000;
+relay = createRelay({ manual: true, clock: () => now, origins: "", noRoutes: true, log: () => {}, grid: "off",
+  traceSource: async () => { asked++; return { timestamp: offT, trace: ptsBF }; } });
+const BUD = AP.get("LHBP");
+// (the relay's own readings: from near Budapest on, every 30 s for 20 minutes, then over Vienna)
+for (let k = 0; k <= 40; k++) {
+  const q = travel(BUD.lat, BUD.lon, bearing(BUD.lat, BUD.lon, FRA.lat, FRA.lon), k * 30 * 245);
+  relay._merge([{ ...row("8841a1", "THA920", q, false, 37000, 0, bearing(q.lat, q.lon, FRA.lat, FRA.lon)), t: "B77W" }], T5 - 1200 + k * 30, "test", null);
+}
+now = (T5 + 1) * 1000;
+const first = relay._store.get("8841a1").trail[0];
+let j5 = await ask("/flight?hex=8841a1&path=1");
+ok(!j5.before && asked === 0, `path=1 with no trace asked: nothing before, nothing asked upstream (${asked})`);
+now += 1000;
+j5 = await ask("/flight?hex=8841a1&path=2");
+const b0 = j5.before?.[0];
+ok(j5.before?.length > 100 && b0 && dist(b0[1], b0[2], BKK.lat, BKK.lon) < 30000 && j5.before.at(-1)[0] < first[0], `path=2: ${j5.before?.length} places before the trail, the first ${b0 ? Math.round(dist(b0[1], b0[2], BKK.lat, BKK.lon) / 1000) : "-"} km from BKK, all before the trail's first`);
+now += 1000;
+j5 = await ask("/flight?hex=8841a1&path=2");
+ok(asked === 1 && j5.before?.length > 100, `asked again: the kept way, adsb.lol asked ${asked} time`);
+ok(JSON.stringify(j5).length < 40000, `answer size with it: ${Math.round(JSON.stringify(j5).length / 1000)} kB`);
+relay.close();
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

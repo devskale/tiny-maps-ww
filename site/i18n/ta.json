@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "அநேகமாக {place} இலிருந்து",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "வரம்புக்கு வெளியே: யாராவது இப்போது பார்க்கும் இடத்திலுள்ள விமானங்களை மட்டுமே வரைபடம் அறியும்.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} அழைப்புக் குறிகள் விமான எண்கள் அல்ல: அருகிலுள்ள அதன் விமானங்கள் இதோ.",
+  "Strecke davor geschätzt": "முந்தைய பகுதி மதிப்பீடு",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}க்கான அட்டவணைத் தரவில் அதன் திசைக்குப் பொருந்தும் பாதை இல்லை.",
   "Seit {time} im Empfang": "{time} முதல் பெறப்படுகிறது",
   "Höhe und Tempo, letzte {n} min": "உயரம் மற்றும் வேகம், கடைசி {n} நிமி",

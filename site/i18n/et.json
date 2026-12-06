@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "tõenäoline lähtekoht: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Levialast väljas: kaart teab ainult lennukeid seal, kuhu keegi praegu vaatab.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} kutsungid ei ole lennunumbrid: siin on tema lennukid lähedal.",
+  "Strecke davor geschätzt": "Varasem osa hinnanguline",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Sõiduplaani andmetes pole {cs} jaoks marsruuti, mis sobiks tema kursiga.",
   "Seit {time} im Empfang": "Vastuvõtt alates {time}",
   "Höhe und Tempo, letzte {n} min": "Kõrgus ja kiirus, viimased {n} min",

@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "líklegur upphafsstaður: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Utan seilingar: kortið þekkir aðeins flugvélar þar sem einhver horfir núna.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Hjá {airline} eru kallmerki ekki flugnúmer: hér eru vélar þess í nágrenninu.",
+  "Strecke davor geschätzt": "Fyrri hluti áætlaður",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Engin leið í áætlunargögnum fyrir {cs} passar við stefnu hennar.",
   "Seit {time} im Empfang": "Móttekið frá {time}",
   "Höhe und Tempo, letzte {n} min": "Hæð og hraði, síðustu {n} mín",

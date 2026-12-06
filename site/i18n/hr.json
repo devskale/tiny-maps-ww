@@ -90,6 +90,7 @@
   "vermutlich aus {place}": "vjerojatno polazište: {place}",
   "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Izvan dometa: karta poznaje samo zrakoplove ondje gdje netko upravo gleda.",
   "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Kod {airline} pozivni znakovi nisu brojevi letova: evo njezinih zrakoplova u blizini.",
+  "Strecke davor geschätzt": "Raniji dio procijenjen",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Za {cs} u podacima o redu letenja nema rute koja odgovara njegovu kursu.",
   "Seit {time} im Empfang": "U prijemu od {time}",
   "Höhe und Tempo, letzte {n} min": "Visina i brzina, zadnjih {n} min",
