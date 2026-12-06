@@ -832,7 +832,7 @@ export function createRelay(opts = {}) {
   // day per address without a key, and the fallback keeps its 100 of them), never when adsb.lol says fewer than 100 are
   // left. ODbL: the card says "adsb.lol (ODbL)" with a link
   const traces = new Map();
-  let traceDay = "", traceN = 0;
+  let traceDay = "", traceN = 0, traceStop = 0;
   async function traceOf(hex) {
     const c = traces.get(hex), now = clock();
     if (c && now - c.at < 600000) return c.p;
@@ -841,7 +841,7 @@ export function createRelay(opts = {}) {
     const off = (why) => ({ hex, legs: null, unavailable: why });
     if (!opts.traceSource && (O.replay || source)) return off("offline");
     if (traceN >= O.tracePerDay) return off("budget");
-    if (stats.lolRemaining != null && stats.lolRemaining < 100 && now < lolResetAt) return off("budget");
+    if (stats.lolRemaining != null && stats.lolRemaining < 100 && now < traceStop) return off("budget");
     traceN++; stats.traces = (stats.traces || 0) + 1;
     const p = (async () => {
       let tr = null;
@@ -854,7 +854,9 @@ export function createRelay(opts = {}) {
           const r = await fetch(`https://api.adsb.lol/1/trace/full/${hex}`, { headers, signal: ctl.signal });
           const rem = Number(r.headers.get("x-ratelimit-remaining")), reset = Number(r.headers.get("x-ratelimit-reset"));
           if (Number.isFinite(rem)) stats.lolRemaining = rem;
-          if (Number.isFinite(rem) && Number.isFinite(reset)) lolResetAt = Math.max(lolResetAt, clock() + reset * 1000);
+          // (its own stop: the fallback's (lolResetAt) only when fewer than 20 are left or adsb.lol refuses, as before)
+          if (Number.isFinite(rem) && Number.isFinite(reset)) traceStop = clock() + reset * 1000;
+          if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
           if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol" }; }
           if (r.status === 429) { await r.body?.cancel(); lolResetAt = clock() + (Number(r.headers.get("Retry-After")) || 3600) * 1000; stats.lolRemaining = 0; return off("budget"); }
           if (!r.ok) { await r.body?.cancel(); return off("error"); }

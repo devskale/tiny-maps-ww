@@ -3080,10 +3080,12 @@ function showAircraft(hex) {
   side.setAttribute("aria-label", tr("Seitenansicht")); side.title = tr("Seitenansicht"); side.onclick = () => startFly(hex, { info, view: "side" });
   airJson(`/trace?hex=${hex}`).then((j) => {
     if (cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
-    const legs = j?.legs || [];
-    if (j?.unavailable === "offline" || (j && !j.unavailable && !legs.length)) return;
+    // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
+    // without /trace yet)
+    const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
+    if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
     const head = el("h3", "air-today-head", tr("Heute schon geflogen"));
-    if (!j || j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
+    if (j.unavailable) { today.replaceChildren(el("p", "air-today-none", tr("Heute schon geflogen: gerade nicht abrufbar"))); today.hidden = false; return; }
     const done = legs.filter((l) => l.on && l.to).at(-1);
     if (done) { lastLanding = done; put(T.l, clockAt(done.on * 1000), done.from ? tr("aus {place}", { place: placeName(done.from.city || done.from.iata) }) : ""); }
     const list = el("ol", "air-today-list"), span = (t) => (t ? clockAt(t * 1000) : "?");

@@ -802,7 +802,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         if (p.hex === hidden) continue;
-        if (routeSel?.hex === p.hex) lastScale.set(p.hex, k);
+        if (routeSel?.hex === p.hex || rideHex === p.hex) lastScale.set(p.hex, k);
         drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
         counts[mi]++; counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
