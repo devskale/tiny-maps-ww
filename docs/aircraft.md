@@ -765,6 +765,72 @@ the windscreen up to 1.15 m at the centre so its two panes meet at the centre po
 crown always counted as the top, and from above the panes showed as two separate blotches); the 737's from 1.35 m,
 the lower edge falling aft from 0.43 to 0.22 m. Other families keep their older numbers (shares of the half height).
 
+### Cockpit windows and noses of every airliner family (2026-12-06, night)
+
+Measured the way the 747, A320 and 737 were. Each maker's dimensioned drawings were rendered at 600 to 2400 dpi and the
+scale checked against two or more printed dimensions. The nose outline and every window pane's corners were then
+found as drawn lines with a script, not read by eye. Only numbers went into `NOSE` and `CPW` in site/aircraft-shapes.mjs:
+the nose's top and bottom per station as shares of the half height, its half width per station (`phw`, new), and
+the panes in metres (`m: 1`, as the A320's).
+
+| family | drawing | note |
+| --- | --- | --- |
+| 777 | Boeing D6-58329-2 rev G, 777-300ER (2.3.2 side, 2.2.2 front, 9.2.2 plan) | nose full at 10 m; centre post 0.36 m wide at its foot |
+| 787 | Boeing 787 ACAP, 787-9 (raster scans: +-4 cm) | one side window; the windscreen's curved lower edge (sag) |
+| 767 | Boeing 767 ACAP, 767-300ER (2.2) | drawn 2.5 % taller than the printed 5.41 m: heights scaled |
+| 757 | Boeing 757 ACAP, 757-200 | the drooped nose, windows low on it; heights scaled 0.978 |
+| A330, A340 | Airbus AC A330 rev 35 (2-2-0) | the A340's nose the same within 1 % |
+| A350 | Airbus AC A350 rev 17 (2-7-0's larger nose) | rounded panes in the dark mask, +-5 to 10 cm |
+| A380 | Airbus AC A380 rev 21 (2-7-0 fitted to 2-2-0) | between the decks, +-10 to 15 cm |
+| A220 | Airbus A220 ACP issue 014-01 | fuselage 3.51 by 3.72 m as drawn |
+| E-Jets | Embraer E190 APM-1901 rev 24 (the large nose on p19) | one side window |
+| CRJ | CRJ900 APM CSP C-020 rev 11 | one band, a windscreen and one side window |
+| ATR 72 | ATR's dimensioned three-view (no free planning manual) | +-3 cm |
+| Dash 8 Q400 | De Havilland's specification sheet (8 cm a pixel) | the least sure, +-8 cm |
+
+The MD-11, ERJ, RJ85, the business jets and the small aircraft keep their earlier shapes. Checked as hangar renders of
+the noses (`scripts/aircraft-hangar.html?view=nose`); the drawings and measuring scripts are in the session's scratch
+folder, not in the repository.
+
+### Landing gear, steering and the wing's moving parts (2026-12-06, night)
+
+- The gear (`GEAR_GLSL`, one motion for the map and the hangar page): coming up, the bay doors open (the first 13 % of
+  the nine seconds), the legs fold with an ease in and out, the doors close. Going down, the doors open, the legs fall
+  free (speeding up, the dampers slowing the last part), the doors close again. Doors: the nose gear's ahead of the
+  strut and one riding on it, a door on each main strut, a wide body's wheel-well doors near the keel, the body
+  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg is hinged high enough that its
+  folded wheels lie inside the belly.
+- Bogies tilt about their pivot in the air and come level on the ground. Direction per type, from text sources
+  (manuals quoted on forums, accident reports): 777 13 degrees toe up and 5 down to stow; 787 up to land and down to
+  stow; 767 down; 757 and 747 up; A330/A340 wing gear up and level to stow; A340 centre gear, A350 and A380 down. The
+  angles are unsure except the 777's.
+- The take-off bob: the take-off profile's lead over the delayed readings is now given back at most 1 m/s. Faded
+  with the profile, it pulled the climb from 10 to 3 m/s and back within ten seconds, just as the gear came up.
+- Nose-wheel steering: on the ground and slow, the nose wheels, axle and torque links turn about the strut by
+  atan(wheelbase / turn radius), with the radius from the drawn turn rate and speed. It stops at the tiller's limit
+  (A320 75, 737 78, 777/747/A380/787/A350 70 degrees), keeps its angle standing, turns the other way when pushed
+  back, and is none in the air. `p.steerT`, set by the ground code, wins.
+- The wing's moving parts (`SURF_GLSL`, detail models; materials 14 to 18; the instance is 24 floats with `i_ms`):
+  - Fowler flaps in two panels a wing, sliding aft and down, then turning down.
+  - Slats forward and drooping.
+  - Spoilers: full on the roll-out, 0.4 as a speed brake on a steep descent above 2,500 m, a little on the wing whose
+    aileron rises in a roll.
+  - Ailerons: the outboard trailing edge (the wing ends at 78 % of its chord there), deflecting with the roll rate.
+  - Reversers: the sleeves slide aft by 16 % of the cowl and open the dark cascades. The A320's CFM pivoting doors
+    are drawn as sleeves too.
+- Scheduled as crews use them (`moving()` in site/aircraft.mjs):
+  - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
+    an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
+    slow off the runway.
+  - Ground spoilers and reversers: once each on the roll-out, the reversers to 70 kt.
+  - The speeds are ground speeds; the data has no airspeed.
+- `poseNow` gives the cockpit and the cabin `flap` (share), `flapDetent` (the lever's label: Airbus 0, 1, 1+F, 2,
+  3, FULL; Boeing UP, 1, 5, 15, 25, 30, the 747's 10 and 20; the regionals' own), `spoiler`, `rev` and `steer`. They
+  are null on fixed-gear types and helicopters. The hangar page takes `gear=` (0 to 1 going down, 2 to 3 coming up),
+  `air=`, `steer=`, `flap=`, `slat=`, `spoiler=`, `ail=`, `rev=`.
+- Checked on the 2026-12-05 VIE recording, headless: landings at FULL or 30 with spoilers and reversers, departures
+  at 1+F or 5, then 1, then 0.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
