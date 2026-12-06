@@ -418,7 +418,7 @@ function attitude(p, P, dt) {
   let pitch, roll;
   if (sp.kind === "heli") { pitch = -clamp(p.vh / 12, 0, 7); roll = clamp(Math.atan((p.vh * p.om * R) / G) / R, -20, 20) * (up ? 1 : 0); }
   else {
-    const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(5 - p.vh / 40, 1.5, 4.5) * p.aoaW;
+    const gam = Math.atan2(p.vz, Math.max(p.vh, 15)) / R, aoa = clamp(6 - p.vh / 35, 1.5, 5) * p.aoaW;
     const rot = p.rw?.mode === "to" && p.fol ? smooth(sp.lof * 0.88, sp.lof, p.fol.v) * 8 * smooth(0, 1, p.rw.K) : 0;
     pitch = clamp(Math.max(gam + aoa, rot), -8, 18);
     roll = up ? clamp(Math.atan((Math.max(p.vh, 30) * p.om * R) / G) / R, -30, 30) * smooth(0.3, 8, P.h) : 0;
@@ -440,7 +440,34 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
   // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
-  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); }).catch(() => {});
+  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); }).catch(() => {});
+  // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
+  // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
+  function pavement(list) {
+    const fs = [];
+    for (const a of list) for (const [la1, lo1, la2, lo2, w] of a.rw) {
+      const kx = 111320 * Math.cos(a.lat * R), dx = (lo2 - lo1) * kx, dy = (la2 - la1) * 111320, L = Math.hypot(dx, dy);
+      const ox = ((-dy / L) * w) / 2 / kx, oy = ((dx / L) * w) / 2 / 111320;
+      fs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
+      fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lo1, la1], [lo2, la2]] } });
+    }
+    const add = () => {
+      // (cheap first: this runs on every change of the style, and reading the whole style is not)
+      if (map.getSource("aircraft-runways") || !map.getLayer("piste")) return;
+      const st = map.getStyle();
+      map.addSource("aircraft-runways", { type: "geojson", data: { type: "FeatureCollection", features: fs } });
+      // (over the map's own airport paving, runways and taxiways, under everything else)
+      let i = -1;
+      st.layers.forEach((l, k) => { if (/^piste/.test(l.id)) i = k; });
+      const before = (i >= 0 ? st.layers[i + 1] : st.layers.find((l) => l.type === "symbol"))?.id;
+      const colour = (map.getLayer("piste") && map.getPaintProperty("piste", "fill-color")) || "#AEB6C3";
+      map.addLayer({ id: "aircraft-runways", type: "fill", source: "aircraft-runways", minzoom: 9, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": colour } }, before);
+      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["==", ["geometry-type"], "LineString"],
+        paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.6, 20, 18], "line-dasharray": [3, 2] } }, before);
+    };
+    add();
+    map.on("styledata", add);
+  }
 
   /* ---------- the readings ---------- */
   let pollTimer = 0, busy = false, lastInput = performance.now(), want = null;
