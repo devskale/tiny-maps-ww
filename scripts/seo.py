@@ -337,8 +337,9 @@ def main():
                            brand=lambda lang, n=c["name"]: n if lang == "de" else PLACE_EN.get(n, n), og=slug)
         c["listed"] = sum(n for _, _, n in made)
         print(slug, len(made), "kinds,", len(site.urls), "pages so far")
-    # the capitals with live Öffis, on the same address (the world is maps.nenaj.at/ itself)
+    # the capitals with live Öffis and the countries as islands, on the same address (the world is maps.nenaj.at/ itself)
     site.urls += [f"https://maps.nenaj.at/{s}" for s, F in json.load(open(os.path.join(ROOT, "data", "feeds.json"))).items() if F.get("page") == "world"]
+    site.urls += [f"https://maps.nenaj.at/{L['s']}" for L in json.load(open(os.path.join(ROOT, "data", "welt", "laender.json")))]
     austria(cities, others, city_hub, site)
 
 

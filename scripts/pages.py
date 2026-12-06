@@ -5,7 +5,9 @@ maps.nenaj.at/ (opening over the visitor's country, see worker.js), each city at
 former address maps.nenaj.at/welt leads to "/" (site/_redirects, written here).
 
 The capitals with live public transport (site/data/feeds.json, page "world") are the world page opening on the city:
-maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages and the world's.
+maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages. Every country is the world
+page with that country as an island: maps.nenaj.at/deutschland is site/deutschland.html (its German name; the English
+one and a few short forms, maps.nenaj.at/germany, lead there through site/_redirects).
 
 The world's former address, world.nenaj.at, only hands over: the Worker answers it with site/move.html (move.js
 carries the browser's favourites and settings there along), and its policy and Cache-Control are written here too.
@@ -14,7 +16,7 @@ Every page goes to site/c/<slug>.html, where the Worker picks it by address. The
 site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
 Cache-Control from site/_headers, written here too: they cost nothing against the day's limit of Worker requests and
 still open when that limit is reached."""
-import base64, hashlib, json, os, re
+import base64, hashlib, html, json, os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 src = open(os.path.join(ROOT, "index.html")).read()
 # the legal notice and privacy policy belong to whoever runs the site: an instance without its own pages (a fork, the
@@ -83,7 +85,8 @@ for slug, c in cities.items():
     h = h.replace('<meta name="apple-mobile-web-app-title" content="Wien">', f'<meta name="apple-mobile-web-app-title" content="{short}">')
     h = h.replace('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', f'<link rel="apple-touch-icon" href="/icons/{slug}-180.png">')
     h = h.replace('<link rel="manifest" href="/site.webmanifest">', f'<link rel="manifest" href="/m/{slug}.webmanifest">')
-    start = "/" if c.get("mode") == "tiles" else f"/{slug}"
+    # (Austria's own app opens its island, maps.nenaj.at/oesterreich; the world's opens the world, "/")
+    start = "/" if c.get("mode") == "world" else f"/{slug}"
     man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
            "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
            "background_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "theme_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "lang": "de-AT",
@@ -153,6 +156,49 @@ for slug, F in feeds.items():
     static.append(f"/{slug}")
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+# the countries as islands (site/data/welt/laender.json, "s" and "al" from scripts/country_codes.py): the world page with
+# the country picked (data-land) and its main land (data-box, so the map starts fitted to it), as a plain file at the
+# country's German name. Their security policy is the "/*" rule's of site/_headers (below), so the 242 pages need no rule
+# of their own (Cloudflare allows 100) and no Worker request. /oesterreich is Austria's island; Austria with all its
+# places is the world page itself.
+LAND = json.load(open(os.path.join(ROOT, "data", "welt", "laender.json")))
+# addresses a country cannot have: the cities' and capitals' pages, the site's folders and fixed pages, and what the
+# Worker answers (worker.js, wrangler.jsonc run_worker_first)
+TAKEN = ({s for s, c in cities.items() if not c.get("mode")} | {s for s, F in feeds.items() if F.get("page") == "world"}
+         | {f for f in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, f))}
+         | {"welt", "world", "move", "index", "404", "impressum", "datenschutz", "legal", "privacy", "sitemap", "robots", "llms"})
+LAND_REDIRECTS = []
+for L in LAND:
+    s, de = L["s"], L["de"]
+    for x in [s, *L.get("al", [])]:
+        assert re.fullmatch(r"[a-z0-9-]+", x) and x not in TAKEN, f"/{x} ({L['id']}): taken or not a plain address"
+    url, name = f"https://maps.nenaj.at/{s}", html.escape(de)
+    box = ",".join(f"{v:g}" for v in (L.get("mb") or L["bbox"]))
+    h = world_page.replace('data-city="welt"', f'data-city="welt" data-land="{L["id"]}" data-box="{box}"', 1)
+    h = h.replace("Welt, Karte", f"{name}, Karte")
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    what = "mit allen Lokalen, Öffis und Trinkbrunnen" if L["id"] == "AUT" else "mit Städten, Orten und Straßen"
+    desc = (f"{name} als Insel im Look eines Videospiels: das ganze Land allein im Meer, {what}. Nachbarländer dazunehmen "
+            "oder Größen vergleichen, die ganze Welt ist einen Klick entfernt. Eine Karte aus OpenStreetMap.")
+    h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{desc}">', h)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{desc}">', h)
+    h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    if L["id"] == "AUT":
+        # Austria's island is Austria's app when installed (its name, icon and start, see the manifests above) and
+        # shows Austria's picture
+        h = h.replace('href="/m/welt.webmanifest"', 'href="/m/oesterreich.webmanifest"').replace('href="/icons/welt-180.png"', 'href="/icons/oesterreich-180.png"')
+        h = h.replace('<meta name="apple-mobile-web-app-title" content="Welt">', '<meta name="apple-mobile-web-app-title" content="Österreich">')
+        og = os.path.join(ROOT, "og-oesterreich.jpg")
+        if os.path.exists(og):
+            h = re.sub(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", f"https://maps.nenaj.at/og-oesterreich.jpg?v={int(os.path.getmtime(og))}", h)
+            h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Österreich als Insel im Meer, mit seinen Städten">', h)
+        assert "/m/oesterreich.webmanifest" in h and 'content="Österreich"' in h
+    assert f'data-land="{L["id"]}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
+    open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+    LAND_REDIRECTS += [(f"/{a}{end}", f"/{s}") for a in L.get("al", []) for end in ("", "/")]
 # headers for the pages served as files, without the Worker (/p/ and the cities): the same security policy as the
 # Worker gives the pages (worker.js, pageCsp), with the inline stylesheet and start script allowed by their hashes.
 # Only the nonce for Cloudflare's own bot check script is missing: a file has no answer of its own per request.
@@ -180,9 +226,19 @@ block = ("# >>> static pages (scripts/pages.py)\n"
          + f"/move\n  ! Content-Security-Policy\n  Content-Security-Policy: {MOVE_CSP}\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n"
          + "# <<< static pages\n")
 hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
+# and the same policy for every other file (the "/*" rule): the countries' pages have no rule of their own, and a policy
+# in the page (<meta http-equiv>) could not help them: a page's policy only adds limits to the header's, which without
+# the hashes blocks the inline start script, and frame-ancestors (no framing by other sites) works only as a header.
+# The hand-written rule keeps the same policy apart from the hashes: checked here
+_strip = lambda x: re.sub(r" 'sha256-[^']+'", "", x)
+_root = re.search(r"^/\*\n  Content-Security-Policy: (.*)$", hd, re.M)
+assert _root and _strip(_root.group(1)) == _strip(CSP), "the policy of the \"/*\" rule in site/_headers and pages.py's CSP differ"
+hd = hd[:_root.start(1)] + CSP + hd[_root.end(1):]
 open(hp, "w").write(hd)
 # addresses that lead elsewhere, answered by Cloudflare from the files without the Worker (site/_redirects, build
 # output): the world's former address /welt (and in English /world) is "/" now; a link's #map=... stays with it
-REDIRECTS = [("/welt", "/"), ("/welt/", "/"), ("/world", "/"), ("/world/", "/")]
+# (and the countries' other names, see above; Cloudflare reads up to 2000 lines)
+REDIRECTS = [("/welt", "/"), ("/welt/", "/"), ("/world", "/"), ("/world/", "/"), *LAND_REDIRECTS]
+assert len(REDIRECTS) <= 2000 and len({a for a, _ in REDIRECTS}) == len(REDIRECTS)
 open(os.path.join(ROOT, "_redirects"), "w").write("".join(f"{a} {b} 301\n" for a, b in REDIRECTS))
-print("pages", len(cities), "as files", len(static))
+print("pages", len(cities), "as files", len(static), "countries", len(LAND), "redirects", len(REDIRECTS))

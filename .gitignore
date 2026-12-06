@@ -8,22 +8,13 @@ site/m/
 site/p/
 site/orte/
 site/en/
-# (the cities' pages as plain files at their own addresses, also from scripts/pages.py)
-/site/wien.html
-/site/graz.html
-/site/linz.html
-/site/salzburg.html
-/site/innsbruck.html
-/site/klagenfurt.html
-/site/stpoelten.html
-/site/bregenz.html
-/site/eisenstadt.html
-# (the world's former page, the capitals with live public transport and the redirects, from scripts/pages.py too)
-/site/welt.html
+# (the map pages as plain files at their own addresses, also from scripts/pages.py: the cities, the capitals and every
+# country, /site/deutschland.html; the only pages written by hand at the top of site/ are these three)
+/site/*.html
+!/site/index.html
+!/site/404.html
+!/site/move.html
 /site/_redirects
-/site/helsinki.html
-/site/oslo.html
-/site/london.html
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools
