@@ -677,7 +677,9 @@ function moving(p, P, sp, dt, up, first) {
   if (!up) {
     // (on the ground: after a landing up once off the runway and slow; before a departure the take-off setting once it moves)
     if (p.tAcc - (p.outAt ?? -1e9) < 900) st = !rolling && p.vh < 14 ? 0 : st ?? 5;
-    else if (p.vh > 1 || mode === "to") st = 2;
+    // (departing: the route starts here, or it is lined up or rolling; first seen taxiing in, or nothing known: up)
+    else if (mode === "to" || (p.vh > 1 && p.near?.icao && (p.rt || "").startsWith(p.near.icao + "-"))) st = 2;
+    else if (p.vh > 1 && p.near?.icao && (p.rt || "").endsWith("-" + p.near.icao)) st = 0;
     else st ??= 0;
   } else {
     const climbing = mode === "climb" || mode === "to" || (vz > 4 && mode !== "app");
