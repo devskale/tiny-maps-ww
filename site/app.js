@@ -3963,7 +3963,7 @@ function sideCam(r, now, dt) {
   const D = r.sideNow, E = r.sideEye;
   const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
-  const pitch = Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0));
+  const pitch = Math.max(0, Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0)));
   try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
 }
 // (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
