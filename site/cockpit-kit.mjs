@@ -204,7 +204,14 @@ class Mesh {
       this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1);
     }
   }
-  data() { return { v: new Float32Array(this.v), ix: new Uint32Array([...this.ix, ...this.glass]), opaque: this.ix.length, glass: this.glass.length }; }
+  // (the triangles last made first: the decks build the shell first and the near parts after it, so drawn this way
+  // round the panel, the controls and the seats fill the depth before the walls behind them, which are then not
+  // shaded at all where hidden)
+  data() {
+    const op = new Uint32Array(this.ix.length);
+    for (let i = 0, n = this.ix.length / 3; i < n; i++) op.set(this.ix.slice((n - 1 - i) * 3, (n - i) * 3), i * 3);
+    return { v: new Float32Array(this.v), ix: new Uint32Array([...op, ...this.glass]), opaque: this.ix.length, glass: this.glass.length };
+  }
 }
 
 export { R, clamp, mix, smooth, add, sub, mul, dot, cross, norm, len, lerp3, frame, at, dir, panelFrame, flatFrame, col, rng, triangulate, inset, rrect, Mesh, STRIDE };

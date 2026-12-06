@@ -4295,9 +4295,9 @@ function cockpit3dOff(f) {
   f.ck3 = null;
   camLimits();
 }
-// the field of view in the 3D cockpit: about 62 degrees high on a wide screen, wider on an upright one so the
-// windscreen keeps some 52 degrees across; where the eye rests: a little down over the glareshield
-const ck3Fov = (k) => (CK3_TEST && window.__ck3fov) || Math.min(96, Math.max(62, (2 * Math.atan(Math.tan(26 * Math.PI / 180) / k) * 180) / Math.PI));
+// the field of view in the 3D cockpit: about 62 degrees high on a wide screen, up to 84 on an upright one so the
+// windscreen keeps some 45 degrees across (wider costs the map more than it shows); the eye rests a little down
+const ck3Fov = (k) => (CK3_TEST && window.__ck3fov) || Math.min(84, Math.max(62, (2 * Math.atan(Math.tan(26 * Math.PI / 180) / k) * 180) / Math.PI));
 const ck3Rest = (k) => (k < 0.8 ? -17 : -12);
 // the cockpit around the view (site/aircraft-shapes.mjs: per family its window frames, glareshield, panel, screens,
 // sidestick or yoke, drawn there): the windscreen open, live values on the flight display and the navigation display.
