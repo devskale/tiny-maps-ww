@@ -221,3 +221,44 @@ T15. Stadler, KISS WESTbahn data sheet; de.wikipedia, Westbahn: https://stadlerr
 the U6 T1 train is 109.65 m against four units of 26.8 m (107.2 m), 2.45 m too long (its gaps), and 3.40 m high
 against the T1's 3.65 m; the U11 Silberpfeil is 111.40 m against three pairs of 36.8 m (110.4 m), 1 m too long. The
 U-Bahn body is 3.55 m high against 3.626 m. Not changed yet.
+
+# Cabs and passenger rooms (December 2026)
+
+Riding along in the driver's view ("Fahrersicht"), a vehicle whose type has a cab is seen from inside it: the camera
+stands at the driver's eye (`vehicles.cabAt`: an eye given as the part, metres behind its front, metres right of its
+middle and the height over the track), the vehicle itself is not drawn meanwhile (`vehicles.hide`), and the cab is
+drawn over the map as its top layer from the same angles, the windows open. Types without a cab keep the view of
+before (the camera just ahead of the front). In a tunnel the view is from above as before, without the cab.
+
+- `site/cab-decks.mjs`: the families as numbers (metres from the driver's eye, x forward, y left, z up) and the
+  builder, on the aircraft decks' kit (`site/cockpit-kit.mjs`): floor, ceiling, back wall, the windscreen (bowed, raked)
+  with its pillars running out to the side walls, the side walls built in bands round their windows (a window's front
+  edge on the pillar), then the family's own parts: desk (plan outline), screen hood, painted panels with their screens,
+  mushrooms, lamps and knobs, joystick, armrests, wiper, camera monitor, visor, dome light, wall panels, door, seat.
+- `site/cabs.mjs`: the renderer (the aircraft cockpit's shading: sun and sky through the windows by day, warm at dusk,
+  at night the dome light, the panels' own light and the screens' glow), the painted panels (legends as bars, no
+  words, no maker's art), the live screens and the hook into the ride (`attach`, `pose`, `frame`, `detach`).
+- What the screens show: the speed from the eye's own way (km/h, eased), the line, the destination and the next stops
+  from the timetable, the doors (open after standing 1.2 s within 4 m of a stop, closing as it pulls away; the
+  vehicles stand centred at their stops), the date and time. Painted again only when what they show changes.
+- Cost: the cab is drawn into a cached texture once the look, the zoom, the light and the size have rested 180 ms
+  (the same look within 0.01 degree); while the head turns or the view zooms it is drawn straight in one pass a frame,
+  never from an input event; the cache is at most about two million pixels. The light is made anew only when the sun
+  has moved a quarter of a degree up or five round. Wider view in the cab (58 degrees high on a wide screen, up to 84
+  on an upright one), a wheel or a pinch zooms (narrows it, up to three times); a drag looks round (right looks
+  right). On a phone the ride's card folds to its head while the cab is on (the person's own setting is kept) and the
+  look rests 20 degrees down so the desk shows above it.
+- Checking: `scripts/cabs.html` renders the families standalone (`?f=flexity`, `&sun=`, `&yaw=`, `&pitch=`, `&fov=`,
+  `&eye=x,y,z` a free eye, `&alpha` without backdrop to lay over a photo, `&bench=`). The Bogen file "tiny vienna",
+  page "Fahrerstände und Innenräume", keeps per family the photos (study only, credited), the render laid over the
+  photo from the solved camera, and the renders by day, dusk and night.
+
+| family | types | from what |
+| --- | --- | --- |
+| flexity | FLEX, FLEXP | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons; windscreen and body from the exterior model (FLEX_NOSE). The camera of one photo solved from 14 picked points, the hood, panel and armrest heights fitted to it (about 20 px left on 1280) |
+
+Measured (headless Chromium, software GL, 390 x 844 at two device pixels, riding a Flexity on line 31): the cab's
+JavaScript 0.23 ms a frame, 2,613 triangles, built in about 0.6 s on first use; a quiet ride of 5 s drew the cab from
+its cache in every frame (no redraw); a drag of 240 pointer moves drew it straight once a frame (243 frames) and into
+the cache twice, when the pointer rested. Frames a second 5.0 with the cab against 5.4 in the driver's view without
+one (the software renderer: the map's own pixels dominate); not measured on a real phone.

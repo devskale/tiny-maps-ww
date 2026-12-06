@@ -3882,7 +3882,8 @@ function startRide(v) {
       $("cardRide").textContent = tr("Aussteigen"); $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
       if (!riding.sign.isConnected) $("app").append(riding.sign);
     }
-    const at = vehicles.ride(riding.key);
+    // (in the 3D cab or the passenger room: the camera at the eye inside, see rideCab)
+    const at = (riding.ego && riding.cab?.pose(vehicles)) || vehicles.ride(riding.key);
     // the stop it left last, looked at twice a second: a new one, the next stop is announced
     if (performance.now() - riding.kAt > 500) {
       riding.kAt = performance.now();
@@ -3900,6 +3901,7 @@ function startRide(v) {
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
       const to = rideGlide(riding, at, dt);
+      riding.cab?.frame(at, now);
       // the driver's view, if chosen: just ahead of the front at a driver's eye height, looking down the line (in a
       // tunnel from above all the same: there is nothing to see from the cab)
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
@@ -3909,7 +3911,7 @@ function startRide(v) {
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0))); } catch {}
+        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -4085,6 +4087,19 @@ function egoSharp(on) {
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
 function setEgo(on) { setView(on ? "ego" : "top"); }
+// the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
+// draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
+// hands back the look's rest (riding.cab.rest). Without one, or on any failure, the driver's view stays as it was
+async function rideCab(on) {
+  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; return; }
+  if (!riding || riding.cab || rideCab.failed) return;
+  const r = riding, m = await import(`./cabs.mjs?v=${V}`).catch((e) => { console.warn("cab", e); return null; });
+  if (!m || riding !== r || !r.ego || r.cab) return;
+  try {
+    if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
+    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST });
+  } catch (e) { console.warn("cab", e); rideCab.failed = true; }
+}
 /* the views while riding along: from above ("top"), from the driver's seat ("ego") or from the side ("side": standing
    beside the vehicle, see sideCam). Fahrersicht says where it leads (in the cab: Von oben); the side view's square (a
    tram drawn from the side) is pressed while it is on and leads back up */
@@ -4103,6 +4118,7 @@ function setView(view) {
   if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
+  rideCab(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or

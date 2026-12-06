@@ -1,0 +1,264 @@
+// The driver's cabs and passenger rooms of the ground vehicles for site/cabs.mjs: per family the numbers its cab is
+// built from and the builder that makes the geometry from them with site/cockpit-kit.mjs (the aircraft decks' kit,
+// used as it is). Metres, in the vehicle's frame: x forward of the driver's eyes, y left, z up; the origin at the
+// driver's eye (in a passenger room: at the passenger's eye). Studied from photos of the real cabs (docs/vehicles.md,
+// "Cabs and passenger rooms") and laid over them at the same viewpoint; the outer sizes from the makers' data and the
+// exterior models in site/vehicles.mjs (the windscreen's height and width, the body's width). Nothing is copied: no
+// drawing, no model, no maker's art; the panels' legends are bars of light, never words.
+// No DOM in here: the checks import it too.
+
+// (each part asked for with this module's own version (?v=), as the aircraft's decks do)
+const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+
+/* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
+   of its own yet, the driver's view stays as it was) ---------- */
+export const FAMILY_OF = {
+  FLEX: "flexity", FLEXP: "flexity",
+};
+export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
+
+/* ---------- the families. Per family:
+     eye        where the driver's eye is: back (metres behind the vehicle's front) and h (over the rail or road), the
+                seat's middle across (right: metres right of the middle line)
+     rail       the rail's (road's) height under the eye (z)
+     floor      the cab floor's z; ceil the ceiling's z; wall the side walls' y (inside); rear the back wall's x
+     ws         the windscreen: bottom and top edge at the middle [x, z], the half width at the bottom and the top,
+                bow (how far the middle stands forward of the corners, plan), the pillars' width and depth
+     side       the side windows, the same each side: [x0, x1, z0, z1] (x0 the front)
+     mullions   upright bars in the side windows [x, width]
+     parts      what makes this cab: the desk, its panels and screens, controls, seat, wiper, mirrors, in order,
+                each [kind, ...] (see build)
+     tiles      the painted panels' faces for the atlas [id, width px, height px, painter, seed]
+     c          its colours (sRGB) ---------- */
+export const FAMILIES = {};
+
+// Flexity Wien (type D, Bombardier/Alstom, from 2018): one cab, the driver in the middle behind a wrap-round desk. The
+// windscreen one large raked pane, slightly bowed, across the whole front (glass 1.08 to 2.95 m over the rail outside,
+// 1.9 m wide at the front: site/vehicles.mjs FLEX_NOSE); the wiper parks upright left of the middle. On the desk: a
+// raised hood with two screens a little left of the middle (the vehicle's screen with the speed, the second one with
+// the doors and the cameras), right of them the grey panel with the on-board computer's display (line, route, stops,
+// time), the emergency stop mushroom, lamps and the switches (indicators, warning lights, sand, horn, high beam,
+// pantograph, cab light), far right the parking-brake box with its yellow-red button; the speed controller a
+// joystick left of the seat, a box of six coloured buttons on the right armrest. Light grey walls and ceiling with a
+// moulded visor over the windscreen, dark anthracite desk, grey pillars, a dark cloth seat; the fuse board on the left
+// back wall, a column of switches beside the seat. Eye about 2.05 m over the rail (the cab floor raised; seen against
+// the desk's top and the people outside in the photos)
+FAMILIES.flexity = {
+  name: "Flexity Wien",
+  eye: { back: 1.75, h: 2.05, right: 0 },
+  rail: -2.05, floor: -1.58, ceil: 0.68, wall: 1.08, rear: -1.2, rest: -12, restUpright: -20,
+  ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.96, halfTop: 0.97, bow: 0.16, postD: 0.07 },
+  side: [[null, -0.3, -0.64, 0.56]],
+  mullions: [[0.36, 0.045]],
+  c: { wall: "#C3C6C9", ceil: "#D8DADB", post: "#8F949A", seal: "#141619", floor: "#4B4F54", desk: "#33373D", deskTop: "#2A2D32", panel: "#5F646B",
+    rim: "#A8ACB1", bezel: "#17191C", seat: "#2B2F37", visor: "#BFC2C5", trim: "#3E4248" },
+  tiles: [["ibis", 512, 256, "ibisPanel", 3], ["fuse", 256, 384, "fuseBoard", 5], ["knobs", 192, 384, "knobColumn", 7], ["plate", 128, 128, "chequer", 9], ["park", 96, 160, "parkBox", 11]],
+  parts: [
+    // the desk: its body round the driver's knees (plan outline, from the floor up to its top), the top a little
+    // darker, the front under the windscreen
+    ["desk", { outline: [[1.1, 1.0], [1.22, 0.55], [1.27, 0], [1.22, -0.55], [1.1, -1.0], [0.36, -1.0], [0.34, -0.62], [0.46, -0.3], [0.42, 0.3], [0.36, 0.62], [0.42, 1.0]], z0: -1.58, z1: -0.8 }],
+    // the screens' hood: a raised box on the desk's front, left of the middle, its face tilted back toward the eye,
+    // the two screens in it (u across to the right, v up the face, from its middle)
+    ["hood", { y: 0.2, w: 0.66, x: 0.66, z0: -0.82, z1: -0.55, tilt: 22, depth: 0.14,
+      screens: [["speed", -0.165, 0.0, 0.235, 0.175], ["doors", 0.165, 0.0, 0.235, 0.175]] }],
+    // the on-board computer's panel, right of the screens: painted, its display live, the emergency stop, lamps and
+    // the rotary switches standing out of it (u, v on its face from its middle)
+    ["panel", { tile: "ibis", y: -0.5, z: -0.7, x: 0.56, w: 0.5, h: 0.25, tilt: 38, frame: 0.012, items: [
+      ["screen", -0.12, 0.045, "ibis", 0.15, 0.09], ["mushroom", 0.085, 0.06, 0.026, "#C8202A", "#E8C21C"],
+      ["lamp", 0.16, 0.06, 0.013, "#FF6A2A"], ["lamp", 0.215, 0.06, 0.013, "#FF6A2A"],
+      ["knob", -0.2, -0.075, 0.013], ["knob", 0.07, -0.02, 0.014], ["knob", 0.07, -0.09, 0.014], ["knob", 0.2, -0.03, 0.014],
+      ["lamp", -0.12, -0.085, 0.011, "#C42A2A"], ["lamp", -0.06, -0.085, 0.011, "#E0A92A"], ["lamp", 0.0, -0.085, 0.011, "#2A63C4"],
+      ["knob", 0.15, -0.095, 0.011], ["knob", 0.21, -0.095, 0.011]] }],
+    // the parking-brake box at the desk's right end
+    ["panel", { tile: "park", y: -0.93, z: -0.66, x: 0.6, w: 0.09, h: 0.15, tilt: 30, frame: 0.008, depth: 0.05, items: [["mushroom", 0, 0.03, 0.018, "#D7262B", "#E8C21C"], ["lamp", 0, -0.04, 0.012, "#E8C21C"]] }],
+    // the speed controller left of the seat, the button box on the right armrest
+    ["stick", { y: 0.42, x: 0.22, z: -0.8, len: 0.14, r: 0.012, knob: 0.02 }],
+    ["armrest", { y: 0.34, x0: -0.25, x1: 0.18, z: -0.78 }],
+    ["armrest", { y: -0.34, x0: -0.25, x1: 0.18, z: -0.77, box: true }],
+    // the wiper parked upright left of the middle, the camera monitor at the top right
+    ["wiper", { y: 0.27, z0: -0.78, z1: 0.3, gap: 0.05 }],
+    ["monitor", { y: -0.88, x: 0.78, z: 0.42, w: 0.2, h: 0.13, d: 0.07 }],
+    // the moulded visor over the windscreen and the cab's dome light
+    ["visor", { x0: 0.62, x1: 0.95, z0: 0.52, half: 1.0 }],
+    ["dome", { x: -0.35, y: 0, r: 0.12 }],
+    // the left back wall: the fuse board; beside the seat the column of switches; the door to the passengers behind
+    ["wallPanel", { tile: "fuse", side: 1, x0: -1.15, x1: -0.35, z0: -0.55, z1: 0.5 }],
+    ["wallPanel", { tile: "knobs", side: 1, x0: -0.3, x1: 0.0, z0: -1.05, z1: -0.45, depth: 0.06 }],
+    ["door", { y: -0.35, w: 0.7, z1: 0.42 }],
+    ["seat", { x: -0.2, y: 0, z: -1.05, c: "#2B2F37" }],
+  ],
+};
+
+/* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
+   (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv
+   rectangles (tiles[id] = [u0, v0, u1, v1]) ---------- */
+export function build(F, { tiles = {} } = {}) {
+  const m = new Mesh(), C = (k) => col(F.c[k] || k), screens = [], lights = [];
+  const { floor, ceil, wall, rear, ws } = F;
+  // (where the windscreen's bottom and top edges are at a distance y across: bowed forward in the middle)
+  const wsAt = (y, top) => {
+    const h = top ? ws.halfTop : ws.halfBot, k = clamp(Math.abs(y) / h, 0, 1), e = top ? ws.top : ws.bot;
+    return [e[0] - ws.bow * k * k, y, e[1]];
+  };
+  /* the shell: floor, ceiling, rear wall */
+  m.face([[ws.bot[0], wall, floor], [rear, wall, floor], [rear, -wall, floor], [ws.bot[0], -wall, floor]], C("floor"), { n: [0, 0, 1], occ: 0.35, uv: tiles.plate && [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [mix(tiles.plate[0], tiles.plate[2], u), mix(tiles.plate[1], tiles.plate[3], v)]), m: tiles.plate ? 1 : 0 });
+  m.face([[ws.top[0] - 0.02, -wall, ceil], [rear, -wall, ceil], [rear, wall, ceil], [ws.top[0] - 0.02, wall, ceil]], C("ceil"), { n: [0, 0, -1], occ: 0.6 });
+  m.face([[rear, wall, floor], [rear, wall, ceil], [rear, -wall, ceil], [rear, -wall, floor]], C("wall"), { n: [1, 0, 0], occ: 0.45 });
+  /* the windscreen: the glass (only its faint reflection is drawn), the pillars at its corners from the glass's edge
+     out to the side walls (bars with depth, their outer edge on the wall), the header over the glass up to the
+     ceiling, the nose's inside under it */
+  const steps = 8, botL = [], topL = [];
+  for (let i = 0; i <= steps; i++) { botL.push(wsAt(mix(ws.halfBot, -ws.halfBot, i / steps), false)); topL.push(wsAt(mix(ws.halfTop, -ws.halfTop, i / steps), true)); }
+  for (let i = 0; i < steps; i++) m.face([botL[i], botL[i + 1], topL[i + 1], topL[i]], [0, 0, 0], { m: 3 });
+  for (let i = 0; i < steps; i++) { const a = topL[i], b = topL[i + 1]; m.face([a, [a[0] - 0.08, a[1], ceil], [b[0] - 0.08, b[1], ceil], b], C("visor"), { occ: 0.55 }); }
+  for (let i = 0; i < steps; i++) { const a = botL[i], b = botL[i + 1]; m.face([[a[0], a[1], floor], a, b, [b[0], b[1], floor]], C("desk"), { occ: 0.3 }); }
+  // (the pillar's outer edge on the wall: where a side window's front edge runs, x at a height z)
+  const back = ws.postBack ?? 0.05, B = [ws.bot[0] - ws.bow - back, ws.bot[1]], T = [ws.top[0] - ws.bow - back, ws.top[1]];
+  const pillarX = (z) => mix(B[0], T[0], clamp((z - B[1]) / (T[1] - B[1]), 0, 1));
+  for (const s of [1, -1]) {
+    const ib = wsAt(s * ws.halfBot, false), it = wsAt(s * ws.halfTop, true), ob = [B[0], s * wall, B[1]], ot = [T[0], s * wall, T[1]], d = ws.postD;
+    const toward = (p) => [p[0] - d, p[1] - s * d * 0.4, p[2]];
+    // (its face toward the cab, a dark seal along the glass, its side toward the windscreen)
+    m.face([toward(ib), toward(it), toward(ot), toward(ob)], C("post"), { occ: 0.55 });
+    m.face([ib, it, toward(it), toward(ib)], C("seal"), { occ: 0.5 });
+    m.face([ob, ot, toward(ot), toward(ob)], C("post"), { occ: 0.5 });
+    // (above and below it, the corner between the glass's edge and the wall)
+    m.face([it, ot, [T[0] - 0.08, s * wall, ceil], [it[0] - 0.08, it[1], ceil]], C("visor"), { occ: 0.55 });
+    m.face([ib, ob, [B[0], s * wall, floor], [ib[0], ib[1], floor]], C("desk"), { occ: 0.3 });
+  }
+  /* the side walls: in bands of height, each band the wall from the pillar back to the rear wall less the windows
+     (a window's front edge on the pillar when it starts there: x0 null), the windows' reveals, mullions and glass */
+  const zs = [...new Set([floor, ceil, B[1], T[1], ...F.side.flatMap((w) => [w[2], w[3]])].filter((z) => z >= floor && z <= ceil))].sort((a, b) => a - b);
+  const front = (z) => (z <= B[1] ? B[0] : pillarX(z));
+  for (const s of [1, -1]) {
+    const y = s * wall, n = [0, -s, 0], yo = y + s * 0.06;
+    const quad = (xa0, xb0, za, xa1, xb1, zb, c = C("wall")) => { if (xa0 - xb0 > 1e-4 || xa1 - xb1 > 1e-4) m.face([[xa0, y, za], [xa1, y, zb], [xb1, y, zb], [xb0, y, za]], c, { n, occ: 0.6 }); };
+    for (let i = 0; i + 1 < zs.length; i++) {
+      const za = zs[i], zb = zs[i + 1], zm = (za + zb) / 2;
+      const wins = F.side.filter((w) => w[2] <= zm && w[3] >= zm).map((w) => [w[0] == null ? front : () => w[0], w[1]]).sort((p, q) => q[0](zm) - p[0](zm));
+      let xa = front(za), xb = front(zb);
+      for (const [x0, x1] of wins) { quad(xa, x0(za), za, xb, x0(zb), zb); xa = x1; xb = x1; }
+      quad(xa, rear, za, xb, rear, zb);
+    }
+    for (const w of F.side) {
+      const x0 = (z) => (w[0] == null ? front(z) : w[0]), P = [[x0(w[2]), w[2]], [x0(w[3]), w[3]], [w[1], w[3]], [w[1], w[2]]];
+      // (the reveal: the wall's thickness round the opening, dark; the glass at its outer side)
+      for (let k = 0; k < 4; k++) { const [a, b] = [P[k], P[(k + 1) % 4]]; m.face([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], yo, b[1]], [a[0], yo, a[1]]], C("seal"), { occ: 0.5 }); }
+      m.face(P.map(([x, z]) => [x, yo, z]), [0, 0, 0], { n, m: 3 });
+      for (const [mx, mw] of F.mullions || []) if (mx < x0((w[2] + w[3]) / 2) && mx > w[1]) m.box(frame([mx, y + s * 0.03, (w[2] + w[3]) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, mw / 2, (w[3] - w[2]) / 2, 0.03, C("seal"), { occ: 0.6, bevel: 0.004 });
+    }
+  }
+
+  /* the parts */
+  for (const [kind, o] of F.parts) PARTS[kind]?.(m, o, { F, C, tiles, screens, lights });
+  return { mesh: m, screens, lights };
+}
+
+// a panel's frame on the desk: its middle at (x, y, z), facing the driver, tilted back from upright by tilt degrees;
+// u to the right as the driver sees it (-y), v up along the panel, w toward the driver
+function deskFrame(x, y, z, tilt) {
+  const t = tilt * R, w = [-Math.cos(t), 0, Math.sin(t)], u = [0, -1, 0], v = norm(cross(w, u));
+  return frame([x, y, z], u, v, w);
+}
+const uvRect = (r) => r && [r[0], r[1], r[2], r[3]];
+const PARTS = {
+  desk(m, o, { C }) {
+    // (the outline is in plan (x, y); built in a frame whose u is x, v is y, w up)
+    const Fd = frame([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    m.prism(Fd, o.outline.map(([x, y]) => [x, y]), o.z0, o.z1, C("deskTop"), { side: C("desk"), bevel: 0.025, occ: 0.6 });
+  },
+  hood(m, o, { C, screens, lights }) {
+    const F = deskFrame(o.x, o.y, (o.z0 + o.z1) / 2, o.tilt), hh = (o.z1 - o.z0) / 2 / Math.cos(o.tilt * R);
+    // (its face as a slab, the bezel dark; its top a cover sloping forward to the windscreen; the screens in its face)
+    m.box(F, 0, 0, -o.depth / 2, o.w / 2, hh, o.depth / 2, C("bezel"), { side: C("desk"), bevel: 0.015, occ: 0.6, r: 0.03 });
+    const t = at(F, 0, hh, 0);
+    m.face([[t[0], o.y + o.w / 2, t[2]], [t[0], o.y - o.w / 2, t[2]], [t[0] + o.depth, o.y - o.w / 2, t[2] - 0.03], [t[0] + o.depth, o.y + o.w / 2, t[2] - 0.03]], C("desk"), { n: [0.08, 0, 1], occ: 0.65 });
+    for (const [page, u, v, w, h] of o.screens || []) { screens.push({ page, F, x: u, y: v, z: 0.002, w, h }); lights.push([...at(F, u, v, 0.08), 0.6]); }
+  },
+  panel(m, o, { C, tiles, screens, lights }) {
+    const F = deskFrame(o.x, o.y, o.z, o.tilt), d = o.depth || 0.03;
+    // (the grey face painted from the atlas, a light metal rim round it; on it its display and controls)
+    m.box(F, 0, 0, -d / 2 - 0.004, o.w / 2 + o.frame, o.h / 2 + o.frame, d / 2, C("rim"), { side: C("desk"), occ: 0.6, m: 5, bevel: 0.004, r: 0.02 });
+    m.box(F, 0, 0, 0, o.w / 2, o.h / 2, 0.002, C("panel"), { uv: uvRect(tiles[o.tile]), occ: 0.7, bevel: 0.001, r: 0.012 });
+    for (const [kind, u, v, ...a] of o.items || []) {
+      const Fi = frame(at(F, u, v, 0.002), F.u, F.v, F.w);
+      if (kind === "screen") {
+        const [page, w, h] = a;
+        m.box(Fi, 0, 0, 0.002, w / 2 + 0.012, h / 2 + 0.012, 0.004, C("bezel"), { occ: 0.7, bevel: 0.002 });
+        screens.push({ page, F: Fi, x: 0, y: 0, z: 0.0065, w, h }); lights.push([...at(Fi, 0, 0, 0.06), 0.4]);
+      } else if (kind === "mushroom") {
+        const [r, c, ring] = a;
+        m.cyl(Fi, 0, 0, 0.0, 0.006, r * 1.6, r * 1.6, col(ring), { occ: 0.8, seg: 16 });
+        m.cyl(Fi, 0, 0, 0.006, 0.02, r * 0.55, r * 0.55, C("bezel"), { occ: 0.8, seg: 10 });
+        m.cyl(Fi, 0, 0, 0.02, 0.036, r, r * 0.85, col(c), { occ: 0.85, seg: 16, m: 5 });
+      } else if (kind === "lamp") {
+        const [r, c] = a;
+        m.cyl(Fi, 0, 0, 0, 0.008, r * 1.35, r * 1.35, C("bezel"), { occ: 0.8, seg: 12 });
+        m.cyl(Fi, 0, 0, 0.008, 0.012, r, r, col(c), { occ: 1, seg: 12, m: 4 });
+      } else if (kind === "knob") {
+        const [r] = a;
+        m.cyl(Fi, 0, 0, 0, 0.004, r * 1.9, r * 1.9, col("#C9CCD0"), { occ: 0.8, seg: 14 });
+        m.cyl(Fi, 0, 0, 0.004, 0.024, r, r * 0.9, C("bezel"), { occ: 0.8, seg: 12 });
+        m.box(Fi, 0, 0, 0.026, r * 0.25, r * 0.95, 0.004, col("#E4E6E8"), { occ: 0.9 });
+      }
+    }
+  },
+  stick(m, o, { C }) {
+    const b = [o.x, o.y, o.z], t = [o.x + 0.01, o.y, o.z + o.len];
+    m.cyl(frame(b, [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, -0.02, 0.012, 0.035, 0.03, C("bezel"), { occ: 0.6, seg: 12 });
+    m.tube([b, t], o.r, C("bezel"), { occ: 0.7, seg: 8 });
+    m.cyl(frame(t, [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, -0.01, 0.03, o.knob, o.knob * 0.8, C("bezel"), { occ: 0.75, seg: 12, m: 5 });
+  },
+  armrest(m, o, { C }) {
+    const F = frame([(o.x0 + o.x1) / 2, o.y, o.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    m.box(F, 0, 0, 0, (o.x1 - o.x0) / 2, 0.05, 0.035, C("trim"), { r: 0.03, bevel: 0.015, occ: 0.6 });
+    if (o.box) {
+      // (the button box at its front: six coloured buttons in two rows)
+      const Fb = frame([o.x1 + 0.06, o.y, o.z + 0.04], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.box(Fb, 0, 0, -0.05, 0.065, 0.05, 0.05, C("bezel"), { r: 0.012, bevel: 0.006, occ: 0.6 });
+      m.box(Fb, 0, 0, 0.0, 0.06, 0.045, 0.004, col("#B9BDC1"), { occ: 0.7, m: 5 });
+      ["#EBD36A", "#E39AA5", "#9DD2E6", "#9EDB9B", "#E4B0D6", "#E6E2D2"].forEach((c, i) => m.cyl(Fb, (i % 3 - 1) * 0.036, (i < 3 ? 0.018 : -0.018), 0.004, 0.009, 0.011, 0.011, col(c), { occ: 0.85, seg: 12 }));
+    }
+  },
+  wiper(m, o, { F }) {
+    // (upright against the glass: two thin parallel arms and the blade beside them)
+    const ws = F.ws, xAt = (z) => mix(ws.bot[0], ws.top[0], (z - ws.bot[1]) / (ws.top[1] - ws.bot[1])) + 0.035;
+    for (const dy of [0, o.gap]) m.tube([[xAt(o.z0), o.y + dy, o.z0], [xAt(o.z1), o.y + dy, o.z1]], 0.0035, col("#101214"), { occ: 0.6, seg: 5 });
+  },
+  monitor(m, o, { C, screens }) {
+    const F = frame([o.x, o.y, o.z], [0, -1, 0], [0, 0, 1], [-1, 0, 0]);
+    m.box(F, 0, 0, 0, o.w / 2, o.h / 2, o.d / 2, C("bezel"), { r: 0.015, bevel: 0.008, occ: 0.6 });
+    screens.push({ page: "mirror", F, x: 0, y: 0, z: o.d / 2 + 0.002, w: o.w * 0.86, h: o.h * 0.8 });
+  },
+  visor(m, o, { C, F }) {
+    // (the moulded cover over the windscreen's top: a deep box across, its lower face darker)
+    const Fv = frame([(o.x0 + o.x1) / 2, 0, (o.z0 + F.ceil) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    m.box(Fv, 0, 0, 0, (o.x1 - o.x0) / 2, o.half, (F.ceil - o.z0) / 2, C("visor"), { side: C("visor"), bevel: 0.03, occ: 0.6, back: true });
+    m.face([[o.x1 - 0.02, o.half, o.z0 - 0.001], [o.x0 + 0.02, o.half, o.z0 - 0.001], [o.x0 + 0.02, -o.half, o.z0 - 0.001], [o.x1 - 0.02, -o.half, o.z0 - 0.001]], col("#7C8186"), { n: [0, 0, -1], occ: 0.5 });
+  },
+  dome(m, o, { F, lights }) {
+    m.cyl(frame([o.x, o.y, F.ceil - 0.001], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.015, o.r, o.r * 0.9, col("#EEF0F0"), { occ: 1, seg: 18, m: 4 });
+    lights.push([o.x, o.y, F.ceil - 0.05, 0.3]);
+  },
+  wallPanel(m, o, { C, tiles, F }) {
+    const y = o.side * F.wall, s = o.side, d = o.depth || 0.015;
+    const Fw = frame([(o.x0 + o.x1) / 2, y - s * d, (o.z0 + o.z1) / 2], [s > 0 ? -1 : 1, 0, 0], [0, 0, 1], [0, -s, 0]);
+    m.box(Fw, 0, 0, -d / 2, (o.x0 - o.x1) / 2 * -1, (o.z1 - o.z0) / 2, d / 2, C("panel"), { uv: uvRect(tiles[o.tile]), side: C("trim"), occ: 0.55, bevel: 0.004 });
+  },
+  door(m, o, { C, F }) {
+    // (the door to the passengers in the back wall: a frame, its panel a little darker, a small window)
+    const x = F.rear + 0.005, y0 = o.y + o.w / 2, y1 = o.y - o.w / 2;
+    m.face([[x, y0, F.floor], [x, y0, o.z1], [x, y1, o.z1], [x, y1, F.floor]], col("#AEB2B6"), { n: [1, 0, 0], occ: 0.45 });
+    m.face([[x + 0.002, y0 - 0.15, 0.0], [x + 0.002, y0 - 0.15, 0.3], [x + 0.002, y1 + 0.15, 0.3], [x + 0.002, y1 + 0.15, 0.0]], C("seal"), { n: [1, 0, 0], occ: 0.4 });
+    m.box(frame([x + 0.03, y1 + 0.08, -0.45], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.012, 0.08, 0.02, col("#8A8F94"), { m: 5, occ: 0.6 });
+  },
+  seat(m, o) {
+    const c = col(o.c), Fs = frame([o.x, o.y, o.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    // (cushion, backrest leaning back, headrest; the column under it)
+    m.box(Fs, 0.05, 0, 0, 0.25, 0.25, 0.06, c, { r: 0.06, bevel: 0.03, occ: 0.5, m: 6 });
+    const lean = 12 * R, Fb = frame([o.x - 0.2, o.y, o.z + 0.36], [Math.cos(lean), 0, Math.sin(lean)], [0, 1, 0], [-Math.sin(lean), 0, Math.cos(lean)]);
+    m.box(frame(Fb.o, Fb.w, Fb.v, Fb.u), 0, 0, 0, 0.3, 0.24, 0.06, c, { r: 0.08, bevel: 0.03, occ: 0.5, m: 6 });
+    m.box(frame(at(Fb, -0.08, 0, 0.42), Fb.w, Fb.v, Fb.u), 0, 0, 0, 0.11, 0.15, 0.05, c, { r: 0.05, bevel: 0.025, occ: 0.5, m: 6 });
+    m.cyl(frame([o.x, o.y, o.z - 0.06], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.4, 0.05, 0.06, col("#1C1E21"), { occ: 0.3, seg: 10 });
+  },
+};
