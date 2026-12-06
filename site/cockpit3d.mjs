@@ -73,7 +73,7 @@ function lighting(el, dirA) {
   const skyCol = lerp3([0.006, 0.007, 0.012], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
   return {
     sunCol, sunDir: dirA, skyCol, skyDir: norm([1, 0, 0.7]),
-    amb: [0.15, 0.16, 0.18].map((v) => v * day + 0.0025),
+    amb: [0.24, 0.255, 0.28].map((v) => v * day + 0.0025),
     flood: [0.05, 0.036, 0.022].map((v) => v * (night + dusk * 0.5)),
     spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
@@ -102,7 +102,7 @@ void main() {
   if (dot(n, V) < 0.0) n = -n;
   float occ = v_c.a, fr = pow(1.0 - max(dot(n, V), 0.0), 5.0);
   // (under the glareshield's hood the panel lies in its shade, darkest just under the lip)
-  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.3, 1.0, smoothstep(0.0, 0.32, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
+  if (v_p.x > u_hood.x - 0.12 && v_p.z < u_hood.y && abs(v_p.y) < u_hood.z) occ *= mix(0.55, 1.0, smoothstep(0.0, 0.3, u_hood.y - v_p.z) * 0.85 + 0.15 * step(v_p.x, u_hood.x - 0.06));
   if (v_m == 3) { float a = clamp(u_glass.a + fr * 0.12, 0.0, 0.92); o = vec4(u_glass.rgb * a, a); return; }
   if (v_m == 2) {
     if (u_hole > 0.5) { o = vec4(0.0); return; }
