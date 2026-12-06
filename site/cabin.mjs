@@ -311,6 +311,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     for (const [a, b] of routes[m]) a.connect(b);
     if (m === "inside") once(av400);
     (m === "inside" ? inG : outG).gain.setTargetAtTime(m === "inside" ? 0.85 : 1.25, t, 0.15);
+    gearBus.gain.setTargetAtTime(m === "inside" ? 1.6 : 0.6, t, 0.15);
     (m === "inside" ? outG : inG).gain.setTargetAtTime(0, t, 0.15);
     paBus.gain.setTargetAtTime(m === "inside" ? 0.3 : 1, t, 0.15); paLp.frequency.setTargetAtTime(m === "inside" ? 1600 : 18000, t, 0.15);
     for (const x of [w1, w2, bz, dr]) x.detune.setTargetAtTime(0, t, 0.2);
@@ -353,7 +354,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   const glide = (param, v, t = 1.5) => param.setTargetAtTime(v, ctx.currentTime, t / 3);
   // the engines at a phase: their spool (0 idle .. 1 take-off power); the wheels and the landing from the readings:
   // ground (on the ground or not), gs (ground speed, knots), h (height above the field, metres, as drawn)
-  function phase(p, { ground = false, gs = 0, h = null } = {}) {
+  function phase(p, { ground = false, gs = 0, h = null, gear = null } = {}) {
     // (now: the audio clock, for scheduling; t: a clock that runs on while the context is suspended, for the state)
     const now = ctx.currentTime, t = realtime ? performance.now() / 1000 : now, kt = gs || 0, ms = kt * 0.5144, quiet = muted;
     startFor(kind);
@@ -374,7 +375,9 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     if (!gnd && wasGround === true && kt > 50) { offAt = t; if (!quiet) liftoff(); }
     // (the gear lowered on the approach, about 2,000 ft above the field: a clunk, then the air on it)
     if (!ground && h != null && h > 650) gearHigh = true;
-    if (gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; if (!quiet) clunk(now + 0.2, 0.5); }
+    if (gear == null && gearHigh && !ground && p === "approach" && h != null && h < 600 && !gearDown) { gearDown = true; if (!quiet) clunk(now + 0.2, 0.5); }
+    // (the drawn gear, where the page gives it (0 up .. 1 down): its sounds as it moves, and the air on it while down)
+    if (gear != null) gearMove(gear, ground, kt, quiet);
     if (!ground && h != null && h > 900) gearDown = false;
     const sinceTd = tdAt >= 0 ? t - tdAt : 1e9, rolling = gnd && kt > 2;
     // (the take-off roll from its start: on the ground, gaining more than 2.5 knots a second over the last two
@@ -408,7 +411,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     knSrc.playbackRate.setTargetAtTime(Math.max(0.3, ms / 15), now, 0.2);
     // (the brakes: from two seconds after the touchdown until walking pace; the spoilers' rush while it is fast)
     glide(brake.gain, gnd && sinceTd > 2 && sinceTd < 90 && kt > 8 ? 0.12 + 0.18 * Math.min(1, kt / 100) : 0, 1);
-    glide(rush.gain, (gnd && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!gnd && gearDown ? 0.05 : 0), gnd ? 0.8 : 3);
+    glide(rush.gain, (gnd && sinceTd < 60 && kt > 60 ? 0.16 * Math.min(1, kt / 130) : 0) + (!gnd && gearDown && gearAt == null ? 0.05 : 0), gnd ? 0.8 : 3);
     // (the A320ceo's power transfer unit barks once on the ground after landing)
     if (kind === "ceo" && p === "taxi" && lastPhase === "rollout" && !ptuDone) { ptuDone = true; bark(); }
     wasGround = gnd; lastPhase = p; lastH = h;
@@ -519,12 +522,58 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   // the lift-off: the wheels quiet at once; the gear coming up a few seconds later (the hydraulics' whine, then the
   // knock of the gear in its bay and the doors shut)
   function liftoff() {
+    if (gearAt != null) return;   // (the drawn gear has its own sounds, see gearMove)
     const t = ctx.currentTime + 3.5, o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = "sawtooth"; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(390, t + 2.4);
     bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 2;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.4); g.gain.setValueAtTime(0.09, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 2.6);
     o.connect(bp).connect(g).connect(engBody); o.start(t); o.stop(t + 2.7);
     clunk(t + 2.5, 0.8, 75); clunk(t + 3.1, 0.45, 95);
+  }
+  /* the gear as drawn (site/aircraft.mjs's p.gear, 0 up .. 1 down) moving: the hydraulics' whine and the doors' knock
+     as it starts, the thump of the gear locking down (or the up-locks' knock as it is stowed), and the air on the
+     lowered gear with the speed: outside a wind roar, in the cockpit (through the hull's low-pass) a low rumble. On a
+     bus of their own: soft in the chase view, clearer in the cockpit (see setMode) */
+  const gearBus = ctx.createGain(), gearAir = ctx.createGain(), gaBp = ctx.createBiquadFilter();
+  gearBus.gain.value = 0.6; gearBus.connect(engBody);
+  gaBp.type = "bandpass"; gaBp.frequency.value = 380; gaBp.Q.value = 0.6; gearAir.gain.value = 0;
+  whiteSrc.connect(gaBp).connect(gearAir).connect(gearBus);
+  let gearAt = null, gearDir = 0, gearWhine = null;
+  function gearMove(g, ground, kt, quiet) {
+    const t = ctx.currentTime;
+    if (gearAt != null && !ground && !quiet) {
+      if (!gearDir && Math.abs(g - gearAt) > 0.01) {
+        gearDir = g > gearAt ? 1 : -1;
+        // (the doors, then the hydraulics' whine for as long as it moves)
+        clunkTo(gearBus, t + 0.05, 0.35, 110);
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), w = ctx.createGain();
+        o.type = "sawtooth"; o.frequency.setValueAtTime(320, t); o.frequency.linearRampToValueAtTime(gearDir > 0 ? 300 : 400, t + 6);
+        bp.type = "bandpass"; bp.frequency.value = 750; bp.Q.value = 2;
+        w.gain.setValueAtTime(0, t); w.gain.linearRampToValueAtTime(0.07, t + 0.4);
+        o.connect(bp).connect(w).connect(gearBus); o.start(t); o.stop(t + 15);
+        gearWhine = { o, w };
+      }
+      const done = gearDir > 0 ? g >= 0.98 : gearDir < 0 ? g <= 0.02 : false;
+      if (done) {
+        // (locked: down a heavy thump, up the up-locks' knock and the doors shutting)
+        if (gearDir > 0) clunkTo(gearBus, t + 0.02, 0.9, 70); else { clunkTo(gearBus, t + 0.02, 0.6, 80); clunkTo(gearBus, t + 0.6, 0.35, 105); }
+        if (gearWhine) { gearWhine.w.gain.setTargetAtTime(0, t + 0.1, 0.08); gearWhine.o.stop(t + 0.6); gearWhine = null; }
+        gearDir = 0;
+      }
+    }
+    if (ground || quiet) { if (gearWhine) { gearWhine.w.gain.setTargetAtTime(0, t, 0.05); gearWhine = null; } gearDir = 0; }
+    gearAt = g;
+    gearAir.gain.setTargetAtTime(!ground ? 0.12 * g * Math.min(1, kt / 160) ** 2 : 0, t, 0.5);
+  }
+  // a clunk on a bus of one's own
+  function clunkTo(bus, t, level, f) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.createBufferSource(), ng = ctx.createGain(), lp = ctx.createBiquadFilter();
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.3);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * level, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    n.buffer = white; lp.type = "lowpass"; lp.frequency.value = 700;
+    ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.7 * level, t + 0.004); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g).connect(bus); n.connect(lp).connect(ng).connect(bus);
+    o.start(t); o.stop(t + 0.45); n.start(t, Math.random()); n.stop(t + 0.25);
   }
   function bark() {
     const t0 = ctx.currentTime + 0.3;

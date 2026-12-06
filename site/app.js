@@ -4365,7 +4365,7 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h });
+  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h, gear: P?.gear });
   if (!a.ground) f.wasAir = true;
   // (the announcements: what is known, put in words by cabinWords)
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
