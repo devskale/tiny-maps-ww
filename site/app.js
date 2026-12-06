@@ -4314,7 +4314,7 @@ async function cockpit3d(f) {
         const c = flying?.ck3;
         if (!c || !flying.att || c.dead || (CK3_TEST && window.__ck3skip)) return;
         try {
-          if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) window.__ck3info = { id: c.ck.id, ...c.ck.stats }; }
+          if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) { window.__ck3info = { id: c.ck.id, ...c.ck.stats }; window.__ck3ck = c.ck; } }
           const cv = map.getCanvas(), t = performance.now();
           c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
           if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
