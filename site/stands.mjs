@@ -9,6 +9,7 @@ const INK = "#0A121E";
 
 export function startStands(map, { airports, file, before = () => undefined }) {
   const feats = [], loaded = new Map();   // icao -> "loading" | "ok" | "none"
+  let busy = false;
   const data = () => ({ type: "FeatureCollection", features: feats });
 
   // the gate's tag: a small rounded box the number sits in (stretched to fit it)
@@ -24,7 +25,9 @@ export function startStands(map, { airports, file, before = () => undefined }) {
 
   function add() {
     // (cheap first: this runs on every change of the style)
-    if (map.getLayer("stands-gate") || !map.isStyleLoaded()) return;
+    // (adding a layer fires styledata at once, which calls this again: busy keeps that call out)
+    if (busy || map.getLayer("stands-gate") || !map.isStyleLoaded()) return;
+    busy = true;
     // (a style still settling may refuse; the next styledata or idle tries again)
     try {
       if (!map.hasImage("stand-tag")) { const t = tagImage(); map.addImage("stand-tag", t.img, t.opts); }
@@ -38,7 +41,7 @@ export function startStands(map, { airports, file, before = () => undefined }) {
         layout: { "text-field": ["get", "r"], "text-font": ["Noto Sans Bold"], "text-size": size, "text-padding": 3,
           "icon-image": "stand-tag", "icon-text-fit": "both", "icon-text-fit-padding": [1, 3, 1, 3] },
         paint: { "text-color": "#F5F8FC", "icon-opacity": 0.72 } }, at);
-    } catch {}
+    } catch {} finally { busy = false; }
   }
 
   function load() {
