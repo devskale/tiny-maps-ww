@@ -7741,7 +7741,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   // apply here (aircraft without a relay, voice in a language without one) are left out, a group with none is gone
   const groups = () => {
     $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
-    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys)")) {
+    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys):not(#grpOffline)")) {
       const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
       g.hidden = !rows.length;
       g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
@@ -7749,6 +7749,17 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   groups();
   btn.addEventListener("click", groups);
+  // offline maps (site/offline.mjs, Bogen page "Offline"): the packages to download, loaded the first time the group
+  // opens; a browser without a service worker or the Cache API does not get the group
+  {
+    const g = $("grpOffline");
+    g.hidden = !("caches" in self) || !navigator.serviceWorker;
+    const load = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href)
+      .then((m) => m.mount($("offlineBody"), { tr, LOCALE, LANG, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" }))
+      .catch((err) => console.warn("offline maps", err));
+    g.addEventListener("toggle", () => { if (g.open) load(); });
+    btn.addEventListener("click", () => { if (g.open && !panel.hidden) load(); });
+  }
   // the groups fold open and shut with their height (260 ms easing out as one opens; 220 ms as one shuts, gently in
   // and gently out, so its last frames do not snap), the content fading in from a little above; one open at a time,
   // the closing one moving at the same time (the details' shared name is taken over here, so the closing one is not
