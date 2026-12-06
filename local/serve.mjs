@@ -1,7 +1,7 @@
 // tiny maps on your own computer: the same Worker as maps.nenaj.at, serving the files in site/. Everything opens on
-// http://localhost:8787 (Austria at /, Vienna at /wien, the world at /welt). One port up is what was the world's own
-// address before it moved to /welt: as world.nenaj.at online, it now only hands its favourites and settings over to
-// /welt (site/move.js). Map tiles, departures, routes and the address search still come from the internet, through
+// http://localhost:8787 (the world at /, opening over your country if COUNTRY says which; Vienna at /wien). One port up is
+// what was the world's own address before it moved: as world.nenaj.at online, it now only hands its favourites and
+// settings over to / (site/move.js). Map tiles, departures, routes and the address search still come from the internet, through
 // the same open services as online.
 //   deno run -A local/serve.mjs            (needs the built pages: python3 scripts/pages.py)
 //   the portable app is this file compiled with Deno, see .github/workflows/portable.yml
@@ -37,6 +37,13 @@ for (const line of new TextDecoder().decode((await file("_headers")) || new Uint
     else { const i = t.indexOf(":"); RULES.at(-1).ops.push([t.slice(0, i).trim(), t.slice(i + 1).trim()]); }
   }
 }
+// site/_redirects, as Cloudflare reads it for the files: "from to status" per line, whole paths only (no splats are
+// written there); 301/302 send the browser on, 200 answers with the file at "to"
+const REDIRECTS = new Map();
+for (const line of new TextDecoder().decode((await file("_redirects")) || new Uint8Array()).split("\n")) {
+  const [from, to, status] = line.trim().split(/\s+/);
+  if (from && to && !from.startsWith("#")) REDIRECTS.set(from, { to, status: Number(status) || 302 });
+}
 function withHeaders(path, headers) {
   for (const r of RULES) if (r.re.test(path)) for (const [k, v] of r.ops) v === null ? headers.delete(k) : headers.set(k, v);
   return headers;
@@ -48,6 +55,9 @@ const ASSETS = {
     const url = new URL(request.url);
     let path = decodeURIComponent(url.pathname);
     if (path.split("/").some((p) => p === ".." || p.startsWith("."))) return notFound(request);
+    const rd = REDIRECTS.get(url.pathname);
+    if (rd && rd.status !== 200) return Response.redirect(new URL(rd.to + url.search, url).href, rd.status);
+    if (rd) path = rd.to;
     if (path.endsWith("/index.html")) path = path.slice(0, -10);
     const tries = path.endsWith("/") ? [path + "index.html"] : [path, path + ".html", path + "/index.html"];
     for (const t of tries) {
@@ -104,8 +114,14 @@ function serve(port, sub) {
     const url = new URL(request.url);
     if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
+    // the visitor's country, which Cloudflare adds to every request online (worker.js opens the world over it): here
+    // Austria, as this program opened before the world moved to its start page; COUNTRY=DE ./tiny-maps or ?cc=DE in the
+    // address names another, COUNTRY=XX none (the world as a whole)
+    const req = new Request(url, { method: request.method, headers: request.headers });
+    const cc = (url.searchParams.get("cc") || Deno.env.get("COUNTRY") || "AT").toUpperCase();
+    if (cc) Object.defineProperty(req, "cf", { value: { country: cc } });
     let res;
-    try { res = await worker.fetch(new Request(url, { method: request.method, headers: request.headers }), ENV, ctx); } catch (err) {
+    try { res = await worker.fetch(req, ENV, ctx); } catch (err) {
       console.error(err);
       return new Response("Fehler / error", { status: 500 });
     }
@@ -143,9 +159,8 @@ const maps = `http://localhost:${PORT}`, world = `http://localhost:${PORT + 1}`;
 console.log(`
   tiny maps läuft / is running
 
-  Österreich / Austria   ${maps}
+  Welt / World           ${maps}
   Wien / Vienna          ${maps}/wien
-  Welt / World           ${maps}/welt
 
   Fenster schließen oder Strg+C zum Beenden.
   Close this window or press Ctrl+C to stop.

@@ -10,19 +10,23 @@ const DV = "5f2e385c5e6c";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-// One app on one address, maps.nenaj.at: all Austria (/), every city (/wien, /graz ...), the world (/welt) and the
-// capitals with live Öffis (/helsinki ...), with one list of favourites and one set of settings. The world's former
-// address, world.nenaj.at, only hands over (site/move.js). Austria and its cities change in the page (enterCity); the
-// world is a page of its own on the same address (another map style: a globe).
+// One app on one address, maps.nenaj.at: the whole world (/, opening over the visitor's country), every Austrian city
+// (/wien, /graz ...) and the capitals with live Öffis (/helsinki ...), with one list of favourites and one set of
+// settings. The world's former addresses, maps.nenaj.at/welt and world.nenaj.at, lead to / (world.nenaj.at hands
+// over, site/move.js). The cities change in the page (enterCity); the world is a page of its own on the same address
+// (another map style: a globe).
 // (run on your own computer, local/serve.mjs names its addresses on the page: OLD_WORLD is its second port)
 const OLD_WORLD = document.documentElement.dataset.world || "https://world.nenaj.at";
-const cityUrl = (c, hash = "") => (c.mode === "world" ? "/welt" : c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
-// which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else all Austria
+const cityUrl = (c, hash = "") => (c.mode === "world" || c.mode === "tiles" ? "/" : `/${c.slug}`) + hash;
+// which map: the page says so (data-city), else the path (maps.nenaj.at/linz), else the world
 // (FEEDS: the cities whose public transport moves on the map, with their timetable and real-time sources,
 // site/data/feeds.json; the capitals among them are the world page opening on the city, maps.nenaj.at/helsinki)
+// the world's countries, asked for at once when the page names its visitor's country (the Worker adds it on
+// maps.nenaj.at/, see "where the world map starts" below): the map is made fitted to that country
+const COUNTRY_LIST = document.documentElement.dataset.country ? fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json()).catch(() => []) : null;
 const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
-  || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.oesterreich;
+  || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.welt;
 const FOCUS = FEEDS[document.documentElement.dataset.focus]?.page === "world" && CITY.mode === "world" ? { slug: document.documentElement.dataset.focus, ...FEEDS[document.documentElement.dataset.focus] } : null;
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
 if (LANG !== "de") for (const c of Object.values(CITIES)) c.name = placeName(c.name);
@@ -48,12 +52,12 @@ document.getElementById("navVoice").dataset.loading = tr("Stimme lädt");
 document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 // spoken directions exist in German and English; other languages show the moves only
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
-// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/welt
-// showing Austria): then throw away what is kept here and load fresh, once
+// a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/
+// showing Austria from before the world moved there): then throw away what is kept here and load fresh, once
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-  // (the world and the capitals are world pages: data-city "welt")
-  const expected = sub === "maps" ? (path === "welt" || FEEDS[path]?.page === "world" ? "welt" : CITIES[path] && !CITIES[path].mode ? path : "oesterreich") : null;
+  // (the world at "/" and the capitals are world pages: data-city "welt")
+  const expected = sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
   if (expected && expected !== document.documentElement.dataset.city && !new URLSearchParams(location.search).has("fresh")) {
     (async () => {
       try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
@@ -467,6 +471,12 @@ function writeHash(p) {
 const hadHash = hashParams().has("map");
 const UNDERLAY_MODE = new URLSearchParams(location.search).has("underlay");
 const intro = !hadHash && !reduceMotion && CITY.mode !== "tiles" && !WORLD;
+/* where the world map starts (maps.nenaj.at/; the Bogen page "Die ganze Welt"): a link with a view of its own goes there
+   (#map=, the countries of an island #land=, a capital's page); else the country the visitor is in, fitted to the
+   screen (Cloudflare names it, the Worker writes it into the page: data-country, two letters; laender.json "a2");
+   a position this browser already allowed then takes over (see "your real position"); else the whole world */
+const VISIT_COUNTRY = WORLD && !FOCUS && !hadHash && !hashParams().has("land") ? document.documentElement.dataset.country || "" : "";
+const COUNTRY_BOX = VISIT_COUNTRY && COUNTRY_LIST ? (await COUNTRY_LIST).find((c) => c.a2 === VISIT_COUNTRY)?.mb || null : null;
 // unpack tiles on more cores (all but one, at most six), so a new zoom level is ready sooner
 try { maplibregl.setWorkerCount(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); } catch {}
 const hashAtStart = location.hash;   // (before MapLibre first writes it, see below)
@@ -475,7 +485,12 @@ try {
   map = new maplibregl.Map({
     container: "map", style: style(),
     // the start: all Austria as an island, fitted to the screen, then a flight down into the city
-    ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } } : HOME),
+    ...(intro ? { bounds: AT_BOX, fitBoundsOptions: { padding: fitPad() } }
+      // (a small country is not shown closer than a region: Monaco or Malta with what is around them)
+      // (clear of the legend on the left on a large screen, as Austria's page fitted Austria)
+      : COUNTRY_BOX ? { bounds: [[COUNTRY_BOX[0], COUNTRY_BOX[1]], [COUNTRY_BOX[2], COUNTRY_BOX[3]]], fitBoundsOptions: { maxZoom: 7.5,
+        padding: innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 } } }
+      : HOME),
     maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 21, maxPitch: 62,
     hash: "map", attributionControl: false, fadeDuration: 200,
     // sharp enough on any phone, without drawing 3x3 pixels per point
@@ -1645,7 +1660,7 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/welt${location.search}#map=11/${y}/${x}/-20/55`; return; }
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=11/${y}/${x}/-20/55`; return; }
       map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }
@@ -3735,6 +3750,11 @@ function placeMe(p) {
     updateRoute();
   }
 }
+// opened on maps.nenaj.at/ with no place of its own in the link, and the position already allowed in this browser:
+// the map goes there once it stands, as the button would. Never asked for here: the question only comes with a tap
+if (WORLD && !FOCUS && !hadHash && !hashParams().has("land") && navigator.permissions?.query) {
+  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => locBtn.click()); }).catch(() => {});
+}
 locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
   const fail = (err) => {
@@ -3832,7 +3852,7 @@ if (!WORLD) map.on("moveend", () => {
 });
 
 /* ---------- the world page follows where the view is: a capital with live Öffis (/london), an Austrian city (/wien),
-   Austria (/) or the world (/welt) names the legend, the tab and the address, so a reload or a shared link opens the
+   Austria or the world (both /) names the legend, the tab and the address, so a reload or a shared link opens the
    page for that place. (The Öffis already follow the view, see the vehicles' city below, and so does Miniatur.) A new
    place counts once the middle of the view has stayed in it for a second, at a zoom where it means something: no
    flapping at a border, and a flight that only passes over a city changes nothing ---------- */
@@ -3844,7 +3864,7 @@ function worldPlace() {
     for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
   }
   if (z >= 6 && inAustria(p)) return { slug: "oesterreich", name: CITIES.oesterreich.name, path: "/" };
-  return { slug: "welt", name: CITY.name, path: "/welt" };
+  return { slug: "welt", name: CITY.name, path: "/" };
 }
 // (Austria's border once it is loaded on the world page, else the box around it)
 const inAustria = (p) => (AT_AREA ? inRing(p, AT_AREA.coordinates[0]) : p[0] > AT_BOX[0][0] && p[0] < AT_BOX[1][0] && p[1] > AT_BOX[0][1] && p[1] < AT_BOX[1][1]);
@@ -3866,7 +3886,7 @@ if (WORLD) {
     timer = setTimeout(() => { pending = null; const now = worldPlace(); if (now.slug === pl.slug && now.slug !== worldHere) apply(now); }, 1000);
   };
   map.on("moveend", follow);
-  // (and once the map is up: opened as /welt#map=15/48.2/16.37 it is in Wien from the start)
+  // (and once the map is up: opened as /#map=15/48.2/16.37 it is in Wien from the start)
   map.once("idle", follow);
 }
 
@@ -5187,7 +5207,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
-  // the world is a page of its own (/welt), not a city to fly into
+  // the world is a page of its own (/), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });

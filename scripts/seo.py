@@ -198,11 +198,10 @@ class Site:
 
 
 # the interactive maps themselves, listed first in every llms.txt
-MAPS = [("Österreich / Austria", "https://maps.nenaj.at/", "all of Austria as one island, every place, routes; fly into any city"),
+MAPS = [("Welt / World", "https://maps.nenaj.at/", "the whole world, opening over the visitor's country; in Austria every place, routes; picked countries become one island"),
         ("Wien / Vienna", "https://maps.nenaj.at/wien", "Vienna with live departures and public transport trips")] + [
         (n, f"https://maps.nenaj.at/{s}", f"{n} with all its places") for s, n in (("graz", "Graz"), ("linz", "Linz"), ("salzburg", "Salzburg"),
         ("innsbruck", "Innsbruck"), ("klagenfurt", "Klagenfurt"), ("stpoelten", "St. Pölten"), ("bregenz", "Bregenz"), ("eisenstadt", "Eisenstadt"))] + [
-        ("World", "https://maps.nenaj.at/welt", "the world as a globe; picked countries become one island")] + [
         (n, f"https://maps.nenaj.at/{s}", d) for s, n, d in (("helsinki", "Helsinki", "Helsinki's trams, metro, local trains and buses live from HSL's open data"),
         ("oslo", "Oslo", "Oslo's T-bane, trams and buses by their real-time delays from Entur"), ("london", "London", "central London's buses by TfL's live arrival predictions"))]
 
@@ -338,8 +337,8 @@ def main():
                            brand=lambda lang, n=c["name"]: n if lang == "de" else PLACE_EN.get(n, n), og=slug)
         c["listed"] = sum(n for _, _, n in made)
         print(slug, len(made), "kinds,", len(site.urls), "pages so far")
-    # the world and the capitals with live Öffis, on the same address
-    site.urls += ["https://maps.nenaj.at/welt"] + [f"https://maps.nenaj.at/{s}" for s, F in json.load(open(os.path.join(ROOT, "data", "feeds.json"))).items() if F.get("page") == "world"]
+    # the capitals with live Öffis, on the same address (the world is maps.nenaj.at/ itself)
+    site.urls += [f"https://maps.nenaj.at/{s}" for s, F in json.load(open(os.path.join(ROOT, "data", "feeds.json"))).items() if F.get("page") == "world"]
     austria(cities, others, city_hub, site)
 
 

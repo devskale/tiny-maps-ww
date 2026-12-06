@@ -82,8 +82,9 @@ self.addEventListener("fetch", (e) => {
   if (url.origin === location.origin) {
     // sound files go straight to the network: Safari asks for byte ranges there and gives up on a whole cached file
     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/sfx/") || req.headers.has("range") || url.searchParams.has("test") || url.searchParams.has("fresh")) return;
-    // the map pages: all Austria (/), every city (/wien, /graz ...), the world (/welt) and the capitals with live Öffis
-    // (/helsinki ...)
+    // the map pages: the world (/; its former address /welt now leads there), every city (/wien, /graz ...) and the
+    // capitals with live Öffis (/helsinki ...). Asked from the server first (see page), so "/" opens over the country the
+    // visitor is in now, not the one of the last visit
     if (req.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html" || /^\/(wien|graz|linz|salzburg|innsbruck|klagenfurt|stpoelten|bregenz|eisenstadt|welt|helsinki|oslo|london)\/?$/.test(url.pathname))) return e.respondWith(page(req, e));
     // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
     const v = url.searchParams.get("v");

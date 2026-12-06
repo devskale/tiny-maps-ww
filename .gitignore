@@ -18,8 +18,9 @@ site/en/
 /site/stpoelten.html
 /site/bregenz.html
 /site/eisenstadt.html
-# (the world and the capitals with live public transport, from scripts/pages.py too)
+# (the world's former page, the capitals with live public transport and the redirects, from scripts/pages.py too)
 /site/welt.html
+/site/_redirects
 /site/helsinki.html
 /site/oslo.html
 /site/london.html

@@ -1,8 +1,9 @@
 // Serves the map pages and passes a few open services through (route, trips, departures, address search, the address at a point).
-// One address for everything: Austria and its cities (maps.nenaj.at, maps.nenaj.at/wien ...), the world
-// (maps.nenaj.at/welt) and the capitals with live public transport (maps.nenaj.at/helsinki ...). The world's former own
-// address, world.nenaj.at, only hands its visitors over (see movePage).
-const HOSTS = { maps: "oesterreich" };
+// One address for everything: the whole world at maps.nenaj.at/ (opening over the country its visitor is in), the
+// Austrian cities (maps.nenaj.at/wien ...) and the capitals with live public transport (maps.nenaj.at/helsinki ...).
+// The world's former addresses, maps.nenaj.at/welt and world.nenaj.at, lead to "/" (world.nenaj.at hands its visitors
+// over, see movePage).
+const HOSTS = { maps: "welt" };
 const CITY_PATHS = ["wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "stpoelten", "bregenz", "eisenstadt"];
 // the cities' former own addresses (vienna.nenaj.at ...): every page there moves for good to its place on maps.nenaj.at
 const LEGACY = { vienna: "wien", graz: "graz", linz: "linz", salzburg: "salzburg", innsbruck: "innsbruck", klagenfurt: "klagenfurt",
@@ -16,7 +17,7 @@ function legacyTarget(slug, url) {
   if (p.startsWith("/en/places")) return `/en/places/${slug}${p.slice(10) || "/"}`.replace(/\/\/+/g, "/");
   if (["/sitemap.xml", "/robots.txt", "/llms.txt", "/datenschutz", "/impressum", "/privacy", "/legal"].includes(p)) return p;
   const app = p.match(/^\/s\/([a-z]+)\/?$/);
-  if (app) return app[1] === "oesterreich" ? "/" + qs : `/${app[1]}${qs}`;
+  if (app) return app[1] === "oesterreich" || app[1] === "welt" ? "/" + qs : `/${app[1]}${qs}`;
   return `/${slug}${qs}`;
 }
 
@@ -113,7 +114,7 @@ export default {
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
-      const slug = HOSTS[url.hostname.split(".")[0]] || "oesterreich";
+      const slug = HOSTS[url.hostname.split(".")[0]] || "welt";
       const path = lists ? url.pathname.replace(/\/?$/, "/").replace(/\/index\.html\/$/, "/") : url.pathname;
       const hostName = Object.keys(HOSTS).find((h) => HOSTS[h] === slug) + ".nenaj.at";
       const res = await env.ASSETS.fetch(new Request(new URL(`/p/${hostName}${path}`, url), request));
@@ -136,11 +137,11 @@ export default {
     }
     // /s/<city> was how an installed app switched cities; now every city has its own path on the same address
     const inApp = url.pathname.match(/^\/s\/([a-z]+)\/?$/);
-    if (inApp) return Response.redirect(new URL(inApp[1] === "welt" ? "/welt" : CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
+    if (inApp) return Response.redirect(new URL(CITY_PATHS.includes(inApp[1]) ? `/${inApp[1]}` : "/", url).href + url.search, 301);
     const cityPath = url.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
-    // the world in English (/world): the one address, /welt (on Cloudflare /welt is a file, site/welt.html, that
-    // never reaches here; the portable app, local/serve.mjs, still asks this for it and gets the file below)
-    if (cityPath === "world") return Response.redirect(new URL("/welt" + url.search, url).href, 301);
+    // the world's former addresses (/welt, in English /world): the world is "/" now (on Cloudflare /welt is sent on by
+    // site/_redirects and never reaches here; the portable app, local/serve.mjs, asks this for it)
+    if (cityPath === "world" || cityPath === "welt") return Response.redirect(new URL("/" + url.search, url).href, 301);
     // (on Cloudflare only "/" and /index.html get here: the cities' pages are files there, site/wien.html ..., see
     // wrangler.jsonc; the portable app, local/serve.mjs, still asks this for every page)
     if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
@@ -148,9 +149,9 @@ export default {
       const sub = url.hostname.split(".")[0];
       // a nenaj.at address this Worker does not know: no stand-in page (an installed app would keep it)
       if (!HOSTS[sub] && url.hostname.endsWith(".nenaj.at")) return new Response("Diese Karte gibt es nicht.", { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
-      // maps.nenaj.at/wien: the city; maps.nenaj.at/: all Austria
+      // maps.nenaj.at/wien: the city; maps.nenaj.at/: the world
       const slug = CITY_PATHS.includes(cityPath) ? cityPath
-        : HOSTS[sub] || (/^[a-z]+$/.test(url.searchParams.get("city") || "") ? url.searchParams.get("city") : "oesterreich");
+        : HOSTS[sub] || (/^[a-z]+$/.test(url.searchParams.get("city") || "") ? url.searchParams.get("city") : "welt");
       const page = await env.ASSETS.fetch(new Request(new URL(`/c/${slug}`, url), request));
       if (page.ok) {
         let html = await page.text();
@@ -158,12 +159,17 @@ export default {
         // (replacer functions, so "$&" or "$'" in the name stay plain text and cannot repeat the page)
         const at = (url.searchParams.get("at") || "").replace(/[<>"&$\u0000-\u001f]/g, "").trim().slice(0, 60);
         if (at) {
-          const title = `${at}, ${slug === "welt" ? "Map" : "Karte"}`;
+          const title = `${at}, Karte`;
           html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
             .replace(/(<meta property="og:title" content=")[^"]*/, (_, a) => a + title)
             .replace(/(<meta name="twitter:title" content=")[^"]*/, (_, a) => a + title)
             .replace(/(<meta property="og:description" content=")/, (_, a) => `${a}${at} on the map. `);
         }
+        // the world opens over the country its visitor is in: Cloudflare names it with every request (two letters,
+        // ISO 3166; XX when it does not know, T1 for Tor), the page looks it up (site/app.js, "where the map starts").
+        // Only the country, never anything finer, and only in this one answer: nothing about the visitor is kept
+        const cc = String(request.cf?.country || "");
+        if (slug === "welt" && /^[A-Z]{2}$/.test(cc) && cc !== "XX" && cc !== "T1") html = html.replace(/<html\b/, `<html data-country="${cc}"`);
         const res = new Response(html, page);
         res.headers.set("Cache-Control", "no-cache");
         res.headers.set("Content-Security-Policy", await pageCsp(html));
@@ -178,7 +184,7 @@ export default {
 // settings) and goes on to the same place on maps.nenaj.at. No-cache, so a later deploy can change it.
 async function movePage(request, url, env) {
   const res = await env.ASSETS.fetch(new Request(new URL("/move", url), { headers: request.headers }));
-  if (!res.ok) return Response.redirect("https://maps.nenaj.at/welt" + url.search, 302);
+  if (!res.ok) return Response.redirect("https://maps.nenaj.at/" + url.search, 302);
   const out = new Response(res.body, res);
   out.headers.set("Cache-Control", "no-cache");
   out.headers.set("Content-Security-Policy", MOVE_CSP);
