@@ -116,7 +116,8 @@ function nearestOn(h, x, y, t0, t1) {
   return best;
 }
 const off = [], spd = [], turnRate = [], stopOver = [], lagD = [], wrong = [], past = [], ribbonSide = [], ribbonUp = [], sheets = [];
-const bfAt = [], allD = [];
+const bfAt = [], allD = [], landAt = [];
+let landings = 0, landUturn = 0, landBack = 0;
 let groundM = 0, exitM = 0, unconfirmedM = 0, rwM = 0, unconfirmedRw = 0;
 let nOk = 0, nBehind = 0, nPast = 0, nWrong = 0, backForth = 0, ribbonAhead = 0, ribbonN = 0, pushes = 0, pushDrawn = 0, nStops = 0;
 for (const [hex, d] of D) {
@@ -213,6 +214,31 @@ for (const [hex, d] of D) {
     }
     void t0;
   }
+  // after a landing (drawn in the air near the airport, then on the ground), its first 5 minutes: a U-turn (its way
+  // over a second against its way one to six seconds before, both over 1.5 m/s), and back onto a runway once it has
+  // left it (20 m on taxiways) where no reading near a runway lies within 20 s and 40 m
+  let air = false;
+  for (let i = 0; i < h.length; i++) {
+    if (h[i][3] > 20) { air = true; continue; }
+    if (!air || h[i][3] > 0.5) continue;
+    air = false; landings++;
+    const td = h[i][0];
+    let off = 0, uturn = null, back = null;
+    for (let k = i + 10; k < h.length && h[k][0] < td + 300; k++) {
+      if (h[k][3] > 0.5) break;
+      const q = h[k], o = h[k - 10], v = Math.hypot(q[1] - o[1], q[2] - o[2]);
+      const de = nearestEdge(q[1], q[2]), onRw = de < 8 && G.cls[nearestEdge.id] === 3;
+      if (!onRw && de < 15) off += Math.hypot(q[1] - h[k - 1][1], q[2] - h[k - 1][2]);
+      if (onRw && off > 20 && v > 1 && !back && !d.reads.some((r) => Math.abs(r[0] - q[0]) < 20 && Math.hypot(r[1] - q[1], r[2] - q[2]) < 40)) back = q[0];
+      if (v > 1.5 && !uturn) for (let j = k - 60; j <= k - 10; j += 10) {
+        if (j < 10 || h[j][0] < td) continue;
+        const a = h[j], a0 = h[j - 10], w = Math.hypot(a[1] - a0[1], a[2] - a0[2]);
+        if (w > 1.5 && ((q[1] - o[1]) * (a[1] - a0[1]) + (q[2] - o[2]) * (a[2] - a0[2])) / (v * w) < Math.cos(150 * R)) { uturn = q[0]; break; }
+      }
+    }
+    if (uturn) { landUturn++; landAt.push(`${hex}@${(uturn - T0).toFixed(0)} U-turn`); sheets.unshift({ hex, why: `U-turn after landing at ${(uturn - T0).toFixed(0)} s`, t: uturn }); }
+    if (back) { landBack++; landAt.push(`${hex}@${(back - T0).toFixed(0)} back on the runway`); sheets.unshift({ hex, why: `back on the runway after landing at ${(back - T0).toFixed(0)} s`, t: back }); }
+  }
   if (moved > 600 && sheets.filter((s) => s.hex === hex).length === 0 && sheets.length < 40) sheets.push({ hex, why: `taxi ${moved.toFixed(0)} m`, t: null });
 }
 const f1 = (v) => v.toFixed(1);
@@ -222,6 +248,7 @@ console.log(`  taxiing readings (1.5 to 18 m/s): drawn from the reading at its t
 console.log(`  stops: ${nStops}, rolled past the stop p50 ${f1(pct(stopOver, 0.5))} p95 ${f1(pct(stopOver, 0.95))} max ${f1(mx(stopOver))} m`);
 console.log(`  back and forth ${backForth}; taxi speed p50 ${f1(pct(spd, 0.5))} p95 ${f1(pct(spd, 0.95))} m/s; heading rate p99 ${f1(pct(turnRate, 0.99))} max ${f1(mx(turnRate))} deg/s`);
 console.log(`  pushbacks in the readings ${pushes}, drawn tail first ${pushDrawn}`);
+console.log(`  landings ${landings}: U-turns ${landUturn}, back onto the runway ${landBack} ${landAt.join(" ")}`);
 console.log(`  ribbon: ${ribbonN} points, off the drawn way p95 ${f1(pct(ribbonSide, 0.95))} max ${f1(mx(ribbonSide))} m, height off p95 ${f1(pct(ribbonUp, 0.95))} max ${f1(mx(ribbonUp))} m, ${ribbonAhead} over 15 m off`);
 if (args.includes("--wrong")) { for (const w of wrong) console.log("   wrong", w.hex, w.t.toFixed(0), w.d.toFixed(0)); console.log("   back and forth", bfAt.join(" ")); }
 
