@@ -1162,6 +1162,12 @@ folder, not in the repository.
     hinge's lean in `a_z.z`), outlined along its own normals. The wind is not known, so no crosswind rudder or de-crab.
   - Both packed into the instance without growing it: `i_ms.y` the spoilers plus 2 x the elevator in fiftieths,
     `i_ms.w` the reversers plus 2 x the rudder (see `SURF_GLSL`). The hangar page takes `elev=` and `rud=` (-1 to 1).
+  - Directions checked (2026-12-07), in the shaders and on zoomed hangar renders (the model's +y is its left wing, on
+    the map as in the hangar): the elevator's trailing edge goes up for nose up (`elev=1`, 737-800 side view) and down
+    for `elev=-1`; the rudder's trailing edge goes to the right for nose right (`rud=1`, view=top over the tail: the
+    pitch rate and the heading's rate both feed them with that sign in `moving()`); with the nose wheels steered right
+    (`steer=60`, view=below) the 777-300ER's aft main axles and the A380's aft body gear axles turn left, against the
+    nose wheels, as they should. Nothing needed changing.
 - Scheduled as crews use them (`moving()` in site/aircraft.mjs):
   - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
     an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
