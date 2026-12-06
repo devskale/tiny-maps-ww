@@ -582,6 +582,21 @@ Second round (2026-12-06, later):
   there; the place below is a line in the strip ("über Liffol-le-Petit"). The strip folds to one slim line by a tap
   (remembered as `tv-fly-strip`), folded at first in the cockpit on a phone.
 
+Third round (2026-12-06, evening):
+
+- The Boeing flight and navigation displays drawn in their own manner (the large attitude with the L-shaped aircraft
+  symbol, grey tapes, the vertical speed scale at the right edge, the heading arc, the green mode boxes and CMD; the
+  map mode with the magenta route, its star, the track box, ground speed, the arrival time from distance and ground
+  speed; the true airspeed and the wind dashed, not in the data). Airbus decks keep the Airbus style.
+- The decks' colours and screens after the user's reference pictures: the 737 and 777 dark grey, the A320 a lighter
+  blue-grey, the A350 near black with grey-blue autopilot panels, the A380 light with three more screens on the centre
+  console, the business jet with six screens in a row and three flight computers.
+- Fixed: the speed tape read 0 (the values started with an airspeed of 0, so the ground speed never showed). Each
+  display is painted and uploaded again only when what it shows changes, at most 30 times a second.
+- Outside: the cockpit windows with posts leaning aft, rounded panes with a dark rim, the 787's and A350's curved lower
+  edge (CPW: lean, rad, rim, sag per family); the aft door kept ahead of the tailplane's root; Ryanair's and Wizz Air's
+  colours that read from far away.
+
 ### The 747 outside (2026-12-06)
 
 The upper deck runs to about 40 % of the length on the -400 and the -8I and rises over the first six metres behind
