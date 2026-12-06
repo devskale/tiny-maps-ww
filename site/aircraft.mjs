@@ -649,6 +649,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const stalks = pitch > 20 && z >= 9;
       // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
       const shadows = z >= 9;
+      // (and up to zoom 13, before the houses stand up, the planes, drawn many times their size, lie in layers of their
+      // own instead of the map's depth: neighbours cut through each other there too)
+      const sep = z < 13;
       for (const p of planes.values()) {
         if (!p.pose) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
@@ -736,13 +739,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // ground hundreds of kilometres away, their depth and the map's fought from frame to frame and every plane
         // flickered; up there nothing on the map stands in front of them (no houses that far out), and the far side of
         // the globe is left out before. Each plane still hides its own far wing)
-        if (!shadows) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); }
+        if (sep) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); }
         // (far out the outline is layered too, so it writes its depth: a lower plane's body then stays under it)
-        gl.uniform1f(prog.u.u_sep, shadows ? 0 : 1);
+        gl.uniform1f(prog.u.u_sep, sep ? 1 : 0);
         // (the map gives each of its layers a thin slice of the depth range; far out the planes take all of it, the
         // depth already cleared, so their layers stay apart)
-        const range = shadows ? null : gl.getParameter(gl.DEPTH_RANGE);
-        if (!shadows) { gl.depthRange(0, 1); gl.depthMask(true); }
+        const range = sep ? gl.getParameter(gl.DEPTH_RANGE) : null;
+        if (sep) { gl.depthRange(0, 1); gl.depthMask(true); }
         gl.uniform1f(prog.u.u_outline, 1);
         for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         gl.uniform1f(prog.u.u_outline, 0);
@@ -992,6 +995,7 @@ void main() {
     // the line from the ground up to the aircraft
     v_z = p.z * i_h; v_n = vec3(0.0, 0.0, 1.0);
     gl_Position = place(vec3(p.x * i_s, p.y * i_s, p.z * i_h));
+    if (u_sep > 0.5) gl_Position.z = 0.97 * gl_Position.w;
     return;
   }
   if (a_m > 4.5 && a_m < 5.5) {
@@ -999,6 +1003,8 @@ void main() {
     vec2 en = f * p.x + l * p.y;
     v_n = vec3(0.0, 0.0, 1.0);
     gl_Position = place(vec3(en * i_s, 0.0));
+    // (layered: under every plane)
+    if (u_sep > 0.5) gl_Position.z = 0.97 * gl_Position.w;
     return;
   }
   if (u_outline > 0.5 && a_m > 7.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
