@@ -408,6 +408,8 @@ export function advance(p, T0, nowMs, dt, stats = null) {
   // the aircraft is drawn when it takes over)
   if (p.rw && !p.gr?.active) P = onRunway(p, P, n, dt, nowMs);
   if (GROUND) P = GROUND.step(p, P, b, T, nowMs, dt);
+  // (on the network the nose wheel's angle comes from the radius of the rounded way, see site/ground.mjs)
+  p.steerT = p.gr?.active && (p.gr.v || 0) > 0.3 ? p.gr.steer ?? null : null;
   // (the height drawn never moves faster than the reading's own climb or descent and 15 m/s more, except on a
   // runway's line held fully: letting go of a glide path, a go-around seen late climbs away, it does not jump)
   if (p.pose && dt > 0 && !(p.rw?.target && p.rw.K > 0.99)) {
@@ -1530,7 +1532,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
         scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0,
-        flap: p.flap ?? null, flapDetent: p.flapDetent ?? null, spoiler: p.spoiler ?? null, rev: p.rev ?? null };
+        flap: p.flap ?? null, flapDetent: p.flapDetent ?? null, spoiler: p.spoiler ?? null, rev: p.rev ?? null, yawRate: p.om ?? 0 };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },
