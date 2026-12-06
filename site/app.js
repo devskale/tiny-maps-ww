@@ -4732,7 +4732,11 @@ function flyBlips(on) {
 }
 function flyGate(on) {
   if (!on) {
-    if (flyGate.own) { map.triggerRepaint = flyGate.own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0; }
+    if (flyGate.own) {
+      const own = flyGate.own;
+      map.triggerRepaint = own; map.off("render", flyGate.mark); clearTimeout(flyGate.timer); flyGate.own = null; flyGate.timer = 0;
+      if (flyGate.held) { flyGate.held = false; own.call(map); }
+    }
     return;
   }
   if (flyGate.own) return;
@@ -4742,16 +4746,20 @@ function flyGate(on) {
   map.triggerRepaint = function () {
     const wait = last + (flying?.every || 0) - performance.now();
     if (wait <= 1) return own.call(map);
-    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; own.call(map); }, wait);
+    // (held for the camera's next step, which draws it with its own frame (see flyPaint): drawn by a timer of its own,
+    // it came between the camera's frames, the camera's next one then a frame early and the one after a frame late. The
+    // timer only in case no step comes)
+    flyGate.held = true;
+    flyGate.timer ||= setTimeout(() => { flyGate.timer = 0; flyGate.held = false; own.call(map); }, wait + 100);
   };
 }
 // the camera's own frame: drawn at the next display frame, past the gate (it holds the other requests between the
-// camera's steps, not the steps themselves). Held there too, at thirty a second its frame waited for a timer and came a
+// camera's steps until the next step, not the steps themselves). Held there too, at thirty a second its frame waited for a timer and came a
 // display frame late every other time: twenty frames a second, the aircraft moved on 67 and 33 ms by turns, and the
 // ground beside it jerked to and fro by pixels (on a phone always, it keeps to thirty a second)
 function flyPaint() {
   if (!flyGate.own) return;
-  clearTimeout(flyGate.timer); flyGate.timer = 0;
+  clearTimeout(flyGate.timer); flyGate.timer = 0; flyGate.held = false;
   flyGate.own.call(map);
 }
 function flyStep(ts) {
@@ -4769,6 +4777,8 @@ function flyStep(ts) {
   f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
+  // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
+  if (flyGate.held) flyPaint();
   const dt = Math.max(0, Math.min(0.25, (now - f.t) / 1000));
   f.t = now;
   // (every aircraft moved on to this moment before the camera is placed, so the camera and the drawn model agree)
