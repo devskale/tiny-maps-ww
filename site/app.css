@@ -586,6 +586,12 @@ noscript .notice { z-index: 9; }
   .card.peek { max-height: calc(var(--peek, 96px) + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
   .card.peek > :not(.card-head) { visibility: hidden; }
   .card.is-livery .card-head { margin: 0 -14px; }
+  /* an aircraft's sheet: the band with the grip in the airline's colour too (it was the sheet's dark above the head) */
+  .card.is-livery { padding-top: 0; }
+  .card.is-livery::before { width: auto; height: 4px; margin: 0 -14px; padding: 10px 0 6px; border-radius: 0;
+    background: linear-gradient(color-mix(in srgb, var(--livery-ink) 45%, transparent), color-mix(in srgb, var(--livery-ink) 45%, transparent)) center 10px / 40px 4px no-repeat, var(--livery); }
+  /* half open: as tall as its content down to the route switch (--half, measured in app.js), never more than the usual */
+  .card[data-kind="flugzeug"]:not(.peek):not(.expanded) { max-height: min(var(--half, 62%), calc(100% - 120px - env(safe-area-inset-top, 0px))); }
   /* pulled up: nearly the whole screen, below the top bar */
   .card.expanded, .trip.expanded { max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
   /* without the route button at the bottom (a vehicle's stops): room for the home bar and the rounded corners */

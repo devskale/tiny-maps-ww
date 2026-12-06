@@ -2292,6 +2292,7 @@ function closeCard() {
   if (riding) stopRide();
   // (an aircraft's card: its route leaves the map with it, unless one flies along; the ride buttons are a vehicle's again)
   if ($("card").dataset.kind === "flugzeug") {
+    $("card").style.removeProperty("--half");
     if (!flying) air?.showRoute(null);
     $("cardEgo").hidden = true; $("cardSide").hidden = true;
     if ($("cardSide").dataset.tram) $("cardSide").innerHTML = $("cardSide").dataset.tram;
@@ -3161,6 +3162,15 @@ function showAircraft(hex) {
   const ids = el("p", "air-ids"), idsText = el("span"), sqNote = el("span", "air-sq");
   ids.append(idsText, sqNote);
   box.replaceChildren(stateEl, trip, usual, whyText, vals, timesBox, ids, rtRow, today, prof, credit);
+  // (on a phone, half open: tall enough that the route switch shows whole without scrolling; measured again as the
+  // card fills in, from /flight and the trace)
+  const fitHalf = () => {
+    if (card.dataset.kind !== "flugzeug" || !matchMedia("(max-width: 640px)").matches || card.classList.contains("expanded")) return;
+    const top = card.getBoundingClientRect().top, b = rtRow.getBoundingClientRect().bottom + card.scrollTop;
+    const after = [...card.querySelectorAll(".card-ride, .card-ride-row")].filter((x) => x.offsetParent && getComputedStyle(x).position === "sticky").reduce((h, x) => h + x.offsetHeight, 0);
+    if (b > top) card.style.setProperty("--half", Math.ceil(b - top + 18 + after) + "px");
+  };
+  requestAnimationFrame(fitHalf); setTimeout(fitHalf, 1200); setTimeout(fitHalf, 3500);
   // flying along: the same row of buttons as a vehicle's ride (Mitfliegen, the cockpit, the side view)
   $("cardRide").textContent = tr("Mitfliegen"); $("cardRide").hidden = false; $("cardRide").onclick = () => startFly(hex, { info });
   $("cardEgo").textContent = tr("Cockpit"); $("cardEgo").hidden = false; $("cardEgo").onclick = () => startFly(hex, { info, view: "cockpit" });
