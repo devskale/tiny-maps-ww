@@ -315,6 +315,9 @@ function layers({ radar = false } = {}) {
     { id: "bach", type: "line", source: "omt", "source-layer": "waterway", filter: ["!=", ["get", "brunnel"], "tunnel"],
       paint: { "line-color": C.wasser, "line-width": w([[11, .8], [15, 3], [18, 7]]) } },
     fill("piste", "aeroway", ["match", ["get", "class"], ["runway", "taxiway", "apron"], true, false], C.bahn),
+    // (taxiways mapped as lines, at about their width, 23 m; the runways the aircraft use are paved by site/aircraft.mjs:
+    // the tiles' runway lines have no surface, a grass strip would be drawn as paving)
+    { id: "piste-linie", type: "line", source: "omt", "source-layer": "aeroway", minzoom: 12, filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "class"], "taxiway"]], layout: { "line-cap": "butt" }, paint: { "line-color": C.bahn, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 12, 1.8, 20, 460] } },
   ];
   if (!radar) {
     L.push({ id: "haus", type: "fill", source: "omt", "source-layer": "building", minzoom: 13,
@@ -2392,7 +2395,7 @@ let depTimer = 0;
 // The aircraft relay's address (see the aircraft further down). On your own computer local/serve.mjs names it on the
 // page (data-air); online the relay runs outside Cloudflare, and its address goes here (and into the pages'
 // connect-src, see docs/aircraft.md). Empty: no aircraft, no setting, nothing is asked
-const AIR_ONLINE = "";
+const AIR_ONLINE = "https://air.nenaj.at";
 const AIR_BASE = document.documentElement.dataset.air || AIR_ONLINE;
 let air = null, airLoading = false, airTimer = 0;
 const airOn = () => localStorage.getItem("tv-air") !== "off";
@@ -7442,9 +7445,10 @@ if (WORLD) {
    reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
    stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
 const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
-// (the towns and villages by name: on the world map and on all of Austria (maps.nenaj.at), not on the cities' own pages.
+// (the towns and villages by name: on the world map, on all of Austria (maps.nenaj.at) and on the cities' own pages,
+// which since one map reaches all of Austria show the towns around the city too (the city's own name stays its tag).
 // Waiting for the style, not for map.loaded(): that is false while tiles load, after "load" has long fired)
-if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
+Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok))), fetchWorld("staedte.json", "cities").catch(() => [])]).then(([, cities]) => {
   const early = innerWidth <= 640 ? 0.5 : 0;
   // the name in the page's language where the tiles have it, else the local name in Latin letters, else as it is
   // (MapLibre cannot join Arabic, Hebrew or the Indic and Thai scripts without a plugin: those pages read the Latin name)
@@ -7499,6 +7503,31 @@ if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? 
   for (const [i, l] of layers.entries()) {
     map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
     if (l.filter) BASE_FILTER[l.id] = l.filter;
+  }
+  // On the Austria map only Austria's own names: the land around is sea there. The map's "within" test does not hold at
+  // low zoom (it hid every name at 7 and let German ones through at 7.5), so the names are sorted here instead: each
+  // place the loaded tiles carry is tested once against Austria's outline, and the names found only outside are left
+  // out by name (a name found inside too, a namesake across the border, stays). The filter changes only when that list
+  // grows, so panning around costs nothing once the region is known
+  if (!WORLD) {
+    const away = new Set(), home = new Set();
+    let count = -1;
+    const sweep = () => {
+      if (!AT_RING) return;
+      for (const f of map.querySourceFeatures("omt", { sourceLayer: "place" })) {
+        const n = f.properties.name;
+        if (!n || f.geometry.type !== "Point" || home.has(n)) continue;
+        const [x, y] = f.geometry.coordinates;
+        if (x > 9.4 && x < 17.2 && y > 46.3 && y < 49.1 && inRing([x, y], AT_RING)) { home.add(n); away.delete(n); } else away.add(n);
+      }
+      if (away.size === count) return;
+      count = away.size;
+      const out = ["!", ["in", ["get", "name"], ["literal", [...away]]]];
+      for (const id of ORT_LAYERS) if (BASE_FILTER[id] && map.getLayer(id)) map.setFilter(id, ["all", BASE_FILTER[id], out]);
+    };
+    let t = 0;
+    map.on("sourcedata", (e) => { if (e.sourceId === "omt" && e.isSourceLoaded) { clearTimeout(t); t = setTimeout(sweep, 120); } });
+    map.on("moveend", () => { clearTimeout(t); t = setTimeout(sweep, 120); });
   }
   // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
   let last = "";
