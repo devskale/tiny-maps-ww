@@ -77,7 +77,7 @@ export function geometry() {
   const ii = new Uint32Array(g.ix.length + ix.length); ii.set(g.ix); ii.set(ix, g.ix.length);
   return { ...g, v, ix: ii, meshes: [...g.meshes, ...meshes], spins: [...g.spins, ...meshes.map(() => false)], shadowOf, sh0, sh1, route: sh1 };
 }
-const { liveryOf, PAINT_GLSL } = SHAPES;
+const { liveryOf, PAINT_GLSL, GEAR_GLSL } = SHAPES;
 
 /* ---------- the motion (exported for scripts/test_air_motion.mjs: no DOM in here) ---------- */
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -551,10 +551,17 @@ function onRunway(p, P, n, dt, nowMs) {
     const capT = b.air ? 5000 : F && F.v >= p.spec.lof * 0.97 ? (p.free.T - b.t0 > 4 ? 5000 : 25) : 0;
     w.cap += clamp(capT - w.cap, -12 * dt, (b.air ? 25 : 12) * dt);
     const fadeP = w.airAt != null && w.airAt >= 0 ? 1 - smooth(w.airAt + 3000, w.airAt + 12000, nowMs) : 1;
-    const hp = w.sLof != null ? climb(sR - w.sLof, small) * fadeP : 0;
+    // (the profile's lead over the readings given back slowly, at most 1 m/s and 5 % of it a second: faded with the
+    // profile itself it pulled the climb from 10 down to 3 m/s and up again within ten seconds, just as the gear came
+    // up, and the aircraft bobbed in the side view)
+    const gapT = w.sLof != null ? Math.max(0, climb(sR - w.sLof, small) - P.h) * fadeP : 0;
+    w.gap = w.gap == null || gapT >= w.gap ? gapT : Math.max(gapT, w.gap - (1 + 0.05 * w.gap) * dt);
     // (the height drawn follows that with bounded acceleration: no step in the climb when the readings switch to
-    // "in the air", when the profile gives way to them)
-    const H = Math.min(w.cap, Math.max(P.h, hp)), Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
+    // "in the air", when the profile gives way to them; once well clear of the runway it no longer sinks back in the
+    // climb-out)
+    let H = Math.min(w.cap, P.h + w.gap);
+    if (w.mode === "climb" && w.hPrev > 3 && H < w.hPrev) H = w.hPrev - Math.min(w.hPrev - H, 0.3 * dt);
+    const Hv = w.hPrev == null ? 0 : clamp((H - w.hPrev) / Math.max(dt, 1e-3), -30, 30);
     w.hPrev = H;
     if (w.y == null) { w.y = H; w.yv = 0; }
     const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, H0 = H - Hv * dt;
@@ -629,6 +636,8 @@ function attitude(p, P, dt) {
   if (!prev) p.gear = down ? 1 : 0;
   if (down !== p.gearDown) { if (p.gearDown != null) p.gearT = performance.now(); p.gearDown = down; }
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt / 9, 0, 1);
+  // (off the ground: the bogies hang tilted; at touchdown they come level as the rear or front wheels meet the runway)
+  p.airS = prev ? clamp((p.airS ?? 0) + (up ? 1 : -1) * dt / 0.6, 0, 1) : up ? 1 : 0;
   p.hdg = P.hdg;
   p.pose = { lat: P.lat, lon: P.lon, h: P.h };
 }
@@ -1001,7 +1010,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
-        inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
+        // (the gear: its share down, plus 2 while it comes up, see GEAR_GLSL; how far off the ground, for the bogies' tilt)
+        inst[i + 12] = sp.fixed ? 1 : p.gear + (p.gearDown === false ? 2 : 0); inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
+        inst[i + 14] = p.airS ?? 0; inst[i + 15] = 0;
         inst[i + 19] = liveryOf(p.cs);
         // the shadow straight under it (from zoom 9: further out it is too small to see): its own outline from above
         // (wings, tail, engines), turned with its heading. Drawn twice: the core, darker, and a little wider and
@@ -1109,7 +1120,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     }
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, count);
   }
-  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_ll", 3, 16], ["i_lv", 1, 19]];
+  const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_x", 2, 14], ["i_ll", 3, 16], ["i_lv", 1, 19]];
   let planeVb = null, planeIb = null, palTex = null;
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
@@ -1423,10 +1434,11 @@ const PLANE_VS = `#version 300 es
 uniform mat4 u_matrix; uniform float u_outline; uniform float u_pxm; uniform float u_sep;
 uniform float u_globe; uniform mat4 u_flat; uniform vec2 u_morg;
 in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o; in vec4 a_z;
-in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph; in vec3 i_ll; in float i_lv;
+in vec3 i_pos; in vec2 i_dir; in float i_s; in vec2 i_att; in vec4 i_col; in float i_h; in float i_ph; in vec2 i_x; in vec3 i_ll; in float i_lv;
 out vec3 v_n; out vec3 v_c; out float v_a; out float v_m; out float v_z; out vec2 v_uv; out float v_bl; out vec4 v_q; flat out int v_lv;
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 ry(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+${GEAR_GLSL}
 // a point L east, north and up of i_pos (in i_pos's units) on the screen. Flat: Mercator (y to the south). On the
 // globe: along east, north and up at i_ll on the unit sphere; while the globe turns into the flat map (u_globe between
 // 0 and 1) blended with the same point on the flat map (Mercator units are the sphere's over 2 pi cos(latitude); i_ll.z
@@ -1473,21 +1485,12 @@ void main() {
     return;
   }
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  if (a_m > 7.5 && a_m < 8.5) {
-    // (the gear: each leg swings about its hinge (a_o) by its axis and angle (a_z.xyz) as it retracts, over the middle of
-    // the gear's motion (i_h from 1 down to 0 up); without an axis it shrinks to its bay)
-    float fa = length(a_z.xyz);
-    if (fa < 1e-4) p = mix(a_o, p, i_h);
-    else {
-      vec3 ax = a_z.xyz / fa; float an = fa * (1.0 - smoothstep(0.1, 0.9, i_h)), c = cos(an), s = sin(an);
-      // (and drawn in toward the hinge over the last moments, so the stowed wheels sit inside the bay)
-      vec3 d = (p - a_o) * mix(0.55, 1.0, smoothstep(0.0, 0.25, i_h)); p = a_o + d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c);
-      n = n * c + cross(ax, n) * s + ax * dot(ax, n) * (1.0 - c);
-    }
-  }
+  // (the gear: legs, bogies and doors as it comes up and goes down, see GEAR_GLSL in site/aircraft-shapes.mjs)
+  bool gear = a_m > 7.5 && a_m < 8.5;
+  if (gear) { gearMove(p, n, v_m, a_o, a_z, i_h, i_x.x); }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; v_z = i_ph; }
   // (the paint's coordinates and the livery, see site/aircraft-shapes.mjs)
-  v_q = a_z; v_lv = int(i_lv + 0.5);
+  v_q = gear ? vec4(0.0) : a_z; v_lv = int(i_lv + 0.5);
   mat3 att = ry(-i_att.x) * rx(i_att.y);
   // (the outline about a pixel and a half wide, whatever the model's size, along the corner's normal averaged over
   // the faces that meet there, so the outline is one closed hull)
