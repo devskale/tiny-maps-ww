@@ -8075,10 +8075,14 @@ const WORLD_NAMES = WORLD && ["ar","bn","el","es-MX","fa","fr","he","hi","hu","i
   ? fetch(`/data/welt/names/${LANG}.json?v=${DV}`).then((r) => r.json()).catch(() => null) : Promise.resolve(null);
 // (each file asked for once, however many parts of the page want it)
 const WORLD_FILES = new Map();
-const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([fetch(`/data/welt/${file}?v=${DV}`).then((r) => r.json()), WORLD_NAMES]).then(([list, names]) => {
+// (a file that could not be read, as when a phone wakes and its network is not back yet, is asked again: up to five
+// times, 2, 4, 8 ... seconds apart. Kept as a failure, the world's capitals stayed away until the page was reloaded)
+const getWorld = (file, tries = 0) => fetch(`/data/welt/${file}?v=${DV}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .catch((err) => (tries < 5 ? new Promise((ok) => setTimeout(ok, 2000 * 2 ** tries)).then(() => getWorld(file, tries + 1)) : Promise.reject(err)));
+const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file, Promise.all([getWorld(file), WORLD_NAMES]).then(([list, names]) => {
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
-})).get(file);
+}).catch((err) => { WORLD_FILES.delete(file); throw err; })).get(file);
 if (WORLD) fetchWorld("staedte.json", "cities").then((list) => { CAPS = list.filter((c) => c.s); document.dispatchEvent(new Event("capitals")); }).catch(() => { CAPS = []; });
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
