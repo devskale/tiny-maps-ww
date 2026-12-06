@@ -5047,7 +5047,9 @@ function showPlace(c) {
     applyFilters();
   }
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
-  history.replaceState(history.state, "", (all ? "/" : `/${c.slug}`) + location.search + location.hash);
+  // (all of Austria is /oesterreich since the world became "/": with "/" here, a city page zoomed out wrote the world's
+  // address over the Austria view, and anything that reloaded it, or shared it, showed something else)
+  history.replaceState(history.state, "", (all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
