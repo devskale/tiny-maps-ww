@@ -117,8 +117,10 @@ export const NATIONAL = [
     credit: "\u00A9\uFE0E Land NRW", href: "https://www.bezreg-koeln.nrw.de/geobasis-nrw",
     full: "Digitale Orthophotos, \u00A9\uFE0E Land NRW (Geobasis NRW), dl-de/zero-2-0" },
   // (the 48 states, Hawaii, Puerto Rico and the US Virgin Islands; not Alaska: there the service shows 10 m SPOT
-  // pictures under licence, no sharper than Sentinel-2, and no territory across the date line)
-  { id: "us", url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", box: [-161, 17.5, -64.4, 49.5], max: 16,
+  // pictures under licence, no sharper than Sentinel-2, and no territory across the date line. From its tiles of 13:
+  // further out its pictures are no sharper than Sentinel-2 and reach far into the sea, so a coast's large tiles
+  // stood out in steps)
+  { id: "us", url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", box: [-161, 17.5, -64.4, 49.5], max: 16, from: 13,
     border: LAND("USA", "PRI", "VIR"), loose: 3, coast: true,
     credit: "USGS The National Map", href: "https://www.usgs.gov/programs/national-geospatial-program/national-map",
     full: "USDA, USGS The National Map: Orthoimagery (public domain); map services and data available from U.S. Geological Survey, National Geospatial Program" },
