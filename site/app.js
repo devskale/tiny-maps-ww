@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206174646";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206174646";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206174646";
-const V = "20261206174646"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206190311";
+const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "47154a705468";
+const DV = "953250189ef2";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -4893,7 +4893,8 @@ function flyStep(ts) {
     // off, the usual end of a flight, said so; gone in the air: out of range)
     const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
     // (parked at the gate: the arrival's sounds may still be running; they end first, two and a half minutes at most)
-    if (now - f.lostAt > 4000 && !(parked && f.arr?.busy() && now - f.lostAt < 150000)) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    if (parked && now - f.lostAt > 4000 && f.arr && !f.arr.started && flySound()) f.arr.start();
+    if (now - f.lostAt > 4000 && !(parked && f.arr?.busy() && now - f.lostAt < 170000)) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;

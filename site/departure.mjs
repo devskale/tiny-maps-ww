@@ -243,20 +243,25 @@ export function createArrival({ cabin, say = () => {}, quiet = () => false } = {
       if (o.gs < 1 && o.v < 0.3) stopAt ??= o.t; else stopAt = null;
       const onStand = o.here?.cls === 4;
       if (stopAt == null || !((onStand && o.t - stopAt > 3) || (!o.here && o.t - stopAt > 60))) return;
-      startedAt = o.t;
-      for (const [s, key] of ARRIVAL) timers.push(setTimeout(() => {
-        if (quiet()) return;
-        if (key === "engines") cabin.enginesDown();
-        else if (key === "belts") cabin.beltsOffChime();
-        else if (key === "stir") cabin.cabinStir();
-        else if (key === "door") cabin.doorOpen();
-        else if (key === "empty") cabin.cabinEmpty();
-        else say(key);
-      }, s * 1000));
-      endAt = performance.now() + (60 + 95) * 1000;
+      begin(o.t);
     },
+    // (begun from outside: the readings stopped at the gate before the drawn aircraft had stood still there long)
+    start(t = performance.now() / 1000) { if (startedAt == null) begin(t); },
     get started() { return startedAt != null; },
     busy: () => endAt != null && performance.now() < endAt,
     stop() { for (const t of timers) clearTimeout(t); timers = []; endAt = null; },
   };
+  function begin(t0) {
+    startedAt = t0;
+    for (const [s, key] of ARRIVAL) timers.push(setTimeout(() => {
+      if (quiet()) return;
+      if (key === "engines") cabin.enginesDown();
+      else if (key === "belts") cabin.beltsOffChime();
+      else if (key === "stir") cabin.cabinStir();
+      else if (key === "door") cabin.doorOpen();
+      else if (key === "empty") cabin.cabinEmpty();
+      else say(key);
+    }, s * 1000));
+    endAt = performance.now() + (60 + 95) * 1000;
+  }
 }
