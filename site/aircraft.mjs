@@ -676,8 +676,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       last = q;
     }
     // the rest: the great circle to the destination in pieces of at most 60 km, the height along a plausible profile
+    // (only in the air above 1,000 m and on an overview, below zoom 12: on the ground, on take-off and landing and close
+    // up behind the aircraft a line shooting off its nose to a far city tells nothing and is in the way)
     const to = routeSel.to;
-    if (to && Number.isFinite(to.lat) && !(p.base && !p.base.air && Math.hypot((to.lon - p.pose.lon) * 111320 * Math.cos(to.lat * R), (to.lat - p.pose.lat) * 111320) < 5000)) {
+    if (to && Number.isFinite(to.lat) && p.base?.air && p.pose.h > 1000 && map.getZoom() < 12) {
       const a = { lat: p.pose.lat, lon: p.pose.lon }, d = gcDist(a, to), n = Math.min(120, Math.max(4, Math.ceil(d / 60000)));
       const h0 = p.pose.h, climbing = (p.base?.vr || 0) > 2.5 && h0 < 9000, cruise = climbing ? Math.min(11000, Math.max(h0, 3000 + d / 40)) : h0;
       let prev = { lat: a.lat, lon: a.lon, h: h0 }, at2 = 0;
@@ -1316,7 +1318,9 @@ void main() {
   // (close in, two planes standing over each other at a gate (drawn larger than they are, and their positions a
   // little off) have their wings at the same height, and the two fought over those pixels: each is lifted by its own
   // fraction of a metre, so one is always above)
-  float lift = u_sep > 0.5 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
+  // (close up a little lift per aircraft keeps two in the same place from flickering through each other; only in the air,
+  // on the ground it made them hover a metre or two over the runway)
+  float lift = u_sep > 0.5 || i_ll.z * 6378137.0 < 5.0 ? 0.0 : fract(i_ph * 0.142857) * 1.5;
   gl_Position = place(vec3(en * i_s, (p.z + lift) * i_s));
   // (far out each plane is drawn many times its size, and two near each other then cut through one another in space,
   // a different part of each missing every frame as they move: there every plane gets its own thin layer of depth,
