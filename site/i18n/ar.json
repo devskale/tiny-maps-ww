@@ -453,7 +453,7 @@
   "Schnell": "سريع",
   "Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}": "خريطة العالم هنا الآن. أماكن مفضلة نُقلت من هناك: {n}",
   "Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.": "خريطة العالم هنا الآن. انتقلت معها مفضلتك وإعداداتك.",
-  "Miniatur gibt es vorerst nur über Österreich. Anderswo bleibt die Weltkarte im Spiel-Look.": "نمط «مجسّم» متاح حاليًا للنمسا فقط. في غيرها تبقى خريطة العالم بنمط «لعبة».",
+  "Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.": "يرسم نمط «مجسّم» العالم كله من صور الأقمار الصناعية، والبلدان ذات الصور الجوية المفتوحة بتفاصيل حادة. في غيرها يعود نمط «لعبة» عند الاقتراب الشديد.",
   "Aus Google Maps laden": "استيراد من Google Maps",
   "Gespeicherte Orte und Listen aus Google Takeout.": "الأماكن المحفوظة والقوائم من Google Takeout.",
   "Aus Google Maps": "من Google Maps",

@@ -3,9 +3,10 @@
 //   from the device when the server is slow or out of reach
 // - code, data, fonts, icons (addresses carry a version): from the device, kept until a new version replaces them
 // - map tiles from OpenFreeMap: from the device when there, else fetched and kept (the most recent 2000, about 100 MB)
-// - the Miniatur look's aerial photos (basemap.at and the City of Vienna, both on mapsneu.wien.gv.at): the same, in a
-//   cache of their own (the most recent 3000, JPEGs of 15 to 20 KB: about 50 to 60 MB), so a view seen before and
-//   zooming back out come from the device. Only readable answers are kept (CORS, as the map asks for them: an opaque
+// - the Miniatur look's aerial photos (basemap.at and the City of Vienna, both on mapsneu.wien.gv.at) and, on the world
+//   map, its satellite pictures (NASA's Blue Marble on gibs.earthdata.nasa.gov, EOX's Sentinel-2 cloudless 2016 on
+//   tiles.maps.eox.at): the same, in a cache of their own (the most recent 4000, JPEGs of 12 to 25 KB: about 70 to 80
+//   MB), so a view seen before and zooming back out come from the device; nothing fetched ahead (EOX's fair use). Only readable answers are kept (CORS, as the map asks for them: an opaque
 //   one could not be drawn and would count as megabytes against the quota)
 // - /api/ (routes, departures, search): always live, never kept here
 const VERSION = "20261206015553";
@@ -14,7 +15,7 @@ const VOICE_VERSION = "0";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
-const MAX_TILES = 2000, MAX_ORTHO = 3000;
+const MAX_TILES = 2000, MAX_ORTHO = 4000;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -113,5 +114,8 @@ self.addEventListener("fetch", (e) => {
     if (url.pathname === "/planet") return e.respondWith(described(req, e));
   }
   if (url.hostname === "mapsneu.wien.gv.at" && /^\/(basemap\/bmaporthofoto30cm|wmts\/lb\/farbe)\/.*\/\d+\/\d+\/\d+\.jpe?g$/.test(url.pathname))
+    return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
+  if ((url.hostname === "gibs.earthdata.nasa.gov" && /^\/wmts\/epsg3857\/best\/BlueMarble_NextGeneration\/.*\/\d+\/\d+\/\d+\.jpeg$/.test(url.pathname))
+    || (url.hostname === "tiles.maps.eox.at" && /^\/wmts\/1\.0\.0\/s2cloudless_3857\/.*\/\d+\/\d+\/\d+\.jpg$/.test(url.pathname)))
     return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
 });

@@ -453,7 +453,7 @@
   "Schnell": "速い",
   "Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}": "世界地図はこちらに移りました。引き継いだお気に入り：{n}件",
   "Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.": "世界地図はこちらに移りました。お気に入りと設定も引き継がれています。",
-  "Miniatur gibt es vorerst nur über Österreich. Anderswo bleibt die Weltkarte im Spiel-Look.": "ミニチュアは今のところオーストリアのみです。ほかの地域では、世界地図はゲームの見た目のままです。",
+  "Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.": "ミニチュアは世界全体を衛星画像から描き、航空写真が公開されている国はくっきりと描きます。それ以外の場所では、ごく近くでゲームの見た目に戻ります。",
   "Aus Google Maps laden": "Google Mapsから読み込む",
   "Gespeicherte Orte und Listen aus Google Takeout.": "Google Takeoutの保存した場所とリスト。",
   "Aus Google Maps": "Google Mapsから",

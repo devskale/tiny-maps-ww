@@ -453,7 +453,7 @@
   "Schnell": "Rápido",
   "Die Weltkarte ist jetzt hier. Favoriten von dort übernommen: {n}": "El mapa del mundo ahora está aquí. Favoritos traídos de allá: {n}",
   "Die Weltkarte ist jetzt hier. Deine Favoriten und Einstellungen sind mitgekommen.": "El mapa del mundo ahora está aquí. Tus favoritos y tu configuración llegaron con él.",
-  "Miniatur gibt es vorerst nur über Österreich. Anderswo bleibt die Weltkarte im Spiel-Look.": "Por ahora, Miniatura solo cubre Austria. En otros lugares, el mapa del mundo conserva el estilo Juego.",
+  "Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.": "Miniatura pinta todo el mundo con imágenes satelitales, y con todo detalle los países con fotos aéreas abiertas. En otros lugares, muy de cerca vuelve el estilo Juego.",
   "Aus Google Maps laden": "Importar de Google Maps",
   "Gespeicherte Orte und Listen aus Google Takeout.": "Lugares guardados y listas de Google Takeout.",
   "Aus Google Maps": "De Google Maps",
