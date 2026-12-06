@@ -163,7 +163,7 @@ function program(gl, vs, fs) {
 const PAGES = {
   pfd: [512, 512, 0], nd: [512, 512, 0], ewd: [512, 512, 400], sd: [512, 512, 900],
   pfdw: [768, 512, 0], ndw: [768, 512, 0], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
-  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000],
+  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000], apl: [256, 16, 0],
 };
 function paintPage(name, g, w, h, s, style) {
   if (name === "pfd" || name === "pfdw") return pfd(g, w, h, s, style);
@@ -306,6 +306,19 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
     n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
   }
+  // the autopilot and EFIS panels' lights that follow the flight, from the modes the aircraft sends (the autopilot, the
+  // approach, VNAV, LNAV, altitude hold); the autothrust taken as on whenever the autopilot flies in the air (it is not
+  // in the data), the flight directors on, LS pressed on an approach the geometry finds
+  const lightOn = () => {
+    const md = new Set(vals.modes || []), ap = md.has("autopilot"), appr = md.has("approach");
+    const st = { ap, ap2: ap && appr, athr: ap && !vals.ground, loc: appr, appr, fd: true, ls: !!vals.app, vnav: md.has("vnav"), lnav: md.has("lnav"), alt: md.has("althold") };
+    return (S.apl || []).map((k) => (st[k] ? 1 : 0));
+  };
+  function paintLights(g, w, h) {
+    const on = lightOn(), n = on.length || 1;
+    g.fillStyle = "#101214"; g.fillRect(0, 0, w, h);
+    on.forEach((o, i) => { g.fillStyle = o ? "#3BE36B" : "#1E2326"; g.fillRect((i * w) / n + 2, 2, w / n - 4, h - 4); });
+  }
   // what each page shows, rounded to about a quarter of its pixels: a page is painted and uploaded again only when
   // that changes, at most 30 times a second (a quiet cruise repaints almost nothing)
   const q = (v, s) => Math.round((v || 0) / s);
@@ -325,6 +338,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       case "sasi": return String(q(airData(s).ias, 1));
       case "salt": return String(q(s.alt, 10));
       case "six": return [q(s.pitch, 0.1), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.2), q(s.alt, 1), q(s.vs, 10), q(hd, 0.1)].join();
+      case "apl": return lightOn().join("");
       case "lcd": { const A = airData(s); return [sel, s.ground, (s.alt ?? 0) > 28000, Math.round(A.ias), A.mach.toFixed(3)].join(); }
       case "baro": return [s.std, s.qnh].join();
       case "xpdr": return s.squawk || "";
@@ -341,7 +355,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       const key = keyOf(name, vals);
       if (!force && key === p.key) continue;
       p.key = key; p.at = now;
-      paintPage(name, p.g, p.w, p.h, vals, style);
+      if (name === "apl") paintLights(p.g, p.w, p.h); else paintPage(name, p.g, p.w, p.h, vals, style);
       // (the page into its place: WebGL's rows run bottom up, the texture's v from the bottom as the quads take it)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);
     }

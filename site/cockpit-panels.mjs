@@ -91,6 +91,10 @@ export const EFIS = {
     buttons: [[0.1, 0.88, "WXR"], [0.22, 0.88, "STA"], [0.34, 0.88, "WPT"], [0.46, 0.88, "ARPT", 1], [0.58, 0.88, "DATA"], [0.7, 0.88, "POS"], [0.82, 0.88, "TERR"]] },
 };
 export const styleOf = (th) => (th.style === "airbus" ? "airbus" : "boeing");
+// the systems' names over the overhead's buttons and the annunciators' legends (small; from a seat away they read as
+// fine light marks, as on the real ones)
+const NAMES = ["PUMP", "ENG 1", "ENG 2", "BAT 1", "BAT 2", "GEN 1", "GEN 2", "PACK 1", "PACK 2", "X FEED", "APU BLEED", "BLUE", "GREEN", "YELLOW", "WING", "PROBE", "HOT AIR", "BUS TIE", "AC ESS", "GALY", "L TK", "R TK", "CTR TK", "MODE", "PTU", "RAM AIR", "IDG 1", "SEAT BELTS", "NAV", "BEACON", "STROBE", "LAND"];
+const ANN = ["LOW PRESSURE", "OVERHEAT", "VALVE OPEN", "BYPASS", "FAULT", "OFF", "DRIVE", "TRANSFER BUS", "STANDBY PWR", "PACK", "BLEED TRIP", "DUCT OVHT", "AUTO FAIL", "ON"];
 
 /* ---------- the painters ---------- */
 export const PANELS = {
@@ -157,18 +161,31 @@ export const PANELS = {
       for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) {
         if ((kind === "elec" || kind === "gauge") && a === 0) continue;
         const cx = x + (ww / cols) * (b + 0.5), cy = y + 22 + ((hh - 22) / rows) * (a + 0.5);
+        const name = NAMES[Math.floor(r() * NAMES.length)];
         if (kind === "pb" || kind === "adirs") {
-          const sz = 18; g.fillStyle = "#202428"; rr(g, cx - sz / 2, cy - sz / 2, sz, sz, 2); g.fill(); g.strokeStyle = "rgba(255,255,255,0.15)"; g.lineWidth = 1; g.stroke();
-          const lit = r(); if (lit < 0.1) { g.fillStyle = "#E8EEF4"; g.fillRect(cx - 6, cy + 2, 12, 3); if (q) { q.fillStyle = "#DDE6F0"; q.fillRect(cx - 6, cy + 2, 12, 3); } }
-          else if (lit < 0.14) { g.fillStyle = "#FFAE00"; g.fillRect(cx - 6, cy - 5, 12, 3); if (q) { q.fillStyle = "#FFA000"; q.fillRect(cx - 6, cy - 5, 12, 3); } }
-          g.fillStyle = th.legend; g.fillRect(cx - 7, cy - sz / 2 - 5, 14, 1.6);
+          // (an Airbus push button: its system's name over it, backlit; on its face two lit segments, FAULT amber above,
+          // OFF white or ON blue or AVAIL green below, dark unless lit)
+          const sz = 20, x0 = cx - sz / 2, y0 = cy - sz / 2 + 3;
+          g.fillStyle = "#0C0E10"; rr(g, x0 - 1.5, y0 - 1.5, sz + 3, sz + 3, 2.5); g.fill();
+          const m = g.createLinearGradient(0, y0, 0, y0 + sz); m.addColorStop(0, "#3C4147"); m.addColorStop(1, "#202428");
+          g.fillStyle = m; rr(g, x0, y0, sz, sz, 2); g.fill(); g.strokeStyle = "rgba(255,255,255,0.16)"; g.lineWidth = 0.8; g.stroke();
+          g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x0 + 2, y0 + sz / 2 - 0.5, sz - 4, 1);
+          const t = r(), low = t < 0.08 ? ["OFF", "#F2F4F6"] : t < 0.15 ? ["ON", "#56AEFF"] : t < 0.18 ? ["AVAIL", "#3BE36B"] : null, fault = t > 0.97;
+          const seg = (text, y, lit, c) => { for (const [cv, on] of [[g, lit], [q, lit]]) { if (!cv || (cv === q && !on)) continue; cv.font = `700 5.5px ${FONT}`; cv.textAlign = "center"; cv.textBaseline = "middle"; cv.fillStyle = on ? c : "rgba(220,226,232,0.16)"; cv.fillText(text, cx, y); } };
+          seg("FAULT", y0 + sz * 0.28, fault, "#FFAE00");
+          seg(low ? low[0] : r() < 0.6 ? "OFF" : "ON", y0 + sz * 0.73, !!low, low ? low[1] : "#FFF");
+          say(g, q, name, cx, y0 - 4.5, 5, th);
         } else if (kind === "tog") {
+          // (a Boeing toggle: its boss and bat; some under a guard, red or yellow; the legend under it)
           g.fillStyle = "#16181B"; g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
           g.fillStyle = "#D9DCDF"; rr(g, cx - 2.5, cy - 13, 5, 13, 2.5); g.fill();
-          g.fillStyle = th.legend; g.fillRect(cx - 7, cy + 9, 14, 1.6);
+          if (r() < 0.2) { const c = r() < 0.5 ? "200,40,40" : "220,180,40"; g.fillStyle = `rgba(${c},0.38)`; rr(g, cx - 6.5, cy - 16, 13, 20, 2); g.fill(); g.strokeStyle = `rgba(${c},0.85)`; g.lineWidth = 1; g.stroke(); }
+          say(g, q, name, cx, cy + 11, 4.6, th);
         } else if (kind === "ann") {
-          const on = r() < 0.15; g.fillStyle = "#0E1012"; g.fillRect(cx - 12, cy - 6, 24, 12);
-          g.fillStyle = on ? "#4C9BFF" : "rgba(255,255,255,0.08)"; g.fillRect(cx - 9, cy - 2, 18, 4); if (on && q) { q.fillStyle = "#4C9BFF"; q.fillRect(cx - 10, cy - 3, 20, 6); }
+          // (an annunciator: its legend in two lines, amber or blue when lit, a ghost of it when not)
+          const on = r() < 0.15, c = r() < 0.5 ? "#FFAE00" : "#56AEFF", words = ANN[Math.floor(r() * ANN.length)];
+          g.fillStyle = "#0B0C0E"; g.fillRect(cx - 13, cy - 7, 26, 14);
+          for (const [cv, lit] of [[g, on], [q, on]]) { if (!cv || (cv === q && !lit)) continue; cv.font = `700 4.6px ${FONT}`; cv.textAlign = "center"; cv.textBaseline = "middle"; cv.fillStyle = lit ? c : "rgba(220,226,232,0.12)"; words.split(" ").slice(0, 2).forEach((w2, i) => cv.fillText(w2, cx, cy - 2.4 + i * 4.8)); }
         } else {
           g.fillStyle = "#121417"; g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.fill();
           const m = g.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 9); m.addColorStop(0, "#8D949B"); m.addColorStop(1, "#2B3035");

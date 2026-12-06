@@ -372,13 +372,21 @@ function glareshield(m, spec, S, C, tile, ring) {
     }
     if (L.wheel) m.box(Fa, U(L.wheel), V(L.ky), d + 0.006, 0.008, 0.016, 0.006, col("#202326"), { r: 0.006, bevel: 0.003, occ: 0.9, m: 5 });
     L.windows.forEach((f, i) => S.displays.push({ page: "lcd", sub: [i, 0, L.windows.length, 1], F: Fa, x: U(f), y: V(L.wy), z: d + 0.001, w: g.ap.w * L.ww, h: g.ap.h * L.wh }));
+    // (the buttons whose lights follow the flight: their lit bars, one share each of the "apl" page)
+    const airbusAp = styleOf(spec.th) === "airbus", LIVE = airbusAp ? { AP1: "ap", AP2: "ap2", "A/THR": "athr", LOC: "loc", APPR: "appr", FD: "fd", LS: "ls" } : { "CMD A": "ap", VNAV: "vnav", LNAV: "lnav", "ALT HLD": "alt", APP: "appr", "VOR LOC": "loc" };
+    S.apl = []; const apd = [];
+    const live = (Fr, x, y, z, w, h, key) => { const dd = { page: "apl", F: Fr, x, y, z, w, h }; S.apl.push(key); apd.push(dd); S.displays.push(dd); };
+    const bw = (airbusAp ? 0.05 : 0.042) * g.ap.w, bh = 0.2 * g.ap.h;
+    for (const [u, v, t] of L.buttons) if (LIVE[t]) live(Fa, U(u), V(v + 0.056), d + 0.0012, bw * 0.62, bh * 0.16, LIVE[t]);
     if (g.efis) for (const s of [1, -1]) {
       const yy = g.efis * s, xx = lipL[0][1] - 0.004 - Math.max(0, Math.abs(yy) - 0.5) * 0.1;
       const Fe = panelFrame([xx, yy, z], 4), E = EFIS[styleOf(spec.th)], ew = g.efisW, eh = g.ap.h * 0.95;
       m.box(Fe, 0, 0, 0.015, ew / 2, eh / 2, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
       for (const f of E.knobs) m.cyl(Fe, (f - 0.5) * ew, (0.5 - E.ky) * eh, 0.03, 0.046, 0.015, 0.0135, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5, seg: 20, knurl: 0.07 });
       if (E.window) S.displays.push({ page: "baro", F: Fe, x: (E.window[0] - 0.5) * ew, y: (0.5 - E.window[1]) * eh, z: 0.0305, w: E.window[2] * ew, h: E.window[3] * eh });
+      for (const [u, v, t] of E.buttons) if (LIVE[t]) live(Fe, (u - 0.5) * ew, (0.5 - (v + 0.05)) * eh, 0.0306, 0.085 * ew * 0.62, 0.18 * eh * 0.16, LIVE[t]);
     }
+    apd.forEach((dd, i) => { dd.sub = [i, 0, apd.length, 1]; });
   }
 }
 
