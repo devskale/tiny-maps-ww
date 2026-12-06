@@ -12,7 +12,7 @@
 // deploy for a year and the cockpit failed with "does not provide an export")
 const { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 const { FAMILIES, familyOf, build } = await import(new URL("./cockpit-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-const { atlas, pfd, nd, ewd, sd, mcdu, lcd, six, xpdr, baro } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { atlas, pfd, nd, ndRange, ewd, sd, mcdu, lcd, six, xpdr, baro } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);
@@ -268,7 +268,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   // that changes, at most 30 times a second (a quiet cruise repaints almost nothing)
   const q = (v, s) => Math.round((v || 0) / s);
   function keyOf(name, s) {
-    const hd = s.hdg ?? 0, to = s.to ? [s.to.id, q(s.to.brg - hd, 0.1), q(s.to.dist, 0.1)].join() : "";
+    // (the map moves with the aircraft: its places by bearing and by distance in steps of a 300th of the range)
+    const hd = s.hdg ?? 0, rg = ndRange(s), to = s.to ? [s.to.id, rg, q(s.to.brg - hd, 0.1), q(s.to.dist, rg / 300)].join() : "";
     const sel = [s.selAlt, s.selHdg, s.qnh, s.std, s.modes?.join("+")].join();
     const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg].join();
     const pf = [q(s.pitch, 0.04), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.1), q(s.alt, 1), q(s.vs, 25), q(hd, 0.06), s.phase, s.ground, sel].join();

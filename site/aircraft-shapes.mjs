@@ -51,7 +51,13 @@ const FAM = {
   a350: { nose: "a350", cockpit: "a350", D: 5.96, Dh: 6.09, hb: 2.45, H: 17.05, sw: 31.9, A: 442, taper: 0.2, dih: 5.5, ey: [0.33], tip: "curved", wl: 3.2, eng: "wing", engT: "trentxwb", tail: "conv", finSw: 42, tpS: 18.6, main: 0.5, wheels: 4, pitch: 0.635, winZ: 0.22, winH: 0.42, winW: 0.3, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.3, 0.64, 0.87], exits: [], lt: 0.25, ln: 1.2 },
   b777: { nose: "b777", cockpit: "b777", D: 6.2, Dh: 6.2, hb: 2.5, H: 18.5, sw: 31.6, A: 436.8, taper: 0.2, dih: 6, ey: [0.31], tip: "raked", eng: "wing", engT: "ge90", tail: "conv", finSw: 42, tpS: 21.5, main: 0.49, wheels: 6, pitch: 0.635, winZ: 0.22, winH: 0.38, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.09, 0.27, 0.48, 0.66, 0.86], exits: [], lt: 0.24, ln: 1.15 },
   b787: { nose: "b787", cockpit: "b787", D: 5.77, Dh: 5.97, hb: 2.4, H: 17.0, sw: 32.2, A: 377, taper: 0.2, dih: 6, ey: [0.32], tip: "raked", eng: "wing", engT: "genx1b", tail: "conv", finSw: 42, tpS: 19.5, main: 0.5, wheels: 4, pitch: 0.61, winZ: 0.24, winH: 0.47, winW: 0.27, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.3, 0.62, 0.87], exits: [], lt: 0.25, ln: 1.25 },
-  b747: { nose: "b747", cockpit: "b747", D: 6.5, Dh: 6.5, hb: 2.55, H: 19.4, sw: 37.5, A: 524.9, taper: 0.22, dih: 7, ey: [0.39, 0.66], tip: "canted", wl: 1.8, eng: "wing", engT: "cf6", tail: "conv", finSw: 45, finCk: 0.86, efwd: 0.85, tpS: 22.2, main: 0.52, wheels: 4, body: [4, 4], pitch: 0.508, winZ: 0.18, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.3, 0.5, 0.66, 0.86], exits: [], lt: 0.24, ln: 1.05, hump: 0.43 },
+  // (the 747: its fuselage, wing, engines, tail and gear from Boeing's drawings, see G747; wg the wing: root leading edge
+  // at the fuselage's side and its chord, the tip's leading edge and chord, the trailing edge's kink (span, x); ex, ez
+  // the engines' inlets (x) and centre heights; fin: root leading edge, root chord, tip leading edge, tip chord, top;
+  // tp the tailplane: root leading edge, root chord, tip leading edge, tip chord, root height, root's span; gx, gy the
+  // nose, wing and body gear's stations and the wing and body gear's track halves; all metres from the nose)
+  b747: { nose: "b747", cockpit: "b747", prof: 1, D: 6.5, Dh: 7.22, hb: 1.95, H: 19.4, sw: 37.5, A: 524.9, taper: 0.26, dih: 7, ey: [0.3625, 0.652], tip: "canted", wl: 1.8, eng: "wing", engT: { d: 2.75, l: 4.6, core: 1.4 }, tail: "conv", finSw: 50, tpS: 22.17, main: 0.48, wheels: 4, body: [4, 4], pitch: 0.508, winZ: 0.03, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.134, 0.266, 0.433, 0.6, 0.78], exits: [], lt: 0.24, ln: 1.05,
+    deck747: [20.5, 29.8], upWin: [9.6, 21.0], upDoors: [0.216], wg: [21.1, 15.0, 46.4, 3.9, 12.8, 38.9], ex: [23.0, 32.2], ez: [-3.13, -2.1], fin: [54.6, 12.0, 66.6, 4.05, 13.66], tp: [58.8, 10.0, 67.2, 2.6, 2.1, 1.8], gx: [7.75, 33.35, 36.42], gy: [5.5, 1.92] },
   a380: { nose: "a380", cockpit: "a380", D: 7.14, Dh: 8.41, hb: 2.7, H: 24.09, sw: 33.5, A: 845, taper: 0.2, dih: 5.6, ey: [0.38, 0.64], tip: "fence", wl: 1.6, eng: "wing", engT: "trent900", tail: "conv", finSw: 42, tpS: 30.4, main: 0.52, wheels: 4, body: [6, 6], pitch: 0.533, winZ: -0.28, winH: 0.36, winW: 0.25, deck: 0.47, doorW: 1.07, doorH: 1.93, doors: [0.12, 0.3, 0.5, 0.66, 0.84], upDoors: [0.2, 0.52, 0.82], exits: [], lt: 0.24, ln: 1.0 },
   md11: { nose: "b777", cockpit: "b767", D: 6.02, Dh: 6.02, hb: 2.3, H: 17.6, sw: 35, A: 338.9, taper: 0.22, dih: 6, ey: [0.32], tip: "canted", wl: 2.2, eng: "wing", engT: "cf6_50", tail: "conv", trijet: 1, finSw: 42, tpS: 18.0, main: 0.51, wheels: 4, body: [2], pitch: 0.508, winZ: 0.2, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.32, 0.6, 0.82], exits: [], lt: 0.22, ln: 1.15 },
   rj85: { nose: "regional", cockpit: "crj", D: 3.56, Dh: 3.56, hb: 0.9, H: 8.6, sw: 15, A: 77.3, taper: 0.36, dih: -3, high: true, ey: [0.24, 0.42], tip: "none", eng: "wing", engT: "lf507", tail: "T", finSw: 38, tpS: 11.1, main: 0.52, wheels: 2, pitch: 0.53, winZ: 0.15, winH: 0.33, winW: 0.24, doorW: 0.8, doorH: 1.83, doors: [0.12, 0.85], exits: [], lt: 0.27, ln: 1.4 },
@@ -117,11 +123,12 @@ const TYPES = {
   b789: ["b787", { L: 62.81, S: 60.12 }],
   b78x: ["b787", { L: 68.28, S: 60.12, doors: [0.1, 0.28, 0.6, 0.72, 0.88] }],
   b744: ["b747", { L: 70.66, S: 64.44 }],
-  b748: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.42 }],
+  // (the -8: 4.1 m longer ahead of the wing, 1.48 m behind it, the upper deck 6.5 m longer; D6-58326-3, 2.2.2)
+  b748: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", plug: [4.1, 1.48], deck747: [27, 38], upWin: [10.0, 28.0], upDoors: [0.2], wg: [25.2, 15.2, 51.9, 2.6, 12.8, 43.0], ex: [27.25, 35.86], ey: [0.349, 0.619], fin: [60.2, 12.0, 72.2, 4.05, 13.66], tp: [64.4, 10.0, 72.8, 2.6, 2.1, 1.8], tpS: 21.99, gx: [7.74, 37.4, 40.47], doors: [0.125, 0.3, 0.455, 0.631, 0.796] }],
   // (the freighters, -400F and -8F: the short upper deck, no cabin windows, the main deck's side cargo door aft of the
   // wing; told apart from the passenger ones by their operator, see freighterOf)
-  b74f: ["b747", { L: 70.66, S: 64.44, hump: 0.28, freighter: 1, doors: [0.1], cargoDoor: 0.74 }],
-  b48f: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", hump: 0.28, freighter: 1, doors: [0.1], cargoDoor: 0.75 }],
+  b74f: ["b747", { L: 70.66, S: 64.44, deck747: [13, 23], freighter: 1, doors: [0.134], cargoDoor: 0.74 }],
+  b48f: ["b747", { L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", plug: [4.1, 1.48], deck747: [13, 23], wg: [25.2, 15.2, 51.9, 2.6, 12.8, 43.0], ex: [27.25, 35.86], ey: [0.349, 0.619], fin: [60.2, 12.0, 72.2, 4.05, 13.66], tp: [64.4, 10.0, 72.8, 2.6, 2.1, 1.8], tpS: 21.99, gx: [7.74, 37.4, 40.47], freighter: 1, doors: [0.125], cargoDoor: 0.75 }],
   a388: ["a380", { L: 72.72, S: 79.75 }],
   md11: ["md11", { L: 61.6, S: 51.97, freighter: 1 }],
   dh8d: ["dh8", { L: 32.83, S: 28.42 }],
@@ -336,7 +343,8 @@ const CPW = {
   b787: { xf: 0.3, xt: 0.56, x1: 0.78, x2: 0.78, hb: 0.42, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.95, pf: 1.0, post: 0.1, cpost: 0.03, drop: 0, lean: [0.36, 0.52, 0.3, 0.3], rad: 0.2, rim: 0.07, sag: 0.1 },
   a350: { xf: 0.32, xt: 0.54, x1: 0.71, x2: 0.84, hb: 0.44, hbs: 0, ht: 0.82, hts: 0, htf: 0.93, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, mask: 1, lean: [0.24, 0.36, 0.18, 0], rad: 0.12, rim: 0.08, sag: 0.04 },
   a380: { xf: 0.3, xt: 0.5, x1: 0.64, x2: 0.76, hb: 0.06, hbs: 0, ht: 0.45, hts: 0, htf: 0.47, pf: 1.65, post: 0.1, cpost: 0.03, drop: 0.12, lean: [0.24, 0.3, 0.18, 0], rad: 0.08, rim: 0.05, sag: 0 },
-  b747: { xf: 0.5, xt: 0.68, x1: 0.84, x2: 0.97, hb: 0.48, hbs: 0, ht: 0.74, hts: -0.03, htf: 0.82, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.25, lean: [0.26, 0.3, 0.2, 0.1], rad: 0.05, rim: 0.045, sag: 0 },
+  // (the 747 in metres: the windscreen from 4.55 m, the two side windows to 6.35 m, their lower edge level at 2.78 m)
+  b747: { m: 1, xf: 4.55, xt: 5.25, x1: 5.85, x2: 6.35, hb: 2.78, hbs: 0, ht: 3.32, hts: -0.06, htf: 3.5, pf: 1.05, post: 0.09, cpost: 0.05, drop: 0.14, lean: [0.25, 0.3, 0.22, 0.12], rad: 0.06, rim: 0.045, sag: 0 },
   turbo: { xf: 0.34, xt: 0.6, x1: 0.82, x2: 1.0, hb: 0.42, hbs: 0.02, ht: 0.86, hts: -0.04, htf: 0.95, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0.35, lean: [0.24, 0.3, 0.2, 0.1], rad: 0.06, rim: 0.045, sag: 0 },
   biz: { xf: 0.44, xt: 0.72, x1: 0.92, x2: 0.92, hb: 0.48, hbs: 0.05, ht: 0.88, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.05, cpost: 0.03, drop: 0, lean: [0.24, 0.36, 0.3, 0], rad: 0.12, rim: 0.05, sag: 0 },
 };
@@ -352,10 +360,66 @@ const NOSE = {
   b787: { tip: -0.26, top: [2.0, 0.66], bot: [2.3, 0.5], side: [2.2, 0.52] },
   a350: { tip: -0.3, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52] },
   a380: { tip: -0.42, top: [2.0, 0.66], bot: [2.4, 0.46], side: [2.3, 0.5] },
-  b747: { tip: -0.3, top: [2.3, 0.52], bot: [2.3, 0.5], side: [2.3, 0.5] },
+  // (the 747's from Boeing's drawings: G747)
   turbo: { tip: -0.28, top: [1.7, 0.7], bot: [2.1, 0.56], side: [1.9, 0.6] },
   biz: { tip: -0.25, top: [1.5, 0.85], bot: [1.9, 0.6], side: [1.6, 0.68] },
 };
+/* ---------- the 747 from Boeing's dimensioned drawings ("747-400 Airplane Characteristics for Airport Planning",
+   D6-58326-1 rev F: 2.2.1 the general dimensions, 2.3.1 the ground clearances, 2.5.1 the cabin cross-sections; the 747-8
+   from D6-58326-3 rev E, 2.2.2), measured off the drawings at their scale (numbers only, nothing traced into the product).
+   Metres back from the nose tip; heights over the main fuselage's centre line (the fuselage 6.5 m wide, 7.22 m high).
+   The nose: per station its top, bottom and half width from above; then the upper deck level at 4.46 m (0.85 m over
+   the main deck's top) and fairing down into it, the cylinder, and the tail cone with its straight upswept underside.
+   Sections: below their widest height half an ellipse; above it narrowing toward the top (k: the forward cabin's section
+   at 5.5 m is an egg pointed at the top, the upper deck's a tall rounded arch) ---------- */
+const G747 = {
+  x: [0, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 8, 9, 10, 11, 12, 13, 14],
+  top: [-0.26, 0.09, 0.24, 0.4, 0.53, 0.72, 0.87, 1.15, 1.4, 1.68, 1.93, 2.18, 2.46, 2.84, 3.21, 3.58, 3.8, 3.96, 4.05, 4.21, 4.3, 4.39, 4.44, 4.46, 4.46, 4.46],
+  bot: [-0.26, -0.61, -0.76, -0.92, -1.03, -1.22, -1.4, -1.62, -1.84, -2.06, -2.21, -2.37, -2.52, -2.65, -2.77, -2.87, -2.96, -3.05, -3.12, -3.24, -3.33, -3.43, -3.49, -3.52, -3.58, -3.61],
+  hw: [0, 0.35, 0.5, 0.66, 0.77, 0.97, 1.12, 1.32, 1.46, 1.6, 1.73, 1.87, 1.98, 2.09, 2.21, 2.32, 2.41, 2.51, 2.59, 2.74, 2.9, 3.01, 3.08, 3.15, 3.19, 3.23],
+  // the tail cone (the -400's stations; the fuselage ends at 68.7 m, the fin's tip overhangs to 70.67)
+  tx: [38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 63, 64, 65, 66, 66.5, 67, 67.5, 68, 68.4, 68.7],
+  ttop: [3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.61, 3.6, 3.57, 3.52, 3.45, 3.4, 3.34, 3.27, 3.18, 3.08, 2.95],
+  tbot: [-3.61, -3.57, -3.5, -3.39, -3.24, -2.96, -2.52, -2.09, -1.65, -1.22, -0.81, -0.34, 0.06, 0.28, 0.5, 0.72, 0.93, 1.04, 1.15, 1.29, 1.43, 1.62, 2.1],
+  thw: [3.25, 3.25, 3.25, 3.24, 3.23, 3.19, 3.12, 2.99, 2.77, 2.52, 2.18, 1.82, 1.46, 1.29, 1.12, 0.94, 0.75, 0.66, 0.56, 0.46, 0.36, 0.26, 0.17],
+  R: 3.61, W: 3.25, deck: 4.46,
+};
+// a variant's fuselage: the -8's plugs (4.1 m ahead of the wing, 1.48 m behind it), the upper deck's level end and the end
+// of its fairing (the -400 20.5 and 29.8 m, the -8 27 and 38 m, the freighters' short one 13 and 23 m)
+function body747(sp) {
+  const G = G747, p1 = sp.plug?.[0] || 0, p2 = sp.plug?.[1] || 0, [h0, h1] = sp.deck747;
+  // (a station of this variant to the -400's: inside a plug the cylinder)
+  const toBase = (x) => (x < 16 ? x : x < 16 + p1 ? 16 : x < 46 + p1 ? x - p1 : x < 46 + p1 + p2 ? 46 : x - p1 - p2);
+  const lerpT = (xs, ys, x) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const end = 68.7 + p1 + p2;
+  // the upper deck's top: the nose's own up to 11 m, level, then fairing down (slowly at first, as drawn)
+  const deckTop = (x) => {
+    if (x <= h0) return x < 11 ? lerpT(G.x, G.top, x) : G.deck;
+    const t = clamp((x - h0) / (h1 - h0), 0, 1), u = Math.pow(t, 1.4);
+    return G.deck - (G.deck - G.R) * u * u * (3 - 2 * u);
+  };
+  const at = (x) => {
+    const b = toBase(x);
+    let t, bo, w;
+    if (b <= 14) { t = lerpT(G.x, G.top, b); bo = lerpT(G.x, G.bot, b); w = lerpT(G.x, G.hw, b); }
+    else if (b < 38) { t = G.R; bo = -G.R; w = G.W; }
+    else { t = lerpT(G.tx, G.ttop, b); bo = lerpT(G.tx, G.tbot, b); w = lerpT(G.tx, G.thw, b); }
+    t = Math.max(t, x < h1 ? deckTop(x) : t);
+    // (the widest height: the nose's egg at 45 % of its height, the cabin's middle, the tail cone's middle)
+    const zw = (bo + 0.45 * (t - bo)) * (1 - sm(7, 12, b)) + ((t + bo) / 2) * sm(38, 48, b);
+    // (how much the section narrows above it: the nose's egg most, the upper deck's arch less, none behind it)
+    const kn = b < 5.5 ? 0.12 + 0.31 * sm(0, 5.5, b) : 0.43 - 0.19 * sm(5.5, 12, b);
+    const k = x < h0 ? kn : kn * (1 - sm(h0, h1, x));
+    return { t, b: bo, w, zw, k };
+  };
+  // the stations: dense round the nose and the fairing, a few along the cylinder, the tail cone's
+  const all = [0.004, ...G.x.slice(1), 16, 18, h0 - 2, h0, h1 + 1.5, 32 + p1, 36 + p1, ...G.tx.map((x) => x + p1 + p2)];
+  for (let i = 1; i <= 10; i++) all.push(h0 + (h1 - h0) * i / 10);
+  const xs = [];
+  for (const x of all.sort((a, b) => a - b)) if (!xs.length || x > xs[xs.length - 1] + 0.08) xs.push(x);
+  return { at, xs, end };
+}
 function modelRow(sp) {
   const r = new Float32Array(64), L = sp.L, Rr = sp.D / 2, Rz = sp.Dh / 2, ln = sp.ln * sp.D;
   // windows: from behind the front door to before the rear one (or to the tail cone), at winZ of the half height
@@ -367,22 +431,24 @@ function modelRow(sp) {
   const phiC = Math.acos(clamp(sp.winZ, -0.95, 0.95)), phiH = sp.winH / 2 / Rz;
   r.set([L, ln, Rr, Rz], 0);
   r.set([w0, w1, phiC, phiH], 4);
-  // the second row: the A380's upper deck on the fuselage, the 747's in its hump (on its own surface, 1; its half
-  // height for the windows' size)
-  const humpH = sp.D * 0.3;
+  // the second row: the A380's upper deck, the 747's (both on the fuselage; the 747's angle from the top where its
+  // section reaches the windows' height, 2.79 m, and the row's half height in that angle)
   if (sp.deck) r.set([L * 0.13, L * (1 - sp.lt) - 0.5, Math.acos(sp.deck), phiH * 0.95], 8);
-  else if (sp.hump) r.set([ln * 0.6 + 2.4, L * sp.hump - 3.5, 1.2, sp.winH / 2 / humpH], 8);
-  r.set([sp.pitch, sp.winW / sp.pitch, sp.hump ? 1 : 0, sp.hump ? humpH : Rz], 12);
+  // (the 747's rows by height as drawn: the main deck's from 2 m behind the nose at 0.11 m, the upper deck's at 2.79 m;
+  // W3.w the metres a radian round its cockpit, for the cockpit windows' corners)
+  else if (sp.prof) { r.set([2.0, w1, 0.11, sp.winH / 2], 4); r.set([sp.upWin?.[0] || 0, sp.upWin?.[1] || 0, 2.79, sp.winH / 2], 8); }
+  r.set([sp.pitch, sp.winW / sp.pitch, sp.prof ? 2 : 0, sp.prof ? 1.4 : Rz], 12);
   r.set([0, 0, 0, 0, 0, 0, 0, 0].map((_, i) => doors[i] || 0), 16);
   r.set([sp.doorW, Math.acos(clamp(sp.winZ - 0.12, -0.95, 0.95)), sp.doorH / 2 / Rz, (sp.cargoDoor || 0) * L], 24);
-  r.set([0, 0, 0].map((_, i) => (sp.upDoors?.[i] || 0) * L).concat([sp.deck ? Math.acos(sp.deck - 0.05) : 0]), 28);
+  r.set([0, 0, 0].map((_, i) => (sp.upDoors?.[i] || 0) * L).concat([sp.deck ? Math.acos(sp.deck - 0.05) : sp.prof ? 2.75 : 0]), 28);
   r.set([0, 0].map((_, i) => (sp.exits?.[i] || 0) * L).concat([0.5, 0.95 / Rz]), 32);
-  const c = CPW[sp.nose] || CPW.airbus, D = sp.D;
+  // (the 747's in metres: from the nose, heights over the centre line; the others in shares of D and of the half height,
+  // the band a little slimmer than the numbers: the real windows are small and slim)
+  const c = CPW[sp.nose] || CPW.airbus, D = c.m ? 1 : sp.D, th = c.m ? 0 : 0.04;
   r.set([c.xf * D, c.xt * D, c.x1 * D, c.x2 * D], 36);
-  // (the band a little slimmer than the numbers: the real windows are small and slim)
-  r.set([c.hb + 0.04, c.hbs, c.ht - 0.04, c.hts], 40);
+  r.set([c.hb + th, c.hbs, c.ht - th, c.hts], 40);
   r.set([c.pf, c.post, c.cpost, c.drop], 44);
-  r.set([c.htf - 0.04, 0, c.mask || 0, sp.hump ? 1 : 0], 48);
+  r.set([c.htf - th, 0, c.mask || 0, c.m ? 1 : 0], 48);
   r.set(c.lean || [0, 0, 0, 0], 56);
   r.set([c.rad || 0, c.rim || 0, c.sag || 0, 0], 60);
   if (sp.nowin) r.set([0, 0], 4);
@@ -505,7 +571,10 @@ export function geometry() {
     const curve = ([a, b], t) => Math.pow(1 - Math.pow(1 - t, a), b);
     // the fuselage's section at xm metres back from the nose: [half width, middle z, half height]
     const zTip = nf.tip * Rz, zEnd = Rz * 0.42, rEnd = Rr * 0.09;
+    // (the 747: from the drawings, G747)
+    const B = sp.prof ? body747(sp) : null;
     const sec = (xm) => {
+      if (B) { const q = B.at(Math.min(xm, B.end)); return [q.w, (q.t + q.b) / 2, (q.t - q.b) / 2]; }
       if (xm < ln) {
         const t = clamp(xm / ln, 0.002, 1), top = zTip + (Rz - zTip) * curve(nf.top, t), bot = zTip - (Rz + zTip) * curve(nf.bot, t);
         return [Rr * curve(nf.side, t), (top + bot) / 2, (top - bot) / 2];
@@ -522,23 +591,24 @@ export function geometry() {
     const xs = [...noseT.map((t) => Math.max(0.01, t * ln)), ...(hi ? [L * 0.3, L * 0.5] : []), ...tailT.map((t) => L - lt + t * lt)];
     const shapeF = sp.fam === "a380" ? (a) => [1 + 0.05 * Math.cos(2 * a), 1] : null;
     const fusW = (xm) => sec(xm)[0];
+    if (B) {
+      // (the 747: each section half an ellipse below its widest height and narrowing above it; the paint's angle the
+      // ring's, the height in its surface number for the cockpit windows, see bodyPaint)
+      const bx = hi ? B.xs : B.xs.filter((x, i) => i % 4 === 0 || i === B.xs.length - 1), n = hi ? 36 : 8;
+      const ring747 = (xm) => {
+        const q = B.at(xm);
+        return Array.from({ length: n + 1 }, (_, k) => {
+          const a = -Math.PI + (2 * Math.PI * k) / n, c = Math.cos(a), up = c >= 0;
+          return [x0 - xm, q.w * Math.sin(a) * (up ? 1 - q.k * Math.pow(c, 1.5) : 1), q.zw + (up ? q.t - q.zw : q.zw - q.b) * c];
+        });
+      };
+      strip(bx.map((xm) => [x0 - xm, fusW(xm)]));
+      loft(bx.map(ring747), 0, { z: (i, k, p) => [bx[i], k < 0 ? 0 : angleOf(n)(k), 4 + (p[2] + 10) / 40],
+        out: (i, k, p) => [i === 0 ? 1 : 0, p[1], p[2] - sec(bx[i])[1]], cap1: 6 });
+    } else {
     strip(xs.map((xm) => [x0 - xm, fusW(xm)]));
     loft(xs.map((xm) => { const [w, zc, hh] = sec(xm); return ring(x0 - xm, w, zc, hh, NS, 0, shapeF); }), 0,
       { z: (i, k) => [xs[i], k < 0 ? 0 : angleOf(NS)(k), 0], out: (i, k, p) => [i === 0 ? 1 : 0, p[1], p[2] - sec(xs[i])[1]], cap1: 6 });
-    // the 747's upper deck: a hump over the front third, its own surface for the paint (its windows)
-    if (sp.hump) {
-      // (its top rises from the nose to the upper deck's height, runs level, and fairs down into the fuselage over its
-      // last ten metres; its lower half buried in the fuselage)
-      const hl = L * sp.hump, hw = Rr * 0.72, top = Rz + sp.D * 0.18, fair = L * (sp.hump > 0.3 ? 0.13 : 0.08), rise = L * 0.16;
-      const hs = hi ? [0.3, 0.7, 1.4, 2.4, 3.6, 5, 7, hl - fair - 1, hl - fair * 0.75, hl - fair * 0.5, hl - fair * 0.25, hl] : [0.5, 3, hl - fair, hl - fair / 2, hl];
-      const prof = (xm) => {
-        const a = clamp(xm / rise, 0, 1), up = a * a * (3 - 2 * a) * 0.6 + Math.sqrt(Math.max(0, 1 - (1 - a) ** 2)) * 0.4, b = xm < hl - fair ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (xm - (hl - fair))) / fair);
-        const base = topAt(xm), t = base + (top - base) * up * b + 0.02, bot = base - Rz * 0.5;
-        const w = hw * (0.25 + 0.75 * Math.min(1, Math.sqrt(a) * 1.15)) * (0.45 + 0.55 * b);
-        return [w, (t + bot) / 2, (t - bot) / 2];
-      };
-      loft(hs.map((xm) => { const [w, zc, hh] = prof(xm); return ring(x0 - xm, w, zc, hh, hi ? 18 : 6); }), 0,
-        { z: (i, k) => [hs[i], k < 0 ? 0 : angleOf(hi ? 18 : 6)(k), 1], out: (i, k, p) => [0, p[1], p[2] - prof(hs[i])[1]], cap0: 0, cap1: 0 });
     }
     // ATR: the gear's fairings low on the sides
     if (sp.sponson) for (const s of [1, -1]) {
@@ -549,18 +619,20 @@ export function geometry() {
 
     // the wing: chord at the side of the fuselage from the area, a straight trailing edge inboard (jets), its
     // leading edge swept; low (jets) or on top (turboprops, the RJ)
-    const half = S / 2, tipC = (sp.A / S) * 2 * sp.taper / (1 + sp.taper), sideC = (sp.A / S) * 2 / (1 + sp.taper) * (prop ? 1 : 1.08);
-    const sweepLE = Math.atan(Math.tan(sp.sw * R) + (sideC - tipC) / (4 * half)), xMain = x0 - sp.main * L;
+    const WG = sp.wg, half = S / 2, tipC = WG ? WG[3] : (sp.A / S) * 2 * sp.taper / (1 + sp.taper), sideC = (sp.A / S) * 2 / (1 + sp.taper) * (prop ? 1 : 1.08);
+    const sweepLE = Math.atan(Math.tan(sp.sw * R) + (sideC - tipC) / (4 * half)), xMain = sp.gx ? x0 - sp.gx[1] : x0 - sp.main * L;
     const xLEside = xMain + sideC * (prop ? 0.72 : 0.68), ySide = Rr * 0.85;
-    const lead = (y) => xLEside - Math.max(0, y - ySide) * Math.tan(sweepLE);
-    const yk = prop ? ySide : half * 0.36, xTEin = xLEside - sideC;
-    // (the trailing edge: straight across inboard to the kink, then on to the tip's chord)
-    const trail = (y) => (y <= yk ? xTEin : xTEin + ((lead(half) - tipC) - xTEin) * ((y - yk) / (half - yk)));
+    const yk = WG ? WG[4] : prop ? ySide : half * 0.36, xTEin = xLEside - sideC;
+    // (the trailing edge: straight across inboard to the kink, then on to the tip's chord; the 747's as drawn: the
+    // leading edge straight from the root to the tip, the trailing edge swept a little to its kink and on to the tip)
+    const lead = WG ? (y) => x0 - (WG[0] + (WG[2] - WG[0]) * clamp((y - ySide) / (half - ySide), 0, 1)) : (y) => xLEside - Math.max(0, y - ySide) * Math.tan(sweepLE);
+    const trail = WG ? (y) => x0 - (y <= yk ? WG[0] + WG[1] + (WG[5] - WG[0] - WG[1]) * clamp((y - ySide) / (yk - ySide), 0, 1) : WG[5] + (WG[2] + WG[3] - WG[5]) * (y - yk) / (half - yk))
+      : (y) => (y <= yk ? xTEin : xTEin + ((lead(half) - tipC) - xTEin) * ((y - yk) / (half - yk)));
     const chord = (y) => (prop ? sideC + (tipC - sideC) * clamp((y - ySide) / (half - ySide), 0, 1) : lead(y) - trail(y));
     const zW = sp.high ? Rz * 1.04 : -Rz * 0.56, dihT = Math.tan(sp.dih * R);
     const zAt = (y) => zW + Math.max(0, y - ySide) * dihT, tc = (y) => (0.15 - 0.05 * (y / half)) * chord(y);
     const wy = prop ? [0, ySide, half] : hi ? [0, ySide, yk, half * 0.7, half] : [0, yk, half];
-    const tipDy = sp.tip === "raked" ? half * 0.08 : 0;
+    const tipDy = sp.tip === "raked" && !WG ? half * 0.08 : 0;
     for (const s of [1, -1]) {
       const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c, (0.15 - 0.05 * (yy / half)) * c]; });
       if (tipDy) secs.push([lead(half - tipDy) - (tipC * 1.5) * 0.85 + 0.1, s * half, zAt(half) + 0.15, tipC * 0.35, tipC * 0.04]);
@@ -585,10 +657,11 @@ export function geometry() {
 
     // the tail: fin from the fuselage's top over the tail cone (paint: chord and height shares), tailplane low at the
     // back, on top of the fin (T-tail) or high on it (ATR)
-    const finTop = sp.H - sp.hb - Rz, xmFin = L - lt * (sp.tail === "T" ? 0.92 : 0.86);
+    // (the 747's as drawn: its root's leading edge and chord, its tip's, its top)
+    const FN = sp.fin, finTop = FN ? FN[4] : sp.H - sp.hb - Rz, xmFin = FN ? FN[0] : L - lt * (sp.tail === "T" ? 0.92 : 0.86);
     const finRootZ = sp.trijet ? topAt(xmFin) + sp.engT.d * 0.75 : topAt(xmFin + 1.0) - 0.2;
-    const finH = Math.max(1.2, finTop - finRootZ), finC = finH * (sp.finCk ?? (sp.tail === "T" ? 1.15 : sp.fam === "atr" || sp.fam === "dh8" ? 1.05 : 1.12)) * (L < 20 ? 1.1 : 1);
-    const finTip = finC * (sp.tail === "T" ? 0.62 : 0.36), finSw = Math.tan(sp.finSw * R) * finH;
+    const finH = Math.max(1.2, finTop - finRootZ), finC = FN ? FN[1] : finH * (sp.finCk ?? (sp.tail === "T" ? 1.15 : sp.fam === "atr" || sp.fam === "dh8" ? 1.05 : 1.12)) * (L < 20 ? 1.1 : 1);
+    const finTip = FN ? FN[3] : finC * (sp.tail === "T" ? 0.62 : 0.36), finSw = FN ? FN[2] - FN[0] : Math.tan(sp.finSw * R) * finH;
     const xFinLE = x0 - xmFin, finT = Math.max(0.1, finC * 0.1);
     const fh = hi ? [0, 0.35, 0.7, 1] : [0, 1];
     const finSecs = fh.map((h) => [xFinLE - finSw * h, 0, finRootZ + finH * h, finC + (finTip - finC) * h, finT * (1 - 0.4 * h)]);
@@ -604,12 +677,18 @@ export function geometry() {
     else { tpX = x0 - (L - lt * 0.72); tpZ = sec(L - lt * 0.6)[1] + 0.1; }
     for (const s of [1, -1]) {
       const ts = hi ? [0, 0.3, 1] : [0, 1];
-      const tsec = ts.map((t) => { const y = 0.05 + (tpHalf - 0.05) * t, c = tpC * (1 - 0.6 * t); return [tpX - y * tpSw, s * y, tpZ + (sp.tail === "conv" ? y * Math.tan(6 * R) : 0), c, c * 0.1]; });
+      const TP = sp.tp, tsec = ts.map((t) => {
+        const y = 0.05 + (tpHalf - 0.05) * t;
+        // (the 747's as drawn: from its root at the fuselage's side to its tip, 7 degrees of dihedral)
+        if (TP) { const u = (y - TP[5]) / (tpHalf - TP[5]), c = TP[1] + (TP[3] - TP[1]) * u; return [x0 - (TP[0] + (TP[2] - TP[0]) * u), s * y, TP[4] + (y - TP[5]) * Math.tan(7 * R), c, c * 0.1]; }
+        const c = tpC * (1 - 0.6 * t); return [tpX - y * tpSw, s * y, tpZ + (sp.tail === "conv" ? y * Math.tan(6 * R) : 0), c, c * 0.1];
+      });
       surface(tsec, 4, hi);
       if (s > 0) {
         // (from the fuselage's side, or the fin's for a T-tail)
         const xa = tsec[0][0], y0 = sp.tail === "conv" ? Math.min(tpHalf * 0.8, fusW(x0 - (xa - tpC / 2))) : 0.1, k0 = (y0 - 0.05) / (tpHalf - 0.05), c0 = tpC * (1 - 0.6 * k0), b = tsec[tsec.length - 1];
-        both([[tpX - y0 * tpSw, y0], [b[0], tpHalf], [b[0] - b[3], tpHalf], [tpX - y0 * tpSw - c0, y0]]);
+        if (TP) { const u = (y0 - TP[5]) / (tpHalf - TP[5]), xl = x0 - (TP[0] + (TP[2] - TP[0]) * u), c = TP[1] + (TP[3] - TP[1]) * u; both([[xl, y0], [b[0], tpHalf], [b[0] - b[3], tpHalf], [xl - c, y0]]); }
+        else both([[tpX - y0 * tpSw, y0], [b[0], tpHalf], [b[0] - b[3], tpHalf], [tpX - y0 * tpSw - c0, y0]]);
       }
     }
 
@@ -627,12 +706,13 @@ export function geometry() {
       if (hi) loft(core.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, 12, y)), 11, { z: (i) => [core[i][0], 0, 0] });
       return { d, l };
     }
-    const yMainDefault = Math.max(Rr * 0.95, S * 0.085);
+    const yMainDefault = sp.gy ? sp.gy[0] : Math.max(Rr * 0.95, S * 0.085);
     let mainY = yMainDefault, mainTop = zW;
     if (sp.eng === "wing") for (const f of sp.ey) for (const s of [1, -1]) {
-      const y = f * half, high = sp.high, fwd = sp.efwd ?? (sp.fam === "b737" ? (E.flat === 0.9 ? 0.75 : 0.62) : 0.55);
-      const xf = lead(y) + E.l * fwd + (sp.fam === "b737" ? 0.3 : 0), zt = zAt(y) - tc(y) * 0.45;
-      const z = high ? zt - E.d * 0.55 : sp.fam === "b737" ? zt - E.d * 0.42 : zt - E.d * 0.58 - 0.12;
+      const y = f * half, high = sp.high, fwd = sp.efwd ?? (sp.fam === "b737" ? (E.flat === 0.9 ? 0.75 : 0.62) : 0.55), j = sp.ey.indexOf(f);
+      // (the 747's inlets and heights as drawn)
+      const xf = sp.ex ? x0 - sp.ex[j] : lead(y) + E.l * fwd + (sp.fam === "b737" ? 0.3 : 0), zt = zAt(y) - tc(y) * 0.45;
+      const z = sp.ez ? sp.ez[j] : high ? zt - E.d * 0.55 : sp.fam === "b737" ? zt - E.d * 0.42 : zt - E.d * 0.58 - 0.12;
       nacelle(xf, s * y, z, E);
       if (s > 0 && xf > lead(y)) both([[lead(Math.max(0, y - E.d / 2)), y - E.d / 2], [xf, y - E.d * 0.38], [xf, y + E.d * 0.38], [lead(y + E.d / 2), y + E.d / 2]]);
       // the pylon from the nacelle's top to under the wing
@@ -673,11 +753,12 @@ export function geometry() {
       for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bay, hi ? 10 : 6);
     };
     if (hi) {
-      const xn = x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
+      const xn = sp.gx ? x0 - sp.gx[0] : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
       legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr);
       const mx = xMain;
       for (const s of [1, -1]) legs(mx, s * mainY, mainTop, sp.wheels, wr);
-      if (sp.body) sp.body.forEach((n, j) => { const bx = mx + (sp.fam === "a380" ? -2.8 : sp.fam === "b747" ? 2.6 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * Rr * 0.36, -Rz * 0.7, n, wr); });
+      // (the 747's body gear 3.07 m behind the wing gear, 3.84 m apart: as drawn)
+      if (sp.body) sp.body.forEach((n, j) => { const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * (sp.gy ? sp.gy[1] : Rr * 0.36), -Rz * 0.7, n, wr); });
     }
     return { dx: -xMain, dz: -ground };
   }
@@ -889,10 +970,12 @@ vec3 tailPaint(int lv, float u, float h, vec3 icol) {
   }
   return c;
 }
-// the fuselage: xm metres back from the nose, phi the angle from the top, surf 1 the 747's upper deck, 2 a small
-// aircraft's (no windows painted)
+// the fuselage: xm metres back from the nose, phi the angle from the top, surf 2 a small aircraft's (no windows
+// painted); 4 and more the 747's, its height in it (hz, metres over the centre line: its cockpit windows by height)
 vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out float glass) {
   glass = 0.0;
+  float hz = -99.0;
+  if (surf > 3.5) { hz = (surf - 4.0) * 40.0 - 10.0; surf = 0.0; }
   vec4 G = T(mr, 0);
   float L = G.x, xn = xm / max(L, 1.0), hgt = surf > 0.5 && surf < 1.5 ? 1.0 : cos(phi), ap = abs(phi);
   float fx = fwidth(xm) + 1e-4, fp = fwidth(phi) + 1e-4, fh = fwidth(hgt) + 1e-4;
@@ -937,7 +1020,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   float pitch = W3.x, ww = W3.y;
   // the doors: their outlines, and the windows kept clear of them
   // (only close up: from 35 cm a pixel they are gone)
-  float doorK = 0.0, gap = 1.0;
+  float doorK = 0.0, gap = 1.0, upGap = 1.0;
   if (fx < 0.35) {
   vec4 D1 = T(mr, 4), D2 = T(mr, 5), D3 = T(mr, 6), UD = T(mr, 7), EX = T(mr, 8);
   float dw = D3.x * 0.5, dph = D3.z, dpc = D3.y;
@@ -958,9 +1041,11 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   for (int i = 0; i < 3; i++) {
     float dx = UD[i];
     if (dx <= 0.0 || cargo) continue;
-    float ex = abs(xm - dx), ey = abs(ap - UD.w);
-    float inside = max(ex - dw, ey * G.w - dph * G.w * 0.95);
+    // (the 747's upper deck exit by height, UD.w its middle's height)
+    float ex = abs(xm - dx), ey = hz > -90.0 ? abs(hz - UD.w) / G.w : abs(ap - UD.w);
+    float inside = max(ex - dw, ey * G.w - dph * G.w * 0.8);
     doorK = max(doorK, cov(0.035 - abs(inside + 0.02), max(fx, fp * G.w)));
+    upGap = min(upGap, cov(ex - dw - 0.35, fx));
   }
   // the over-wing exits: smaller outlines in the row
   for (int i = 0; i < 2; i++) {
@@ -974,34 +1059,38 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   // (far out the thin outlines would twinkle: they fade out from 12 cm a pixel)
   float det = 1.0 - smoothstep(0.12, 0.35, fx);
   c = mix(c, mix(body, gl, 0.55), doorK * 0.9 * det);
-  // the rows: the main deck's (on the fuselage), the A380's upper deck (on the fuselage) or the 747's (on its hump)
+  // the rows: the main deck's, the A380's upper deck, the 747's two by height
   if (!cargo) for (int r = 0; r < 2; r++) {
     vec4 Wr = r == 0 ? W1 : W2;
-    bool onIt = r == 0 ? surf < 0.5 : (W3.z > 0.5 ? surf > 0.5 : surf < 0.5);
-    if (!onIt || Wr.y <= Wr.x) continue;
-    float rowK = cov(xm - Wr.x, fx) * cov(Wr.y - xm, fx) * (r == 0 ? gap : 1.0);
-    float hpx = (Wr.w * 2.0) / fp;     // (the row's height in pixels)
-    float vy = (ap - Wr.z) / Wr.w;     // (-1..1 across the row)
+    // (the 747's rows by height, W3.z 2: Wr.z the row's middle and Wr.w its half height in metres)
+    bool hrow = W3.z > 1.5 && hz > -90.0;
+    float vc = hrow ? hz : ap, fv = hrow ? fwidth(hz) + 1e-4 : fp;
+    if (surf > 0.5 || Wr.y <= Wr.x) continue;
+    float rowK = cov(xm - Wr.x, fx) * cov(Wr.y - xm, fx) * (r == 0 ? gap : upGap);
+    float hpx = (Wr.w * 2.0) / fv;     // (the row's height in pixels)
+    float vy = (vc - Wr.z) / Wr.w;     // (-1..1 across the row)
     float ppx = pitch / fx;            // (the windows' spacing in pixels)
     // the panes: rounded, ww of the spacing wide
     float q = fract((xm - Wr.x) / pitch + 0.5) - 0.5;
-    float Rw = r == 1 && W3.z > 0.5 ? W3.w : G.w;
+    float Rw = hrow ? 1.0 : G.w;
     float hw = ww * 0.5, rx = abs(q) * pitch / (Rw * Wr.w), ry = abs(vy), rr = hw * pitch / (Rw * Wr.w);
     vec2 e = vec2(max(rx - rr + 0.45, 0.0), max(ry - 0.55, 0.0));
     float sdf = (length(e) - 0.45) * Rw * Wr.w;   // (metres, negative inside)
-    float pane = cov(-sdf, max(fx, fp * Rw)) * rowK;
+    float pane = cov(-sdf, max(fx, fv * Rw)) * rowK;
     // far out the panes become one band, as dark as they are on average, and fade when it is thinner than a pixel
-    float band = cov(1.0 - abs(vy), fp / Wr.w) * rowK * ww * 0.9;
+    float band = cov(1.0 - abs(vy), fv / Wr.w) * rowK * ww * 0.9;
     float k = mix(band, pane, smoothstep(2.5, 6.0, ppx)) * smoothstep(0.35, 1.2, hpx) * (1.0 - smoothstep(0.45, 0.6, fx));
     c = mix(c, gl, k);
     glass = max(glass, k);
   }
   // the cockpit's windows: the windscreen (two panes over the nose, a post between them), one or two side windows
-  // behind it, thin frames between them (A350: in a dark mask). On the 747 on its upper deck
+  // behind it, thin frames between them (A350: in a dark mask). The 747's by height
   vec4 C0 = T(mr, 9), C1 = T(mr, 10), C2 = T(mr, 11), C3 = T(mr, 12);
   bool deckNose = C3.w > 0.5;
-  if ((deckNose && surf > 0.5 && surf < 1.5) || (!deckNose && surf < 0.5)) {
-    float hc = cos(phi), R = deckNose ? W3.w : G.w, fw = max(fx, fp * R) * 0.85;
+  if (surf < 0.5 && (!deckNose || hz > -90.0)) {
+    // (the 747's: heights in metres, Rv 1; across, the metres a radian round its cockpit)
+    float hc = deckNose ? hz : cos(phi), R = deckNose ? 1.0 : G.w, Rl = deckNose ? W3.w : G.w;
+    float fw = max(fx, max(fp * Rl, fwidth(hc) * R)) * 0.85;
     vec4 C4 = T(mr, 14), C5 = T(mr, 15);
     float hb = C1.x + C1.y * (xm - C0.y), ht = C1.z + C1.w * (xm - C0.y);
     // (the posts lean aft toward the top: each edge's place along the length at this height in the band)
@@ -1012,7 +1101,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     float sag = C5.z * sin(3.14159 * clamp((xm - xf) / max(xt - xf, 0.01), 0.0, 1.0));
     float dB = (hc - hb) * R, dBf = (hc - hb + sag) * R;
     // (signed distances in metres, positive inside, each pane's corners rounded)
-    float front = rpane(min(min(xm - xf, xt - xm - post), min((ap - C2.z) * R, (C2.x - ap) * R)), min(dBf, (C3.x - hc) * R), rad);
+    float front = rpane(min(min(xm - xf, xt - xm - post), min((ap - C2.z) * Rl, (C2.x - ap) * Rl)), min(dBf, (C3.x - hc) * R), rad);
     float side1 = rpane(min(xm - xt - post, x1 - xm - post), min(dB, (ht - hc) * R), rad);
     float drop = C2.w * clamp((xm - x1) / max(x2 - x1, 0.01), 0.0, 1.0);
     float side2 = rpane(min(xm - x1 - post, x2 - xm), min(dB, (ht - drop - hc) * R), rad);
@@ -1031,13 +1120,23 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   return c;
 }
 #endif
+// the light on a paint colour c: the sky from all round (a white fuselage's shaded side a light grey, 0.77, its belly
+// 0.7) and the sun from the north-east and high, a little warm; then a soft shoulder from 0.85 so white in the sun stays
+// just under one (no flat burnt patch) and colours below it keep their value
+vec3 shoulder(vec3 x) { return mix(x, 0.85 + 0.15 * (1.0 - exp(-(x - 0.85) / 0.15)), step(0.85, x)); }
+vec3 sunLit(vec3 c, vec3 N, out float d, out float sky) {
+  vec3 L = normalize(vec3(0.45, 0.62, 0.68));
+  d = max(dot(N, L), 0.0); sky = 0.5 + 0.5 * N.z;
+  return c * (vec3(0.7 + 0.14 * sky) + vec3(1.0, 0.96, 0.88) * 0.36 * d);
+}
 // far out: the fuselage's top and belly, its nose and the tail's colour on it, the fin's main colour, the engines'
 // and winglets' colours; none of the windows or lines, no shine
 vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
+  float d, sky;
   vec3 c = vec3(0.8, 0.82, 0.85);
   vec4 A = T(lv, 5);
   vec3 tail = A.r < -0.5 ? icol : A.rgb;
-  if (lv == 0 && T(int(z.w + 0.5), 13).z > 0.5) return vec3(0.5, 0.54, 0.57) * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
+  if (lv == 0 && T(int(z.w + 0.5), 13).z > 0.5) return shoulder(sunLit(vec3(0.5, 0.54, 0.57), N, d, sky));
   if (m == 0) {
     vec4 T0 = T(lv, 0), T1 = T(lv, 1), T11 = T(lv, 11), T12 = T(lv, 12);
     float hgt = z.z > 0.5 && z.z < 1.5 ? 1.0 : cos(z.y), xn = z.x / max(T(int(z.w + 0.5), 0).x, 1.0);
@@ -1048,7 +1147,7 @@ vec3 farPaint(int m, vec4 z, int lv, vec3 icol, vec3 N) {
   else if (m == 1 || m == 12) c = tail;
   else if (m == 3) c = T(lv, 9).rgb;
   else if (m == 2 || m == 6 || m == 8 || m == 11) c = vec3(0.2, 0.22, 0.25);
-  return c * (0.55 + 0.4 * max(dot(N, normalize(vec3(0.45, 0.62, 0.68))), 0.0) + 0.1 * N.z);
+  return shoulder(sunLit(c, N, d, sky));
 }
 // (FAR defined: the program for far out, below zoom 9, where each aircraft is a few dozen pixels: the plain paint
 // only, a short shader)
@@ -1083,14 +1182,13 @@ vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
   else if (m == 12) { vec4 Wl = T(lv, 10); c = Wl.r < -0.5 ? (T(lv, 5).r < -0.5 ? icol : T(lv, 5).rgb) : Wl.rgb; }
   else if (m == 11) c = vec3(0.56, 0.58, 0.61);   // (the core and plug: metal)
   gloss = glass > 0.5 ? 1.0 : m == 0 || m == 1 || m == 3 || m == 12 ? 0.4 : 0.15;
-  vec3 L = normalize(vec3(0.45, 0.62, 0.68));
-  float d = max(dot(N, L), 0.0), sky = 0.5 + 0.5 * N.z;
-  vec3 lit = c * (0.5 + 0.42 * d + 0.12 * sky);
+  float d, sky;
+  vec3 lit = sunLit(c, N, d, sky);
   // the sky in the glass, and a little shine on the paint
   if (glass > 0.0) lit = mix(lit, lit + vec3(0.16, 0.2, 0.26) * sky, glass * 0.8);
-  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  vec3 H = normalize(normalize(vec3(0.45, 0.62, 0.68)) + vec3(0.0, 0.0, 1.0));
   lit += vec3(1.0) * pow(max(dot(N, H), 0.0), 28.0) * 0.18 * gloss;
-  return lit;
+  return shoulder(lit);
 }
 #endif
 `;
