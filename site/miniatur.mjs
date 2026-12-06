@@ -232,7 +232,28 @@ function done(gl) {
 // neighbours read as plain map with their roads and names
 export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onWien = () => {}, outside = null } = {}) {
   const low = () => tier() === "eco";
-  let on = false, paint, roof;
+  let on = false, paint, roof, fly = false, wienShown = null;
+  /* flying along with an aircraft (app.js flyQuiet): the map's middle is up at the aircraft, so the map's zoom tells
+     how near the camera is to the aircraft, not to the ground: at cruise it reads 18 with the fields ten kilometres
+     below, and a wheel or a pinch moved it by several levels while the ground hardly changed. Everything here that
+     goes by the zoom then flipped as one zoomed: basemap.at's coarse and fine layers took turns (15 to 15.5), the
+     City of Vienna's photo came and went (18.6), the brush grew fourfold past 18 and smeared the photo, the roads
+     faded in and out. So while flying: one photo, basemap.at, at every zoom (its tiles still finer near the camera,
+     as MapLibre picks them by distance), the roads at one strength, and the passes go by the zoom of the ground at
+     the bottom of the screen, the nearest the camera sees (it changes smoothly with the camera's distance) */
+  const zoomNow = () => {
+    const z = map.getZoom();
+    if (!fly) return z;
+    try {
+      const pos = map.getFreeCameraOptions().position, cam = pos.toLngLat(), alt = pos.toAltitude();
+      const c = map.getCenter(), ce = map.getCenterElevation?.() ?? 0, cv = map.getCanvas();
+      const g = map.unproject([cv.clientWidth / 2, cv.clientHeight - 1]);
+      const flat = (a, b) => Math.hypot((b.lng - a.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180), (b.lat - a.lat) * 111320);
+      const dc = Math.hypot(flat(cam, c), alt - ce), dg = Math.hypot(flat(cam, g), alt);
+      if (dc > 1 && dg > dc && Number.isFinite(dg)) return z - Math.log2(dg / dc);
+    } catch { /* as the map has it */ }
+    return z;
+  };
   const st1 = {};
   const st3 = {}, st4 = {};
   // (only while lids are on the screen: the blocks are put away when the map looks straight down)
@@ -242,11 +263,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // (added again after the WebGL context was lost: the old textures are void, new ones are made on first use)
     onAdd(_, gl) { paint = program(gl, PAINT); forget(st1); forget(st3); },
     render(gl) {
-      if (map.getZoom() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
+      if (zoomNow() < 8) return;   // (all Austria from afar: the map's own picture, nothing to paint)
       const [w, h] = grab(gl, st1, false);
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
-      const z = map.getZoom(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
+      const z = zoomNow(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
       // (the driver's view: pitch past the map's usual 62)
       const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
@@ -337,12 +358,13 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     keep("bach", "paint", "line-color", PAL.see);
     keep("bach", "paint", "line-opacity", 0.55);
     // the big roads stay as soft painted lines from afar; up close the photo's own streets are the streets
-    keep("strasse", "paint", "line-opacity", fade(13, 0.35, 15.5));
-    keep("haupt", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
+    // (flying along: at one strength, see fly)
+    keep("strasse", "paint", "line-opacity", fly ? 0 : fade(13, 0.35, 15.5));
+    keep("haupt", "paint", "line-opacity", fly ? 0.4 : ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 0.4, 16.5, 0]);
     // the U-Bahn lines from afar only: close up the model shows the city as it is, and the trains ride on top. (A line
     // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
     // (and, as in the game look, only from the zoom where the U-Bahn blips come in: none on the map of all Austria)
-    keep("ubahn", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
+    keep("ubahn", "paint", "line-opacity", fly ? 0 : ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
@@ -385,11 +407,17 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // in Wien the City's photo takes over close up, so basemap.at's tiles are not fetched under it as well
   const onMove = () => {
     if (!on || !map.getLayer("ortho")) return;
+    // (flying along: basemap.at alone, at every zoom, see fly)
+    const vis = (id, v) => { if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") !== v) map.setLayoutProperty(id, "visibility", v); };
+    vis("ortho-far", fly ? "none" : "visible"); vis("ortho-wien", fly ? "none" : "visible");
+    // (moveend comes with every frame while flying along: the range set only when it changes)
+    const range = (lo, hi) => { const l = map.getLayer("ortho"); if (l.minzoom !== lo || l.maxzoom !== hi) map.setLayerZoomRange("ortho", lo, hi); };
+    if (fly) { range(0, 24); if (wienShown !== false) onWien((wienShown = false)); syncHouses(); return; }
     const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3];
-    map.setLayerZoomRange("ortho", NEAR, wien ? WIEN_FROM + 0.4 : 24);
+    range(NEAR, wien ? WIEN_FROM + 0.4 : 24);
     // (whether the City of Vienna's photo is on the screen: its credit shows with it, see app.js)
     const b = map.getBounds();
-    onWien(map.getZoom() >= WIEN_FROM && b.getEast() > WB[0] && b.getWest() < WB[2] && b.getNorth() > WB[1] && b.getSouth() < WB[3]);
+    onWien((wienShown = map.getZoom() >= WIEN_FROM && b.getEast() > WB[0] && b.getWest() < WB[2] && b.getNorth() > WB[1] && b.getSouth() < WB[3]));
     syncHouses();
   };
 
@@ -425,12 +453,14 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     map.off("styledata", onStyle); map.off("moveend", onMove);
     for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
-    onWien(false);
+    onWien((wienShown = false));
   }
   return {
     // (on again while on: its passes are put back where a lost WebGL context took them, see add)
     set(v) { if (v === on && !(v && !map.getLayer("mini-paint"))) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    // flying along with an aircraft or not (app.js flyQuiet): see zoomNow
+    fly(v) { v = !!v; if (v === fly) return; fly = v; if (on) { restyle(); onMove(); map.triggerRepaint(); } },
     // whether the look has this property of the map in hand (kept to give back when it is switched off): then others
     // leave it alone, and a value given here is what it comes back to (app.js dimForTrip, the U-Bahn during a trip)
     owns(id, kind, prop, original) {
