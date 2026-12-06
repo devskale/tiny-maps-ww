@@ -4307,7 +4307,7 @@ const CK3_TEST = new URLSearchParams(location.search).has("test");
 if (CK3_TEST) window.__fly = (hex, view) => startFly(hex, { view });
 async function cockpit3d(f) {
   if (cockpit3d.failed || deckWanted() === "2d") return false;
-  const m = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
+  const m = await import(`./cockpit3d.mjs?v=${V}`).catch((e) => { ck3Note(e); return null; }), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return false;
   try {
     if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
@@ -4326,6 +4326,7 @@ async function cockpit3d(f) {
           if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
         } catch (e) {
           console.warn("cockpit 3D", e);
+          ck3Note(e);
           c.dead = true; cockpit3d.failed = true;
           const fl = flying;
           setTimeout(() => { if (flying === fl && fl.view === "cockpit") cockpitOverlay(fl); });
@@ -4338,6 +4339,7 @@ async function cockpit3d(f) {
     map.on("styledata", f.ck3.top);
   } catch (e) {
     console.warn("cockpit 3D", e);
+    ck3Note(e);
     cockpit3d.failed = true;
     cockpit3dOff(f);
     return false;
@@ -4345,6 +4347,12 @@ async function cockpit3d(f) {
   document.body.classList.add("in-cockpit");
   camLimits();
   return true;
+}
+// (why the 3D deck could not start on this device, said once, so it can be reported: the drawn frame shows instead)
+function ck3Note(e) {
+  if (ck3Note.done) return;
+  ck3Note.done = true;
+  flash(`3D cockpit: ${String(e?.message || e).slice(0, 140)}`);
 }
 function cockpit3dOff(f) {
   if (!f.ck3) return;
