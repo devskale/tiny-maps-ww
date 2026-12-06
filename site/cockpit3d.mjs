@@ -69,16 +69,16 @@ function lighting(el, dirA) {
   const day = smooth(-4, 10, el), dusk = smooth(-10, 0, el) * (1 - smooth(4, 18, el)), night = 1 - smooth(-9, 2, el);
   const warm = [1.0, 0.62, 0.38], white = [1.0, 0.96, 0.9];
   const sunCol = lerp3(warm, white, smooth(2, 25, el)).map((v) => v * 2.2 * day * smooth(-2, 6, el));
-  const skyCol = lerp3([0.035, 0.04, 0.07], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
+  const skyCol = lerp3([0.006, 0.007, 0.012], lerp3([0.55, 0.45, 0.5], [0.62, 0.7, 0.82], smooth(4, 20, el)), smooth(-9, 6, el));
   return {
     sunCol, sunDir: dirA, skyCol, skyDir: norm([1, 0, 0.7]),
-    amb: [0.15, 0.16, 0.18].map((v) => v * day + 0.006),
-    flood: [0.11, 0.085, 0.06].map((v) => v * (night * 0.9 + dusk * 0.4)),
-    spill: [0.5, 0.62, 0.8].map((v) => v * (0.12 + night * 0.9)),
+    amb: [0.15, 0.16, 0.18].map((v) => v * day + 0.0025),
+    flood: [0.05, 0.036, 0.022].map((v) => v * (night + dusk * 0.5)),
+    spill: [0.3, 0.38, 0.5].map((v) => v * (0.08 + night * 0.6)),
     backlit: 0.12 + 0.88 * Math.max(night, dusk * 0.7),
     disp: 1.0 - night * 0.25,
     glass: night > 0.01 || dusk > 0.01 ? { c: lerp3([0.12, 0.08, 0.14], [0.01, 0.015, 0.035], night), a: Math.max(night * 0.72, dusk * 0.3) } : { c: [0.6, 0.7, 0.8], a: 0.04 },
-    expo: 1.6 + night * 1.4,
+    expo: 1.6 - night * 0.25,
   };
 }
 

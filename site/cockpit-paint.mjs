@@ -216,8 +216,8 @@ const PAINT = {
         if (r() < 0.6) {
           for (let k = 0; k < 2; k++) {
             g.fillStyle = "#07090A"; g.fillRect(x + mw * (0.08 + k * 0.46), y + mh * 0.25, mw * 0.38, mh * 0.28);
-            g.fillStyle = th.digits || "#FFB000"; for (let d = 0; d < 6; d++) g.fillRect(x + mw * (0.1 + k * 0.46) + d * mw * 0.058, y + mh * 0.31, mw * 0.04, mh * 0.16);
-            q.fillStyle = th.digits || "#FFB000"; q.fillRect(x + mw * (0.09 + k * 0.46), y + mh * 0.29, mw * 0.36, mh * 0.2);
+            g.fillStyle = th.digits || "#FFB000"; for (let d = 0; d < 6; d++) if (d !== 3) g.fillRect(x + mw * (0.11 + k * 0.46) + d * mw * 0.054, y + mh * 0.34, mw * 0.03, mh * 0.1);
+            q.fillStyle = "rgba(255,160,40,0.55)"; for (let d = 0; d < 6; d++) if (d !== 3) q.fillRect(x + mw * (0.11 + k * 0.46) + d * mw * 0.054, y + mh * 0.34, mw * 0.03, mh * 0.1);
           }
           knob(g, x + mw * 0.85, y + mh * 0.75, 22 * s, th, (r() - 0.5) * 160);
           pushButton(g, q, x + mw * 0.1, y + mh * 0.62, 20 * s, th, r);

@@ -1105,7 +1105,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   map.on("styledata", () => {
     try {
       const order = map.getLayersOrder();
-      if (order.at(-1) !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id);
+      // (in the 3D cockpit its deck is the top layer and the badges right under it: seen through the windows only)
+      const top = order.at(-1) === "cockpit3d" ? order.at(-2) : order.at(-1);
+      if (top !== badgeLayer.id && map.getLayer(badgeLayer.id)) map.moveLayer(badgeLayer.id, map.getLayer("cockpit3d") ? "cockpit3d" : undefined);
     } catch { /* the style is being replaced */ }
   });
 

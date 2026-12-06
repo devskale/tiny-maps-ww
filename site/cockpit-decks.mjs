@@ -63,7 +63,7 @@ F.a330 = like(F.a320, { th: { ...AIRBUS, panel: "#46525E", lining: "#9AA5B0", ti
   displays: [["pfd", 0.72, -0.47, 0.19, 0.19, 1], ["nd", 0.47, -0.47, 0.19, 0.19, 1], ["ewd", 0, -0.45, 0.19, 0.19], ["sd", 0, -0.67, 0.19, 0.19]] });
 // A350: six large landscape screens (the outer ones the side displays), a lighter lining, the deep "mask" of the
 // windscreen's frame; sidesticks; keyboards with trackballs on the pedestal
-F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#4A5663", lining: "#A9B3BD", frame: "#8995A1", glare: "#30373F", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.56,
+F.a350 = like(F.a320, { th: { ...AIRBUS, panel: "#4A5663", lining: "#A9B3BD", frame: "#2E353C", glare: "#30373F", tiles: TILES("overheadAirbus", [["kccu", 512, 256, "kccu", 19]]) }, eyeY: 0.56,
   posts: [[[1.12, 0, -0.27], [0.7, 0, 0.36], 0.09], [[0.9, 1.04, -0.24], [0.48, 0.9, 0.36], 0.13], [[0.12, 1.3, -0.2], [0.04, 1.16, 0.32], 0.08], [[-0.56, 1.34, -0.14], [-0.52, 1.2, 0.24], 0.14]],
   wall: 1.36, panel: { half: 1.18, zBot: -0.86 },
   displays: [["oit", 1.03, -0.47, 0.24, 0.18, 1], ["pfdw", 0.72, -0.47, 0.34, 0.22, 1], ["ndw", 0.36, -0.47, 0.34, 0.22, 1], ["sdw", 0, -0.71, 0.34, 0.22]],
@@ -148,7 +148,7 @@ F.biz = like(F.crj, { th: { ...BOEING, style: "biz", panel: "#1F2226", lining: "
 // a small aircraft (a Cessna single): a broad windshield, the wing's roots overhead, the six round instruments, the
 // yokes out of the panel, the throttle; no pedestal
 F.ga = { th: { ...BOEING, style: "ga", panel: "#202224", lining: "#9C9890", frame: "#8A867E", glare: "#151617", seat: "#4E4A44", seat2: "#3E3A35", screws: 0, tiles: TILES("overheadBoeing", [["ga", 1024, 340, "ga", 23]]) }, eyeY: 0.3, ga: true,
-  posts: [[[0.82, 0, -0.16], [0.4, 0, 0.3], 0.02], [[0.62, 0.56, -0.12], [0.18, 0.52, 0.3], 0.07], [[-0.18, 0.58, -0.1], [-0.2, 0.56, 0.24], 0.08]],
+  posts: [[[0.82, 0, -0.16], [0.4, 0, 0.3], 0.004], [[0.62, 0.56, -0.12], [0.18, 0.52, 0.3], 0.07], [[-0.18, 0.58, -0.1], [-0.2, 0.56, 0.24], 0.08]],
   roof: { z: 0.34, k: 0.7 }, floor: -0.85, rear: -1.1, wall: 0.58,
   glare: { lip: [[0, 0.52, -0.16], [0.3, 0.52, -0.16], [0.5, 0.48, -0.18], [0.58, 0.42, -0.22]], h: 0.05, ap: null },
   panel: { x: 0.56, zTop: -0.2, zBot: -0.56, tilt: 4, half: 0.58 },
@@ -189,7 +189,7 @@ export function build(spec, o = {}) {
   };
   const lining = C("lining"), frameC = C("frame"), dark = C("glare");
   // the posts
-  for (const [b, t, w] of ring) bar(b, t, w, 0.06, frameC, 0.9);
+  for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9);
   // the windows' glass (faint, tinted; at night it carries the dark outside) and their top and bottom frames
   for (let i = 0; i + 1 < n; i++) {
     const [b0, t0] = ring[i], [b1, t1] = ring[i + 1];
@@ -225,7 +225,7 @@ export function build(spec, o = {}) {
     for (const z of [0, 0.5, 1]) grid.push(xs.map((x, i) => [x, ys[i] + Math.sign(s) * 0.02 * (1 - z), mix(fl, tops[i], z)]));
     // (aft of the last post the wall rises to the roof)
     grid.push(xs.map((x, i) => [x, ys[i], i === xs.length - 1 ? rz - 0.05 : tops[i]]));
-    m.grid(grid, (i) => C("lining", i < 2 ? 0.7 : 0.92), { occ: 0.6, flip: s < 0 });
+    m.grid(grid, (i) => C("lining", i < 1 ? 0.45 : i < 2 ? 0.62 : 0.85), { occ: 0.6, flip: s < 0 });
     // (between the last post's top and the roof, aft: a panel)
     const lt = [lastTop[0], lastTop[1] * -s * -1, lastTop[2]];
     lt[1] = Math.abs(lt[1]) * s;
@@ -237,6 +237,16 @@ export function build(spec, o = {}) {
       const half = (x0 - rear - 0.2) / 2;
       m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.7, bevel: 0.012, side: C("lining", 0.6) });
     }
+  }
+  /* on each side: a sun visor folded up over the first side window, the sliding window's handle */
+  if (!spec.ga) for (const s of [1, -1]) {
+    const [b1, t1] = L[1], [b2, t2] = L[2];
+    const top = lerp3([t1[0], t1[1] * s, t1[2]], [t2[0], t2[1] * s, t2[2]], 0.5), inn = norm(sub(centre, top));
+    const Fv = frame(add(top, add(mul(inn, 0.07), [0, 0, -0.06])), norm([t2[0] - t1[0], (t2[1] - t1[1]) * s, 0]), [0, 0, 1], inn);
+    m.box(Fv, 0, 0, 0, Math.min(0.2, Math.abs(t2[0] - t1[0]) * 0.4), 0.06, 0.006, col("#2A2F35"), { r: 0.015, bevel: 0.004, occ: 0.6 });
+    const bot = lerp3([b1[0], b1[1] * s, b1[2]], [b2[0], b2[1] * s, b2[2]], 0.75), ib = norm(sub(centre, bot));
+    const Fh = frame(add(bot, add(mul(ib, 0.08), [0, 0, 0.07])), [1, 0, 0], [0, 0, 1], ib);
+    m.box(Fh, 0, 0, 0.02, 0.07, 0.016, 0.02, col("#1E2226"), { r: 0.012, bevel: 0.006, occ: 0.7, m: 5 });
   }
   /* the rear wall with the door */
   m.face([[rear, spec.wall, fl], [rear, -spec.wall, fl], [rear, -spec.wall, rz], [rear, spec.wall, rz]], C("lining", 0.7), { n: [1, 0, 0], occ: 0.45 });
@@ -435,9 +445,9 @@ function controls(m, spec, S, C, tile) {
     if (spec.yoke || spec.ga) {
       const y = s * eyeY, ga = spec.ga;
       // (the column from the floor, or out of the panel on a small aircraft)
-      const hub = ga ? [P.x - 0.2, y, -0.4] : [P.x - 0.4, y, P.zBot + 0.27];
+      const hub = ga ? [P.x - 0.24, y, -0.4] : [P.x - 0.26, y, P.zBot + 0.36];
       if (ga) m.tube([[P.x + 0.02, y, -0.4], hub], 0.012, col("#9DA2A7"), { occ: 0.5, m: 5 });
-      else m.tube([[P.x - 0.22, y, spec.floor], [P.x - 0.3, y, P.zBot - 0.05], add(hub, [0.03, 0, -0.05])], 0.04, C("panel", 1.1), { occ: 0.5 });
+      else m.tube([[P.x - 0.12, y, spec.floor], [P.x - 0.17, y, P.zBot - 0.1], add(hub, [0.03, 0, -0.06])], 0.038, C("panel", 1.15), { occ: 0.55, m: 5 });
       // (the wheel: a hub and two horns, ram's horns on the Boeing and the regionals, a W on the small aircraft)
       const H = frame(hub, [0, -1, 0], [0, 0, 1], [-1, 0, 0.25]);
       m.box(H, 0, 0, 0, ga ? 0.05 : 0.07, ga ? 0.03 : 0.045, 0.03, col(ga ? "#26282B" : "#2A2E33"), { r: 0.015, bevel: 0.01, occ: 0.6 });
