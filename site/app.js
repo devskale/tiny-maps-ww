@@ -2973,6 +2973,12 @@ const gcm = (a, b) => {   // (metres between two places on the earth)
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLon / 2) ** 2;
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
+// (the bearing from one place to another, degrees from north)
+const brgTo = (a, b) => {
+  const R = Math.PI / 180, y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R);
+  const x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R);
+  return ((Math.atan2(y, x) / R) + 360) % 360;
+};
 const clockAt = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 // when it took off, not seen by the relay (the fly-along strip; the card does the same in drawTrip): the way flown at
 // a typical block speed for the kind, plus 15 minutes for taxi and climb, after the first 50 km, and only when it
@@ -4002,7 +4008,8 @@ function setView(view) {
 const ZOOM_MAX = 21, ZOOM_CLOSE = 23;
 function camLimits() {
   // (flying along: the camera behind, in or beside the aircraft, looking out to the horizon)
-  if (flying) { if (map.getMaxPitch() !== 89) map.setMaxPitch(89); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
+  // (in the 3D cockpit up past the horizon: the overhead panel)
+  if (flying) { const mp = flying.ck3 ? 150 : 89; if (map.getMaxPitch() !== mp) map.setMaxPitch(mp); if (map.getMaxZoom() !== 24) map.setMaxZoom(24); return; }
   const view = riding?.ego ? "ego" : riding?.side ? "side" : null;
   const close = !!riding || $("card").dataset.kind === "fahrzeug";
   const z = view ? 24 : close ? ZOOM_CLOSE : ZOOM_MAX, p = view === "side" ? 89 : view ? 85 : 62;
@@ -4106,6 +4113,7 @@ function stopFly(quiet = false, note = "") {
   f.ctlSize?.disconnect();
   f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
+  cockpit3dOff(f);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
@@ -4232,13 +4240,61 @@ function flyPhase(f, a, P) {
     for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
   }
 }
+// the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
+// with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
+// displays live from the drawn pose every frame, the light from the sun where the aircraft is. Loaded only here; on
+// any failure (no WebGL2, a shader that does not compile) the drawn frame of before (cockpitOverlay below) instead
+const CK3_TEST = new URLSearchParams(location.search).has("test");
+async function cockpit3d(f) {
+  if (cockpit3d.failed || /[?&]cockpit=2d/.test(location.search)) return false;
+  const m = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
+  if (!m || !a || flying !== f || f.view !== "cockpit") return false;
+  try {
+    const gl = map.getCanvas().getContext("webgl2");
+    if (!gl) throw new Error("no WebGL2");
+    const small = Math.min(innerWidth, innerHeight) < 600;
+    const ck = m.createCockpit(gl, { ...m.cockpitFor(a.model), small });
+    f.ck3 = { m, ck, fov0: map.getVerticalFieldOfView(), sunAt: 0 };
+    map.addLayer({ id: "cockpit3d", type: "custom", renderingMode: "3d",
+      render() {
+        const c = flying?.ck3;
+        if (!c || !flying.att) return;
+        const cv = map.getCanvas(), t = performance.now();
+        c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+        if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
+      } });
+    if (CK3_TEST) window.__ck3info = { id: ck.id, ...ck.stats };
+  } catch (e) {
+    console.warn("cockpit 3D", e);
+    cockpit3d.failed = true;
+    cockpit3dOff(f);
+    return false;
+  }
+  document.body.classList.add("in-cockpit");
+  camLimits();
+  return true;
+}
+function cockpit3dOff(f) {
+  if (!f.ck3) return;
+  try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
+  f.ck3.ck.dispose();
+  try { map.setVerticalFieldOfView(f.ck3.fov0); } catch {}
+  f.ck3 = null;
+  camLimits();
+}
+// the field of view in the 3D cockpit: about 62 degrees high on a wide screen, wider on an upright one so the
+// windscreen keeps some 52 degrees across; where the eye rests: a little down over the glareshield
+const ck3Fov = (k) => Math.min(96, Math.max(62, (2 * Math.atan(Math.tan(26 * Math.PI / 180) / k) * 180) / Math.PI));
+const ck3Rest = (k) => (k < 0.8 ? -17 : -12);
 // the cockpit around the view (site/aircraft-shapes.mjs: per family its window frames, glareshield, panel, screens,
 // sidestick or yoke, drawn there): the windscreen open, live values on the flight display and the navigation display.
 // On a narrow or upright screen cropped round the captain's windscreen, its lower edge kept
 async function cockpitOverlay(f) {
   if (f.cockpit) { f.cockpit.remove(); removeEventListener("resize", f.cockpit.fit); f.cockpit = null; f.pfd = null; }
+  cockpit3dOff(f);
   document.body.classList.remove("in-cockpit");
   if (f.view !== "cockpit") return;
+  if (await cockpit3d(f)) return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return;
   const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
@@ -4355,6 +4411,24 @@ function flyStep() {
       pitch: 90 - (Math.atan2(-dz, dh) * 180) / Math.PI, bearing: (Math.atan2(e, n) * 180) / Math.PI };
   };
   let cam = null;
+  if (f.view === "cockpit" && f.ck3) {
+    // (in the 3D cockpit: the camera at the captain's eye, turned with the aircraft's attitude and the head's look;
+    // the deck drawn from the same angles the map was given, so the two never part)
+    const cv = map.getCanvas(), k = cv.clientWidth / Math.max(1, cv.clientHeight), fov = ck3Fov(k);
+    if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
+    f.att = { hdg: f.bear, pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 };
+    const o = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
+    const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42);
+    const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, P.drawnH + S * 0.12 + 1.5, o.bearing, o.pitch, o.roll);
+    c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
+    // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
+    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852 } : null;
+    f.ck3.ck.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: (P.h || 0) / 0.3048, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0 }, now);
+    if (now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
+    try { map.jumpTo(c); } catch {}
+    return;
+  }
   if (f.view === "cockpit") {
     // (from the cockpit, looking along its heading and a little down; where it looks: 300 m ahead)
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = 4 - f.lookP;
@@ -4424,7 +4498,7 @@ function flyStep() {
     if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
     if (!look || !flying || !e.isPrimary) return;
     flying.lookB = look.b - (e.clientX - look.x) * 0.25;
-    flying.lookP = Math.max(-40, Math.min(20, look.p - (e.clientY - look.y) * 0.15));
+    flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
   });
   addEventListener("pointerup", () => { look = null; });

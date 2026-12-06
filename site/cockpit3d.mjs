@@ -14,6 +14,14 @@ import { atlas, pfd, nd, ewd, sd, mcdu, lcd, six } from "./cockpit-paint.mjs";
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);
+// (the aircraft's shapes, loaded with this file's version as site/aircraft.mjs loads them: one copy)
+const SHAPES = await import(new URL("./aircraft-shapes.mjs" + new URL(import.meta.url).search, import.meta.url).href).catch(() => null);
+// a model's deck: its family, and its engines (the levers on the pedestal: four on the four-engined)
+export function cockpitFor(model) {
+  const sp = SHAPES?.SPEC?.[model] || null, fam = sp?.fam || "a320";
+  const engines = (sp?.ey?.length || 1) * 2 + (sp?.trijet ? 1 : 0);
+  return { model, fam, engines };
+}
 
 /* ---------- the camera: the aircraft's attitude (heading, pitch, bank, degrees) and where the pilot looks relative
    to it (yaw right, pitch up) as MapLibre's bearing, pitch and roll; and back from what the map drew to the view's
