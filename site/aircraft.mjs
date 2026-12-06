@@ -614,7 +614,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0;
   function poses(now) {
     const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
@@ -624,7 +624,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
       // (the older its real reading, the fainter: full for half a minute, then down to 40 % at about four and a half
       // minutes, when the relay lets it go; eased both ways, so a new reading brings it back without a flash)
-      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.4, 1 - (old - 30) / 300) : 1;
+      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.3, 1 - (old - 30) / 150) : 1;
       p.ageA = p.ageA == null ? ageA : p.ageA + (ageA - p.ageA) * Math.min(1, dt * 0.7);
       p.alpha = p.fade * p.ageA;
       advance(p, T, now, dt, TEST ? stats : null);
@@ -756,6 +756,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
       counts.fill(0);
       let fastest = 0;
+      // (far out, below zoom 6, one aircraft per small square of the screen, the others faded out softly over a third of
+      // a second: the whole of Europe holds thousands; the one flown along with or whose card is open always shows)
+      const thinPx = z < 3 ? 26 : z < 5 ? 20 : 14, thin = z < 6 ? new Set() : null, W0 = map.getCanvas().clientWidth, H0 = map.getCanvas().clientHeight;
+      const fdt = Math.min(0.2, (now - (lastRenderAt || now)) / 1000); lastRenderAt = now;
       const stalks = pitch > 20 && z >= 9;
       // (far out a shadow is a smudge of a pixel or two under the plane and only costs: none below zoom 9)
       const shadows = z >= 9;
@@ -782,6 +786,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // out of sight: behind the camera or well beyond the screen's edges
         if (cw <= 0) continue;
         const sx = cx / cw, sy = cy / cw;
+        if (thin && p.hex !== rideHex && routeSel?.hex !== p.hex) {
+          const key = Math.floor(((sx + 1) / 2) * W0 / thinPx) * 4096 + Math.floor(((1 - sy) / 2) * H0 / thinPx), show = thin.has(key) ? 0 : 1;
+          if (show) thin.add(key);
+          p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
+        } else p.thinA = 1;
+        p.alpha = p.fade * (p.ageA ?? 1) * p.thinA;
+        if (p.alpha < 0.02) continue;
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
         if (p.hex === hidden) continue;
