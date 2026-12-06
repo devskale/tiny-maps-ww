@@ -3732,8 +3732,9 @@ function showVehicle(v) {
     map.addSource("veh-route", { type: "geojson", data });
     map.addLayer({ id: "veh-route", type: "line", source: "veh-route", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } },
-      // on the street under the houses, so a house in front hides it in 3D
-      map.getLayer("haus-3d") ? "haus-3d" : map.getLayer("vehicles") ? "vehicles" : map.getLayer("trains") ? "trains" : undefined);
+      // on the street under the houses, so a house in front hides it in 3D; under the U-Bahn's viaducts too (added
+      // after them it was drawn over their deck, a line in the train's colour down the middle of the driver's view)
+      map.getLayer("viadukt") ? "viadukt" : map.getLayer("haus-3d") ? "haus-3d" : map.getLayer("vehicles") ? "vehicles" : map.getLayer("trains") ? "trains" : undefined);
     map.addSource("veh-stops", { type: "geojson", data: stops });
     map.addLayer({ id: "veh-stops", type: "circle", source: "veh-stops",
       paint: { "circle-color": "#FFFFFF", "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 14, 4.5, 17, 7], "circle-stroke-color": ["get", "c"],
@@ -4029,6 +4030,10 @@ function rideGlide(r, at, dt) {
   if (j > 3) {
     // (its speed stays the one from before the jump)
     if (j > ((r.ego || r.side) && !at.under ? 30 : 500)) { g.ox = g.oy = g.wx = g.wy = 0; return at; }
+    // (in the cab a jump ahead is a cut too: the seat left behind while gliding after it sat inside its own train, the
+    // view one grey and black wall of the cab's inside, for as long as the glide took; a train 13 m/s fast steps more
+    // than 3 m between the frames of a video's preview at 3 a second, every frame)
+    if (r.ego && !at.under) { const b = (at.bearing * Math.PI) / 180; if (jx * Math.sin(b) + jy * Math.cos(b) > 0) { g.ox = g.oy = g.wx = g.wy = 0; return at; } }
     g.ox -= jx; g.oy -= jy;
   } else { g.vx = mx / dt; g.vy = my / dt; }
   if (!g.ox && !g.oy) return at;
