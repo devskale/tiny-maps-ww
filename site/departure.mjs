@@ -226,3 +226,42 @@ export function departureSound({ cabin, cabinSynth, ctrlSynth, crewSynth, quiet 
     stop() { stopped = true; queue.length = 0; cut?.(); },
   };
 }
+
+/* the arrival heard at the stand, the departure's mirror: once the aircraft has landed and stands still on a stand's
+   lead-in (the taxiway network's own parking places; or, where the network has no stand there, a minute standing still
+   after taxiing in), a fixed timeline runs on its own clock, so it carries on when the readings stop (the transponder
+   switched off at the gate): the engines run down, the seat belt sign's double chime, "disarm doors", the cabin coming
+   alive, the door opened, the deboarding announcement, the cabin emptying. say(key) is the page's PA (its languages,
+   voices and chimes); quiet() the sound switched off: each step is skipped then. busy() is true until it has ended */
+const ARRIVAL = [[0, "engines"], [5, "belts"], [8, "disarm"], [14, "stir"], [34, "door"], [42, "deboard"], [60, "empty"]];
+export function createArrival({ cabin, say = () => {}, quiet = () => false } = {}) {
+  let stopAt = null, startedAt = null, endAt = null, timers = [];
+  return {
+    // o: t (s), ground, gs (kt), v (drawn m/s), here ({ cls } of the network), landed (seen to land, or arriving)
+    step(o) {
+      if (startedAt != null || !o.landed || !o.ground) return;
+      if (o.gs < 1 && o.v < 0.3) stopAt ??= o.t; else stopAt = null;
+      const onStand = o.here?.cls === 4;
+      if (stopAt == null || !((onStand && o.t - stopAt > 3) || (!o.here && o.t - stopAt > 60))) return;
+      begin(o.t);
+    },
+    // (begun from outside: the readings stopped at the gate before the drawn aircraft had stood still there long)
+    start(t = performance.now() / 1000) { if (startedAt == null) begin(t); },
+    get started() { return startedAt != null; },
+    busy: () => endAt != null && performance.now() < endAt,
+    stop() { for (const t of timers) clearTimeout(t); timers = []; endAt = null; },
+  };
+  function begin(t0) {
+    startedAt = t0;
+    for (const [s, key] of ARRIVAL) timers.push(setTimeout(() => {
+      if (quiet()) return;
+      if (key === "engines") cabin.enginesDown();
+      else if (key === "belts") cabin.beltsOffChime();
+      else if (key === "stir") cabin.cabinStir();
+      else if (key === "door") cabin.doorOpen();
+      else if (key === "empty") cabin.cabinEmpty();
+      else say(key);
+    }, s * 1000));
+    endAt = performance.now() + (60 + 95) * 1000;
+  }
+}

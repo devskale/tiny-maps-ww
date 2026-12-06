@@ -1,12 +1,12 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206174646";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206174646";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206174646";
-const V = "20261206174646"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
+import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206190311";
+const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "47154a705468";
+const DV = "953250189ef2";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -1996,6 +1996,7 @@ function openSharedTrip(o) {
   let seq = goSeq;
   // (a train's trip: the trains' set, whose region is loaded once the map is there, so it is waited for a while)
   const train = o.hint >= RAIL_KEYS;
+  if (train) openTrains();
   const waitForVehicles = (hint = true) => {
     if (seq !== goSeq) return;
     const vehicles = train ? trains?.veh : vehiclesNow();
@@ -2938,8 +2939,9 @@ async function capitalVehicles(slug) {
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 /* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
-   the city's, anywhere over Austria from zoom 10, switched off in the settings ("Züge auf der Karte"). Only between
-   the timetable's first and last day: after its last, none (a quiet note) until the next year's is built ---------- */
+   the city's, anywhere over Austria from zoom 10 (12 on the world page; the long-distance trains from 6.5, there
+   4.5), switched off in the settings ("Züge auf der Karte"). Only between the timetable's first and last day: after
+   its last, none (a quiet note) until the next year's is built ---------- */
 let trains = null, trainsLoading = false, trainsNone = false;
 const RAIL_KEYS = 50000 * 1e6;
 const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
@@ -2948,14 +2950,26 @@ const vehOf = (key) => (key >= RAIL_KEYS ? trains?.veh : vehicles) || null;
 const vehiclesNow = () => vehicles;
 // the day in Austria as YYYYMMDD (?test: window.__railToday)
 const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
+// (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
+// the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
+const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 4.5 : 6.5;
+// (never while the page loads: the trains' code and data, about 700 KB with the network's tracks, come only after the
+// first touch of the map (a drag, a zoom, a tap) or five seconds after the map's first idle, whichever is first; a
+// shared train's link opens them at once)
+let trainsGate = false;
+const openTrains = () => { if (trainsGate) return; trainsGate = true; maybeTrains(); };
+map.once("idle", () => setTimeout(openTrains, 5000));
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, (e) => { if (e.originalEvent) openTrains(); });
+map.on("click", openTrains);
 async function maybeTrains() {
-  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < (WORLD ? 12 : 10)) return;
-  const c = map.getCenter();
-  if (c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1) return;
+  if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
+  // (the view over Austria: its middle close up, any part of it far out)
+  const c = map.getCenter(), b = map.getBounds();
+  if (map.getZoom() >= TRAINS_Z ? c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1 : b.getEast() < 9.3 || b.getWest() > 17.3 || b.getNorth() < 46.3 || b.getSouth() > 49.1) return;
   trainsLoading = true;
   const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   const t = rail && mod ? await rail.startRail(map, maplibregl, {
-    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: WORLD ? 12 : 10,
+    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
     now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
@@ -2966,7 +2980,6 @@ async function maybeTrains() {
   trains = t;
 }
 map.on("moveend", maybeTrains);
-map.once("idle", maybeTrains);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
 // how smoothly the vehicles move (the settings): about 30 frames a second, 60, or fewer far out to save power
@@ -4323,7 +4336,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
+  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.arr?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4485,10 +4498,15 @@ function flyPhase(f, a, P) {
   vars.cs = a.cs || "";
   for (const key of f.cabin?.next?.(f, { now: Date.now(), ground: a.ground, ft, vr: a.vr ?? 0, gs: a.gs ?? 0, ph, landing: st === "L", h: P?.h ?? 0, left: leftS,
     near: !!(r?.to && gcm(a, r.to) < 60000), city: !!city }) || []) cabinSay(f, key, vars);
-  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
-  if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
-    const agl = P.h / 0.3048;
-    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(flyFamily(a)); }
+  // (in the cockpit: the autopilot let go once per flight, as crews do. A hand-flown landing: on final somewhere between
+  // 1,000 and 500 ft above the field, each flight its own height; after an autoland (one flight in six) only on the
+  // runway, once slowed below 60 kt. Its cue by type: site/cabin.mjs apDisconnect)
+  if (f.view === "cockpit" && f.cabin && flySound() && !f.apOff) {
+    f.apAt ??= Math.random() < 1 / 6 ? 0 : 500 + Math.random() * 500;
+    const agl = (P?.h ?? 0) / 0.3048;
+    if (f.apAt ? !a.ground && (st === "L" || ph === "approach") && agl < f.apAt && agl > f.apAt - 300 : a.ground && f.wasAir && (a.gs ?? 0) < 60) {
+      f.apOff = true; f.cabin.apDisconnect(flyFamily(a), a.t || "");
+    }
   }
   // (the departure: opened on the ground at the stand or rolling to the runway, never after flying in to land; see
   // site/departure.mjs. Once, the voices for it made ahead now)
@@ -4504,6 +4522,12 @@ function flyPhase(f, a, P) {
         onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
     }).catch(() => {});
   }
+  // (the arrival: once it has landed while flown along, or it is seen arriving on the ground; see site/departure.mjs)
+  if (!f.arr && f.cabin && a.ground && (f.wasAir || /^L:/.test(a.st || ""))) import(`./departure.mjs?v=${V}`).then((m) => {
+    if (flying !== f || f.arr) return;
+    f.arr = m.createArrival({ cabin: f.cabin, quiet: () => !flySound(), say: (key) => cabinSay(f, key, { airline: a.airline || f.info?.airline?.name || "", city, cs: a.cs || "" }) });
+  }).catch(() => {});
+  if (f.arr) { const g = air.groundOf?.(f.hex); f.arr.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, here: g?.here ?? null, landed: true }); }
   if (f.dep) {
     const g = air.groundOf?.(f.hex);
     f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
@@ -4659,14 +4683,40 @@ async function cockpitOverlay(f) {
   if (await cockpit3d(f)) return;
   const m = await import(`./aircraft-shapes.mjs?v=${V}`).catch(() => null), a = air?.get(f.hex);
   if (!m || !a || flying !== f || f.view !== "cockpit") return;
+  // (the 3D deck's part without WebGL: its family's colours and its screens' pages, painted as there)
+  const m3 = await import(`./cockpit3d.mjs?v=${V}`).catch(() => null);
+  if (flying !== f || f.view !== "cockpit") return;
+  let flat = null;
+  try { flat = m3?.flatDeck?.(a.model) || null; } catch { flat = null; }
   const c = m.cockpit(m.cockpitFamily(a.model)), box = el("div", "fly-cockpit");
-  box.innerHTML = c.svg;
+  box.innerHTML = flat ? flatColours(c.svg, flat.th) : c.svg;
   const svg = box.querySelector("svg"), NS = "http://www.w3.org/2000/svg";
   svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   // (the live values: on the flight display speed, height, heading, climb; on the navigation display where to)
   const text = (x, y, size, anchor = "middle") => { const t = document.createElementNS(NS, "text"); Object.entries({ x, y, "font-size": size, "text-anchor": anchor, fill: "#7CE6A2", "font-family": "Barlow Condensed, Arial Narrow, sans-serif", "font-weight": 700 }).forEach(([k, v]) => t.setAttribute(k, v)); svg.append(t); return t; };
   const [px, py, pw, ph] = c.spots.pfd, [nx, ny, nw, nh] = c.spots.nd;
-  f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
+  // (with the 3D deck's pages: the flight display, the navigation display and the engine display live on their screens,
+  // canvases laid over the drawing's screens, painted a few times a second each (the flight display fifteen))
+  if (flat) {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    box.flat = { deck: flat, screens: [["pfd", c.spots.pfd, 66], ["nd", c.spots.nd, 150], ["ewd", c.spots.ecam || c.spots.eicas || c.spots.ed, 500]].filter(([, r]) => r).map(([page, r, every]) => {
+      const cv = document.createElement("canvas");
+      cv.className = "fly-screen"; cv.style.cssText = "position: absolute; border-radius: 2px"; box.append(cv);
+      return { page, r, every, at: -1e9, cv, g: cv.getContext("2d"), dpr };
+    }) };
+  }
+  // (the screens' canvases over the drawing's screens, where the drawing's window puts them)
+  box.place = () => {
+    const m2 = svg.getScreenCTM(), o = box.getBoundingClientRect();
+    if (!m2 || !box.flat) return;
+    for (const sc of box.flat.screens) {
+      const [x, y, w, h] = sc.r, l = m2.a * x + m2.e - o.left, t = m2.d * y + m2.f - o.top, cw = m2.a * w, ch = m2.d * h;
+      Object.assign(sc.cv.style, { left: `${l.toFixed(1)}px`, top: `${t.toFixed(1)}px`, width: `${cw.toFixed(1)}px`, height: `${ch.toFixed(1)}px` });
+      const W = Math.max(64, Math.min(512, Math.round(cw * sc.dpr))), H = Math.max(64, Math.min(512, Math.round(ch * sc.dpr)));
+      if (sc.cv.width !== W || sc.cv.height !== H) { sc.cv.width = W; sc.cv.height = H; sc.at = -1e9; }
+    }
+  };
+  if (!flat) f.pfd = { spd: text(px + pw * 0.18, py + ph * 0.55, ph * 0.16), alt: text(px + pw * 0.82, py + ph * 0.55, ph * 0.16), hdg: text(px + pw / 2, py + ph * 0.92, ph * 0.13), vs: text(px + pw / 2, py + ph * 0.22, ph * 0.11),
     to: text(nx + nw / 2, ny + nh * 0.3, nh * 0.15), dist: text(nx + nw / 2, ny + nh * 0.55, nh * 0.13), trk: text(nx + nw / 2, ny + nh * 0.85, nh * 0.12) };
   // (below the panel, where the buttons sit across the whole width on a phone: more panel, so the displays end above them)
   const below = document.createElementNS(NS, "rect");
@@ -4690,13 +4740,23 @@ async function cockpitOverlay(f) {
     if (box.look === key) return;
     box.look = key;
     svg.setAttribute("viewBox", `${(x0 + dx / s).toFixed(1)} ${(-dy / s).toFixed(1)} ${w} ${vh}`);
+    box.place();
   };
   fit(); addEventListener("resize", fit);
   box.fit = fit;
   f.cockpit = box;
   $("app").append(box);
+  box.place();
   inCockpit(true);
   f.ctl && $("app").append(f.ctl);
+}
+// the drawing in the 3D deck's colours for its family: the lining (in shade round the windows), the window posts, the
+// glareshield, the panel and its screens' bezels, the autopilot panel
+function flatColours(svg, th) {
+  const sh = (hex, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const to = { "#262B31": sh(th.lining, 0.5), "#1D2126": sh(th.lining, 0.36), "#30363D": sh(th.frame, 0.72), "#15181C": sh(th.glare, 0.9), "#22272D": sh(th.glare, 1.2),
+    "#3B424A": sh(th.panel, 0.82), "#343A41": sh(th.panel, 0.7), "#4D555E": sh(th.ap, 0.75), "#2A3037": sh(th.ap, 0.85) };
+  return svg.replace(/#[0-9A-F]{6}\b/g, (c) => to[c] || c);
 }
 function cockpitValues(f, a) {
   const P = f.pfd;
@@ -4863,6 +4923,26 @@ function flyPaint() {
   clearTimeout(flyGate.timer); flyGate.timer = 0; flyGate.held = false;
   flyGate.own.call(map);
 }
+// the cockpit's readings for its displays this frame (the 3D deck's and the drawn deck's screens): att its pitch and roll
+function deckReadings(f, a, P, dt, att) {
+  // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
+  if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
+  const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852, lat: r.to.lat, lon: r.to.lon } : null;
+  // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
+  // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
+  // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
+  // the squawk; the gear as drawn)
+  const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
+  if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
+  const std = !a.ground && msl > 10000 && f.baroOff != null;
+  return { pitch: att.pitch, roll: att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
+    ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
+    selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
+    ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
+    // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
+    // reversers as the pose has them, null where it does not)
+    ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null };
+}
 function flyStep(ts) {
   const f = flying;
   if (!f) return;
@@ -4892,7 +4972,9 @@ function flyStep(ts) {
     // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
     // off, the usual end of a flight, said so; gone in the air: out of range)
     const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
-    if (now - f.lostAt > 4000) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    // (parked at the gate: the arrival's sounds may still be running; they end first, two and a half minutes at most)
+    if (parked && now - f.lostAt > 4000 && f.arr && !f.arr.started && flySound()) f.arr.start();
+    if (now - f.lostAt > 4000 && !(parked && f.arr?.busy() && now - f.lostAt < 170000)) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;
@@ -4959,23 +5041,7 @@ function flyStep(ts) {
     } catch { /* as MapLibre gave it */ }
     c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
-    // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
-    if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
-    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852, lat: r.to.lat, lon: r.to.lon } : null;
-    // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
-    // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
-    // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
-    // the squawk; the gear as drawn)
-    const nav = f.info?.nav || null, msl = ((P.h || 0) + (a.ground ? 0 : f.altOff || 0)) / 0.3048;
-    if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
-    const std = !a.ground && msl > 10000 && f.baroOff != null;
-    f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
-      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
-      selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
-      ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
-      // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
-      // reversers as the pose has them, null where it does not)
-      ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null }, now);
+    f.ck3.ck?.values(deckReadings(f, a, P, dt, f.att), now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     if (!blind) try { map.jumpTo(c); } catch {}
     flyPaint();
@@ -5032,6 +5098,11 @@ function flyStep(ts) {
     const yaw = ((((cam.bearing - f.bear) % 360) + 540) % 360) - 180, up = Math.min(cam.pitch, map.getMaxPitch()) - 86;
     const sh = (a) => fl * Math.tan((Math.max(-75, Math.min(75, a)) * Math.PI) / 180);
     f.cockpit.turn?.(sh(yaw), sh(up));
+    const fd = f.cockpit.flat;
+    if (fd) {
+      fd.deck.values(deckReadings(f, a, P, dt, { pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 }), now);
+      for (const sc of fd.screens) if (now - sc.at >= sc.every) { sc.at = now; try { fd.deck.paint(sc.page, sc.g, sc.cv.width, sc.cv.height); } catch { /* as before */ } }
+    }
   }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
@@ -8127,7 +8198,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setTrains").addEventListener("change", (e) => {
     localStorage.setItem("tv-rail", e.target.checked ? "on" : "off");
     if (trains) { if (!e.target.checked && riding && trains.owns(riding.key)) stopRide(); if (!e.target.checked && $("card").dataset.kind === "fahrzeug" && trains.owns(shownVehicle?.key)) closeCard(); trains.show(e.target.checked); }
-    else maybeTrains();
+    else { trainsGate = true; maybeTrains(); }
   });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });

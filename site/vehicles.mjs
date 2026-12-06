@@ -19,10 +19,12 @@ const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).se
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
   lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
-  layer = "vehicles", keyBase = 0, minZoom = 13, trains = false }) {
+  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false }) {
   // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
   // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
-  // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out)
+  // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out; farZoom: from which
+  // zoom the patterns marked far (the long-distance trains, p.far) are drawn already, as small badges only)
+  const lowest = Math.min(minZoom, farZoom);
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(lat * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
@@ -286,6 +288,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function vehicles(view, fresh = false) {
     const { day, sec } = clock(roundAhead);
     const tnow = testNow(), out = [], heads = [];   // (heads: each one's direction of travel, for space())
+    // (below minZoom only the far ones: the long-distance trains between the cities, see farZoom)
+    const farOnly = map.getZoom() < minZoom;
     // the next trips that vehicles waiting at a terminus will become (not drawn twice; several waiting at one
     // terminus stand one behind the other, see space())
     const claimed = new Set();
@@ -295,7 +299,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (gather) { pending = []; pendingAt = tnow; }
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
-      if (!p || p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
+      if (!p || (farOnly && !p.far) || p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
       const add = (q) => {
         const [x, y, hx, hy] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
@@ -1009,7 +1013,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     render(g, o) {
       const z = map.getZoom();
       built = false;
-      if (!on || z < minZoom || paused?.()) { live = []; return; }
+      if (!on || z < lowest || paused?.()) { live = []; return; }
       live = glide(testNow());
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "solid");
     },
@@ -1018,7 +1022,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     id: layer + "-top", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < minZoom || paused?.()) return;
+      if (!on || z < lowest || paused?.()) return;
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "ghost");
     },
   };
@@ -1027,7 +1031,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     id: layer + "-badges", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < minZoom || paused?.()) return;
+      if (!on || z < lowest || paused?.()) return;
       drawBadges(matrixOf(o), z);
       // (this frame's matrix, as drawn, for a tap: see pick)
       hitM = matrix64; hitO = origin.slice();
@@ -1063,7 +1067,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (fpsMode === "eco" || (calm.matches && fpsMode !== "60") || z < 13) {
           const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
           // (a train as fast as 40 m/s, the others 10)
-          every = Math.min(500, Math.max(33, 1000 / ((z < 13 ? 40 : 10) / metresPerPx)));
+          // (only the long-distance trains far out, below minZoom: a pixel takes them seconds, so the map is redrawn
+          // as seldom as that, up to every five seconds)
+          every = Math.min(z < minZoom ? 5000 : 500, Math.max(33, 1000 / ((z < 13 ? 40 : 10) / metresPerPx)));
           if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
           if (calm.matches) every = Math.max(every, 1000);
         }
@@ -1762,7 +1768,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function drawBadges(matrix, z) {
     if (!atlasTex) buildAtlas();
     const now = performance.now(), dt = Math.min(0.25, (now - fadeAt) / 1000); fadeAt = now;
-    const scale = z < 14 ? 0.42 : z < 15.5 ? 0.48 : 0.52, lift = z >= MODELS_FROM ? 20 : 0;
+    // (far: below minZoom, the long-distance trains only, smaller; placed on the screen by the map's own projection,
+    // which is the globe's on the world page below zoom 12, so the badges sit on it as the map draws it)
+    const far = z < minZoom, scale = far ? 0.34 : z < 14 ? 0.42 : z < 15.5 ? 0.48 : 0.52, lift = z >= MODELS_FROM ? 20 : 0;
+    const cw = map.getCanvas().clientWidth || 1, ch = map.getCanvas().clientHeight || 1;
     if (!map.isMoving() || now - keepAt >= 150 || (z >= 15.5) !== (keepZ >= 15.5)) { declutter(z); keepAt = now; keepZ = z; }
     byKey.clear();
     for (const q of live) { byKey.set(q.key, q); if (!fade.has(q.key)) fade.set(q.key, { a: 0, q }); }
@@ -1783,7 +1792,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (let n = 0; n < count; n++) {
       const f = shown[n], q = f.q, p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
       // (the map's own Mercator x and y of the place, without making an object for it)
-      const mx = (180 + q.x) / 360 - ox, my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - oy;
+      let mx, my;
+      if (far) { const s = map.project([q.x, q.y]); mx = (s.x / cw) * 2 - 1; my = 1 - (s.y / ch) * 2; }
+      else { mx = (180 + q.x) / 360 - ox; my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - oy; }
       const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = (q.under ? 0.6 : 1) * f.a;
       const u0 = at.x / atlasW, u1 = (at.x + at.w) / atlasW, v0 = at.y / atlasH, v1 = (at.y + ATLAS_H) / atlasH;
       let i = n * 28;
@@ -1794,10 +1805,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       v[i] = mx; v[i + 1] = my; v[i + 2] = -hw; v[i + 3] = hh - lift; v[i + 4] = u0; v[i + 5] = v1; v[i + 6] = alpha;
     }
     gl.useProgram(progTag.p);
-    gl.uniformMatrix4fv(progTag.u.u_matrix, false, matrix);
+    // (far: the corners' places are on the screen already, in clip space)
+    gl.uniformMatrix4fv(progTag.u.u_matrix, false, far ? IDENTITY : matrix);
     // (CSS pixels to clip space by the canvas's own size: the map draws at most two device pixels per CSS pixel, so on a
     // phone with three the device pixel ratio made every display half as big again as meant)
-    gl.uniform2f(progTag.u.u_px, 2 / (map.getCanvas().clientWidth || 1), 2 / (map.getCanvas().clientHeight || 1));
+    gl.uniform2f(progTag.u.u_px, 2 / cw, 2 / ch);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(progTag.u.u_tex, 0);
     if (!count) return;
     gl.bindVertexArray?.(null);
@@ -1900,7 +1912,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function pick(point, only = null) {
     pickWhy = null;
     const z = map.getZoom();
-    if (!on || z < minZoom || paused?.() || !live.length) return null;
+    if (!on || z < lowest || paused?.() || !live.length) return null;
     const coarse = matchMedia("(pointer: coarse)").matches;
     if (z < MODELS_FROM || !hitM) return pickFlat(point, coarse);
     const M = hitM, inv = invert4(M);
@@ -2171,6 +2183,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 }
 
 /* ---------- shaders ---------- */
+const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const TAG_VS = `#version 300 es
 uniform mat4 u_matrix; uniform vec2 u_px; in vec2 a_pos; in vec2 a_off; in vec2 a_uv; in float a_alpha; out vec2 v_uv; out float v_alpha;
 void main() {

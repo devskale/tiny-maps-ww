@@ -138,6 +138,8 @@ const SAY = {
     descent: (x) => `Meine Damen und Herren, hier spricht noch einmal Ihr Kapitän. Wir haben den Sinkflug${x.city ? ` nach ${x.city}` : ""} begonnen.${x.land} Bitte kehren Sie an Ihre Plätze zurück, die Anschnallzeichen werden in Kürze eingeschaltet.`,
     approach: () => "Kabinenpersonal, bitte für die Landung vorbereiten.",
     landed: (x) => `Willkommen in ${x.city}.${x.local} Bitte bleiben Sie angeschnallt sitzen, bis die Anschnallzeichen erloschen sind.`,
+    disarm: () => "Kabinenpersonal, Türen in Parkposition, und Gegenkontrolle.",
+    deboard: (x) => `Meine Damen und Herren, wir haben unsere Parkposition erreicht. Bitte nehmen Sie beim Aussteigen Ihr gesamtes Handgepäck mit. Wir wünschen Ihnen einen angenehmen Aufenthalt${x.city ? ` in ${x.city}` : ""}, und danken Ihnen, dass Sie mit uns geflogen sind.`,
     land: (t) => ` Wir landen in etwa ${t.replace(/^eine /, "einer ").replace(/ eine Minute$/, " einer Minute")}.`,
     goaround: () => "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
     left: (t) => ` Die restliche Flugzeit beträgt etwa ${t}.`,
@@ -153,6 +155,8 @@ const SAY = {
     descent: (x) => `Ladies and gentlemen, this is your captain again. We have begun our descent${x.city ? ` to ${x.city}` : ""}.${x.land} Please return to your seats, the seat belt sign will be switched on shortly.`,
     approach: () => "Cabin crew, please prepare for landing.",
     landed: (x) => `Welcome to ${x.city}.${x.local} Please remain seated, with your seat belt fastened, until the seat belt sign is switched off.`,
+    disarm: () => "Cabin crew, disarm doors and cross-check.",
+    deboard: (x) => `Ladies and gentlemen, we have reached our parking position. Please take all your belongings with you as you leave the aircraft. We wish you a pleasant stay${x.city ? ` in ${x.city}` : ""}, and thank you for flying with us.`,
     land: (t) => ` We expect to land in about ${t}.`,
     goaround: () => "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
     left: (t) => ` The remaining flight time is about ${t}.`,
@@ -652,6 +656,71 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     gearAt = g;
     gearAir.gain.setTargetAtTime(!ground ? 0.12 * g * Math.min(1, kt / 160) ** 2 : 0, t, 0.5);
   }
+
+  /* the arrival at the stand (site/departure.mjs createArrival times it): the engines run down one after the other
+     while the APU starts; the seat belt sign's double chime; the cabin coming alive (seat belts unbuckling, a murmur
+     rising, overhead bins opened and shut), the door opened (its thump and the outside air), and the cabin emptying
+     over a minute and a half. All on the PA's bus: quieter outside, muffled in the cockpit as through its door */
+  function enginesDown() {
+    const t = ctx.currentTime;
+    apuOn(true);
+    for (let i = 0; i < 2; i++) {
+      const t0 = t + 2 + i * 18;
+      for (const g of [engF.gain, engB.gain]) { g.cancelScheduledValues(t0); g.setValueAtTime(i ? 0.5 : 1, t0); g.linearRampToValueAtTime(i ? 0 : 0.5, t0 + 9); }
+      // (its whine falling away as the shaft runs down)
+      const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), w = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.setValueAtTime(1300, t0); o.frequency.exponentialRampToValueAtTime(140, t0 + 14);
+      bp.type = "bandpass"; bp.frequency.setValueAtTime(2400, t0); bp.frequency.exponentialRampToValueAtTime(300, t0 + 14); bp.Q.value = 3;
+      w.gain.setValueAtTime(0, t0); w.gain.linearRampToValueAtTime(0.05, t0 + 0.5); w.gain.exponentialRampToValueAtTime(0.0005, t0 + 15);
+      o.connect(bp).connect(w).connect(engBody); o.start(t0); o.stop(t0 + 15.5);
+    }
+    engOff = true; startAt = null;
+  }
+  // the seat belt sign off at the stand: two low chimes
+  function beltsOffChime() { const t = ctx.currentTime + 0.05; signChime(t); signChime(t + 0.55); }
+  let stir = null;
+  function cabinStir() {
+    if (stir) return;
+    const t = ctx.currentTime, crowd = ctx.createGain(), am = ctx.createGain(), b1 = ctx.createBiquadFilter(), b2 = ctx.createBiquadFilter(), lfos = [];
+    // (a murmur: speech-band noise, its loudness wandering with a few slow, unrelated oscillations)
+    b1.type = "bandpass"; b1.frequency.value = 480; b1.Q.value = 1.1; b2.type = "bandpass"; b2.frequency.value = 1500; b2.Q.value = 1.8;
+    am.gain.value = 0.5; crowd.gain.value = 0;
+    whiteSrc.connect(b1).connect(am); whiteSrc.connect(b2).connect(am); am.connect(crowd).connect(paBus);
+    for (const [f, d] of [[0.7, 0.18], [1.3, 0.14], [2.3, 0.1], [3.7, 0.08]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * (0.9 + Math.random() * 0.2); g.gain.value = d; o.connect(g).connect(am.gain); o.start(t); lfos.push(o); }
+    crowd.gain.setValueAtTime(0, t); crowd.gain.linearRampToValueAtTime(0.06, t + 8); crowd.gain.linearRampToValueAtTime(0.09, t + 25);
+    // (the seat belts: a few dozen clicks over six seconds)
+    for (let k = 0; k < 36; k++) {
+      const at = t + 0.3 + Math.random() * 6 + (k > 28 ? Math.random() * 6 : 0), n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = white; bp.type = "bandpass"; bp.frequency.value = 3200 + Math.random() * 1800; bp.Q.value = 4;
+      const lv = 0.25 + Math.random() * 0.5;
+      g.gain.setValueAtTime(lv, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.025);
+      n.connect(bp).connect(g).connect(paBus); n.start(at, Math.random(), 0.03);
+    }
+    // (the overhead bins: a latch, then the lid's knock, here and there for a minute)
+    for (let k = 0; k < 16; k++) {
+      const at = t + 4 + Math.random() * 60, n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = white; bp.type = "bandpass"; bp.frequency.value = 2600; bp.Q.value = 2.5;
+      g.gain.setValueAtTime(0.35, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.02);
+      n.connect(bp).connect(g).connect(paBus); n.start(at, Math.random(), 0.03);
+      clunkTo(paBus, at + 0.25 + Math.random() * 0.2, 0.25 + Math.random() * 0.25, 120 + Math.random() * 60);
+    }
+    stir = { crowd, lfos, t };
+  }
+  // the door opened: its seal letting go, the heavy thump against the jet bridge or the stairs, the outside air
+  function doorOpen() {
+    const t = ctx.currentTime + 0.05, n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    clunkTo(paBus, t, 0.5, 150); clunkTo(paBus, t + 1.4, 0.9, 65);
+    n.buffer = brown; n.loop = true; lp.type = "lowpass"; lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(1100, t + 1.5);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 1.2); g.gain.setTargetAtTime(0.12, t + 2, 1.5); g.gain.setTargetAtTime(0, t + 90, 8);
+    n.connect(lp).connect(g).connect(paBus); n.start(t, Math.random()); n.stop(t + 130);
+  }
+  // the cabin emptying: the murmur fading over a minute and a half
+  function cabinEmpty() {
+    if (!stir) return;
+    const t = ctx.currentTime, s = stir;
+    s.crowd.gain.cancelScheduledValues(t); s.crowd.gain.setValueAtTime(s.crowd.gain.value, t); s.crowd.gain.linearRampToValueAtTime(0.0001, t + 90);
+    for (const o of s.lfos) o.stop(t + 92);
+  }
   // a clunk on a bus of one's own
   function clunkTo(bus, t, level, f) {
     const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.createBufferSource(), ng = ctx.createGain(), lp = ctx.createBiquadFilter();
@@ -764,9 +833,15 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     o.start(at); o2.start(at); o.stop(at + 1.5); o2.stop(at + 1.5);
     return at + 1.4;
   }
-  // the autopilot's disconnect cue, once: an Airbus's rising trumpet notes, a Boeing's wailer, else a two-tone
-  function apDisconnect(family) {
-    // (its own level, twice the engines' bus scale: a warning is meant to cut through; the cockpit has no PA effect)
+  /* the autopilot's disconnect cue, once, as measured in cockpit recordings (pitch, length, spectrum; synthesis only):
+     Airbus, the "cavalry charge": an octave trill, 1,650 and 825 Hz, high-low-high-low-high in 0.23 s (55, 50, 35, 45
+     and 45 ms), three times 0.40 s apart, about a second in all; nearly pure tones, the low one with its octave at -4 dB
+     and its third partial at -10 dB. Boeing, the "wailer", a buzz whose pitch slides up: on a 737 from 80 to 165
+     Hz over 0.65 s, easing as it rises, then 0.13 s of silence, about three and a half times (2.7 s, until the second
+     press of the disconnect switch); on a 777 or 787 faster and higher and without a break, 150 to 265 Hz in 0.49 s,
+     five times (2.4 s), its fundamental the loudest part. Others: a two-tone */
+  function apDisconnect(family, type = "") {
+    // (its own level: a warning is meant to cut through; the cockpit has no PA effect)
     const cue = ctx.createGain();
     cue.gain.value = 2; cue.connect(master);
     const t0 = ctx.currentTime + 0.05, tone = (f, t, d, type = "sawtooth", gain = 0.12) => {
@@ -775,36 +850,43 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + d - 0.03); g.gain.linearRampToValueAtTime(0, t + d);
       o.connect(bp).connect(g).connect(cue); o.start(t); o.stop(t + d + 0.02);
     };
-    // Airbus: the "cavalry charge", a short brass bugle call (the "Charge!" call: G C E G-held, E G-long), each note a
-    // brassy sawtooth whose filter opens at its start, with a little vibrato; heard once, as on an instinctive disconnect
     if (family === "airbus") {
-      const brass = (f, t, d) => {
-        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), vib = ctx.createOscillator(), vd = ctx.createGain();
-        o.type = "sawtooth"; o2.type = "square"; o.frequency.value = f; o2.frequency.value = f * 1.003;
-        vib.frequency.value = 5.5; vd.gain.value = f * 0.006; vib.connect(vd); vd.connect(o.frequency); vd.connect(o2.frequency);
-        lp.type = "lowpass"; lp.Q.value = 2.5; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.04); lp.frequency.setTargetAtTime(f * 3.5, t + 0.05, 0.08);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.setTargetAtTime(0.1, t + 0.04, 0.06); g.gain.setValueAtTime(0.1, t + d - 0.04); g.gain.linearRampToValueAtTime(0, t + d);
-        o.connect(lp); o2.connect(lp); lp.connect(g).connect(cue);
-        for (const x of [o, o2, vib]) { x.start(t); x.stop(t + d + 0.03); }
+      const wave = (amps) => ctx.createPeriodicWave(new Float32Array(amps.length + 1), Float32Array.from([0, ...amps]));
+      const lo = wave([1, 0.6, 0.3]), hi = wave([1, 0.03]), A = 0.16;
+      // (each note overlaps the next by its 3 ms ramp, so the trill has no gaps)
+      const note = (f, w, t, d) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.setPeriodicWave(w); o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(A, t + 0.003); g.gain.setValueAtTime(A, t + d); g.gain.linearRampToValueAtTime(0, t + d + 0.003);
+        o.connect(g).connect(cue); o.start(t); o.stop(t + d + 0.01);
       };
-      let t = t0;
-      // (an octave above the bugle's own G4: the flight deck's call is bright and high, and below 600 Hz the engines would
-      // cover its first notes)
-      for (const [f, d] of [[784, 0.13], [1046.5, 0.13], [1318.5, 0.13], [1568, 0.34], [1318.5, 0.13], [1568, 0.55]]) { brass(f, t, d - 0.015); t += d; }
-    }
-    // Boeing: the "wailer", a harsh siren that rises slowly and falls at once, about twice a second, for two seconds
-    else if (family === "boeing") {
-      const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), dur = 2.2, rate = 2.2;
-      o.type = "square";
-      for (let k = 0, t = t0; t < t0 + dur; k++, t += 1 / rate) {
-        o.frequency.setValueAtTime(640, t);
-        o.frequency.linearRampToValueAtTime(1320, t + 0.86 / rate);
-        o.frequency.linearRampToValueAtTime(640, t + 1 / rate - 0.005);
+      for (let b = 0; b < 3; b++) {
+        let t = t0 + b * 0.4;
+        for (const [up, d] of [[1, 0.055], [0, 0.05], [1, 0.035], [0, 0.045], [1, 0.045]]) { note(up ? 1650 : 825, up ? hi : lo, t, d); t += d; }
       }
-      const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.2 * x); } sh.curve = curve;
-      bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.7;
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 0.03); g.gain.setValueAtTime(0.1, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
-      o.connect(sh).connect(bp).connect(g).connect(cue); o.start(t0); o.stop(t0 + dur + 0.02);
+    } else if (family === "boeing" && /^B7[78]/.test(type)) {
+      // (777/787: a sine on the fundamental and a sawtooth for the buzz above it, lifted round 1.4 kHz, rounded off from 2.5 kHz)
+      const o = ctx.createOscillator(), s = ctx.createOscillator(), gs = ctx.createGain(), pk = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), per = 0.49, n = 5, dur = per * n - 0.02;
+      s.type = "sawtooth"; gs.gain.value = 0.9; pk.type = "peaking"; pk.frequency.value = 1400; pk.Q.value = 1; pk.gain.value = 6; lp.type = "lowpass"; lp.frequency.value = 2500; lp.Q.value = 0.7;
+      for (let k = 0; k < n; k++) {
+        const t = t0 + k * per;
+        for (const x of [o, s]) { x.frequency.setValueAtTime(150, t); x.frequency.setValueAtTime(150, t + 0.06); x.frequency.exponentialRampToValueAtTime(265, t + per - 0.01); }
+      }
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.13, t0 + 0.02); g.gain.setValueAtTime(0.13, t0 + dur - 0.02); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(g); s.connect(gs).connect(g); g.connect(pk).connect(lp).connect(cue);
+      for (const x of [o, s]) { x.start(t0); x.stop(t0 + dur + 0.02); }
+    } else if (family === "boeing") {
+      // (737 and the others: a sawtooth's full buzz from 450 Hz to 4.5 kHz, tilted up from 1.2 kHz, so it is nearly even from 500 Hz to 3 kHz as measured)
+      const o = ctx.createOscillator(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), g = ctx.createGain(), per = 0.78, on = 0.65, end = t0 + 3 * per + 0.35;
+      o.type = "sawtooth"; hp.type = "highpass"; hp.frequency.value = 450; lp.type = "lowpass"; lp.frequency.value = 4500;
+      pk.type = "highshelf"; pk.frequency.value = 1200; pk.gain.value = 10;
+      g.gain.setValueAtTime(0, t0);
+      for (let t = t0; t < end; t += per) {
+        const off = Math.min(t + on, end);
+        o.frequency.setValueAtTime(80, t); o.frequency.setTargetAtTime(170, t, 0.22);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.008); g.gain.setValueAtTime(0.11, off - 0.01); g.gain.linearRampToValueAtTime(0, off);
+      }
+      o.connect(hp).connect(lp).connect(pk).connect(g).connect(cue); o.start(t0); o.stop(end + 0.02);
     } else { tone(880, t0, 0.25, "sine", 0.14); tone(660, t0 + 0.3, 0.25, "sine", 0.14); }
   }
   // a height callout as a short tone (lower the nearer the ground): what is heard while the words are not there
@@ -975,7 +1057,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   return {
     ctx,
     setKind(k) { kind = k; startFor(k); },
-    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, prepareTakeoff, takeoffCalls, listen, enginesOff, enginesOn, engineStart, radio, paStop,
+    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, prepareTakeoff, takeoffCalls, listen, enginesDown, beltsOffChime, cabinStir, doorOpen, cabinEmpty, enginesOff, enginesOn, engineStart, radio, paStop,
     pa: say,
     words: cabinWords, names: cabinNames, next: cabinNext,
     // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)

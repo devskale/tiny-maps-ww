@@ -52,3 +52,6 @@ Meine Damen und Herren, in wenigen Minuten beginnen wir mit unserem Service. Wir
 Meine Damen und Herren, hier spricht noch einmal Ihr Kapitän. Wir haben den Sinkflug nach Paris begonnen. Wir landen in etwa einer Stunde und fünfundzwanzig Minuten. Bitte kehren Sie an Ihre Plätze zurück, die Anschnallzeichen werden in Kürze eingeschaltet.
 Willkommen in Paris. Die Ortszeit ist vierzehn Uhr fünf. Bitte bleiben Sie angeschnallt sitzen, bis die Anschnallzeichen erloschen sind.
 Meine Damen und Herren, in wenigen Minuten kommen wir mit unserem Bordverkauf zu Ihnen. Sie können Getränke, Snacks und weitere Artikel kaufen.
+# flying along to the gate: the arrival at the stand (site/cabin.mjs cabinWords: disarm, deboard)
+Kabinenpersonal, Türen in Parkposition, und Gegenkontrolle.
+Meine Damen und Herren, wir haben unsere Parkposition erreicht. Bitte nehmen Sie beim Aussteigen Ihr gesamtes Handgepäck mit. Wir wünschen Ihnen einen angenehmen Aufenthalt in Wien, und danken Ihnen, dass Sie mit uns geflogen sind.

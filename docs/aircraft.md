@@ -1162,6 +1162,12 @@ folder, not in the repository.
     hinge's lean in `a_z.z`), outlined along its own normals. The wind is not known, so no crosswind rudder or de-crab.
   - Both packed into the instance without growing it: `i_ms.y` the spoilers plus 2 x the elevator in fiftieths,
     `i_ms.w` the reversers plus 2 x the rudder (see `SURF_GLSL`). The hangar page takes `elev=` and `rud=` (-1 to 1).
+  - Directions checked (2026-12-07), in the shaders and on zoomed hangar renders (the model's +y is its left wing, on
+    the map as in the hangar): the elevator's trailing edge goes up for nose up (`elev=1`, 737-800 side view) and down
+    for `elev=-1`; the rudder's trailing edge goes to the right for nose right (`rud=1`, view=top over the tail: the
+    pitch rate and the heading's rate both feed them with that sign in `moving()`); with the nose wheels steered right
+    (`steer=60`, view=below) the 777-300ER's aft main axles and the A380's aft body gear axles turn left, against the
+    nose wheels, as they should. Nothing needed changing.
 - Scheduled as crews use them (`moving()` in site/aircraft.mjs):
   - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
     an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
@@ -1218,7 +1224,7 @@ over the ground; the pylon follows it. Measured in the model: the ground is z = 
 | type | printed (source) | was | now |
 | --- | --- | --- | --- |
 | A320ceo CFM | MRW 0.58 to 0.59, light 0.67 (Airbus AC A320 2-3-0) | 0.61 | 0.62 |
-| A320neo LEAP-1A and PW1100G | MRW 0.46 to 0.47, light 0.56 (same) | 0.23 | 0.50 (A19N, A20N, A21N) |
+| A320neo LEAP-1A and PW1100G | MRW 0.46 to 0.47, light 0.56 (same) | 0.23 | 0.50 (A20N; A19N and A21N take the A320's figure, their own documents not read) |
 | 737-800, -900 | 0.48 to 0.64 (D6-58325-7 2.3.2) | 0.37 | 0.56 |
 | 737-700 | 0.46 to 0.61 | 0.37 | 0.54 |
 | 737 MAX 7, 8, 9, 10 | 0.43 to 0.56 (D6-38A004 rev K 2.3) | 0.33, 0.38 | 0.50 |
@@ -1235,12 +1241,21 @@ over the ground; the pylon follows it. Measured in the model: the ground is z = 
 | 777-9 | 0.84 to 0.86 (D6-86073 2.3.1) | 0.53 | 0.85 |
 | 747-400 (and -400F) | inboard 0.71 to 0.93, outboard 1.32 to 1.80 (D6-58326-1) | 1.05, 2.09 | 0.82, 1.56 |
 | 747-8 (and -8F) | inboard 0.73 to 0.96, outboard 1.90 to 2.07 (D6-58326-3) | 0.83, 1.86 | 0.85, 1.98 |
+| 787-8, 787-10 | 0.71 to 1.07, 0.74 to 0.99 (D6-58333 rev Q 2.3) | 0.71 | 0.89, 0.86 |
 
 Already within 5 cm and left as they were: A350-900 (0.82, printed 0.76 to 0.95), 787-9 (0.71, printed 0.61 to
 0.79). Without a planning document here, left as they were: 737-300 (0.41), E170 and E175 (0.86), A340-600, 777-200
-and -300 with the GE90-94 (0.93), 787-8 and -10, MD-11, KC-135R (0.27, low), the rear-engined and high-wing types.
+and -300 with the GE90-94 (0.93), MD-11, KC-135R (0.27, low), the rear-engined and high-wing types.
 Checked with side and front hangar views before and after (A20N, A21N, B38M, B738, B77W, B779, A359, E290: the raised
-nacelles stay under the wing) and the pierce page (no change).
+nacelles stay under the wing; later B744, A343, A388, E190, A223, B738, B38M, B788 from the front). The pierce page
+(gear, doors and fairings only, so no check of the nacelles) shows no change.
+
+The 737NG and MAX also stood too low as a whole: the belly 1.15 m (NG) and 1.30 m (MAX) over the ground under the
+wing, where the MAX document prints the fuselage's bottom at 1.27 to 1.55 m and its top at 5.08 to 5.51 m. The NG sits
+a little nose down (its forward cargo door 0.18 m lower than the MAX's, the aft one 0.23 m higher), so at the main
+gear its belly is the MAX's: both now 1.4 m (the MAX 10 1.45), the fuselage's top 5.28 m. The 737-300 keeps 1.15 m.
+The 737 family's fin top is now pinned to the printed height like the measured families' (it stood at 12.70 m, the
+-300's too, against 12.37 to 12.62 and 11.13).
 
 The ground placement is not the cause: on the ground the model stands with its wheels at the drawn height 0 (the
 reading's height minus the airport's, `drawnHeight(0)` is 0, and the per-aircraft lift that keeps two planes apart is

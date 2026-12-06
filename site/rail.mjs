@@ -18,8 +18,9 @@ const LAT = 47.6, KY = 110540, KX = 111320 * Math.cos((LAT * Math.PI) / 180);
 //   today: () => the day in Austria as YYYYMMDD (the timetable is only shown between its first and last day),
 //   onNone: (reason) => a quiet note when there is no timetable for today
 export async function startRail(map, maplibregl, opts) {
-  // (minZoom: from which zoom they are drawn; on the world page's globe, flat only from 12)
-  const { base = "/data/rail", v = "", vehicles: mod, today, onNone = () => {}, minZoom = 10 } = opts;
+  // (minZoom: from which zoom they are drawn; on the world page's globe, flat only from 12; farZoom: from which the
+  // long-distance trains are drawn already, as small badges between the cities, see vehicles.mjs)
+  const { base = "/data/rail", v = "", vehicles: mod, today, onNone = () => {}, minZoom = 10, farZoom = minZoom } = opts;
   const get = (name) => fetch(`${base}/${name}?v=${v}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const index = await get("index.json");
   if (!index) return null;
@@ -46,7 +47,8 @@ export async function startRail(map, maplibregl, opts) {
   });
   // a pattern of a region's file as vehicles.mjs takes it: its course put together from the stretches, each stop where
   // one ends, its tunnels in metres along it
-  const decode = (file) => file.pats.map((q) => {
+  // (far: the long-distance trains', drawn from farZoom)
+  const decode = (file, far = false) => file.pats.map((q) => {
     const refs = [];
     for (let i = 0; i < q.ch.length; i += 2) { const r = q.ch[i], n = q.ch[i + 1], step = n > 0 ? 1 : -1; for (let k = 0; k < Math.abs(n); k++) refs.push(r + k * step); }
     const g = [], ends = [0], um = [];
@@ -68,13 +70,13 @@ export async function startRail(map, maplibregl, opts) {
     for (const r of um) { const last = under[under.length - 1]; if (last && r[0] - last[1] < 60) last[1] = Math.max(last[1], r[1]); else under.push([r[0], r[1]]); }
     const sr = q.s.map((i) => file.stops[i]);
     return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, beyond: !!q.e, lo: q.lo || null, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
-      t: q.t, nums: q.n, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null };
+      t: q.t, nums: q.n, far, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null };
   }).filter(Boolean);
 
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
     colour: (line, own) => own,
     now: opts.now, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
-    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, lifted: () => false, trains: true,
+    lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, farZoom, lifted: () => false, trains: true,
   });
   const have = new Set(), busy = new Set();
   let longDone = false;
@@ -86,13 +88,15 @@ export async function startRail(map, maplibregl, opts) {
     return out;
   };
   async function update() {
-    if (!on || map.getZoom() < minZoom) return;
+    const z = map.getZoom();
+    if (!on || z < Math.min(minZoom, farZoom)) return;
     if (!inRange()) { veh.show(false); onNone("out"); return; }
-    const want = cells();
-    if (!want.length) return;
+    // (below minZoom only the long-distance trains: no region's file)
+    const want = z < minZoom ? [] : cells();
+    if (!want.length && (longDone || z >= minZoom)) return;
     if (!(await loadNet())) return;
     const jobs = [];
-    if (!longDone && !busy.has("long")) { busy.add("long"); jobs.push(get("long.json").then((f) => { busy.delete("long"); if (f) { longDone = true; veh.add(decode(f)); } })); }
+    if (!longDone && !busy.has("long")) { busy.add("long"); jobs.push(get("long.json").then((f) => { busy.delete("long"); if (f) { longDone = true; veh.add(decode(f, true)); } })); }
     for (const k of want) if (!have.has(k) && !busy.has(k)) {
       busy.add(k);
       jobs.push(get(`r/${k}.json`).then((f) => { busy.delete(k); if (f) { have.add(k); veh.add(decode(f)); } }));
