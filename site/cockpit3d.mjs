@@ -354,7 +354,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     // (the map moves with the aircraft: its places by bearing and by distance in steps of a 300th of the range)
     const hd = s.hdg ?? 0, rg = ndRange(s), to = s.to ? [s.to.id, rg, q(s.to.brg - hd, 0.1), q(s.to.dist, rg / 300)].join() : "";
     const sel = [s.selAlt, s.selHdg, s.qnh, s.std, s.modes?.join("+")].join();
-    const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg, s.app ? q(s.app.dist, 0.05) : ""].join();
+    const ndk = [q(hd, phone ? 0.25 : 0.08), q((s.trk ?? hd) - hd, phone ? 0.25 : 0.1), Math.round(s.gs || 0), to, s.selHdg, s.app ? q(s.app.dist, 0.05) : ""].join();
     const A = airData(s), ap = s.app ? [s.app.rwy, q(s.app.locDots, 0.02), q(s.app.gsDots, 0.02), q(s.app.dist, 0.1)].join() : "";
     // (on a phone in the steps a small screen shows: the attitude to a quarter of a degree, the speed tape to half a
     // knot, the altitude tape to five feet, the heading to a quarter of a degree; a page repainted only when one moves)
