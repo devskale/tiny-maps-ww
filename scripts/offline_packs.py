@@ -191,6 +191,18 @@ def cmd_tiles(a):
     add("fonts", None, None, iter(glyphs))
     json.dump({"stamp": stamp, "packs": packs}, open(os.path.join(OUT, "tiles.json"), "w"), indent=1)
     print("wrote", os.path.relpath(os.path.join(OUT, "tiles.json"), ROOT), "stamp", stamp)
+    # the former month's files go (they would count against the deploy's 20,000 files): only part files by name, the
+    # folder itself once empty
+    for old in sorted(os.listdir(os.path.join(OUT, "t"))):
+        d = os.path.join(OUT, "t", old)
+        if old == folder_name or not re.fullmatch(r"\d{8}", old) or not os.path.isdir(d):
+            continue
+        for f in os.listdir(d):
+            if re.fullmatch(r"[a-z0-9]+-\d{3}\.bin", f):
+                os.remove(os.path.join(d, f))
+        if not os.listdir(d):
+            os.rmdir(d)
+        print("removed the files of", old)
 
 
 # ---------- manifest ----------

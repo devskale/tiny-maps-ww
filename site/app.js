@@ -6464,11 +6464,22 @@ function choose(i) {
 async function geocodeList(q, typing) {
   // the view you look at steers it (the city you are in comes first, see the Worker), wherever the page started
   const b = map.getBounds(), vb = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-  const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000);
+  const r = await api(`/api/geocode?q=${encodeURIComponent(q)}&vb=${vb.map((v) => v.toFixed(1)).join(",")}&lang=${LANG === "de" ? "de" : "en"}${typing ? "&ac=1" : ""}${SCOPE}`, 3600000)
+    .catch(() => null);
   const ref = searchRef();
+  // without the server (no network, the day's limit): the places of the downloaded offline maps, if there are any
+  if (!r?.ok) { const own = await offlineFind(q, ref); if (own) return own; }
   // (no answer from the service is not the same as nothing found: the caller says which)
+  if (!r) throw new Error("offline");
   if (!r.ok) throw new Error(r.status);
   return (await r.json()).map((x) => ({ name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), x.sub].filter(Boolean).join(", "), pos: x.pos }));
+}
+// the downloaded places (site/offline.mjs searchPlaces), as suggestions: null when no offline map is on the device
+async function offlineFind(q, ref) {
+  if (!("caches" in self) || !(await caches.keys().catch(() => [])).some((k) => k.startsWith("pack-"))) return null;
+  const m = await import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href).catch(() => null);
+  const hits = m ? await m.searchPlaces(norm(q), norm, ref).catch(() => []) : [];
+  return hits.map(([name, lon, lat, c]) => ({ name, sub: [fmtDist(dist(ref[0], ref[1], lon, lat)), CATS?.[c]?.label].filter(Boolean).join(", "), pos: [lon, lat], cat: CATS?.[c] }));
 }
 async function remoteSearch(field, q) {
   showSuggest(field, [], tr("Suche Adresse..."));

@@ -51,16 +51,20 @@ async function installed() {
   }
   return out;
 }
-const tell = () => navigator.serviceWorker?.controller?.postMessage({ type: "packs" });
+// (a package added or gone: the service worker reads the list again, the search its names)
+const tell = () => { NAMES = null; navigator.serviceWorker?.controller?.postMessage({ type: "packs" }); };
 const cacheName = (p) => `pack-${p.id}@${list.stamp}`;
 
 /* ---------- downloading ---------- */
 const sleep = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal?.addEventListener("abort", () => { clearTimeout(t); no(signal.reason); }, { once: true }); });
-// a file from the network, read whole, with a few tries (1, 2, 4, 8 s apart): a lost connection waits for it to come back
+// a file from the network, read whole, with a few tries (1, 2, 4, 8 s apart); after a failure while the browser says
+// it is offline, the next try waits for the connection to come back (or 30 s: navigator.onLine is not always right,
+// so it never decides alone whether to try)
+const back = (ms, signal) => (navigator.onLine ? sleep(ms, signal)
+  : Promise.race([sleep(30000, signal), new Promise((ok) => addEventListener("online", ok, { once: true }))]));
 async function getBytes(url, signal, onBytes) {
   for (let i = 0; ; i++) {
     try {
-      if (!navigator.onLine) await new Promise((ok) => addEventListener("online", ok, { once: true }));
       const res = await fetch(url, { signal, credentials: "same-origin" });
       if (!res.ok) throw Object.assign(new Error(String(res.status)), { status: res.status });
       const reader = res.body.getReader(), chunks = [];
@@ -76,7 +80,7 @@ async function getBytes(url, signal, onBytes) {
       return { bytes: out, type: res.headers.get("content-type") || "" };
     } catch (err) {
       if (signal.aborted || i >= TRIES - 1 || err.status === 404) throw err;
-      await sleep(1000 * 2 ** i, signal);
+      await back(1000 * 2 ** i, signal);
     }
   }
 }
@@ -126,7 +130,7 @@ async function download(p) {
   } catch (err) {
     if (signal.aborted) run.paused = true;
     else run.err = err?.name === "QuotaExceededError" ? ctx.tr("Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.")
-      : !navigator.onLine ? ctx.tr("Kein Netz. Es geht weiter, sobald du wieder online bist.") : ctx.tr("Der Server antwortet gerade nicht. Versuch es später noch einmal.");
+      : !navigator.onLine ? ctx.tr("Kein Netz. Tipp auf Weiter, sobald du wieder online bist.") : ctx.tr("Der Server antwortet gerade nicht. Versuch es später noch einmal.");
     run.stopped = true;
   }
   paint();
@@ -215,7 +219,10 @@ async function ask(p) {
   tt.append(h, el("span", "off-ask-size", `${mb(bytes)}, ${t("Stand {d}", { d: day(list.stamp) })}`));
   head.append(ico, tt);
   const ul = el("ul", "off-ask-list");
-  for (const l of lines(p)) { const li = el("li"); li.append(svg(ICON.check, 18, 18), document.createTextNode(l)); ul.append(li); }
+  const extra = (await withNeeds(p, have)).filter((q) => q.id === "fonts");
+  for (const l of [...lines(p), ...(extra.length ? [t("Dazu einmal die Schrift der Karte, {size}", { size: mb(extra[0].bytes) })] : [])]) {
+    const li = el("li"); li.append(svg(ICON.check, 18, 18), document.createTextNode(l)); ul.append(li);
+  }
   d.append(head, ul);
   // on mobile data: only where the browser says so (Chrome on Android); a data saver counts too
   const c = navigator.connection;
@@ -234,7 +241,8 @@ async function ask(p) {
   no.type = yes.type = "button";
   acts.append(no, yes);
   d.append(acts);
-  document.body.append(d);
+  // (inside the settings: a tap on the dialog is not a tap outside them, which would close them)
+  (root.closest(".settings") || document.body).append(d);
   return new Promise((done) => {
     const close = (ok) => { d.close(); d.remove(); done(ok); };
     no.addEventListener("click", () => close(false));
@@ -401,4 +409,46 @@ export async function mount(body, helpers) {
   addEventListener("online", () => paint());
   await paint();
   storage();
+}
+
+/* ---------- search without the server: the places of the downloaded packages ----------
+   (app.js asks when the address search cannot be reached.) The names of every place cell in the packages, read once
+   into a list (all of Austria: about 1100 files, a second or two the first time); a name that starts with the words
+   asked for comes first, then one where a word starts so, then one that holds them; the nearer first among equals */
+let NAMES = null;
+export async function searchPlaces(q, norm, ref) {
+  if (q.length < 2) return [];
+  NAMES ??= (async () => {
+    const out = [], seen = new Set();
+    for (const name of await caches.keys()) {
+      if (!name.startsWith("pack-")) continue;
+      const c = await caches.open(name);
+      for (const req of await c.keys()) {
+        const path = new URL(req.url).pathname;
+        if (!/^\/data\/at\/c\/[\d_-]+\.json$/.test(path) || seen.has(path)) continue;
+        seen.add(path);
+        const j = await c.match(req).then((r) => r.json()).catch(() => null);
+        for (const [cat, lon, lat, nm] of j?.p || []) if (nm) out.push([norm(nm), nm, lon, lat, cat]);
+      }
+    }
+    return out;
+  })().catch(() => { NAMES = null; return []; });
+  const all = await NAMES, hits = [], cos = Math.cos((ref[1] * Math.PI) / 180);
+  for (const [k, nm, lon, lat, cat] of all) {
+    const at = k.indexOf(q);
+    if (at < 0) continue;
+    const rank = at === 0 ? 0 : k[at - 1] === " " ? 1 : 2;
+    const d = Math.hypot((lon - ref[0]) * cos, lat - ref[1]);
+    hits.push([rank * 1000 + d, nm, lon, lat, cat]);
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  const out = [], keys = new Set();
+  for (const [, nm, lon, lat, cat] of hits) {
+    const key = nm + "|" + Math.round(lon * 400) + "|" + Math.round(lat * 600);
+    if (keys.has(key)) continue;
+    keys.add(key);
+    out.push([nm, lon, lat, cat]);
+    if (out.length >= 8) break;
+  }
+  return out;
 }
