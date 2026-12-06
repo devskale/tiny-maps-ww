@@ -100,6 +100,9 @@ none of them. It does not follow a linked folder, so
   app's files of that day too. Between two builds a package's files are only the fallback without network: online
   the service worker takes the deploy's own.
 
+A rollback to a service worker from before the offline maps deletes every cache it does not know when it takes over,
+the downloaded packages too: visitors would have to download them again.
+
 ## Storage in the browsers
 
 - Chrome and Edge, Android too: up to 60 % of the disk per site. `navigator.storage.persist()` is granted or refused
