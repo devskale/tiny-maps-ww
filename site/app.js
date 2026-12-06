@@ -3823,7 +3823,8 @@ function followAt(f, now) {
   // has opened, the trip is drawn then)
   const vehicles = vehOf(f.key), next = vehicles?.turnedInto?.(f.key);
   if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = shownVehicle?.line || f.name; followButton(); } }
-  const at = vehicles?.where(f.key);
+  // (its next trip not drawn yet: where the timetable has that one, as before)
+  const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
   return at ? { lng: at[0], lat: at[1], h: 0 } : null;
 }
 function followStep(ts) {
@@ -3920,15 +3921,17 @@ function restorePadding(pad) {
 }
 // a drag by hand ends following (one finger or the mouse; two fingers only zoom, turn and tilt round the vehicle. A
 // pinch begins with one finger: a drag with one finger down ends it only if no second one follows within 150 ms)
-let touchN = 0;
-for (const ev of ["touchstart", "touchend", "touchcancel"]) map.getCanvasContainer().addEventListener(ev, (e) => { touchN = e.touches.length; }, { capture: true, passive: true });
+// (a quick flick, the finger already lifted when the 150 ms are up, ends it too: what counts is that no second finger came)
+let touchN = 0, twoAt = -1e9;
+for (const ev of ["touchstart", "touchend", "touchcancel"]) map.getCanvasContainer().addEventListener(ev, (e) => { touchN = e.touches.length; if (touchN >= 2) twoAt = performance.now(); }, { capture: true, passive: true });
 map.on("dragstart", (e) => {
   if (e.originalEvent) goSeq++;
   if (!following || !e.originalEvent) return;
   const f = following;
   if (!(typeof TouchEvent !== "undefined" && e.originalEvent instanceof TouchEvent)) { stopFollow(tr("Folgen beendet")); return; }
   if (touchN >= 2) return;
-  setTimeout(() => { if (following === f && touchN === 1) stopFollow(tr("Folgen beendet")); }, 150);
+  const at = performance.now();
+  setTimeout(() => { if (following === f && twoAt < at && touchN < 2) stopFollow(tr("Folgen beendet")); }, 150);
 });
 /* ---------- riding along: the camera in the driver's seat of a tapped vehicle, looking down the line, until the
    map is touched, Escape is pressed or the card is closed ---------- */
