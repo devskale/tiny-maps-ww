@@ -65,7 +65,8 @@ const back = (ms, signal) => (navigator.onLine ? sleep(ms, signal)
 async function getBytes(url, signal, onBytes) {
   for (let i = 0; ; i++) {
     try {
-      const res = await fetch(url, { signal, credentials: "same-origin" });
+      // (no-store: the package's own cache keeps it; the browser's cache would hold a second copy outside the settings)
+      const res = await fetch(url, { signal, credentials: "same-origin", cache: "no-store" });
       if (!res.ok) throw Object.assign(new Error(String(res.status)), { status: res.status });
       const reader = res.body.getReader(), chunks = [];
       let n = 0;
@@ -117,9 +118,10 @@ async function missing(p, have) {
 
 // the app's own files of this deploy, through the service worker, which keeps them (sw.js "kept"): what the page
 // loaded before the worker took over, and the parts it loads only when needed
+const shellUrls = () => [...list.shell, ...(ctx.LANG === "de" || ctx.LANG === "en" ? [] : [`/i18n/${ctx.LANG}.json?v=${list.v}`])];
 async function warmShell() {
   if (!list?.shell || list.v !== ctx.V) return;
-  const want = [...list.shell, ...(ctx.LANG === "de" || ctx.LANG === "en" ? [] : [`/i18n/${ctx.LANG}.json?v=${list.v}`])];
+  const want = shellUrls();
   const todo = [];
   for (const u of want) if (!(await caches.match(u))) todo.push(u);
   await pool(todo, FILES_AT_ONCE, (u) => fetch(u).then((r) => r.arrayBuffer()).catch(() => {}));
@@ -441,22 +443,26 @@ export async function mount(body, helpers) {
 export async function keepCurrent(helpers) {
   if (localStorage.getItem("tv-offline-v") === helpers.V) return;
   ctx ??= helpers;
-  const l = await fetch(`/offline/packs.json?v=${helpers.DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!l) return;
+  const l = await fetch(`/offline/packs.json?v=${helpers.DV}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!l || l.v !== helpers.V) return;
   list ??= l;
   await warmShell();
+  // (done only when all of it is kept: else the next start tries again)
+  let ok = true;
+  for (const u of shellUrls()) if (!(await caches.match(u))) { ok = false; break; }
   for (const [id, entries] of await installed()) {
     const p = l.packs.find((q) => q.id === id);
     for (const x of entries) {
       if (!x.meta.complete || !p?.pages?.length) continue;
       const c = await caches.open(x.name);
       for (const page of p.pages) {
-        const r = await fetch(page, { credentials: "same-origin" }).catch(() => null);
+        const r = await fetch(page, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
         if (r?.ok) await c.put(page, new Response(await r.arrayBuffer(), { headers: { "content-type": r.headers.get("content-type") || "text/html" } }));
+        else ok = false;
       }
     }
   }
-  try { localStorage.setItem("tv-offline-v", helpers.V); } catch {}
+  if (ok) try { localStorage.setItem("tv-offline-v", helpers.V); } catch {}
 }
 
 /* ---------- search without the server: the places of the downloaded packages ----------
