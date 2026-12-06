@@ -762,7 +762,22 @@ Fourth round (2026-12-06, night), per family against photos of the real decks:
   atlas and glow, 11 MB with mipmaps; the display pages 1024 x 1024). The app's frame rate on this machine was too noisy
   to compare (load average about 70).
 - Checking: `scripts/aircraft-cockpits.html` takes `&small` (the phone's atlas), `&app=6` (on final to Vienna 29, 6 NM
-  out), `&pages=pfd,nd,isis,ewd` (the display pages flat) and `&bench=150`.
+  out), `&pages=pfd,nd,isis,ewd` (the display pages flat; `&style=rose` one style) and `&bench=150`.
+- 737 NG and MAX: the MCP some 0.6 m with its two narrow EFIS panels butted at its ends, the deep hood with its ends
+  sweeping down, the NG's six screens bezel to bezel with the ISFD and standby RMI left of the upper screen and the gear
+  lever right of it, the MAX's four 15-inch screens with the ISFD and gear lever between the inboard pair; light grey
+  lining and posts, the tiller on the captain's side wall (`tiller`), the gear lever's place per family (`gear: [y, z]`).
+- 777, 787, A350, A330: the 777's six square screens closer together with the round standby column left of the EICAS
+  and the gear lever right; the 787's four large screens across and the fifth low in the middle; the A350's engine
+  display back in the middle of its row of six (it was missing); the A330 in the A320's measured arrangement.
+- A380, 747, 757/767, E-Jets, CRJ, ATR, Q400, A220: the A380's engine display alone in the middle, the systems display
+  between the two multi-function displays on the pedestal; the 747-400 as the 777; the 757/767's classic deck (attitude
+  over compass screen, the round airspeed indicator and altimeter beside); the E2's four screens with the standby
+  display between; the CRJ's two EICAS stacked; the ATR in light blue-grey with Airbus-like displays; the Q400's five
+  portrait screens in light grey. The display style per family (`th.dstyle`: airbus, boeing, rose): the CRJ's Pro
+  Line 4 and the Q400's flight displays with the attitude over the compass rose.
+- Still missing: each type's real overhead layout, the 777's tan panels where an airline has them, the A350's and
+  787's sculpted glareshield ends, the E1's five portrait screens (the family draws the E2), real shadows inside.
 
 ### The 747 outside (2026-12-06)
 
