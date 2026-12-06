@@ -16,6 +16,7 @@ const VOICE_VERSION = "0";
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
 const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1";
 const MAX_TILES = 2000, MAX_ORTHO = 4000;
+const NATIONAL_HOSTS = new Set(["wmtsod1.bayernwolke.de", "wmts.geo.admin.ch", "ags.cuzk.gov.cz", "geoservices.buergernetz.bz.it"]);
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -115,6 +116,8 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.hostname === "mapsneu.wien.gv.at" && /^\/(basemap\/bmaporthofoto30cm|wmts\/lb\/farbe)\/.*\/\d+\/\d+\/\d+\.jpe?g$/.test(url.pathname))
     return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
+  // (the countries' own aerial photos, see site/miniatur.mjs NATIONAL: every tile of theirs, WMS answers as well)
+  if (NATIONAL_HOSTS.has(url.hostname) && req.method === "GET") return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
   if ((url.hostname === "gibs.earthdata.nasa.gov" && /^\/wmts\/epsg3857\/best\/BlueMarble_NextGeneration\/.*\/\d+\/\d+\/\d+\.jpeg$/.test(url.pathname))
     || (url.hostname === "tiles.maps.eox.at" && /^\/wmts\/1\.0\.0\/s2cloudless_3857\/.*\/\d+\/\d+\/\d+\.jpg$/.test(url.pathname)))
     return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));

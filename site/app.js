@@ -8090,37 +8090,41 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
    samples, "Sparsam" (or data saving) no tilt-shift blur and a cheaper brush ---------- */
 const lookMini = () => !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
 // (on the world map the look covers the whole world from satellite pictures, see site/miniatur.mjs; closer than they are
-// sharp, outside the countries with aerial photos of their own, the map's own look comes back: past zoom 14.5 it goes,
-// under 13.5 it returns, so a zoom about the edge never flickers between the two. Flying along it stays: there the
-// map's zoom is the camera's distance to the aircraft)
+// sharp, outside Austria and the countries with open aerial photos of their own (miniatur.mjs NATIONAL), the map's own
+// look comes back: past zoom 14.5 it goes, under 13.5 it returns, so a zoom about the edge never flickers between the
+// two. Flying along it stays: there the map's zoom is the camera's distance to the aircraft)
 let miniNear = false;
 const miniHere = () => {
   if (!WORLD || flying) return true;
   const c = map.getCenter(), z = map.getZoom();
-  const sharp = AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
+  const sharp = mini ? mini.sharp(c.lng, c.lat) : AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
   if (sharp || z < 13.5) miniNear = false;
   else if (z > 14.5) miniNear = true;
   return !miniNear;
 };
 // the pictures' credits, for those on the screen (miniatur.mjs onSources): in the footer as links, while navigating
 // in a line above the bar, on a phone under a sheet (app.css look-mini, mini-compact)
-let miniRaw = { at: false, wien: false, s2: false, bm: false }, miniSrc = miniRaw;
-function miniCredits(s = miniRaw) {
-  miniRaw = s;
-  // (the satellite picture lies under basemap.at's photo: with the whole view inside Austria, from where that photo is
-  // fully in, it is not on the screen)
-  if (s.s2 && AT_AREA && map.getZoom() >= 9.5) {
-    const b = map.getBounds(), r = AT_AREA.coordinates[0];
-    if ([[b.getWest(), b.getSouth()], [b.getWest(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()]].every((p) => inRing(p, r))) s = { ...s, s2: false };
-  }
+let miniSrc = { at: false, wien: false, s2: false, bm: false, nat: [] };
+// (the countries' own photos on the screen, as miniatur.mjs NATIONAL describes them; their footer links made as needed)
+const miniNat = (s) => (s.nat || []).map((id) => mini?.national.find((r) => r.id === id)).filter(Boolean);
+const natLinks = new Map();
+function miniCredits(s = miniSrc) {
   miniSrc = s;
   const on = !!mini?.on, key = JSON.stringify(s) + on;
-  // (moveend comes with every frame while flying along: the page touched only when something changed)
+  // (the page touched only when something changed)
   if (key === miniCredits.last) return;
   miniCredits.last = key;
   $("miniCredit").hidden = !(on && s.at); $("miniCreditWien").hidden = !(on && s.wien);
   $("miniCreditS2").hidden = !(on && s.s2); $("miniCreditBM").hidden = !(on && s.bm);
-  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : ""].filter(Boolean).join(" \u00B7 ");
+  const nat = on ? miniNat(s) : [];
+  for (const r of nat) if (!natLinks.has(r.id)) {
+    const a = document.createElement("a");
+    a.href = r.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = r.credit;
+    $("miniCreditS2").before(a);
+    natLinks.set(r.id, a);
+  }
+  for (const [id, a] of natLinks) a.hidden = !nat.some((r) => r.id === id);
+  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", ...nat.map((r) => r.credit), s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : ""].filter(Boolean).join(" \u00B7 ");
   document.body.style.setProperty("--mini-credit", JSON.stringify(line));
   const c = document.querySelector(".mini-compact");
   if (c) c.textContent = line;
@@ -8133,15 +8137,21 @@ async function applyLook() {
   $("satCredit").hidden = !(want && WORLD);
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo, the satellite pictures' with theirs, see miniCredits)
-  if (!want) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM"]) $(id).hidden = true; miniCredits.last = ""; }
+  if (!want) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
   document.body.classList.toggle("look-mini", want);
   if (!want && !mini) return;
   if (!mini) {
     const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
     if (!mod) return;
     mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
-      onSources: (s) => miniCredits(s), world: WORLD, addProtocol: maplibregl.addProtocol, border: `/data/at/outline.json?v=${DV}`,
+      onSources: (s) => miniCredits(s), world: WORLD, addProtocol: maplibregl.addProtocol, border: `/data/at/outline.json?v=${DV}`, data: (p) => `/data/${p}?v=${DV}`,
       outside: !ISLE && !WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
+  }
+  // (the sources list names every country's photos in full, as each asks)
+  if (WORLD && !$("natCredit").childElementCount) for (const r of mini.national) {
+    const a = document.createElement("a");
+    a.href = r.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = r.full;
+    $("natCredit").append(" ", a, ".");
   }
   const go = () => { mini.fly(!!flying); mini.set(miniWanted()); miniCredits(); setBuildings(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
@@ -8167,6 +8177,7 @@ $("photoBtn")?.addEventListener("click", async () => {
     // (the City of Vienna also when its building model is in the picture)
     credits: () => `\u00A9\uFE0E ${tr("OpenStreetMap-Mitwirkende")}, OpenMapTiles, OpenFreeMap.` + (mini?.on ? (miniSrc.at ? ` Datenquelle: basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.` : "")
       + (miniSrc.s2 ? " EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), CC BY 4.0." : "")
+      + miniNat(miniSrc).map((r) => ` ${r.full}.`).join("")
       + (miniSrc.bm ? " Blue Marble: NASA Earth Observatory, via NASA GIBS." : "")
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
@@ -8180,7 +8191,7 @@ applyLook();
 // the settings say where it works)
 if (WORLD) {
   $("noteLookWorld").hidden = false;
-  map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); else if (mini?.on) miniCredits(); });
+  map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
 }
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")
