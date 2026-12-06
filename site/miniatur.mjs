@@ -30,7 +30,9 @@ const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries
    zoom 10 (blended in to 11) over Sentinel-2, cut to their borders (site/data/ortho/<id>.json, scripts/ortho_borders.py,
    from OpenStreetMap), each border loaded with the first of its tiles, so only once its box is in view. Each with its
    credit as it asks for it: short for the footer, in full for the sources. filler: the service answers outside its
-   photos (over the sea within the border) with a tile of one colour, which is then left empty. Austria's own,
+   photos (over the sea within the border) with one colour (its own if known), which is then left empty, also where
+   it fills only part of a tile (a coast). coast: its border reaches into the sea, where it has no photos, so the
+   satellite picture shows there (and keeps its credit). Austria's own,
    basemap.at, is not in this list (it has its own layers, see add) */
 export const NATIONAL = [
   { id: "by", url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", box: [8.9, 47.2, 13.9, 50.6], max: 19,
@@ -46,6 +48,31 @@ export const NATIONAL = [
     box: [10.35, 46.2, 12.5, 47.1], max: 19,
     credit: "Provinz Bozen", href: "https://geokatalog.buergernetz.bz.it/",
     full: "Orthofoto 2023, Autonome Provinz Bozen \u2013 Südtirol, Amt für Landesplanung und Kartografie, CC BY 4.0" },
+  { id: "nl", url: "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg", box: [3.2, 50.7, 7.3, 53.6], max: 20, coast: true, filler: [255, 255, 255],
+    credit: "Beeldmateriaal.nl", href: "https://www.beeldmateriaal.nl/",
+    full: "Luchtfoto Beeldmateriaal Nederland (Beeldmateriaal.nl, via PDOK), CC BY 4.0" },
+  { id: "fr", url: "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM_0_19&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+    box: [-5.3, 41.3, 9.6, 51.15], max: 19, coast: true,
+    credit: "\u00A9\uFE0E IGN", href: "https://geoservices.ign.fr/bdortho",
+    full: "\u00A9\uFE0E IGN \u2013 BD ORTHO, Licence Ouverte 2.0 (Etalab)" },
+  { id: "es", url: "https://www.ign.es/wmts/pnoa-ma?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=OI.OrthoimageCoverage&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+    box: [-9.4, 35.9, 4.4, 43.85], max: 20, coast: true, filler: true,
+    credit: "PNOA CC BY 4.0 scne.es", href: "https://pnoa.ign.es/",
+    full: "PNOA máxima actualidad, CC BY 4.0 scne.es" },
+  { id: "lu", url: "https://wmts1.geoportail.lu/opendata/wmts/ortho_latest/GLOBAL_WEBMERCATOR_4_V3/{z}/{x}/{y}.jpeg", box: [5.7, 49.4, 6.55, 50.2], max: 20,
+    credit: "geoportail.lu", href: "https://data.public.lu/",
+    full: "Orthophoto 2025, \u00A9\uFE0E Administration du cadastre et de la topographie (geoportail.lu), CC0" },
+  { id: "vl", url: "https://geo.api.vlaanderen.be/OMWRGBMRVL/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=omwrgbmrvl&STYLE=&FORMAT=image/png&TILEMATRIXSET=GoogleMapsVL&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+    box: [2.5, 50.65, 5.95, 51.55], max: 19, coast: true,
+    credit: "Digitaal Vlaanderen", href: "https://www.vlaanderen.be/digitaal-vlaanderen",
+    full: "Orthofotomozaïek Vlaanderen 2025, \u00A9\uFE0E Digitaal Vlaanderen, Vlaamse Open Data Licentie" },
+  { id: "bru", url: "https://geoservices-grid.irisnet.be/geoserver/urbisgrid/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Ortho&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+    box: [4.24, 50.76, 4.49, 50.92], max: 20,
+    credit: "UrbIS", href: "https://datastore.brussels/",
+    full: "UrbIS Ortho 2024, Région de Bruxelles-Capitale / Brussels Hoofdstedelijk Gewest (paradigm.brussels), CC0" },
+  { id: "ee", url: "https://tiles.maaamet.ee/tm/wmts/1.0.0/foto/default/GMC/{z}/{y}/{x}.jpg", box: [21.7, 57.5, 28.3, 59.75], max: 18, coast: true,
+    credit: "Maa- ja Ruumiamet", href: "https://geoportaal.maaamet.ee/",
+    full: "Orthophoto, Republic of Estonia Land and Spatial Development Board (Maa- ja Ruumiamet), open data licence" },
 ];
 const NAT_FROM = 10;
 const NEAR = 15;   // below it the same photo at half its resolution (tiles of 512 points): a quarter of the tiles to load
@@ -292,7 +319,8 @@ function ringsOf(g) {
 }
 // a region: its tiles' address (with {z}, {x}, {y}, or a WMS's {bbox-epsg-3857}) and its border's; the border is
 // loaded once, with the first tile asked for (or the first look at whether a place lies in it, see sharp)
-export function region(id, url, border, filler = false) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, filler, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
+// (filler: true, or its colour when it is known: [r, g, b])
+export function region(id, url, border, filler = false) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, filler: !!filler, fill: Array.isArray(filler) ? filler : null, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
 function load(R) {
   R.ready ??= fetch(R.border).then((r) => r.json()).then((g) => {
     R.rings = ringsOf(g).filter((r) => r.length > 2).map((r) => {
@@ -340,25 +368,39 @@ async function empty() {
   if (!EMPTY) EMPTY = await (await new OffscreenCanvas(1, 1).convertToBlob({ type: "image/png" })).arrayBuffer();
   return EMPTY.slice(0);
 }
-// a tile of (nearly) one colour: what a service sends where it has no photo
+// a tile of (nearly) one colour, what a service sends where it has no photo: its colour, or null
 function blank(bmp) {
   const c = new OffscreenCanvas(8, 8), g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(bmp, 0, 0, 8, 8);
   const d = g.getImageData(0, 0, 8, 8).data;
   let lo = 765, hi = 0;
   for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; }
-  return hi - lo < 9;
+  return hi - lo < 9 ? [d[0], d[1], d[2]] : null;
 }
-async function cut(bmp, R, t) {
+// a tile half photo, half filler (a coast): the filler's own colour (learnt from the first tile all of it) made empty,
+// pixel by pixel, where it covers at least a twentieth of the tile; a canvas, or null when there is none to take out
+function keyed(bmp, fill) {
+  const w = bmp.width, h = bmp.height, c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0);
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (Math.abs(d[i] - fill[0]) <= 3 && Math.abs(d[i + 1] - fill[1]) <= 3 && Math.abs(d[i + 2] - fill[2]) <= 3) { d[i + 3] = 0; n++; }
+  if (n < (w * h) / 20) return null;
+  g.putImageData(img, 0, 0);
+  return c;
+}
+// the picture cut along the border (or, wholly inside it, as it is: a tile with its filler taken out)
+async function cut(bmp, R, t, inside = false) {
   const w = bmp.width, h = bmp.height, c = new OffscreenCanvas(w, h), g = c.getContext("2d");
   const sx = w / (t[2] - t[0]), sy = h / (t[3] - t[1]), mx = (t[2] - t[0]) * 0.5, my = (t[3] - t[1]) * 0.5, near = [t[0] - mx, t[1] - my, t[2] + mx, t[3] + my];
-  g.beginPath();
-  for (const r of R.rings) {
+  if (!inside) g.beginPath();
+  for (const r of inside ? [] : R.rings) {
     if (!meets(r.b, near)) continue;
     r.pts.forEach(([x, y], i) => (i ? g.lineTo((x - t[0]) * sx, (y - t[1]) * sy) : g.moveTo((x - t[0]) * sx, (y - t[1]) * sy)));
     g.closePath();
   }
-  g.clip("evenodd");
+  if (!inside) g.clip("evenodd");
   g.drawImage(bmp, 0, 0);
   return (await c.convertToBlob({ type: "image/webp", quality: 0.9 })).arrayBuffer();
 }
@@ -381,8 +423,14 @@ function clipProtocol(addProtocol) {
     if (kind === "in" && !R.filler) return { data: buf };
     const bmp = await createImageBitmap(new Blob([buf], { type: res.headers.get("content-type") }));
     try {
-      if (R.filler && blank(bmp)) return { data: await empty() };
-      return { data: kind === "in" ? buf : await cut(bmp, R, t) };
+      let src = bmp;
+      if (R.filler) {
+        const one = blank(bmp);
+        if (one) { R.fill ??= one; return { data: await empty() }; }
+        src = (R.fill && keyed(bmp, R.fill)) || bmp;
+      }
+      if (kind === "in" && src === bmp) return { data: buf };
+      return { data: await cut(src, R, t, kind === "in") };
     } finally { bmp.close?.(); }
   });
   return true;
@@ -598,7 +646,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     const meet = (id, box) => { const R = REGIONS.get(id); return R?.rings ? classify(R, view) !== "out" : over(box); };
     const fills = (id) => { const R = REGIONS.get(id); return !!R?.rings && classify(R, view) === "in"; };
     const shown = world ? nat.filter((r) => z >= NAT_FROM && meet(r.id, r.box)).map((r) => r.id) : [];
-    const covered = world && ((z >= 9.5 && fills("at")) || (z >= NAT_FROM + 1 && shown.some(fills)));
+    // (a country by the sea leaves its sea, inside its border too, to Sentinel-2: see coast)
+    const covered = world && ((z >= 9.5 && fills("at")) || (z >= NAT_FROM + 1 && nat.some((r) => !r.coast && shown.includes(r.id) && fills(r.id))));
     tell({ at: !world || (z >= 7.9 && meet("at", AT)), wien: !fly && z >= WIEN_FROM && over(WB), s2: world && (fly || z >= 5.5) && !covered, bm: world && !fly && z < 7.2, nat: shown });
     syncHouses();
   };
