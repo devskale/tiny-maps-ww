@@ -4346,17 +4346,37 @@ function wakeCabin() {
 // English as the page is, the words from site/cabin.mjs (cabinWords: numbers and times written out, the places' and
 // airlines' names as a crew says them); in other languages the chime only. Said by the map's own voice through the
 // cabin's PA: the chime rings when the sentence is ready, the voice comes in as it fades
+// (who says it: the captain from the flight deck, else the cabin crew; with the seat belt sign's single chime; an
+// Austrian or German carrier says it in German and then in English when the page is German)
+const CAPTAIN = new Set(["welcome", "descent", "goaround"]), SIGN = new Set(["belts", "descent"]), DACH = /^(AUA|DLH|EWG|SWR|CFG|EDW|OCN|CLH)/;
 function cabinSay(f, key, facts) {
   if (!f.cabin || f.said?.has(key)) return;
   (f.said ??= new Set()).add(key);
+  (f.saidAt ??= {})[key] = f.paAt = Date.now();
   if (!flySound()) return;
-  const text = voice.on && HAS_VOICE ? f.cabin.words(LANG, key, facts) : "";
-  if (!text) { f.cabin.announce(); return; }
+  const capt = CAPTAIN.has(key), opts = { sign: SIGN.has(key) };
+  const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
+  const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
+  if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  const make = ([l, text]) => (l === "de"
+    ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
+    : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
   // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
   // may take a minute on a phone; the announcement waits for it)
   let rung = false;
-  const ring = (r) => { if (rung || flying !== f || !flySound()) return; rung = true; f.cabin.announce(r?.audio, r?.rate); };
-  loadVoice()?.then(() => { setTimeout(ring, 15000); return voice.engine?.synthesize(text, 0); }).then(ring, () => ring());
+  const ring = (rs) => {
+    if (rung || flying !== f || !flySound()) return;
+    rung = true;
+    const ok = (rs || []).filter((r) => r?.audio?.length && r.rate === rs[0].rate);
+    if (!ok.length) { f.cabin.announce(null, 0, undefined, opts); return; }
+    // (the languages one after the other, 0.7 s apart)
+    const gap = Math.round(ok[0].rate * 0.7), out = new Float32Array(ok.reduce((t, r) => t + r.audio.length, 0) + gap * (ok.length - 1));
+    let at = 0; for (const r of ok) { out.set(r.audio, at); at += r.audio.length + gap; }
+    f.cabin.announce(out, ok[0].rate, undefined, opts);
+  };
+  setTimeout(() => ring(null), 75000);
+  Promise.all(lines.map(make)).then(ring, () => ring(null));
 }
 // the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
 function flyPhase(f, a, P) {
@@ -4374,12 +4394,10 @@ function flyPhase(f, a, P) {
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
   const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
   const vars = { airline: a.airline || f.info?.airline?.name || "", city, tz: f.info?.route?.to?.tz, left: leftS, ft };
-  if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
-  if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
-  if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
-  if (st === "L" || (ph === "approach" && r?.to && gcm(a, r.to) < 60000)) cabinSay(f, "approach", vars);
-  if (a.ground && f.said?.has("approach") && (a.gs ?? 0) < 40 && city) cabinSay(f, "landed", vars);
-  if (ph === "goaround" && !f.said?.has("goaround")) cabinSay(f, "goaround", vars);
+  // (the cabin's announcements due now: site/cabin.mjs cabinNext, from what the flight shows)
+  vars.cs = a.cs || "";
+  for (const key of f.cabin?.next?.(f, { now: Date.now(), ground: a.ground, ft, vr: a.vr ?? 0, gs: a.gs ?? 0, ph, landing: st === "L", h: P?.h ?? 0, left: leftS,
+    near: !!(r?.to && gcm(a, r.to) < 60000), city: !!city }) || []) cabinSay(f, key, vars);
   // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
   if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
     const agl = P.h / 0.3048;
@@ -4418,8 +4436,24 @@ const enVoice = () => (raVoice ??= voiceEngine(new URL(`/tts/en.mjs?v=${DV}&de=0
 function calloutWords(f, family) {
   if (f.raFor === family) return;
   f.raFor = family;
-  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => raMade.get(w) ?? e.synthesize(w, { voice: "M2", speed: 1.05, pitchShift: -0.25, pitchRange: 0.15 }).then((r) => (raMade.set(w, r), r))));
+  const set = RA_VOICE[family] || RA_VOICE.boeing;
+  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => {
+    const k = family + ":" + w, [speed, pitchShift] = set[w] || [1, -0.3];
+    return raMade.get(k) ?? e.synthesize(w, { voice: "M2", speed, pitchShift, pitchRange: 0 }).then((r) => (raMade.set(k, r), r));
+  }));
 }
+// per word: [speed, pitch shift] of the English voice's male voice, flat (pitchRange 0), so that each word comes out at
+// the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
+// above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
+// same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+const RA_VOICE = {
+  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
+    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
+    retard: [0.927, -0.629] },
+  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
+    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+};
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
 // displays live from the drawn pose every frame, the light from the sun where the aircraft is. Loaded only here; on
