@@ -1245,3 +1245,8 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .air-sq[hidden] { display: none; }
 .air-sq.is-sos { background: #E0242B; color: #fff; }
 .air-sq.is-late { background: #FFC24A; color: #0A121E; }
+/* flying along: the sound's own switch (nothing at all while the map's sound is off) */
+.fly-sound { display: flex; align-items: center; justify-content: center; width: 48px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); color: #fff; cursor: pointer; }
+.fly-sound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.fly-sound[aria-pressed="false"] { color: #C9D3DF; }
+.fly-sound[aria-pressed="false"] .w { display: none; }

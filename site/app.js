@@ -4069,6 +4069,13 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   buildFlyHud();
   camLimits();
   flyInfo();
+  // the cabin's sound (site/cabin.mjs): only with the map's sound on (the voice switch) and the strip's own on
+  import(`./cabin.mjs?v=${V}`).then((m) => {
+    if (flying?.hex !== hex) return;
+    flying.cabin = m.createCabin();
+    flying.cabin.setKind(m.engineKind(a.model, a.cls, a.t));
+    flying.cabin.mute(!flySound());
+  }).catch(() => {});
   flyView(view);
   flying.raf = requestAnimationFrame(flyStep);
   return true;
@@ -4078,7 +4085,7 @@ function stopFly(quiet = false, note = "") {
   const f = flying;
   cancelAnimationFrame(f.raf);
   flying = null;
-  f.hud?.remove(); f.ctl?.remove();
+  f.hud?.remove(); f.ctl?.remove(); f.cabin?.close();
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
@@ -4127,13 +4134,78 @@ function buildFlyHud() {
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
   f.routeBtn = rb;
   const out = el("button", "fly-out", tr("Aussteigen")); out.type = "button"; out.addEventListener("click", () => stopFly());
+  // the sound in the aircraft: on or off (remembered; and nothing at all while the map's sound is off)
+  const snd = el("button", "fly-sound"); snd.type = "button"; snd.setAttribute("aria-label", tr("Ton im Flugzeug"));
+  snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path class="w" d="M16.5 9 C 18 10.5, 18 13.5, 16.5 15"/><path class="w" d="M19 6.5 C 22 9.5, 22 14.5, 19 17.5"/></svg>';
+  snd.setAttribute("aria-pressed", String(flySound()));
+  snd.addEventListener("click", () => { localStorage.setItem("tv-fly-sound", flySound() ? "off" : "on"); snd.setAttribute("aria-pressed", String(flySound())); f.cabin?.mute(!flySound()); });
   const back = el("button", "fly-back", tr("Zurück zum Flugzeug")); back.type = "button"; back.hidden = true;
   back.addEventListener("click", () => { f.lookB = 0; f.lookP = 0; back.hidden = true; });
   f.back = back;
   ctl.append(back, el("div", "fly-row"), out);
-  ctl.querySelector(".fly-row").append(views, rb);
+  ctl.querySelector(".fly-row").append(views, rb, snd);
   $("app").append(hud, ctl);
   f.hud = hud; f.ctl = ctl;
+}
+const flySound = () => voice.on && localStorage.getItem("tv-fly-sound") !== "off";
+// the cabin's announcements, at the real phases, with what is known and nothing made up: the airline, the
+// destination, the flight time left, the local time there where its time zone is known. German or English as the
+// page is; in other languages the chime only. Said by the map's own voice through the cabin's PA
+function cabinSay(f, key, vars) {
+  if (!f.cabin || f.said?.has(key)) return;
+  (f.said ??= new Set()).add(key);
+  if (!flySound()) return;
+  const at = f.cabin.chime();
+  const T = (LANG === "de" ? {
+    climb: "Meine Damen und Herren, willkommen an Bord{airline}{to}.{left}",
+    cruise: "Wir haben unsere Reiseflughöhe erreicht.{local}",
+    descent: "Wir haben den Sinkflug{toCity} begonnen.{left}",
+    approach: "Kabinenpersonal, bitte für die Landung vorbereiten.",
+    landed: "Willkommen in {city}.{local}",
+    goaround: "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
+  } : LANG === "en" ? {
+    climb: "Ladies and gentlemen, welcome aboard{airline}{to}.{left}",
+    cruise: "We have reached our cruising altitude.{local}",
+    descent: "We have begun our descent{toCity}.{left}",
+    approach: "Cabin crew, please prepare for landing.",
+    landed: "Welcome to {city}.{local}",
+    goaround: "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
+  } : null)?.[key];
+  if (!T || !voice.on || !HAS_VOICE) return;
+  const text = T.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  loadVoice()?.then(() => voice.engine?.synthesize(text, 0)).then((r) => { if (r && flying === f && flySound()) f.cabin.pa(r.audio, r.rate, Math.max(at, f.cabin.ctx.currentTime)); }).catch(() => {});
+}
+// the phase it is in, for the engines' sound and the announcements; the cockpit's cues on final
+function flyPhase(f, a, P) {
+  const r = f.info?.route || a.route, ft = a.alt ?? 0, st = /^([LDG]):/.exec(a.st || "")?.[1];
+  let ph;
+  if (a.ground) ph = (a.gs ?? 0) > 40 ? (f.wasAir ? "rollout" : "takeoff") : (a.gs ?? 0) > 3 ? "taxi" : "parked";
+  else if (st === "G" || a.goAround) ph = "goaround";
+  else if ((a.vr ?? 0) > 500) ph = ft < 3000 ? "takeoff" : "climb";
+  else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
+  else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
+  f.phase0 = ph;
+  f.cabin?.phase(ph, { ground: a.ground });
+  if (!a.ground) f.wasAir = true;
+  // (the announcements: their words with what is known)
+  const city = r?.to ? placeName(r.to.city || r.to.name || r.to.icao) : "", tz = f.info?.route?.to?.tz;
+  const local = tz ? " " + (LANG === "de" ? "Die Ortszeit ist " : "The local time is ") + new Date().toLocaleTimeString(LANG === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }) + "." : "";
+  const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : null;
+  const left = leftS && leftS > 300 ? " " + (LANG === "de" ? `Die restliche Flugzeit beträgt etwa ${sayTime(leftS)}.` : `The remaining flight time is about ${sayTime(leftS)}.`) : "";
+  const airline = a.airline ? (LANG === "de" ? ` von ${a.airline}` : ` this ${a.airline} flight`) : "";
+  const vars = { airline, to: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", toCity: city ? (LANG === "de" ? ` nach ${city}` : ` to ${city}`) : "", city, local, left };
+  if (!a.ground && (a.vr ?? 0) > 300 && ft > 10000) cabinSay(f, "climb", vars);
+  if (ph === "cruise" && ft > 20000) { f.cruiseFor = (f.cruiseFor || 0) + 0.5; if (f.cruiseFor > 60) cabinSay(f, "cruise", vars); }
+  if (ph === "descent" && f.said?.has("climb") || (ph === "descent" && f.cruiseFor > 0)) cabinSay(f, "descent", vars);
+  if (st === "L" || (ph === "approach" && r?.to && gcm(a, r.to) < 60000)) cabinSay(f, "approach", vars);
+  if (a.ground && f.said?.has("approach") && (a.gs ?? 0) < 40 && city) cabinSay(f, "landed", vars);
+  if (ph === "goaround" && !f.said?.has("goaround")) cabinSay(f, "goaround", vars);
+  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field, and the height called down)
+  if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
+    const agl = P.h / 0.3048;
+    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(/^A[0-9]/.test(a.t || "") || /^BCS/.test(a.t || "") ? "airbus" : /^B[0-9]/.test(a.t || "") ? "boeing" : "other"); }
+    for (const c of [1000, 500, 50, 40, 30, 20, 10]) if (agl <= c && (f.called ??= new Set()) && !f.called.has(c) && agl > c - (c > 100 ? 200 : 9)) { f.called.add(c); f.cabin.callout(c); }
+  }
 }
 function flyView(v) {
   const f = flying;
@@ -4179,7 +4251,7 @@ function flyStep() {
     return;
   }
   f.lostAt = 0;
-  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); }
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); }
   if (Date.now() - f.infoAt > 30000) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
@@ -4219,6 +4291,7 @@ function flyStep() {
     cam.pitch = f.cam.pitch + (cam.pitch - f.cam.pitch) * k;
     cam.bearing = f.cam.bearing + w(f.cam.bearing, cam.bearing) * k;
   }
+  if (f.view !== "side" && Number.isFinite(P.roll)) cam.roll = -P.roll * 0.35;
   f.cam = { zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing };
   try { map.jumpTo(cam); } catch {}
 }
