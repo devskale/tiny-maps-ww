@@ -621,7 +621,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   // every frame: each aircraft's pose (see advance)
-  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0;
+  let lastPoseAt = performance.now(), stepped = false, lastRenderAt = 0, stepAt = -1e9;
   function poses(now) {
     const T = relayNow(), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
@@ -752,7 +752,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const now = performance.now();
       // (flying along, the camera has already moved the poses on for this frame, and stands where they are: moved on
       // again here, the aircraft would sit a little ahead of where the camera looks, and rock to and fro with the frames)
-      if (!stepped) poses(now);
+      // (and while the camera steps them every frame, a frame the layer's own timer asks for does not move them on either:
+      // the aircraft would be drawn a few milliseconds ahead of where the camera stands, a metre or two at cruise)
+      if (!stepped && now - stepAt > 150) poses(now);
       stepped = false;
       const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
@@ -1215,7 +1217,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
-    step(now) { poses(now); stepped = true; },
+    step(now) { poses(now); stepped = true; stepAt = now; },
     poseNow(hex) {
       const p = planes.get(hex);
       if (!p?.pose || !p.free) return null;
