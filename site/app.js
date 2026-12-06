@@ -3039,9 +3039,11 @@ function showAircraft(hex) {
   fromRow(a);
   const status = (s) => {
     // landing or taking off nearby, said with the airport's city; else nothing but that the position is live
-    const m = /^([LD]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
+    const m = /^([LDG]):([A-Z0-9]{4})$/.exec(s.st || ""), city = m && info?.at?.[m[2]];
     const bits = [];
-    if (m && city) bits.push([tr(m[1] === "L" ? "Landet in {place}" : "Startet in {place}", { place: placeName(city) }), " is-ok"]);
+    // (going around: the relay's state at the airport, or the page's own when the readings left the runway climbing)
+    if (m && city) bits.push([tr(m[1] === "L" ? "Landet in {place}" : m[1] === "G" ? "Startet durch in {place}" : "Startet in {place}", { place: placeName(city) }), m[1] === "G" ? " is-late" : " is-ok"]);
+    else if (s.goAround) bits.push([tr("Durchstarten"), " is-late"]);
     // (a reading over 20 s old says how old it is: the height and place drawn are carried on from it, not live)
     const old = Math.round((s.real || 0) + (s.age || 0) / 1000);
     bits.push([s.age > 20000 && old > 300 ? tr("Nicht mehr im Empfang") : old > 20 ? tr("Position vor {d}", { d: old < 90 ? `${old} s` : fmtTime(old) }) : tr("Live-Position"), old > 20 ? " is-late" : ""]);

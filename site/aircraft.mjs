@@ -264,7 +264,8 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
       // (lifting off from a runway: the height from where it is drawn climbing, not from the ground the last reading
       // had it on)
       if (b.air && !was.air && p.pose && (p.rw?.mode === "to" || p.rw?.mode === "climb")) Object.assign(p.old, { h: p.pose.h, vz: p.vz });
-      p.err = { at: nowMs, hDur: Math.max(pDur, clamp(Math.abs(p.old.h - n.h) / 4, 3, 10)), pDur };
+      const dh = Math.abs(p.old.h - n.h);
+      p.err = { at: nowMs, hDur: Math.max(pDur, clamp(dh / 4, 3, Math.max(10, dh / 12))), pDur };
     }
   }
   p.base = b;
@@ -284,7 +285,10 @@ function near(p, b, apts) {
   for (const ap of apts) if (Math.abs(ap.lat - b.lat) < 0.14 && Math.abs(ap.lon - b.lon) < 0.2) { p.near = ap; break; }
 }
 function assoc(p, b, apts, nowMs) {
-  const cur = p.rw?.target ? p.rw : null;
+  const cur = p.rw?.target ? p.rw : null, was = p.base;
+  // (going around: in the air and, against the reading before, climbing, higher or faster; on short final that lets
+  // go of the runway at once: no touchdown drawn, the climb-out followed as read)
+  const up = b.air && was?.air && (b.vr > 0.5 || b.h > was.h + 8 || (b.acc > 0.3 && b.vr > -1));
   if (p.spec.kind === "heli") { if (p.rw) p.rw.target = 0; return; }
   let best = null, bs = Infinity, bm = null;
   for (const ap of apts) {
@@ -297,7 +301,8 @@ function assoc(p, b, apts, nowMs) {
       if (b.air) {
         const wasGround = same && (cur.mode === "to" || cur.mode === "climb");
         if (!wasGround && s > -16000 * k && s < r.L - 200 && off < 22 * k && x < (r.w / 2 + 40 + 0.09 * before) * k &&
-          b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000)) && (b.gs > 25 || p.spec.kind === "single")) mode = "app";
+          b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000)) && (b.gs > 25 || p.spec.kind === "single") &&
+          !(up && before < 4000)) mode = "app";
         else if ((wasGround || (!cur && b.vr > 2 && b.h < 400 && s > 0)) && s < r.L + 6000 && off < (wasGround ? 35 : 15) && b.h < 900 &&
           x < r.w / 2 + 60 + 0.1 * past) mode = "climb";
       } else if (x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post) {
@@ -310,6 +315,7 @@ function assoc(p, b, apts, nowMs) {
       if (score < bs) { bs = score; best = r; bm = mode; }
     }
   }
+  if (cur?.mode === "app" && up && bm !== "app") p.goAround = nowMs;
   if (!best) { if (p.rw) p.rw.target = 0; return; }
   if (p.rw && p.rw.r === best) {
     const w = p.rw;
@@ -1068,7 +1074,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
       route, routeKnown: p.rt === "-" || !!route, airline: p.cs ? alInfo.get(p.cs.slice(0, 3)) || null : null,
-      dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0 };
+      dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0,
+      goAround: performance.now() - (p.goAround ?? -1e9) < 90000 };
   }
   // (?test: every aircraft, and where those drawn are on screen)
   if (TEST) window.__aircraft = () => {

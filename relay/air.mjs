@@ -624,13 +624,17 @@ export function createRelay(opts = {}) {
         const x = e || { hex: a.hex, first: now, firstS: s, landed: 0, departed: 0, est: false, last: null };
         x.cs = a.cs || x.cs; x.t = a.t; x.at = now;
         const wasL = x.landed, wasD = x.departed;
+        // (going around: it was coming down to land here and now climbs away low and close: no landing, no departure;
+        // its state says so for two minutes)
+        if (x.last === "L" && !x.landed && !a.ground && (a.vr ?? 0) > 500 && d < 15000 && s !== "L") x.goAround = now;
         if (s === "L" || s === "D") a.st = s + ":" + ap.icao;
+        if (x.goAround && now - x.goAround < 120 && s !== "L") a.st = "G:" + ap.icao;
         const onGround = s === "T" || s === "G" || s === "R";
         if (onGround && x.last && (x.last === "L" || x.lastAir) && !x.landed && d < 6000) x.landed = now;
         // (first seen rolling fast on the runway, nothing known before: landing or taking off, not told apart yet)
         if (s === "R" && !x.last && (a.vr ?? 0) <= 0) x.firstS = "R";
-        if (!s && x.last === "L" && a.alt != null && (a.alt - ap.ft) * FT < 150 && d < 5000) x.landed = now;
-        if (s === "D" && !x.departed) {
+        if (!s && x.last === "L" && a.alt != null && (a.alt - ap.ft) * FT < 150 && d < 5000 && (a.vr ?? 0) <= 300) x.landed = now;
+        if (s === "D" && !x.departed && !(x.goAround && now - x.goAround < 600)) {
           // seen on the ground here before: it took off now; else when it would have, from how far it has come
           if (x.last === "T" || x.last === "G" || x.last === "R") x.departed = now;
           else { x.departed = now - d / Math.max(60, (a.gs ?? 150) * KT); x.est = true; }
