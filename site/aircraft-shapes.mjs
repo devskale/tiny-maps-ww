@@ -239,7 +239,7 @@ const LIVERIES = {
   LOT: { belly: [GREY, -0.45, 0], tail: [0, "#11255C"], eng: "#11255C", wl: "#11255C" },
   FIN: { tail: [5, W, "#0B1560", null, null, 0.72, 0, 0], eng: ENGW, wl: "#0B1560", cheat: [["#0B1560", -0.5, 0.0, 0.0, 0]] },
   SAS: { belly: ["#6D8FC7", -0.42, 0], tail: [0, "#000F4D"], eng: "#000F4D", wl: "#000F4D" },
-  NOZ: { nose: ["#D81939", 7.2, 1.4], tail: [5, "#0B2C5F", "#D81939", null, null, 0.08, 0, 0], eng: GREY, wl: "#D81939" },
+  NOZ: { nose: ["#D81939", 7.2, 1.4], tail: [0, "#0B2C5F"], eng: GREY, wl: "#D81939" },
   CFG: { stripes: ["#FFCC00", 9], tail: [7, W, "#FFCC00", null, null, 7, 0, 0], eng: "#FFCC00", wl: "#FFCC00" },
   TRA: { tail: [3, "#00D66C", "#0B3D2E", null, null, 0.22, 0.4, 0.2], eng: "#00D66C", wl: "#00D66C" },
   AEE: { belly: ["#0B3E7B", -0.55, 0], tail: [6, "#0B3E7B", "#4DA3E0", W, null, 0.25, 0.55, 0.07], eng: "#0B3E7B", wl: "#0B3E7B" },
@@ -499,8 +499,8 @@ export function geometry() {
       return [Rr, 0, Rz];
     };
     const topAt = (xm) => { const [, zc, hh] = sec(xm); return zc + hh; }, botAt = (xm) => { const [, zc, hh] = sec(xm); return zc - hh; };
-    const noseT = hi ? [0, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.63, 0.78, 0.9, 1] : [0, 0.08, 0.3, 0.62, 1];
-    const tailT = hi ? [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96, 1] : [0, 0.4, 0.8, 1];
+    const noseT = hi ? [0, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.63, 0.78, 0.9, 1] : [0, 0.12, 0.45, 1];
+    const tailT = hi ? [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96, 1] : [0, 0.6, 1];
     const xs = [...noseT.map((t) => Math.max(0.01, t * ln)), ...(hi ? [L * 0.3, L * 0.5] : []), ...tailT.map((t) => L - lt + t * lt)];
     const shapeF = sp.fam === "a380" ? (a) => [1 + 0.05 * Math.cos(2 * a), 1] : null;
     const fusW = (xm) => sec(xm)[0];
@@ -541,7 +541,7 @@ export function geometry() {
     const chord = (y) => (prop ? sideC + (tipC - sideC) * clamp((y - ySide) / (half - ySide), 0, 1) : lead(y) - trail(y));
     const zW = sp.high ? Rz * 1.04 : -Rz * 0.56, dihT = Math.tan(sp.dih * R);
     const zAt = (y) => zW + Math.max(0, y - ySide) * dihT, tc = (y) => (0.15 - 0.05 * (y / half)) * chord(y);
-    const wy = prop ? [0, ySide, half] : hi ? [0, ySide, yk, half * 0.7, half] : [0, ySide, yk, half];
+    const wy = prop ? [0, ySide, half] : hi ? [0, ySide, yk, half * 0.7, half] : [0, yk, half];
     const tipDy = sp.tip === "raked" ? half * 0.08 : 0;
     for (const s of [1, -1]) {
       const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c, (0.15 - 0.05 * (yy / half)) * c]; });
@@ -553,7 +553,8 @@ export function geometry() {
         both([[a[0], Math.abs(a[1])], [b[0], Math.abs(b[1])], [b[0] - b[3], Math.abs(b[1])], [a[0] - a[3], Math.abs(a[1])]]);
       }
       // wing tip devices (material 12): a sequence of segments out and up from the tip
-      const t0 = secs[secs.length - 1], segs = tipDevice(sp, [t0[0], Math.abs(t0[1]), t0[2], t0[3]]);
+      // (far out, a pixel or two, none)
+      const t0 = secs[secs.length - 1], segs = hi ? tipDevice(sp, [t0[0], Math.abs(t0[1]), t0[2], t0[3]]) : [];
       for (const seg of segs) surface(seg.map((q) => [q[0], s * q[1], q[2], q[3], q[4]]), 12, hi, false, (i, k) => [(hi ? AF_HI : AF_LO)[k]?.[0] ?? 0, i, 0]);
       // flap track fairings under the wing (detail)
       if (hi && !prop) for (const f of (S > 45 ? [0.22, 0.42, 0.6, 0.76] : [0.25, 0.48, 0.7])) {
@@ -596,16 +597,16 @@ export function geometry() {
 
     // the engines: nacelles under the wings, on the rear fuselage, in the fin (MD-11), or turboprops
     const E = sp.engT, en = hi ? 18 : 6;
-    function nacelle(xf, y, z, eT, chevSide = 1) {
+    function nacelle(xf, y, z, eT) {
       const d = eT.d, l = eT.l, flat = eT.flat || 0, shp = flat ? (a) => [1, Math.cos(a) < 0 ? flat : 1] : null;
-      const cw = hi ? [[0.2, 0.36], [0.0, 0.43], [0.02, 0.48], [0.1, 0.5], [0.35, 0.5], [0.7, 0.45], [1, eT.core ? 0.38 : 0.33]] : [[0, 0.43], [0.3, 0.5], [1, eT.core ? 0.38 : 0.33]];
+      const cw = hi ? [[0.2, 0.36], [0.0, 0.43], [0.02, 0.48], [0.1, 0.5], [0.35, 0.5], [0.7, 0.45], [1, eT.core ? 0.38 : 0.33]] : [[0, 0.47], [1, 0.42]];
       loft(cw.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, en, y, u < 0.5 ? shp : null)), 3,
-        { z: (i, k) => [cw[i][0], k < 0 ? 0 : angleOf(en)(k), i === 0 ? -1 : 0], out: (i, k, p) => [0, p[1] - y, p[2] - z].map((q) => (i === 0 ? -q : q)), cap0: 2 });
+        { z: (i, k) => [cw[i][0], k < 0 ? 0 : angleOf(en)(k), i === 0 ? -1 : eT.chev && hi ? 2 : 0], out: (i, k, p) => [0, p[1] - y, p[2] - z].map((q) => (i === 0 ? -q : q)), cap0: 2, cap1: hi ? -1 : 11 });
       // the spinner in the fan, then the core and its plug behind the cowl
       if (hi) loft([0, 0.5, 1].map((t) => ring(xf - 0.2 * l - 0.05 + d * 0.12 * (1 - t), d * 0.13 * Math.sqrt(t) + 0.01, z, d * 0.13 * Math.sqrt(t) + 0.01, 8, y)), 6);
       const core = eT.core ? [[1, 0.3], [1 + eT.core / l * 0.5, 0.27], [1 + eT.core / l, 0.2], [1 + eT.core / l + 0.001, 0.13], [1 + (eT.core + d * 0.35) / l, 0.01]]
         : [[1, 0.31], [1.02, 0.22], [1 + d * 0.25 / l, 0.01]];
-      loft(core.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, hi ? 12 : 5, y)), 11, { z: (i) => [core[i][0], 0, eT.chev ? chevSide : 0] });
+      if (hi) loft(core.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, 12, y)), 11, { z: (i) => [core[i][0], 0, 0] });
       return { d, l };
     }
     const yMainDefault = Math.max(Rr * 0.95, S * 0.085);
@@ -618,7 +619,7 @@ export function geometry() {
       if (s > 0 && xf > lead(y)) both([[lead(Math.max(0, y - E.d / 2)), y - E.d / 2], [xf, y - E.d * 0.38], [xf, y + E.d * 0.38], [lead(y + E.d / 2), y + E.d / 2]]);
       // the pylon from the nacelle's top to under the wing
       const pc = E.l * (sp.fam === "b737" ? 0.9 : 1.0), pt = Math.max(0.15, E.d * 0.1);
-      surface([[xf - E.l * 0.15, s * y, z + E.d * 0.3], [lead(y) + 0.2, s * y, zt + tc(y) * 0.2]].map(([x, yy, zz], i) => [x, yy, zz, i ? chord(y) * 0.55 : pc, pt]), 4, hi, true);
+      if (hi) surface([[xf - E.l * 0.15, s * y, z + E.d * 0.3], [lead(y) + 0.2, s * y, zt + tc(y) * 0.2]].map(([x, yy, zz], i) => [x, yy, zz, i ? chord(y) * 0.55 : pc, pt]), 4, hi, true);
     }
     if (sp.eng === "rear") for (const s of [1, -1]) {
       const xm = L - lt * 0.98 + E.l * 0.1, rz = sec(xm)[1] + sec(xm)[2] * 0.3, y = s * (sec(xm)[0] + E.d * 0.55 + 0.12), xf = x0 - xm + E.l * 0.45;
@@ -816,12 +817,16 @@ float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // how much of a pixel lies past an edge (d: signed distance, w: its change per pixel)
 float cov(float d, float w) { return clamp(0.5 + d / max(w, 1e-6), 0.0, 1.0); }
 vec3 tailPaint(int lv, float u, float h, vec3 icol) {
-  vec4 A = T(lv, 5), B = T(lv, 6), C = T(lv, 7), D = T(lv, 8);
-  vec3 a = A.r < -0.5 ? icol : A.rgb, b = B.r < -0.5 ? a : B.rgb;
-  int p = int(A.a + 0.5);
+  vec4 A = T(lv, 5);
+  vec3 a = A.r < -0.5 ? icol : A.rgb;
   float fu = fwidth(u) + 1e-4, fh = fwidth(h) + 1e-4;
+  // (a fin of a few pixels: its main colour)
+  if (fh > 0.3) return a;
+  vec4 B = T(lv, 6), C = T(lv, 7), D = T(lv, 8);
+  vec3 b = B.r < -0.5 ? a : B.rgb;
+  int p = int(A.a + 0.5);
   vec3 c = a;
-  if (p == 1) { float d = B.a + C.a * 0.0 - abs(h - B.a); c = mix(a, b, cov(C.a - abs(h - B.a), fh)); }
+  if (p == 1) c = mix(a, b, cov(C.a - abs(h - B.a), fh));
   else if (p == 2) {
     // stripes along the leading edge's sweep in the rear part (C the last one's colour)
     float q = u + (h - 0.5) * D.a;
@@ -850,8 +855,6 @@ vec3 tailPaint(int lv, float u, float h, vec3 icol) {
     c = mix(c, b, cov(D.a - abs(q), fh));
   } else if (p == 7) {
     // stripes across the whole fin (B on A), n of them
-    float s = fract(h * B.a * 0.5);
-    c = mix(a, b, cov(min(s, 0.5 - s) * 2.0 - 0.0, fh * B.a) * step(0.0001, s) );
     c = mix(a, b, step(0.5, fract(h * B.a * 0.5 + 0.25)));
   } else if (p == 8) {
     // a tricolour band low on the fin (B, C, D side by side)
@@ -868,7 +871,10 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   vec4 G = T(mr, 0);
   float L = G.x, xn = xm / max(L, 1.0), hgt = surf > 0.5 && surf < 1.5 ? 1.0 : cos(phi), ap = abs(phi);
   float fx = fwidth(xm) + 1e-4, fp = fwidth(phi) + 1e-4, fh = fwidth(hgt) + 1e-4;
-  vec4 T0 = T(lv, 0), T1 = T(lv, 1), T2 = T(lv, 2), T3 = T(lv, 3), T4 = T(lv, 4), T15 = T(lv, 15);
+  vec4 T0 = T(lv, 0), T1 = T(lv, 1);
+  // (far out, two metres a pixel and more, a plane is a few dozen pixels: its top and belly colours only)
+  if (fx > 2.0) return mix(T0.rgb, T1.rgb, step(hgt, T0.a));
+  vec4 T2 = T(lv, 2), T3 = T(lv, 3), T4 = T(lv, 4), T15 = T(lv, 15);
   vec3 c = T0.rgb;
   // the belly, its line rising toward the nose
   c = mix(c, T1.rgb, cov(T0.a + T1.a * (0.5 - xn) - hgt, fh));
@@ -894,16 +900,20 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     vec3 s = b < 0.33 ? T14.rgb : b < 0.66 ? vec3(1.0) : T14.rgb;
     c = mix(c, s, k * cov(b, fh / 0.3) * cov(1.0 - b, fh / 0.3));
   }
-  if (surf > 1.5) return c;
+  // (far out, over a metre a pixel, nothing of the windows would show: the paint only)
+  if (surf > 1.5 || fx > 1.2) return c;
   // the cabin's windows and doors (a row of dark panes, a band far out; none on a freighter), in a colour that reads
   // on the paint: dark glass on light paint, light on dark
   vec3 body = c;
   vec3 dark = vec3(0.06, 0.08, 0.11), light = vec3(0.62, 0.68, 0.76), gl = lum(body) < 0.33 ? light : dark;
-  vec4 W1 = T(mr, 1), W2 = T(mr, 2), W3 = T(mr, 3), D1 = T(mr, 4), D2 = T(mr, 5), D3 = T(mr, 6), UD = T(mr, 7), EX = T(mr, 8);
+  vec4 W1 = T(mr, 1), W2 = T(mr, 2), W3 = T(mr, 3);
   bool cargo = T15.w > 0.5;
   float pitch = W3.x, ww = W3.y;
   // the doors: their outlines, and the windows kept clear of them
+  // (only close up: from 35 cm a pixel they are gone)
   float doorK = 0.0, gap = 1.0;
+  if (fx < 0.35) {
+  vec4 D1 = T(mr, 4), D2 = T(mr, 5), D3 = T(mr, 6), UD = T(mr, 7), EX = T(mr, 8);
   float dw = D3.x * 0.5, dph = D3.z, dpc = D3.y;
   for (int i = 0; i < 8; i++) {
     float dx = i < 4 ? D1[i] : D2[i - 4];
@@ -928,6 +938,7 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     float ex = abs(xm - dx), ey = abs(ap - W1.z);
     float inside = max(ex - 0.26, ey * G.w - 0.5);
     doorK = max(doorK, cov(0.03 - abs(inside + 0.015), max(fx, fp * G.w)));
+  }
   }
   // (far out the thin outlines would twinkle: they fade out from 12 cm a pixel)
   float det = 1.0 - smoothstep(0.12, 0.35, fx);
@@ -995,17 +1006,15 @@ vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
     c = mil ? vec3(0.47, 0.51, 0.54) : E.rgb;
     if (z.z < -0.5) c = vec3(0.2, 0.22, 0.25);
     else if (E.a < 0.5 || z.x < 0.04) c = mix(c, vec3(0.78, 0.8, 0.83), cov(0.045 - z.x, fwidth(z.x)));
+    // (chevrons: the nozzle's edge cut in teeth, the core showing between them)
+    if (z.z > 1.5) { float t = fract(z.y * 1.9099), tooth = 0.07 * (1.0 - abs(2.0 * t - 1.0)); c = mix(c, vec3(0.3, 0.32, 0.35), cov(z.x - (1.0 - tooth), fwidth(z.x))); }
   }
   else if (m == 4) c = mil ? vec3(0.5, 0.54, 0.57) : vec3(0.8, 0.82, 0.85);
   else if (m == 6) c = vec3(0.16, 0.18, 0.2);
   else if (m == 8) c = vec3(0.24, 0.26, 0.29);
   else if (m == 12 && mil) c = vec3(0.47, 0.51, 0.54);
   else if (m == 12) { vec4 Wl = T(lv, 10); c = Wl.r < -0.5 ? (T(lv, 5).r < -0.5 ? icol : T(lv, 5).rgb) : Wl.rgb; }
-  else if (m == 11) {
-    // the core and plug: dark metal; chevrons, a saw edge at the fan nozzle
-    c = vec3(0.56, 0.58, 0.61);
-    if (z.z > 0.5) { float s = fract(z.y * 0.0); }
-  }
+  else if (m == 11) c = vec3(0.56, 0.58, 0.61);   // (the core and plug: metal)
   gloss = glass > 0.5 ? 1.0 : m == 0 || m == 1 || m == 3 || m == 12 ? 0.4 : 0.15;
   vec3 L = normalize(vec3(0.45, 0.62, 0.68));
   float d = max(dot(N, L), 0.0), sky = 0.5 + 0.5 * N.z;
@@ -1018,104 +1027,137 @@ vec3 paint(int m, vec4 z, int lv, vec3 icol, vec3 N, out float gloss) {
 }
 `;
 
-/* ---------- the cockpit frames for the fly-along view, per family: an SVG (viewBox 0 0 1600 900, the view from the
-   captain's seat ahead) with the window frames, the glareshield, the panel with its screens or dials, the sidestick or
-   yoke, the throttles and the overhead panel's edge, and the spots where live values go (pfd, nd: rectangles in the
-   viewBox's units). Drawn here from the layout of each family; no photo or simulator art is traced, no logo drawn ---------- */
+/* ---------- the cockpit frames for the fly-along view, per family: an SVG (viewBox 0 0 1600 900) of the view from
+   the captain's seat, ahead: the window frames (the aircraft's middle, and with it the windscreen's middle post, right
+   of the view's middle, the captain sitting left of it), the glareshield with the autopilot's panel, the main panel
+   with its screens (or dials) where each family has them, the sidestick or the yoke, the pedestal with the thrust or
+   power levers, and the overhead panel's edge. Returned with the spots where live values go: pfd, nd (and eicas or
+   ecam), view (the open windscreen), each [x, y, w, h] in the viewBox's units. Drawn here from each family's layout;
+   no photo or simulator art is traced, no logo drawn ---------- */
 export function cockpit(family) {
   const F = COCKPITS[family] || COCKPITS.a320;
-  return F();
+  return F(family);
 }
-const INK = "#14181D", FRAME = "#2A3038", PANEL = "#3A4149", PANEL2 = "#323840", SCREEN = "#05070A", EDGE = "#4C545E";
-const rect = (x, y, w, h, f, r = 6, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${extra}/>`;
-const poly = (pts, f, extra = "") => `<path d="M${pts.map((p) => p.join(" ")).join(" L")} Z" fill="${f}"${extra}/>`;
-// the screens of a glass panel: [x, y, w, h] each, the first two the PFD and ND (captain's side)
-function panel({ top = 610, screens, sidestick = false, yoke = false, throttles = 2, overhead = true, glare = [190, 1410], dials = 0, sky = true, posts }) {
-  const parts = [];
-  // the windows: the frame drawn over the view, posts between the panes
-  if (overhead) parts.push(poly([[0, 0], [1600, 0], [1600, 70], [1240, 110], [360, 110], [0, 70]], FRAME));
-  for (const p of posts) parts.push(poly(p, FRAME));
-  // the glareshield over the panel, the panel below it
-  parts.push(poly([[0, top - 40], [glare[0], top - 70], [glare[1], top - 70], [1600, top - 40], [1600, top + 10], [0, top + 10]], INK));
-  parts.push(poly([[0, top], [1600, top], [1600, 900], [0, 900]], PANEL));
-  parts.push(rect(glare[0] + 40, top - 58, glare[1] - glare[0] - 80, 26, "#20252B", 4));
-  for (const [x, y, w, h] of screens) parts.push(rect(x - 6, y - 6, w + 12, h + 12, EDGE, 8), rect(x, y, w, h, SCREEN, 4));
-  for (let i = 0; i < dials; i++) { const x = 330 + i * 120, y = top + 90; parts.push(`<circle cx="${x}" cy="${y}" r="46" fill="${EDGE}"/><circle cx="${x}" cy="${y}" r="40" fill="${SCREEN}"/>`); }
-  // the pedestal with the throttles in the middle
-  parts.push(poly([[700, 900], [730, top + 150], [870, top + 150], [900, 900]], PANEL2));
-  for (let i = 0; i < throttles; i++) { const x = 760 + (i * 80) / Math.max(1, throttles - 1) - (throttles === 1 ? -40 : 0); parts.push(rect(x - 8, top + 170, 16, 70, "#1B1F24", 3), rect(x - 16, top + 160, 32, 18, "#C9CDD2", 4)); }
-  if (sidestick) parts.push(rect(40, 790, 60, 110, PANEL2, 14), `<path d="M62 800 q10 -60 4 -90 h24 q-6 30 4 90 Z" fill="#1B1F24"/>`);
-  if (yoke) parts.push(`<path d="M300 900 L320 ${top + 200} L420 ${top + 200} L440 900 Z" fill="${PANEL2}"/>`, `<path d="M250 ${top + 150} h240 v40 h-30 v-20 h-180 v20 h-30 Z" fill="#1B1F24"/>`);
-  return parts.join("");
+const C = { frame: "#262B31", frame2: "#30363D", glare: "#15181C", panel: "#3B424A", panel2: "#343A41", edge: "#4D555E", screen: "#05070A", knob: "#9AA1A9", lever: "#C9CDD2" };
+const P = (pts) => "M" + pts.map((p) => p.map((v) => Math.round(v)).join(" ")).join(" L") + " Z";
+// one cockpit from its numbers:
+//   cx      the aircraft's middle (the middle post) in the view; top: the windscreen's upper edge over it, topS at the
+//           sides; glare: the glareshield's edge (the windscreen's lower edge); posts: per side the window posts
+//           [x at the bottom, x at the top, width], from the middle out (left side negative offsets from cx)
+//   screens [x, y, w, h] each; dials: round instruments [x, y, r]; stick: "side" or "yoke"; levers: how many on the
+//           pedestal; mcp: the autopilot panel's width on the glareshield; sill: the side windows' sill height
+function build(id, o) {
+  const { cx = 1000, top = 120, topS = 175, glare = 560, posts = [], screens = [], dials = [], stick = "yoke", levers = 2, mcp = 520, panelTop = 600, sill = 600, overhead = true, wingRoot = false, centrePost = 26 } = o;
+  const g = [];
+  const defs = `<defs><linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.panel}"/><stop offset="1" stop-color="${C.panel2}"/></linearGradient>` +
+    `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22272D"/><stop offset="1" stop-color="${C.glare}"/></linearGradient></defs>`;
+  // the frame round the windows: the roof (the overhead panel's edge) and the window posts
+  const roof = [[0, 0], [1600, 0], [1600, topS], [cx + (1600 - cx) * 0.55, top + (topS - top) * 0.35], [cx, top], [cx * 0.45, top + (topS - top) * 0.35], [0, topS]];
+  g.push(`<path d="${P(roof)}" fill="${C.frame}"/>`);
+  if (overhead) g.push(`<path d="${P([[0, 0], [1600, 0], [1600, topS * 0.5], [cx, top * 0.42], [0, topS * 0.5]])}" fill="#1D2126"/>`);
+  if (wingRoot) g.push(`<path d="${P([[0, 0], [430, 0], [300, 70], [0, 130]])}" fill="#D9DCE0"/><path d="${P([[1600, 0], [1170, 0], [1300, 70], [1600, 130]])}" fill="#D9DCE0"/>`);
+  // the middle post
+  g.push(`<path d="${P([[cx - centrePost / 2, top - 4], [cx + centrePost / 2, top - 4], [cx + centrePost * 0.7, glare], [cx - centrePost * 0.7, glare]])}" fill="${C.frame}"/>`);
+  for (const [xb, xt, w] of posts) {
+    // (a post at an offset from the middle: negative to the captain's side; the far side's posts look narrower)
+    const k = xb < 0 ? 1 : 0.7, ww = w * k;
+    const yb = xb < 0 ? sill : glare + 10, yt = top + (topS - top) * Math.min(1, Math.abs(xt) / 900) - 6;
+    g.push(`<path d="${P([[cx + xt - ww * 0.4, yt], [cx + xt + ww * 0.4, yt], [cx + xb + ww / 2, yb], [cx + xb - ww / 2, yb]])}" fill="${C.frame2}"/>`);
+  }
+  // the side walls below the side windows' sills
+  g.push(`<path d="${P([[0, sill], [cx + (posts[0]?.[0] ?? -800), sill], [cx + (posts[0]?.[0] ?? -800), 900], [0, 900]])}" fill="${C.frame}"/>`);
+  // the glareshield and the autopilot's panel on it, the main panel under it
+  g.push(`<path d="${P([[0, glare - 10], [cx - 900, glare - 46], [cx + 700, glare - 46], [1600, glare - 10], [1600, panelTop], [0, panelTop]])}" fill="url(#${id}g)"/>`);
+  g.push(`<rect x="${cx - mcp / 2}" y="${glare - 38}" width="${mcp}" height="30" rx="4" fill="#2A3037"/>`);
+  for (let i = 0; i < 9; i++) g.push(`<circle cx="${cx - mcp / 2 + 30 + (i * (mcp - 60)) / 8}" cy="${glare - 23}" r="7" fill="${C.knob}"/>`);
+  g.push(`<path d="${P([[0, panelTop], [1600, panelTop], [1600, 900], [0, 900]])}" fill="url(#${id}p)"/>`);
+  for (const [x, y, w, h] of screens) g.push(`<rect x="${x - 7}" y="${y - 7}" width="${w + 14}" height="${h + 14}" rx="7" fill="${C.edge}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${C.screen}"/>`);
+  for (const [x, y, r] of dials) g.push(`<circle cx="${x}" cy="${y}" r="${r + 6}" fill="${C.edge}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${C.screen}"/><circle cx="${x}" cy="${y}" r="${r * 0.12}" fill="${C.knob}"/>`);
+  // the pedestal in the middle with the levers
+  const pw = 150;
+  g.push(`<path d="${P([[cx - pw - 40, 900], [cx - pw, panelTop + 200], [cx + pw, panelTop + 200], [cx + pw + 40, 900]])}" fill="${C.panel2}"/>`);
+  for (let i = 0; i < levers; i++) {
+    const x = cx - (levers - 1) * 26 + i * 52;
+    g.push(`<rect x="${x - 7}" y="${panelTop + 220}" width="14" height="80" rx="3" fill="#1B1F24"/><rect x="${x - 20}" y="${panelTop + 208}" width="40" height="22" rx="6" fill="${i >= 2 && levers === 4 ? "#3E7CC0" : C.lever}"/>`);
+  }
+  // the captain's sidestick at the left console, or the yoke in front of the captain
+  if (stick === "side") g.push(`<rect x="10" y="780" width="110" height="120" rx="16" fill="${C.panel2}"/><path d="M48 790 q8 -70 2 -100 h30 q-6 30 2 100 Z" fill="#1B1F24"/><rect x="44" y="672" width="40" height="28" rx="8" fill="#22272D"/>`);
+  if (stick === "yoke") {
+    const yx = 420;
+    g.push(`<rect x="${yx - 24}" y="${panelTop + 240}" width="48" height="${900 - panelTop - 240}" fill="${C.panel2}"/>`);
+    g.push(`<path d="M${yx - 150} ${panelTop + 150} h300 v56 h-40 v-28 h-220 v28 h-40 Z" fill="#1B1F24"/><rect x="${yx - 30}" y="${panelTop + 170}" width="60" height="70" rx="8" fill="#22272D"/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">${defs}${g.join("")}</svg>`;
 }
-const vb = (inner, spots) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">${inner}</svg>`, spots });
+const row = (y, h, xs, w) => xs.map((x) => [x, y, w, h]);
 const COCKPITS = {
-  // A320: six panes, the windscreen two wide flat panes over a straight glareshield; six screens in a row (two
-  // a side, two in the middle), sidesticks at the sides, the thrust levers on the pedestal
-  a320: () => {
-    const scr = [[150, 640, 190, 190], [360, 640, 190, 190], [640, 640, 150, 150], [810, 640, 150, 150], [1050, 640, 190, 190], [1260, 640, 190, 190]];
-    return vb(panel({ screens: scr, sidestick: true, posts: [[[770, 110], [830, 110], [826, 540], [774, 540]], [[0, 70], [140, 100], [160, 540], [0, 560]], [[1600, 70], [1460, 100], [1440, 540], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], ecam: scr[2], view: [140, 110, 1320, 430] });
+  // A320: six panes; the captain's PFD outboard, the ND inboard, the engine screen in the middle with the systems
+  // screen under it, the first officer's ND and PFD; the sidestick at the left console; two thrust levers
+  a320: (id) => {
+    const s = [[140, 640, 170, 165], [330, 640, 170, 165], [915, 625, 170, 150], [915, 790, 170, 110], [1500, 640, 170, 165]];
+    return { svg: build(id, { cx: 1000, top: 120, topS: 190, glare: 560, posts: [[-830, -700, 70], [-1020, -930, 60], [560, 450, 60]], screens: s, stick: "side", levers: 2, mcp: 560 }),
+      spots: { pfd: s[0], nd: s[1], ecam: s[2], view: [170, 130, 1400, 420] } };
   },
-  // 737: the windscreen split by a narrow post, six panes, the upper screens five a row (NG and MAX), yokes, the
-  // throttles in the pedestal's top
-  b737: () => {
-    const scr = [[150, 640, 170, 170], [335, 640, 170, 170], [700, 640, 200, 160], [1095, 640, 170, 170], [1280, 640, 170, 170]];
-    return vb(panel({ screens: scr, yoke: true, posts: [[[780, 110], [820, 110], [818, 530], [782, 530]], [[0, 70], [170, 100], [190, 545], [0, 560]], [[1600, 70], [1430, 100], [1410, 545], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], eicas: scr[2], view: [170, 110, 1260, 430] });
+  // A330: as the A320, larger
+  a330: (id) => {
+    const s = [[130, 635, 180, 175], [325, 635, 180, 175], [910, 620, 180, 160], [910, 790, 180, 110], [1500, 635, 180, 175]];
+    return { svg: build(id, { cx: 1000, top: 112, topS: 185, glare: 560, posts: [[-840, -705, 74], [-1030, -940, 62], [560, 455, 62]], screens: s, stick: "side", levers: 2, mcp: 600 }),
+      spots: { pfd: s[0], nd: s[1], ecam: s[2], view: [160, 120, 1420, 430] } };
   },
-  // 777 and 787: the 787 two large panes, the 777 six; screens: 777 six, 787 five large ones
-  b777: () => {
-    const scr = [[140, 640, 190, 190], [345, 640, 190, 190], [700, 640, 200, 190], [1065, 640, 190, 190], [1270, 640, 190, 190]];
-    return vb(panel({ screens: scr, yoke: true, throttles: 2, posts: [[[778, 110], [822, 110], [820, 535], [780, 535]], [[0, 70], [150, 100], [175, 545], [0, 560]], [[1600, 70], [1450, 100], [1425, 545], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], eicas: scr[2], view: [150, 110, 1300, 430] });
+  // A350: six large screens in a row (the outer two the pilots' side screens), the windscreen taller, sidesticks
+  a350: (id) => {
+    const s = [[120, 625, 210, 230], [350, 625, 210, 230], [895, 625, 210, 230], [1380, 625, 210, 230]];
+    return { svg: build(id, { cx: 1000, top: 100, topS: 165, glare: 555, posts: [[-850, -720, 80], [-1060, -980, 64], [575, 470, 64]], screens: s, stick: "side", levers: 2, mcp: 640 }),
+      spots: { pfd: s[0], nd: s[1], ecam: s[2], view: [150, 110, 1440, 440] } };
   },
-  b787: () => {
-    const scr = [[130, 630, 250, 200], [400, 630, 250, 200], [675, 630, 250, 200], [950, 630, 250, 200], [1220, 630, 250, 200]];
-    return vb(panel({ screens: scr, yoke: true, posts: [[[785, 110], [815, 110], [813, 540], [787, 540]], [[0, 70], [110, 100], [130, 550], [0, 565]], [[1600, 70], [1490, 100], [1470, 550], [1600, 565]]] }),
-      { pfd: scr[0], nd: scr[1], eicas: scr[2], view: [110, 110, 1380, 440] });
+  // 737: six panes, square; PFD and ND a side, the engine screens in the middle one over the other; yoke
+  b737: (id) => {
+    const s = [[150, 640, 175, 160], [340, 640, 175, 160], [912, 625, 176, 150], [912, 790, 176, 110], [1480, 640, 175, 160]];
+    return { svg: build(id, { cx: 1000, top: 135, topS: 175, glare: 565, posts: [[-800, -720, 86], [-1000, -930, 70], [540, 470, 70]], screens: s, stick: "yoke", levers: 2, mcp: 600 }),
+      spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [200, 145, 1340, 410] } };
   },
-  // A330 and A350: as the A320 (A330), the A350 six large screens in a row
-  a330: () => {
-    const scr = [[150, 640, 200, 200], [370, 640, 200, 200], [640, 640, 150, 150], [810, 640, 150, 150], [1030, 640, 200, 200], [1250, 640, 200, 200]];
-    return vb(panel({ screens: scr, sidestick: true, throttles: 2, posts: [[[772, 110], [828, 110], [824, 540], [776, 540]], [[0, 70], [140, 100], [160, 540], [0, 560]], [[1600, 70], [1460, 100], [1440, 540], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], ecam: scr[2], view: [140, 110, 1320, 430] });
+  // 777: six panes; PFD and ND a side, the engine screen in the middle and the multi-function screen under it; yoke
+  b777: (id) => {
+    const s = [[130, 630, 190, 180], [335, 630, 190, 180], [905, 620, 190, 170], [905, 800, 190, 100], [1480, 630, 190, 180]];
+    return { svg: build(id, { cx: 1000, top: 118, topS: 178, glare: 560, posts: [[-820, -710, 90], [-1010, -940, 72], [550, 460, 72]], screens: s, stick: "yoke", levers: 2, mcp: 640 }),
+      spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [180, 128, 1380, 420] } };
   },
-  a350: () => {
-    const scr = [[120, 625, 210, 230], [345, 625, 210, 230], [580, 625, 210, 230], [810, 625, 210, 230], [1045, 625, 210, 230], [1270, 625, 210, 230]];
-    return vb(panel({ screens: scr, sidestick: true, posts: [[[775, 110], [825, 110], [822, 535], [778, 535]], [[0, 70], [130, 100], [150, 540], [0, 560]], [[1600, 70], [1470, 100], [1450, 540], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], ecam: scr[2], view: [130, 110, 1340, 430] });
+  // 787: four large panes (no second side window), five large screens; yoke
+  b787: (id) => {
+    const s = [[110, 625, 245, 215], [375, 625, 245, 215], [878, 625, 245, 215], [1380, 625, 245, 215]];
+    return { svg: build(id, { cx: 1000, top: 104, topS: 160, glare: 555, posts: [[-870, -760, 92], [580, 485, 70]], screens: s, stick: "yoke", levers: 2, mcp: 640, centrePost: 18 }),
+      spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [140, 112, 1440, 440] } };
   },
-  // E-jets and the A220: five screens (the A220 five large), yokes (E-jet) or sidesticks (A220)
-  embraer: () => {
-    const scr = [[150, 640, 200, 220], [380, 640, 200, 220], [700, 640, 200, 220], [1020, 640, 200, 220], [1250, 640, 200, 220]];
-    return vb(panel({ screens: scr, yoke: true, posts: [[[778, 115], [822, 115], [818, 540], [782, 540]], [[0, 75], [160, 105], [185, 545], [0, 560]], [[1600, 75], [1440, 105], [1415, 545], [1600, 560]]] }),
-      { pfd: scr[0], nd: scr[1], eicas: scr[2], view: [160, 115, 1280, 425] });
+  // E-jets and the A220: five screens in a row (PFD, MFD a side, the engine screen in the middle); yoke
+  embraer: (id) => {
+    const s = [[150, 635, 190, 210], [365, 635, 190, 210], [905, 635, 190, 210], [1450, 635, 190, 210]];
+    return { svg: build(id, { cx: 1000, top: 140, topS: 205, glare: 565, posts: [[-790, -690, 78], [580, 490, 64]], screens: s, stick: "yoke", levers: 2, mcp: 520, sill: 590 }),
+      spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [220, 150, 1300, 400] } };
   },
-  // CRJ: six screens a row, a lower glareshield, yokes, the two thrust levers
-  crj: () => {
-    const scr = [[150, 660, 170, 170], [335, 660, 170, 170], [620, 660, 170, 170], [810, 660, 170, 170], [1095, 660, 170, 170], [1280, 660, 170, 170]];
-    return vb(panel({ top: 630, screens: scr, yoke: true, posts: [[[780, 120], [820, 120], [818, 560], [782, 560]], [[0, 80], [170, 110], [200, 565], [0, 580]], [[1600, 80], [1430, 110], [1400, 565], [1600, 580]]] }),
-      { pfd: scr[0], nd: scr[1], eicas: scr[2], view: [170, 120, 1260, 445] });
+  // CRJ: a lower, narrower windscreen; PFD and MFD a side, two engine screens side by side in the middle; yoke
+  crj: (id) => {
+    const s = [[160, 650, 170, 165], [345, 650, 170, 165], [820, 650, 170, 165], [1010, 650, 170, 165], [1480, 650, 170, 165]];
+    return { svg: build(id, { cx: 1000, top: 165, topS: 225, glare: 575, panelTop: 610, posts: [[-770, -660, 82], [-960, -880, 66], [560, 470, 66]], screens: s, stick: "yoke", levers: 2, mcp: 500, sill: 585 }),
+      spots: { pfd: s[0], nd: s[1], eicas: s[2], view: [240, 175, 1240, 395] } };
   },
-  // Dash 8 and ATR: a high panel under three panes a side, five screens (Q400) or four with the dials beside
-  // (ATR 72-600: six screens), the power and condition levers in the middle
-  dash8: () => {
-    const scr = [[140, 650, 190, 190], [350, 650, 190, 190], [705, 650, 190, 190], [1060, 650, 190, 190], [1270, 650, 190, 190]];
-    return vb(panel({ top: 620, screens: scr, yoke: true, throttles: 4, posts: [[[780, 120], [820, 120], [818, 555], [782, 555]], [[0, 80], [180, 110], [215, 560], [0, 575]], [[1600, 80], [1420, 110], [1385, 560], [1600, 575]]] }),
-      { pfd: scr[0], nd: scr[1], ed: scr[2], view: [180, 120, 1240, 440] });
+  // Dash 8 Q400: a wide windscreen, five screens in a row; power and condition levers
+  dash8: (id) => {
+    const s = [[150, 640, 185, 185], [355, 640, 185, 185], [908, 640, 185, 185], [1460, 640, 185, 185]];
+    return { svg: build(id, { cx: 1000, top: 150, topS: 215, glare: 570, posts: [[-800, -700, 80], [-990, -910, 64], [560, 470, 64]], screens: s, stick: "yoke", levers: 4, mcp: 520, sill: 600 }),
+      spots: { pfd: s[0], nd: s[1], ed: s[2], view: [210, 160, 1330, 405] } };
   },
-  atr: () => {
-    const scr = [[150, 650, 180, 180], [345, 650, 180, 180], [620, 650, 170, 170], [810, 650, 170, 170], [1075, 650, 180, 180], [1270, 650, 180, 180]];
-    return vb(panel({ top: 620, screens: scr, yoke: true, throttles: 4, posts: [[[780, 120], [820, 120], [818, 555], [782, 555]], [[0, 80], [185, 110], [220, 560], [0, 575]], [[1600, 80], [1415, 110], [1380, 560], [1600, 575]]] }),
-      { pfd: scr[0], nd: scr[1], ed: scr[2], view: [185, 120, 1230, 440] });
+  // ATR 72-600: as the Dash 8 with its own panes; power and condition levers
+  atr: (id) => {
+    const s = [[165, 645, 175, 175], [360, 645, 175, 175], [912, 645, 175, 175], [1460, 645, 175, 175]];
+    return { svg: build(id, { cx: 1000, top: 158, topS: 222, glare: 572, posts: [[-790, -690, 84], [-980, -905, 66], [555, 470, 66]], screens: s, stick: "yoke", levers: 4, mcp: 480, sill: 600 }),
+      spots: { pfd: s[0], nd: s[1], ed: s[2], view: [220, 170, 1320, 395] } };
   },
-  // a Cessna single: a high wing's root over the side windows, the six round instruments (or two screens), a yoke,
-  // the throttle knob
-  cessna: () => {
-    const inner = panel({ top: 600, screens: [[230, 640, 260, 190], [520, 640, 260, 190]], yoke: true, throttles: 1, overhead: false, glare: [120, 1480],
-      posts: [[[760, 0], [840, 0], [830, 560], [770, 560]], [[0, 0], [300, 0], [130, 560], [0, 570]], [[1600, 0], [1300, 0], [1470, 560], [1600, 570]], [[0, 0], [1600, 0], [1600, 40], [0, 40]]] });
-    return vb(inner, { pfd: [230, 640, 260, 190], nd: [520, 640, 260, 190], view: [130, 40, 1340, 520] });
+  // a Cessna single: the wing's root over the doors, one wide windshield, the six round instruments, a yoke, the
+  // throttle knob
+  cessna: (id) => {
+    const d = [[300, 680, 52], [430, 680, 52], [560, 680, 52], [300, 810, 52], [430, 810, 52], [560, 810, 52]];
+    return { svg: build(id, { cx: 820, top: 60, topS: 110, glare: 590, panelTop: 615, posts: [[-760, -560, 70], [700, 520, 60]], dials: d, stick: "yoke", levers: 1, mcp: 0, sill: 560, overhead: false, wingRoot: true, centrePost: 10 }),
+      spots: { pfd: [248, 628, 104, 104], nd: [508, 628, 104, 104], view: [90, 70, 1440, 500] } };
   },
 };
 export const COCKPIT_FAMILIES = Object.keys(COCKPITS);

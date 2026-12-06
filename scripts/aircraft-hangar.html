@@ -123,13 +123,14 @@ models.forEach((id, i) => {
   }
   gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), gear ? 1 : 0); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
   gl.uniform3fv(U("u_icol"), hex(AIR[code] || "#556479")); gl.uniform1i(U("u_lv"), lv);
-  const mi = geo.detail[id], mesh = geo.meshes[mi];
+  const mi = q.get("lod") === "low" ? geo.low[id] : geo.detail[id], mesh = geo.meshes[mi];
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.depthMask(false); gl.uniform1f(U("u_outline"), 1); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, mesh.first * 4);
   gl.depthMask(true); gl.uniform1f(U("u_outline"), 0); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, mesh.first * 4);
   if (labels) {
     const d = document.createElement("div"); d.className = "lab"; d.style.left = cx + "px"; d.style.top = cy + "px";
-    d.innerHTML = `<b>${id}</b><span>${code || "plain"}</span>`; document.getElementById("wrap").append(d);
+    const dims = q.get("labels") === "dims" ? `${(q.get("names") || "").split(",")[i] || id.toUpperCase()}` : id;
+    d.innerHTML = `<b>${dims}</b><span>${q.get("labels") === "dims" ? `${sp.L.toFixed(1)} m lang, ${sp.S.toFixed(1)} m Spannweite` : code || "plain"}</span>`; document.getElementById("wrap").append(d);
   }
 });
 document.body.dataset.done = "1";
