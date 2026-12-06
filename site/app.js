@@ -4710,7 +4710,7 @@ function flyStep() {
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
     // (the height: the drawn pose is over the ground; the reported altitude minus it, eased, put back on top)
     if (a.alt != null && !a.ground) { const off = a.alt * 0.3048 - (P.h || 0); f.altOff = f.altOff == null ? off : f.altOff + (off - f.altOff) * Math.min(1, dt * 0.5); }
-    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852 } : null;
+    const r = f.info?.route || a.route, to = r?.to ? { id: r.to.icao || r.to.iata, brg: brgTo(P, r.to), dist: gcm(P, r.to) / 1852, lat: r.to.lat, lon: r.to.lon } : null;
     // (the instruments with what the aircraft sends and nothing made up: the altimeter as it reads, from the standard
     // pressure above 10,000 ft (the barometric altitude's difference to the height, kept from the last reading that
     // had both); the autopilot's selected altitude and heading, the pressure set and its modes where they are sent;
@@ -4719,7 +4719,7 @@ function flyStep() {
     if (nav?.baro != null && a.alt != null) f.baroOff = nav.baro - a.alt;
     const std = !a.ground && msl > 10000 && f.baroOff != null;
     f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
-      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata } : null, vsReported: a.vr ?? 0,
+      ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
       selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0) }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     try { map.jumpTo(c); } catch {}

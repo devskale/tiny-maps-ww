@@ -296,7 +296,8 @@ const PAINT = {
 
 /* ---------- the displays: one canvas per page, drawn from the flight's values (s):
    pitch, roll (degrees, right wing down positive), ias and gs (knots), alt (feet), vs (feet a minute), hdg and trk
-   (degrees), ground, phase, to { id, brg, dist (NM) }, engines (count), n1 (share 0-1), t (seconds) ---------- */
+   (degrees), ground, phase, pos { lat, lon } (where the aircraft is drawn), to { id, brg, dist (NM), lat, lon }, from
+   { id, lat, lon }, engines (count), n1 (share 0-1), t (seconds) ---------- */
 const C = { bg: "#04060A", white: "#F1F4F6", green: "#3BE36B", cyan: "#34D8F0", magenta: "#F05BD7", amber: "#FFB21A", sky: "#2A7FD6", ground: "#8B5A2B", grey: "#6B737C", red: "#FF3B30" };
 const p3 = (v) => String(Math.round(((v % 360) + 360) % 360) || 360).padStart(3, "0");
 const txt = (g, t, x, y, size, c = C.white, align = "center", base = "middle") => { g.font = `600 ${size}px ${FONT}`; g.fillStyle = c; g.textAlign = align; g.textBaseline = base; g.fillText(t, x, y); };
@@ -426,46 +427,139 @@ function boeingPfd(g, w, h, s) {
   for (let i = 0; i < 3; i++) { const x = cx - r * 1.1 + (i * r * 2.2) / 3; if (i) { g.beginPath(); g.moveTo(x, h * 0.01); g.lineTo(x, h * 0.06); g.stroke(); } txt(g, M[i] || "", x + r * 1.1 / 3, h * 0.035, h * 0.036, C.green); }
   if (M[4]) { g.strokeStyle = C.green; g.lineWidth = 1.5; g.strokeRect(cx - h * 0.05, h * 0.085, h * 0.1, h * 0.04); txt(g, M[4], cx, h * 0.105, h * 0.032, C.green); }
 }
-function boeingNd(g, w, h, s, x0 = 0) {
-  if (!x0) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
-  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  const trk = s.trk ?? s.hdg ?? 0, hd = s.hdg ?? trk, cx = w / 2, cy = h * 0.86, R0 = Math.min(w * 0.47, h * 0.72);
-  // (the map mode: track up, the white arc and its marks, the range ring half way, dashed)
-  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.004);
-  g.beginPath(); g.arc(cx, cy, R0, (-90 - 46) * R, (-90 + 46) * R); g.stroke();
+/* ---------- the navigation display as a moving map: centred on the aircraft (arc mode, the Boeings track up, the
+   Airbuses heading up), every place at its true bearing and distance from where the aircraft is drawn (an azimuthal
+   projection round it: the great circle to the destination is the straight line from the aircraft), the range picked
+   so the destination fits (10 to 640 NM), near an airport its runways as bars at their true orientation (the runways of
+   site/runways.mjs). The map fills the screen edge to edge; the arc spans its width ---------- */
+const RW = await import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => m.default).catch(() => []);
+const RW_OF = new Map(RW.map((a) => [a.icao, a]));
+const NM = 3440.065;
+// bearing (degrees) and distance (NM) from a to b on the sphere
+export function geoTo(a, b) {
+  const p1 = a.lat * R, p2 = b.lat * R, dl = (b.lon - a.lon) * R;
+  const y = Math.sin(dl) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return [((Math.atan2(y, x) / R) + 360) % 360, 2 * Math.asin(Math.min(1, Math.sqrt(h))) * NM];
+}
+// a point a share f of the way along the great circle from a to b
+function gcAt(a, b, f) {
+  const v = (p) => [Math.cos(p.lat * R) * Math.cos(p.lon * R), Math.cos(p.lat * R) * Math.sin(p.lon * R), Math.sin(p.lat * R)];
+  const A = v(a), B = v(b), d = Math.acos(clamp(A[0] * B[0] + A[1] * B[1] + A[2] * B[2], -1, 1));
+  if (d < 1e-9) return { lat: a.lat, lon: a.lon };
+  const ka = Math.sin((1 - f) * d) / Math.sin(d), kb = Math.sin(f * d) / Math.sin(d), P = [0, 1, 2].map((i) => A[i] * ka + B[i] * kb);
+  return { lat: Math.atan2(P[2], Math.hypot(P[0], P[1])) / R, lon: Math.atan2(P[1], P[0]) / R };
+}
+// the range (NM, the arc's radius): the smallest that holds the destination, at most 640; on the ground 10
+const RANGES = [10, 20, 40, 80, 160, 320, 640];
+export function ndRange(s) {
+  const d = s.to?.dist;
+  if (d == null) return s.ground ? 10 : 40;
+  return RANGES.find((r) => d <= r * 0.98) || 640;
+}
+function mapNd(g, w, h, s, airbus) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  const hd = s.hdg ?? 0, trk = s.trk ?? hd, up = airbus ? hd : trk, range = ndRange(s);
+  // (the aircraft low in the screen, the arc wide: it runs off both edges as on the real ones)
+  const cx = w / 2, cy = h * 0.8, R0 = h * 0.66, u = h / 100, here = s.pos;
+  const polar = (b, d) => { const a = (b - up) * R, r = (d / range) * R0; return [cx + Math.sin(a) * r, cy - Math.cos(a) * r, d]; };
+  const at = (p) => { const [b, d] = geoTo(here, p), a = (b - up) * R, r = (d / range) * R0; return [cx + Math.sin(a) * r, cy - Math.cos(a) * r, d]; };
+  const routeC = airbus ? C.green : C.magenta;
+  // (the range rings: Airbus a quarter, a half and three quarters, Boeing the half; dashed, their range written)
+  g.strokeStyle = "#8C949C"; g.lineWidth = Math.max(1, u * 0.25); g.setLineDash([u * 1.2, u * 1.6]);
+  for (const k of airbus ? [0.25, 0.5, 0.75] : [0.5]) { g.beginPath(); g.arc(cx, cy, R0 * k, Math.PI, 2 * Math.PI); g.stroke(); }
+  g.setLineDash([]);
+  {
+    // (the runways of the destination and the departure when near: each a bar between its thresholds, its width
+    // drawn at least two pixels)
+    for (const id of [s.to?.id, s.from?.id]) {
+      const ap = id && RW_OF.get(id);
+      if (!ap || !here || geoTo(here, ap)[1] > range * 1.6) continue;
+      for (const r of ap.rw) {
+        const [x1, y1] = at({ lat: r[0], lon: r[1] }), [x2, y2] = at({ lat: r[2], lon: r[3] });
+        const wpx = Math.max(u * 0.7, (r[4] / 1852 / range) * R0);
+        g.strokeStyle = C.white; g.lineWidth = wpx + 2; g.lineCap = "butt"; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+        if (wpx > 3) { g.strokeStyle = C.bg; g.lineWidth = wpx - 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+      }
+    }
+    // (behind: the great circle from the departure to here, dim; ahead: the active leg to the destination)
+    if (s.from?.lat != null && here) {
+      g.strokeStyle = airbus ? "#2E7A47" : "#8A3D7E"; g.lineWidth = Math.max(1.5, u * 0.45); g.beginPath();
+      for (let i = 0; i <= 40; i++) { const [x, y] = at(gcAt(s.from, here, i / 40)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+      const [x, y, d] = at(s.from);
+      if (d < range * 1.6) { g.strokeStyle = C.cyan; g.lineWidth = 2; g.beginPath(); g.arc(x, y, u * 1.6, 0, 2 * Math.PI); g.stroke(); txt(g, s.from.id || "", x + u * 2.6, y, u * 3.4, C.cyan, "left"); }
+    }
+    if (s.to?.lat != null || s.to?.brg != null) {
+      const [x, y] = s.to.lat != null ? at(s.to) : polar(s.to.brg, s.to.dist);
+      g.strokeStyle = routeC; g.lineWidth = Math.max(2, u * 0.6); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke();
+      // (the destination: Boeing its waypoint star in magenta, Airbus the airport's symbol in white; the name beside)
+      if (airbus) { g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - u * 2.2); g.lineTo(x + u * 2.2, y); g.lineTo(x, y + u * 2.2); g.lineTo(x - u * 2.2, y); g.closePath(); g.stroke(); }
+      else { g.strokeStyle = C.magenta; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 8; i++) { const r2 = i % 2 ? u * 0.8 : u * 2.2, b = (i * 45) * R; g.lineTo(x + Math.sin(b) * r2, y - Math.cos(b) * r2); } g.closePath(); g.stroke(); }
+      txt(g, s.to.id || "", x + u * 3, y, u * 3.6, airbus ? C.white : C.magenta, "left");
+    }
+  }
+  // (the compass arc, white, its marks every 5 degrees and figures every 30, wider than the screen)
+  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, u * 0.45);
+  g.beginPath(); g.arc(cx, cy, R0, (-90 - 62) * R, (-90 + 62) * R); g.stroke();
   for (let v = 0; v < 360; v += 5) {
-    if (Math.abs(((v - trk + 540) % 360) - 180) > 46) continue;
-    const a = (v - trk) * R, l = v % 10 === 0 ? 0.04 : 0.02;
-    g.beginPath(); g.moveTo(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.lineTo(cx + Math.sin(a) * R0 * (1 - l), cy - Math.cos(a) * R0 * (1 - l)); g.stroke();
-    if (v % 30 === 0) txt(g, String(v / 10), cx + Math.sin(a) * R0 * 0.92, cy - Math.cos(a) * R0 * 0.92, h * 0.036);
+    if (Math.abs(((v - up + 540) % 360) - 180) > 62) continue;
+    const a = (v - up) * R, l = v % 10 === 0 ? 0.045 : 0.022;
+    g.beginPath(); g.moveTo(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.lineTo(cx + Math.sin(a) * R0 * (1 + (airbus ? l : -l)), cy - Math.cos(a) * R0 * (1 + (airbus ? l : -l))); g.stroke();
+    if (v % 30 === 0) { const k = airbus ? 1.1 : 0.9; txt(g, String(v / 10), cx + Math.sin(a) * R0 * k, cy - Math.cos(a) * R0 * k, u * 4); }
   }
-  g.setLineDash([h * 0.01, h * 0.015]); g.lineWidth = 1;
-  g.beginPath(); g.arc(cx, cy, R0 / 2, (-90 - 46) * R, (-90 + 46) * R); g.stroke(); g.setLineDash([]);
-  const range = s.to?.dist > 80 ? 160 : s.to?.dist > 40 ? 80 : s.to?.dist > 20 ? 40 : 20;
-  txt(g, String(range / 2), cx - R0 * 0.36, cy - R0 * 0.36, h * 0.03);
-  // (the route to the destination, magenta, its star; the heading's pointer, the track line)
-  if (s.to && s.to.brg != null) {
-    const a = (s.to.brg - trk) * R, d = Math.min(1.3, s.to.dist / range) * R0, px = cx + Math.sin(a) * d, py = cy - Math.cos(a) * d;
-    g.strokeStyle = C.magenta; g.lineWidth = Math.max(2, h * 0.006); g.beginPath(); g.moveTo(cx, cy); g.lineTo(px, py); g.stroke();
-    g.beginPath(); for (let i = 0; i < 8; i++) { const rr2 = i % 2 ? h * 0.008 : h * 0.022, b = (i * 45) * R; g.lineTo(px + Math.sin(b) * rr2, py - Math.cos(b) * rr2); } g.closePath(); g.stroke();
-    txt(g, s.to.id || "", px + h * 0.03, py, h * 0.034, C.magenta, "left");
+  txt(g, String(range / 2), cx - R0 * 0.5 * 0.78, cy - R0 * 0.5 * 0.6, u * 3, airbus ? C.cyan : C.white);
+  // (the track line: Boeing up the middle, dashed; Airbus a green line at the track; the heading's pointer or the
+  // lubber line; the selected heading's bug)
+  if (airbus) {
+    const ta = (trk - hd) * R; g.strokeStyle = C.green; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(ta) * R0, cy - Math.cos(ta) * R0); g.stroke();
+    g.fillStyle = "#FFE14D"; g.fillRect(cx - u * 0.4, cy - R0 - u * 4, u * 0.8, u * 4);
+  } else {
+    g.strokeStyle = C.white; g.lineWidth = 1; g.setLineDash([u * 1.2, u]); g.beginPath(); g.moveTo(cx, cy - u * 3); g.lineTo(cx, cy - R0); g.stroke(); g.setLineDash([]);
+    const ha = (hd - trk) * R; g.fillStyle = C.white; g.save(); g.translate(cx + Math.sin(ha) * R0, cy - Math.cos(ha) * R0); g.rotate(ha); g.beginPath(); g.moveTo(0, 0); g.lineTo(-u * 1.2, -u * 2.5); g.lineTo(u * 1.2, -u * 2.5); g.fill(); g.restore();
   }
-  g.strokeStyle = C.white; g.lineWidth = 1; g.setLineDash([h * 0.012, h * 0.01]); g.beginPath(); g.moveTo(cx, cy - h * 0.03); g.lineTo(cx, cy - R0); g.stroke(); g.setLineDash([]);
-  const ha = (hd - trk) * R; g.fillStyle = C.white; g.save(); g.translate(cx + Math.sin(ha) * R0, cy - Math.cos(ha) * R0); g.rotate(ha); g.beginPath(); g.moveTo(0, 0); g.lineTo(-h * 0.012, -h * 0.025); g.lineTo(h * 0.012, -h * 0.025); g.fill(); g.restore();
-  if (s.selHdg != null && Math.abs(((s.selHdg - trk + 540) % 360) - 180) < 46) { const a = (s.selHdg - trk) * R; g.save(); g.translate(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.rotate(a); g.strokeStyle = C.magenta; g.lineWidth = 2.5; g.strokeRect(-h * 0.014, -h * 0.022, h * 0.028, h * 0.022); g.restore(); }
-  // (the aircraft: a white triangle)
-  g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - h * 0.035); g.lineTo(cx - h * 0.022, cy + h * 0.02); g.lineTo(cx + h * 0.022, cy + h * 0.02); g.closePath(); g.stroke();
-  // (top left: ground speed, the true airspeed and the wind not in the data; top: the track in its box; top right the
-  // destination, its distance and the arrival time from the distance and the ground speed)
-  txt(g, `GS${Math.round(s.gs || 0)}  TAS---`, w * 0.03, h * 0.045, h * 0.036, C.white, "left");
-  txt(g, "---°/ ---", w * 0.03, h * 0.09, h * 0.032, C.white, "left");
-  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5; g.fillRect(cx - h * 0.055, h * 0.02, h * 0.11, h * 0.05); g.strokeRect(cx - h * 0.055, h * 0.02, h * 0.11, h * 0.05);
-  txt(g, "TRK", cx - h * 0.1, h * 0.045, h * 0.03, C.green); txt(g, p3(trk), cx, h * 0.045, h * 0.04); txt(g, "MAG", cx + h * 0.1, h * 0.045, h * 0.03, C.green);
-  if (s.to) {
-    txt(g, s.to.id || "", w * 0.97, h * 0.045, h * 0.036, C.magenta, "right");
-    if ((s.gs || 0) > 50) { const eta = new Date(Date.now() + (s.to.dist / s.gs) * 3600e3); txt(g, `${String(eta.getUTCHours()).padStart(2, "0")}${String(eta.getUTCMinutes()).padStart(2, "0")}z`, w * 0.97, h * 0.09, h * 0.032, C.white, "right"); }
-    txt(g, `${s.to.dist.toFixed(1)} NM`, w * 0.97, h * 0.135, h * 0.032, C.white, "right");
+  if (s.selHdg != null && Math.abs(((s.selHdg - up + 540) % 360) - 180) < 62) {
+    const a = (s.selHdg - up) * R; g.save(); g.translate(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.rotate(a);
+    if (airbus) { g.fillStyle = C.cyan; g.beginPath(); g.moveTo(0, 0); g.lineTo(-u * 1.2, -u * 3); g.lineTo(u * 1.2, -u * 3); g.fill(); }
+    else { g.strokeStyle = C.magenta; g.lineWidth = 2.5; g.strokeRect(-u * 1.4, -u * 2.2, u * 2.8, u * 2.2); }
+    g.restore();
   }
+  // (the aircraft: Boeing a white triangle, Airbus the yellow aircraft)
+  if (airbus) { g.strokeStyle = "#FFE14D"; g.lineWidth = Math.max(2, u * 0.8); g.beginPath(); g.moveTo(cx, cy - u * 4); g.lineTo(cx, cy + u * 3.5); g.moveTo(cx - u * 4, cy - u * 1.2); g.lineTo(cx + u * 4, cy - u * 1.2); g.moveTo(cx - u * 1.6, cy + u * 3); g.lineTo(cx + u * 1.6, cy + u * 3); g.stroke(); }
+  else { g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - u * 3.5); g.lineTo(cx - u * 2.2, cy + u * 2); g.lineTo(cx + u * 2.2, cy + u * 2); g.closePath(); g.stroke(); }
+  // (the corners: ground speed and true airspeed, the wind under them (not in the data: dashed); the heading or track
+  // in its box at the top; the destination with its distance, the arrival time from the distance and ground speed)
+  const big = u * 4.2, small = u * 3.6, gs = Math.round(s.gs || 0);
+  const eta = s.to && gs > 50 ? new Date(Date.now() + (s.to.dist / gs) * 3600e3) : null, etaT = eta ? `${String(eta.getUTCHours()).padStart(2, "0")}${String(eta.getUTCMinutes()).padStart(2, "0")}` : "----";
+  g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5;
+  if (airbus) {
+    txt(g, "GS", u * 2, u * 4, small, C.white, "left"); txt(g, String(gs), u * 8, u * 4, big, C.green, "left");
+    txt(g, "TAS", u * 17, u * 4, small, C.white, "left"); txt(g, "---", u * 25, u * 4, big, C.green, "left");
+    txt(g, "---/---", u * 2, u * 9, small, C.green, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6); txt(g, p3(hd), cx, u * 4.2, big);
+    if (s.to) {
+      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.white, "right");
+      txt(g, `${p3(s.to.brg ?? 0)}°`, w - u * 2, u * 9, small, C.cyan, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.green, "right");
+      txt(g, etaT, w - u * 2, u * 19, small, C.green, "right");
+    }
+    txt(g, "ARC", u * 2, h - u * 4, small, C.green, "left"); txt(g, String(range), w - u * 2, h - u * 4, small, C.cyan, "right");
+  } else {
+    txt(g, `GS ${gs}  TAS ---`, u * 2, u * 4, big, C.white, "left");
+    txt(g, "---°/ ---", u * 2, u * 9, small, C.white, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6);
+    txt(g, "TRK", cx - u * 10, u * 4.2, small, C.green); txt(g, p3(trk), cx, u * 4.2, big); txt(g, "MAG", cx + u * 10, u * 4.2, small, C.green);
+    if (s.to) {
+      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.magenta, "right");
+      txt(g, `${etaT}z`, w - u * 2, u * 9, small, C.white, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.white, "right");
+    }
+    txt(g, "MAP", u * 2, h - u * 4, small, C.green, "left"); txt(g, `${range}`, w - u * 2, h - u * 4, small, C.white, "right");
+  }
+}
+function boeingNd(g, w, h, s, x0 = 0) {
+  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  mapNd(g, w, h, s, false);
   g.restore();
 }
 
@@ -593,50 +687,11 @@ export function pfd(g, w, h, s, style) {
   }
 }
 
-// the navigation display in its arc mode: the heading up, the compass's arc, range rings, the track line, the
-// destination with its distance (where the route is known), ground speed
+// the navigation display: the moving map above (the Airbuses heading up, in their colours and with their corners)
 export function nd(g, w, h, s, style, x0 = 0) {
   if (style !== "airbus") return boeingNd(g, w, h, s, x0);
-  if (!x0) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
-  g.save(); g.translate(x0, 0);
-  g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  const cx = w / 2, cy = h * 0.82, R0 = Math.min(w * 0.46, h * 0.68), hd = s.hdg ?? 0, trk = s.trk ?? hd;
-  g.strokeStyle = C.white; g.lineWidth = Math.max(1.5, h * 0.005);
-  g.beginPath(); g.arc(cx, cy, R0, (-90 - 50) * R, (-90 + 50) * R); g.stroke();
-  for (let v = 0; v < 360; v += 5) {
-    const a = (v - hd) * R;
-    if (Math.abs(((v - hd + 540) % 360) - 180) > 52) continue;
-    const l = v % 10 === 0 ? 0.05 : 0.025;
-    g.beginPath(); g.moveTo(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.lineTo(cx + Math.sin(a) * R0 * (1 + l), cy - Math.cos(a) * R0 * (1 + l)); g.stroke();
-    if (v % 30 === 0) txt(g, String(v / 10), cx + Math.sin(a) * R0 * 1.1, cy - Math.cos(a) * R0 * 1.1, h * 0.04);
-  }
-  // (the range rings, dashed)
-  g.setLineDash([h * 0.012, h * 0.016]); g.strokeStyle = "#9AA3AC"; g.lineWidth = 1;
-  for (const k of [0.25, 0.5, 0.75]) { g.beginPath(); g.arc(cx, cy, R0 * k, (-90 - 50) * R, (-90 + 50) * R); g.stroke(); }
-  g.setLineDash([]);
-  // (the destination: on its bearing at its distance, the route line magenta (Airbus green past the active leg))
-  const range = s.to?.dist > 160 ? 320 : s.to?.dist > 80 ? 160 : s.to?.dist > 40 ? 80 : 40;
-  if (s.to && s.to.brg != null) {
-    const a = (s.to.brg - hd) * R, d = Math.min(1.3, s.to.dist / range) * R0, px = cx + Math.sin(a) * d, py = cy - Math.cos(a) * d;
-    g.strokeStyle = style === "airbus" ? C.green : C.magenta; g.lineWidth = Math.max(2, h * 0.007);
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(px, py); g.stroke();
-    g.fillStyle = style === "airbus" ? C.white : C.magenta;
-    g.beginPath(); g.moveTo(px, py - h * 0.022); g.lineTo(px + h * 0.022, py); g.lineTo(px, py + h * 0.022); g.lineTo(px - h * 0.022, py); g.closePath();
-    g.strokeStyle = style === "airbus" ? C.white : C.magenta; g.lineWidth = 2; g.stroke();
-    txt(g, s.to.id || "", px + h * 0.03, py, h * 0.04, style === "airbus" ? C.white : C.magenta, "left");
-  }
-  // (the track line and the aircraft)
-  g.strokeStyle = C.green; g.lineWidth = 1.5;
-  const ta = (trk - hd) * R; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(ta) * R0, cy - Math.cos(ta) * R0); g.stroke();
-  g.strokeStyle = "#FFE14D"; g.lineWidth = Math.max(2, h * 0.008);
-  g.beginPath(); g.moveTo(cx, cy - h * 0.04); g.lineTo(cx, cy + h * 0.035); g.moveTo(cx - h * 0.04, cy - h * 0.012); g.lineTo(cx + h * 0.04, cy - h * 0.012); g.moveTo(cx - h * 0.016, cy + h * 0.03); g.lineTo(cx + h * 0.016, cy + h * 0.03); g.stroke();
-  // (the heading in its box at the top, the speeds and the destination's distance in the corners)
-  g.fillStyle = "#000"; g.fillRect(cx - h * 0.06, h * 0.015, h * 0.12, h * 0.06); g.strokeStyle = C.white; g.lineWidth = 1.5; g.strokeRect(cx - h * 0.06, h * 0.015, h * 0.12, h * 0.06);
-  txt(g, p3(hd), cx, h * 0.046, h * 0.045);
-  txt(g, `GS ${Math.round(s.gs || 0)}  TAS ---`, w * 0.03, h * 0.04, h * 0.04, C.white, "left");
-  if (s.selHdg != null && Math.abs(((s.selHdg - hd + 540) % 360) - 180) < 50) { const a = (s.selHdg - hd) * R; g.fillStyle = style === "airbus" ? C.cyan : C.magenta; g.save(); g.translate(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); g.rotate(a); g.fillRect(-h * 0.014, -h * 0.03, h * 0.028, h * 0.03); g.restore(); }
-  if (s.to) { txt(g, s.to.id || "", w * 0.97, h * 0.04, h * 0.04, C.white, "right"); txt(g, `${Math.round(s.to.dist)} NM`, w * 0.97, h * 0.09, h * 0.04, C.green, "right"); }
-  txt(g, String(range / 2), cx - R0 * 0.5 * 0.7, cy - R0 * 0.5 * 0.7, h * 0.03, C.cyan);
+  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  mapNd(g, w, h, s, true);
   g.restore();
 }
 
