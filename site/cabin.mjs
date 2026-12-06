@@ -138,6 +138,8 @@ const SAY = {
     descent: (x) => `Meine Damen und Herren, hier spricht noch einmal Ihr Kapitän. Wir haben den Sinkflug${x.city ? ` nach ${x.city}` : ""} begonnen.${x.land} Bitte kehren Sie an Ihre Plätze zurück, die Anschnallzeichen werden in Kürze eingeschaltet.`,
     approach: () => "Kabinenpersonal, bitte für die Landung vorbereiten.",
     landed: (x) => `Willkommen in ${x.city}.${x.local} Bitte bleiben Sie angeschnallt sitzen, bis die Anschnallzeichen erloschen sind.`,
+    disarm: () => "Kabinenpersonal, Türen in Parkposition, und Gegenkontrolle.",
+    deboard: (x) => `Meine Damen und Herren, wir haben unsere Parkposition erreicht. Bitte nehmen Sie beim Aussteigen Ihr gesamtes Handgepäck mit. Wir wünschen Ihnen einen angenehmen Aufenthalt${x.city ? ` in ${x.city}` : ""}, und danken Ihnen, dass Sie mit uns geflogen sind.`,
     land: (t) => ` Wir landen in etwa ${t.replace(/^eine /, "einer ").replace(/ eine Minute$/, " einer Minute")}.`,
     goaround: () => "Meine Damen und Herren, wir sind durchgestartet und setzen in wenigen Minuten erneut zur Landung an.",
     left: (t) => ` Die restliche Flugzeit beträgt etwa ${t}.`,
@@ -153,6 +155,8 @@ const SAY = {
     descent: (x) => `Ladies and gentlemen, this is your captain again. We have begun our descent${x.city ? ` to ${x.city}` : ""}.${x.land} Please return to your seats, the seat belt sign will be switched on shortly.`,
     approach: () => "Cabin crew, please prepare for landing.",
     landed: (x) => `Welcome to ${x.city}.${x.local} Please remain seated, with your seat belt fastened, until the seat belt sign is switched off.`,
+    disarm: () => "Cabin crew, disarm doors and cross-check.",
+    deboard: (x) => `Ladies and gentlemen, we have reached our parking position. Please take all your belongings with you as you leave the aircraft. We wish you a pleasant stay${x.city ? ` in ${x.city}` : ""}, and thank you for flying with us.`,
     land: (t) => ` We expect to land in about ${t}.`,
     goaround: () => "Ladies and gentlemen, we have gone around and will be landing again in a few minutes.",
     left: (t) => ` The remaining flight time is about ${t}.`,
@@ -652,6 +656,71 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     gearAt = g;
     gearAir.gain.setTargetAtTime(!ground ? 0.12 * g * Math.min(1, kt / 160) ** 2 : 0, t, 0.5);
   }
+
+  /* the arrival at the stand (site/departure.mjs createArrival times it): the engines run down one after the other
+     while the APU starts; the seat belt sign's double chime; the cabin coming alive (seat belts unbuckling, a murmur
+     rising, overhead bins opened and shut), the door opened (its thump and the outside air), and the cabin emptying
+     over a minute and a half. All on the PA's bus: quieter outside, muffled in the cockpit as through its door */
+  function enginesDown() {
+    const t = ctx.currentTime;
+    apuOn(true);
+    for (let i = 0; i < 2; i++) {
+      const t0 = t + 2 + i * 18;
+      for (const g of [engF.gain, engB.gain]) { g.cancelScheduledValues(t0); g.setValueAtTime(i ? 0.5 : 1, t0); g.linearRampToValueAtTime(i ? 0 : 0.5, t0 + 9); }
+      // (its whine falling away as the shaft runs down)
+      const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), w = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.setValueAtTime(1300, t0); o.frequency.exponentialRampToValueAtTime(140, t0 + 14);
+      bp.type = "bandpass"; bp.frequency.setValueAtTime(2400, t0); bp.frequency.exponentialRampToValueAtTime(300, t0 + 14); bp.Q.value = 3;
+      w.gain.setValueAtTime(0, t0); w.gain.linearRampToValueAtTime(0.05, t0 + 0.5); w.gain.exponentialRampToValueAtTime(0.0005, t0 + 15);
+      o.connect(bp).connect(w).connect(engBody); o.start(t0); o.stop(t0 + 15.5);
+    }
+    engOff = true; startAt = null;
+  }
+  // the seat belt sign off at the stand: two low chimes
+  function beltsOffChime() { const t = ctx.currentTime + 0.05; signChime(t); signChime(t + 0.55); }
+  let stir = null;
+  function cabinStir() {
+    if (stir) return;
+    const t = ctx.currentTime, crowd = ctx.createGain(), am = ctx.createGain(), b1 = ctx.createBiquadFilter(), b2 = ctx.createBiquadFilter(), lfos = [];
+    // (a murmur: speech-band noise, its loudness wandering with a few slow, unrelated oscillations)
+    b1.type = "bandpass"; b1.frequency.value = 480; b1.Q.value = 1.1; b2.type = "bandpass"; b2.frequency.value = 1500; b2.Q.value = 1.8;
+    am.gain.value = 0.5; crowd.gain.value = 0;
+    whiteSrc.connect(b1).connect(am); whiteSrc.connect(b2).connect(am); am.connect(crowd).connect(paBus);
+    for (const [f, d] of [[0.7, 0.18], [1.3, 0.14], [2.3, 0.1], [3.7, 0.08]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * (0.9 + Math.random() * 0.2); g.gain.value = d; o.connect(g).connect(am.gain); o.start(t); lfos.push(o); }
+    crowd.gain.setValueAtTime(0, t); crowd.gain.linearRampToValueAtTime(0.06, t + 8); crowd.gain.linearRampToValueAtTime(0.09, t + 25);
+    // (the seat belts: a few dozen clicks over six seconds)
+    for (let k = 0; k < 36; k++) {
+      const at = t + 0.3 + Math.random() * 6 + (k > 28 ? Math.random() * 6 : 0), n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = white; bp.type = "bandpass"; bp.frequency.value = 3200 + Math.random() * 1800; bp.Q.value = 4;
+      const lv = 0.25 + Math.random() * 0.5;
+      g.gain.setValueAtTime(lv, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.025);
+      n.connect(bp).connect(g).connect(paBus); n.start(at, Math.random(), 0.03);
+    }
+    // (the overhead bins: a latch, then the lid's knock, here and there for a minute)
+    for (let k = 0; k < 16; k++) {
+      const at = t + 4 + Math.random() * 60, n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = white; bp.type = "bandpass"; bp.frequency.value = 2600; bp.Q.value = 2.5;
+      g.gain.setValueAtTime(0.35, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.02);
+      n.connect(bp).connect(g).connect(paBus); n.start(at, Math.random(), 0.03);
+      clunkTo(paBus, at + 0.25 + Math.random() * 0.2, 0.25 + Math.random() * 0.25, 120 + Math.random() * 60);
+    }
+    stir = { crowd, lfos, t };
+  }
+  // the door opened: its seal letting go, the heavy thump against the jet bridge or the stairs, the outside air
+  function doorOpen() {
+    const t = ctx.currentTime + 0.05, n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    clunkTo(paBus, t, 0.5, 150); clunkTo(paBus, t + 1.4, 0.9, 65);
+    n.buffer = brown; n.loop = true; lp.type = "lowpass"; lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(1100, t + 1.5);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 1.2); g.gain.setTargetAtTime(0.12, t + 2, 1.5); g.gain.setTargetAtTime(0, t + 90, 8);
+    n.connect(lp).connect(g).connect(paBus); n.start(t, Math.random()); n.stop(t + 130);
+  }
+  // the cabin emptying: the murmur fading over a minute and a half
+  function cabinEmpty() {
+    if (!stir) return;
+    const t = ctx.currentTime, s = stir;
+    s.crowd.gain.cancelScheduledValues(t); s.crowd.gain.setValueAtTime(s.crowd.gain.value, t); s.crowd.gain.linearRampToValueAtTime(0.0001, t + 90);
+    for (const o of s.lfos) o.stop(t + 92);
+  }
   // a clunk on a bus of one's own
   function clunkTo(bus, t, level, f) {
     const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.createBufferSource(), ng = ctx.createGain(), lp = ctx.createBiquadFilter();
@@ -975,7 +1044,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
   return {
     ctx,
     setKind(k) { kind = k; startFor(k); },
-    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, prepareTakeoff, takeoffCalls, listen, enginesOff, enginesOn, engineStart, radio, paStop,
+    phase, chime, announce, apDisconnect, callout, touchdown, liftoff, prepareCallouts, radioAlt, prepareTakeoff, takeoffCalls, listen, enginesDown, beltsOffChime, cabinStir, doorOpen, cabinEmpty, enginesOff, enginesOn, engineStart, radio, paStop,
     pa: say,
     words: cabinWords, names: cabinNames, next: cabinNext,
     // (muted: faded out, then the context suspended, so the audio thread rests; on again: resumed, faded in)
