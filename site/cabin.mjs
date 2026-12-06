@@ -464,12 +464,34 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + d - 0.03); g.gain.linearRampToValueAtTime(0, t + d);
       o.connect(bp).connect(g).connect(master); o.start(t); o.stop(t + d + 0.02);
     };
-    if (family === "airbus") { for (let r = 0; r < 2; r++) [392, 523, 659, 784].forEach((f, i) => tone(f, t0 + r * 0.62 + i * 0.13, 0.12)); }
+    // Airbus: the "cavalry charge", a short brass bugle call (the "Charge!" call: G C E G-held, E G-long), each note a
+    // brassy sawtooth whose filter opens at its start, with a little vibrato; heard once, as on an instinctive disconnect
+    if (family === "airbus") {
+      const brass = (f, t, d) => {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), vib = ctx.createOscillator(), vd = ctx.createGain();
+        o.type = "sawtooth"; o2.type = "square"; o.frequency.value = f; o2.frequency.value = f * 1.003;
+        vib.frequency.value = 5.5; vd.gain.value = f * 0.006; vib.connect(vd); vd.connect(o.frequency); vd.connect(o2.frequency);
+        lp.type = "lowpass"; lp.Q.value = 2.5; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.04); lp.frequency.setTargetAtTime(f * 3.5, t + 0.05, 0.08);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.setTargetAtTime(0.1, t + 0.04, 0.06); g.gain.setValueAtTime(0.1, t + d - 0.04); g.gain.linearRampToValueAtTime(0, t + d);
+        o.connect(lp); o2.connect(lp); lp.connect(g).connect(master);
+        for (const x of [o, o2, vib]) { x.start(t); x.stop(t + d + 0.03); }
+      };
+      let t = t0;
+      for (const [f, d] of [[392, 0.13], [523.3, 0.13], [659.3, 0.13], [784, 0.34], [659.3, 0.13], [784, 0.55]]) { brass(f, t, d - 0.015); t += d; }
+    }
+    // Boeing: the "wailer", a harsh siren that rises slowly and falls at once, about twice a second, for two seconds
     else if (family === "boeing") {
-      const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), dep = ctx.createGain();
-      o.type = "triangle"; o.frequency.value = 700; lfo.frequency.value = 2.6; dep.gain.value = 220; lfo.connect(dep).connect(o.frequency);
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.14, t0 + 0.05); g.gain.setValueAtTime(0.14, t0 + 1.9); g.gain.linearRampToValueAtTime(0, t0 + 2.1);
-      o.connect(g).connect(master); o.start(t0); lfo.start(t0); o.stop(t0 + 2.2); lfo.stop(t0 + 2.2);
+      const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), dur = 2.2, rate = 2.2;
+      o.type = "square";
+      for (let k = 0, t = t0; t < t0 + dur; k++, t += 1 / rate) {
+        o.frequency.setValueAtTime(640, t);
+        o.frequency.linearRampToValueAtTime(1320, t + 0.86 / rate);
+        o.frequency.linearRampToValueAtTime(640, t + 1 / rate - 0.005);
+      }
+      const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.2 * x); } sh.curve = curve;
+      bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.7;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 0.03); g.gain.setValueAtTime(0.1, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(sh).connect(bp).connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
     } else { tone(880, t0, 0.25, "sine", 0.14); tone(660, t0 + 0.3, 0.25, "sine", 0.14); }
   }
   // a height callout as a short tone (lower the nearer the ground)
