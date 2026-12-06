@@ -2938,8 +2938,9 @@ async function capitalVehicles(slug) {
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 /* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
-   the city's, anywhere over Austria from zoom 10, switched off in the settings ("Züge auf der Karte"). Only between
-   the timetable's first and last day: after its last, none (a quiet note) until the next year's is built ---------- */
+   the city's, anywhere over Austria from zoom 10 (the long-distance trains from 6.5), switched off in the settings
+   ("Züge auf der Karte"). Only between the timetable's first and last day: after its last, none (a quiet note) until
+   the next year's is built ---------- */
 let trains = null, trainsLoading = false, trainsNone = false;
 const RAIL_KEYS = 50000 * 1e6;
 const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
@@ -2948,14 +2949,18 @@ const vehOf = (key) => (key >= RAIL_KEYS ? trains?.veh : vehicles) || null;
 const vehiclesNow = () => vehicles;
 // the day in Austria as YYYYMMDD (?test: window.__railToday)
 const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
+// (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
+// the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
+const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 5.5 : 6.5;
 async function maybeTrains() {
-  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < (WORLD ? 12 : 10)) return;
-  const c = map.getCenter();
-  if (c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1) return;
+  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
+  // (the view over Austria: its middle close up, any part of it far out)
+  const c = map.getCenter(), b = map.getBounds();
+  if (map.getZoom() >= TRAINS_Z ? c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1 : b.getEast() < 9.3 || b.getWest() > 17.3 || b.getNorth() < 46.3 || b.getSouth() > 49.1) return;
   trainsLoading = true;
   const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   const t = rail && mod ? await rail.startRail(map, maplibregl, {
-    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: WORLD ? 12 : 10,
+    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
     now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,

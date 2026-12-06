@@ -146,6 +146,10 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
   station throats are drawn as one line) each move to their left, 2.25 m, while they pass (`passing`).
 - Motion: between stations a train speeds up and brakes at 0.5 m/s^2 with an even pace between, timed so it arrives
   when its timetable says, and stands as long as the timetable's dwell.
+- Zoom: S-Bahn and regional trains from zoom 10 (12 on the world page's globe). The long-distance trains (the
+  patterns of `long.json`: RJ, RJX, ICE, EC, IC, IR, NJ, EN, D) already from 6.5 (5.5 on the world page), as smaller
+  badges only, thinned where they would cover each other; they need `net.json` and `long.json` only, no region's
+  file. Far out the map is redrawn for them only as often as one moves a pixel (at 40 m/s), at most every 5 s.
 
 ## Types
 
