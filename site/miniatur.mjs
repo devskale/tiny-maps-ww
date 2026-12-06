@@ -434,7 +434,8 @@ function classify(R, tile) {
   return inside ? "in" : "out";
 }
 async function empty() {
-  if (!EMPTY) EMPTY = await (await new OffscreenCanvas(1, 1).convertToBlob({ type: "image/png" })).arrayBuffer();
+  // (a canvas without a context of its own cannot be turned into a picture: Chromium throws)
+  if (!EMPTY) { const c = new OffscreenCanvas(1, 1); c.getContext("2d"); EMPTY = await (await c.convertToBlob({ type: "image/png" })).arrayBuffer(); }
   return EMPTY.slice(0);
 }
 // a tile of (nearly) one colour, what a service sends where it has no photo: its colour, or null
