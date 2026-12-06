@@ -4824,7 +4824,10 @@ function flyStep() {
     f.ck3.ck?.values({ pitch: f.att.pitch, roll: f.att.roll, gs: P.v / KN, alt: msl + (std ? f.baroOff : 0), std, hdg: ((P.hdg % 360) + 360) % 360, trk: a.trk ?? P.hdg,
       ground: !P.air, phase: f.phase0 || (P.air ? "cruise" : "parked"), to, from: r?.from ? { id: r.from.icao || r.from.iata, lat: r.from.lat, lon: r.from.lon } : null, pos: { lat: P.lat, lon: P.lon }, vsReported: a.vr ?? 0,
       selAlt: nav?.alt ?? null, selHdg: nav?.hdg ?? null, qnh: nav?.qnh ?? null, modes: nav?.modes ?? null, squawk: a.squawk || null, gear: P.gear ?? (a.ground ? 1 : 0),
-      ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null }, now);
+      ias: nav?.ias ?? null, tas: nav?.tas ?? null, mach: nav?.mach ?? null,
+      // (the radio altitude: the drawn height over the ground, as the callouts hear it; the gear lever, flaps, spoilers and
+      // reversers as the pose has them, null where it does not)
+      ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
     try { map.jumpTo(c); } catch {}
     return;

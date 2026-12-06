@@ -12,7 +12,7 @@
 // deploy for a year and the cockpit failed with "does not provide an export")
 const { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 const { FAMILIES, familyOf, build } = await import(new URL("./cockpit-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-const { atlas, pfd, nd, ndRange, ewd, sd, mcdu, lcd, six, xpdr, baro } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { atlas, pfd, nd, ndRange, ewd, sd, mcdu, lcd, six, xpdr, baro, standby, approach, airData } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);
@@ -164,7 +164,7 @@ function program(gl, vs, fs) {
 const PAGES = {
   pfd: [512, 512, 0], nd: [512, 512, 0], ewd: [512, 512, 400], sd: [512, 512, 900],
   pfdw: [768, 512, 0], ndw: [768, 512, 0], ewdw: [768, 512, 400], sdw: [768, 512, 900], oit: [512, 384, 900],
-  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000],
+  mcdu: [256, 256, 1500], mfd: [384, 384, 1500], lcd: [512, 64, 300], stby: [128, 128, 0], isis: [256, 256, 0], sasi: [128, 128, 0], salt: [128, 128, 0], six: [768, 512, 0], xpdr: [256, 64, 1000], baro: [160, 64, 1000],
 };
 function paintPage(name, g, w, h, s, style) {
   if (name === "pfd" || name === "pfdw") return pfd(g, w, h, s, style);
@@ -176,6 +176,7 @@ function paintPage(name, g, w, h, s, style) {
   if (name === "xpdr") return xpdr(g, w, h, s, style);
   if (name === "baro") return baro(g, w, h, s, style);
   if (name === "six") return six(g, w, h, s);
+  if (name === "isis" || name === "sasi" || name === "salt") return standby(g, w, h, s, name);
   if (name === "stby") {
     // (the standby attitude: a small ball)
     g.fillStyle = "#050607"; g.fillRect(0, 0, w, h);
@@ -263,12 +264,42 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   /* the values the displays show: smoothed from the pose every frame */
   const vals = { pitch: 0, roll: 0, gs: 0, ias: null, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
   let lastH = null, lastT = 0, n1 = 0.2;
+  // the flaps' detents as the crew sees them (Airbus by the lever's names, Boeing in degrees: the 737 to 40, the rest
+  // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
+  // and the speed as crews set them
+  const airbusDeck = spec.pedestal?.kind === "airbus" || spec.th.style === "airbus";
+  const DETENTS = airbusDeck ? ["0", "1", "1+F", "2", "3", "FULL"] : id.startsWith("b737") ? ["UP", "1", "2", "5", "10", "15", "25", "30", "40"] : ["UP", "1", "5", "15", "20", "25", "30"];
+  const fmax = id.startsWith("b737") ? 40 : 30, AB_SHARE = { 0: 0, 1: 0.2, "1+F": 0.3, 2: 0.5, 3: 0.75, FULL: 1 };
+  const shareOf = (d) => (airbusDeck ? AB_SHARE[d] ?? 0 : d === "UP" ? 0 : clamp(Number(d) / fmax, 0, 1));
+  function flapsFor(v, ias) {
+    const ph = v.phase, gr = v.ground;
+    if (airbusDeck) {
+      if (gr) return ph === "taxi" || ph === "takeoff" ? "1+F" : ph === "rollout" ? "FULL" : "0";
+      if (ph === "approach") return ias < 150 ? "FULL" : ias < 165 ? "3" : ias < 185 ? "2" : ias < 210 ? "1" : "0";
+      if (ph === "goaround") return "3";
+      if (ph === "takeoff" || ph === "climb") return ias < 200 ? "1+F" : ias < 225 ? "1" : "0";
+      return "0";
+    }
+    if (gr) return ph === "taxi" || ph === "takeoff" ? "5" : ph === "rollout" ? "30" : "UP";
+    if (ph === "approach") return ias < 155 ? "30" : ias < 170 ? "15" : ias < 190 ? "5" : ias < 210 ? "1" : "UP";
+    if (ph === "goaround") return "15";
+    if (ph === "takeoff" || ph === "climb") return ias < 190 ? "5" : ias < 215 ? "1" : "UP";
+    return "UP";
+  }
   function update(v, now) {
     const dt = lastT ? Math.min(0.2, (now - lastT) / 1000) : 0;
     Object.assign(vals, v);
     // (the climb as the aircraft reports it, eased so the needle moves and does not jump)
     if (v.vsReported != null) vals.vs = lastT ? vals.vs + (v.vsReported - vals.vs) * Math.min(1, dt * 1.2) : v.vsReported;
     lastH = v.alt; lastT = now;
+    // (the approach from the geometry, the flaps, the gear lever; the radio altitude is the pose's height over the
+    // ground, as the callouts hear it)
+    vals.app = approach(vals);
+    const ias = airData(vals).ias;
+    vals.flapDetent = v.flapDetent ?? flapsFor(vals, ias);
+    if (!DETENTS.includes(vals.flapDetent)) vals.flapDetent = DETENTS.reduce((b, d) => (Math.abs(shareOf(d) - (v.flap ?? 0)) < Math.abs(shareOf(b) - (v.flap ?? 0)) ? d : b), DETENTS[0]);
+    vals.flap = v.flap ?? shareOf(vals.flapDetent);
+    vals.gearDown = v.gearDown ?? (v.gear ?? 1) > 0.5;
     // (the fan speed the phase needs, eased: the engines' own readings are not in the data)
     const want = { parked: 0.2, taxi: 0.24, takeoff: 0.93, climb: 0.89, cruise: 0.84, descent: 0.33, approach: 0.55, goaround: 0.93, rollout: 0.35 }[vals.phase] ?? 0.6;
     n1 += (want - n1) * Math.min(1, dt * 0.6); vals.n1 = n1; vals.t = now / 1000;
@@ -280,18 +311,22 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     // (the map moves with the aircraft: its places by bearing and by distance in steps of a 300th of the range)
     const hd = s.hdg ?? 0, rg = ndRange(s), to = s.to ? [s.to.id, rg, q(s.to.brg - hd, 0.1), q(s.to.dist, rg / 300)].join() : "";
     const sel = [s.selAlt, s.selHdg, s.qnh, s.std, s.modes?.join("+")].join();
-    const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg].join();
-    const pf = [q(s.pitch, 0.04), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.1), q(s.alt, 1), q(s.vs, 25), q(hd, 0.06), s.phase, s.ground, sel].join();
+    const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg, s.app ? q(s.app.dist, 0.05) : ""].join();
+    const A = airData(s), ap = s.app ? [s.app.rwy, q(s.app.locDots, 0.02), q(s.app.gsDots, 0.02), q(s.app.dist, 0.1)].join() : "";
+    const pf = [q(s.pitch, 0.04), q(s.roll, 0.1), q(A.ias, 0.1), q(A.mach, 0.001), q(s.alt, 1), q(s.vs, 25), q(hd, 0.06), q(s.trk, 0.2), s.phase, s.ground, sel, ap, s.ra < 2500 ? q(s.ra, 1) : ""].join();
     switch (name) {
       case "pfd": return pf;
       case "pfdw": return pf + "|" + ndk;
-      case "nd": case "ndw": return ndk;
+      case "nd": case "ndw": return ndk + "|" + (s.app ? [s.app.rwy, q(s.app.dist, 0.05)].join() : "") + "|" + Math.round(s.tas ?? -1);
       case "stby": return [q(s.pitch, 0.2), q(s.roll, 0.3)].join();
+      case "isis": return [q(s.pitch, 0.1), q(s.roll, 0.2), q(airData(s).ias, 0.5), q(s.alt, 5), s.std, s.qnh].join();
+      case "sasi": return String(q(airData(s).ias, 0.5));
+      case "salt": return String(q(s.alt, 5));
       case "six": return [q(s.pitch, 0.1), q(s.roll, 0.1), q(s.ias ?? s.gs, 0.2), q(s.alt, 1), q(s.vs, 10), q(hd, 0.1)].join();
-      case "lcd": return sel;
+      case "lcd": { const A = airData(s); return [sel, s.ground, (s.alt ?? 0) > 28000, Math.round(A.ias), A.mach.toFixed(3)].join(); }
       case "baro": return [s.std, s.qnh].join();
       case "xpdr": return s.squawk || "";
-      case "ewd": case "ewdw": return [q(s.n1, 0.002), s.gear > 0.5, s.phase, s.ground, q(s.alt, 500)].join();
+      case "ewd": case "ewdw": return [q(s.n1, 0.002), s.gear > 0.5, s.phase, s.ground, q(s.alt, 500), s.flapDetent, q(s.flap, 0.01)].join();
       case "sd": case "sdw": return [s.ground, q(s.alt, 50), q(s.vs, 50), Math.floor((s.t || 0) / 30), Math.floor(Date.now() / 60000)].join();
       default: return [s.from?.id, s.to?.id, q(s.to?.dist, 1)].join();
     }
@@ -313,14 +348,23 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   // the levers where the phase has them (thrust: idle back, climb, take-off forward; Airbus in its detents)
   function levers() {
     const ph = vals.phase, airbus = spec.pedestal?.kind === "airbus";
-    const th = airbus ? ({ takeoff: 26, goaround: 26, taxi: -24, parked: -24, rollout: -30 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
-    const flap = ph === "approach" ? 1 : ph === "takeoff" || ph === "taxi" ? 0.35 : 0;
-    const key = Math.round(th) + ":" + flap;
+    const rev = (vals.rev ?? (ph === "rollout" ? 1 : 0)) > 0.2;
+    const th = rev ? -34 : airbus ? ({ takeoff: 26, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
+    // (the flap lever in its detent, aft for more; the speed brake lever pulled aft with the spoilers; the gear lever)
+    const fi = Math.max(0, DETENTS.indexOf(vals.flapDetent)) / (DETENTS.length - 1), sp = Math.round(clamp(vals.spoiler ?? 0, 0, 1) * 10) / 10;
+    const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown;
     if (key === leverKey || !S.levers) return;
     leverKey = key;
     const m = new Mesh();
     for (const L of S.levers) {
-      const a = (L.kind === "thrust" || L.kind === "power" ? th : L.kind === "flap" ? -10 - flap * 30 : L.kind === "cond" ? 18 : -20) * R;
+      if (L.kind === "gear") {
+        // (the gear lever on the panel: its knob, a wheel, up or down in its slot)
+        const dn = vals.gearDown, base = at(L.F, L.u, L.v, 0.0), tip = at(L.F, L.u, L.v + (dn ? -0.055 : 0.055), 0.075);
+        m.tube([base, tip], 0.007, col("#B9BEC3"), { occ: 0.6, m: 5, seg: 8 });
+        m.cyl(frame(tip, L.F.u, L.F.v, L.F.w), 0, 0, -0.008, 0.008, 0.024, 0.024, col("#E4E6E8"), { occ: 0.7, seg: 20, capC: col("#CFD3D6") });
+        continue;
+      }
+      const a = (L.kind === "thrust" || L.kind === "power" ? th : L.kind === "flap" ? -6 - fi * 38 : L.kind === "cond" ? 18 : L.kind === "brake" ? -8 - sp * 36 : -20) * R;
       const tip = [L.base[0] + Math.sin(a) * L.len, L.base[1], L.base[2] + Math.cos(a) * L.len];
       m.tube([L.base, tip], 0.008, col("#8E959C"), { occ: 0.7, m: 5, seg: 8 });
       const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]);
@@ -395,6 +439,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     values(v, now = performance.now()) { update(v, now); },
     // (what the displays show now, for the checks)
     get shown() { return vals; },
+    // (the display pages' canvases by name, for the checks)
+    get pages() { return pages; },
     sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++; },
     // draw: ax the view's axes in the aircraft's frame (viewAxes), fovy in radians, aspect, the middle's offset
     draw(ax, fovy, aspect, off = [0, 0], now = performance.now(), eyeAt = null) {
