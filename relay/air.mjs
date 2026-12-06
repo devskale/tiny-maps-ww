@@ -1047,14 +1047,15 @@ export function createRelay(opts = {}) {
       rad = Math.min(8000000, rad);
       // (far out the answer holds one aircraft per square of the thinning below, 8 degrees at zoom 2 and less: then one
       // circle per square of SPARSE degrees is enough, the busiest whose middle lies in it; a hemisphere is some 80 of
-      // them instead of 150 circles, so a global view comes round in two to three minutes)
+      // them instead of 150 circles, so a global view comes round in two to three minutes. The same for any view of
+      // over 5,000 km round its middle: at zoom 3 the globe still fills the screen)
       const sq = z < 8 ? 0.125 * 2 ** (8 - z) : 0, best = new Map();
       for (const g of cellsOn) {
         if (!hits(g.box, w, s, e, n)) continue;
         const d = dist(clat, clon, g.lat, g.lon);
         if (d > rad + g.nm * NM * 0.5) continue;
         const k = 1 - 0.7 * Math.min(1, d / Math.max(rad, 1));
-        if (sq >= 8) {
+        if (sq >= 8 || rad >= 5000000) {
           const sq = SPARSE;
           const key = Math.floor(g.lon / sq) + ":" + Math.floor(g.lat / sq), o = best.get(key);
           if (!o || busyness(g) > busyness(o.g)) best.set(key, { g, k });

@@ -15,6 +15,8 @@ const VIEWS = {
   "world-asia": { b: [-180, -85, 180, 85], z: 2, c: [110, 25], r: 9000, every: 8000 },
   "world-americas": { b: [-180, -85, 180, 85], z: 2, c: [-90, 20], r: 9000, every: 8000 },
   "globe-z3": { b: [-40, 15, 60, 75], z: 3, c: [10, 45], r: 4500, every: 8000 },
+  // (what the page asked at zoom 2.6 over Europe in the browser: the whole width, the radius capped)
+  "globe-z3-full": { b: [-180, -30, 180, 85], z: 3, c: [12, 48], r: 9000, every: 8000 },
   europe: { b: [-15, 33, 40, 64], z: 4, c: [12, 50], r: 2600, every: 8000 },
   "europe-close": { b: [2, 43, 22, 54], z: 5.5, c: [12, 48.5], r: 900, every: 4000 },
   austria: { b: [8.5, 45.7, 18, 49.6], z: 7, c: [13.3, 47.6], r: 450, every: 4000 },
@@ -24,7 +26,7 @@ const VIEWS = {
   frankfurt: { b: [8.2, 49.8, 8.95, 50.25], z: 11, c: [8.57, 50.03], r: 40, every: 2000 },
   nobody: null,
 };
-const ARGS = Deno.args.length ? Deno.args : ["world", "world-asia", "world-americas", "globe-z3", "europe", "europe-close", "austria", "vienna", "new-york", "nobody", "world-fallback", "ride"];
+const ARGS = Deno.args.length ? Deno.args : ["world", "world-asia", "world-americas", "globe-z3", "globe-z3-full", "europe", "europe-close", "austria", "vienna", "new-york", "nobody", "world-fallback", "ride"];
 
 const pct = (L, p) => { if (!L.length) return null; const s = [...L].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const fmt = (ms) => (ms == null ? "-" : ms >= 60000 ? (ms / 60000).toFixed(1) + " min" : (ms / 1000).toFixed(0) + " s");
