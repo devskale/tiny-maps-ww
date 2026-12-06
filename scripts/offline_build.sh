@@ -58,20 +58,22 @@ WORLD=""
 if [ "$1" = "world" ]; then
   d="$HOME_DIR/build/welt"
   mkdir -p "$d"
-  if [ ! -f "$d/welt-z6.osm.pbf" ]; then
-    planet=$(curl -fsS https://planet.openstreetmap.org/pbf/ | grep -o 'planet-[0-9]*\.osm\.pbf"' | sort -u | tail -n 1 | tr -d '"')
-    case "$planet" in planet-[0-9]*.osm.pbf) ;; *) echo "no planet file found" >&2; exit 1 ;; esac
+  # (the filtered file carries the planet's week: a new month downloads the new planet, a rerun the same day does not)
+  planet=$(curl -fsS https://planet.openstreetmap.org/pbf/ | grep -o 'planet-[0-9]*\.osm\.pbf"' | sort -u | tail -n 1 | tr -d '"')
+  case "$planet" in planet-[0-9]*.osm.pbf) ;; *) echo "no planet file found" >&2; exit 1 ;; esac
+  z6="$d/${planet%.osm.pbf}-z6.osm.pbf"
+  if [ ! -f "$z6" ]; then
     md5=$(curl -fsSL "https://planet.openstreetmap.org/pbf/$planet.md5" | cut -d' ' -f1)
     nice -n 10 aria2c -x 8 -s 8 -k 64M --file-allocation=none --summary-interval=300 --checksum="md5=$md5" -d "$d" -o "$planet" \
       "https://planet.openstreetmap.org/pbf/$planet" "https://ftp.fau.de/osm-planet/pbf/$planet"
     # (the filter beside the planet: an osmium in a container sees only OFFLINE_HOME)
     cp scripts/offline_world_filter.txt "$d/filter.txt"
-    nice -n 10 ${OSMIUM:-osmium} tags-filter "$d/$planet" -e "$d/filter.txt" -o "$d/welt-z6.osm.pbf" --overwrite
+    nice -n 10 ${OSMIUM:-osmium} tags-filter "$d/$planet" -e "$d/filter.txt" -o "$z6" --overwrite
     rm -f "$d/$planet"
   fi
   # (without fetching Wikidata: for the whole planet that is hours of waiting on its rate limit; the names already in
   # the cache are used, the rest come from OpenStreetMap's own name:xx tags)
-  (cd "$d" && nice -n 10 "$JAVA" -Xmx24g -DEPSG-HSQL.directory="$d/geotools" -jar "$JAR" --osm-path="$d/welt-z6.osm.pbf" \
+  (cd "$d" && nice -n 10 "$JAVA" -Xmx24g -DEPSG-HSQL.directory="$d/geotools" -jar "$JAR" --osm-path="$z6" \
     --download --download-threads=4 --data-dir="$d/data" --force --wikidata-cache="$HOME_DIR/data/wikidata-welt.json" \
     --output="$d/welt.mbtiles" --maxzoom=6 --storage=mmap --nodemap-type=sparsearray \
     --languages=default,tok --transliterate=false --building-hide-outlines-with-parts=true > planetiler.log 2>&1) \
