@@ -13,7 +13,7 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
-  FLEX: "flexity", FLEXP: "flexity",
+  FLEX: "flexity",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -47,7 +47,7 @@ FAMILIES.flexity = {
   name: "Flexity Wien",
   eye: { back: 1.75, h: 2.05, right: 0 },
   rail: -2.05, floor: -1.58, ceil: 0.68, wall: 1.08, rear: -1.2, rest: -12, restUpright: -20,
-  ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.96, halfTop: 0.97, bow: 0.16, postD: 0.07 },
+  ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.88, halfTop: 0.95, bow: 0.16, postD: 0.07 },
   side: [[null, -0.3, -0.64, 0.56]],
   mullions: [[0.36, 0.045]],
   c: { wall: "#C3C6C9", ceil: "#D8DADB", post: "#8F949A", seal: "#141619", floor: "#4B4F54", desk: "#33373D", deskTop: "#2A2D32", panel: "#5F646B",
@@ -59,8 +59,8 @@ FAMILIES.flexity = {
     ["desk", { outline: [[1.1, 1.0], [1.22, 0.55], [1.27, 0], [1.22, -0.55], [1.1, -1.0], [0.36, -1.0], [0.34, -0.62], [0.46, -0.3], [0.42, 0.3], [0.36, 0.62], [0.42, 1.0]], z0: -1.58, z1: -0.8 }],
     // the screens' hood: a raised box on the desk's front, left of the middle, its face tilted back toward the eye,
     // the two screens in it (u across to the right, v up the face, from its middle)
-    ["hood", { y: 0.2, w: 0.66, x: 0.66, z0: -0.82, z1: -0.55, tilt: 22, depth: 0.14,
-      screens: [["speed", -0.165, 0.0, 0.235, 0.175], ["doors", 0.165, 0.0, 0.235, 0.175]] }],
+    ["hood", { y: 0.23, w: 0.74, x: 0.66, z0: -0.82, z1: -0.55, tilt: 22, depth: 0.14,
+      screens: [["speed", -0.135, 0.0, 0.235, 0.175], ["doors", 0.195, 0.0, 0.235, 0.175]] }],
     // the on-board computer's panel, right of the screens: painted, its display live, the emergency stop, lamps and
     // the rotary switches standing out of it (u, v on its face from its middle)
     ["panel", { tile: "ibis", y: -0.5, z: -0.7, x: 0.56, w: 0.5, h: 0.25, tilt: 38, frame: 0.012, items: [
@@ -74,7 +74,7 @@ FAMILIES.flexity = {
     // the speed controller left of the seat, the button box on the right armrest
     ["stick", { y: 0.42, x: 0.22, z: -0.8, len: 0.14, r: 0.012, knob: 0.02 }],
     ["armrest", { y: 0.34, x0: -0.25, x1: 0.18, z: -0.78 }],
-    ["armrest", { y: -0.34, x0: -0.25, x1: 0.18, z: -0.77, box: true }],
+    ["armrest", { y: -0.29, x0: -0.25, x1: 0.18, z: -0.77, box: true }],
     // the wiper parked upright left of the middle, the camera monitor at the top right
     ["wiper", { y: 0.27, z0: -0.78, z1: 0.3, gap: 0.05 }],
     ["monitor", { y: -0.88, x: 0.78, z: 0.42, w: 0.2, h: 0.13, d: 0.07 }],
@@ -87,6 +87,24 @@ FAMILIES.flexity = {
     ["door", { y: -0.35, w: 0.7, z1: 0.42 }],
     ["seat", { x: -0.2, y: 0, z: -1.05, c: "#2B2F37" }],
   ],
+  // the passenger room (the photos of D 302's room): a low floor 0.215 m over the rail, light grey walls and ceiling,
+  // large windows, red seats with grey shells in facing bays, two abreast on the left and one on the right (the
+  // doors' side), yellow poles at the bays and the doors and yellow rails along the ceiling, light strips over the
+  // windows, the passenger displays hanging from the ceiling (line, destination, next stop, time), the doors
+  // (double, 1.3 m, right only, as the exterior model: per module from its back) sliding open at the stops. The eye on
+  // the right-hand single seat in the second module, looking ahead along the aisle through the bending joints
+  inside: {
+    eye: { part: 1, back: 4.0, right: 0.745, h: 1.42 },
+    floor: 0.215, height: 2.3, wall: 1.1, win: [0.78, 2.02], aisle: 0.38,
+    modules: [
+      { doors: [5.0], seatsL: [[0.4, 4.3]], seatsR: [[0.4, 4.1]], front: 5.7, screen: 4.6 },
+      { doors: [1.4, 5.2], seatsL: [[0.3, 6.3]], seatsR: [[2.2, 4.4]], screen: 3.3 },
+      { doors: [], seatsL: [[0.3, 4.6]], seatsR: [[0.3, 4.6]] },
+      { doors: [1.4, 5.2], seatsL: [[0.3, 6.3]], seatsR: [[2.2, 4.4]], screen: 3.3 },
+      { doors: [1.5], seatsL: [[0.4, 6.8]], seatsR: [[2.3, 6.8]], screen: 4.5 },
+    ],
+    c: { wall: "#D3D6D8", ceil: "#E6E8E8", floor: "#5A5E63", seat: "#B5121B", shell: "#8C9196", pole: "#F2C21A", door: "#C9CCCF", portal: "#9A9FA4", strap: "#C3202A" },
+  },
 };
 
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
@@ -262,3 +280,87 @@ const PARTS = {
     m.cyl(frame([o.x, o.y, o.z - 0.06], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.4, 0.05, 0.06, col("#1C1E21"), { occ: 0.3, seg: 10 });
   },
 };
+
+/* ---------- the passenger room: every module of the vehicle its own section, built in its own frame (x forward from
+   the module's middle, y left, z up from the floor), so that each can be turned and placed as the vehicle bends (see
+   site/cabs.mjs). Per section its range of the triangles. The door leaves are material 7: the shader slides them by
+   the doors' opening along x by their texture's u (metres, open). The displays' pages placed by uvOf(page) ---------- */
+export function buildRoom(F, parts, { uvOf }) {
+  const I = F.inside, m = new Mesh(), C = (k) => col(I.c[k] || k), sections = [];
+  const W = I.wall, Hc = I.height, [w0, w1] = I.win, A = I.aisle;
+  const box = (x0, x1, y0, y1, z0, z1, c, o = {}) => m.box(frame([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, c, { bevel: 0, occ: 0.8, ...o });
+  const pole = (x, y, z0 = 0, z1 = Hc) => m.tube([[x, y, z0], [x, y, z1]], 0.018, C("pole"), { occ: 0.9, m: 5, seg: 6 });
+  parts.forEach((pt, k) => {
+    const M = I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
+    const ax = (a) => a - h;   // (a module's distance from its back to x from its middle)
+    const front = M.front != null ? ax(M.front) : h, back = -h;
+    // (floor and ceiling, the light strips over the windows)
+    m.face([[front, W, 0], [back, W, 0], [back, -W, 0], [front, -W, 0]], C("floor"), { n: [0, 0, 1], occ: 0.5 });
+    m.face([[front, -W, Hc], [back, -W, Hc], [back, W, Hc], [front, W, Hc]], C("ceil"), { n: [0, 0, -1], occ: 0.7 });
+    for (const s of [1, -1]) m.face([[front, s * 0.62, Hc - 0.005], [back, s * 0.62, Hc - 0.005], [back, s * 0.5, Hc - 0.005], [front, s * 0.5, Hc - 0.005]], col("#FFFFFF"), { n: [0, 0, -1], m: 4 });
+    // (the walls: under and over the window band, the posts between the panes every 1.6 m or so; on the right the
+    // doors' openings the full height, their leaves sliding apart)
+    const doors = (M.doors || []).map((a) => [ax(a) - 0.65, ax(a) + 0.65]);
+    for (const s of [1, -1]) {
+      const y = s * W, ds = s < 0 ? doors : [];
+      const xs = [back, ...ds.flat(), front].sort((p, q) => p - q);
+      for (let i = 0; i + 1 < xs.length; i++) {
+        const a = xs[i], b = xs[i + 1], isDoor = ds.some(([d0, d1]) => Math.abs(d0 - a) < 1e-6 && Math.abs(d1 - b) < 1e-6);
+        if (isDoor) {
+          // (the door: its frame over it, two leaves, each a panel below and a glazed frame above)
+          m.face([[a, y, 2.1], [b, y, 2.1], [b, y, Hc], [a, y, Hc]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
+          for (const [l0, l1, dir] of [[a, (a + b) / 2, -1], [(a + b) / 2, b, 1]]) {
+            const u = dir * 0.62, yy = y - s * 0.02;
+            const leaf = (x0, x1, z0, z1) => m.face([[x0, yy, z0], [x1, yy, z0], [x1, yy, z1], [x0, yy, z1]], C("door"), { n: [0, -s, 0], occ: 0.7, m: 7, uv: [[u, 0], [u, 0], [u, 0], [u, 0]] });
+            leaf(l0, l1, 0, 0.95); leaf(l0, l0 + 0.06, 0.95, 2.1); leaf(l1 - 0.06, l1, 0.95, 2.1); leaf(l0, l1, 2.04, 2.1);
+          }
+          continue;
+        }
+        m.face([[a, y, 0], [b, y, 0], [b, y, w0], [a, y, w0]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
+        m.face([[a, y, w1], [b, y, w1], [b, y, Hc], [a, y, Hc]], C("wall"), { n: [0, -s, 0], occ: 0.7 });
+        const n = Math.max(1, Math.round((b - a) / 1.6));
+        for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, C("wall"), { occ: 0.6 }); }
+        box(a, b, y, y - s * 0.07, w0 - 0.03, w0, C("wall"), { occ: 0.7 });
+      }
+    }
+    // (the seats: bays of two rows facing each other, about 1.7 m long, two abreast on the left and one on the right;
+    // a yellow pole at each bay's aisle side)
+    const seatRow = (x, y0, y1, facing) => {
+      const c = C("seat"), sh = C("shell"), e = 0.02 * Math.sign(y1 - y0), xb = x - facing * 0.22;
+      box(x - 0.22, x + 0.22, y0, y1, 0.0, 0.38, sh, { occ: 0.4 });
+      box(x - 0.23, x + 0.23, y0 + e, y1 - e, 0.38, 0.46, c, { occ: 0.8, m: 6 });
+      box(xb - 0.04, xb + 0.04, y0, y1, 0.46, 1.08, sh, { occ: 0.6 });
+      box(xb + facing * 0.04, xb + facing * 0.08, y0 + e, y1 - e, 0.5, 1.02, c, { occ: 0.8, m: 6 });
+    };
+    for (const [list, y0, y1] of [[M.seatsL, W - 0.05, A], [M.seatsR, -W + 0.05, -A - 0.06]]) for (const [a0, a1] of list || []) {
+      const x0 = ax(a0), x1 = ax(a1), n = Math.max(1, Math.floor((x1 - x0) / 1.7)), bay = (x1 - x0) / n;
+      for (let j = 0; j < n; j++) {
+        const b0 = x0 + j * bay, b1 = b0 + bay;
+        seatRow(b0 + 0.3, y0, y1, 1); seatRow(b1 - 0.3, y0, y1, -1);
+        pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
+      }
+    }
+    for (const [d0, d1] of doors) { pole(d0 - 0.08, -W + 0.12); pole(d1 + 0.08, -W + 0.12); }
+    // (the rails along the ceiling, a hand strap every 0.6 m)
+    for (const s of [1, -1]) {
+      m.tube([[back, s * 0.42, Hc - 0.12], [front, s * 0.42, Hc - 0.12]], 0.016, C("pole"), { occ: 0.9, m: 5, seg: 6 });
+      for (let x = back + 0.3; x < front - 0.2; x += 0.6) box(x - 0.015, x + 0.015, s * 0.42 - 0.012, s * 0.42 + 0.012, Hc - 0.36, Hc - 0.13, C("strap"), { occ: 0.8 });
+    }
+    // (the ends: the cab's bulkhead with its door's window at the front of the first, the back wall of the last;
+    // between two modules the joint's portal, a frame round the gangway)
+    if (M.front != null) { m.face([[front, W, 0], [front, -W, 0], [front, -W, Hc], [front, W, Hc]], C("portal"), { n: [-1, 0, 0], occ: 0.5 }); box(front - 0.02, front, -0.25, 0.25, 0.95, 1.7, col("#1C2024"), { occ: 0.5 }); }
+    if (k === parts.length - 1) m.face([[back, W, 0], [back, W, Hc], [back, -W, Hc], [back, -W, 0]], C("portal"), { n: [1, 0, 0], occ: 0.5 });
+    for (const [x, end] of [[back, k > 0], [front, k < parts.length - 1 && M.front == null]]) if (end) {
+      box(x - 0.04, x + 0.04, 0.72, W, 0, Hc, C("portal"), { occ: 0.5 }); box(x - 0.04, x + 0.04, -W, -0.72, 0, Hc, C("portal"), { occ: 0.5 });
+      box(x - 0.04, x + 0.04, -0.72, 0.72, 2.05, Hc, C("portal"), { occ: 0.5 });
+    }
+    // (the passenger display hanging from the ceiling: both faces show the page)
+    if (M.screen != null) {
+      const x = ax(M.screen), uv = uvOf("pax");
+      box(x - 0.03, x + 0.03, -0.36, 0.36, Hc - 0.32, Hc - 0.08, col("#2A2E33"), { occ: 0.6 });
+      for (const s of [1, -1]) m.face([[x + s * 0.032, s * 0.33, Hc - 0.3], [x + s * 0.032, -s * 0.33, Hc - 0.3], [x + s * 0.032, -s * 0.33, Hc - 0.1], [x + s * 0.032, s * 0.33, Hc - 0.1]], [0, 0, 0], { n: [s, 0, 0], m: 2, uv: [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] });
+    }
+    sections.push({ first, count: m.ix.length - first, len: L });
+  });
+  return { mesh: m, sections };
+}

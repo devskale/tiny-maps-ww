@@ -280,10 +280,18 @@ before (the camera just ahead of the front). In a tunnel the view is from above 
 
 | family | types | from what |
 | --- | --- | --- |
-| flexity | FLEX, FLEXP | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons; windscreen and body from the exterior model (FLEX_NOSE). The camera of one photo solved from 14 picked points, the hood, panel and armrest heights fitted to it (about 20 px left on 1280) |
+| flexity | FLEX (not FLEXP, the Helsinki and Oslo trams) | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons. The camera of each photo solved from 14 picked points: the close one 33 px rms on 1280 with the cab as committed, the wide HDR one 57 px (no roll or lens distortion in the solve). Fitted: desk height, screen hood, panel, armrests, the windscreen foot (0.88 m half width). From the exterior model (FLEX_NOSE): windscreen top and width at the front, body width. Estimated: the eye (2.05 m over the rail), the ceiling, the fuse board, the room's 2+1 seating |
 
 Measured (headless Chromium, software GL, 390 x 844 at two device pixels, riding a Flexity on line 31): the cab's
 JavaScript 0.23 ms a frame, 2,613 triangles, built in about 0.6 s on first use; a quiet ride of 5 s drew the cab from
 its cache in every frame (no redraw); a drag of 240 pointer moves drew it straight once a frame (243 frames) and into
 the cache twice, when the pointer rested. Frames a second 5.0 with the cab against 5.4 in the driver's view without
 one (the software renderer: the map's own pixels dominate); not measured on a real phone.
+
+Passenger room (the Flexity first): a switch under the ride's sign while the cab is on ("Führerstand", "Fahrgastraum";
+styled through the CSSOM, the pages' content security policy allows no style elements). The eye on a passenger seat
+(`inside.eye`, 1.2 m over the floor), looking ahead along the aisle. Every module of the vehicle is its own section of
+the room (`buildRoom` in `site/cab-decks.mjs`, per module its doors, seat runs and display from the exterior model's
+door places), drawn in its own place and turn from `vehicles.cabAt`'s parts, so the joints ahead fold in a curve; the
+door leaves slide open in the vertex shader by the doors' opening. Drawn straight every frame (the bends change with
+every metre of a curve): 4,418 triangles, 0.3 ms of JavaScript a frame. The room's lights are on day and night.

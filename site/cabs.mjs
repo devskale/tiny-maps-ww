@@ -14,7 +14,7 @@
 
 // (each part asked for with this module's own version (?v=), as the aircraft's cockpit does)
 const { R, clamp, mix, smooth, norm, cross, dot, sub, lerp3, STRIDE } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-const { FAMILIES, familyOf, build } = await import(new URL("./cab-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { FAMILIES, familyOf, build, buildRoom } = await import(new URL("./cab-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 export { FAMILIES, familyOf };
 
 /* ---------- the sun: its height and bearing at a place and time (the usual approximation, as site/cockpit3d.mjs) ---------- */
@@ -47,10 +47,15 @@ function lighting(el, dirA) {
 /* ---------- shaders (as the aircraft's deck's: materials 0 matte, 1 painted from the atlas, 2 a live screen, 3 glass,
    4 a lamp, 5 metal, 6 cloth) ---------- */
 const VS = `#version 300 es
-uniform mat4 u_pv;
+uniform mat4 u_pv; uniform mat4 u_model; uniform float u_doors;
 in vec3 a_p; in vec3 a_n; in vec4 a_c; in vec2 a_t; in float a_m;
 out vec3 v_p; out vec3 v_n; out vec4 v_c; out vec2 v_t; flat out int v_m;
-void main() { v_p = a_p; v_n = a_n; v_c = a_c; v_t = a_t; v_m = int(a_m + 0.5); gl_Position = u_pv * vec4(a_p, 1.0); }`;
+// (in the passenger room each module has its own place and turn (u_model); the door leaves (material 7) slide open
+// along their module by the doors' opening times their u)
+void main() {
+  v_m = int(a_m + 0.5); vec3 p = a_p; if (v_m == 7) p.x += u_doors * a_t.x;
+  vec4 w = u_model * vec4(p, 1.0); v_p = w.xyz; v_n = mat3(u_model) * a_n; v_c = a_c; v_t = a_t; gl_Position = u_pv * w;
+}`;
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_atlas; uniform sampler2D u_disp;
@@ -159,7 +164,7 @@ function atlas(tiles, size) {
 
 /* ---------- the screens' pages: per page its canvas size and how often at most it is painted (ms); painted again only
    when what it shows changes ---------- */
-const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000] };
+const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250] };
 const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 const fit = (g, text, max, size, weight = 700) => { let s = size; g.font = `${weight} ${s}px ${FONT}`; while (s > 10 && g.measureText(text).width > max) { s -= 1; g.font = `${weight} ${s}px ${FONT}`; } return text; };
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -217,6 +222,17 @@ function paintPage(name, g, w, h, s) {
     for (let c = 0; c < 5; c++) g.strokeRect(10 + c * 30, h - 34, 26, 26);
     return;
   }
+  if (name === "pax") {
+    // (the passenger display: the line's badge, the destination, the next stop large, the time; amber on black as the
+    // displays in the cars, the stop in white)
+    g.fillStyle = "#06080A"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#C3202A"; g.fillRect(10, 12, 70, 44);
+    g.fillStyle = "#FFFFFF"; g.font = `700 32px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(fit(g, s.line || "", 64, 32), 45, 35);
+    g.textAlign = "left"; g.fillStyle = "#FFB238"; g.font = `600 26px ${FONT}`; g.fillText(fit(g, s.dest || "", w - 190, 26, 600), 92, 35);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 12, 35);
+    g.textAlign = "left"; g.fillStyle = "#F4F4F0"; g.font = `700 40px ${FONT}`; g.fillText(fit(g, s.next || "", w - 24, 40), 12, 92);
+    return;
+  }
   if (name === "mirror") {
     // (the camera monitor: the side of the tram and the street behind, as a soft picture)
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, night ? "#141820" : "#8FA4B8"); gr.addColorStop(0.55, night ? "#1C1F24" : "#7D8186"); gr.addColorStop(1, night ? "#0D0F12" : "#55595E");
@@ -226,7 +242,7 @@ function paintPage(name, g, w, h, s) {
 }
 
 /* ---------- one cab: made for a family, drawn into the given WebGL2 context ---------- */
-const CACHE_SETTLE = 180, CACHE_PIXELS = 2.1e6;
+const CACHE_SETTLE = 180, CACHE_PIXELS = 2.1e6, ID4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export function createCab(gl, { family, small = false } = {}) {
   const spec = FAMILIES[family];
   if (!spec) throw new Error("no cab for " + family);
@@ -346,7 +362,7 @@ export function createCab(gl, { family, small = false } = {}) {
   }
   const uniforms = (eye) => {
     gl.useProgram(prog.p);
-    gl.uniformMatrix4fv(prog.u.u_pv, false, pv);
+    gl.uniformMatrix4fv(prog.u.u_pv, false, pv); gl.uniformMatrix4fv(prog.u.u_model, false, ID4); gl.uniform1f(prog.u.u_doors, 0);
     gl.uniform3fv(prog.u.u_eye, eye);
     gl.uniform3fv(prog.u.u_skyCol, L.skyCol); gl.uniform3fv(prog.u.u_skyDir, L.skyDir);
     gl.uniform3fv(prog.u.u_sunCol, L.sunCol); gl.uniform3fv(prog.u.u_sunDir, L.sunDir);
@@ -450,6 +466,90 @@ export function createCab(gl, { family, small = false } = {}) {
   };
 }
 
+/* ---------- the passenger room: every module of the vehicle drawn in its own place and turn, as the vehicle bends
+   (vehicles.cabAt gives each part's middle from the eye and its way), straight every frame (the bends move with every
+   metre of a curve, so there is nothing to cache; about 4,500 triangles for a Flexity), the displays live, the doors
+   sliding open at the stops ---------- */
+export function createRoom(gl, { family, parts }) {
+  const spec = FAMILIES[family];
+  if (!spec?.inside) throw new Error("no room for " + family);
+  const t0 = performance.now(), TW = 512, TH = 128;
+  const page = { cv: document.createElement("canvas"), key: null, at: -1e9 };
+  page.cv.width = TW; page.cv.height = TH; page.g = page.cv.getContext("2d");
+  const { mesh, sections } = buildRoom(spec, parts, { uvOf: () => [0.002, 0.004, 0.998, 0.996] });
+  const data = mesh.data(), opaque = data.opaque;
+  // (the triangles come out last made first: a section's range from the end)
+  const ranges = sections.map((s) => [opaque - s.first - s.count, s.count]);
+  const prog = program(gl, VS, FS);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data.v, gl.STATIC_DRAW);
+  const attrib = (i, size, off) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, off * 4); };
+  attrib(0, 3, 0); attrib(1, 3, 3); attrib(2, 4, 6); attrib(3, 2, 10); attrib(4, 1, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.ix, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  const tDisp = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tDisp);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TW, TH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const stats = { buildMs: performance.now() - t0, tris: data.ix.length / 3, frames: 0, ms: 0, pagePaints: 0 };
+  const vals = { line: "", dest: "", next: "", now: new Date(), doors: 0, night: 0 };
+  let L = lighting(30, norm([0.4, 0.3, 0.8])), sunWas = null;
+  const pv = new Float32Array(16), model = new Float32Array(16);
+  const axesOf = (yaw, pitch) => { const y = yaw * R, e = pitch * R, d = [Math.cos(e) * Math.cos(y), -Math.cos(e) * Math.sin(y), Math.sin(e)], r = [-Math.sin(y), -Math.cos(y), 0]; return { r, u: cross(r, d), d }; };
+  return {
+    family, spec, stats, get shown() { return vals; },
+    values(v) { Object.assign(vals, v); },
+    sun(el, azRel) {
+      if (sunWas && Math.abs(el - sunWas[0]) < 0.25 && Math.abs((((azRel - sunWas[1]) % 360) + 540) % 360 - 180) < 5) return;
+      sunWas = [el, azRel];
+      const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); vals.night = L.night;
+    },
+    // draw: the camera's heading (degrees, its turn on the map), the look in its frame (yaw, pitch), the field of view
+    // (radians) and aspect, the parts as vehicles.cabAt gives them, the eye's height over the track
+    draw(heading, yaw, pitch, fovy, aspect, parts, eyeH, now = performance.now()) {
+      const t = performance.now();
+      if (now - page.at > 250) {
+        const key = [vals.line, vals.dest, vals.next, Math.floor(vals.now.getTime() / 60000)].join();
+        if (key !== page.key) { page.key = key; page.at = now; stats.pagePaints++; paintPage("pax", page.g, TW, TH, vals); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page.cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }
+      }
+      const ax = axesOf(yaw, pitch), d = ax.d, eye = [0.1 * (d[0] - 1), 0.1 * d[1], 0.08 * d[2]];
+      // (the projection, as the cab's: the map's field of view, a near plane 2 cm out)
+      const f = 1 / Math.tan(fovy / 2), n = 0.02, fa = 60, P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0];
+      const { r, u } = ax, V = [r[0], u[0], -d[0], 0, r[1], u[1], -d[1], 0, r[2], u[2], -d[2], 0, -dot(r, eye), -dot(u, eye), dot(d, eye), 1];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let q = 0; q < 4; q++) s += P[q * 4 + j] * V[i * 4 + q]; pv[i * 4 + j] = s; }
+      gl.useProgram(prog.p);
+      gl.uniformMatrix4fv(prog.u.u_pv, false, pv);
+      gl.uniform3fv(prog.u.u_eye, eye);
+      gl.uniform3fv(prog.u.u_skyCol, L.skyCol); gl.uniform3fv(prog.u.u_skyDir, L.skyDir);
+      gl.uniform3fv(prog.u.u_sunCol, L.sunCol); gl.uniform3fv(prog.u.u_sunDir, L.sunDir);
+      // (the room's own lights are on in service, day and night: a steady fill from the ceiling)
+      gl.uniform3fv(prog.u.u_amb, L.amb.map((v) => v * 0.8 + 0.05)); gl.uniform3fv(prog.u.u_flood, [0.16, 0.16, 0.15]); gl.uniform3fv(prog.u.u_spill, [0, 0, 0]);
+      gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo); gl.uniform1f(prog.u.u_refl, 0); gl.uniform1f(prog.u.u_night, L.night);
+      gl.uniform1i(prog.u.u_nl, 0); gl.uniform1f(prog.u.u_hole, 0); gl.uniform1f(prog.u.u_doors, clamp(vals.doors, 0, 1));
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.uniform1i(prog.u.u_disp, 2);
+      gl.uniform1i(prog.u.u_atlas, 2);
+      gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
+      gl.depthRange(0, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.bindVertexArray(vao);
+      // (each module: its middle from the eye, east and north, into the camera's frame, turned by its way against
+      // the camera's heading; its floor under the eye)
+      const hc = heading * R, sh = Math.sin(hc), ch = Math.cos(hc), z = spec.inside.floor - eyeH;
+      parts.forEach((p, i) => {
+        if (!ranges[i]) return;
+        const th = -((p.bearing - heading) * R), c = Math.cos(th), s = Math.sin(th);
+        model.set([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, p.x * sh + p.y * ch, -p.x * ch + p.y * sh, z, 1]);
+        gl.uniformMatrix4fv(prog.u.u_model, false, model);
+        gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4);
+      });
+      gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+      stats.ms += performance.now() - t; stats.frames++;
+    },
+    dispose() { gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteVertexArray(vao); gl.deleteTexture(tDisp); gl.deleteProgram(prog.p); },
+  };
+}
+
 /* ---------- riding along (site/app.js): the cab hooked into the driver's view. attach() is called when the driver's
    view is taken; it returns null when the vehicle's type has no cab (the view stays as it was). Then, every frame of
    the ride: pose() gives the eye's place for the camera (vehicles.cabAt), frame() hands over what the screens show
@@ -470,10 +570,13 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
     mode: "cab",
     get family() { return fam; },
     // (the look's rest under the horizon: lower on an upright screen, where the ride's card covers the screen's foot)
-    get rest() { if (!st.on) return 0; const cv = map.getCanvas(), sp = FAMILIES[fam]; return cv.clientWidth < cv.clientHeight * 0.8 ? sp.restUpright ?? -18 : sp.rest ?? -10; },
+    // (in the passenger room the look rests straight ahead along the aisle)
+    get rest() { if (!st.on) return 0; if (ctl.mode === "inside") return 0; const cv = map.getCanvas(), sp = FAMILIES[fam]; return cv.clientWidth < cv.clientHeight * 0.8 ? sp.restUpright ?? -18 : sp.rest ?? -10; },
     get stats() { return st.cab?.stats || null; },
     // the eye's place for the camera: at the driver's eye in the cab (or a passenger's), on the vehicle's course
     pose(veh) {
+      // (a cab that failed to draw: the driver's view as before, the camera ahead of the front)
+      if (st.dead) return null;
       const r = ride(), spec = FAMILIES[fam];
       const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : spec.eye);
       if (!p) return null;
@@ -489,6 +592,8 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const r = ride(), on = !!(r && r.ego && at && at === st.at && !at.under && !st.dead);
       if (on !== st.on) turn(on);
       if (!on) return;
+      // (the vehicle turned at its terminus into its next trip, another key: that one hidden instead)
+      const key = r.key; if (key !== st.hiddenKey) { const veh = vehicles(); veh?.hide?.(key); st.hiddenKey = key; }
       // (the speed from the eye's own way, eased; standing still a moment at a stop the doors open, they close as it
       // pulls away)
       if (st.last) {
@@ -511,8 +616,17 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const cv = map.getCanvas(), fov = Math.max(14, cabFov(cv.clientWidth / Math.max(1, cv.clientHeight)) / st.zoom);
       if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
     },
+    // the driver's cab or the passenger room
+    setMode(m) {
+      if (m === ctl.mode || (m === "inside" && !FAMILIES[fam].inside)) return;
+      ctl.mode = m;
+      for (const b of chip.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+      paintChip();
+      map.triggerRepaint();
+    },
     detach() {
       turn(false);
+      chip.remove(); removeEventListener("resize", paintChip);
       try { if (map.getLayer(LAYER)) map.removeLayer(LAYER); } catch {}
       map.off("styledata", top);
       box.removeEventListener("wheel", wheel, true);
@@ -530,8 +644,31 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       try { map.setVerticalFieldOfView(st.fov0); } catch {}
     }
     fold(on);
+    chip.hidden = !on || !FAMILIES[fam].inside; paintChip();
     map.triggerRepaint();
   }
+  // the switch between the driver's cab and the passenger room (designed in Bogen, "Fahrerstände und Innenräume"):
+  // two pressed-or-not buttons under the ride's sign, in the app's own type and dark glass, shown while the cab is on.
+  // Styled through the CSSOM (the pages' content security policy allows no style elements of their own); on a phone
+  // at the left under the sign, else in the middle under it
+  const chip = document.createElement("div");
+  chip.className = "cab-switch"; chip.hidden = true; chip.setAttribute("role", "group");
+  Object.assign(chip.style, { position: "absolute", zIndex: "6", display: "flex", background: "var(--hud-solid, rgb(9 15 26 / .94))", boxShadow: "0 6px 18px rgb(10 18 30 / .4)" });
+  const paintChip = () => {
+    const phone = innerWidth <= 700;
+    Object.assign(chip.style, phone ? { top: "calc(env(safe-area-inset-top, 0px) + 196px)", left: "12px", transform: "none" } : { top: "calc(max(14px, env(safe-area-inset-top, 0px)) + 84px)", left: "50%", transform: "translateX(-50%)" });
+    chip.style.display = chip.hidden ? "none" : "flex";
+    for (const b of chip.children) Object.assign(b.style, { border: "0", margin: "0", padding: phone ? "10px 12px" : "11px 16px", color: "var(--fg, #E8ECF0)", font: `700 ${phone ? 14 : 15}px/1 var(--font-ui, "Barlow Condensed", sans-serif)`, letterSpacing: ".08em", textTransform: "uppercase", cursor: "pointer", background: b.getAttribute("aria-pressed") === "true" ? "rgb(255 255 255 / .16)" : "transparent" });
+  };
+  for (const [m, label] of [["cab", "Führerstand"], ["inside", "Fahrgastraum"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.mode = m; b.textContent = tr(label); b.setAttribute("aria-pressed", String(m === ctl.mode));
+    b.addEventListener("click", (e) => { e.stopPropagation(); ctl.setMode(m); });
+    chip.append(b);
+  }
+  paintChip();
+  addEventListener("resize", paintChip);
+  (document.getElementById("app") || document.body).append(chip);
   // on a phone the ride's card folds to its head while the cab is on, as the cockpit's strip does (the desk is in the
   // screen's lower half), and unfolds after; the person's own choice for the card is kept as it was
   function fold(on) {
@@ -547,21 +684,31 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
     render(gl) {
       if (!st.on || st.dead) return;
       try {
-        if (st.rebuild && st.cab) { st.cab.dispose(); st.cab = null; }
+        if (st.rebuild) { st.cab?.dispose(); st.room?.dispose(); st.cab = st.room = null; }
         st.rebuild = false;
+        const r = ride(), cv = map.getCanvas(), fovy = (map.getVerticalFieldOfView() * Math.PI) / 180, k = cv.clientWidth / Math.max(1, cv.clientHeight);
+        // (the look the camera was given: its turn, and its tilt from the horizon with the rest)
+        const yaw = r.lookB || 0, pitch = (r.lookP || 0) + ctl.rest - 6;
+        if (ctl.mode === "inside" && st.at?.parts) {
+          // (the room made for the vehicle's parts as they are; made anew if their count changes)
+          if (st.room && st.room.n !== st.at.parts.length) { st.room.dispose(); st.room = null; }
+          if (!st.room) { st.room = createRoom(gl, { family: fam, parts: st.at.parts }); st.room.n = st.at.parts.length; if (test) globalThis.__cabRoom = st.room; }
+          if (st.sun) st.room.sun(...st.sun);
+          if (st.vals) st.room.values(st.vals);
+          st.room.draw(r.bear ?? st.at.bearing, yaw, pitch, fovy, k, st.at.parts, FAMILIES[fam].inside.eye.h);
+          return;
+        }
         if (!st.cab) { st.cab = createCab(gl, { family: fam, small }); if (test) globalThis.__cab = st.cab; }
         if (st.sun) { st.cab.sun(...st.sun); }
         if (st.vals) st.cab.values(st.vals);
-        const r = ride(), cv = map.getCanvas();
-        // (the look the camera was given: its turn, and its tilt from the horizon with the cab's rest)
-        st.cab.draw(r.lookB || 0, (r.lookP || 0) + ctl.rest - 6, (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+        st.cab.draw(yaw, pitch, fovy, k);
       } catch (e) {
         console.warn("cab 3D", e);
         st.dead = true;
         setTimeout(() => turn(false));
       }
     },
-    onRemove() { try { st.cab?.dispose(); } catch {} st.cab = null; } });
+    onRemove() { try { st.cab?.dispose(); st.room?.dispose(); } catch {} st.cab = st.room = null; } });
   // (the cab stays the top layer: other layers move themselves to the top on their own events)
   const top = () => { try { if (map.getLayer(LAYER) && map.getLayersOrder().at(-1) !== LAYER) map.moveLayer(LAYER); } catch {} };
   map.on("styledata", top);
