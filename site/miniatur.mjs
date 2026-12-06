@@ -25,6 +25,29 @@ const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
 const BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
 const S2 = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg";
 const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries with aerial photos, the map's own look returns: app.js)
+/* the countries and regions that share their own aerial photos openly (a licence that lets a public website show them,
+   a tile service without a key that sends CORS, Web Mercator tiles or a WMS that draws them): on the world map from
+   zoom 10 (blended in to 11) over Sentinel-2, cut to their borders (site/data/ortho/<id>.json, scripts/ortho_borders.py,
+   from OpenStreetMap), each border loaded with the first of its tiles, so only once its box is in view. Each with its
+   credit as it asks for it: short for the footer, in full for the sources. filler: the service answers outside its
+   photos (over the sea within the border) with a tile of one colour, which is then left empty. Austria's own,
+   basemap.at, is not in this list (it has its own layers, see add) */
+export const NATIONAL = [
+  { id: "by", url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", box: [8.9, 47.2, 13.9, 50.6], max: 19,
+    credit: "Bayerische Vermessungsverwaltung", href: "https://geodaten.bayern.de/opengeodata/",
+    full: "Luftbild Bayern: Datenquellen: Bayerische Vermessungsverwaltung, \u00A9\uFE0E Europäische Union, enthält Copernicus Sentinel-2 Daten 2018, verarbeitet durch das Bundesamt für Kartographie und Geodäsie (BKG), CC BY 4.0" },
+  { id: "ch", url: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", box: [5.9, 45.8, 10.5, 47.85], max: 20,
+    credit: "\u00A9\uFE0E swisstopo", href: "https://www.swisstopo.admin.ch/",
+    full: "SWISSIMAGE \u00A9\uFE0E swisstopo, Bundesamt für Landestopografie (freie Geodaten)" },
+  { id: "cz", url: "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}", box: [12.0, 48.5, 18.9, 51.1], max: 20,
+    credit: "ČÚZK", href: "https://geoportal.cuzk.gov.cz/",
+    full: "Ortofoto ČÚZK \u2013 on-line, CC BY 4.0" },
+  { id: "bz", url: "https://geoservices.buergernetz.bz.it/mapproxy/ows?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=p_bz-Orthoimagery:Aerial-2023-RGB&STYLE=default&TILEMATRIXSET=EPSG_3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png",
+    box: [10.35, 46.2, 12.5, 47.1], max: 19,
+    credit: "Provinz Bozen", href: "https://geokatalog.buergernetz.bz.it/",
+    full: "Orthofoto 2023, Autonome Provinz Bozen \u2013 Südtirol, Amt für Landesplanung und Kartografie, CC BY 4.0" },
+];
+const NAT_FROM = 10;
 const NEAR = 15;   // below it the same photo at half its resolution (tiles of 512 points): a quarter of the tiles to load
 const WIEN_FROM = 18.6;   // the City's own photo from here (its tiles go to 21, basemap.at's to 19, in Wien 20)
 
@@ -256,7 +279,7 @@ function done(gl) {
    (an even-odd path of its rings), the rest left empty, so the picture under it shows there. The border: a GeoJSON
    polygon, multipolygon or closed lines, turned into the map's own units (0 to 1, y down) once loaded */
 const REGIONS = new Map();
-let EMPTY = null;
+let EMPTY = null, bordered = () => {};   // (a border arrived: which pictures are on the screen is looked at again, see onMove)
 const merc = ([lon, lat]) => [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 360)) / Math.PI) / 2];
 function ringsOf(g) {
   if (!g) return [];
@@ -267,8 +290,9 @@ function ringsOf(g) {
   if (g.type === "LineString") return [g.coordinates];
   return [];
 }
-// a region: its tiles' address and its border's; the border is loaded once, with the first tile asked for
-export function region(id, url, border) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
+// a region: its tiles' address (with {z}, {x}, {y}, or a WMS's {bbox-epsg-3857}) and its border's; the border is
+// loaded once, with the first tile asked for (or the first look at whether a place lies in it, see sharp)
+export function region(id, url, border, filler = false) { if (!REGIONS.has(id)) REGIONS.set(id, { url, border, filler, ready: null }); return `mini-clip://${id}/{z}/{x}/{y}`; }
 function load(R) {
   R.ready ??= fetch(R.border).then((r) => r.json()).then((g) => {
     R.rings = ringsOf(g).filter((r) => r.length > 2).map((r) => {
@@ -277,6 +301,7 @@ function load(R) {
       return { pts, b };
     });
     R.b = R.rings.reduce((a, r) => [Math.min(a[0], r.b[0]), Math.min(a[1], r.b[1]), Math.max(a[2], r.b[2]), Math.max(a[3], r.b[3])], [1, 1, 0, 0]);
+    bordered();
   }).catch((e) => { R.ready = null; throw e; });
   return R.ready;
 }
@@ -315,8 +340,16 @@ async function empty() {
   if (!EMPTY) EMPTY = await (await new OffscreenCanvas(1, 1).convertToBlob({ type: "image/png" })).arrayBuffer();
   return EMPTY.slice(0);
 }
-async function cut(buf, type, R, t) {
-  const bmp = await createImageBitmap(new Blob([buf], { type: type || "image/jpeg" }));
+// a tile of (nearly) one colour: what a service sends where it has no photo
+function blank(bmp) {
+  const c = new OffscreenCanvas(8, 8), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, 8, 8);
+  const d = g.getImageData(0, 0, 8, 8).data;
+  let lo = 765, hi = 0;
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return hi - lo < 9;
+}
+async function cut(bmp, R, t) {
   const w = bmp.width, h = bmp.height, c = new OffscreenCanvas(w, h), g = c.getContext("2d");
   const sx = w / (t[2] - t[0]), sy = h / (t[3] - t[1]), mx = (t[2] - t[0]) * 0.5, my = (t[3] - t[1]) * 0.5, near = [t[0] - mx, t[1] - my, t[2] + mx, t[3] + my];
   g.beginPath();
@@ -327,7 +360,6 @@ async function cut(buf, type, R, t) {
   }
   g.clip("evenodd");
   g.drawImage(bmp, 0, 0);
-  bmp.close?.();
   return (await c.convertToBlob({ type: "image/webp", quality: 0.9 })).arrayBuffer();
 }
 let protocol = false;
@@ -341,10 +373,17 @@ function clipProtocol(addProtocol) {
     const z = +m[2], x = +m[3], y = +m[4], n = 2 ** z, t = [x / n, y / n, (x + 1) / n, (y + 1) / n];
     const kind = classify(R, t);
     if (kind === "out") return { data: await empty() };
-    const res = await fetch(R.url.replace("{z}", z).replace("{x}", x).replace("{y}", y), { signal: abort?.signal });
-    if (!res.ok) throw new Error(`tile ${res.status}`);
+    const W = 20037508.342789244, box = [t[0] * 2 * W - W, W - t[3] * 2 * W, t[2] * 2 * W - W, W - t[1] * 2 * W].join(",");
+    const res = await fetch(R.url.replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{bbox-epsg-3857}", box), { signal: abort?.signal });
+    // (no photo there: a 404, a 400 or an error page instead of a picture; the picture under it shows)
+    if (!res.ok || !/^image\//.test(res.headers.get("content-type") || "")) return { data: await empty() };
     const buf = await res.arrayBuffer();
-    return { data: kind === "in" ? buf : await cut(buf, res.headers.get("content-type"), R, t) };
+    if (kind === "in" && !R.filler) return { data: buf };
+    const bmp = await createImageBitmap(new Blob([buf], { type: res.headers.get("content-type") }));
+    try {
+      if (R.filler && blank(bmp)) return { data: await empty() };
+      return { data: kind === "in" ? buf : await cut(bmp, R, t) };
+    } finally { bmp.close?.(); }
   });
   return true;
 }
@@ -355,9 +394,12 @@ function clipProtocol(addProtocol) {
 // world: the whole world in the look (the world map), see BLUE_MARBLE. onSources: which pictures are on the screen
 // ({ at, wien, s2, bm }: basemap.at, the City of Vienna, Sentinel-2, Blue Marble), for their credits (app.js)
 // addProtocol (maplibregl's) and border (Austria's outline, GeoJSON): basemap.at cut to Austria on the world map
-export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onSources = () => {}, outside = null, world = false, addProtocol = null, border = null } = {}) {
+// data: a file of site/data/ by its path, as the deploy's address (the borders of NATIONAL)
+export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devicePixelRatio || 1, onSources = () => {}, outside = null, world = false, addProtocol = null, border = null, data = (p) => `/data/${p}` } = {}) {
   // (basemap.at's tiles reach beyond Austria, white there: on the world map cut to the border, see region)
-  const AT_TILES = world && border && clipProtocol(addProtocol) ? region("at", BASEMAP, border) : BASEMAP;
+  const clip = world && border && clipProtocol(addProtocol);
+  const AT_TILES = clip ? region("at", BASEMAP, border) : BASEMAP;
+  const nat = clip ? NATIONAL.map((r) => ({ ...r, tiles: region(r.id, r.url, data(`ortho/${r.id}.json`), r.filler) })) : [];
   const low = () => tier() === "eco";
   let on = false, paint, roof, fly = false;
   /* flying along with an aircraft (app.js flyQuiet): the map's middle is up at the aircraft, so the map's zoom tells
@@ -547,10 +589,20 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       range(NEAR, wien ? WIEN_FROM + 0.4 : 24);
     }
     // which pictures are on the screen: their credits show with them (see app.js). (On the globe the bounds are the
-    // whole visible side: basemap.at's credit then shows while Austria is on it)
-    tell({ at: !world || (z >= 7.9 && over(AT)), wien: !fly && z >= WIEN_FROM && over(WB), s2: world && (fly || z >= 5.5), bm: world && !fly && z < 7.2 });
+    // whole visible side.) A photo cut to a border is on it where its border meets the view (its box until the border
+    // is loaded); Sentinel-2 is not where one such photo, fully in, covers the whole view. Flying along, moveend comes
+    // with every frame: looked at twice a second
+    if (fly && performance.now() - (onMove.at || 0) < 500) { syncHouses(); return; }
+    onMove.at = performance.now();
+    const [x0, y1] = merc([b.getWest(), b.getSouth()]), [x1, y0] = merc([b.getEast(), b.getNorth()]), view = [x0, y0, x1, y1];
+    const meet = (id, box) => { const R = REGIONS.get(id); return R?.rings ? classify(R, view) !== "out" : over(box); };
+    const fills = (id) => { const R = REGIONS.get(id); return !!R?.rings && classify(R, view) === "in"; };
+    const shown = world ? nat.filter((r) => z >= NAT_FROM && meet(r.id, r.box)).map((r) => r.id) : [];
+    const covered = world && ((z >= 9.5 && fills("at")) || (z >= NAT_FROM + 1 && shown.some(fills)));
+    tell({ at: !world || (z >= 7.9 && meet("at", AT)), wien: !fly && z >= WIEN_FROM && over(WB), s2: world && (fly || z >= 5.5) && !covered, bm: world && !fly && z < 7.2, nat: shown });
     syncHouses();
   };
+  bordered = () => { if (on) { onMove.at = 0; onMove(); } };
   let told = "";
   const tell = (s) => { const k = JSON.stringify(s); if (k !== told) { told = k; onSources(s); } };
 
@@ -570,8 +622,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     const put = (layer, at) => { if (!map.getLayer(layer.id)) map.addLayer(layer, at); };
     // (no fade-in: a reloaded tile shows at once, the coarser one under it stays until then)
     if (world) {
+      for (const r of nat) if (!map.getSource("nat-" + r.id)) map.addSource("nat-" + r.id, { type: "raster", tiles: [r.tiles], tileSize: 256, maxzoom: r.max, bounds: r.box, attribution: "" });
+      if (REGIONS.has("at")) load(REGIONS.get("at")).catch(() => {});
       put({ id: "sat-bm", type: "raster", source: "sat-bm", maxzoom: 7.2, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
       put({ id: "sat-s2", type: "raster", source: "sat-s2", minzoom: 5.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1] } }, before);
+      for (const r of nat) put({ id: "nat-" + r.id, type: "raster", source: "nat-" + r.id, minzoom: NAT_FROM, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], NAT_FROM, 0, NAT_FROM + 1, 1] } }, before);
     }
     put({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
     put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
@@ -592,14 +647,28 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", "sat-s2", "sat-bm", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...nat.map((r) => "nat-" + r.id), "sat-s2", "sat-bm", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
-    tell({ at: false, wien: false, s2: false, bm: false });
+    tell({ at: false, wien: false, s2: false, bm: false, nat: [] });
   }
   return {
     // (on again while on: its passes are put back where a lost WebGL context took them, see add)
     set(v) { if (v === on && !(v && !map.getLayer("mini-paint"))) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    // whether a place has sharp photos (Austria's or one of NATIONAL's): close up there the look stays (app.js). Before
+    // its border is loaded, a region's box answers, and the border is asked for
+    sharp(lng, lat) {
+      const [x, y] = merc([lng, lat]), t = [x, y, x, y];
+      for (const [id, box] of [["at", AT], ...nat.map((r) => [r.id, r.box])]) {
+        if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) continue;
+        const R = REGIONS.get(id);
+        if (!R) continue;
+        if (!R.rings) { load(R).catch(() => {}); return true; }
+        if (classify(R, t) !== "out") return true;
+      }
+      return false;
+    },
+    national: nat,
     // flying along with an aircraft or not (app.js flyQuiet): see zoomNow
     fly(v) { v = !!v; if (v === fly) return; fly = v; if (on) { restyle(); onMove(); map.triggerRepaint(); } },
     // whether the look has this property of the map in hand (kept to give back when it is switched off): then others

@@ -34,8 +34,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 - **Miniatur, the photo look (settings):** the map painted as a model world, in the browser's own shaders. Austria from
   basemap.at's aerial photos (Vienna from the City's own), the rest of the world from satellite pictures: NASA's Blue
-  Marble on the globe, EOX's Sentinel-2 cloudless mosaic of 2016 closer in. Where no country shares sharp aerial photos,
-  the game look comes back close up.
+  Marble on the globe, EOX's Sentinel-2 cloudless mosaic of 2016 closer in, and the aerial photos of the countries and
+  regions that share theirs openly (so far Bavaria, Switzerland, Czechia and South Tyrol), each cut to its border.
+  Where there are none, the game look comes back close up.
 
 ## Public transport, live
 
@@ -232,7 +233,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - The Miniatur look: aerial photos from [basemap.at](https://basemap.at) and, in Vienna, Stadt Wien (both CC BY 4.0);
   on the world map [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus
   Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Blue Marble: NASA Earth
-  Observatory, via [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/). All of them painted over in the browser.
+  Observatory, via [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/). The countries' own aerial photos: Bavaria
+  (Bayerische Vermessungsverwaltung, CC BY 4.0), Switzerland (SWISSIMAGE © swisstopo, free geodata), Czechia (ČÚZK,
+  CC BY 4.0), South Tyrol (Autonome Provinz Bozen, CC BY 4.0), each cut to its border from OpenStreetMap
+  (`scripts/ortho_borders.py`). All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
