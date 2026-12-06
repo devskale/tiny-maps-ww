@@ -30,7 +30,7 @@ let lvs = (q.get("lv") ?? "").split(",");
 if (lvs[0] === "all") { lvs = LIVERY_IDS.slice(); models = lvs.map(() => models[0]); }
 const view = q.get("view") || "q", cols = Number(q.get("cols") || Math.min(4, models.length)), cell = Number(q.get("cell") || 360);
 const cellH = Number(q.get("cellh") || (view === "side" ? cell * 0.42 : view === "top" ? cell * 0.9 : cell * 0.72));
-const bg = q.get("bg") || (view === "side" || view === "top" || view === "front" ? "#EEF0EC" : "#93A68A"), gear = q.get("gear") !== "0", labels = q.get("labels") !== "0";
+const bg = q.get("bg") || (view === "side" || view === "top" || view === "front" ? "#EEF0EC" : "#93A68A"), gear = q.get("gear") ?? "1", labels = q.get("labels") !== "0";
 const rows = Math.ceil(models.length / cols), W = cols * cell, H = rows * cellH, dpr = devicePixelRatio || 1;
 const cv = document.getElementById("c");
 cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
@@ -45,7 +45,18 @@ void main() {
   v_m = a_m; v_z = a_z; v_uv = vec2(0.0); v_bl = 0.0;
   if (a_m > 4.5 && a_m < 5.5 || a_m > 6.5 && a_m < 7.5 || a_m > 9.5 && a_m < 10.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  if (a_m > 7.5 && a_m < 8.5) p = mix(a_o, p, u_gear);
+  if (a_m > 7.5 && a_m < 8.5) {
+    // (the gear: each leg swings about its hinge (a_o) by its axis and angle (a_z.xyz) as it retracts, over the middle of
+    // the gear's motion (u_gear from 1 down to 0 up); without an axis it shrinks to its bay)
+    float fa = length(a_z.xyz);
+    if (fa < 1e-4) p = mix(a_o, p, u_gear);
+    else {
+      vec3 ax = a_z.xyz / fa; float an = fa * (1.0 - smoothstep(0.1, 0.9, u_gear)), c = cos(an), s = sin(an);
+      // (and drawn in toward the hinge over the last moments, so the stowed wheels sit inside the bay)
+      vec3 d = (p - a_o) * mix(0.55, 1.0, smoothstep(0.0, 0.25, u_gear)); p = a_o + d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c);
+      n = n * c + cross(ax, n) * s + ax * dot(ax, n) * (1.0 - c);
+    }
+  }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; }
   if (u_outline > 0.5) { p += a_o * 1.5 * u_pxm; v_m = -1.0; }
   float c = cos(u_hd), s = sin(u_hd);
@@ -121,7 +132,7 @@ models.forEach((id, i) => {
     vp = mul(persp(0.62, a, 0.5, 600), look(e, tgt, [0, 0, 1]));
     pxm = (d * 0.62) / h;
   }
-  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), gear ? 1 : 0); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
+  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), Number(gear)); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
   gl.uniform3fv(U("u_icol"), hex(AIR[code] || "#556479")); gl.uniform1i(U("u_lv"), lv);
   const mi = q.get("lod") === "low" ? geo.low[id] : geo.detail[id], mesh = geo.meshes[mi];
   gl.clear(gl.DEPTH_BUFFER_BIT);

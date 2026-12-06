@@ -549,19 +549,19 @@ export function geometry() {
   });
   const angleOf = (n) => (k) => -Math.PI + (2 * Math.PI * k) / n;
   // a box between two corners, o as in face()
-  function box(a, b, m, o = null) {
+  function box(a, b, m, o = null, z = null) {
     const [x0, y0, z0] = a, [x1, y1, z1] = b, c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
     const P = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0];
     for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)],
-      [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 1, 0), P(0, 1, 1), P(0, 0, 1)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]) face(q, m, c, o);
+      [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 1, 0), P(0, 1, 1), P(0, 0, 1)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]) face(q, m, c, o, z);
   }
   // a wheel: a short cylinder across (axis y) at c, radius r, width w; folds to `bay`
-  function wheel(c, r, w, bay, n) {
+  function wheel(c, r, w, bay, n, z = null) {
     const rings = [-w / 2, -w / 2, w / 2, w / 2].map((dy, j) => Array.from({ length: n + 1 }, (_, k) => {
       const a = (2 * Math.PI * k) / n, rr = j === 0 || j === 3 ? r * 0.55 : r;
       return [c[0] + rr * Math.cos(a), c[1] + dy, c[2] + rr * Math.sin(a)];
     }));
-    loft(rings, 8, { o: bay, out: (i, k, p) => [p[0] - c[0], 0, p[2] - c[2]], cap0: 8, cap1: 8 });
+    loft(rings, 8, { o: bay, z: z && (() => z), out: (i, k, p) => [p[0] - c[0], 0, p[2] - c[2]], cap0: 8, cap1: 8 });
   }
   // a propeller (axis x, facing forward), a rotor (axis z) or a tail rotor (axis y): a disc whose blades the shader
   // turns (blades < 0: a rotor, turning slower)
@@ -772,22 +772,24 @@ export function geometry() {
     if (sp.sponson) { mainY = Rr * 0.85; mainTop = -Rz * 0.6; }
 
     // the gear: the nose gear under the cockpit, the main legs under the wing (wide bodies: bogies of four or six;
-    // the 747 and A380 more legs under the fuselage); folds up into its bay
-    const ground = -(Rz + sp.hb), wr = clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75;
-    const legs = (x, y, top, n, r) => {
-      const bay = [x, y, top - 0.2];
-      box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, bay);
+    // the 747 and A380 more legs under the fuselage). Each leg swings up about its hinge at the top (a_o) as the
+    // aircraft retracts it, its axis and angle in the paint's coordinates (fold): the nose gear forward, the wing gear
+    // inward into the belly, the body gear and the Dash 8's (into its nacelles) aft; see the model shader
+    const ground = -(Rz + sp.hb), wr = clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75, Q = Math.PI / 2;
+    const legs = (x, y, top, n, r, fold) => {
+      const hinge = [x, y, top];
+      box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, hinge, fold);
       const rows = n <= 2 ? [0] : n === 4 ? [-1.1, 1.1] : [-2.2, 0, 2.2];
-      if (rows.length > 1) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], 8, bay);
-      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bay, hi ? 10 : 6);
+      if (rows.length > 1) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], 8, hinge, fold);
+      for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, hinge, hi ? 10 : 6, fold);
     };
     if (hi) {
       const xn = sp.gx ? x0 - sp.gx[0] : sp.ngx ? x0 - sp.ngx : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
-      legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr);
+      legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0]);
       const mx = xMain;
-      for (const s of [1, -1]) legs(mx, s * mainY, mainTop, sp.wheels, wr);
+      for (const s of [1, -1]) legs(mx, s * mainY, mainTop, sp.wheels, wr, sp.fam === "dh8" ? [0, Q, 0] : [-s * Q * (sp.sponson ? 0.6 : 1), 0, 0]);
       // (the 747's body gear 3.07 m behind the wing gear, 3.84 m apart: as drawn)
-      if (sp.body) sp.body.forEach((n, j) => { const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * (sp.gy ? sp.gy[1] : Rr * 0.36), -Rz * 0.7, n, wr); });
+      if (sp.body) sp.body.forEach((n, j) => { const bx = sp.gx ? x0 - sp.gx[2] : mx + (sp.fam === "a380" ? -2.8 : -1.5); for (const s of n === 2 ? [0] : [1, -1]) legs(bx, s * (sp.gy ? sp.gy[1] : Rr * 0.36), -Rz * 0.7, n, wr, [0, Q, 0]); });
     }
     return { dx: -xMain, dz: -ground };
   }

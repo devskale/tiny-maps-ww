@@ -622,8 +622,13 @@ function attitude(p, P, dt) {
   const rate = up && !(p.rw?.mode === "to") ? 1.5 * dt : 99;
   p.pitch += clamp((pitch - p.pitch) * Math.min(1, dt / 0.4), -rate, rate);
   p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
-  const down = sp.fixed || !up || (P.h < 300 && (p.near || p.rw) && !(p.vz > 2 && P.h > 40 && p.rw?.mode !== "app"));
-  p.gear = clamp(p.gear + (down ? 1 : -1) * dt * 0.22, 0, 1);
+  // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
+  // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
+  // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
+  const down = sp.fixed || !up || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
+  if (!prev) p.gear = down ? 1 : 0;
+  if (down !== p.gearDown) { if (p.gearDown != null) p.gearT = performance.now(); p.gearDown = down; }
+  p.gear = clamp(p.gear + (down ? 1 : -1) * dt / 9, 0, 1);
   p.hdg = P.hdg;
   p.pose = { lat: P.lat, lon: P.lon, h: P.h };
 }
@@ -1395,7 +1400,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
-        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1 };
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },
@@ -1468,7 +1473,18 @@ void main() {
     return;
   }
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  if (a_m > 7.5 && a_m < 8.5) p = mix(a_o, p, i_h);
+  if (a_m > 7.5 && a_m < 8.5) {
+    // (the gear: each leg swings about its hinge (a_o) by its axis and angle (a_z.xyz) as it retracts, over the middle of
+    // the gear's motion (i_h from 1 down to 0 up); without an axis it shrinks to its bay)
+    float fa = length(a_z.xyz);
+    if (fa < 1e-4) p = mix(a_o, p, i_h);
+    else {
+      vec3 ax = a_z.xyz / fa; float an = fa * (1.0 - smoothstep(0.1, 0.9, i_h)), c = cos(an), s = sin(an);
+      // (and drawn in toward the hinge over the last moments, so the stowed wheels sit inside the bay)
+      vec3 d = (p - a_o) * mix(0.55, 1.0, smoothstep(0.0, 0.25, i_h)); p = a_o + d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c);
+      n = n * c + cross(ax, n) * s + ax * dot(ax, n) * (1.0 - c);
+    }
+  }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; v_z = i_ph; }
   // (the paint's coordinates and the livery, see site/aircraft-shapes.mjs)
   v_q = a_z; v_lv = int(i_lv + 0.5);
