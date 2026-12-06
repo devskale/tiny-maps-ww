@@ -148,16 +148,21 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 const PAINT = `#version 300 es
 precision highp float;
-uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz;
+uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz; uniform float mip;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
 float R;   // (the brush here: r far off, growing to rn at the bottom of the screen, see hz)
-vec3 T(vec2 d) { return texture(src, uv + d * px * R).rgb; }
+// the brush's samples. A wide brush that picks single pixels so far apart lays copies of the photo's spots side by
+// side, a mosaic as if blurred out for privacy (the driver's view, at the bottom of the screen): there it reads the
+// screen's smaller copies instead, each pixel already the mean of its neighbourhood (mip: whether they are there)
+float ML;
+vec3 T(vec2 d) { return textureLod(src, uv + d * px * R, ML).rgb; }
 float band(float h, float lo, float hi) { float x = mod(h - lo + 360.0, 360.0); x = x > 180.0 + (hi - lo) * 0.5 ? x - 360.0 : x;
   return clamp(min(x + 12.0, hi - lo + 12.0 - x) / 12.0, 0.0, 1.0); }
 void main() {
   R = mix(r, max(r, rn), clamp((hz - uv.y) / hz, 0.0, 1.0));
+  ML = mip * max(0.0, log2(R) - 1.0);
   // (the globe: the space around it is still empty here, the sky comes later behind it; an empty pixel stays empty, and
   // the globe's soft edge is painted as its own colour and given back with its coverage. The map's pixels are opaque)
   vec4 c4 = texture(src, uv);
@@ -296,6 +301,11 @@ void main() {
   float off = q.w > 0.0 ? smoothstep(0.0, 0.04, max(out2.x, out2.y)) : 1.0;
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = pick < 1.0 ? ${vec3(PAL.terra)} * 0.92 : pick < 2.0 ? ${vec3(PAL.schiefer)} : pick < 3.0 ? mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.45) : ${vec3(PAL.grau)} * 0.95;
+  // (from close above, where the camera stops over a roof, a lid of one tone read as a grey board: it gets the rows
+  // of its tiles, about 32 cm apart, in metres on the map, and a joint every 25 cm, staggered row by row)
+  vec2 mm = p / mz;
+  float row = mm.y / 0.32, jx = mm.x / 0.25 + floor(row) * 0.5;
+  own *= 1.0 - 0.12 * smoothstep(0.8, 0.97, fract(row)) - 0.06 * smoothstep(0.88, 0.98, fract(jx));
   vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
   // seen from below (the driver's view) only the lid's edge shows, never its top: the photo "straight under" an edge
   // is a sliver of the street seen almost flat, and the tone picked by height changes with the light on that face
@@ -323,7 +333,7 @@ function program(gl, fs) {
   // (the shaders go with the program: deleted with it in onRemove)
   gl.deleteShader(v); gl.deleteShader(f);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz", "mip"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -564,12 +574,13 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     render(gl) {
       // (all Austria from afar: the map's own picture, nothing to paint. The world's satellite picture at every zoom)
       if (!world && zoomNow() < 8) return;
-      const [w, h] = grab(gl, st1, false);
+      // (the driver's view: pitch past the map's usual 62; there the brush reads the screen's smaller copies, see T)
+      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14)), mips = pov > 0 && !low();
+      const [w, h] = grab(gl, st1, mips);
       quad(gl, paint);
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
+      gl.uniform1f(paint.u.mip, mips ? 1 : 0);
       const z = zoomNow(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
-      // (the driver's view: pitch past the map's usual 62)
-      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
       // the brush grows with the screen's density and, past the photo's own finest level, with the zoom: its JPEG blocks
       // stay unseen. In the driver's view only towards the bottom of the screen, where the ground is near and large:
       // further up it lies far off and small, and samples that many pixels apart made it crawl as the camera moved
@@ -631,10 +642,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     }
     kept.clear();
   };
-  // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, tracks
+  // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, the far view's thin tracks.
+  // Close up the tracks stay: the clean streets (site/boden.mjs) cover the photo's, and the rails lie on top of them
+  // in the model railway's colours (boden.mjs gives them those)
   const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
-    "weg", "gasse", "gleis", "gleis-schwellen", "schienen", "bim-schiene-1", "bim-schiene1", "ubahn-bett", "ubahn-schwellen",
-    "ubahn-schiene-1", "ubahn-schiene1", "bezirk-grenze"];
+    "weg", "gasse", "gleis", "bezirk-grenze"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // a toy house: plaster walls in a few tones (picked from the height: the tiles' houses carry nothing else, and
   // neighbours mostly differ in height), and a roof lid that wears the photo's roof
@@ -665,6 +677,11 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // blended into the ground can match the roof key at its edges: from 13.6 on, where the lids are, there is none)
     // (and, as in the game look, only from the zoom where the U-Bahn blips come in: none on the map of all Austria)
     keep("ubahn", "paint", "line-opacity", fly ? 0 : ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
+    // (its track only where it runs above ground: what the game map shows faintly through the ground stays under it)
+    const og = ["==", ["get", "og"], 1];
+    keep("ubahn-bett", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", og, 0.9, 0]]);
+    keep("ubahn-schwellen", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 0.9, 0]]);
+    for (const s of ["-1", "1"]) keep("ubahn-schiene" + s, "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 1, 0]]);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
