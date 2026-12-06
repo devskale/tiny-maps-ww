@@ -88,6 +88,8 @@
   "geschätzt": "আনুমানিক",
   "Gestartet in {place}": "উড্ডয়ন: {place}",
   "vermutlich aus {place}": "সম্ভবত {place} থেকে",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "সীমার বাইরে: মানচিত্র শুধু সেই বিমানগুলো জানে যেখানে এখন কেউ দেখছে।",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}-এর কলসাইন ফ্লাইট নম্বর নয়: এখানে কাছাকাছি তার বিমানগুলো।",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}-এর জন্য সময়সূচির তথ্যে এর গতিপথের সাথে মেলে এমন কোনো রুট নেই।",
   "Seit {time} im Empfang": "{time} থেকে সংকেত পাওয়া যাচ্ছে",
   "Höhe und Tempo, letzte {n} min": "উচ্চতা ও গতি, শেষ {n} মিনিট",

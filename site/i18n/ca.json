@@ -88,6 +88,8 @@
   "geschätzt": "estimat",
   "Gestartet in {place}": "Enlairament: {place}",
   "vermutlich aus {place}": "probablement des de {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Fora d'abast: el mapa només coneix els avions on algú està mirant ara.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "A {airline} els indicatius no són números de vol: aquí té els seus avions propers.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Cap ruta de l'horari per a {cs} encaixa amb el seu rumb.",
   "Seit {time} im Empfang": "Rebut des de les {time}",
   "Höhe und Tempo, letzte {n} min": "Altitud i velocitat, últims {n} min",

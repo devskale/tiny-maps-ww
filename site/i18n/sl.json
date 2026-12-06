@@ -88,6 +88,8 @@
   "geschätzt": "ocena",
   "Gestartet in {place}": "Vzlet: {place}",
   "vermutlich aus {place}": "verjetno izhodišče: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Izven dosega: zemljevid pozna samo letala tam, kamor nekdo pravkar gleda.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Pri {airline} klicni znaki niso številke letov: tu so njena letala v bližini.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Za {cs} v podatkih voznega reda ni poti, ki bi ustrezala njegovi smeri.",
   "Seit {time} im Empfang": "Sprejem od {time}",
   "Höhe und Tempo, letzte {n} min": "Višina in hitrost, zadnjih {n} min",

@@ -88,6 +88,8 @@
   "geschätzt": "процена",
   "Gestartet in {place}": "Полетање: {place}",
   "vermutlich aus {place}": "вероватно полазиште: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Ван домета: мапа познаје само авионе тамо где неко управо гледа.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Код {airline} позивни знаци нису бројеви летова: ево њених авиона у близини.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "За {cs} у подацима реда летења нема руте која одговара његовом курсу.",
   "Seit {time} im Empfang": "У пријему од {time}",
   "Höhe und Tempo, letzte {n} min": "Висина и брзина, последњих {n} мин",

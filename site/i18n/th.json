@@ -88,6 +88,8 @@
   "geschätzt": "ประมาณการ",
   "Gestartet in {place}": "ขึ้นบินจาก {place}",
   "vermutlich aus {place}": "น่าจะมาจาก {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "อยู่นอกระยะ: แผนที่รู้จักเฉพาะเครื่องบินในที่ที่มีคนกำลังดูอยู่",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "รหัสเรียกขานของ {airline} ไม่ใช่หมายเลขเที่ยวบิน: นี่คือเครื่องบินของสายการบินนี้ที่อยู่ใกล้ๆ",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "ไม่มีเส้นทางในข้อมูลตารางบินของ {cs} ที่ตรงกับทิศทางการบิน",
   "Seit {time} im Empfang": "รับสัญญาณตั้งแต่ {time}",
   "Höhe und Tempo, letzte {n} min": "ความสูงและความเร็ว {n} นาทีล่าสุด",

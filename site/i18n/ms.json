@@ -88,6 +88,8 @@
   "geschätzt": "anggaran",
   "Gestartet in {place}": "Berlepas dari {place}",
   "vermutlich aus {place}": "mungkin dari {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Di luar jangkauan: peta hanya mengenali pesawat di tempat seseorang sedang melihat sekarang.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Di {airline}, isyarat panggilan bukan nombor penerbangan: ini pesawatnya berdekatan.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Tiada laluan dalam data jadual untuk {cs} yang sepadan dengan arahnya.",
   "Seit {time} im Empfang": "Diterima sejak {time}",
   "Höhe und Tempo, letzte {n} min": "Ketinggian dan kelajuan, {n} minit terakhir",

@@ -88,6 +88,8 @@
   "geschätzt": "tantiya",
   "Gestartet in {place}": "Lumipad mula sa {place}",
   "vermutlich aus {place}": "malamang mula sa {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Wala sa saklaw: alam lang ng mapa ang mga eroplano kung saan may tumitingin ngayon.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Sa {airline}, hindi flight number ang mga callsign: narito ang mga eroplano nito sa malapit.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Walang ruta sa iskedyul para sa {cs} na tugma sa direksyon nito.",
   "Seit {time} im Empfang": "Natatanggap mula {time}",
   "Höhe und Tempo, letzte {n} min": "Taas at bilis, huling {n} min",

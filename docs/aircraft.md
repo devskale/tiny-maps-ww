@@ -141,7 +141,7 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
   IATA, city, name, place) and `al` (the airlines' names). `GET /air/board?apt=` or `?lat=&lon=` an airport's board
   (with `avinor` at Norway's airports), `GET /air/flight?hex=` as before plus `trail` (its way over the last half
   hour: [time, lat, lon, ft], a place every 8 s or sooner in turns, 240 at most) and `usual` (below), `GET
-  /air/trace?hex=` its earlier flights today, `GET /air/health` (with `grid`: circles wanted and the age of each).
+  /air/trace?hex=` its earlier flights today, `GET /air/find?q=&c=lon,lat` the search (below), `GET /air/health` (with `grid`: circles wanted and the age of each).
 - **Row**: `[hex, callsign, type, registration, lat, lon, altitude ft (null on the ground), ground speed kt, track,
   vertical rate ft/min, seconds since the position (0 when the relay moved it on), class S/R/N/W/H, state
   "L:"/"D:"/"G:" (going around) + ICAO or "", ground height m, seconds since the real reading, route "FROM-TO" | "-"
@@ -258,6 +258,31 @@ guessed 88.4 %. The certainty is the limit: at
 The flights seen whole are not in these numbers (24 minutes), nor is the trace's start (offline). In the Frankfurt
 recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
 estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
+
+### Finding an aircraft in the search (2026-12-06)
+
+The map's search field (the magnifier, "/") lists aircraft above the places, at most six, each with its flight number
+where one is known, callsign (else its last one, registration or address), type, checked route and height or "am
+Boden"; a tap flies the map there (zoom 9 at least) and opens its card once the aircraft layer has it, as a shared
+link does (Mitfliegen on the card as ever). Only with the aircraft on and a relay that answers `GET /air/find?q=&c=lon,lat`
+(an older relay answers 404 and the field shows places only). The relay searches only the aircraft it holds now (the
+fast regions and grid circles someone looked at in the last minutes): a search never asks adsb.fi or adsb.lol, and
+falls under the same ten questions a second per address. It matches
+
+- an IATA flight number (`OS 123`, `os123`, `LH 0400`, `W6 2345`): the airline's ICAO prefixes from standing data's
+  airlines file (IATA column) plus groups set by hand (FR: RYR RUK MAY LDM RYS, U2: EZY EJU EZS, LH: DLH CLH DLA, EW:
+  EWG EWL), and the number as the callsign's number without leading zeros. Low-cost airlines fly alphanumeric
+  callsigns (WZZ7EH) that are not their flight numbers; standing data's route files list such a callsign's "number"
+  as the callsign's own tail (`WMT0AN,WMT,0AN,...`), and no open source the relay uses maps them to flight numbers. So
+  for a flight number of an airline whose aircraft send such callsigns, when none matches, its aircraft nearest the
+  view come instead with a note saying so;
+- a callsign or its start (`AUA123`, `WZZ7EH`, `WZZ` for all of them), a registration (`OE-LBA` or `OELBA`), a
+  transponder address (`440a01`), an airport (`VIE` or `LOWW`: checked routes from or to it, and those on the ground
+  there).
+
+Exact matches first, then the nearest to the view's middle; ten at most. When a flight number, callsign, registration
+or address finds nothing: "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht." Two
+new texts in all 53 languages. Checked in `scripts/test_air_routes.mjs`.
 
 ### What it needs to run on a server
 

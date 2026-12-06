@@ -88,6 +88,8 @@
   "geschätzt": "anslått",
   "Gestartet in {place}": "Tok av fra {place}",
   "vermutlich aus {place}": "trolig fra {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Utenfor rekkevidde: kartet kjenner bare fly der noen ser akkurat nå.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Hos {airline} er kallesignaler ikke flynumre: her er flyene deres i nærheten.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Ingen rute i rutedataene for {cs} passer med kursen.",
   "Seit {time} im Empfang": "Mottatt siden {time}",
   "Höhe und Tempo, letzte {n} min": "Høyde og fart, siste {n} min",

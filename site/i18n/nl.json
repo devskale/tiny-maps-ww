@@ -88,6 +88,8 @@
   "geschätzt": "geschat",
   "Gestartet in {place}": "Vertrokken uit {place}",
   "vermutlich aus {place}": "waarschijnlijk uit {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Buiten bereik: de kaart kent alleen vliegtuigen waar iemand nu kijkt.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Bij {airline} zijn roepnamen geen vluchtnummers: hier zijn haar vliegtuigen in de buurt.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Geen route uit de dienstregeling voor {cs} past bij zijn koers.",
   "Seit {time} im Empfang": "Ontvangen sinds {time}",
   "Höhe und Tempo, letzte {n} min": "Hoogte en snelheid, laatste {n} min",

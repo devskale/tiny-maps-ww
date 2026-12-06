@@ -88,6 +88,8 @@
   "geschätzt": "הערכה",
   "Gestartet in {place}": "המראה: {place}",
   "vermutlich aus {place}": "מוצא משוער: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "מחוץ לטווח: המפה מכירה רק מטוסים במקום שמישהו מסתכל עליו עכשיו.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "ב-{airline} אותות הקריאה אינם מספרי טיסה: הנה המטוסים שלה בקרבת מקום.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "אין בנתוני לוח הזמנים מסלול ל־{cs} שמתאים לכיוון הטיסה שלו.",
   "Seit {time} im Empfang": "נקלט מאז {time}",
   "Höhe und Tempo, letzte {n} min": "גובה ומהירות, {n} הדקות האחרונות",

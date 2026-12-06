@@ -88,6 +88,8 @@
   "geschätzt": "stimato",
   "Gestartet in {place}": "Decollato da {place}",
   "vermutlich aus {place}": "probabilmente da {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Fuori portata: la mappa conosce solo gli aerei dove qualcuno sta guardando ora.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Per {airline} i nominativi non sono numeri di volo: ecco i suoi aerei vicini.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Nessuna rotta degli orari per {cs} corrisponde alla sua direzione.",
   "Seit {time} im Empfang": "Ricevuto dalle {time}",
   "Höhe und Tempo, letzte {n} min": "Quota e velocità, ultimi {n} min",

@@ -88,6 +88,8 @@
   "geschätzt": "odhad",
   "Gestartet in {place}": "Vzlet: {place}",
   "vermutlich aus {place}": "pravděpodobný původ: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Mimo dosah: mapa zná jen letadla tam, kam se právě někdo dívá.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "U {airline} nejsou volací znaky čísla letů: tady jsou její letadla poblíž.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Pro {cs} není v datech letového řádu žádná trasa, která by odpovídala jeho kurzu.",
   "Seit {time} im Empfang": "Příjem od {time}",
   "Höhe und Tempo, letzte {n} min": "Výška a rychlost, posledních {n} min",

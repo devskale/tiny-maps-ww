@@ -108,5 +108,36 @@ const ask = async (path) => (await relay.handle(new Request("http://x" + path), 
 const [, fl] = await Promise.all([ask("/trace?hex=4b1a05"), ask("/flight?hex=4b1a05")]);
 ok(fl.seenFrom?.icao === "LOWW" && fl.seenFrom.est === true, `trace: started in ${fl.seenFrom?.icao} (est ${fl.seenFrom?.est}), guess ${fl.guess?.to?.icao ?? "none"}`);
 relay.close();
+// 4. the map's search (/find): only what the relay holds, by flight number, callsign, registration, address, airport
+now = (T0 + 4000) * 1000;
+relay = createRelay({ manual: true, clock: () => now, origins: "", noRoutes: true, log: () => {}, grid: "off" });
+const reg = (hex, cs, r, q, ground = false) => ({ ...row(hex, cs, q, ground, 30000, 0, 90), r });
+relay._merge([reg("440a01", "AUA123", "OE-LBA", mid), reg("4b1a06", "WZZ7EH", "HA-LXA", at("LOWW", "LEPA", 0.3)),
+  reg("4b1a07", "WZZ1AB", "HA-LXB", at("LOWW", "LEPA", 0.6)), reg("3c0001", "DLH400", "D-AIMA", away(VIE, 1, 0), true)], T0 + 4000, "test", null);
+// (a second apart: ten questions a second from one address are the most)
+const find = (q) => { now += 1000; return ask(`/find?q=${encodeURIComponent(q)}&c=16.5,48.1`); };
+let f = await find("OS 123");
+ok(f.kind === "flight" && f.ac[0]?.cs === "AUA123", `"OS 123": ${f.ac.map((x) => x.cs).join(",")} (${f.kind})`);
+f = await find("os123");
+ok(f.ac[0]?.cs === "AUA123", `"os123": ${f.ac.map((x) => x.cs).join(",")}`);
+f = await find("LH 0400");
+ok(f.ac[0]?.cs === "DLH400" && f.ac[0].ground, `"LH 0400": ${f.ac.map((x) => x.cs).join(",")} on the ground ${f.ac[0]?.ground}`);
+f = await find("WZZ7EH");
+ok(f.kind === "callsign" && f.ac.length === 1 && f.ac[0].hex === "4b1a06", `"WZZ7EH": ${f.ac.map((x) => x.cs).join(",")}`);
+f = await find("W6 2345");
+ok(f.note === "callsigns" && f.ac.length === 2 && f.ac[0].hex === "4b1a06", `"W6 2345": no such number, Wizz Air's aircraft nearest instead: ${f.ac.map((x) => x.cs).join(",")} (${f.note})`);
+f = await find("oe-lba");
+ok(f.kind === "reg" && f.ac[0]?.r === "OE-LBA", `"oe-lba": ${f.ac.map((x) => x.r).join(",")}`);
+f = await find("OELBA");
+ok(f.ac[0]?.r === "OE-LBA", `"OELBA": ${f.ac.map((x) => x.r).join(",")}`);
+f = await find("440a01");
+ok(f.kind === "hex" && f.ac[0]?.cs === "AUA123", `"440a01": ${f.ac.map((x) => x.cs).join(",")}`);
+f = await find("VIE");
+ok(f.kind === "airport" && f.ac.some((x) => x.cs === "DLH400"), `"VIE": ${f.ac.map((x) => x.cs).join(",")} (on the ground there)`);
+f = await find("LH 999");
+ok(f.out === true && !f.ac.length, `"LH 999": not in range (${f.out})`);
+f = await find("Stephansplatz");
+ok(!f.out && !f.ac.length, `"Stephansplatz": nothing, no note (${f.kind || "none"})`);
+relay.close();
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

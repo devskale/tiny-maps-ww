@@ -1467,6 +1467,76 @@ export function createRelay(opts = {}) {
     });
     return { now: Math.round(now * 1000) / 1000, src, ac, ap: aps, al: als };
   }
+  // the map's search: the aircraft the relay holds now (only those: nothing is asked upstream for a search) by IATA
+  // flight number ("OS 123": the airline's ICAO callsign prefixes, from the airlines file and the groups below, and
+  // the number as the callsign's number; low-cost airlines' alphanumeric callsigns (WZZ7EH) are no flight numbers and
+  // no open source tells them apart, so for those the airline's aircraft nearest the view come instead, said so), by
+  // callsign (AUA123, also the start of one), registration (OE-LBA, with or without the hyphen), transponder address
+  // (hex) or airport (VIE or LOWW: its checked routes from or to there, and those on the ground there). The ten best,
+  // exact first, then nearest to c (lon, lat). kind: what the question looked like; none found for a flight, callsign,
+  // registration or address: not in range, the relay holds only aircraft where someone looked lately
+  const GROUPS = { FR: ["RYR", "RUK", "MAY", "LDM", "RYS"], U2: ["EZY", "EJU", "EZS"], LH: ["DLH", "CLH", "DLA"], EW: ["EWG", "EWL"], W6: ["WZZ"], OS: ["AUA"] };
+  let byIata = null, byIataAt = null;
+  function prefixesOf(iata) {
+    if (airlines && byIataAt !== airlines) {
+      byIata = new Map();
+      for (const [icao, v] of airlines) if (v.iata) (byIata.get(v.iata) || byIata.set(v.iata, []).get(v.iata)).push(icao);
+      byIataAt = airlines;
+    }
+    return [...new Set([...(GROUPS[iata] || []), ...(byIata?.get(iata) || [])])];
+  }
+  function find(raw, c) {
+    const q = String(raw).toUpperCase().replace(/\s+/g, " ").trim().slice(0, 20), qc = q.replace(/[\s-]/g, "");
+    if (qc.length < 2) return { q, kind: "", ac: [] };
+    const now = clock() / 1000, hits = new Map();
+    const add = (a, s) => { if (!hits.has(a.hex) || hits.get(a.hex) > s) hits.set(a.hex, s); };
+    const live = [...store.values()].filter((a) => now - a.pt <= (a.ground ? GROUND_KEEP : KEEP));
+    const csOf = (a) => a.cs || lastCs.get(a.hex)?.cs || "";
+    let kind = "", al = null;
+    if (/^[0-9A-F]{6}$/.test(qc)) { const a = store.get(qc.toLowerCase()); if (a) add(a, 0); kind = "hex"; }
+    const fl = /^([A-Z0-9]{2}) ?0*(\d{1,4})([A-Z]?)$/.exec(q);
+    if (fl && /[A-Z]/.test(fl[1])) {
+      kind = "flight";
+      const P = new Set(prefixesOf(fl[1])), num = fl[2] + fl[3];
+      for (const a of live) { const cs = csOf(a); if (P.has(cs.slice(0, 3)) && cs.slice(3).replace(/^0+/, "") === num) add(a, a.cs ? 0 : 1); }
+      al = [...P];
+    }
+    if (/^[A-Z]{3}[A-Z0-9]{0,5}$/.test(qc)) {
+      if (/\d/.test(qc)) kind ||= "callsign";
+      for (const a of live) { const cs = csOf(a); if (cs.startsWith(qc)) add(a, (cs === qc ? 0 : 2) + (a.cs ? 0 : 1)); }
+    }
+    if (qc.length >= 4) {
+      if (/-/.test(q) || /^N\d/.test(qc)) kind ||= "reg";
+      for (const a of live) { const r = (a.r || "").toUpperCase().replace(/[\s-]/g, ""); if (r && r.startsWith(qc)) add(a, r === qc ? 0 : 2); }
+    }
+    if (/^[A-Z]{3,4}$/.test(qc)) {
+      const ap = (qc.length === 3 ? worldByIata.get(qc) : worldByIcao.get(qc)) || apByIcao.get(qc);
+      if (ap) {
+        kind ||= "airport";
+        for (const a of live) {
+          const rt = a.cs && routeCache.get(a.cs)?.route;
+          if (rt && (rt.from.icao === ap.icao || rt.to.icao === ap.icao)) add(a, 3);
+          else if (a.ground && dist(a.lat, a.lon, ap.lat, ap.lon) < 5000) add(a, 3);
+        }
+      }
+    }
+    // (a flight number of an airline whose callsigns are no flight numbers: its aircraft nearest the view)
+    let note = "";
+    if (kind === "flight" && !hits.size && al.length) {
+      const mine = live.filter((a) => al.includes(csOf(a).slice(0, 3)));
+      if (mine.some((a) => /\d[A-Z]/.test(csOf(a).slice(3)))) { note = "callsigns"; for (const a of mine) add(a, 5); }
+    }
+    const near = (a) => (c ? dist(c[1], c[0], a.lat, a.lon) : 0);
+    const list = [...hits].map(([hex, s]) => [store.get(hex), s]).sort((x, y) => x[1] - y[1] || near(x[0]) - near(y[0])).slice(0, 10);
+    const ac = list.map(([a]) => {
+      const p = now_(a, now) || a, cs = csOf(a), rt = a.cs && routeCache.get(a.cs)?.route;
+      const al3 = cs.slice(0, 3), info = airlines?.get(al3), digits = /^\d+[A-Z]?$/.test(cs.slice(3));
+      return { hex: a.hex, cs: a.cs || "", last: a.cs ? "" : cs, flight: info?.iata && digits && a.cs ? info.iata + " " + cs.slice(3) : "", airline: info?.name || "",
+        t: a.t || "", r: a.r || "", lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5, ground: !!a.ground,
+        alt: a.ground || p.alt == null ? null : Math.round(p.alt), route: rt ? [rt.from.iata || rt.from.icao, rt.to.iata || rt.to.icao] : null };
+    });
+    return { q, kind, note, ac, out: !ac.length && ["flight", "callsign", "reg", "hex"].includes(kind) };
+  }
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) || "/" : url.pathname;
@@ -1533,6 +1603,10 @@ export function createRelay(opts = {}) {
         nav: a.nav && clock() / 1000 - a.pt <= 60 ? a.nav : null,
         owner: ownerInfo(a.hex) ? { code: ownerInfo(a.hex).owner, name: airlines?.get(ownerInfo(a.hex).owner)?.name || null,
           was: ownerInfo(a.hex).was ? airlines?.get(ownerInfo(a.hex).was)?.name || ownerInfo(a.hex).was : null } : null }, pending || gs?.waiting ? 1 : 10);
+    }
+    if (path === "/find") {
+      const c = (url.searchParams.get("c") || "").split(",").map(Number);
+      return reply(req, find(url.searchParams.get("q") || "", c.length === 2 && c.every(Number.isFinite) ? c : null), 2);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();
