@@ -7,7 +7,8 @@ former address maps.nenaj.at/welt leads to "/" (site/_redirects, written here).
 The capitals with live public transport (site/data/feeds.json, page "world") are the world page opening on the city:
 maps.nenaj.at/helsinki is site/helsinki.html, a plain file like the Austrian cities' pages. Every country is the world
 page with that country as an island: maps.nenaj.at/deutschland is site/deutschland.html (its German name; the English
-one and a few short forms, maps.nenaj.at/germany, lead there through site/_redirects).
+one and a few short forms, maps.nenaj.at/germany, lead there through site/_redirects). And every capital is the world
+page opening over that city: maps.nenaj.at/rom is site/rom.html (maps.nenaj.at/rome leads there).
 
 The world's former address, world.nenaj.at, only hands over: the Worker answers it with site/move.html (move.js
 carries the browser's favourites and settings there along), and its policy and Cache-Control are written here too.
@@ -199,6 +200,38 @@ for L in LAND:
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
     LAND_REDIRECTS += [(f"/{a}{end}", f"/{s}") for a in L.get("al", []) for end in ("", "/")]
+# the capitals (site/data/welt/staedte.json, "s" and "al" from scripts/country_codes.py): the world page opening over
+# the city from above (data-focus with data-at and data-name, as a capital with live Öffis opens), as a plain file at
+# its German name, like the countries. Wien, London, Oslo and Helsinki have their pages already: only their other names
+# lead there
+CAPITALS = [c for c in json.load(open(os.path.join(ROOT, "data", "welt", "staedte.json"))) if c.get("s")]
+LAND_TAKEN = {x for L in LAND for x in [L["s"], *L.get("al", [])]}
+CAP_REDIRECTS, cap_pages = [], 0
+for C in CAPITALS:
+    s, de = C["s"], C["de"]
+    have = s in TAKEN
+    assert not have or s in cities or s in feeds, f"/{s} ({de}): taken"
+    for x in C.get("al", []):
+        assert re.fullmatch(r"[a-z0-9-]+", x) and x not in TAKEN and x not in LAND_TAKEN, f"/{x} ({de}): taken or not a plain address"
+    assert re.fullmatch(r"[a-z0-9-]+", s) and s not in LAND_TAKEN, f"/{s} ({de}): a country's address"
+    CAP_REDIRECTS += [(f"/{a}{end}", f"/{s}") for a in C.get("al", []) for end in ("", "/")]
+    if have:
+        continue
+    url, name = f"https://maps.nenaj.at/{s}", html.escape(de)
+    h = world_page.replace('data-city="welt"', f'data-city="welt" data-focus="{s}" data-at="{C["at"][0]:g},{C["at"][1]:g}" data-name="{name}"', 1)
+    h = h.replace("Welt, Karte", f"{name}, Karte")
+    h = h.replace('<link rel="canonical" href="https://maps.nenaj.at/">', f'<link rel="canonical" href="{url}">')
+    h = h.replace('<meta property="og:url" content="https://maps.nenaj.at/">', f'<meta property="og:url" content="{url}">')
+    desc = (f"{name} als 3D-Karte im Look eines Videospiels: die Stadt von oben, mit Straßen, Gebäuden und Orten, und die "
+            "ganze Welt rundherum, jedes Land auch als Insel. Eine Karte aus OpenStreetMap.")
+    h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{desc}">', h)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{desc}">', h)
+    h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    assert f'data-focus="{s}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
+    open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
+    cap_pages += 1
+    for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+        hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # headers for the pages served as files, without the Worker (/p/ and the cities): the same security policy as the
 # Worker gives the pages (worker.js, pageCsp), with the inline stylesheet and start script allowed by their hashes.
 # Only the nonce for Cloudflare's own bot check script is missing: a file has no answer of its own per request.
@@ -237,8 +270,8 @@ hd = hd[:_root.start(1)] + CSP + hd[_root.end(1):]
 open(hp, "w").write(hd)
 # addresses that lead elsewhere, answered by Cloudflare from the files without the Worker (site/_redirects, build
 # output): the world's former address /welt (and in English /world) is "/" now; a link's #map=... stays with it
-# (and the countries' other names, see above; Cloudflare reads up to 2000 lines)
-REDIRECTS = [("/welt", "/"), ("/welt/", "/"), ("/world", "/"), ("/world/", "/"), *LAND_REDIRECTS]
+# (and the countries' and capitals' other names, see above; Cloudflare reads up to 2000 lines)
+REDIRECTS = [("/welt", "/"), ("/welt/", "/"), ("/world", "/"), ("/world/", "/"), *LAND_REDIRECTS, *CAP_REDIRECTS]
 assert len(REDIRECTS) <= 2000 and len({a for a, _ in REDIRECTS}) == len(REDIRECTS)
 open(os.path.join(ROOT, "_redirects"), "w").write("".join(f"{a} {b} 301\n" for a, b in REDIRECTS))
-print("pages", len(cities), "as files", len(static), "countries", len(LAND), "redirects", len(REDIRECTS))
+print("pages", len(cities), "as files", len(static), "countries", len(LAND), "capitals", cap_pages, "redirects", len(REDIRECTS))

@@ -7,10 +7,16 @@
 - "s": the country's own address, maps.nenaj.at/<s>, from its German name (maps.nenaj.at/deutschland shows Germany as
   an island), and "al": the other addresses that lead there (the English name, maps.nenaj.at/germany, and a few short
   forms people type). scripts/pages.py writes the pages and the redirects from these.
+And the same addresses for the capitals in site/data/welt/staedte.json ("cap": 1): maps.nenaj.at/rom opens the world
+over Rome, maps.nenaj.at/rome leads there. A capital named like its country (Luxemburg, Kuwait, Dschibuti) is
+/luxemburg-stadt; a city state's capital (Monaco, Singapur, San Marino, Vatikanstadt) is its country's page and has
+none of its own. Wien, London, Oslo and Helsinki keep the pages they have (scripts/pages.py), with the other name
+leading there (maps.nenaj.at/vienna).
 
 usage: python3 -I scripts/country_codes.py <ne_50m_admin_0_countries.geojson>"""
 import json, os, re, sys, unicodedata
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "data", "welt", "laender.json")
+CITIES = os.path.join(os.path.dirname(PATH), "staedte.json")
 
 
 def slug(name):
@@ -22,10 +28,13 @@ def slug(name):
 
 # the address by which a country is known where its full name is not (the full name leads there too)
 OWN = {"CHN": "china", "TWN": "taiwan"}
-# short forms people type, leading to the country's address
+# short forms people type, leading to the country's address (CITY_SHORT: to the capital's)
 SHORT = {"USA": ["usa", "amerika", "united-states"], "GBR": ["uk", "grossbritannien", "great-britain", "britain"], "NLD": ["holland"],
          "CZE": ["czechia"], "ARE": ["vae", "uae"], "COD": ["kongo-kinshasa"], "COG": ["kongo-brazzaville"], "CIV": ["cote-d-ivoire"],
          "KOR": ["korea"], "MKD": ["mazedonien", "macedonia"], "VAT": ["vatikan", "vatican"], "TLS": ["timor-leste"], "BIH": ["bosnien", "bosnia"]}
+CITY_SHORT = {"Nur-Sultan": ["astana"], "Kiew": ["kiev"], "Neu-Delhi": ["delhi"], "Washington": ["washington-dc"]}
+# the city states: their capital is the country
+CITY_STATES = {"VAT", "SMR", "MCO", "SGP"}
 
 if __name__ == "__main__":
     codes = {}
@@ -61,3 +70,26 @@ if __name__ == "__main__":
             seen[x] = c["id"]
     json.dump(land, open(PATH, "w"), ensure_ascii=False, separators=(",", ":"))
     print(len(best), "codes,", len(seen), "addresses for", len(land), "countries")
+    cities = json.load(open(CITIES))
+    n = 0
+    for c in cities:
+        for k in ("s", "al"):
+            c.pop(k, None)
+        if not c.get("cap") or c.get("c") in CITY_STATES:
+            continue
+        own, en = slug(c["de"]), slug(c["en"])
+        # (named like its country: the city's own word, in each language)
+        if own in seen:
+            own = own + "-stadt"
+        if en in seen:
+            en = en + "-city"
+        others = [x for x in dict.fromkeys([en, *CITY_SHORT.get(c["de"], [])]) if x != own]
+        for x in [own, *others]:
+            assert x not in seen, f"/{x}: {seen[x]} and {c['de']}"
+            seen[x] = c["de"]
+        c["s"] = own
+        if others:
+            c["al"] = others
+        n += 1
+    json.dump(cities, open(CITIES, "w"), ensure_ascii=False, separators=(",", ":"))
+    print(n, "capitals,", len(seen), "addresses in all")

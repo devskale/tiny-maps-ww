@@ -340,6 +340,8 @@ def main():
     # the capitals with live Öffis and the countries as islands, on the same address (the world is maps.nenaj.at/ itself)
     site.urls += [f"https://maps.nenaj.at/{s}" for s, F in json.load(open(os.path.join(ROOT, "data", "feeds.json"))).items() if F.get("page") == "world"]
     site.urls += [f"https://maps.nenaj.at/{L['s']}" for L in json.load(open(os.path.join(ROOT, "data", "welt", "laender.json")))]
+    # and the other capitals (the ones with a page of their own: scripts/pages.py)
+    site.urls += [u for u in (f"https://maps.nenaj.at/{c['s']}" for c in json.load(open(os.path.join(ROOT, "data", "welt", "staedte.json"))) if c.get("s")) if u not in site.urls]
     austria(cities, others, city_hub, site)
 
 

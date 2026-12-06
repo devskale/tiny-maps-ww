@@ -27,7 +27,15 @@ const COUNTRY_LIST = document.documentElement.dataset.country ? fetch(`/data/wel
 const [CITIES, FEEDS] = await Promise.all([fetch(`/data/cities.json?v=${DV}`).then((r) => r.json()), fetch(`/data/feeds.json?v=${DV}`).then((r) => r.json()).catch(() => ({}))]);
 const CITY = CITIES[document.documentElement.dataset.city]
   || CITIES[location.pathname.match(/^\/([a-z]+)\/?$/)?.[1]] || CITIES.welt;
-const FOCUS = FEEDS[document.documentElement.dataset.focus]?.page === "world" && CITY.mode === "world" ? { slug: document.documentElement.dataset.focus, ...FEEDS[document.documentElement.dataset.focus] } : null;
+// a capital's page (maps.nenaj.at/london, /rom): the world page opening over the city. One with live Öffis has its
+// view in feeds.json; any other capital names its place and German name in the page (data-at, data-name: scripts/pages.py)
+const FOCUS = (() => {
+  const el = document.documentElement, id = el.dataset.focus;
+  if (!id || CITY.mode !== "world") return null;
+  if (FEEDS[id]?.page === "world") return { slug: id, ...FEEDS[id] };
+  const at = (el.dataset.at || "").split(",").map(Number);
+  return at.length === 2 && at.every(Number.isFinite) ? { slug: id, name: el.dataset.name || id, start: at, zoom: 12.5, cap: true } : null;
+})();
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
 if (LANG !== "de") for (const c of Object.values(CITIES)) c.name = placeName(c.name);
 // (also in German: the world's pages are written with an English title for link previews, "World, Map")
@@ -482,6 +490,8 @@ const LAND_BOX = LAND_PAGE && !hadHash && !hashParams().has("land") ? (document.
 const landPad = () => (innerWidth < 900 || innerHeight <= 500 ? 40 : { top: 60, bottom: 60, left: 300, right: 80 });
 // the world's countries by their id, once the island picker has them (laender.json); a country's name in the page's language
 let LAND_INFO = null;
+// the capitals with an address of their own (staedte.json "s", loaded with the world's cities below), for worldPlace
+let CAPS = null;
 const landName = (x) => (LANG === "de" ? x.de : x.n?.[LANG] ?? x.en);
 // one country alone as an island: its name (else null)
 const islandName = () => { const x = ISLAND.size === 1 ? LAND_INFO?.get([...ISLAND][0]) : null; return x ? landName(x) : null; };
@@ -3877,11 +3887,18 @@ function worldPlace() {
     const x = LAND_INFO?.get([...ISLAND][0]);
     if (x?.s) return { slug: "land-" + x.id, name: landName(x), path: `/${x.s}` };
   }
-  // (a country's page before the island is drawn: still that country, so the address stays)
+  // (a country's page before the island is drawn: still that country, so the address stays; a capital's the same
+  // before the list of capitals is there)
   if (LAND_PAGE && !LAND_INFO) return { slug: "land-" + LAND_PAGE, name: CITY.name, path: location.pathname };
+  if (FOCUS?.cap && !CAPS) return { slug: FOCUS.slug, name: placeName(FOCUS.name), path: location.pathname };
   if (z >= 9) {
     for (const [slug, F] of Object.entries(FEEDS)) if (F.page === "world" && inB(F.bounds)) return { slug, name: placeName(F.name), path: `/${slug}` };
     for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
+    // any other capital: the nearest one within about 30 km of the middle of the view (maps.nenaj.at/rom)
+    const k = Math.cos((p[1] * Math.PI) / 180);
+    let best = null, bd = 0.3;
+    for (const x of CAPS || []) { const d = Math.hypot((x.at[0] - p[0]) * k, x.at[1] - p[1]); if (d < bd) { bd = d; best = x; } }
+    if (best) return { slug: best.s, name: landName(best), path: `/${best.s}` };
   }
   if (z >= 6 && inAustria(p)) return { slug: "oesterreich", name: CITIES.oesterreich.name, path: "/" };
   return { slug: "welt", name: CITY.name, path: "/" };
@@ -3910,6 +3927,8 @@ if (WORLD) {
   // or let go of, also without the view moving)
   map.once("idle", follow);
   // (a country picked or let go of is a choice, not a passing view: its address and name come at once)
+  // (once the capitals are there, a capital's page takes its name in the page's language: Rome, not Rom)
+  document.addEventListener("capitals", () => { const pl = worldPlace(); if (pl.slug === worldHere && FOCUS?.cap) apply(pl); });
   document.addEventListener("island", () => setTimeout(() => {
     const pl = worldPlace();
     if (pl.slug.startsWith("land-") || worldHere?.startsWith("land-")) { clearTimeout(timer); pending = null; apply(pl); } else follow();
@@ -7018,6 +7037,7 @@ const fetchWorld = (file, kind) => WORLD_FILES.get(file) || WORLD_FILES.set(file
   if (names) list.forEach((c, i) => { const n = kind === "countries" ? names.countries[c.id] : names.cities[i]; if (n) c.n = { [LANG]: n }; });
   return list;
 })).get(file);
+if (WORLD) fetchWorld("staedte.json", "cities").then((list) => { CAPS = list.filter((c) => c.s); document.dispatchEvent(new Event("capitals")); }).catch(() => { CAPS = []; });
 
 /* ---------- the world: pick countries and they become an island (one or several neighbours together) ----------
    A search field with a short dropdown instead of a list of 240 countries; the picks sit as chips, live in the link
