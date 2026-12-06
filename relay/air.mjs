@@ -391,6 +391,14 @@ export function createRelay(opts = {}) {
         a.hist.push([Math.round(a.pt), a.ground ? 0 : a.alt ?? null, a.gs == null ? null : Math.round(a.gs)]);
         if (a.hist.length > 60) a.hist.shift();
       }
+      // (and its way over the last half hour, a place every 8 s at most or sooner in a turn, 240 at most: the flown
+      // part of its route on the map, at the heights flown: [time, lat, lon, ft above the sea, 0 on the ground])
+      a.trail = was?.trail || [];
+      const lt = a.trail[a.trail.length - 1];
+      if (!lt || a.pt - lt[0] >= 8 || (a.pt - lt[0] >= 2 && was?.trk != null && a.trk != null && angle(a.trk, was.trk) > 4)) {
+        a.trail.push([Math.round(a.pt), Math.round(a.lat * 1e5) / 1e5, Math.round(a.lon * 1e5) / 1e5, a.ground ? 0 : Math.round(a.alt ?? 0)]);
+        while (a.trail.length > 240 || (a.trail.length && a.pt - a.trail[0][0] > 1800)) a.trail.shift();
+      }
       store.set(a.hex, a);
     }
     if (g?.cell) traffic.set(g.id, traffic.has(g.id) ? 0.5 * traffic.get(g.id) + 0.5 * n : n);
@@ -1157,7 +1165,7 @@ export function createRelay(opts = {}) {
       return reply(req, { hex: a.hex, cs: a.cs, t: a.t, desc: a.desc, r: a.r, airline: al, route: rt && { from: pl(rt.from), to: pl(rt.to) }, st: a.st || "",
         at: a.st ? { [a.st.slice(2)]: apByIcao.get(a.st.slice(2))?.city } : {}, src: a.src, now: Math.round(clock() / 1000),
         first: Math.round(a.first ?? a.pt), dep: off?.departed ? { t: Math.round(off.departed), est: !!off.est } : null,
-        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], pending: !!pending }, pending ? 1 : 10);
+        eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending }, pending ? 1 : 10);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();

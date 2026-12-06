@@ -268,6 +268,10 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     }
   }
   p.base = b;
+  // (its way as read, a place every 4 s at most, half an hour: the flown part of its route on the map)
+  const tr = p.trail || (p.trail = []), lt = tr[tr.length - 1];
+  if (!lt || b.t0 - lt[0] >= 4) { tr.push([b.t0, b.lat, b.lon, b.air ? b.h : 0]); while (tr.length > 450) tr.shift(); }
+  p.gnd = ground || 0;
   return true;
 }
 
@@ -623,6 +627,75 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     }
   }
 
+  /* ---------- an aircraft's route over the map ---------- */
+  // The flown part: its way as the relay kept it (half an hour, /flight's trail) and as this page read it since, at the
+  // heights flown, a ribbon in the airline's colour four pixels wide with a line down to the ground now and then, up to
+  // where it is drawn now. The rest, when its destination is known: the great circle on to it, dashed, rising to a
+  // cruise level when it is climbing and coming down on a 3 degree path into the field. Nothing guessed beyond that
+  let routeSel = null, routeMpp = 1, hidden = null;
+  const lastScale = new Map();
+  function showRoute(sel) {
+    routeSel = sel && sel.hex ? { hex: sel.hex, trail: sel.trail || [], to: sel.to || null } : null;
+    map.triggerRepaint();
+  }
+  const NONE_ROUTE = { pieces: [], drops: [] };
+  function routePieces(gt, V) {
+    const p = routeSel && planes.get(routeSel.hex);
+    if (!p || !p.pose) return NONE_ROUTE;
+    const col = hex3(p.colour || NONE), pieces = [], drops = [], gnd = p.gnd || 0;
+    // (the flown part: the relay's older places, then this page's, then where it is drawn now)
+    const mine = p.trail || [], first = mine.length ? mine[0][0] : Infinity;
+    const pts = routeSel.trail.filter((q) => q[0] < first - 2).map((q) => ({ t: q[0], lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 }));
+    for (const q of mine) pts.push({ t: q[0], lat: q[1], lon: q[2], h: q[3] });
+    pts.push({ lat: p.pose.lat, lon: p.pose.lon, h: p.pose.h });
+    const seg = (a, b, w, alpha, dash, along) => {
+      const e = (b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
+      if (len < 0.5) return 0;
+      pieces.push({ lat: a.lat, lon: a.lon, h: a.h, h2: b.h, e: e / len, n: nn / len, len, w, col, a: alpha, dash, at: along });
+      return len;
+    };
+    // (a place close to the one before is left out, at today's scale: no more than a piece every 3 px)
+    let last = pts[0], along = 0, every = 0;
+    const minM = routeMpp * 3, dropEvery = Math.max(6, Math.round(pts.length / 14));
+    for (let i = 1; i < pts.length; i++) {
+      const q = pts[i];
+      if (i < pts.length - 1 && Math.hypot((q.lon - last.lon) * 111320 * Math.cos(q.lat * R), (q.lat - last.lat) * 111320) < minM) continue;
+      along += seg(last, q, 4, 0.92 * (p.alpha ?? 1), false, along);
+      if (++every % dropEvery === 0 && q.h > 30) drops.push({ lat: q.lat, lon: q.lon, h: q.h, col });
+      last = q;
+    }
+    // the rest: the great circle to the destination in pieces of at most 60 km, the height along a plausible profile
+    const to = routeSel.to;
+    if (to && Number.isFinite(to.lat) && !(p.base && !p.base.air && Math.hypot((to.lon - p.pose.lon) * 111320 * Math.cos(to.lat * R), (to.lat - p.pose.lat) * 111320) < 5000)) {
+      const a = { lat: p.pose.lat, lon: p.pose.lon }, d = gcDist(a, to), n = Math.min(120, Math.max(4, Math.ceil(d / 60000)));
+      const h0 = p.pose.h, climbing = (p.base?.vr || 0) > 2.5 && h0 < 9000, cruise = climbing ? Math.min(11000, Math.max(h0, 3000 + d / 40)) : h0;
+      let prev = { lat: a.lat, lon: a.lon, h: h0 }, at2 = 0;
+      for (let k = 1; k <= n; k++) {
+        const f = k / n, q = gcAt(a, to, f, d), flown = f * d, left = d - flown;
+        // (climbing at about 2,000 ft a minute at its speed, cruising, then 3 degrees down: whichever is lowest)
+        const up = climbing ? h0 + (flown * 10) / Math.max(60, p.base?.gs || 200) : Infinity;
+        const h = Math.max(0, Math.min(cruise, up, left * Math.tan(3 * R)));
+        const next = { lat: q[0], lon: q[1], h };
+        at2 += seg(prev, next, 2.5, 0.85 * (p.alpha ?? 1), true, at2);
+        prev = next;
+      }
+    }
+    return { pieces, drops };
+  }
+  const gcDist = (a, b) => {
+    const h = Math.sin(((b.lat - a.lat) * R) / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(((b.lon - a.lon) * R) / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
+  const gcAt = (a, b, f, d) => {
+    const k = d / 6371000;
+    if (k < 1e-9) return [a.lat, a.lon];
+    const A = Math.sin((1 - f) * k) / Math.sin(k), B = Math.sin(f * k) / Math.sin(k);
+    const x = A * Math.cos(a.lat * R) * Math.cos(a.lon * R) + B * Math.cos(b.lat * R) * Math.cos(b.lon * R);
+    const y = A * Math.cos(a.lat * R) * Math.sin(a.lon * R) + B * Math.cos(b.lat * R) * Math.sin(b.lon * R);
+    const zz = A * Math.sin(a.lat * R) + B * Math.sin(b.lat * R);
+    return [Math.atan2(zz, Math.hypot(x, y)) / R, Math.atan2(y, x) / R];
+  };
+
   /* ---------- drawing ---------- */
   let geo = null, prog = null, progTag = null, vao = null, inst = new Float32Array(ST * 64), instBuf = null, tagBuf = null, tagIdx = null, tagCap = 0;
   let origin = [0, 0], nextFrame = 0, drawn = [], counts = null, starts = null;
@@ -663,14 +736,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     render(g, o) {
       drawn = [];
       const z = map.getZoom();
-      if (!on || z < minZoom || paused() || !planes.size) { pace(0, 0); return; }
+      if (!on || z < minZoom || paused() || (!planes.size && !routeSel)) { pace(0, 0); return; }
       const t0 = TEST ? performance.now() : 0;
       const now = performance.now();
       poses(now);
       const V = viewOf(o), m = V.m, gt = V.t, gm = V.g, O = V.O, pl = V.plane;
       if (!prog) setup();
       const pitch = map.getPitch(), c = map.getCenter();
-      const mpp = metresPerPx(c.lat, z), far = farScale(z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk, SH = geo.shadowOf;
+      const mpp = metresPerPx(c.lat, z), far = farScale(z), NM = geo.meshes.length, SHADOW = geo.shadow, STALK = geo.stalk, SH = geo.shadowOf, ROUTE = geo.route;
+      routeMpp = mpp;
       // first which mesh each aircraft takes (its model, in detail once it is 70 px long or more), then the instances
       // written straight into one buffer, grouped by mesh: per aircraft its model, its shadow, and (tilted) the line
       counts.fill(0);
@@ -698,12 +772,18 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const sx = cx / cw, sy = cy / cw;
         if (Math.abs(sx) > 1.3 || Math.abs(sy) > 1.3) continue;
         const mi = sp.L / mpp >= 70 ? geo.detail[p.model] : geo.low[p.model];
+        if (p.hex === hidden) continue;
+        if (routeSel?.hex === p.hex) lastScale.set(p.hex, k);
         drawn.push({ p, sx, sy, x, y, hz, s, mi, mpu, u });
         counts[mi]++; counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
       }
       stats.drawn = drawn.length;
+      // the route of the aircraft whose card is open or that one flies along with (see showRoute): its pieces, and the
+      // lines down to the ground from the flown part
+      const rt = routePieces(gt, V);
+      counts[ROUTE] += rt.pieces.length; counts[STALK] += rt.drops.length;
       let n = 0;
       for (let i = 0; i < NM; i++) { starts[i] = n; n += counts[i]; }
       if (inst.length < n * ST) inst = new Float32Array(n * ST * 2);
@@ -743,6 +823,25 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
           inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.alpha * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
         }
       }
+      // (the route's pieces: from a place along its way east and north for a length, rising, so wide; dashed beyond
+      // the aircraft; and the lines down from the flown part)
+      for (const q of rt.pieces) {
+        const i = at[ROUTE]++ * ST, k = gt ? 1 / RU : 1 / (EARTH * Math.cos(q.lat * R)), up = drawnHeight(q.h);
+        if (gt) { const P = sphere(q.lon, q.lat, up / RU); inst[i] = P[0] - O[0]; inst[i + 1] = P[1] - O[1]; inst[i + 2] = P[2] - O[2]; }
+        else { const [mx, my] = merc(q.lon, q.lat); inst[i] = mx - origin[0]; inst[i + 1] = my - origin[1]; inst[i + 2] = up * k; }
+        inst[i + 3] = q.e; inst[i + 4] = q.n; inst[i + 5] = q.len * k;
+        inst[i + 6] = q.w * mpp * k; inst[i + 7] = (drawnHeight(q.h2) - up) * k; inst[i + 8] = q.col[0]; inst[i + 9] = q.col[1]; inst[i + 10] = q.col[2]; inst[i + 11] = q.a;
+        inst[i + 12] = q.dash ? 1 : 0; inst[i + 13] = q.at * k;
+        inst[i + 16] = q.lon * R; inst[i + 17] = q.lat * R; inst[i + 18] = gt ? up / RU : up * k;
+      }
+      for (const q of rt.drops) {
+        const i = at[STALK]++ * ST, k = gt ? 1 / RU : 1 / (EARTH * Math.cos(q.lat * R)), up = drawnHeight(q.h);
+        if (gt) { const P = sphere(q.lon, q.lat, 0); inst[i] = P[0] - O[0]; inst[i + 1] = P[1] - O[1]; inst[i + 2] = P[2] - O[2]; }
+        else { const [mx, my] = merc(q.lon, q.lat); inst[i] = mx - origin[0]; inst[i + 1] = my - origin[1]; inst[i + 2] = 0; }
+        inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = 1.2 * mpp * k;
+        inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = q.col[0]; inst[i + 9] = q.col[1]; inst[i + 10] = q.col[2]; inst[i + 11] = 0.4; inst[i + 12] = up * k; inst[i + 13] = 0;
+        inst[i + 16] = q.lon * R; inst[i + 17] = q.lat * R; inst[i + 18] = 0;
+      }
       if (n) {
         gl.bindVertexArray(null);
         gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, n * ST), gl.DYNAMIC_DRAW);
@@ -768,6 +867,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(false);
         for (let mi = SHADOW; mi < STALK; mi++) drawMesh(mi, starts[mi], counts[mi]);
         drawMesh(STALK, starts[STALK], counts[STALK]);
+        drawMesh(ROUTE, starts[ROUTE], counts[ROUTE]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
       }
@@ -982,7 +1082,21 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
-    ride(hex) { rideHex = hex || null; },
+    ride(hex) { rideHex = hex || null; schedule(0); },
+    // (an aircraft's route over the map: { hex, trail (the relay's), to: { lat, lon } or null }; null takes it away)
+    showRoute,
+    // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
+    // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
+    poseNow(hex) {
+      const p = planes.get(hex);
+      if (!p?.pose || !p.free) return null;
+      const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
+      return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
+        drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air };
+    },
+    // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
+    hide(hex) { hidden = hex || null; map.triggerRepaint(); },
     sources: () => sources,
     colour: airlineColour, ink: inkOn,
     ok: () => Date.now() - lastOk < 30000,
@@ -1026,6 +1140,14 @@ void main() {
   v_m = a_m; v_uv = a_p.xy; v_bl = 0.0; v_z = 0.0;
   v_c = i_col.rgb; v_a = i_col.a;
   vec2 f = i_dir, l = vec2(-i_dir.y, i_dir.x);
+  if (a_m > 9.5 && a_m < 10.5) {
+    // a piece of a route: from i_pos along i_dir for i_s, i_att.x wide, rising i_att.y; dashed when i_h is 1, its
+    // length so far i_ph (for the dashes to run on from piece to piece)
+    vec2 side = vec2(-i_dir.y, i_dir.x);
+    v_z = i_ph + p.x * i_s; v_bl = i_h; v_n = vec3(0.0, 0.0, 1.0); v_m = 10.0;
+    gl_Position = place(vec3(i_dir * (p.x * i_s) + side * (p.y * i_att.x), i_att.y * p.x));
+    return;
+  }
   if (a_m > 6.5 && a_m < 7.5) {
     // the line from the ground up to the aircraft
     v_z = p.z * i_h; v_n = vec3(0.0, 0.0, 1.0);
@@ -1065,6 +1187,7 @@ void main() {
   int m = int(floor(v_m + 0.5));
   if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
   if (m == 7) { if (fract(v_z / max(u_dash, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
+  if (m == 10) { if (v_bl > 0.5 && fract(v_z / max(u_dash * 1.8, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);
     if (r > 1.0) discard;
@@ -1372,6 +1495,10 @@ export function geometry() {
   let first = ix.length;
   { const n = [0, 0, 1], b = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]; for (let k = 0; k < 4; k++) { const [x0, y0] = b[k], [x1, y1] = b[(k + 1) % 4]; const i = [vert([x0, y0, 0], n, 7), vert([x1, y1, 0], n, 7), vert([x1, y1, 1], n, 7), vert([x0, y0, 1], n, 7)]; ix.push(i[0], i[1], i[2], i[0], i[2], i[3]); } }
   const stalk = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
+  // a route's piece: a flat strip from 0 to 1 along, half a unit to each side
+  first = ix.length;
+  { const n = [0, 0, 1], a = vert([0, -0.5, 0], n, 10), b = vert([1, -0.5, 0], n, 10), c = vert([1, 0.5, 0], n, 10), d = vert([0, 0.5, 0], n, 10); ix.push(a, b, c, a, c, d); }
+  const route = meshes.length; meshes.push({ first, count: ix.length - first }); spins.push(false);
   if (v.length / 7 > 65535) throw new Error("aircraft models: too many corners for 16-bit indices");
   // per corner a second vector: for the outline the average of every face's normal at the same place (in the same
   // model), so pushing the corners out leaves no cracks; for the gear its bay, for a disc its own coordinates
@@ -1391,7 +1518,7 @@ export function geometry() {
       for (let j = 0; j < 3; j++) out[i * 10 + 7 + j] = s[j] / l;
     }
   }
-  return { v: out, ix: new Uint16Array(ix), meshes, detail, low, shadow, shadowOf, stalk, spins, plans };
+  return { v: out, ix: new Uint16Array(ix), meshes, detail, low, shadow, shadowOf, stalk, route, spins, plans };
 }
 
 function program(gl, vs, fs) {
