@@ -162,6 +162,20 @@ const LOF = { c17: 60, c5m: 70, c130: 50, a400: 55, k35r: 75, a319: 68, a320: 70
   b788: 78, b789: 80, b78x: 83, b744: 85, b748: 86, b74f: 85, b48f: 86, a388: 85, md11: 84, dh8d: 62, dh8c: 56, atr72: 58, atr42: 55, bizS: 55, bizM: 60, bizL: 65 };
 const CLS = (id, f) => (f === "biz" ? "S" : ["a330", "a340", "a350", "b777", "b787", "b747", "a380", "b767", "md11", "mil4"].includes(f) ? "W" : ["ejet", "crj", "erj", "dh8", "atr", "rj85"].includes(f) || id === "f100" ? "R" : "N");
 
+// the flap lever's detents per phase, as the crews set them: [clean, first on the approach (and last in the climb),
+// take-off, second, third, landing]; each [the lever's label, the flaps' share of their travel, the slats' share]
+const DETENTS = {
+  airbus: [["0", 0, 0], ["1", 0, 0.7], ["1+F", 0.29, 0.7], ["2", 0.43, 0.7], ["3", 0.57, 0.85], ["FULL", 1, 1]],
+  b737: [["UP", 0, 0], ["1", 0.025, 0.5], ["5", 0.125, 0.5], ["15", 0.375, 1], ["25", 0.625, 1], ["30", 0.75, 1]],
+  boeing: [["UP", 0, 0], ["1", 0.033, 0.6], ["5", 0.167, 0.6], ["15", 0.5, 1], ["25", 0.833, 1], ["30", 1, 1]],
+  b747: [["UP", 0, 0], ["1", 0.033, 0.6], ["10", 0.333, 1], ["20", 0.667, 1], ["25", 0.833, 1], ["30", 1, 1]],
+  ejet: [["0", 0, 0], ["1", 0.15, 0.6], ["2", 0.3, 0.6], ["3", 0.45, 0.8], ["5", 0.75, 1], ["FULL", 1, 1]],
+  crj: [["0", 0, 0], ["1", 0.02, 0], ["8", 0.18, 0], ["20", 0.44, 0], ["30", 0.67, 0], ["45", 1, 0]],
+  atr: [["0", 0, 0], ["0", 0, 0], ["15", 0.5, 0], ["15", 0.5, 0], ["30", 1, 0], ["30", 1, 0]],
+  dh8: [["0", 0, 0], ["5", 0.14, 0], ["10", 0.29, 0], ["15", 0.43, 0], ["35", 1, 0], ["35", 1, 0]],
+  plain: [["0", 0, 0], ["1", 0.1, 0], ["2", 0.3, 0], ["3", 0.5, 0], ["4", 0.8, 0], ["FULL", 1, 0]],
+};
+const DET_OF = { b737: "b737", md80: "b737", b747: "b747", ejet: "ejet", crj: "crj", erj: "crj", rj85: "crj", atr: "atr", milprop: "atr", dh8: "dh8", biz: "plain" };
 /* ---------- SPEC: per model the numbers the motion and the drawing use. The motion reads kind, cls, L, S, sw, lof,
    fixed; the rest is for the shapes ---------- */
 export const SPEC = {};
@@ -176,6 +190,13 @@ for (const [id, [fam, own]] of Object.entries(TYPES)) {
   // (the wheelbase, for the nose wheel's steering angle in a turn; the tiller's limit, degrees)
   sp.wb = sp.gx ? sp.gx[1] - sp.gx[0] : sp.main * sp.L - (sp.ngx ?? Math.max(sp.ln * sp.D * 0.55, 2.0));
   sp.steerMax ??= { a320: 75, b737: 78, b777: 70, b747: 70, a380: 70, b787: 70, a350: 70, a330: 72, a340: 72, b767: 65, b757: 65 }[fam] || 60;
+  // (the wing's moving parts: the flaps' largest angle, slats, spoilers, reversers; the flap lever's detents per phase)
+  const ab = ["a320", "a330", "a340", "a350", "a380", "a220"].includes(fam), jet = sp.kind === "jet" && fam !== "biz";
+  sp.flapDeg ??= ab ? 35 : fam === "b737" ? 40 : fam === "dh8" ? 35 : 30;
+  sp.slats ??= jet && !["crj", "erj", "md80", "rj85", "b707", "mil4"].includes(fam);
+  sp.spoil ??= jet || fam === "dh8";
+  sp.rev ??= jet && fam !== "mil4";
+  sp.det = DETENTS[ab ? "airbus" : DET_OF[fam] || (jet ? "boeing" : "plain")];
   SPEC[id] = sp;
 }
 // the small aircraft keep their older plainer shapes (built in single() and heli())
@@ -605,11 +626,11 @@ export function geometry() {
   const AF_LO = [[1, 0.02], [0.3, 0.5], [0, 0], [0.4, -0.3], [1, -0.02]];
   // a lifting surface (wing, tailplane, fin, winglet, pylon) through sections [leading edge x, y, z, chord, thickness]
   // along y (vertical: along z, the thickness across y); material m; z for paint: [chord share, span share, 0]
-  function surface(secs, m, hi, vertical = false, zf = null) {
+  function surface(secs, m, hi, vertical = false, zf = null, o = null) {
     const af = hi ? AF_HI : AF_LO;
     const rings = secs.map(([x, y, z, c, t]) => af.map(([u, h]) => (vertical ? [x - u * c, y + h * t, z] : [x - u * c, y, z + h * t])));
     const n = secs.length;
-    loft(rings, m, { z: (i, k) => (k < 0 ? [0.5, i / Math.max(1, n - 1), 0] : zf ? zf(i, k) : [af[k][0], i / Math.max(1, n - 1), 0]),
+    loft(rings, m, { o, z: (i, k) => (k < 0 && !o ? [0.5, i / Math.max(1, n - 1), 0] : zf ? zf(i, k) : [af[k][0], i / Math.max(1, n - 1), 0]),
       out: (i, k, p) => { const [x, y, z, c] = secs[i]; const u = af[k][0]; return vertical ? [u < 0.05 ? 1 : 0, p[1] - y, 0] : [u < 0.05 ? 1 : 0, 0, p[2] - z]; },
       cap0: -1, cap1: m });
   }
@@ -689,10 +710,13 @@ export function geometry() {
     const chord = (y) => (prop ? sideC + (tipC - sideC) * clamp((y - ySide) / (half - ySide), 0, 1) : lead(y) - trail(y));
     const zW = sp.high ? Rz * 1.04 : -Rz * 0.56, dihT = Math.tan(sp.dih * R);
     const zAt = (y) => zW + Math.max(0, y - ySide) * dihT, tc = (y) => (0.15 - 0.05 * (y / half)) * chord(y);
-    const wy = prop ? [0, ySide, half] : hi ? [0, ySide, yk, half * 0.7, half] : [0, yk, half];
+    // (in detail the ailerons are the wing's trailing edge from yA to yB: the wing ends at 78 % of its chord there)
+    const yA = Math.max(yk + 0.6, half * 0.72), yB = half * 0.96, ail = hi && yB - yA > 1;
+    const wy = !hi ? [0, yk, half] : [...new Set([0, ySide, yk, ...(ail ? [yA, yA + 0.02, yB - 0.02, yB] : prop ? [] : [half * 0.7]), half])].sort((a, b) => a - b);
+    const kc = (y) => (ail && y > yA + 0.01 && y < yB - 0.01 ? 0.78 : 1);
     const tipDy = sp.tip === "raked" && !WG ? half * 0.08 : 0;
     for (const s of [1, -1]) {
-      const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c, (0.15 - 0.05 * (yy / half)) * c]; });
+      const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c * kc(yy), (0.15 - 0.05 * (yy / half)) * c]; });
       if (tipDy) secs.push([lead(half - tipDy) - (tipC * 1.5) * 0.85 + 0.1, s * half, zAt(half) + 0.15, tipC * 0.35, tipC * 0.04]);
       surface(secs, 4, hi, false, (i, k) => [(hi ? AF_HI : AF_LO)[k]?.[0] ?? 0, i / secs.length, 0]);
       // (its outline from above: from the fuselage's side out)
@@ -704,6 +728,27 @@ export function geometry() {
       // (far out, a pixel or two, none)
       const t0 = secs[secs.length - 1], segs = hi ? tipDevice(sp, [t0[0], Math.abs(t0[1]), t0[2], t0[3]]) : [];
       for (const seg of segs) surface(seg.map((q) => [q[0], s * q[1], q[2], q[3], q[4]]), 12, hi, false, (i, k) => [(hi ? AF_HI : AF_LO)[k]?.[0] ?? 0, i, 0]);
+      // the moving parts (detail): each panel between two spans, x0 its leading edge's share of the chord back from the
+      // wing's, cc its chord's share, its thickness's share of the wing's there, dz its middle over the wing's; m, the
+      // largest angle (degrees, trailing edge down positive), the slide (share of the chord), hinge at its leading edge or
+      // (slats) its trailing edge
+      if (hi) {
+        const panel = (y0, y1, x0, cc, th, dz, m, deg, slide, back = false) => {
+          if (y1 - y0 < 0.4) return;
+          const sec = (y) => [lead(y) - x0 * chord(y), s * y, zAt(y) + dz * tc(y), cc * chord(y), th * tc(y)];
+          const a = sec(y0), b = sec(y1), hx = back ? (p) => p[0] - p[3] : (p) => p[0];
+          const o = [(hx(a) + hx(b)) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+          let dx = hx(b) - hx(a), dy = b[1] - a[1], dzz = b[2] - a[2];
+          const L = Math.hypot(dx, dy, dzz), k = (dy > 0 ? -1 : 1) * deg * R / L, sl = slide * chord((y0 + y1) / 2);
+          surface([a, b], m, false, false, () => [dx * k, dy * k, dzz * k, sl], o);
+        };
+        const f0 = ySide + 0.15, f1 = yA - 0.1;
+        // (Fowler flaps, in two parts at the trailing edge's kink: lying in the wing, sliding out aft and down)
+        for (const [y0, y1] of yk - f0 > 1 ? [[f0, yk - 0.05], [yk + 0.05, f1]] : [[f0, f1]]) panel(y0, y1, 0.7, 0.3, 0.3, -0.05, 14, sp.flapDeg, 0.3);
+        if (ail) panel(yA + 0.02, yB - 0.02, 0.78, 0.22, 0.48, 0.05, 15, 18, 0);
+        if (sp.slats) panel(ySide + 0.4, yB, 0, 0.14, 0.55, 0.1, 17, 22, 0.08, true);
+        if (sp.spoil) for (const [y0, y1] of yk - f0 > 1.5 ? [[f0 + 0.2, yk - 0.1], [yk + 0.1, yA - 0.3]] : [[f0 + 0.2, yA - 0.3]]) panel(y0, y1, 0.56, 0.18, 0.08, 0.47, 16, 50, 0);
+      }
       // flap track fairings under the wing (detail)
       if (hi && !prop) for (const f of (S > 45 ? [0.22, 0.42, 0.6, 0.76] : [0.25, 0.48, 0.7])) {
         const y = half * f, xe = lead(y) - chord(y), z = zAt(y) - tc(y) * 0.3, len = chord(y) * 0.55, rr = Math.max(0.12, chord(y) * 0.045);
@@ -763,6 +808,13 @@ export function geometry() {
       const core = eT.core ? [[1, 0.3], [1 + eT.core / l * 0.5, 0.27], [1 + eT.core / l, 0.2], [1 + eT.core / l + 0.001, 0.13], [1 + (eT.core + d * 0.35) / l, 0.01]]
         : [[1, 0.31], [1.02, 0.22], [1 + d * 0.25 / l, 0.01]];
       if (hi) loft(core.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, 12, y)), 11, { z: (i) => [core[i][0], 0, 0] });
+      // (a jet's reverser: the sleeve slides aft by 16 % of the cowl's length, the cascades under it dark)
+      if (hi && sp.rev) {
+        const rAt = (u) => { for (let i = 1; i < cw.length; i++) if (u <= cw[i][0]) return cw[i - 1][1] + (cw[i][1] - cw[i - 1][1]) * (u - cw[i - 1][0]) / (cw[i][0] - cw[i - 1][0]); return cw.at(-1)[1]; };
+        const sl = 0.16 * l, us = [0.45, 0.6, 0.78];
+        loft([0.45, 0.45 + sl / l].map((u) => ring(xf - u * l, rAt(u) * d * 1.006, z, rAt(u) * d * 1.006, en, y)), 2, { z: () => [0.5, 0, 0] });
+        loft(us.map((u) => ring(xf - u * l, rAt(u) * d * 1.014, z, rAt(u) * d * 1.014, en, y)), 18, { o: [sl, 0, 0], z: (i, k) => [us[i], k < 0 ? 0 : angleOf(en)(k), 0], out: (i, k, p) => [0, p[1] - y, p[2] - z] });
+      }
       return { d, l };
     }
     const yMainDefault = sp.gy ? sp.gy[0] : Math.max(Rr * 0.95, S * 0.085);
@@ -967,7 +1019,7 @@ export function geometry() {
     // (moved so that the main gear stands at the origin; the discs last, drawn over what is behind them)
     for (let i = v0; i < v.length / 7; i++) {
       v[i * 7] += dx; v[i * 7 + 2] += dz;
-      if (v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
+      if ((v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 || v[i * 7 + 6] > 13.5 && v[i * 7 + 6] < 17.5) && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
     }
     const solid = [], discs = [];
     for (let i = first; i < ix.length; i += 3) (v[ix[i] * 7 + 6] === 9 ? discs : solid).push(ix[i], ix[i + 1], ix[i + 2]);
@@ -1030,6 +1082,28 @@ export function geometry() {
    Coming up: the doors open (the first 13 % of the time), the legs fold in with an easing in and out, the doors close
    (the last 14 %). Going down: the doors open, the legs fall free (speeding up as they drop, the dampers slowing the
    last part), the doors close again ---------- */
+/* ---------- the wing's moving parts and the reversers (materials 14 to 18, see airliner() in geometry), for the vertex
+   shaders: s.x the flaps' share (0 to 1) plus 2 x the slats' share in fiftieths, s.y the spoilers (1 the ground spoilers
+   up, 0.4 the speed brake), s.z the ailerons (-1 to 1, rolling right positive), s.w the reversers (0 stowed to 1).
+   A panel turns about its hinge line through a_o (a_z.xyz: the line's direction, pointing to the right, times the
+   largest angle; a positive angle puts the trailing edge down) and slides by a_z.w metres: 14 a flap (aft and down, then
+   turning down; not drawn retracted, it lies in the wing), 15 an aileron (the wing's trailing edge out there; the left
+   one down rolling right), 16 a spoiler (up; the ones on the wing whose aileron is up rise a little in a roll; not drawn
+   closed), 17 a slat (forward and drooping), 18 a reverser's sleeve (aft by a_o.x) ---------- */
+export const SURF_GLSL = `
+void surfMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, vec4 s) {
+  float hs = floor(s.x * 0.5 + 0.001), sl = hs / 50.0, fl = s.x - 2.0 * hs;
+  int k = int(m + 0.5);
+  if (k == 18) { p.x -= o.x * s.w; m = 3.0; return; }
+  float fa = length(z.xyz), side = o.y > 0.0 ? 1.0 : -1.0, an = 0.0;
+  vec3 ax = fa > 1e-5 ? z.xyz / fa : vec3(0.0, -1.0, 0.0), mv = vec3(0.0);
+  if (k == 14) { if (fl < 0.003) { p = o; return; } an = fa * fl * fl; mv = vec3(-z.w * min(1.0, fl * 1.5), 0.0, -0.15 * z.w * fl); }
+  else if (k == 15) an = fa * side * s.z;
+  else if (k == 16) { float sp = max(s.y, max(0.0, -side * s.z) * 0.4); if (sp < 0.003) { p = o; return; } an = -fa * sp; }
+  else if (k == 17) { if (sl < 0.003) { p = o; return; } an = -fa * sl; mv = vec3(z.w * sl, 0.0, -0.4 * z.w * sl); }
+  p = o + gearRot(p - o, ax, an) + mv; n = gearRot(n, ax, an);
+  m = 4.0;
+}`;
 export const GEAR_GLSL = `
 vec3 gearRot(vec3 d, vec3 ax, float an) { float c = cos(an), s = sin(an); return d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c); }
 void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air, float steer) {
