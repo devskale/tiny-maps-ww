@@ -250,7 +250,7 @@ export function flatDeck(model) {
 }
 
 /* ---------- one cockpit: made for a model, drawn into the given WebGL2 context ---------- */
-export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null } = {}) {
+export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, small = false, family = null, phone = false } = {}) {
   const id = family || familyOf(model, fam), spec = FAMILIES[id] || FAMILIES.a320, style = spec.th.dstyle || (spec.th.style === "airbus" ? "airbus" : "boeing");
   const t0 = performance.now();
   const Pn = spec.panel, rects = [];
@@ -259,13 +259,25 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   const { mesh, S } = build(spec, { tiles: A.tiles, levers: spec.pedestal?.kind === "turboprop" ? 2 : engines >= 4 ? 4 : spec.pedestal?.levers || 2 });
   // the pages: one canvas each, packed into one texture
   const k = small ? 0.75 : 1, need = [...new Set(S.displays.map((d) => d.page))];
-  const pages = {}, TW = small ? 1024 : 2048;
+  const pages = {}, parts = [], TW = small ? 1024 : 2048;
   let px = 0, py = 0, rowH = 0;
   for (const name of need) {
-    const [w0, h0, every] = PAGES[name] || PAGES.mcdu, w = Math.round(w0 * k), h = Math.round(h0 * k);
+    const [w0, h0, every0] = PAGES[name] || PAGES.mcdu, w = Math.round(w0 * k), h = Math.round(h0 * k);
+    // (on a phone the flight displays and round instruments twenty times a second, not thirty: each is a page sent to
+    // the graphics chip, and the phone ran hot)
+    const every = phone ? Math.max(50, every0) : every0;
     if (px + w > TW) { px = 0; py += rowH + 2; rowH = 0; }
-    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-    pages[name] = { cv, g: cv.getContext("2d"), x: px, y: py, w, h, every, at: -1e9 };
+    const part = (kind, dx, pw, ev) => {
+      const cv = document.createElement("canvas"); cv.width = pw; cv.height = h;
+      const pt = { kind, cv, g: cv.getContext("2d"), x: px + dx, y: py, w: pw, h, every: ev, at: -1e9 };
+      parts.push(pt); return pt;
+    };
+    // (the wide flight display (A350, 787, ...): its flight display's square and the map beside it painted and sent as
+    // two parts, the map at the navigation display's rate; as one page the whole of it went out with every frame)
+    const split = name === "pfdw" && style !== "rose" ? (style === "airbus" ? h : Math.round(h * 1.15)) : 0;
+    const first = split ? part("pfdL", 0, split, every) : part(name, 0, w, every);
+    if (split) part("pfdR", split, w - split, Math.max(100, every));
+    pages[name] = { cv: first.cv, x: px, y: py, w, h };
     px += w + 2; rowH = Math.max(rowH, h);
   }
   const TH = Math.max(256, 2 ** Math.ceil(Math.log2(py + rowH + 2)));
@@ -344,7 +356,10 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     const sel = [s.selAlt, s.selHdg, s.qnh, s.std, s.modes?.join("+")].join();
     const ndk = [q(hd, 0.08), q((s.trk ?? hd) - hd, 0.1), Math.round(s.gs || 0), to, s.selHdg, s.app ? q(s.app.dist, 0.05) : ""].join();
     const A = airData(s), ap = s.app ? [s.app.rwy, q(s.app.locDots, 0.02), q(s.app.gsDots, 0.02), q(s.app.dist, 0.1)].join() : "";
-    const pf = [q(s.pitch, 0.04), q(s.roll, 0.1), q(A.ias, 0.1), q(A.mach, 0.001), q(s.alt, 1), q(s.vs, 25), q(hd, 0.06), q(s.trk, 0.2), s.phase, s.ground, sel, ap, s.ra < 2500 ? q(s.ra, 1) : ""].join();
+    // (on a phone in the steps a small screen shows: the attitude to a quarter of a degree, the speed tape to half a
+    // knot, the altitude tape to five feet, the heading to a quarter of a degree; a page repainted only when one moves)
+    const [qa, qr, qs, qh, qh2] = phone ? [0.25, 0.25, 0.5, 5, 0.25] : [0.04, 0.1, 0.1, 1, 0.06];
+    const pf = [q(s.pitch, qa), q(s.roll, qr), q(A.ias, qs), q(A.mach, 0.001), q(s.alt, qh), q(s.vs, 25), q(hd, qh2), q(s.trk, phone ? 0.5 : 0.2), s.phase, s.ground, sel, ap, s.ra < 2500 ? q(s.ra, phone ? 5 : 1) : ""].join();
     switch (name) {
       case "pfd": return pf;
       case "pfdw": return pf + "|" + ndk;
@@ -366,12 +381,16 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
   function paint(now, force) {
     gl.bindTexture(gl.TEXTURE_2D, tDisp);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    for (const [name, p] of Object.entries(pages)) {
+    for (const p of parts) {
+      const name = p.kind;
       if (!force && now - p.at < Math.max(33, p.every)) continue;
-      const key = keyOf(name, vals);
+      const key = keyOf(name === "pfdL" ? "pfd" : name === "pfdR" ? "nd" : name, vals);
       if (!force && key === p.key) continue;
       p.key = key; p.at = now;
-      if (name === "apl") paintLights(p.g, p.w, p.h); else paintPage(name, p.g, p.w, p.h, vals, style);
+      if (name === "apl") paintLights(p.g, p.w, p.h);
+      else if (name === "pfdL") { p.g.fillStyle = "#04060A"; p.g.fillRect(0, 0, p.w, p.h); pfd(p.g, style === "airbus" ? p.h : Math.floor(p.h * 1.15), p.h, vals, style); }
+      else if (name === "pfdR") { p.g.fillStyle = "#04060A"; p.g.fillRect(0, 0, p.w, p.h); nd(p.g, p.w, p.h, vals, style, 0); }
+      else paintPage(name, p.g, p.w, p.h, vals, style);
       // (the page into its place: WebGL's rows run bottom up, the texture's v from the bottom as the quads take it)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);
     }
