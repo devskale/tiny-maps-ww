@@ -39,10 +39,10 @@ void main() {
   else if (a_m < 5.5 || a_m > 6.5 && a_m < 7.5 || a_m > 9.5 && a_m < 10.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   else if (a_m < 6.5) c = 7;
   else if (a_m < 8.5) { float k = a_m - 8.0; c = k > 0.04 && k < 0.08 ? 5 : k > 0.08 && k < 0.13 ? 6 : k > 0.13 && k < 0.18 ? 5 : 4; }
-  else if (a_m < 9.5) c = 8; else if (a_m < 11.5) c = 7; else if (a_m < 12.5) c = 2; else if (a_m > 14.1 && a_m < 14.3) c = 3; else if (a_m > 13.5 && a_m < 18.5) c = 9;
+  else if (a_m < 9.5) c = 8; else if (a_m < 11.5) c = 7; else if (a_m < 12.5) c = 2; else if (a_m > 14.1 && a_m < 14.3) c = 3; else if (a_m > 13.5 && a_m < 20.5) c = 9;
   if (u_hide > 0.5 && (c >= 3 && c <= 6)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   if (a_m > 7.5 && a_m < 8.5) gearMove(p, n, vm, a_o, a_z, u_gear, u_air, u_steer);
-  if (a_m > 13.5 && a_m < 18.5) surfMove(p, n, vm, a_o, a_z, u_ms);
+  if (a_m > 13.5 && a_m < 20.5) surfMove(p, n, vm, a_o, a_z, u_ms);
   v_c = c;
   gl_Position = u_vp * vec4(p, 1.0);
 }`;
