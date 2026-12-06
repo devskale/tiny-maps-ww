@@ -146,6 +146,10 @@ function climb(d, small) {
 }
 // the runways, ready for use: per airport flat metres around its middle, per runway both directions (from the end
 // it starts at: unit vectors along and to the left, length, width, heading)
+// aircraft on the ground along the taxiway network (site/ground.mjs, loaded with the runways; the checks set it)
+let GROUND = null;
+export function useGround(g) { GROUND = g; }
+
 export function prepareRunways(list) {
   return (list || []).map((a) => {
     const kx = 111320 * Math.cos(a.lat * R), ky = 111320, dirs = [];
@@ -277,6 +281,8 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
       p.err = { at: nowMs, hDur: Math.max(pDur, clamp(dh / 4, 3, Math.max(10, dh / 12))), pDur };
     }
   }
+  // (on the ground at an airport with its network: where along the taxiways it heads, see site/ground.mjs)
+  GROUND?.reading(p, b, nowMs);
   p.base = b;
   // (its way as read, a place every 4 s at most, half an hour: the flown part of its route on the map)
   const tr = p.trail || (p.trail = []), lt = tr[tr.length - 1];
@@ -379,7 +385,10 @@ export function advance(p, T, nowMs, dt, stats = null) {
   if (F && ft > 1e-4) Object.assign(p.free, { ve: ((lon - F.lon) * 111320 * cl) / ft, vn: ((lat - F.lat) * 111320) / ft, vz: (h - F.h) / ft, om: wrap(hdg - F.hdg) / ft });
   else if (F) Object.assign(p.free, { ve: F.ve, vn: F.vn, vz: F.vz, om: F.om });
   let P = { lat, lon, h, hdg, v: n.v };
-  if (p.rw) P = onRunway(p, P, n, dt, nowMs);
+  // (the runway logic, unless the taxiway network has it on the ground: then it waits, and starts afresh from where
+  // the aircraft is drawn when it takes over)
+  if (p.rw && !p.gr?.active) P = onRunway(p, P, n, dt, nowMs);
+  if (GROUND) P = GROUND.step(p, P, b, T, nowMs, dt);
   // (the height drawn never moves faster than the reading's own climb or descent and 15 m/s more, except on a
   // runway's line held fully: letting go of a glide path, a go-around seen late climbs away, it does not jump)
   if (p.pose && dt > 0 && !(p.rw?.target && p.rw.K > 0.99)) {
@@ -517,6 +526,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   if (TEST) window.__airStats = stats;
   // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
   import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); }).catch(() => {});
+  // the taxiway networks (OpenStreetMap, site/data/taxiways), an airport's when an aircraft is on the ground there
+  const ver = new URL(import.meta.url).search;
+  import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => useGround(m.createGround((icao) =>
+    fetch(new URL(`./data/taxiways/${icao}.json${ver}`, import.meta.url)).then((r) => (r.ok ? r.json() : null))))).catch(() => {});
   // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
   // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
   function pavement(list) {
