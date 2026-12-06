@@ -37,7 +37,7 @@ cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.hei
 const gl = cv.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 const geo = geometry();
 const VS = `#version 300 es
-uniform mat4 u_vp; uniform float u_outline; uniform float u_pxm; uniform float u_gear; uniform float u_air; uniform float u_hd;
+uniform mat4 u_vp; uniform float u_outline; uniform float u_pxm; uniform float u_gear; uniform float u_air; uniform float u_steer; uniform float u_hd;
 in vec3 a_p; in vec3 a_n; in float a_m; in vec3 a_o; in vec4 a_z;
 out vec3 v_n; out float v_m; out vec4 v_z; out vec2 v_uv; out float v_bl;
 ${GEAR_GLSL}
@@ -46,7 +46,7 @@ void main() {
   v_m = a_m; v_z = a_z; v_uv = vec2(0.0); v_bl = 0.0;
   if (a_m > 4.5 && a_m < 5.5 || a_m > 6.5 && a_m < 7.5 || a_m > 9.5 && a_m < 10.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  if (a_m > 7.5 && a_m < 8.5) { gearMove(p, n, v_m, a_o, a_z, u_gear, u_air); v_z = vec4(0.0); }
+  if (a_m > 7.5 && a_m < 8.5) { gearMove(p, n, v_m, a_o, a_z, u_gear, u_air, u_steer); v_z = vec4(0.0); }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; }
   if (u_outline > 0.5) { p += a_o * 1.5 * u_pxm; v_m = -1.0; }
   float c = cos(u_hd), s = sin(u_hd);
@@ -122,7 +122,7 @@ models.forEach((id, i) => {
     vp = mul(persp(0.62, a, 0.5, 600), look(e, tgt, [0, 0, 1]));
     pxm = (d * 0.62) / h;
   }
-  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), Number(gear)); gl.uniform1f(U("u_air"), Number(q.get("air") ?? (Number(gear) > 0.999 && Number(gear) < 1.5 ? 0 : 1))); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
+  gl.uniformMatrix4fv(U("u_vp"), false, vp); gl.uniform1f(U("u_pxm"), pxm); gl.uniform1f(U("u_gear"), Number(gear)); gl.uniform1f(U("u_steer"), -Number(q.get("steer") || 0) * Math.PI / 180); gl.uniform1f(U("u_air"), Number(q.get("air") ?? (Number(gear) > 0.999 && Number(gear) < 1.5 ? 0 : 1))); gl.uniform1f(U("u_hd"), hd); gl.uniform1f(U("u_lrot"), view === "side" ? -2.2 : view === "front" ? -0.9 : 0);
   gl.uniform3fv(U("u_icol"), hex(AIR[code] || "#556479")); gl.uniform1i(U("u_lv"), lv);
   const mi = q.get("lod") === "low" ? geo.low[id] : geo.detail[id], mesh = geo.meshes[mi];
   gl.clear(gl.DEPTH_BUFFER_BIT);

@@ -173,6 +173,9 @@ for (const [id, [fam, own]] of Object.entries(TYPES)) {
   sp.ed = sp.engT.d; sp.el = sp.engT.l; sp.tt = sp.tail === "T";
   sp.wl ??= { fence: 0.9, sharklet: 2.4, blended: 2.4, at: 2.0, canted: 2.7, curved: 3.0 }[sp.tip] || 0;
   if (sp.tip === "fence" && fam === "a380") sp.wl = 2.3;
+  // (the wheelbase, for the nose wheel's steering angle in a turn; the tiller's limit, degrees)
+  sp.wb = sp.gx ? sp.gx[1] - sp.gx[0] : sp.main * sp.L - (sp.ngx ?? Math.max(sp.ln * sp.D * 0.55, 2.0));
+  sp.steerMax ??= { a320: 75, b737: 78, b777: 70, b747: 70, a380: 70, b787: 70, a350: 70, a330: 72, a340: 72, b767: 65, b757: 65 }[fam] || 60;
   SPEC[id] = sp;
 }
 // the small aircraft keep their older plainer shapes (built in single() and heli())
@@ -824,12 +827,14 @@ export function geometry() {
       }
       return top;
     };
-    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9 } = {}) => {
+    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9, steer = false } = {}) => {
       const top = stowTop(x, y, top0, n, r, fold), hinge = [x, y, top], len = top - (ground + r);
       box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, hinge, fold);
       if (sdoor) { const o = Math.sign(sdoor); box([x - sw / 2, y + o * 0.12, top - len * Math.abs(sdoor)], [x + sw / 2, y + o * 0.16, top], 8.06, hinge, fold); }
       const rows = n <= 2 ? [0] : n === 4 ? [-1.1, 1.1] : [-2.2, 0, 2.2], bog = rows.length > 1;
-      const bm = bog ? 8.2 + clamp(len, 0, 9.9) * 0.002 : 8, bo = bog ? [x, y, ground + r] : hinge, bz = bog ? [...fold, tilt] : fold;
+      const bm = bog ? 8.2 + clamp(len, 0, 9.9) * 0.002 : steer ? 8.3 : 8, bo = bog ? [x, y, ground + r] : hinge, bz = bog ? [...fold, tilt] : fold;
+      // (a steered leg: the axle across under the strut and the torque links behind it turn with the wheels)
+      if (steer) { box([x - 0.06, y - ww * 0.75 - 0.07, ground + r - 0.06], [x + 0.06, y + ww * 0.75 + 0.07, ground + r + 0.06], 8.3, hinge, fold); box([x - r * 0.9, y - 0.05, ground + r + 0.05], [x - 0.08, y + 0.05, ground + r + r * 0.9], 8.3, hinge, fold); }
       if (bog) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], bm, bo, bz);
       for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bo, hi ? 10 : 6, bz, bm);
       return { len, top, half: bog ? r * (Math.abs(rows[0]) + 1.15) : r * 1.1, wy: ww * 1.3 + 0.14 };
@@ -845,7 +850,7 @@ export function geometry() {
     if (hi) {
       const xn = sp.gx ? x0 - sp.gx[0] : sp.ngx ? x0 - sp.ngx : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
       // (the nose gear forward into its bay: the doors ahead of the strut open and close again, the aft ones ride on it)
-      const N = legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0]), nxm = x0 - xn;
+      const N = legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0], { steer: true }), nxm = x0 - xn;
       if (jet) {
         box([xn - 0.16, -N.wy * 0.9, botAt(nxm) - Math.min(0.8, N.len * 0.4)], [xn - 0.12, N.wy * 0.9, botAt(nxm) + 0.02], 8.06, [xn, 0, N.top], [0, -Q, 0]);
         for (const s of [1, -1]) door(nxm - N.len - nr * 1.2, nxm - N.len * 0.42, s * N.wy, s * 0.02);
@@ -1018,7 +1023,8 @@ export function geometry() {
    hangar page. g: the gear's state, 0 up to 1 down, linear in time over the sequence, plus 2 while it is coming up;
    air: 0 on the ground to 1 in the air (the bogies tilt once off the ground). The parts (a_m): 8 a leg (strut, small
    wheels), 8.06 a door fixed to a leg (its outside painted), 8.1 and 8.15 a door of the bay (inside and outside) that
-   opens and closes again, 8.2 + 0.002 x the leg's length a bogie (beam and wheels: tilts about its pivot a_o, then
+   opens and closes again, 8.3 the nose wheels, axle and torque links (turned by the steering about the strut), 8.2 + 0.002 x
+   the leg's length a bogie (beam and wheels: tilts about its pivot a_o, then
    folds with the leg about the hinge above it). A leg folds about its hinge a_o by its axis times angle (a_z.xyz); a
    door opens about its hinge line a_o by a_z.xyz; a bogie's tilt in flight and as stowed (degrees, packed) is in a_z.w.
    Coming up: the doors open (the first 13 % of the time), the legs fold in with an easing in and out, the doors close
@@ -1026,7 +1032,7 @@ export function geometry() {
    last part), the doors close again ---------- */
 export const GEAR_GLSL = `
 vec3 gearRot(vec3 d, vec3 ax, float an) { float c = cos(an), s = sin(an); return d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c); }
-void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air) {
+void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air, float steer) {
   bool up = g > 1.5;
   float t = up ? 3.0 - g : g, fold, door;
   if (up) { fold = smoothstep(0.14, 0.86, t); door = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.86, 1.0, t)); }
@@ -1045,7 +1051,13 @@ void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g
     return;
   }
   vec3 h = o;
-  if (k > 0.18) {
+  // (the nose wheels, their axle and torque links: turned about the strut by the steering angle, radians, left positive)
+  if (k > 0.27) {
+    float c = cos(steer), s = sin(steer);
+    vec2 q = p.xy - o.xy; p.xy = o.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
+    k = 0.0;
+  }
+  else if (k > 0.18) {
     // (a bogie: tilted about its pivot in the air, level on the ground; to its stowing angle as the gear comes up and
     // back to its flying one once down. z.w: degrees + 50, the stowing one's times 100)
     float ta = mod(z.w, 100.0) - 50.0, ts = floor(z.w / 100.0 + 0.001) - 50.0;

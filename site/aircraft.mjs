@@ -638,6 +638,13 @@ function attitude(p, P, dt) {
   p.gear = clamp(p.gear + (down ? 1 : -1) * dt / 9, 0, 1);
   // (off the ground: the bogies hang tilted; at touchdown they come level as the rear or front wheels meet the runway)
   p.airS = prev ? clamp((p.airS ?? 0) + (up ? 1 : -1) * dt / 0.6, 0, 1) : up ? 1 : 0;
+  // (the nose wheel's steering, degrees, right positive: on the ground and slow, the angle of the turn being drawn
+  // (atan of the wheelbase over its radius, the radius from the turn rate and the speed), up to the tiller's limit;
+  // eased so it does not twitch. A value set by the ground code this frame (p.steerT) wins)
+  // (standing it keeps its angle; pushed back the turn is the other way round)
+  const stT = p.steerT != null ? p.steerT : up || sp.fixed || !(sp.wb > 0) || p.vh >= 15 ? 0 : p.vh < 0.5 ? p.steer ?? 0
+    : clamp(Math.atan2(sp.wb * p.om * R, Math.max(p.vh, 0.8)) / R, -sp.steerMax, sp.steerMax) * (1 - smooth(10, 15, p.vh)) * (p.gr?.active && p.gr.reverse ? -1 : 1);
+  p.steer = prev ? (p.steer ?? 0) + (stT - (p.steer ?? 0)) * Math.min(1, dt / 0.5) : stT;
   p.hdg = P.hdg;
   p.pose = { lat: P.lat, lon: P.lon, h: P.h };
 }
@@ -1012,7 +1019,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
         // (the gear: its share down, plus 2 while it comes up, see GEAR_GLSL; how far off the ground, for the bogies' tilt)
         inst[i + 12] = sp.fixed ? 1 : p.gear + (p.gearDown === false ? 2 : 0); inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
-        inst[i + 14] = p.airS ?? 0; inst[i + 15] = 0;
+        inst[i + 14] = p.airS ?? 0; inst[i + 15] = -(p.steer || 0) * R;
         inst[i + 19] = liveryOf(p.cs);
         // the shadow straight under it (from zoom 9: further out it is too small to see): its own outline from above
         // (wings, tail, engines), turned with its heading. Drawn twice: the core, darker, and a little wider and
@@ -1411,7 +1418,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const dt = Math.min(0.1, (performance.now() - lastPoseAt) / 1000), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
-        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null };
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0 };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },
@@ -1487,7 +1494,7 @@ void main() {
   if (u_outline > 0.5 && a_m > 7.5 && a_m < 9.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   // (the gear: legs, bogies and doors as it comes up and goes down, see GEAR_GLSL in site/aircraft-shapes.mjs)
   bool gear = a_m > 7.5 && a_m < 8.5;
-  if (gear) { gearMove(p, n, v_m, a_o, a_z, i_h, i_x.x); }
+  if (gear) { gearMove(p, n, v_m, a_o, a_z, i_h, i_x.x, i_x.y); }
   if (a_m > 8.5 && a_m < 9.5) { v_uv = a_o.xy; v_bl = a_o.z; v_z = i_ph; }
   // (the paint's coordinates and the livery, see site/aircraft-shapes.mjs)
   v_q = gear ? vec4(0.0) : a_z; v_lv = int(i_lv + 0.5);
