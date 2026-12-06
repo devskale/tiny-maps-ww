@@ -4347,9 +4347,17 @@ function flyStep() {
     const [tl, tt] = off(lat, lon, look, 300);
     cam = lookAt([lon, lat, alt], [tl, tt, Math.max(0, alt - 300 * Math.tan((Math.max(-20, down) * Math.PI) / 180))]);
   } else {
-    // (behind it, further the faster and the higher it flies; beside it on its right, twice its length away)
-    const D = f.view === "side" ? S * 2.2 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
-    const b = f.view === "side" ? f.bear + 90 : f.bear + 180, up = f.view === "side" ? S * 0.12 : D * 0.2 + S * 0.15;
+    // (behind it, further the faster and the higher it flies; beside it on its right, four lengths away and a little
+    // above. Beside it the camera's place round the aircraft is eased slowly, over about three seconds: turned with
+    // every small swing of the heading, the aircraft seemed to rock to and fro in the frame)
+    const D = f.view === "side" ? S * 4 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    let b = f.view === "side" ? f.bear + 90 : f.bear + 180;
+    const up = f.view === "side" ? S * 0.45 : D * 0.2 + S * 0.15;
+    if (f.view === "side") {
+      const k = Math.min(1, dt / 3), want = [Math.sin(b * Math.PI / 180), Math.cos(b * Math.PI / 180)];
+      f.sideDir = f.sideDir ? [f.sideDir[0] + (want[0] - f.sideDir[0]) * k, f.sideDir[1] + (want[1] - f.sideDir[1]) * k] : want;
+      b = (Math.atan2(f.sideDir[0], f.sideDir[1]) * 180) / Math.PI;
+    } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
     cam.bearing += f.lookB;
