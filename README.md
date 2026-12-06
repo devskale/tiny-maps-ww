@@ -37,8 +37,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   Marble on the globe, EOX's Sentinel-2 cloudless mosaic of 2016 closer in, and the aerial photos of the countries and
   regions that share theirs openly (so far Bavaria, Switzerland, Czechia, South Tyrol, the Netherlands, France, Spain,
   Luxembourg, Flanders, Brussels, Estonia, and in Germany besides Bavaria Berlin, Brandenburg, Saxony, Thuringia,
-  Lower Saxony, Rhineland-Palatinate, Bremen, Hamburg and North Rhine-Westphalia), each cut to its border.
-  Where there are none, the game look comes back close up.
+  Lower Saxony, Rhineland-Palatinate, Bremen, Hamburg and North Rhine-Westphalia; the USA without Alaska, Japan and
+  Uruguay), each cut to its border. Where there are none, the game look comes back close up.
 
 ## Public transport, live
 
@@ -245,7 +245,11 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   CC BY 4.0; Rhineland-Palatinate: © GeoBasis-DE / LVermGeoRP, dl-de/by-2-0; Bremen: Landesamt GeoInformation Bremen,
   CC BY 4.0; Hamburg: Freie und Hansestadt Hamburg, LGV, dl-de/by-2-0; North Rhine-Westphalia: © Land NRW,
   dl-de/zero-2-0), each cut to its border from OpenStreetMap
-  (`scripts/ortho_borders.py`). All of them painted over in the browser.
+  (`scripts/ortho_borders.py`); the USA (USDA, USGS The National Map: Orthoimagery, public domain; the 48 states,
+  Hawaii, Puerto Rico and the US Virgin Islands), Japan (地理院タイル, 全国最新写真（シームレス）, 国土地理院 /
+  Geospatial Information Authority of Japan, [tile list](https://maps.gsi.go.jp/development/ichiran.html)) and Uruguay
+  (ortoimágenes 2017-2018, IDE Uruguay, Licencia de Datos Abiertos – Uruguay), by Natural Earth's outlines, their
+  coasts drawn by the services themselves. All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
