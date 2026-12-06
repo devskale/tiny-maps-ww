@@ -40,12 +40,13 @@ export function camOrient(att, look) {
   const r = sub(mul(Rt, Math.cos(y)), mul(F, Math.sin(y)));
   const bearing = Math.atan2(d[0], d[1]) / R, pitch = 90 + Math.asin(clamp(d[2], -1, 1)) / R;
   const b = bearing * R, r0 = [Math.cos(b), -Math.sin(b), 0], u0 = cross(r0, d);
-  const roll = Math.atan2(dot(r, u0), dot(r, r0)) / R;
+  // (MapLibre rolls the other way round: its positive roll is a bank to the left)
+  const roll = -Math.atan2(dot(r, u0), dot(r, r0)) / R;
   return { bearing, pitch, roll };
 }
 // the view's axes in the aircraft's frame from the map's bearing, pitch and roll (the inverse of camOrient)
 export function viewAxes(att, bearing, pitch, roll) {
-  const b = bearing * R, e = (pitch - 90) * R, q = roll * R;
+  const b = bearing * R, e = (pitch - 90) * R, q = -roll * R;
   const d = [Math.sin(b) * Math.cos(e), Math.cos(b) * Math.cos(e), Math.sin(e)];
   const r0 = [Math.cos(b), -Math.sin(b), 0], u0 = cross(r0, d);
   const r = add(mul(r0, Math.cos(q)), mul(u0, Math.sin(q))), u = cross(r, d);
