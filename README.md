@@ -36,7 +36,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   basemap.at's aerial photos (Vienna from the City's own), the rest of the world from satellite pictures: NASA's Blue
   Marble on the globe, EOX's Sentinel-2 cloudless mosaic of 2016 closer in, and the aerial photos of the countries and
   regions that share theirs openly (so far Bavaria, Switzerland, Czechia, South Tyrol, the Netherlands, France, Spain,
-  Luxembourg, Flanders, Brussels and Estonia), each cut to its border.
+  Luxembourg, Flanders, Brussels, Estonia, and in Germany besides Bavaria Berlin, Brandenburg, Saxony, Thuringia,
+  Lower Saxony, Rhineland-Palatinate, Bremen, Hamburg and North Rhine-Westphalia), each cut to its border.
   Where there are none, the game look comes back close up.
 
 ## Public transport, live
@@ -242,7 +243,11 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   CC BY 4.0), South Tyrol (Autonome Provinz Bozen, CC BY 4.0), the Netherlands (Beeldmateriaal.nl via PDOK, CC BY 4.0),
   France (© IGN BD ORTHO, Licence Ouverte 2.0), Spain (PNOA, CC BY 4.0 scne.es), Luxembourg (ACT, geoportail.lu, CC0),
   Flanders (Digitaal Vlaanderen, Vlaamse Open Data Licentie), Brussels (UrbIS, CC0), Estonia (Maa- ja Ruumiamet, open
-  data licence), each cut to its border from OpenStreetMap
+  data licence), the German Länder's digital orthophotos (Berlin: Geoportal Berlin, dl-de/zero-2-0; Brandenburg:
+  © GeoBasis-DE/LGB, dl-de/by-2-0; Saxony: GeoSN, dl-de/by-2-0; Thuringia: © GDI-Th, CC BY 4.0; Lower Saxony: LGLN,
+  CC BY 4.0; Rhineland-Palatinate: © GeoBasis-DE / LVermGeoRP, dl-de/by-2-0; Bremen: Landesamt GeoInformation Bremen,
+  CC BY 4.0; Hamburg: Freie und Hansestadt Hamburg, LGV, dl-de/by-2-0; North Rhine-Westphalia: © Land NRW,
+  dl-de/zero-2-0), each cut to its border from OpenStreetMap
   (`scripts/ortho_borders.py`). All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.

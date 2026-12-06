@@ -1110,7 +1110,7 @@ folder, not in the repository.
   by the fuselage, stowed the folded leg and door lay on top of the wing root (A320 family 0.27 m, A330 1 m, 777 and
   A380 0.8 m and more). Now the hinge lies in the wing box: under the upper skin over the strut door's width and,
   folded, 0.16 m under it all the way across to the fuselage (`wingCap`, from the airfoil as the mesh has it). The
-  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it in the last eighth of the fold
+  part of the leg inside the fuselage moves up by the hinge's drop and in by 0.84 of it over the second half of the fold
   (packed in `a_z.w`, see `GEAR_GLSL`), so the wheels stow where the high hinge had them. The A380's body gear lies
   its six-wheel bogie flat as it folds aft (a stowing tilt over 45 degrees turns with the leg; standing on end its
   wheels came out of the fuselage's sides) and the body gear's doors are hinged under the belly, not on its side. The
