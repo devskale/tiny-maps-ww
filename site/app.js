@@ -4611,6 +4611,12 @@ function flyStep() {
   f.last = { ground: a.ground, gs: a.gs };
   // (the height callouts: every frame against the drawn height, in the cockpit and the chase view)
   if (f.cabin && (f.view === "cockpit" || f.view === "chase") && flySound() && a.cls !== "H") f.cabin.radioAlt(P.h, { ground: a.ground });
+  // (where the sound is heard from, twelve times a second: in the cockpit, or outside at the camera, f.ear from the last
+  // frame's camera, turned as it looks)
+  if (f.cabin && now - (f.sndAt || 0) > 80) {
+    f.sndAt = now;
+    f.cabin.listen({ view: f.view, ear: f.ear, hdg: P.hdg, bearing: (f.cam?.bearing ?? f.bear) + f.lookB, pitch: Math.max(0, Math.min(89, (f.cam?.pitch ?? 70) + f.lookP)), v: P.v });
+  }
   if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
@@ -4698,6 +4704,8 @@ function flyStep() {
     } else f.sideDir = null;
     const [lon, lat] = off(P.lat, P.lon, b, D);
     cam = lookAt([lon, lat, P.drawnH + up], [P.lon, P.lat, P.drawnH + S * 0.1]);
+    // (the aircraft as heard from the camera: metres east, north and up)
+    f.ear = [-Math.sin(b * Math.PI / 180) * D, -Math.cos(b * Math.PI / 180) * D, S * 0.1 - up];
   }
   if (!cam) return;
   // (the camera itself eased a little: the aircraft's pose is smooth, its heading's turns are not quite)
