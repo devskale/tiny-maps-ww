@@ -347,45 +347,81 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   }
-  // the levers where the phase has them (thrust: idle back, climb, take-off forward; Airbus in its detents)
+  // the levers where the phase has them: thrust (Airbus in its detents: FLX MCT on the take-off, TOGA on a go-around,
+  // CL in flight with the autothrust, IDLE on the ground, reverse after landing; the others by the fan speed), the flap
+  // lever in its gate step, the speed brake lever pulled with the spoilers, the gear lever. Each handle shaped as its
+  // maker's: the Airbus thrust levers' grey paddles with the red A/THR buttons and the reverse latches, the flap lever's
+  // grip, the speed brake's; the Boeing T-handles with the TO/GA and A/T disconnect switches, the piggyback reverse
+  // levers, the flap lever's handle; their slots in the pedestal's top
   function levers() {
     const ph = vals.phase, airbus = spec.pedestal?.kind === "airbus";
     const rev = (vals.rev ?? (ph === "rollout" ? 1 : 0)) > 0.2;
-    const th = rev ? -34 : airbus ? ({ takeoff: 26, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
-    // (the flap lever in its detent, aft for more; the speed brake lever pulled aft with the spoilers; the gear lever)
+    const th = rev ? -34 : airbus ? ({ takeoff: 19, goaround: 26, taxi: -24, parked: -24, rollout: -24 }[ph] ?? 2) : mix(-24, 26, clamp((n1 - 0.2) / 0.75, 0, 1));
     const fi = Math.max(0, DETENTS.indexOf(vals.flapDetent)) / (DETENTS.length - 1), sp = Math.round(clamp(vals.spoiler ?? 0, 0, 1) * 10) / 10;
-    const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown;
+    const key = Math.round(th) + ":" + fi.toFixed(3) + ":" + sp + ":" + !!vals.gearDown + ":" + rev;
     if (key === leverKey || !S.levers) return;
     leverKey = key;
-    const m = new Mesh();
+    const m = new Mesh(), grey = col("#BFC4C9"), dark = col("#1E2125"), ivory = col("#DCD7CA"), metal = col("#8E959C");
     for (const L of S.levers) {
       if (L.kind === "gear") {
         // (the gear lever on the panel: its knob, a wheel, up or down in its slot)
         const dn = vals.gearDown, base = at(L.F, L.u, L.v, 0.0), tip = at(L.F, L.u, L.v + (dn ? -0.055 : 0.055), 0.075);
         m.tube([base, tip], 0.007, col("#B9BEC3"), { occ: 0.6, m: 5, seg: 8 });
         m.cyl(frame(tip, L.F.u, L.F.v, L.F.w), 0, 0, -0.008, 0.008, 0.024, 0.024, col("#E4E6E8"), { occ: 0.7, seg: 20, capC: col("#CFD3D6") });
+        m.cyl(frame(tip, L.F.u, L.F.v, L.F.w), 0, 0, -0.0085, 0.0085, 0.0245, 0.0245, col("#9AA0A6"), { occ: 0.7, seg: 20, cap: false });
         continue;
       }
       const a = (L.kind === "thrust" || L.kind === "power" ? th : L.kind === "flap" ? -6 - fi * 38 : L.kind === "cond" ? 18 : L.kind === "brake" ? -8 - sp * 36 : -20) * R;
       const tip = [L.base[0] + Math.sin(a) * L.len, L.base[1], L.base[2] + Math.cos(a) * L.len];
-      m.tube([L.base, tip], 0.008, col("#8E959C"), { occ: 0.7, m: 5, seg: 8 });
-      const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]);
+      // (the slot the lever runs in: dark, along its travel, in the quadrant's top)
+      const sl = L.kind === "thrust" || L.kind === "power" ? 0.11 : 0.07;
+      m.box(frame([L.base[0], L.base[1], L.base[2] + 0.001], [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, 0, 0.006, sl, 0.002, col("#08090A"), { occ: 0.4 });
+      m.tube([L.base, tip], L.kind === "thrust" ? 0.0075 : 0.006, airbus ? metal : dark, { occ: 0.7, m: 5, seg: 8 });
+      const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]), s = Math.sign(L.y) || 1;
       if (L.handle === "airbus") {
-        m.box(Fh, 0, -0.004, 0.0, 0.026, 0.02, 0.026, col("#C6CBD0"), { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
-        m.box(Fh, 0, -0.022, 0.0, 0.0265, 0.008, 0.0265, col("#26292D"), { r: 0.006, bevel: 0.003, occ: 0.85 });
-        const s = Math.sign(L.y) || 1;
-        m.cyl(frame(at(Fh, -s * 0.027, 0.004, 0.0), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.006, 0.006, col("#C21F26"), { occ: 0.9, seg: 12 });
-      }
-      else if (L.handle === "boeing") m.cyl(frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]), 0, 0, -0.03, 0.03, 0.014, 0.014, L.c, { occ: 0.85, m: 5, seg: 12 });
-      else if (L.handle === "power") m.box(Fh, 0, 0, 0, 0.045, 0.02, 0.025, col("#2A2D31"), { r: 0.01, bevel: 0.008, occ: 0.85, m: 5 });
+        // (the paddle: light grey, rounded, a darker band where the hand grips, the A/THR button outboard, the latch ahead)
+        m.box(Fh, 0, 0, 0.004, 0.025, 0.016, 0.03, grey, { r: 0.012, bevel: 0.007, occ: 0.85, m: 5 });
+        m.box(Fh, 0, 0, -0.024, 0.0255, 0.0165, 0.006, col("#3A3F45"), { r: 0.012, bevel: 0.003, occ: 0.85 });
+        m.box(Fh, 0, 0.001, 0.034, 0.018, 0.002, 0.0015, col("#F2F2EE"), { occ: 0.9 });
+        m.cyl(frame(at(Fh, -s * 0.026, -0.004, 0.01), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.0065, 0.0065, col("#C21F26"), { occ: 0.9, seg: 12 });
+        m.box(Fh, 0, 0.02, -0.012, 0.012, 0.004, 0.012, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
+      } else if (L.handle === "boeing") {
+        // (the T-handle across the lever, the TO/GA switch on its front, the A/T disconnect at its outboard end)
+        const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+        m.cyl(Fb, 0, 0, -0.032, 0.032, 0.0115, 0.0115, ivory, { occ: 0.85, m: 5, seg: 14, capC: col("#C9C4B6") });
+        m.cyl(frame(at(Fb, -0.012, 0, 0.0), [0, 1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.005, 0.004, 0.004, dark, { occ: 0.9, seg: 8 });
+        m.cyl(Fb, 0, 0, s * 0.032, s * 0.036, 0.006, 0.006, dark, { occ: 0.9, seg: 10 });
+        // (the reverse lever riding on the front of the thrust lever: up when reverse is selected)
+        const ra = (rev ? 40 : 0) * R, rb = at(Fh, 0, 0.012, -0.05), rt = add(rb, [Math.cos(a) * 0.01 - Math.sin(ra) * 0.0, 0, 0.035 + (rev ? 0.02 : 0)]);
+        m.tube([rb, rt], 0.004, dark, { occ: 0.8, seg: 6 });
+        m.box(frame(rt, [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, 0, 0.012, 0.006, 0.005, dark, { r: 0.003, bevel: 0.002, occ: 0.8 });
+      } else if (L.handle === "power") m.box(Fh, 0, 0, 0, 0.045, 0.02, 0.025, col("#2A2D31"), { r: 0.01, bevel: 0.008, occ: 0.85, m: 5 });
       else if (L.handle === "cond") m.box(Fh, 0, 0, 0, 0.02, 0.02, 0.02, L.c, { r: 0.008, bevel: 0.006, occ: 0.85 });
-      else if (L.handle === "flap") m.box(Fh, 0, 0, 0, 0.022, 0.016, 0.016, L.c, { bevel: 0.006, occ: 0.85 });
-      else m.box(Fh, 0, 0, 0, 0.018, 0.03, 0.014, L.c, { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
+      else if (L.handle === "flap") {
+        if (airbus) {
+          // (the Airbus flap lever: a grey grip across, its trigger under it)
+          m.box(Fh, 0, 0, 0.006, 0.03, 0.011, 0.016, grey, { r: 0.008, bevel: 0.005, occ: 0.85, m: 5 });
+          m.box(Fh, 0, -0.012, -0.004, 0.014, 0.003, 0.008, dark, { occ: 0.85 });
+        } else {
+          // (the Boeing flap handle: shaped like a flap, light grey, across the lever)
+          m.box(Fh, 0, 0.006, 0.004, 0.028, 0.02, 0.006, col("#D5D7D9"), { r: 0.006, bevel: 0.004, occ: 0.85, m: 5 });
+          m.box(Fh, 0, -0.012, 0.004, 0.028, 0.004, 0.009, col("#AEB2B6"), { r: 0.003, bevel: 0.002, occ: 0.85 });
+        }
+      } else if (L.kind === "brake") {
+        if (airbus) {
+          // (the speed brake lever: a dark grip, ARM when pulled up on the ground)
+          m.box(Fh, 0, 0, 0.004, 0.012, 0.022, 0.014, col("#2C3035"), { r: 0.008, bevel: 0.005, occ: 0.85, m: 5 });
+          m.box(Fh, 0, 0, 0.019, 0.009, 0.016, 0.002, col("#D8DCE0"), { occ: 0.9 });
+        } else {
+          const Fb = frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+          m.cyl(Fb, 0, 0, -0.026, 0.026, 0.009, 0.009, col("#C9CDD1"), { occ: 0.85, m: 5, seg: 12 });
+        }
+      } else m.box(Fh, 0, 0, 0, 0.018, 0.03, 0.014, L.c, { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
     }
     const d = m.data();
     gl.bindBuffer(gl.ARRAY_BUFFER, lvbo); gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.DYNAMIC_DRAW);
     gl.bindVertexArray(lvao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, libo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ix, gl.DYNAMIC_DRAW); gl.bindVertexArray(null);
-    leverCount = d.ix.length;
+    leverCount = d.ix.length; stats.leverTris = leverCount / 3;
   }
 
   // the projection and view: the map's field of view and middle, a near plane a few centimetres out

@@ -172,7 +172,8 @@ class Mesh {
     const seg = o.seg || 14, occ = o.occ ?? 1, m = o.m ?? 0, P = [];
     for (let i = 0; i <= seg; i++) {
       const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      P.push([at(F, x + ca * r0, y + sa * r0, z0), at(F, x + ca * r1, y + sa * r1, z1)]);
+      const kn = o.knurl && i % 2 ? 1 - o.knurl : 1;
+      P.push([at(F, x + ca * r0 * kn, y + sa * r0 * kn, z0), at(F, x + ca * r1 * kn, y + sa * r1 * kn, z1)]);
     }
     const base = this.n;
     for (let i = 0; i <= seg; i++) {

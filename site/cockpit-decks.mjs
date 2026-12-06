@@ -367,8 +367,8 @@ function glareshield(m, spec, S, C, tile, ring) {
     // (its knobs and the windows over them, where the layout has them: site/cockpit-panels.mjs)
     const L = AP[styleOf(spec.th)], U = (f) => (f - 0.5) * g.ap.w, V = (f) => (0.5 - f) * g.ap.h, d = g.ap.d;
     for (const f of L.knobs) {
-      m.cyl(Fa, U(f), V(L.ky), d, d + 0.016, 0.0165, 0.0155, C("knob"), { capC: C("knob", 1.5), occ: 0.9, m: 5, seg: 18 });
-      m.cyl(Fa, U(f), V(L.ky), d + 0.016, d + 0.026, 0.0115, 0.0105, C("knob", 1.25), { capC: C("knob", 1.8), occ: 0.9, m: 5, seg: 16 });
+      m.cyl(Fa, U(f), V(L.ky), d, d + 0.016, 0.0165, 0.0155, C("knob"), { capC: C("knob", 1.5), occ: 0.9, m: 5, seg: 24, knurl: 0.07 });
+      m.cyl(Fa, U(f), V(L.ky), d + 0.016, d + 0.026, 0.0115, 0.0105, C("knob", 1.25), { capC: C("knob", 1.8), occ: 0.9, m: 5, seg: 20, knurl: 0.06 });
     }
     if (L.wheel) m.box(Fa, U(L.wheel), V(L.ky), d + 0.006, 0.008, 0.016, 0.006, col("#202326"), { r: 0.006, bevel: 0.003, occ: 0.9, m: 5 });
     L.windows.forEach((f, i) => S.displays.push({ page: "lcd", sub: [i, 0, L.windows.length, 1], F: Fa, x: U(f), y: V(L.wy), z: d + 0.001, w: g.ap.w * L.ww, h: g.ap.h * L.wh }));
@@ -376,7 +376,7 @@ function glareshield(m, spec, S, C, tile, ring) {
       const yy = g.efis * s, xx = lipL[0][1] - 0.004 - Math.max(0, Math.abs(yy) - 0.5) * 0.1;
       const Fe = panelFrame([xx, yy, z], 4), E = EFIS[styleOf(spec.th)], ew = g.efisW, eh = g.ap.h * 0.95;
       m.box(Fe, 0, 0, 0.015, ew / 2, eh / 2, 0.015, C("ap"), { uv: tile("efis"), bevel: 0.005, occ: 0.85 });
-      for (const f of E.knobs) m.cyl(Fe, (f - 0.5) * ew, (0.5 - E.ky) * eh, 0.03, 0.046, 0.015, 0.0135, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5, seg: 16 });
+      for (const f of E.knobs) m.cyl(Fe, (f - 0.5) * ew, (0.5 - E.ky) * eh, 0.03, 0.046, 0.015, 0.0135, C("knob"), { capC: C("knob", 1.6), occ: 0.9, m: 5, seg: 20, knurl: 0.07 });
       if (E.window) S.displays.push({ page: "baro", F: Fe, x: (E.window[0] - 0.5) * ew, y: (0.5 - E.window[1]) * eh, z: 0.0305, w: E.window[2] * ew, h: E.window[3] * eh });
     }
   }
@@ -488,7 +488,7 @@ function pedestal(m, spec, S, C, tile, o) {
     const gw = 0.075;
     for (const s of [1, -1]) {
       const Fg = frame([qx, s * gw, qz + 0.05], [s > 0 ? -1 : 1, 0, 0], [0, 0, 1], [0, s, 0]);
-      m.box(Fg, 0, 0, 0.003, 0.12, 0.045, 0.003, C("panel", 0.7), { uv: tile("thr"), bevel: 0.002, occ: 0.7 });
+      m.box(Fg, 0, 0, 0.003, 0.12, 0.045, 0.003, C("panel", 0.7), { uv: tile("thr"), bevel: 0.002, occ: 0.7, back: true, side: C("panel", 0.5) });
       const Fw = frame([qx - 0.02, s * (gw + 0.05), qz - 0.01], [1, 0, 0], [0, 0, 1], [0, s, 0]);
       m.cyl(Fw, 0, 0, -0.016, 0.016, 0.095, 0.095, col("#17191C"), { seg: 32, occ: 0.6, capC: col("#1E2125") });
       m.cyl(Fw, 0, 0, -0.004, 0.004, 0.0965, 0.0965, col("#E2E2DC"), { seg: 32, occ: 0.6, cap: false });
