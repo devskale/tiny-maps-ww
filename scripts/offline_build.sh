@@ -10,7 +10,7 @@
 #   OFFLINE_HOME=/a/big/disk sh scripts/offline_build.sh world      the world overview (zoom 0 to 6) as well
 #
 # The world overview reads the whole planet: about 96 GB downloaded once (aria2c, checked against its MD5), filtered
-# with osmium to what zoom 0 to 6 draws (scripts/offline_world_filter.txt, about 8 GB), the planet deleted right
+# with osmium to what zoom 0 to 6 draws (scripts/offline_world_filter.txt, about 14 GB), the planet deleted right
 # after, then Planetiler on the filtered file. Needs osmium (OSMIUM=, e.g. a container: "podman run --rm -v
 # $OFFLINE_HOME:$OFFLINE_HOME localhost/osmium osmium"), about 110 GB free on OFFLINE_HOME while it runs, an hour or
 # two. The other packages are cut again with it, so run it on the same day as the rest.
@@ -69,8 +69,10 @@ if [ "$1" = "world" ]; then
     nice -n 10 ${OSMIUM:-osmium} tags-filter "$d/$planet" -e "$d/filter.txt" -o "$d/welt-z6.osm.pbf" --overwrite
     rm -f "$d/$planet"
   fi
+  # (without fetching Wikidata: for the whole planet that is hours of waiting on its rate limit; the names already in
+  # the cache are used, the rest come from OpenStreetMap's own name:xx tags)
   (cd "$d" && nice -n 10 "$JAVA" -Xmx24g -DEPSG-HSQL.directory="$d/geotools" -jar "$JAR" --osm-path="$d/welt-z6.osm.pbf" \
-    --download --download-threads=4 --data-dir="$d/data" --force --fetch-wikidata --wikidata-cache="$HOME_DIR/data/wikidata-welt.json" \
+    --download --download-threads=4 --data-dir="$d/data" --force --wikidata-cache="$HOME_DIR/data/wikidata-welt.json" \
     --output="$d/welt.mbtiles" --maxzoom=6 --storage=mmap --nodemap-type=sparsearray \
     --languages=default,tok --transliterate=false --building-hide-outlines-with-parts=true > planetiler.log 2>&1) \
     || { tail -n 20 "$d/planetiler.log" >&2; exit 1; }

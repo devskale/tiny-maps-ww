@@ -1,5 +1,5 @@
 # What the OpenMapTiles layers draw at zoom 0 to 6, for the world overview (scripts/offline_build.sh world):
-# osmium tags-filter keeps these and what they refer to (the nodes of a way, the members of a relation), about 8 %
+# osmium tags-filter keeps these and what they refer to (the nodes of a way, the members of a relation), about 15 %
 # of the planet. Checked on the Austria extract: zoom 3 to 6 built from the filtered file and from the whole one have
 # the same features in every layer and class. Natural Earth (landcover, the coarse water, rivers and lakes) and the
 # ocean polygons come as Planetiler fetches them.
