@@ -178,6 +178,29 @@ export const PANELS = {
       }
     }
   },
+  // the levers' gate plate: the detents' marks and names along the arc
+  thrGate(g, q, w, h, th, r, s) {
+    g.fillStyle = shade(th.panel, -0.25); g.fillRect(0, 0, w, h);
+    const marks = [["REV", 0.08], ["IDLE", 0.3], ["CL", 0.55], ["FLX\nMCT", 0.76], ["TOGA", 0.93]];
+    g.strokeStyle = th.legend; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w * 0.04, h * 0.72); g.lineTo(w * 0.96, h * 0.72); g.stroke();
+    for (const [t, u] of marks) { g.beginPath(); g.moveTo(u * w, h * 0.6); g.lineTo(u * w, h * 0.84); g.stroke(); say(g, q, t, u * w, h * 0.32, h * 0.2, th); }
+  },
+  // the engine masters' panel: ENG 1 and ENG 2 with ON and OFF, the mode's positions round its knob
+  engMaster(g, q, w, h, th, r, s) {
+    g.fillStyle = shade(th.panel, -0.1); g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    for (const [u, t] of [[0.29, "ENG 2"], [0.71, "ENG 1"]]) { say(g, q, t, u * w, h * 0.12, h * 0.1, th); say(g, q, "ON", u * w, h * 0.3, h * 0.085, th); say(g, q, "OFF", u * w, h * 0.86, h * 0.085, th); }
+    say(g, q, "MODE", w * 0.5, h * 0.12, h * 0.09, th);
+    for (const [t, a] of [["CRANK", -60], ["NORM", 0], ["IGN\nSTART", 60]]) say(g, q, t, w * 0.5 + Math.sin(a * R) * h * 0.28, h * 0.55 - Math.cos(a * R) * h * 0.24, h * 0.07, th);
+  },
+  // the flaps' gate: its positions
+  flapGate(g, q, w, h, th, r, s) {
+    g.fillStyle = shade(th.panel, -0.2); g.fillRect(0, 0, w, h);
+    g.fillStyle = "#0E1012"; g.fillRect(w * 0.44, h * 0.08, w * 0.12, h * 0.84);
+    say(g, q, "FLAPS", w * 0.5, h * 0.05, h * 0.07, th);
+    ["0", "1", "2", "3", "FULL"].forEach((t, i) => say(g, q, t, w * 0.25, h * (0.15 + i * 0.18), h * 0.09, th));
+  },
   // the main panel round the screens: plain sub-panels, a recess round each screen, and the controls that are there
   // on the real one, labelled (the screens' places in th.panelRects: [u, v, w, h] shares of the panel)
   mainReal(g, q, w, h, th, r, s) {

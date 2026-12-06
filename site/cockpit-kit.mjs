@@ -196,7 +196,7 @@ class Mesh {
       const nx = norm(cross(t, ref)), ny = cross(t, nx);
       for (let j = 0; j <= seg; j++) {
         const a = (j / seg) * Math.PI * 2, n = add(mul(nx, Math.cos(a)), mul(ny, Math.sin(a)));
-        this.vert(add(path[i], mul(n, r)), n, c, occ, null, m);
+        this.vert(add(path[i], mul(n, Array.isArray(r) ? r[i] : r)), n, c, occ, null, m);
       }
     }
     for (let i = 0; i + 1 < path.length; i++) for (let j = 0; j < seg; j++) {

@@ -314,7 +314,12 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       const tip = [L.base[0] + Math.sin(a) * L.len, L.base[1], L.base[2] + Math.cos(a) * L.len];
       m.tube([L.base, tip], 0.008, col("#8E959C"), { occ: 0.7, m: 5, seg: 8 });
       const Fh = frame(tip, [0, -1, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)]);
-      if (L.handle === "airbus") m.box(Fh, 0, 0, 0.0, 0.03, 0.022, 0.022, L.c, { r: 0.012, bevel: 0.008, occ: 0.85, m: 5 });
+      if (L.handle === "airbus") {
+        m.box(Fh, 0, -0.004, 0.0, 0.026, 0.02, 0.026, col("#C6CBD0"), { r: 0.01, bevel: 0.006, occ: 0.85, m: 5 });
+        m.box(Fh, 0, -0.022, 0.0, 0.0265, 0.008, 0.0265, col("#26292D"), { r: 0.006, bevel: 0.003, occ: 0.85 });
+        const s = Math.sign(L.y) || 1;
+        m.cyl(frame(at(Fh, -s * 0.027, 0.004, 0.0), [0, 0, 1], [1, 0, 0], [0, s, 0]), 0, 0, -0.003, 0.004, 0.006, 0.006, col("#C21F26"), { occ: 0.9, seg: 12 });
+      }
       else if (L.handle === "boeing") m.cyl(frame(tip, [0, 0, 1], [1, 0, 0], [0, 1, 0]), 0, 0, -0.03, 0.03, 0.014, 0.014, L.c, { occ: 0.85, m: 5, seg: 12 });
       else if (L.handle === "power") m.box(Fh, 0, 0, 0, 0.045, 0.02, 0.025, col("#2A2D31"), { r: 0.01, bevel: 0.008, occ: 0.85, m: 5 });
       else if (L.handle === "cond") m.box(Fh, 0, 0, 0, 0.02, 0.02, 0.02, L.c, { r: 0.008, bevel: 0.006, occ: 0.85 });

@@ -33,7 +33,7 @@ const AIRBUS = { style: "airbus", panel: "#61717F", lining: "#A7B2BC", frame: "#
 const BOEING = { style: "boeing", panel: "#34393E", lining: "#6B7278", frame: "#555C62", glare: "#1C1F22", ap: "#41474D", floor: "#26292C", seat: "#4A5058", seat2: "#383D43",
   legend: "#E6E9EC", glowLegend: "#F2F2EE", knob: "#25292E", knobHi: "#A0A7AE", digits: "#F4F1E8", screws: 1, lever: "#E9E6DF" };
 const TILES = (oh, extra = []) => [["main", 2048, 560, "mainReal", 3], ["oh", 900, 1300, "overheadReal", 7], ["fcu", 1100, 150, "apReal", 5], ["efis", 420, 150, "efisReal", 9],
-  ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ...extra];
+  ["ped", 420, 500, "pedestal", 11], ["mcdu", 420, 340, "mcduPad", 13], ["side", 300, 180, "side", 17], ["plain", 128, 128, "fill", 2], ["thr", 300, 120, "thrGate", 31], ["eng", 420, 200, "engMaster", 37], ["flapg", 200, 160, "flapGate", 41], ...extra];
 
 // a family from another with some numbers changed (objects merged one level deep)
 const like = (base, o) => {
@@ -239,7 +239,7 @@ export function build(spec, o = {}) {
       const cz = spec.console.z, cw = spec.console.w, y0 = ys[0] * 0.97, x0 = side[0][0] - 0.12;
       const Fc = frame([mix(x0, rear + 0.2, 0.5), s * (y0 - cw / 2), cz], [0, -s, 0], [1, 0, 0], [0, 0, 1]);
       const half = (x0 - rear - 0.2) / 2;
-      m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.7, bevel: 0.012, side: C("lining", 0.6) });
+      m.prism(Fc, [[-cw / 2, -half], [cw / 2, -half], [cw / 2, half], [-cw / 2, half]], fl - cz, 0, C("panel", 0.95), { uv: tile("side"), occ: 0.42, bevel: 0.012, side: C("lining", 0.6) });
     }
   }
   /* on each side: a sun visor folded up over the first side window, the sliding window's handle */
@@ -413,18 +413,44 @@ function pedestal(m, spec, S, C, tile, o) {
   if (p.kind === "turboprop") {
     for (let i = 0; i < 2; i++) lever(w * 0.5 - i * w * 0.32, 0.17, "power", col("#2B2F34"), "power", i);
     for (let i = 0; i < 2; i++) lever(-w * 0.18 - i * w * 0.32, 0.13, "cond", col("#8A2A22"), "cond", i);
-  } else for (let i = 0; i < n; i++) lever((i - (n - 1) / 2) * -0.07, p.kind === "airbus" ? 0.15 : 0.18, p.kind, C("lever"), "thrust", i);
+  } else for (let i = 0; i < n; i++) lever((i - (n - 1) / 2) * (p.kind === "airbus" ? -0.06 : -0.07), p.kind === "airbus" ? 0.16 : 0.18, p.kind, C("lever"), "thrust", i);
   // (the speed brake lever left, the flaps' right on the Boeing and its like; Airbus: the trim wheels a side of the quadrant)
   if (p.kind !== "turboprop") {
-    S.levers.push({ base: [qx - 0.03, qw + 0.035, qz + 0.02], y: qw + 0.035, len: 0.13, handle: "brake", c: col("#5A6067"), kind: "brake" });
-    S.levers.push({ base: [qx - 0.05, -qw - 0.035, qz + 0.02], y: -qw - 0.035, len: 0.12, handle: "flap", c: col("#E8E8E2"), kind: "flap" });
+    const by = p.kind === "airbus" ? 0.075 + 0.12 : qw + 0.035;
+    S.levers.push({ base: [qx - 0.03, by, qz + 0.02], y: by, len: 0.13, handle: "brake", c: col("#5A6067"), kind: "brake" });
+    S.levers.push({ base: [qx - 0.05, -by, qz + 0.02], y: -by, len: 0.12, handle: "flap", c: col("#E8E8E2"), kind: "flap" });
   }
-  if (p.trim || p.kind === "airbus") {
-    const r = p.trim ? 0.14 : 0.09;
+  // the Airbus quadrant: its gate plates a side of the levers (TOGA, FLX MCT, CL, IDLE, REV), the pitch trim wheels
+  // outboard of them with their white stripes, the engine masters and the ENG MODE knob aft, the flaps' gate right
+  if (p.kind === "airbus") {
+    const gw = 0.075;
+    for (const s of [1, -1]) {
+      const Fg = frame([qx, s * gw, qz + 0.05], [s > 0 ? -1 : 1, 0, 0], [0, 0, 1], [0, s, 0]);
+      m.box(Fg, 0, 0, 0.003, 0.12, 0.045, 0.003, C("panel", 0.7), { uv: tile("thr"), bevel: 0.002, occ: 0.7 });
+      const Fw = frame([qx - 0.02, s * (gw + 0.05), qz - 0.01], [1, 0, 0], [0, 0, 1], [0, s, 0]);
+      m.cyl(Fw, 0, 0, -0.016, 0.016, 0.095, 0.095, col("#17191C"), { seg: 32, occ: 0.6, capC: col("#1E2125") });
+      m.cyl(Fw, 0, 0, -0.004, 0.004, 0.0965, 0.0965, col("#E2E2DC"), { seg: 32, occ: 0.6, cap: false });
+    }
+    // (the engine masters: two levers in their guarded panel, the mode knob between)
+    const xe = qx - 0.24, Fe = frame([xe, 0, zs - 0.005], [0, -1, 0], [1, 0, 0], [0.03, 0, 1]);
+    m.box(Fe, 0, 0, 0.004, 0.13, 0.06, 0.004, C("panel", 0.85), { uv: tile("eng"), bevel: 0.003, occ: 0.6 });
+    for (const s of [1, -1]) {
+      m.box(Fe, s * 0.07, 0, 0.018, 0.004, 0.035, 0.012, col("#8E1B1B"), { bevel: 0.002, occ: 0.6 });
+      m.box(Fe, s * 0.04, 0, 0.018, 0.004, 0.035, 0.012, col("#8E1B1B"), { bevel: 0.002, occ: 0.6 });
+      m.cyl(Fe, s * 0.055, 0.0, 0.008, 0.016, 0.009, 0.009, col("#2A2D31"), { occ: 0.6 });
+      m.tube([at(Fe, s * 0.055, 0, 0.014), at(Fe, s * 0.055, -0.012, 0.05)], 0.0045, col("#B9BEC3"), { occ: 0.7, m: 5, seg: 8 });
+      m.cyl(frame(at(Fe, s * 0.055, -0.013, 0.052), Fe.u, Fe.v, Fe.w), 0, 0, -0.008, 0.008, 0.009, 0.009, col("#1C1F23"), { occ: 0.7, seg: 12 });
+    }
+    m.cyl(Fe, 0, -0.01, 0.008, 0.024, 0.016, 0.014, col("#23272C"), { capC: col("#3A3F45"), occ: 0.7, m: 5, seg: 16 });
+    // (the flaps' gate, right of the quadrant)
+    const Ff = frame([qx - 0.06, -(gw + 0.12), zs + 0.004], [0, -1, 0], [1, 0, 0], [0.03, 0, 1]);
+    m.box(Ff, 0, 0, 0.003, 0.035, 0.06, 0.003, C("panel", 0.8), { uv: tile("flapg"), bevel: 0.002, occ: 0.6 });
+  }
+  if (p.trim) {
+    const r = 0.14;
     for (const s of [1, -1]) {
       const Fw = frame([qx - (p.trim ? 0.06 : 0), s * (w + (p.trim ? 0.012 : -0.0)), zs - (p.trim ? 0.1 : 0.02)], [1, 0, 0], [0, 0, 1], [0, s, 0]);
-      if (p.kind === "airbus" && s < 0) continue;
-      const Fw2 = p.kind === "airbus" ? frame([qx, qw + 0.03, qz - 0.02], [1, 0, 0], [0, 0, 1], [0, 1, 0]) : Fw;
+      const Fw2 = Fw;
       m.cyl(Fw2, 0, 0, -0.02, 0.02, r, r, col("#1A1C1F"), { seg: 28, occ: 0.6, capC: col("#202326") });
       // (the white stripe round the wheel)
       m.cyl(Fw2, 0, 0, 0.0, 0.021, r * 1.004, r * 1.004, col("#D8D8D2"), { seg: 28, occ: 0.6, cap: false });
@@ -449,12 +475,15 @@ function controls(m, spec, S, C, tile) {
     if (spec.sidestick && spec.console) {
       const cz = spec.console.z, y = s * (spec.wall - spec.console.w * 0.55), x = 0.22;
       const Fb = frame([x, y, cz], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
-      m.cyl(Fb, 0, 0, 0, 0.03, 0.055, 0.04, col("#15171A"), { seg: 16, occ: 0.8 });
-      // (the stick, leaning a little forward and out, its grip and the button on top)
-      const base = [x, y, cz + 0.03], top = [x + 0.025, y + s * 0.01, cz + 0.17];
-      m.tube([base, lerp3(base, top, 0.5), top], 0.017, col("#1B1E22"), { occ: 0.85 });
-      m.tube([add(top, [-0.01, 0, -0.04]), add(top, [0.004, 0, 0.0]), add(top, [0.012, 0, 0.025])], 0.026, col("#23272C"), { occ: 0.9, seg: 12 });
-      m.cyl(frame(add(top, [0.012, 0, 0.03]), [0, -1, 0], [1, 0, 0], [0, 0, 1]), 0, 0, -0.004, 0.006, 0.012, 0.01, col("#B3262C"), { occ: 0.9 });
+      m.box(Fb, 0, 0, 0.002, 0.065, 0.085, 0.003, col("#1A1C1F"), { r: 0.012, bevel: 0.002, occ: 0.8 });
+      for (let k = 0; k < 4; k++) m.cyl(Fb, 0, 0, 0.004 + k * 0.011, 0.004 + (k + 1) * 0.011, 0.05 - k * 0.0065, 0.046 - k * 0.0065, col(k % 2 ? "#1D1F22" : "#131517"), { seg: 20, occ: 0.8, cap: k === 3 });
+      const P0 = [[0, 0, 0.044], [0.006, 0.003, 0.08], [0.014, 0.007, 0.12], [0.02, 0.009, 0.15], [0.024, 0.01, 0.172], [0.026, 0.01, 0.186]].map(([a, b, c]) => [x + a, y + s * b, cz + c]);
+      m.tube(P0, [0.012, 0.018, 0.023, 0.024, 0.02, 0.008], col("#1E2125"), { occ: 0.9, seg: 16, m: 5 });
+      m.cyl(frame([x + 0.022, y - s * 0.004, cz + 0.184], [0, -1, 0], [1, 0, 0], [0.15, 0, 1]), 0, 0, -0.004, 0.005, 0.0075, 0.007, col("#C21F26"), { occ: 0.9, seg: 12 });
+      m.box(frame([x + 0.042, y + s * 0.008, cz + 0.135], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.007, 0.012, 0.005, col("#3A3E43"), { r: 0.003, bevel: 0.002, occ: 0.85, m: 5 });
+      const Ft = frame([x + 0.2, y + s * 0.02, cz + 0.004], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
+      m.cyl(Ft, 0, 0, 0, 0.014, 0.048, 0.046, col("#202326"), { seg: 24, occ: 0.8, capC: col("#2A2E33") });
+      m.cyl(Ft, 0.03, 0.0, 0.014, 0.04, 0.007, 0.006, col("#2A2E33"), { occ: 0.85, m: 5 });
       // (the armrest beside it, inboard)
       const Fa = frame([x - 0.25, y - s * 0.12, cz + 0.12], [0, -1, 0], [1, 0, 0], [0, 0, 1]);
       m.box(Fa, 0, 0, 0, 0.035, 0.14, 0.025, C("seat2"), { r: 0.03, bevel: 0.015, occ: 0.6, m: 6 });
