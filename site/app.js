@@ -4328,7 +4328,7 @@ function stopFly(quiet = false, note = "") {
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
-  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
+  f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.arr?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   cockpit3dOff(f);
   cockpitSky(f, false);
@@ -4509,6 +4509,12 @@ function flyPhase(f, a, P) {
         onSaid: (id) => { if (id === "cabin-boarding") (f.said ??= new Set()).add("climb"); } });
     }).catch(() => {});
   }
+  // (the arrival: once it has landed while flown along, or it is seen arriving on the ground; see site/departure.mjs)
+  if (!f.arr && f.cabin && a.ground && (f.wasAir || /^L:/.test(a.st || ""))) import(`./departure.mjs?v=${V}`).then((m) => {
+    if (flying !== f || f.arr) return;
+    f.arr = m.createArrival({ cabin: f.cabin, quiet: () => !flySound(), say: (key) => cabinSay(f, key, { airline: a.airline || f.info?.airline?.name || "", city, cs: a.cs || "" }) });
+  }).catch(() => {});
+  if (f.arr) { const g = air.groundOf?.(f.hex); f.arr.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, here: g?.here ?? null, landed: true }); }
   if (f.dep) {
     const g = air.groundOf?.(f.hex);
     f.dep.step({ t: performance.now() / 1000, ground: a.ground, gs: a.gs ?? 0, v: P.v ?? 0, ft: (P.h ?? 0) / 0.3048, push: !!g?.push, lined: !!g?.lined, roll: !!g?.roll,
@@ -4886,7 +4892,8 @@ function flyStep(ts) {
     // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
     // off, the usual end of a flight, said so; gone in the air: out of range)
     const parked = f.last?.ground && (f.last.gs ?? 0) < 30;
-    if (now - f.lostAt > 4000) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
+    // (parked at the gate: the arrival's sounds may still be running; they end first, two and a half minutes at most)
+    if (now - f.lostAt > 4000 && !(parked && f.arr?.busy() && now - f.lostAt < 150000)) stopFly(false, tr(parked ? "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet." : "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.", { cs: f.label }));
     return;
   }
   f.lostAt = 0;
