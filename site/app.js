@@ -1234,7 +1234,7 @@ map.on("mousemove", (e) => {
       tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f.properties.i); showTip(f, point); } }, 140);
     // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page,
     // whose own pointer rule for the city names sets it back on every move)
-    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && vehicles?.pick?.(point) ? "pointer" : ""; setHover(-1); tip.hidden = true; }
+    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(-1); tip.hidden = true; }
   });
 });
 map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });
@@ -1529,7 +1529,7 @@ map.on("click", (e) => {
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
-  if (vehicles?.hit(e.point)) return;
+  if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) return;
   // (an aircraft too, over the blips: it may fly right over an airport)
   if (air?.hit(e.point)) return;
   // a saved place's heart sits over the blips, so it comes first
@@ -1826,7 +1826,7 @@ function shareLink(kind) {
     title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
     at = flying.label;
   } else if (kind === "vehicle" || kind === "ride") {
-    const v = shownVehicle, key = riding?.key ?? v.key, k = vehicles?.state(key)?.k ?? v.k;
+    const v = shownVehicle, key = riding?.key ?? v.key, k = vehOf(key)?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
     const stop = v.stops[Math.min(v.stops.length - 1, Math.max(0, k + 1))];
     p.set("map", `16.5/${r5(stop.pos[1])}/${r5(stop.pos[0])}/0/50`);
@@ -1990,9 +1990,12 @@ function openSharedPlace({ pos, name }) {
 function openSharedTrip(o) {
   const until = Date.now() + 20000;
   let seq = goSeq;
+  // (a train's trip: the trains' set, whose region is loaded once the map is there, so it is waited for a while)
+  const train = o.hint >= RAIL_KEYS;
   const waitForVehicles = (hint = true) => {
     if (seq !== goSeq) return;
-    if (!vehicles) { if (vehOn() && Date.now() < until) setTimeout(waitForVehicles, 300); return; }
+    const vehicles = train ? trains?.veh : vehiclesNow();
+    if (!vehicles) { if ((train ? trainsOn() : vehOn()) && Date.now() < until) setTimeout(() => waitForVehicles(hint), 300); return; }
     let key = null, other = false, leaves = 0, first = null;
     if (hint && vehicles.isTrip?.(o.hint, o.line, o.to) && vehicles.where(o.hint)) key = o.hint;
     else {
@@ -2000,6 +2003,7 @@ function openSharedTrip(o) {
       if (hit) { key = hit.key; other = true; leaves = hit.leaves || 0; first = [hit.x, hit.y]; }
     }
     if (new URLSearchParams(location.search).has("test")) window.__shared = { ...o, key, other, leaves };
+    if (key == null && train && Date.now() < until) { setTimeout(() => waitForVehicles(hint), 500); return; }
     if (key == null) { flash(tr("Gerade fährt keine {line} Richtung {to}.", { line: o.line, to: o.to })); return; }
     const note = o.ride && other ? tr("Die geteilte Fahrt ist vorbei. Du fährst in der nächsten mit.") : "";
     // (said at once: the next one may still wait at its first stop, where the map goes to meet it)
@@ -2008,6 +2012,7 @@ function openSharedTrip(o) {
     const at = vehicles.where(key) || first;
     if (at) map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 16.4) });
     const go = ++goSeq, stop = Date.now() + 15000 + Math.max(0, Math.min(900, leaves - 120)) * 1000;
+    seq = goSeq;
     const tryOpen = () => {
       if (go !== goSeq) return;
       if (vehicles.open(key)) {
@@ -2290,7 +2295,7 @@ function closeCard() {
     $("cardEgo").textContent = tr("Fahrersicht");
   }
   $("cardRide").hidden = true;
-  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
+  $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead(); vehicles?.follow(null); trains?.veh.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
   map.getSource("veh-stops")?.setData({ type: "FeatureCollection", features: [] });
@@ -2847,7 +2852,7 @@ async function maybeVehicles() {
   const at = transitAt(map.getCenter().toArray());
   if (!at || at === vehCity) return;
   // another city's Öffis: the ones before leave the map (their card, a ride along with them end)
-  if (vehicles) { if (riding) stopRide(); if ($("card").dataset.kind === "fahrzeug") closeCard(); vehicles.remove(); vehicles = null; }
+  if (vehicles) { if (riding && !trains?.owns(riding.key)) stopRide(); if ($("card").dataset.kind === "fahrzeug" && !trains?.owns(shownVehicle?.key)) closeCard(); vehicles.remove(); vehicles = null; }
   vehCity = at;
   if (at !== "wien") return capitalVehicles(at);
   vehLoading = true;
@@ -2925,6 +2930,36 @@ async function capitalVehicles(slug) {
 }
 map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
+/* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
+   the city's, anywhere over Austria from zoom 10, switched off in the settings ("Züge auf der Karte"). Only between
+   the timetable's first and last day: after its last, none (a quiet note) until the next year's is built ---------- */
+let trains = null, trainsLoading = false, trainsNone = false;
+const RAIL_KEYS = 50000 * 1e6;
+const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
+// (the set a trip's key belongs to: a train's, else the city's)
+const vehOf = (key) => (key >= RAIL_KEYS ? trains?.veh : vehicles) || null;
+const vehiclesNow = () => vehicles;
+// the day in Austria as YYYYMMDD (?test: window.__railToday)
+const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
+async function maybeTrains() {
+  if (trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < 10) return;
+  const c = map.getCenter();
+  if (c.lng < 9.3 || c.lng > 17.3 || c.lat < 46.3 || c.lat > 49.1) return;
+  trainsLoading = true;
+  const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
+  const t = rail && mod ? await rail.startRail(map, maplibregl, {
+    vehicles: mod, base: "/data/rail", v: DV, today: austriaDay,
+    onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
+    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30",
+    beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
+  }).catch(() => null) : null;
+  trainsLoading = false;
+  if (!t) return;
+  if (!trainsOn()) { t.remove(); return; }
+  trains = t;
+}
+map.on("moveend", maybeTrains);
+map.once("idle", maybeTrains);
 // the U-Bahn drawn on the track of each direction (OpenStreetMap's, the same the trains run on): two tracks per line,
 // each train in the middle of its own. A line without such a course keeps the network's one line
 // how smoothly the vehicles move (the settings): about 30 frames a second, 60, or fewer far out to save power
@@ -3572,6 +3607,8 @@ function showVehicle(v) {
   const [pre, post] = tr("Richtung {to}", { to: "\u0000" }).split("\u0000");
   $("cardName").replaceChildren(Object.assign(document.createElement("small"), { className: "card-to", textContent: (pre || post || "").trim() }), document.createTextNode(v.towards));
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
+  // (a train of the ÖBB timetable: its number and type, and that it is drawn by the timetable, not live)
+  const veh = vehOf(v.key), train = v.train;
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   adLine(v.ad);
@@ -3582,7 +3619,7 @@ function showVehicle(v) {
   let shown = "", asked = -1, liveLate = 0;
   const draw = (st) => {
     $("cardKind").hidden = false;
-    $("cardKind").textContent = [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")].filter(Boolean).join(" · ");
+    $("cardKind").textContent = (train ? [train.num, train.type, tr("Nach Fahrplan, nicht live")] : [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")]).filter(Boolean).join(" · ");
     // a stop twice in a row (the last one's two platforms at a loop) is shown once
     // the times as the vehicle really runs; when it runs late, the timetable's time beside them, struck through
     // late as the Wiener Linien count it (the same as the line under the title), known from the reading at once
@@ -3609,14 +3646,23 @@ function showVehicle(v) {
       list.append(...behind.map((x) => row(x, "is-past")), ...ahead.map((x, i) => row(x, i === 0 ? "is-next" : "")));
       const notes = [];
       if (ahead.length <= 1) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
-      $("cardDeps").replaceChildren(...notes, list);
+      // (a train: whose timetable it is, as its licence asks)
+      const src = [];
+      if (train && trains) {
+        const p = Object.assign(document.createElement("p"), { className: "stop-src" });
+        const [pre, post] = tr("Fahrplan: {source}", { source: "\u0000" }).split("\u0000");
+        p.append(pre, Object.assign(document.createElement("a"), { href: trains.source, target: "_blank", rel: "noopener", textContent: trains.credit }), ", ",
+          Object.assign(document.createElement("a"), { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener", textContent: trains.licence }), post || "");
+        src.push(p);
+      }
+      $("cardDeps").replaceChildren(...notes, list, ...src);
     }
     // the Wiener Linien's word on it (late, air-conditioned, low-floor), asked again at each next stop
-    if (ahead[0] && st.k !== asked) { asked = st.k; vehicleLive({ ...v, live: st.live }, st.late ? { ...ahead[0], sec: ahead[0].sec - st.late } : ahead[0]).then((sec) => { if (sec != null) { liveLate = sec; shown = ""; } }); }
+    if (ahead[0] && st.k !== asked && !train) { asked = st.k; vehicleLive({ ...v, live: st.live }, st.late ? { ...ahead[0], sec: ahead[0].sec - st.late } : ahead[0]).then((sec) => { if (sec != null) { liveLate = sec; shown = ""; } }); }
   };
-  draw(vehicles?.state(v.key) || { k: v.k, t0: v.t0, live: v.live });
+  draw(veh?.state(v.key) || { k: v.k, t0: v.t0, live: v.live });
   $("cardDeps").hidden = false;
-  $("cardRide").hidden = !vehicles?.ride;
+  $("cardRide").hidden = !veh?.ride;
   $("cardRide").textContent = tr("Mitfahren");
   $("cardRide").onclick = () => (riding ? stopRide() : startRide(v));
   card.hidden = false;
@@ -3624,14 +3670,14 @@ function showVehicle(v) {
   renderSave();
   document.body.classList.add("card-open");
   queueMicrotask(camLimits);
-  vehicles?.follow(v.key);
+  veh?.follow(v.key);
   // the network's own line of this U-Bahn steps aside while its train is shown: one line, the train's, not two side by side
   if (map.getLayer("ubahn")) map.setFilter("ubahn", v.kind === "metro" ? ["!=", ["get", "ref"], v.line] : null);
   depTimer = setInterval(() => {
-    const st = vehicles?.state(v.key);
+    const st = veh?.state(v.key);
     if (st && $("card").dataset.kind === "fahrzeug") draw(st);
     // turned at its terminus: the card goes on with the trip it became (unless following or riding takes care of it)
-    else if (!st && $("card").dataset.kind === "fahrzeug" && !following && !riding) { const next = vehicles?.turnedInto?.(v.key); if (next != null) vehicles.open(next); }
+    else if (!st && $("card").dataset.kind === "fahrzeug" && !following && !riding) { const next = veh?.turnedInto?.(v.key); if (next != null) veh.open(next); }
   }, 2000);
   const src = map.getSource("veh-route");
   const data = { type: "Feature", geometry: { type: "LineString", coordinates: v.shape }, properties: { c: v.colour } };
@@ -3643,13 +3689,13 @@ function showVehicle(v) {
     map.addLayer({ id: "veh-route", type: "line", source: "veh-route", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 8], "line-opacity": 0.75 } },
       // on the street under the houses, so a house in front hides it in 3D
-      map.getLayer("haus-3d") ? "haus-3d" : "vehicles");
+      map.getLayer("haus-3d") ? "haus-3d" : map.getLayer("vehicles") ? "vehicles" : map.getLayer("trains") ? "trains" : undefined);
     map.addSource("veh-stops", { type: "geojson", data: stops });
     map.addLayer({ id: "veh-stops", type: "circle", source: "veh-stops",
       paint: { "circle-color": "#FFFFFF", "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 14, 4.5, 17, 7], "circle-stroke-color": ["get", "c"],
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 17, 3.5], "circle-pitch-alignment": "map" } },
       // above the places' icons (the stations must show), below the vehicles' badges
-      map.getLayer("vehicles-badges") ? "vehicles-badges" : undefined);
+      map.getLayer("vehicles-badges") ? "vehicles-badges" : map.getLayer("trains-badges") ? "trains-badges" : undefined);
   }
 }
 
@@ -3688,7 +3734,7 @@ function followVehicle(key) {
   const step = () => {
     if (!following) return;
     // (turned at its terminus and gone on as its line's next trip: on with that one, its card too)
-    const next = vehicles?.turnedInto?.(following.key);
+    const vehicles = vehOf(following.key), next = vehicles?.turnedInto?.(following.key);
     // (only once its card has opened: the trip is drawn then. Until then the map stays with where it is)
     if (next != null) { const f = following; following = null; const ok = vehicles.open(next); following = f; if (ok) f.key = next; }
     const at = vehicles?.where(following.key) || (next != null ? vehicles.where(next) : null);
@@ -3743,21 +3789,21 @@ function announceStop(v, k) {
       speak(say({ de: "Endstation. Bitte alle aussteigen.", en: vt("Terminus. Please all get off.") }), true, true);
       return;
     }
-    const last = k + 1 === stops.length - 1;
-    const change = [...(m.get(next.name) || [])].filter((l) => l !== v.line).sort();
+    const last = k + 1 === stops.length - 1, train = !!v.train;
+    const change = [...new Set([...(m.get(next.name) || []), ...(train ? m.get(next.name.replace(/^Wien /, "")) || [] : [])])].filter((l) => l !== v.line).sort();
     const list = (arr, and) => (arr.length < 2 ? arr[0] : arr.slice(0, -1).join(", ") + ` ${and} ` + arr[arr.length - 1]);
-    sign.querySelector("small").textContent = last ? tr("Endstation {stop}", { stop: next.name }) : tr("Nächste Haltestelle");
+    sign.querySelector("small").textContent = last ? tr("Endstation {stop}", { stop: next.name }) : tr(train ? "Nächster Halt" : "Nächste Haltestelle");
     sign.querySelector("b").textContent = next.name;
     sign.querySelector(".ride-text span").textContent = change.length ? tr("Umsteigen zu {lines}", { lines: change.join(", ") }) : "";
     speak(say({
-      de: `Nächste Haltestelle: ${next.name}.${last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`,
+      de: `${train ? "Nächster Halt" : "Nächste Haltestelle"}: ${next.name}.${last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`,
       en: vt("Next stop: {stop}.", { stop: next.name }) + (last ? vt(" This is the last stop.") : "")
         + (change.length ? vt(change.length === 1 ? " Change for the {line}." : " Change for the {lines}.", { line: change[0], lines: list(change, vt("and")) }) : ""),
     }), true, true);
   });
 }
 function startRide(v) {
-  if (riding || !vehicles?.ride) return;
+  if (riding || !vehOf(v.key)?.ride) return;
   stopFollow();
   // the announcements need sound: opened inside the tap on Mitfahren (iOS plays nothing that a tap did not open, and
   // only as playback also with the ringer switch on silent), the voice loaded at once instead of at the first stop.
@@ -3787,6 +3833,7 @@ function startRide(v) {
   camLimits();
   const step = () => {
     if (!riding) return;
+    const vehicles = vehOf(riding.key);
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
       const was = riding; riding = null; vehicles.open(turned); riding = was;
@@ -3857,7 +3904,7 @@ function sideCam(r, now, dt) {
   const lenW = r.len ? ((r.len / 2 + 2) * f) / Math.max(80, (W - cw) / 2 - 16) : 0;
   const want = r.sideD || Math.max(SIDE_D, Math.min(70, Math.max((5.5 * f) / Math.max(1, H - pad), lenW)));
   r.sideAt = want;
-  const s = vehicles?.side?.(r.key, want);
+  const s = vehOf(r.key)?.side?.(r.key, want);
   if (!s) return;
   r.len = s.len;
   if (r.sbear == null) r.sbear = s.bearing;
@@ -4012,7 +4059,7 @@ function setView(view) {
   if (was === view) return;
   riding.ego = view === "ego"; riding.side = view === "side";
   rideBlips(view !== "top");
-  if (!riding.side) vehicles?.side?.(riding.key, -1);
+  if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
   rideLabels();
@@ -7611,6 +7658,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   const text = (v) => { document.body.dataset.text = v; $("setText").value = v; };
   text(localStorage.getItem("tv-text") || "m");
   $("setText").addEventListener("change", (e) => { localStorage.setItem("tv-text", e.target.value); text(e.target.value); });
+  $("setTrains").checked = trainsOn();
+  $("setTrains").addEventListener("change", (e) => {
+    localStorage.setItem("tv-rail", e.target.checked ? "on" : "off");
+    if (trains) { if (!e.target.checked && riding && trains.owns(riding.key)) stopRide(); if (!e.target.checked && $("card").dataset.kind === "fahrzeug" && trains.owns(shownVehicle?.key)) closeCard(); trains.show(e.target.checked); }
+    else maybeTrains();
+  });
   $("setVehicles").checked = vehOn();
   $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
   $("setBauten").checked = bkmOn;
@@ -7876,8 +7929,9 @@ let photo = null;
 // where the credit does not name one: Wiener Linien Open Data, CC BY 4.0)
 const transitCredit = () => {
   const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
-  if (!F?.credit) return "";
-  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.`;
+  const rail = trains && trainsOn() && map.getZoom() >= 10 ? ` ${trains.credit}, ${trains.licence}.` : "";
+  if (!F?.credit) return rail;
+  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
 };
 $("photoBtn")?.addEventListener("click", async () => {
   if (photo) { photo.close(); return; }
