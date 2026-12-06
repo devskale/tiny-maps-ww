@@ -198,8 +198,12 @@ export function predict(b, T, mode = null) {
 // to where it is drawn (fading out, see advance), and whether it is on a runway's line
 // (Tans: the answer's time, its rows' ages count back from it; T: now, both on the relay's clock)
 export function ingest(p, row, Tans, T, nowMs, apts = []) {
-  const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground] = row;
+  const [hex, cs, t, r, lat, lon, alt, gs, trk, vr, age, cls, st, ground, real] = row;
   const t0 = Tans - (age || 0), was = p.base;
+  // (how old the real reading behind this row is: the relay moves an aircraft on along its way when its reading is
+  // older than 15 s, the world's grid comes round every few minutes; an older relay sends no such column)
+  const prevReal = p.real ?? 0;
+  p.real = real ?? age ?? 0;
   // (the same reading again: compared with what came, not with the base the noise filter below made of it)
   if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
@@ -244,7 +248,15 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
     // difference gives way the slower the larger it is (a ground to air switch, a corrected altitude). (Compared at the
     // time it was last drawn: the frame after this one goes on from there without a stop)
     const Ts = p.free.T ?? T, n = predict(b, Ts, b.mode), F = p.free;
-    if (Math.hypot((F.lon - n.lon) * 111320 * Math.cos(n.lat * R), (F.lat - n.lat) * 111320) > 3000) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
+    const off = Math.hypot((F.lon - n.lon) * 111320 * Math.cos(n.lat * R), (F.lat - n.lat) * 111320);
+    // (where the relay had moved it on for minutes, the new place can be kilometres from where it is drawn: then it is
+    // blended in slowly, so slowly that the drawn aircraft never goes back nor stands: the error a smooth step takes
+    // away at most 1.5 times its share a second, kept under 60 % of the speed. Else as before: over 3 km taken at once)
+    // (also while such a slow blend is still under way: the next reading takes over from where it is drawn, as slowly)
+    const slow = p.err.pDur > 3 && nowMs - p.err.at < p.err.pDur * 1000;
+    const soft = b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000;
+    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : 3;
+    if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
     else {
       // (the old way: on from where it is drawn, at the speed, climb and turn it is drawn with; a runway's line and
       // profile come on top, see onRunway)
@@ -252,7 +264,7 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
       // (lifting off from a runway: the height from where it is drawn climbing, not from the ground the last reading
       // had it on)
       if (b.air && !was.air && p.pose && (p.rw?.mode === "to" || p.rw?.mode === "climb")) Object.assign(p.old, { h: p.pose.h, vz: p.vz });
-      p.err = { at: nowMs, hDur: clamp(Math.abs(p.old.h - n.h) / 4, 3, 10) };
+      p.err = { at: nowMs, hDur: Math.max(pDur, clamp(Math.abs(p.old.h - n.h) / 4, 3, 10)), pDur };
     }
   }
   p.base = b;
@@ -318,7 +330,7 @@ export function advance(p, T, nowMs, dt, stats = null) {
   const n = predict(b, T, b.mode);
   let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
   if (p.old) {
-    const g = smooth(0, 3000, nowMs - p.err.at), gh = smooth(0, p.err.hDur * 1000, nowMs - p.err.at), O = p.old, t = Math.max(0, T - O.T);
+    const g = smooth(0, (p.err.pDur || 3) * 1000, nowMs - p.err.at), gh = smooth(0, p.err.hDur * 1000, nowMs - p.err.at), O = p.old, t = Math.max(0, T - O.T);
     // (the old way's velocity itself turning into the new one's as the blend goes on: what a blend added to the
     // speed is not carried into the next)
     const ve = O.ve + (n.v * Math.sin(n.hdg * R) - O.ve) * g, vn = O.vn + (n.v * Math.cos(n.hdg * R) - O.vn) * g;
@@ -503,7 +515,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
 
   /* ---------- the readings ---------- */
-  let pollTimer = 0, busy = false, lastInput = performance.now(), want = null;
+  let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null;
+  const km = (la1, lo1, la2, lo2) => {
+    const a = Math.sin(((la2 - la1) * R) / 2) ** 2 + Math.cos(la1 * R) * Math.cos(la2 * R) * Math.sin(((lo2 - lo1) * R) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
+  };
   const relayNow = () => Date.now() / 1000 + (offset ?? 0);
   function every() {
     const z = map.getZoom();
@@ -522,8 +538,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const q = 4, v = viewBox(0.25);
       const box = [Math.floor(v[0] * q) / q, Math.floor(v[1] * q) / q, Math.ceil(v[2] * q) / q, Math.ceil(v[3] * q) / q];
       want = box;
+      // (and the view's middle and how far its corners lie from it, in km: on the globe the box can be the whole world
+      // while only the side turned to us is seen; the relay reads the world's grid by these. Rounded, so that nearby
+      // views still ask the same question. ride=: the aircraft flown along with, its area read more often)
+      const c = map.getCenter(), b = map.getBounds(), clon = ((((c.lng + 180) % 360) + 360) % 360) - 180;
+      const far = Math.max(...[[b.getWest(), b.getSouth()], [b.getWest(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()]].map(([x, y]) => km(c.lat, c.lng, y, x)));
+      const rk = Math.min(9000, Math.ceil((far * 1.25) / 50) * 50);
+      const extra = `&c=${Math.round(clon * 2) / 2},${Math.round(c.lat * 2) / 2}&r=${rk}${rideHex ? "&ride=" + rideHex : ""}`;
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
-      const r = await fetch(`${base}?b=${box.join(",")}&z=${z}`, { signal: ctl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
+      const r = await fetch(`${base}?b=${box.join(",")}&z=${z}${extra}`, { signal: ctl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
       if (!r.ok) throw new Error(r.status);
       take(await r.json(), box);
       lastOk = Date.now(); failing = 0;
@@ -584,6 +607,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
       p.fade = Math.max(0, Math.min(1, p.fade + (stale ? -dt * 2 : dt * 3)));
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
+      // (the older its real reading, the fainter: full for a minute, then down to 40 % at about four and a half
+      // minutes, when the relay lets it go; eased both ways, so a new reading brings it back without a flash)
+      const ageA = p.real > 60 ? Math.max(0.4, 1 - (p.real + (Date.now() - p.seen) / 1000 - 60) / 350) : 1;
+      p.ageA = p.ageA == null ? ageA : p.ageA + (ageA - p.ageA) * Math.min(1, dt * 0.7);
+      p.alpha = p.fade * p.ageA;
       advance(p, T, now, dt, TEST ? stats : null);
     }
   }
@@ -688,19 +716,19 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         let i = at[mi]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
-        inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.fade;
+        inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
         inst[i + 12] = sp.fixed ? 1 : p.gear; inst[i + 13] = (parseInt(p.hex.slice(-3), 16) || 0) % 7;
         // the shadow, fainter the higher it flies: an ellipse as long as the model and as wide as its wings
         i = at[SHADOW]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s * sp.L * 0.5;
         inst[i + 6] = Math.min(1.3, sp.S / sp.L); inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
-        inst[i + 11] = p.fade * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
+        inst[i + 11] = p.alpha * Math.max(0.12, 0.42 * (1 - h / 3000)); inst[i + 12] = 0; inst[i + 13] = 0;
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
           inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
           inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / (gt ? RU : mpu);
-          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.fade * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
+          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.alpha * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
         }
       }
       if (n) {
@@ -821,7 +849,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (z < 12) { const k = Math.floor(px / 60) + ":" + Math.floor(py / 24); if (taken.has(k)) continue; taken.add(k); }
         const slot = slotFor(d.p), w = d.p.tagW || 80, sc = z < 11 ? 0.62 : 0.72, hw = (w * sc) / 2, hh = (SH * sc) / 2 - 1, lift = 22;
         const u0 = ((slot % COLS) * SW + 1) / atlas.width, u1 = ((slot % COLS) * SW + 1 + w) / atlas.width;
-        const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height, a = d.p.fade;
+        const v0 = (Math.floor(slot / COLS) * SH) / atlas.height, v1 = (Math.floor(slot / COLS) * SH + SH) / atlas.height, a = d.p.alpha;
         let i = n * 32;
         for (const [ox, oy, u, v] of [[-hw, -hh - lift, u0, v0], [hw, -hh - lift, u1, v0], [hw, hh - lift, u1, v1], [-hw, hh - lift, u0, v1]]) {
           tagV[i] = d.sx; tagV[i + 1] = d.sy; tagV[i + 2] = 0; tagV[i + 3] = ox; tagV[i + 4] = oy; tagV[i + 5] = u; tagV[i + 6] = v; tagV[i + 7] = a; i += 8;
@@ -903,7 +931,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const p = planes.get(hex);
     if (!p || !p.pose) return null;
     return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
-      lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen };
+      lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real };
   }
   // (?test: every aircraft, and where those drawn are on screen)
   if (TEST) window.__aircraft = () => {
@@ -916,6 +944,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     hit, get,
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
+    // (flying along with an aircraft: the relay reads its area before others; null ends it)
+    ride(hex) { rideHex = hex || null; },
     sources: () => sources,
     colour: airlineColour, ink: inkOn,
     ok: () => Date.now() - lastOk < 30000,
