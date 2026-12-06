@@ -3297,7 +3297,7 @@ function showAircraft(hex) {
       // (the relay still looking its route or airline up: asked again in five seconds)
       if (j.pending || (j.cs && !j.airline && !j.route)) infoAt = Date.now() - 25000;
       if (j.airline?.name) $("cardName").textContent = j.airline.name;
-      kindLine(j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, f, r) => (w.length <= 3 ? w : f + r.toLowerCase())) : j.t);
+      kindLine(typeName(j.desc, j.t, air?.get(hex)?.model));
       credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
       drawProfiles(j);
       prof.classList.remove("is-wait");
@@ -4551,11 +4551,18 @@ function flyView(v) {
   cockpitOverlay(f);
 }
 // the strip: what it does now, the route and how far along, the times, height, speed, course
+// the type as the relay names it ("BOEING 747-8" made "Boeing 747-8"), an F added where the map draws the freighter
+// (a cargo airline's 747: Cargolux, Kalitta, Atlas... fly the F, the type code says only 747-8)
+function typeName(desc, code, model) {
+  let t = desc ? desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, c, r) => (w.length <= 3 ? w : c + r.toLowerCase())) : code || "";
+  if (t && /^(b74f|b48f)$/.test(model || "") && !/F$|freighter/i.test(t)) t += "F";
+  return t;
+}
 function flyStrip(a) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
   const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
-  const type = j.desc ? j.desc.replace(/\b([A-Z])([A-Z-]+)\b/g, (w, c, r) => (w.length <= 3 ? w : c + r.toLowerCase())) : a.t;
+  const type = typeName(j.desc, a.t, a.model);
   f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
     : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
