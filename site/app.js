@@ -6606,6 +6606,40 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });
+  // the choices of three (orbit, the Öffis' motion, text size) as segments side by side: buttons made from the
+  // select's options (already translated), the select stays hidden and keeps the value and its own change handler
+  for (const sel of panel.querySelectorAll(".set-seg select")) {
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-labelledby", sel.getAttribute("aria-labelledby"));
+    const sync = () => { for (const b of seg.children) b.setAttribute("aria-pressed", String(b.value === sel.value)); };
+    for (const o of sel.options) {
+      const b = Object.assign(document.createElement("button"), { type: "button", value: o.value, textContent: o.textContent });
+      b.addEventListener("click", () => { if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); } });
+      seg.append(b);
+    }
+    sel.addEventListener("change", sync);
+    sel.after(seg);
+    sync();
+    btn.addEventListener("click", sync);
+  }
+  // the (i) beside a row folds its longer explanation out under it
+  for (const b of panel.querySelectorAll(".set-info")) {
+    b.addEventListener("click", () => { const note = $(b.getAttribute("aria-controls")), show = note.hidden; note.hidden = !show; b.setAttribute("aria-expanded", String(show)); });
+  }
+  // the groups (one open at a time): closed, each names what is in it, in the words of its rows; rows that do not
+  // apply here (aircraft without a relay, voice in a language without one) are left out, a group with none is gone
+  const groups = () => {
+    $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
+    for (const g of panel.querySelectorAll(".set-grp:not(.set-keys)")) {
+      const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
+      g.hidden = !rows.length;
+      g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
+    }
+  };
+  groups();
+  btn.addEventListener("click", groups);
 }
 // called on every position fix: announce the next move at fixed distances before it
 function announce(next, after) {
