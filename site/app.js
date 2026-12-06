@@ -4544,7 +4544,7 @@ async function cockpit3d(f) {
         try {
           if (!c.ck) { c.ck = m.createCockpit(gl, { ...which, small }); c.sunAt = 0; if (CK3_TEST) { window.__ck3info = { id: c.ck.id, ...c.ck.stats }; window.__ck3ck = c.ck; } }
           const cv = map.getCanvas(), t = performance.now();
-          c.ck.draw(m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
+          c.ck.draw(c.ax || m.viewAxes(flying.att, map.getBearing(), map.getPitch(), map.getRoll?.() || 0), (map.getVerticalFieldOfView() * Math.PI) / 180, cv.clientWidth / Math.max(1, cv.clientHeight));
           if (CK3_TEST) (window.__ck3 ??= { ms: 0, n: 0, max: 0 }), window.__ck3.ms += performance.now() - t, window.__ck3.n++, window.__ck3.max = Math.max(window.__ck3.max, performance.now() - t);
         } catch (e) {
           console.warn("cockpit 3D", e);
@@ -4863,7 +4863,13 @@ function flyStep() {
     if (Math.abs(map.getVerticalFieldOfView() - fov) > 0.05) map.setVerticalFieldOfView(fov);
     f.att = { hdg: f.bear, pitch: Number.isFinite(P.pitch) ? P.pitch : 0, roll: Number.isFinite(P.roll) ? P.roll : 0 };
     if (CK3_TEST && window.__ck3att) Object.assign(f.att, window.__ck3att);
-    const o = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
+    if (CK3_TEST && window.__ck3look) { f.lookB = window.__ck3look.yaw ?? f.lookB; f.lookP = window.__ck3look.pitch ?? f.lookP; }
+    const o0 = f.ck3.m.camOrient(f.att, { yaw: f.lookB, pitch: ck3Rest(k) + f.lookP });
+    // (looking where no window is, back at the closed rear wall: the map's camera left where it was meanwhile, no tiles
+    // behind the aircraft to load for a view nobody sees, and the deck drawn from the look itself)
+    const axL = f.ck3.m.viewAxes(f.att, o0.bearing, o0.pitch, o0.roll), blind = !!f.ck3.ck?.outside && !(CK3_TEST && window.__ck3noblind) && !f.ck3.ck.outside(axL, (fov * Math.PI) / 180, k);
+    f.ck3.ax = blind ? axL : null;
+    const o = o0;
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42);
     const eyeH = P.drawnH + S * 0.12 + 1.5;
     const c = map.calculateCameraOptionsFromCameraLngLatAltRotation({ lng: lon, lat }, eyeH, o.bearing, o.pitch, o.roll);
@@ -4899,7 +4905,8 @@ function flyStep() {
       // reversers as the pose has them, null where it does not)
       ra: P.air ? (P.h || 0) / 0.3048 : 0, gearDown: P.gearDown ?? null, flap: P.flap ?? null, flapDetent: P.flapDetent ?? null, spoiler: P.spoiler ?? null, rev: P.rev ?? null }, now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
-    try { map.jumpTo(c); } catch {}
+    if (!blind) try { map.jumpTo(c); } catch {}
+    else map.triggerRepaint();
     return;
   }
   if (f.view === "cockpit") {

@@ -434,6 +434,22 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("cockpit cache incomplete");
   }
   const stats = { buildMs, tris: data.ix.length / 3, draws: 3, ms: 0, frames: 0 };
+  // the windows as quads (the ring of posts as the deck builds it), sampled on a grid: is any of the outside in view?
+  const Lp = spec.posts, mirP = (p) => [p[0], -p[1], p[2]];
+  const ringP = [...Lp.slice(1).reverse(), Lp[0], ...Lp.slice(1).map(([b, t]) => [mirP(b), mirP(t)])];
+  const winPts = [];
+  for (let i = 0; i + 1 < ringP.length; i++) {
+    const [b0, t0] = ringP[i], [b1, t1] = ringP[i + 1];
+    for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) winPts.push(lerp3(lerp3(b0, b1, a / 4), lerp3(t0, t1, a / 4), c / 4));
+  }
+  function outside(ax, fovy, aspect) {
+    const tv = Math.tan(fovy / 2) * 1.15, th = tv * aspect, eye = [0, spec.eyeY, 0];
+    for (const p of winPts) {
+      const v = sub(p, eye), z = dot(v, ax.d);
+      if (z > 0.01 && Math.abs(dot(v, ax.r) / z) < th && Math.abs(dot(v, ax.u) / z) < tv) return true;
+    }
+    return false;
+  }
   return {
     id, spec, stats,
     // the flight's values this frame (smoothed into the displays) and where the sun is (degrees over the horizon,
@@ -443,6 +459,9 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     get shown() { return vals; },
     // (the display pages' canvases by name, for the checks)
     get pages() { return pages; },
+    // whether any window is in the view of these axes (fovy in radians): when none is, the map behind need not be drawn
+    // looking that way (app.js turns its camera to look straight down meanwhile, a few tiles)
+    outside,
     sun(el, azRel) { const a = azRel * R, c = Math.cos(el * R); L = lighting(el, norm([c * Math.cos(a), -c * Math.sin(a), Math.max(-0.2, Math.sin(el * R))])); lightV++; },
     // draw: ax the view's axes in the aircraft's frame (viewAxes), fovy in radians, aspect, the middle's offset
     draw(ax, fovy, aspect, off = [0, 0], now = performance.now(), eyeAt = null) {
