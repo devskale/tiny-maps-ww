@@ -7419,6 +7419,31 @@ if (WORLD || TILE_MODE) Promise.all([new Promise((ok) => (map.isStyleLoaded() ? 
     map.addLayer({ type: "symbol", ...(l.source ? {} : { source: "omt", "source-layer": "place" }), ...l }, i ? layers[i - 1].id : "route-casing");
     if (l.filter) BASE_FILTER[l.id] = l.filter;
   }
+  // On the Austria map only Austria's own names: the land around is sea there. The map's "within" test does not hold at
+  // low zoom (it hid every name at 7 and let German ones through at 7.5), so the names are sorted here instead: each
+  // place the loaded tiles carry is tested once against Austria's outline, and the names found only outside are left
+  // out by name (a name found inside too, a namesake across the border, stays). The filter changes only when that list
+  // grows, so panning around costs nothing once the region is known
+  if (!WORLD) {
+    const away = new Set(), home = new Set();
+    let count = -1;
+    const sweep = () => {
+      if (!AT_RING) return;
+      for (const f of map.querySourceFeatures("omt", { sourceLayer: "place" })) {
+        const n = f.properties.name;
+        if (!n || f.geometry.type !== "Point" || home.has(n)) continue;
+        const [x, y] = f.geometry.coordinates;
+        if (x > 9.4 && x < 17.2 && y > 46.3 && y < 49.1 && inRing([x, y], AT_RING)) { home.add(n); away.delete(n); } else away.add(n);
+      }
+      if (away.size === count) return;
+      count = away.size;
+      const out = ["!", ["in", ["get", "name"], ["literal", [...away]]]];
+      for (const id of ORT_LAYERS) if (BASE_FILTER[id] && map.getLayer(id)) map.setFilter(id, ["all", BASE_FILTER[id], out]);
+    };
+    let t = 0;
+    map.on("sourcedata", (e) => { if (e.sourceId === "omt" && e.isSourceLoaded) { clearTimeout(t); t = setTimeout(sweep, 120); } });
+    map.on("moveend", () => { clearTimeout(t); t = setTimeout(sweep, 120); });
+  }
   // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
   let last = "";
   const frei = () => {
