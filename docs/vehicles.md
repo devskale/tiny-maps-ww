@@ -281,6 +281,7 @@ before (the camera just ahead of the front). In a tunnel the view is from above 
 | family | types | from what |
 | --- | --- | --- |
 | flexity | FLEX (not FLEXP, the Helsinki and Oslo trams) | photos of D 302 at the Remise (Paul Korecky, CC BY-SA 2.0) and of its panel (Linie29, CC BY-SA 4.0) on Wikimedia Commons. The camera of each photo solved from 14 picked points: the close one 33 px rms on 1280 with the cab as committed, the wide HDR one 57 px (no roll or lens distortion in the solve). Fitted: desk height, screen hood, panel, armrests, the windscreen foot (0.88 m half width). From the exterior model (FLEX_NOSE): windscreen top and width at the front, body width. Estimated: the eye (2.05 m over the rail), the ceiling, the fuse board, the room's 2+1 seating |
+| ulf | ULFA, ULFB (Wien's own only: a tram of another city drawn as a ULF B keeps the view of before; `cabAt`'s `local`) | not fitted: no photo from the driver's seat with a free licence was found on Wikimedia Commons. The cab laid out from the exterior model (windscreen 1.0 to 2.75 m over the rail, 1.8 m wide, rounded nose), the figures in the German Wikipedia's ULF article (2.40 m wide, floor 220 mm over the rail, the cab raised, the setpoint controller and keys in the armrests) and a photo through the cab's back window (Wien IMG 7342, shinji_w, CC BY 2.0, Commons): light warm grey desk, the panel with two displays and the keys left of the driver, the roller blind half down, the mirror top right, the seat's ring headrest. Estimated: the eye (1.95 m over the rail), cab floor and ceiling, the desk's outline. The room after the photos in "Interiors of ULF in Vienna" (Zu Vienna Tram Type ULF A innen, Nxr-at, CC BY-SA 4.0, and others): the portals as full-width blocks with the keyhole opening (0.92 m wide over the wheel housings, 1.56 m at the shoulders, 2.02 m high: estimated by eye from that photo, not solved), a pole each side; red seats two abreast on the left, one on the right; a door a module on the right |
 
 Measured (headless Chromium, software GL, 390 x 844 at two device pixels, riding a Flexity on line 31): the cab's
 JavaScript 0.23 ms a frame, 2,613 triangles, built in about 0.6 s on first use; a quiet ride of 5 s drew the cab from
@@ -288,10 +289,20 @@ its cache in every frame (no redraw); a drag of 240 pointer moves drew it straig
 the cache twice, when the pointer rested. Frames a second 5.0 with the cab against 5.4 in the driver's view without
 one (the software renderer: the map's own pixels dominate); not measured on a real phone.
 
-Passenger room (the Flexity first): a switch under the ride's sign while the cab is on ("Führerstand", "Fahrgastraum";
+Passenger room (the Flexity, the ULF): a switch under the ride's sign while the cab is on ("Führerstand", "Fahrgastraum";
 styled through the CSSOM, the pages' content security policy allows no style elements). The eye on a passenger seat
 (`inside.eye`, 1.2 m over the floor), looking ahead along the aisle. Every module of the vehicle is its own section of
 the room (`buildRoom` in `site/cab-decks.mjs`, per module its doors, seat runs and display from the exterior model's
 door places), drawn in its own place and turn from `vehicles.cabAt`'s parts, so the joints ahead fold in a curve; the
 door leaves slide open in the vertex shader by the doors' opening. Drawn straight every frame (the bends change with
 every metre of a curve): 4,418 triangles, 0.3 ms of JavaScript a frame. The room's lights are on day and night.
+The gap the exterior model leaves between two modules is closed by a gangway (`inside.gangway`): in the Flexity the
+bellows round the portals' 1.44 m opening, in the ULF the portal itself, a block the full width whose opening is given
+as a profile of half widths up its height. A family whose middle modules differ by type (ULF A 3.85 m, ULF B 4.2 m)
+gives its modules as a function of the module's place and length, and its passenger eye from the module's back
+(`eye.fromBack`). `scripts/cabs.html?f=ulf&room` lays the modules out from `inside.sample`.
+
+ULF, measured as the Flexity (headless Chromium, software GL, 390 x 844 at two device pixels, riding a ULF B on line
+31): the cab 2,257 triangles, 0.15 ms of JavaScript a frame; a quiet ride of 5 s drew it from its cache in every frame;
+a drag of 240 pointer moves drew it straight once a frame (240 in 242 frames) and into the cache once after. The ULF B's
+room (seven modules, six portals) 6,474 triangles, 0.03 ms of JavaScript a frame.
