@@ -1522,7 +1522,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera
     // that follows it without lagging a frame behind; heading, pitch, height drawn, length)
-    step(now) { poses(now); stepped = true; stepAt = now; },
+    // (now: the display frame's time; never before the poses' last time, which a frame drawn just before may have set)
+    step(now) { now = Math.max(now, lastPoseAt); poses(now); stepped = true; stepAt = now; },
     // (flying along a long route the camera goes far out: the aircraft still drawn and read there; null: as started)
     setMinZoom(z) { minZoom = z ?? minZoom0; },
     // (at: the moment the poses were stepped to (step(now)): the pose exactly as the layer draws it. Moved on to the clock's
