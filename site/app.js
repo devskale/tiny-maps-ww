@@ -2940,7 +2940,7 @@ map.on("moveend", maybeVehicles);
 map.once("idle", maybeVehicles);
 /* ---------- Austria's trains by timetable (site/rail.mjs, the ÖBB timetable): a second set of moving vehicles beside
    the city's, anywhere over Austria from zoom 10 (12 on the world page; the long-distance trains from 6.5, there
-   5.5), switched off in the settings ("Züge auf der Karte"). Only between the timetable's first and last day: after
+   4.5), switched off in the settings ("Züge auf der Karte"). Only between the timetable's first and last day: after
    its last, none (a quiet note) until the next year's is built ---------- */
 let trains = null, trainsLoading = false, trainsNone = false;
 const RAIL_KEYS = 50000 * 1e6;
@@ -2952,7 +2952,7 @@ const vehiclesNow = () => vehicles;
 const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
 // (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
 // the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
-const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 5.5 : 6.5;
+const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 4.5 : 6.5;
 // (never while the page loads: the trains' code and data, about 700 KB with the network's tracks, come only after the
 // first touch of the map (a drag, a zoom, a tap) or five seconds after the map's first idle, whichever is first; a
 // shared train's link opens them at once)

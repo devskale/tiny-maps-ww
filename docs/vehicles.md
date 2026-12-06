@@ -148,9 +148,9 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
   when its timetable says, and stands as long as the timetable's dwell.
 - Zoom: S-Bahn and regional trains from zoom 10 on the city pages, 12 on the world page and the country pages
   (`/oesterreich` is the world page with Austria as an island). The long-distance trains (the patterns of
-  `long.json`: RJ, RJX, ICE, EC, IC, IR, NJ, EN, D) already from 6.5 on the city pages and 5.5 on the world and
-  country pages, so they show in the Austria page's first view; smaller badges only, thinned where they would cover
-  each other. Far out they need `net.json` and `long.json` only, no region's file, and the map is redrawn for them
+  `long.json`: RJ, RJX, ICE, EC, IC, IR, NJ, EN, D) already from 6.5 on the city pages and 4.5 on the world and
+  country pages, so they show in the Austria page's first view (about zoom 4.8 on a phone, 6.8 on a desktop);
+  smaller badges only, thinned where they would cover each other. Far out they need `net.json` and `long.json` only, no region's file, and the map is redrawn for them
   only as often as one moves a pixel (at 40 m/s), at most every 5 s.
 - Loading: never during the page's first load. The trains' code and data (`rail.mjs`, `vehicles.mjs`,
   `trains.mjs`, `net.json`, `long.json`) come after the first touch of the map (drag, zoom, tap) or five seconds
