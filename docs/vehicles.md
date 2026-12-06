@@ -132,6 +132,15 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
   trains), the long-distance trains in one file (30 KB), the regional ones per one-degree region (up to 45 KB, Wien).
   Tunnels: within 12 m of an OpenStreetMap railway tunnel. Diesel: a train whose course lies over 60 % on lines
   OpenStreetMap has as `electrified=no`.
+- Platforms: the timetable gives each train its platform (a stop of its own per track, Wien Meidling 1 to 8; the
+  course runs through it), and patterns are kept apart by platform. Where two trains would stand at one platform at
+  the same time going opposite ways (a platform missing, or two given the same one: about 360 trips a day), the
+  later one (by its time, then its number) moves to the station's nearest platform that is free then, or with none
+  free to a track of its own 5 m beside the outermost; it is drawn on that track from 170 m before the stop, easing
+  back over the 250 m beyond. Trains going the same way may share a platform: the one behind stops short of the one
+  in front (`space` in site/vehicles.mjs), so two trains the timetable runs together (REX 63 and REX 64 from Wien to
+  Bruck an der Leitha, or one train listed under two numbers) run as one, end to end. A train turning at its terminus shares its platform with the trip
+  it becomes.
 - Motion: between stations a train speeds up and brakes at 0.5 m/s^2 with an even pace between, timed so it arrives
   when its timetable says, and stands as long as the timetable's dwell.
 

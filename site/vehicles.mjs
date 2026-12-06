@@ -398,7 +398,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
-    return space(out, heads, sec);
+    return passing(space(out, heads, sec));
   }
   // how often: every minute while you look at the map (between readings the vehicles run on by the timetable and
   // their lateness), every 30 s while a vehicle's card is open (you follow it); after five minutes untouched every
@@ -579,6 +579,32 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return p.o[k] + (span > 0 ? Math.max(0, Math.min(1, (along - p.at[k]) / span)) : 0) * Math.max(1, T - D);
   }
 
+  // Two trains meeting on one line of the timetable's courses going opposite ways (its courses draw some double-track
+  // stretches as one line, a station's throat too): each moves to its left (trains keep left in Austria) by half a
+  // track's distance, 2.25 m, as they near each other, and back once they are past, at 4.5 m a second. Trains only
+  // (the trams' and buses' streets have their own lanes, see opposed)
+  const sideOf = new Map(), SIDE = 2.25;
+  let passAt = 0;
+  function passing(list) {
+    if (!trains) return list;
+    const now = performance.now(), dt = Math.min(1, (now - passAt) / 1000); passAt = now;
+    const hd = list.map((q) => shapeAt(P[q.pi], q.along)), want = new Set();
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = hd[i], b = hd[j];
+      if (a[2] * b[2] + a[3] * b[3] > -0.5) continue;
+      const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, lat = Math.abs(dx * a[3] - dy * a[2]), lon = dx * a[2] + dy * a[3];
+      // (near enough across to touch, and along within both halves and 200 m more; past each other only once clear)
+      if (lat < 3.2 && Math.abs(lon) < (pickType(P[list[i].pi], list[i].key).total + pickType(P[list[j].pi], list[j].key).total) / 2 + 200) { want.add(list[i].key); want.add(list[j].key); }
+    }
+    for (const q of list) {
+      const st = sideOf.get(q.key) || { s: 0 }, to = want.has(q.key) ? SIDE : 0;
+      st.s += Math.max(-4.5 * dt, Math.min(4.5 * dt, to - st.s)); st.t = now;
+      if (st.s) sideOf.set(q.key, st); else sideOf.delete(q.key);
+      q.side = st.s;
+    }
+    if (sideOf.size > 500) for (const [k, v] of sideOf) if (now - v.t > 60000) sideOf.delete(k);
+    return list;
+  }
   // vehicles on the same track or street in the same direction (two trams at one stop, a bus behind a tram, trains
   // waiting at a terminus): the timetable puts them on the same spot, the street has them one behind the other.
   // Worked out with every round (four times a second) for every vehicle in view, from the one in front backwards:
@@ -1365,6 +1391,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const cx = (fx + ax) / 2 - (ux * part.shift) / kx, cy = (fy + ay) / 2 - (uy * part.shift) / ky;
       const o = poses[k] ||= {};
       o.bx = cx - (ux * l / 2) / kx; o.by = cy - (uy * l / 2) / ky; o.ux = ux; o.uy = uy; o.mid = mid; o.bend = 0;
+      // (a train passing another on one line: moved to its left, see passing)
+      if (side) { o.bx -= (uy * side) / kx; o.by += (ux * side) / ky; }
       front -= l + part.gap;
     }
     return poses;

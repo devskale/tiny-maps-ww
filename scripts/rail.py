@@ -136,15 +136,45 @@ def label(cat, route_short):
 
 
 def platforms(out, stops):
-    """No two trains at one platform at the same time. The timetable names each train's platform (its stop's own
-    point, the course runs through it); where two trains would stand at the same one at the same time going opposite
-    ways (a platform missing in the timetable, or two trains given the same), the later one (by its time, then its
-    number) is moved to the nearest free platform of the same station, or, with none free, to a track of its own
-    beside the station's platforms. Trains going the same way may share one: the one behind stops short of the one in
-    front (site/vehicles.mjs, space), and two run as one coupled train end to end. A train turning at its terminus
-    shares its platform with the trip it becomes. Per pattern "lo": [[stop, metres to the left of its course], ...],
-    trips of one pattern with different moves split into patterns of their own."""
-    runs = {}   # platform point -> [(start, end, mask, pattern, trip, stop)]
+    """No two trains at one platform track at the same time. The timetable names each train's platform (its stop's
+    own point; the course runs through it). Several such points of a station can lie on one track (one long platform
+    in sectors, a platform's two ends): points less than 3.5 m apart across the track and 400 m along it are one
+    track. Where two trains going opposite ways would stand on one track at the same time and so near along it that
+    they would touch (a long-distance train taken as 210 m, any other as 150 m), the later one (by its time, then its
+    number) moves to the nearest track of the same station that is free then, or with none free, to a track of its
+    own 5 m beside the station's outermost. Trains going the same way may share a track: the one behind stops short of
+    the one in front (site/vehicles.mjs, space), so two run as one coupled train end to end. A train turning at its
+    terminus shares its track with the trip it becomes. Per pattern "lo": [[stop, metres to the left of its course],
+    ...]; trips of one pattern with different moves split into patterns of their own."""
+    length = lambda p: 210 if p["cat"] in LONG else 150
+    # every stop point of every station, with the way the course runs there
+    pts = {}   # point -> (station, x, y, dx, dy)
+    for p in out:
+        for k in range(len(p["o"])):
+            key = (round(p["pts"][k][0]), round(p["pts"][k][1]))
+            pts.setdefault(key, (stops[p["sids"][k]][3], p["pts"][k][0], p["pts"][k][1], *p["dirs"][k]))
+    # the station's tracks: its points joined where they lie on one line
+    parent = {k: k for k in pts}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    by_station = {}
+    for k, v in pts.items():
+        by_station.setdefault(v[0], []).append(k)
+    for keys in by_station.values():
+        for i, a in enumerate(keys):
+            _, ax, ay, dx, dy = pts[a]
+            for b in keys[i + 1:]:
+                ox, oy = pts[b][1] - ax, pts[b][2] - ay
+                if abs(dx * oy - dy * ox) < 3.5 and abs(dx * ox + dy * oy) < 400:
+                    parent[find(b)] = find(a)
+    track = {k: find(k) for k in pts}
+    # (a track's axis: its first point's way, for where along it a train stands)
+    along = lambda key: (lambda t, q: (q[1] - pts[t][1]) * pts[t][3] + (q[2] - pts[t][2]) * pts[t][4])(track[key], pts[key])
+    runs = []   # (start, end, mask, pattern, trip, stop, point)
     for pi, p in enumerate(out):
         last = len(p["o"]) - 1
         for j, (t0, m) in enumerate(p["t"]):
@@ -152,20 +182,18 @@ def platforms(out, stops):
                 dep = t0 + p["o"][k]
                 arr = dep - p["w"][k]
                 a, b = (dep - 120, dep + 20) if k == 0 else (arr - 20, arr + 90) if k == last else (arr - 30, dep + 20)
-                key = (round(p["pts"][k][0]), round(p["pts"][k][1]))
-                runs.setdefault(key, []).append((a, b, m, pi, j, k))
-    # the platform points of each station (by its parent stop), for a train that must move
-    station_pts = {}
-    for key, rl in runs.items():
-        _, _, _, pi, _, k = rl[0]
-        station_pts.setdefault(stops[out[pi]["sids"][k]][3], set()).add(key)
+                runs.append((a, b, m, pi, j, k, (round(p["pts"][k][0]), round(p["pts"][k][1]))))
     moved = {}   # (pattern, trip) -> {stop: lateral metres}
-    taken = {}   # platform point -> the runs standing there after the moves
+    taken = {}   # track -> [(run, where along it)]
 
-    def clash(r, s):
+    def meets(r, at_r, s, at_s, ways=True):
         if not (r[2] & s[2]) or r[1] <= s[0] or s[1] <= r[0]:
             return False
         pr, ps = out[r[3]], out[s[3]]
+        if abs(at_r - at_s) >= (length(pr) + length(ps)) / 2:
+            return False
+        if not ways:
+            return True
         dr, ds = pr["dirs"][r[5]], ps["dirs"][s[5]]
         if dr[0] * ds[0] + dr[1] * ds[1] > 0.3:
             return False   # (the same way: one behind the other)
@@ -174,35 +202,43 @@ def platforms(out, stops):
             return False   # (turning at the terminus into the next trip)
         return True
 
-    order = sorted(((r, key) for key, rl in runs.items() for r in rl), key=lambda x: (x[0][0], out[x[0][3]]["n"][x[0][4]], x[0][3]))
-    for r, key in order:
-        here = taken.setdefault(key, [])
-        if not any(clash(r, s) for s in here):
-            here.append(r)
+    runs.sort(key=lambda r: (r[0], out[r[3]]["n"][r[4]], r[3], r[5]))
+    for r in runs:
+        key = r[6]
+        t, at = track[key], along(key)
+        here = taken.setdefault(t, [])
+        if not any(meets(r, at, s, a2) for s, a2 in here):
+            here.append((r, at))
             continue
         p = out[r[3]]
-        (px, py), (dx, dy) = p["pts"][r[5]], p["dirs"][r[5]]
-        cands = []
-        for other in station_pts.get(stops[p["sids"][r[5]]][3], ()):
-            if other == key:
+        _, px, py, dx, dy = pts[key]
+        # the station's other tracks, nearest across first; where along each this train would stand
+        cands = {}
+        for other in by_station[pts[key][0]]:
+            ot = track[other]
+            if ot == t:
                 continue
-            ox, oy = other[0] - px, other[1] - py
-            lat, along = dx * oy - dy * ox, dx * ox + dy * oy
-            if abs(lat) <= 60 and abs(along) <= 200:
-                cands.append((abs(lat), lat, other))
-        cands.sort()
-        busy = lambda pt: any((r[2] & s[2]) and r[0] < s[1] and s[0] < r[1] for s in taken.get(pt, []))
-        pick = next(((lat, pt) for _, lat, pt in cands if not busy(pt)), None)
+            ox, oy = pts[other][1] - px, pts[other][2] - py
+            lat = dx * oy - dy * ox
+            if abs(lat) <= 60 and (ot not in cands or abs(lat) < abs(cands[ot][0])):
+                cands[ot] = (lat, other)
+        pick = None
+        for ot, (lat, other) in sorted(cands.items(), key=lambda c: abs(c[1][0])):
+            # (here on that track: its axis from its own first point, this train's stop projected onto it)
+            q = pts[ot]
+            a2 = (px - q[1]) * q[3] + (py - q[2]) * q[4]
+            if not any(meets(r, a2, s, a3, ways=False) for s, a3 in taken.get(ot, [])):
+                pick = (lat, ot, a2)
+                break
         if pick is None:
-            # (a track of its own beside the station's platforms: 5 m past the outermost on the left, then further)
-            lats = [lat for _, lat, _ in cands] + [0]
+            lats = [c[0] for c in cands.values()] + [0]
             n = 1
-            while busy(("beside", key, n)):
+            while any(meets(r, 0, s, a3, ways=False) for s, a3 in taken.get(("beside", t, n), [])):
                 n += 1
-            pick = (max(lats) + 5 * n, ("beside", key, n))
-        taken.setdefault(pick[1], []).append(r)
+            pick = (max(lats) + 5 * n, ("beside", t, n), 0)
+        taken.setdefault(pick[1], []).append((r, pick[2]))
         moved.setdefault((r[3], r[4]), {})[r[5]] = round(pick[0], 1)
-    print(len(moved), "trips moved to another platform at", sum(len(v) for v in moved.values()), "stops", flush=True)
+    print(len(moved), "trips moved to another track at", sum(len(v) for v in moved.values()), "stops", flush=True)
     res = []
     for pi, p in enumerate(out):
         groups = {}
