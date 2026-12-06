@@ -692,19 +692,27 @@ export function createGround(load) {
     // (a step much longer than its speed, the way ahead changed under it (a reading extended or cut it, within the
     // rounding's reach): only the step its speed makes, the rest taken in as an offset fading over a second)
     // (any step off the way it was going (beyond what a turn of 8 m radius makes): the rounded way moved under it as a
-    // reading extended or cut the way within the rounding's reach; that part is taken in as an offset fading over
-    // 0.8 s, so the drawn way has no corner)
+    // reading extended or cut the way within the rounding's reach; that part is taken in as an offset, so the drawn
+    // way has no corner)
+    const ds = Math.abs(st.v) * dt;
     if (st.qr && dt > 0) {
       const ex = st.qr[0] + (st.qv?.[0] || 0) * dt, ey = st.qr[1] + (st.qv?.[1] || 0) * dt, vv = Math.hypot(st.qv?.[0] || 0, st.qv?.[1] || 0);
-      // (sideways only: along the way a change is a change of speed)
-      const ux = vv > 0 ? st.qv[0] / vv : 0, uy = vv > 0 ? st.qv[1] / vv : 0, al = (q[0] - ex) * ux + (q[1] - ey) * uy;
-      const dx = q[0] - ex - al * ux, dy = q[1] - ey - al * uy, lim = 0.05 + (vv * vv * dt * dt) / 16;
       let jx = 0, jy = 0;
-      if (Math.hypot(dx, dy) > lim && vv > 1.5) { jx = dx; jy = dy; st.jx = (st.jx || 0) - dx; st.jy = (st.jy || 0) - dy; }
-      st.qv = [(q[0] - jx - st.qr[0]) / dt, (q[1] - jy - st.qr[1]) / dt];
+      if (ds < 0.005) {
+        // (standing: it does not move at all, whatever the rounded way does)
+        jx = q[0] - st.qr[0]; jy = q[1] - st.qr[1];
+      } else {
+        // (moving: sideways only, along the way a change is a change of speed)
+        const ux = vv > 0 ? st.qv[0] / vv : 0, uy = vv > 0 ? st.qv[1] / vv : 0, al = (q[0] - ex) * ux + (q[1] - ey) * uy;
+        const dx = q[0] - ex - al * ux, dy = q[1] - ey - al * uy, lim = 0.05 + (vv * vv * dt * dt) / 16;
+        if (Math.hypot(dx, dy) > lim && vv > 0.3) { jx = dx; jy = dy; }
+      }
+      if (jx || jy) { st.jx = (st.jx || 0) - jx; st.jy = (st.jy || 0) - jy; }
+      st.qv = ds < 0.005 ? st.qv || [0, 0] : [(q[0] - jx - st.qr[0]) / dt, (q[1] - jy - st.qr[1]) / dt];
     } else st.qv = [0, 0];
     st.qr = q;
-    if (st.jx || st.jy) { const k2 = Math.exp(-dt / 0.8); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
+    // (the offset fades as it moves on, over about 10 m of its way: standing it stays where it is)
+    if (st.jx || st.jy) { const k2 = Math.exp(-ds / 10); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
     st.x = q[0] + (st.jx || 0); st.y = q[1] + (st.jy || 0);
     // (the offset from where it was drawn when the network took it, fading out)
     let qx = st.x, qy = st.y;
