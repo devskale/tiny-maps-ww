@@ -379,7 +379,7 @@ export function createGround(load) {
   // a new aircraft on the network, or one taken over afresh: from this reading (blended from where it is drawn)
   function begin(p, st, G, b, to, nowT, nowMs, stand) {
     const t = Math.min(b.t0, nowT);
-    Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, ext: false, airWait: null, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
+    Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, ext: false, airWait: null, bornAt: st.bornAt ?? nowMs, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
       end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
     st.hdg = p.hdg;
     if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = clamp(1000 * Math.hypot(st.ox, st.oy) / 15, 3000, 20000); }
@@ -618,6 +618,10 @@ export function createGround(load) {
     // last reading, its cost (see route) beyond the straight line counting half
     // (at speed no turn sharper than 100 degrees at a junction; slowly up to 135, onto a stand)
     const turnMax = Math.max(b.gs, prev.v) > 5 ? 100 : 135;
+    // (the longest way that may explain a reading: 1.6 times the straight line and 40 m; creeping or pushed back
+    // (under 3 m/s) 1.25 times and 15 m: a pushback whose reading swung over to another lane went round a block of
+    // stands, a circle on the ground)
+    const slow = Math.max(b.gs, prev.v) < 3, longest = (d) => (slow ? 1.25 * d + 15 : 1.6 * d + 40);
     let pts = null;
     if (standPt) pts = route(G, from, standPt, dir, turnMax);
     else {
@@ -625,12 +629,12 @@ export function createGround(load) {
       for (const c of cands.slice(0, 6)) {
         if (c.score > hit.score + 25) break;
         const r = route(G, from, c, dir, turnMax);
-        if (!r || r.len > 1.6 * straightTo(c) + 40) continue;
+        if (!r || r.len > longest(straightTo(c))) continue;
         const total = c.score + 0.5 * Math.max(0, r.cost - straightTo(c));
         if (total < best) { best = total; to = c; pts = r; }
       }
     }
-    const straight = straightTo(to), tooLong = (q) => !q || q.len > 1.6 * straight + 40;
+    const straight = straightTo(to), tooLong = (q) => !q || q.len > longest(straight);
     if (tooLong(pts)) pts = null;
     // (the last reading put it just past a junction, this one shows the other way there: from that junction, the
     // way beyond it taken back where it is not drawn yet)
@@ -774,19 +778,26 @@ export function createGround(load) {
     // the other way round; standing at a stand it turns to the stand's heading, lined up to the runway's. And the nose
     // wheel's angle for that turn: atan(wheelbase / radius), the wheelbase about 0.36 of the length (st.steer, degrees,
     // + to the right)
+    // (pushed back, or creeping (under 1.5 m/s) with the way turning back on it (over 120 degrees off the nose), never
+    // quicker than the way it moves allows: a turning radius of half its length (22 m for an A321, 25 at most), so a
+    // pushback's way doubling back under it or scatter around a standing reading cannot spin it round; taxiing the
+    // rounded way's own radius holds. Standing it turns only onto its stand, to set a small error right, or in its
+    // first half minute)
     const nk = K[Math.min(K.length - 1, st.ki + 1)];
     let hd = st.hdg ?? P.hdg;
+    const rMin = clamp(0.5 * L, 6, 25), byWay = (Math.abs(st.v) * dt) / rMin / R;
     st.steer = 0;
     if (st.v > 0.3) {
       const a0 = place(s - 2), a1 = place(s + 2), t2 = bearingXY(a0, a1);
-      const want2 = nk?.rev ? t2 + 180 : t2;
-      if (path.len - s > 1) hd += clamp(wrap(want2 - hd), -30 * dt, 30 * dt);
+      const want2 = nk?.rev ? t2 + 180 : t2, lim = nk?.rev || (st.v < 1.5 && Math.abs(wrap(want2 - hd)) > 120) ? Math.min(30 * dt, byWay) : 30 * dt;
+      if (path.len - s > 1) hd += clamp(wrap(want2 - hd), -lim, lim);
       const b0 = bearingXY(place(s - 4), a0), b1 = bearingXY(a1, place(s + 4)), k = (wrap(b1 - b0) * R) / 6;
       st.steer = clamp((Math.atan(0.36 * L * k) / R) * (nk?.rev ? -1 : 1), -70, 70);
     } else {
-      const atEnd = path.len - s < 15;
+      const atEnd = path.len - s < 15, fresh = nowMs - (st.bornAt ?? -1e9) < 30000;
+      const turnTo = (h2) => { const e = wrap(h2 - hd); if (fresh || Math.abs(e) < 20) hd += clamp(e, -10 * dt, 10 * dt); };
       if (k.stand?.hd >= 0 && atEnd) hd += clamp(wrap(k.stand.hd - hd), -10 * dt, 10 * dt);
-      else if (k.line != null) hd += clamp(wrap(k.line - hd), -10 * dt, 10 * dt);
+      else if (k.line != null) turnTo(k.line);
     }
     st.hdg = (hd + 360) % 360;
     const pos = ll(G, [qx, qy]);
