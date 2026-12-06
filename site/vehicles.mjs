@@ -540,7 +540,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (spaced, per vehicle: its drawn place along its course at the round's time sec, its place by the timetable then
   // (raw), since when it waits (since) and since when it stands (moved), the one in front (lead), how far it is
   // pulled out to pass (side) and whom it passes)
-  const spaced = new Map(), GAP = { metro: 5 }, BRAKE = 1.0, HOLD_MAX = 180;
+  const spaced = new Map(), GAP = { metro: 5 }, BRAKE = 1.0, HOLD_MAX = 180, LOOK = 20;
   // a point projected onto a course between two distances along it (straight on past its ends): the distance along
   // it there and how far to the side, in metres
   function projectOn(p, x, y, lo, hi) {
@@ -579,12 +579,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const fresh = !st || st.turned || st.pi !== q.pi || dt < 0 || dt > 5 || Math.abs(raw - st.raw) > 60 + vfree * dt;
       const ref = fresh ? raw : st.sol, at = fresh ? null : shapeAt(p, ref), x = at ? at[0] : q.x, y = at ? at[1] : q.y;
       const a = info[i] = { q, p, st: fresh ? null : st, raw, ref, x, y, dx: at ? at[2] : heads[2 * i], dy: at ? at[3] : heads[2 * i + 1], dt, vfree,
-        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
+        L: pickType(p, q.key).total, gap: GAP[p.kind] ?? 3, look: Math.max(LOOK, ((st?.v || 0) ** 2) / (2 * BRAKE) + 10), lo: 0, under: fresh ? q.under : underAt(p, ref), lift: rawLift(p, ref), lead: null, ld: Infinity, term: -1, mark: 0, sol: raw, floor: -Infinity, stack: 0, since0: st?.turned ? st.since : null,
         gx: Math.floor((x * kx) / cell), gy: Math.floor((y * ky) / cell) };
       const k = a.gx * 1e6 + a.gy;
       (grid.get(k) || grid.set(k, []).get(k)).push(i);
     }
-    const ahead = (a, b, d, term = -1) => { if (d < a.ld) { a.lead = b; a.ld = d; a.term = term; } };
+    // (lo: the point of the one in front, metres ahead of its middle, that lies on this one's course, see rel)
+    const ahead = (a, b, d, term = -1, lo = 0) => { if (d < a.ld) { a.lead = b; a.ld = d; a.term = term; a.lo = lo; } };
     // at a terminus: a coming to the end of its course (or standing there), b leaving from there (its course starts
     // within 30 m)
     // Where b's course runs on along a's (a loop, the two sharing its last stretch), b's place on it counts; else how
@@ -623,6 +624,36 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // (the U-Bahn keeps to its own tracks: never in the way of a tram or bus, nor they in its, where a course of it
     // is not mapped as underground or up on a viaduct)
     const level = (a, b) => a.under === b.under && (a.under || Math.abs(a.lift - b.lift) <= 2) && (a.p.kind === "metro") === (b.p.kind === "metro");
+    // Two of different courses where these run together: on one street, or where one comes onto the other's track
+    // (a junction, one turning in) or leaves it. Looked at from points of each: its middle, its front, its back and
+    // where its front will be shortly (as far ahead as it needs to stop, 20 m at least). Where such a point of one
+    // lies on the other's course (within 3.5 m of it, going the same way there) the two courses are one track there,
+    // and how far apart the two are along it says who is in front. So one turning in sees the one already on the track
+    // before it gets there, and keeps behind its back; one behind another that turns off keeps behind its back until
+    // that has left the track (its middle alone had left the track too early: the one behind ran into its back)
+    const probe = (v, k) => (k === 0 ? 0 : k === 1 ? v.L / 2 : k === 2 ? -v.L / 2 : v.L / 2 + v.look);
+    // where the point o metres ahead of v's middle lies on w's course (its distance along that), or null
+    const onCourse = (v, o, w, side, turn) => {
+      const d = v.ref + o;
+      if (o > v.L / 2 && d > totalOf(v.p)) return null;   // (ahead past the end of its course: nothing there)
+      const pt = trackAt(v.p, d), pr = projectOn(w.p, pt[0], pt[1], w.ref - 250, w.ref + 250);
+      if (!pr || pr.lat > side) return null;
+      const h = shapeAt(w.p, pr.s);
+      return h[2] * pt[2] + h[3] * pt[3] > turn ? pr.s : null;
+    };
+    // b's middle as a place on a's course, less a's own (d), from the first point of b's on a's course (bo: that
+    // point), else of a's on b's (ao); nk: how many of each one's points (the middle alone for two far apart)
+    const rel = (a, b, side, turn, nk) => {
+      for (let k = 0; k < nk; k++) { const o = probe(b, k), s = onCourse(b, o, a, side, turn); if (s != null) return { d: s - o - a.ref, bo: o, ao: null }; }
+      for (let k = 0; k < nk; k++) { const o = probe(a, k), s = onCourse(a, o, b, side, turn); if (s != null) return { d: o + b.ref - s, bo: null, ao: o }; }
+      return null;
+    };
+    // the first point of the one in front (f) on the course of the one behind (r): only while there is one does f
+    // hold r back (one that has turned off has left r's track, though their courses still run together behind it)
+    const onTrack = (r, f, side, turn, k0 = 0) => {
+      for (let k = k0; k < 4; k++) { const o = probe(f, k), s = onCourse(f, o, r, side, turn); if (s != null) return { o, s }; }
+      return null;
+    };
     // the one in front last round stays in front while it is still ahead on this one's course (within 6 m of it):
     // where two courses only just meet the rules below, in a curve, held it one round and not the next, and the
     // one behind braked and sped up by turns
@@ -631,9 +662,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const a of info) {
       const b = a.st?.lead != null && a.st.term === -1 ? byKey.get(a.st.lead) : null;
       if (!b || !level(a, b)) continue;
-      let d = b.ref - a.ref;
-      if (a.p !== b.p) { const pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250); if (!pr || pr.lat > 6) continue; d = pr.s - a.ref; }
-      if (d > 0 && d < (a.L + b.L) / 2 + Math.max(a.gap, b.gap) + 200) ahead(a, b, d);
+      let d = b.ref - a.ref, lo = 0;
+      if (a.p !== b.p) { const t = onTrack(a, b, 6, 0.3); if (!t) continue; lo = t.o; d = t.s - t.o - a.ref; }
+      if (d > 0 && d < (a.L + b.L) / 2 + Math.max(a.gap, b.gap) + 200) ahead(a, b, d, -1, lo);
     }
     // each one's nearest in front: the pairs within 200 m (cells of 100 m), at the same level (a tram under the
     // U6's viaduct is not in its way)
@@ -647,37 +678,41 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // b's place on a's course: in front or behind, and how far to the side (over 3.5 m: another street, a
         // course that parts from this one), going the same way there (in a curve the two may point apart where
         // they are; on the same course that does not matter)
-        let d;
+        let d, r = null, side = 3.5, turn = 0.7, nk = 1;
+        const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
+        // (two that followed one another last round keep doing so with some slack: at the edge of these limits, in
+        // a curve, the one in front came and went from round to round, and the one behind braked and sped up)
+        const was = a.st?.lead === b.q.key || b.st?.lead === a.q.key;
         if (a.p === b.p) d = b.ref - a.ref;
         else {
-          // (two that followed one another last round keep doing so with some slack: at the edge of these limits, in
-          // a curve, the one in front came and went from round to round, and the one behind braked and sped up)
-          const was = a.st?.lead === b.q.key || b.st?.lead === a.q.key, side = was ? 5 : 3.5;
+          if (was) { side = 5; turn = 0.3; }
           if (a.dx * b.dx + a.dy * b.dy < -0.2) continue;
-          let pr = projectOn(a.p, b.x, b.y, a.ref - 250, a.ref + 250);
-          if (!pr) continue;
-          if (pr.lat > side) {
-            // (two courses that meet ahead, from two stops side by side: their fronts are on the same track)
-            const fb = shapeAt(b.p, b.ref + b.L / 2), pf = projectOn(a.p, fb[0], fb[1], a.ref - 250, a.ref + 250);
-            if (pf && pf.lat <= side) pr = { s: pf.s - b.L / 2, lat: pf.lat };
-            else {
-              const fa = shapeAt(a.p, a.ref + a.L / 2), pa = projectOn(b.p, fa[0], fa[1], b.ref - 250, b.ref + 250);
-              if (!pa || pa.lat > side) continue;
-              pr = { s: a.ref + (b.ref - (pa.s - a.L / 2)), lat: pa.lat };
-            }
-          }
-          const h = shapeAt(a.p, pr.s);
-          if (h[2] * b.dx + h[3] * b.dy <= (was ? 0.3 : 0.7)) continue;
-          d = pr.s - a.ref;
+          // (all four points of each only for two of a kind near enough to meet before either could stop; a bus and a
+          // tram by their middles and fronts, as two in one street: a tram does not queue behind a bus turning in)
+          nk = a.p.kind === b.p.kind && Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10 ? 4 : 2;
+          if (!(r = rel(a, b, side, turn, nk))) continue;
+          d = r.d;
         }
-        const need = (a.L + b.L) / 2 + Math.max(a.gap, b.gap);
         if (Math.abs(d) > need + 200) continue;
         // who is in front: as they are drawn, so the order stays; one new in view goes behind one that is drawn
-        // unless it is clearly ahead of it; on the same spot the one that was in front stays in front
+        // unless it is clearly ahead of it; on the same spot the one that was in front stays in front (and of two
+        // courses, while they are within each other's length: one turning in at a curve did not swap places with the
+        // one it was behind as the points that said where it was changed)
         let bAhead = d > 0;
         if (!a.st !== !b.st) bAhead = !a.st ? d > -need : d >= need;
-        else if (Math.abs(d) < 0.5) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
-        if (bAhead) ahead(a, b, d); else ahead(b, a, -d);
+        else if (Math.abs(d) < 0.5 || (r && was && Math.abs(d) < need)) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
+        // the one in front holds the other back only while a point of it is on that one's course
+        let lo = 0;
+        if (r) {
+          lo = bAhead ? r.bo : r.ao;
+          if (lo == null) {
+            // (found from a point of the one behind; the one in front's own points: those not tried yet)
+            const t = bAhead ? (nk === 4 ? null : onTrack(a, b, side, turn, nk)) : onTrack(b, a, side, turn);
+            if (!t) continue;
+            lo = t.o;
+          }
+        }
+        if (bAhead) ahead(a, b, d, -1, lo); else ahead(b, a, -d, -1, lo);
       }
     }
     // from the front backwards (a ring of them round a loop: the one closing it has none in front)
@@ -694,8 +729,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         else if (a.term === -2) at = a.ref + a.ld + (b.sol - b.ref);
         else if (a.p === b.p) at = b.sol;
         else {
-          const [x, y] = shapeAt(b.p, b.sol), pr = projectOn(a.p, x, y, a.ref - 250, a.ref + 300);
-          at = pr && pr.lat < 6 ? pr.s : a.ref + a.ld + (b.sol - b.ref);
+          // (by the point of it that is on this one's course, see rel)
+          const [x, y] = trackAt(b.p, b.sol + a.lo), pr = projectOn(a.p, x, y, a.ref - 250, a.ref + 300);
+          at = pr && pr.lat < 6 ? pr.s - a.lo : a.ref + a.ld + (b.sol - b.ref);
         }
         cap = at - need;
       }
