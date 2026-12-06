@@ -4417,8 +4417,24 @@ const enVoice = () => (raVoice ??= voiceEngine(new URL(`/tts/en.mjs?v=${DV}&de=0
 function calloutWords(f, family) {
   if (f.raFor === family) return;
   f.raFor = family;
-  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => raMade.get(w) ?? e.synthesize(w, { voice: "M2", speed: 1.05, pitchShift: -0.25, pitchRange: 0.15 }).then((r) => (raMade.set(w, r), r))));
+  const set = RA_VOICE[family] || RA_VOICE.boeing;
+  enVoice().then((e) => e && f.cabin?.prepareCallouts(family, (w) => {
+    const k = family + ":" + w, [speed, pitchShift] = set[w] || [1, -0.3];
+    return raMade.get(k) ?? e.synthesize(w, { voice: "M2", speed, pitchShift, pitchRange: 0 }).then((r) => (raMade.set(k, r), r));
+  }));
 }
+// per word: [speed, pitch shift] of the English voice's male voice, flat (pitchRange 0), so that each word comes out at
+// the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
+// above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
+// same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+const RA_VOICE = {
+  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
+    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
+    retard: [0.927, -0.629] },
+  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
+    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+};
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
 // displays live from the drawn pose every frame, the light from the sun where the aircraft is. Loaded only here; on
