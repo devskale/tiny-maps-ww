@@ -132,8 +132,9 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
         // apron's taxilanes, which have no names to say)
         const via = sayTaxiway(o.ahead?.ref) || sayTaxiway(o.here?.ref);
         if (callsign && (via || o.t - taxiAt > 20)) fire(out, "atc-taxi", "atc", "taxi", atcLines("taxi", { cs: callsign, rw: runway, via }), (q) => q.ground && q.gs > 1 && !onRwOf(q));
-        // the safety briefing once rolling to the runway, unless the runway is already near (readings on it)
-        fire(out, "cabin-safety", "cabin", "safety", [cabinLine(lang, "safety")], (q) => q.ground && !onRwOf(q) && !q.roll);
+        // the safety briefing once rolling to the runway, after the taxi clearance (or 25 s into the taxi), unless the
+        // runway is already near (readings on it)
+        if (said.has("atc-taxi") || !callsign || o.t - taxiAt > 25) fire(out, "cabin-safety", "cabin", "safety", [cabinLine(lang, "safety")], (q) => q.ground && !onRwOf(q) && !q.roll);
       }
       // lining up in the readings: standing on the runway (a crossing or a landing's roll-out is not), or on the way
       // onto it facing along it (a crossing faces across; and only for a departure seen from its stand: one opened
