@@ -4485,10 +4485,15 @@ function flyPhase(f, a, P) {
   vars.cs = a.cs || "";
   for (const key of f.cabin?.next?.(f, { now: Date.now(), ground: a.ground, ft, vr: a.vr ?? 0, gs: a.gs ?? 0, ph, landing: st === "L", h: P?.h ?? 0, left: leftS,
     near: !!(r?.to && gcm(a, r.to) < 60000), city: !!city }) || []) cabinSay(f, key, vars);
-  // (in the cockpit on final: the autopilot let go about 1,000 ft above the field)
-  if (f.view === "cockpit" && f.cabin && flySound() && !a.ground && (st === "L" || ph === "approach")) {
-    const agl = P.h / 0.3048;
-    if (agl < 1100 && agl > 700 && !f.apOff) { f.apOff = true; f.cabin.apDisconnect(flyFamily(a)); }
+  // (in the cockpit: the autopilot let go once per flight, as crews do. A hand-flown landing: on final somewhere between
+  // 1,000 and 500 ft above the field, each flight its own height; after an autoland (one flight in six) only on the
+  // runway, once slowed below 60 kt. Its cue by type: site/cabin.mjs apDisconnect)
+  if (f.view === "cockpit" && f.cabin && flySound() && !f.apOff) {
+    f.apAt ??= Math.random() < 1 / 6 ? 0 : 500 + Math.random() * 500;
+    const agl = (P?.h ?? 0) / 0.3048;
+    if (f.apAt ? !a.ground && (st === "L" || ph === "approach") && agl < f.apAt && agl > f.apAt - 300 : a.ground && f.wasAir && (a.gs ?? 0) < 60) {
+      f.apOff = true; f.cabin.apDisconnect(flyFamily(a), a.t || "");
+    }
   }
   // (the departure: opened on the ground at the stand or rolling to the runway, never after flying in to land; see
   // site/departure.mjs. Once, the voices for it made ahead now)

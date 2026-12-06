@@ -833,9 +833,15 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
     o.start(at); o2.start(at); o.stop(at + 1.5); o2.stop(at + 1.5);
     return at + 1.4;
   }
-  // the autopilot's disconnect cue, once: an Airbus's rising trumpet notes, a Boeing's wailer, else a two-tone
-  function apDisconnect(family) {
-    // (its own level, twice the engines' bus scale: a warning is meant to cut through; the cockpit has no PA effect)
+  /* the autopilot's disconnect cue, once, as measured in cockpit recordings (pitch, length, spectrum; synthesis only):
+     Airbus, the "cavalry charge": an octave trill, 1,650 and 825 Hz, high-low-high-low-high in 0.23 s (55, 50, 35, 45
+     and 45 ms), three times 0.40 s apart, about a second in all; nearly pure tones, the low one with its octave at -4 dB
+     and its third partial at -10 dB. Boeing, the "wailer", a buzz whose pitch slides up: on a 737 from 80 to 165
+     Hz over 0.65 s, easing as it rises, then 0.13 s of silence, about three and a half times (2.7 s, until the second
+     press of the disconnect switch); on a 777 or 787 faster and higher and without a break, 150 to 265 Hz in 0.49 s,
+     five times (2.4 s), its fundamental the loudest part. Others: a two-tone */
+  function apDisconnect(family, type = "") {
+    // (its own level: a warning is meant to cut through; the cockpit has no PA effect)
     const cue = ctx.createGain();
     cue.gain.value = 2; cue.connect(master);
     const t0 = ctx.currentTime + 0.05, tone = (f, t, d, type = "sawtooth", gain = 0.12) => {
@@ -844,36 +850,43 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + d - 0.03); g.gain.linearRampToValueAtTime(0, t + d);
       o.connect(bp).connect(g).connect(cue); o.start(t); o.stop(t + d + 0.02);
     };
-    // Airbus: the "cavalry charge", a short brass bugle call (the "Charge!" call: G C E G-held, E G-long), each note a
-    // brassy sawtooth whose filter opens at its start, with a little vibrato; heard once, as on an instinctive disconnect
     if (family === "airbus") {
-      const brass = (f, t, d) => {
-        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), vib = ctx.createOscillator(), vd = ctx.createGain();
-        o.type = "sawtooth"; o2.type = "square"; o.frequency.value = f; o2.frequency.value = f * 1.003;
-        vib.frequency.value = 5.5; vd.gain.value = f * 0.006; vib.connect(vd); vd.connect(o.frequency); vd.connect(o2.frequency);
-        lp.type = "lowpass"; lp.Q.value = 2.5; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.04); lp.frequency.setTargetAtTime(f * 3.5, t + 0.05, 0.08);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.setTargetAtTime(0.1, t + 0.04, 0.06); g.gain.setValueAtTime(0.1, t + d - 0.04); g.gain.linearRampToValueAtTime(0, t + d);
-        o.connect(lp); o2.connect(lp); lp.connect(g).connect(cue);
-        for (const x of [o, o2, vib]) { x.start(t); x.stop(t + d + 0.03); }
+      const wave = (amps) => ctx.createPeriodicWave(new Float32Array(amps.length + 1), Float32Array.from([0, ...amps]));
+      const lo = wave([1, 0.6, 0.3]), hi = wave([1, 0.03]), A = 0.16;
+      // (each note overlaps the next by its 3 ms ramp, so the trill has no gaps)
+      const note = (f, w, t, d) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.setPeriodicWave(w); o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(A, t + 0.003); g.gain.setValueAtTime(A, t + d); g.gain.linearRampToValueAtTime(0, t + d + 0.003);
+        o.connect(g).connect(cue); o.start(t); o.stop(t + d + 0.01);
       };
-      let t = t0;
-      // (an octave above the bugle's own G4: the flight deck's call is bright and high, and below 600 Hz the engines would
-      // cover its first notes)
-      for (const [f, d] of [[784, 0.13], [1046.5, 0.13], [1318.5, 0.13], [1568, 0.34], [1318.5, 0.13], [1568, 0.55]]) { brass(f, t, d - 0.015); t += d; }
-    }
-    // Boeing: the "wailer", a harsh siren that rises slowly and falls at once, about twice a second, for two seconds
-    else if (family === "boeing") {
-      const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), dur = 2.2, rate = 2.2;
-      o.type = "square";
-      for (let k = 0, t = t0; t < t0 + dur; k++, t += 1 / rate) {
-        o.frequency.setValueAtTime(640, t);
-        o.frequency.linearRampToValueAtTime(1320, t + 0.86 / rate);
-        o.frequency.linearRampToValueAtTime(640, t + 1 / rate - 0.005);
+      for (let b = 0; b < 3; b++) {
+        let t = t0 + b * 0.4;
+        for (const [up, d] of [[1, 0.055], [0, 0.05], [1, 0.035], [0, 0.045], [1, 0.045]]) { note(up ? 1650 : 825, up ? hi : lo, t, d); t += d; }
       }
-      const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.2 * x); } sh.curve = curve;
-      bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.7;
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 0.03); g.gain.setValueAtTime(0.1, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
-      o.connect(sh).connect(bp).connect(g).connect(cue); o.start(t0); o.stop(t0 + dur + 0.02);
+    } else if (family === "boeing" && /^B7[78]/.test(type)) {
+      // (777/787: a sine on the fundamental and a sawtooth for the buzz above it, lifted round 1.4 kHz, rounded off from 2.5 kHz)
+      const o = ctx.createOscillator(), s = ctx.createOscillator(), gs = ctx.createGain(), pk = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), per = 0.49, n = 5, dur = per * n - 0.02;
+      s.type = "sawtooth"; gs.gain.value = 0.9; pk.type = "peaking"; pk.frequency.value = 1400; pk.Q.value = 1; pk.gain.value = 6; lp.type = "lowpass"; lp.frequency.value = 2500; lp.Q.value = 0.7;
+      for (let k = 0; k < n; k++) {
+        const t = t0 + k * per;
+        for (const x of [o, s]) { x.frequency.setValueAtTime(150, t); x.frequency.setValueAtTime(150, t + 0.06); x.frequency.exponentialRampToValueAtTime(265, t + per - 0.01); }
+      }
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.13, t0 + 0.02); g.gain.setValueAtTime(0.13, t0 + dur - 0.02); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(g); s.connect(gs).connect(g); g.connect(pk).connect(lp).connect(cue);
+      for (const x of [o, s]) { x.start(t0); x.stop(t0 + dur + 0.02); }
+    } else if (family === "boeing") {
+      // (737 and the others: a sawtooth's full buzz from 450 Hz to 4.5 kHz, tilted up from 1.2 kHz, so it is nearly even from 500 Hz to 3 kHz as measured)
+      const o = ctx.createOscillator(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), g = ctx.createGain(), per = 0.78, on = 0.65, end = t0 + 3 * per + 0.35;
+      o.type = "sawtooth"; hp.type = "highpass"; hp.frequency.value = 450; lp.type = "lowpass"; lp.frequency.value = 4500;
+      pk.type = "highshelf"; pk.frequency.value = 1200; pk.gain.value = 10;
+      g.gain.setValueAtTime(0, t0);
+      for (let t = t0; t < end; t += per) {
+        const off = Math.min(t + on, end);
+        o.frequency.setValueAtTime(80, t); o.frequency.setTargetAtTime(170, t, 0.22);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.008); g.gain.setValueAtTime(0.11, off - 0.01); g.gain.linearRampToValueAtTime(0, off);
+      }
+      o.connect(hp).connect(lp).connect(pk).connect(g).connect(cue); o.start(t0); o.stop(end + 0.02);
     } else { tone(880, t0, 0.25, "sine", 0.14); tone(660, t0 + 0.3, 0.25, "sine", 0.14); }
   }
   // a height callout as a short tone (lower the nearer the ground): what is heard while the words are not there
