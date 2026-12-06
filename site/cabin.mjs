@@ -442,7 +442,7 @@ export function createCabin({ volume = 0.16, ctx = null } = {}) {
       // (bleed air)
       const bp = ctx.createBiquadFilter(), bg = ctx.createGain();
       bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.8;
-      bg.gain.setValueAtTime(0, t); bg.gain.setTargetAtTime(0.1, t, 0.6); bg.gain.setTargetAtTime(0, t + 34, 1.5);
+      bg.gain.value = 0; bg.gain.setValueAtTime(0, t); bg.gain.setTargetAtTime(0.1, t, 0.6); bg.gain.setTargetAtTime(0, t + 34, 1.5);
       whiteSrc.connect(bp).connect(bg).connect(engBody);
       setTimeout(() => { try { whiteSrc.disconnect(bp); } catch {} }, (t - ctx.currentTime + 45) * 1000);
       // (the starter: a whine rising as the engine turns faster)
