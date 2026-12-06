@@ -556,6 +556,32 @@ glareshield ends, the E2's landscape screens, the Gulfstream's sidesticks, the Q
 Cessna's wing roots over the doors are not modelled; helicopters use the small aircraft's deck; no shadows inside
 (the light is per surface, an occlusion share per part and the glareshield's hood shading the panel).
 
+Second round (2026-12-06, later):
+
+- The panels as on the real decks (`site/cockpit-panels.mjs`): the Airbus FCU (speed, heading, altitude and vertical
+  speed windows over their knobs, AP1, AP2, A/THR, LOC, EXPED, APPR, METRIC ALT) and EFIS panels (the pressure window,
+  FD, LS, the map filters, the ND's mode and range rings); the Boeing MCP (course, IAS/MACH, heading, altitude,
+  vertical speed windows; N1, SPEED, VNAV, LVL CHG, LNAV, VOR LOC, APP, HDG SEL, ALT HLD, V/S, CMD and CWS) and its
+  EFIS panels; one layout for the paint and the 3D knobs and windows. The overheads with their systems in place and
+  titled (Airbus: fire panel aft, ADIRS, hydraulics, fuel, electrics, air conditioning, the lights forward; Boeing:
+  IRS, flight controls, fuel, electrics with meters, anti-ice, bleed, pressurization, the lights). The main panels'
+  labelled controls round the screens, the gear lever, the master warning and caution lights.
+- The instruments show what the aircraft sends and nothing made up: speed is labelled GS (ground speed); the altimeter
+  reads on standard pressure above 10,000 ft (the barometric altitude), with STD or QNH under it; the selected altitude
+  and heading as bugs and in the autopilot panel's windows (speed and vertical speed dashed, as when the flight
+  computer flies them); the modes from the modes the aircraft sends; the climb as reported, eased; the squawk on the
+  transponder; the gear as drawn. Dashes where nothing came. The relay passes the autopilot's settings in /flight
+  (`nav`: readsb's nav_altitude_mcp or nav_altitude_fms, nav_heading, nav_qnh, nav_modes, alt_baro; only while the
+  reading is a minute old at most); without it the windows show dashes. The made-up test traffic sends them too.
+- The deck is cached: drawn into a texture only when the look, the light, a lever or the size changes; every frame
+  only the screens and one copy of the texture. Phone-sized viewport, software GL: 23 frames a second with the 3D deck
+  (9.5 before), 55 with the drawn frame; the deck's JavaScript 0.5 ms a frame.
+- In the fly controls a 3D/2D switch while the cockpit is chosen (remembered as `tv-cockpit`; `?cockpit=2d` still
+  forces 2D). A drag right in the cockpit looks right. The world map's purple sky and pink haze (blended in by zoom,
+  so it came and went as one looked up and down) give way to a day's sky in the cockpit. The big place name is hidden
+  there; the place below is a line in the strip ("über Liffol-le-Petit"). The strip folds to one slim line by a tap
+  (remembered as `tv-fly-strip`), folded at first in the cockpit on a phone.
+
 ### The 747 outside (2026-12-06)
 
 The upper deck runs to about 40 % of the length on the -400 and the -8I and rises over the first six metres behind
