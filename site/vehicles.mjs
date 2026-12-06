@@ -9,6 +9,8 @@ const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
 const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their bogies, wheels and roof gear from there)
+// Austria's trains (site/trains.mjs: their models and which type runs where), with this deploy's version
+const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 // (Wien asks its readings with liveFor, rows of departures at stops; a city whose real time the browser fetches from
 // the operator itself (site/rt.mjs) gives feed instead: it answers for the trips in view with how late each runs or
@@ -16,20 +18,31 @@ const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their 
 // gets a Wien vehicle type; city: whose fleet it runs (see LIVERY: its own colours and models; none, Wien's);
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
-  lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000 }) {
+  lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
+  layer = "vehicles", keyBase = 0, minZoom = 13, trains = false }) {
+  // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
+  // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
+  // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out)
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(lat * R);
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
-  const P = T.patterns.map((p) => {
+  const prep = (p) => {
     const cum = [0];
     for (let i = 1; i < p.g.length; i++) cum.push(cum[i - 1] + Math.hypot((p.g[i][0] - p.g[i - 1][0]) * kx, (p.g[i][1] - p.g[i - 1][1]) * ky));
     let w = 180, s = 90, e = -180, n = -90;
     for (const [x, y] of p.g) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
-    const route = T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
+    const route = p.route || T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
     const c = hexRgb(colour(line, route[2], kind));
-    return { ...p, dest: T.stops[p.s[p.s.length - 1]][0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2], kind), c,
+    // (a train's own stops (sr: [name, lon, lat] per stop) and where it goes (dest: its headsign, as a train leaving
+    // Austria is cut one stop past the border), see site/rail.mjs)
+    return { ...p, dest: p.dest || stopOf(p, p.s.length - 1)[0], cum, at: p.gi.map((i) => cum[i]), box: [w, s, e, n], kind, line, hex: colour(line, route[2], kind, p), c,
              starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null };
-  });
+  };
+  // a stop of a pattern: [name, lon, lat]
+  const stopOf = (p, i) => (p.sr ? p.sr[i] : T.stops[p.s[i]]);
+  // (P: by the pattern's number; the trains' patterns come in later, region by region, at their own numbers from the
+  // build, so a trip's key stays the same whatever was loaded first: P may have holes)
+  const P = T.patterns.map(prep);
   // which shape points lie in a tunnel: within 15 m of a tunnel way from OpenStreetMap (a grid over their segments)
   const cell = 0.002, grids = {};
   // a vehicle only counts tunnels of its own kind (a tram above a U-Bahn tunnel stays on the street)
@@ -57,10 +70,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // per pattern: the stretches underground as [from, to] in metres along it. The timetable's course does not lie
   // exactly on the tunnels from OpenStreetMap, so gaps under 150 m are closed and stretches under 80 m dropped: a
   // train is either underground or not, and does not flicker between the two
-  for (const p of P) {
+  const underOf = (p) => {
+    // a train: its tunnels in metres along it, from the build (site/rail.mjs)
+    if (p.um) { p.under = p.um; return; }
     // on OpenStreetMap's own line: its tunnels as its own ways are tagged (not another line's crossing beneath it)
-    if (p.m) { p.under = (p.u || []).map(([a, b]) => [p.cum[a] - 5, p.cum[b] + 5]); continue; }
-    if (!TUNNEL_KIND[p.kind]) continue;
+    if (p.m) { p.under = (p.u || []).map(([a, b]) => [p.cum[a] - 5, p.cum[b] + 5]); return; }
+    if (!TUNNEL_KIND[p.kind]) return;
     const runs = [];
     p.g.forEach((pt, i) => {
       if (!inTunnel(pt, p.kind)) return;
@@ -68,7 +83,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (last && d - last[1] < 150) last[1] = d; else runs.push([d, d]);
     });
     p.under = runs.filter(([a, b]) => b - a >= 80).map(([a, b]) => [a - 20, b + 20]);
-  }
+  };
+  for (const p of P) underOf(p);
   // (p.open: where a course mapped as in a tunnel runs up on a deck under a roof, see vroof below: not underground)
   const underAt = (p, d) => !!p.under?.some(([a, b]) => d >= a && d <= b) && !p.open?.some(([a, b]) => d >= a && d <= b);
   // up on a viaduct (scripts/viaducts.py): per U-Bahn pattern its height every 10 m along it, near a viaduct's middle
@@ -117,14 +133,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // a terminus where a line turns: the patterns of the same line that leave from where this one ends (within 30 m);
   // a vehicle that arrives there waits and leaves again as the next of their trips (see vehicles())
-  {
+  const relink = () => {
     const byLine = new Map();
     P.forEach((p, i) => (byLine.get(p.line) || byLine.set(p.line, []).get(p.line)).push(i));
-    for (const p of P) {
+    P.forEach((p) => {
       const [ex, ey] = p.g[p.g.length - 1];
+      // (a train that goes on abroad does not end at its last stop here: it turns into nothing)
+      if (p.beyond) { p.next = []; return; }
       p.next = byLine.get(p.line).filter((i) => Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30);
-    }
-  }
+    });
+  };
+  relink();
   // the next trip leaving from a pattern's last stop after a vehicle arrived there (seconds of the day), at most a
   // quarter of an hour later and at least 20 s (to turn round)
   // Each departure is taken by one arriving vehicle only, the one that arrived first: two that come in before the
@@ -203,8 +222,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
 
   // every vehicle on its way inside the view: pattern, trip, the stop it left last and how far along its shape it is
   let live = [], pending = [];   // drawn vehicles; timetable trips in view still waiting for their real time
-  const tripKey = (pi, j, d) => pi * 1e6 + j * 8 + d;
+  const tripKey = (pi, j, d) => (pi + keyBase) * 1e6 + j * 8 + d;
+  const piOf = (key) => Math.floor(key / 1e6) - keyBase;
   const TEST = new URLSearchParams(location.search).has("test");
+  // (?test: the hooks on window for the city's set, on window.__trainHooks for the trains', so neither hides the other)
+  const HOOK = layer === "vehicles" ? globalThis : (globalThis.__trainHooks = {});
   // how late timetable trips run, in seconds, as the Wiener Linien said for a tapped one (kept half an hour)
   const lateness = new Map();
   const tried = new Map();   // how often a trip not known yet was asked for (its next stop, then the one after)
@@ -222,11 +244,26 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const a = p.o[L.k0] + L.sec0, b = p.o[L.ki] + L.sec;
     return run >= b || b - a < 10 ? L.sec : run <= a ? L.sec0 : run - (p.o[L.k0] + (run - a) * (p.o[L.ki] - p.o[L.k0]) / (b - a));
   };
+  // (how long it stands at stop k + 1 before it leaves: a train as long as its timetable says, see site/rail.mjs)
+  const dwellAt = (p, k, T) => (p.w ? Math.min(p.w[k + 1] || 0, Math.max(0, T - 20)) : k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0);
   const alongAt = (p, el) => {
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
-    const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
+    const T = p.o[k + 1] - p.o[k], D = dwellAt(p, k, T);
     const f = Math.max(0, Math.min(1, (el - p.o[k]) / Math.max(1, T - D)));
+    // a train speeds up out of a station and brakes into the next (0.5 m/s² each way, the pace between as even as
+    // that leaves it); the others at an even pace between stops
+    if (p.w) return p.at[k] + rampAt(p.at[k + 1] - p.at[k], Math.max(1, T - D), f);
     return p.at[k] + (p.at[k + 1] - p.at[k]) * f;
+  };
+  // the distance covered after a fraction f of a run of L metres in T seconds, speeding up and braking at ACC (a
+  // triangle where the run is too short for an even pace between)
+  const ACC = 0.5;
+  const rampAt = (L, T, f) => {
+    if (L <= 0) return 0;
+    const disc = T * T - (4 * L) / ACC, ta = disc > 0 ? (T - Math.sqrt(disc)) / 2 : T / 2, v = L / (T - ta), a = v / Math.max(1e-3, ta), t = f * T;
+    if (t <= ta) return 0.5 * a * t * t;
+    if (t >= T - ta) return L - 0.5 * a * (T - t) * (T - t);
+    return 0.5 * a * ta * ta + v * (t - ta);
   };
   // (set by glide for each round: how far ahead of now the round looks, and how many seconds back from there a
   // vehicle new in view starts gliding; see glide)
@@ -244,7 +281,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     if (gather) { pending = []; pendingAt = tnow; }
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
-      if (p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
+      if (!p || p.box[2] < view[0] || p.box[0] > view[2] || p.box[3] < view[1] || p.box[1] > view[3]) continue;
       const add = (q) => {
         const [x, y, hx, hy] = shapeAt(p, q.along);
         if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) return;
@@ -423,9 +460,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const r of rows) (atStop.get(r[0]) || atStop.set(r[0], []).get(r[0])).push(r);
       const wordsOf = (r) => { let w = rowWords.get(r); if (!w) rowWords.set(r, (w = words(r[5]))); return w; };
       for (const q of asked) {
-        const p = P[q.pi], goal = words(T.stops[p.s[p.s.length - 1]][0]);
+        const p = P[q.pi], goal = words(stopOf(p, p.s.length - 1)[0]);
         // (the other way: the rows that name the stop this course starts from)
-        const from = words(T.stops[p.s[0]][0]).filter((w) => !goal.includes(w));
+        const from = words(stopOf(p, 0)[0]).filter((w) => !goal.includes(w));
         for (const k1 of [q.k + 1, q.k + 2]) {
           if (k1 >= p.s.length) break;
           const planned = midnight + q.t0 - (q.late || 0) + p.o[k1];
@@ -524,7 +561,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // the moment it leaves)
   function elAt(p, along) {
     let k = 0; while (k < p.at.length - 2 && p.at[k + 1] <= along) k++;
-    const T = p.o[k + 1] - p.o[k], D = k + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0, span = p.at[k + 1] - p.at[k];
+    const T = p.o[k + 1] - p.o[k], D = dwellAt(p, k, T), span = p.at[k + 1] - p.at[k];
     return p.o[k] + (span > 0 ? Math.max(0, Math.min(1, (along - p.at[k]) / span)) : 0) * Math.max(1, T - D);
   }
 
@@ -561,7 +598,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const paceAt = (p, d) => {
     let lo = 0, hi = p.at.length - 2;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (p.at[m] <= d) lo = m; else hi = m - 1; }
-    const T = p.o[lo + 1] - p.o[lo], D = lo + 1 < p.o.length - 1 ? Math.min(DWELL[p.kind] || 15, T / 3) : 0;
+    const T = p.o[lo + 1] - p.o[lo], D = dwellAt(p, lo, T);
     return (p.at[lo + 1] - p.at[lo]) / Math.max(1, T - D);
   };
   const totalOf = (p) => p.cum[p.cum.length - 1];
@@ -919,7 +956,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return round;
   }
   const solidLayer = {
-    id: "vehicles", type: "custom", renderingMode: "3d",
+    id: layer, type: "custom", renderingMode: "3d",
     // (added again after the WebGL context was lost, see app.js: what was made in the old one is void, made anew)
     onAdd(_, g) {
       if (gl) dropGl(false);
@@ -932,25 +969,25 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     render(g, o) {
       const z = map.getZoom();
       built = false;
-      if (!on || z < 13 || paused?.()) { live = []; return; }
+      if (!on || z < minZoom || paused?.()) { live = []; return; }
       live = glide(testNow());
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "solid");
     },
   };
   const topLayer = {
-    id: "vehicles-top", type: "custom", renderingMode: "3d",
+    id: layer + "-top", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 13 || paused?.()) return;
+      if (!on || z < minZoom || paused?.()) return;
       if (z >= MODELS_FROM) drawModels(matrixOf(o), "ghost");
     },
   };
   // the badges above everything, the places' icons too: a U-Bahn sign or a café must not sit on a moving line's number
   const badgeLayer = {
-    id: "vehicles-badges", type: "custom", renderingMode: "3d",
+    id: layer + "-badges", type: "custom", renderingMode: "3d",
     render(g, o) {
       const z = map.getZoom();
-      if (!on || z < 13 || paused?.()) return;
+      if (!on || z < minZoom || paused?.()) return;
       drawBadges(matrixOf(o), z);
       // (this frame's matrix, as drawn, for a tap: see pick)
       hitM = matrix64; hitO = origin.slice();
@@ -964,9 +1001,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // (the time of the screen frame this is drawn in, not of this line in it)
       lastDrawAt = document.timeline?.currentTime ?? performance.now();
       const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      // (far out, below the city's Öffis, the trains move a pixel in a second or more: drawn only as often as that, as
+      // in the power saving mode, so a view of all Austria does not redraw the map 30 times a second)
+      const eco = fpsMode === "eco" || calm.matches || z < 13;
       // (a repaint asked for now is drawn in the next screen frame: where that is late enough, asked for at once)
-      if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches) && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
-      else if ((live.length || pending.length) && !nextFrame && !(fpsMode === "eco" || calm.matches)) {
+      if ((live.length || pending.length) && !nextFrame && !eco && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
+      else if ((live.length || pending.length) && !nextFrame && !eco) {
         // by the screen's frames, not by a timer. A repaint asked for in a frame is drawn in the one after it (the
         // map asks for its own frame), so it is asked for one frame ahead: in the frame from which the next is a 30th
         // (60th) of a second after the last drawing, with half a frame to spare
@@ -980,9 +1020,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         requestAnimationFrame(tick);
       } else if ((live.length || pending.length) && !nextFrame) {
         let every = 33;
-        if (fpsMode === "eco" || (calm.matches && fpsMode !== "60")) {
+        if (fpsMode === "eco" || (calm.matches && fpsMode !== "60") || z < 13) {
           const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
-          every = Math.min(500, Math.max(33, 1000 / (10 / metresPerPx)));
+          // (a train as fast as 40 m/s, the others 10)
+          every = Math.min(500, Math.max(33, 1000 / ((z < 13 ? 40 : 10) / metresPerPx)));
           if (performance.now() - lastInput > 30000) every = Math.max(every, 500);
           if (calm.matches) every = Math.max(every, 1000);
         }
@@ -1007,7 +1048,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   map.addLayer(topLayer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   // (the outlines in tunnels exist only close up: further out the map skips that layer, and the state it sets up
   // again after every custom layer)
-  map.setLayerZoomRange("vehicles-top", MODELS_FROM, 24);
+  map.setLayerZoomRange(layer + "-top", MODELS_FROM, 24);
   map.addLayer(badgeLayer);
 
   // the models: every vehicle drawn from the shapes of its parts (see TYPES: the cars of a U-Bahn train, the modules
@@ -1191,12 +1232,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // is idle after the start (all of it 100 ms and more on a phone), the rest at once when a bus model needs it first
   const LEFT = city === "london", LANE = 1.6, LANE_EASE = 15, BC = 20, busCells = new Map();
   let lanePi = 0;
-  if (TEST) window.__vehLaneMs = 0;
+  if (TEST) HOOK.__vehLaneMs = 0;
   const laneGrid = (until) => {
     const t0 = TEST ? performance.now() : 0;
     for (; lanePi < P.length && performance.now() < until; lanePi++) {
       const p = P[lanePi], pi = lanePi;
-      if (p.kind !== "bus") continue;
+      if (!p || p.kind !== "bus") continue;
       for (let i = 1; i < p.g.length; i++) {
         const ax = p.g[i - 1][0] * kx, ay = p.g[i - 1][1] * ky, bx = p.g[i][0] * kx, by = p.g[i][1] * ky;
         for (let gx = Math.floor((Math.min(ax, bx) - 2) / BC); gx <= Math.floor((Math.max(ax, bx) + 2) / BC); gx++)
@@ -1206,7 +1247,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           }
       }
     }
-    if (TEST) window.__vehLaneMs += performance.now() - t0;
+    if (TEST) HOOK.__vehLaneMs += performance.now() - t0;
   };
   const later = (f) => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 50));
   const laneIdle = () => { if (!on || lanePi >= P.length) return; laneGrid(performance.now() + 8); if (lanePi < P.length) later(laneIdle); };
@@ -1360,16 +1401,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
   if (TEST) {
-    window.__vehParts = (pi, key, along, side = 0) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along, side).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap, w: V.w, h: V.h })); };
+    HOOK.__vehParts = (pi, key, along, side = 0) => { const V = typeOf(pi, key); return placeParts(P[pi], V, along, side).slice(0, V.parts.length).map((o, k) => ({ ...o, len: V.parts[k].len, gap: V.parts[k].gap, w: V.w, h: V.h })); };
     // a trip's lateness as a reading would set it (seconds, at where it is): two trips put on one spot
-    window.__vehLate = (key, sec) => { setLate(key, sec, null, true); map.triggerRepaint(); };
+    HOOK.__vehLate = (key, sec) => { setLate(key, sec, null, true); map.triggerRepaint(); };
     // one step of the drawing's clock without a frame: the rounds and the gliding at time t (as testNow), for the
     // spacing test (scripts/test_spacing.mjs)
-    window.__vehStep = (t) => { window.__vehFreezeAt = t; live = glide(t); return live.length; };
-    window.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
-    window.__vehShape = (pi, d) => shapeAt(P[pi], d);
+    HOOK.__vehStep = (t) => { window.__vehFreezeAt = t; live = glide(t); return live.length; };
+    HOOK.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
+    HOOK.__vehShape = (pi, d) => shapeAt(P[pi], d);
     // how far a point is from a course as drawn, in metres
-    window.__vehOff = (pi, x, y) => {
+    HOOK.__vehOff = (pi, x, y) => {
       let best = Infinity;
       for (let i = 1; i < P[pi].g.length; i++) {
         const [ax, ay] = P[pi].g[i - 1], [bx, by] = P[pi].g[i], dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
@@ -1380,17 +1421,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     };
     // the smoothed course of a bus against the drawn one: the largest distance between them, in metres
     // (without its own lane's offset, see smoothOf; __vehLane: the largest offset)
-    window.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (S.ox ? S.ox[i] : 0) - (x - S.x0) * kx, S.y[i] - (S.oy ? S.oy[i] : 0) - (y - S.y0) * ky)); } return m; };
-    window.__vehLane = (pi) => { const S = smoothOf(P[pi]); let m = 0; if (S.ox) for (let i = 0; i < S.n; i++) m = Math.max(m, Math.hypot(S.ox[i], S.oy[i])); return m; };
-    window.__vehCourse = (pi, d) => courseAt(P[pi], d);
-    window.__vehSpaced = (key) => spaced.get(key);
+    HOOK.__vehSmoothDev = (pi) => { const S = smoothOf(P[pi]); let m = 0; for (let i = 0; i < S.n; i++) { const [x, y] = shapeAt(P[pi], i); m = Math.max(m, Math.hypot(S.x[i] - (S.ox ? S.ox[i] : 0) - (x - S.x0) * kx, S.y[i] - (S.oy ? S.oy[i] : 0) - (y - S.y0) * ky)); } return m; };
+    HOOK.__vehLane = (pi) => { const S = smoothOf(P[pi]); let m = 0; if (S.ox) for (let i = 0; i < S.n; i++) m = Math.max(m, Math.hypot(S.ox[i], S.oy[i])); return m; };
+    HOOK.__vehCourse = (pi, d) => courseAt(P[pi], d);
+    HOOK.__vehSpaced = (key) => spaced.get(key);
   }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
     instN.fill(0);
     anyMetro = false;
     signFrame++;
-    if (!geo) geo = geometry();
+    if (!geo) geo = geometry(trains);
     const detail = map.getZoom() >= DETAIL_FROM;
     // (the side view, see side(): the vehicle watched from beside it. Another one passing between it and the camera
     // would fill the picture, so a vehicle whose middle is on the camera's side of it, closer than the camera and
@@ -1424,7 +1465,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           face(ghost, [pt(0, hw), pt(l, hw), pt(l, -hw), pt(0, -hw)], [[0, 0], [l, 0], [l, V.w], [0, V.w]], 0, 0, l, V.w, p.c, outline, 1.08);
           continue;
         }
-        if (V.kind === "metro") anyMetro = true;
+        if (V.kind === "metro" || V.train) anyMetro = true;
         const slope = (liftF - liftB) / l, sign = part.sign ? signFor(p) : -1;
         // (the joint to the part behind: in this part's own frame, behind its back)
         if (part.ji != null) put(part.ji, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
@@ -1469,7 +1510,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // (?test: the time spent here, the corners and the draw calls, for the browser tests: window.__vehStats)
   // (vehMs, vehN, vehMax: the rounds' own time, vehicles() with its spacing)
   const stats = { frames: 0, ms: 0, verts: 0, calls: 0, max: 0, models: 0, vehMs: 0, vehN: 0, vehMax: 0, released: 0 };
-  if (TEST) window.__vehStats = stats;
+  if (TEST) HOOK.__vehStats = stats;
   const SYNC = TEST && new URLSearchParams(location.search).has("vehsync"), px1 = new Uint8Array(4);
   // where the camera is, in the frame's own coordinates (for the light on the bodies): the point the matrix sends to
   // infinity, worked out from its inverse
@@ -1612,7 +1653,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const ATLAS_H = 40, atlas = new Map();
   let atlasTex = null, atlasW = 1, atlasH = 1;
   function buildAtlas() {
-    const lines = [...new Set(P.map((p) => p.line + "|" + p.hex))];
+    atlas.clear();
+    const lines = [...new Set(P.filter(Boolean).map((p) => p.line + "|" + p.hex))];
     const c = document.createElement("canvas"), g = c.getContext("2d");
     const font = '700 26px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
     g.font = font;
@@ -1744,12 +1786,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const bit = 1 << day;
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
-      if (!sameLine(p, line)) continue;
+      if (!p || !sameLine(p, line)) continue;
       const dest = words(p.dest);
       if (goal.length && !dest.some((w) => goal.includes(w))) continue;
       // its stop at this station: the nearest one on the course within 300 m
       let k = -1, kd = 300;
-      p.s.forEach((st, i) => { const d = Math.hypot((T.stops[st][1] - pos[0]) * kx, (T.stops[st][2] - pos[1]) * ky); if (d < kd) { kd = d; k = i; } });
+      p.s.forEach((st, i) => { const S = stopOf(p, i), d = Math.hypot((S[1] - pos[0]) * kx, (S[2] - pos[1]) * ky); if (d < kd) { kd = d; k = i; } });
       if (k < 0) continue;
       for (let j = 0; j < p.starts.length; j++) {
         if (!(p.t[j][1] & bit)) continue;
@@ -1773,10 +1815,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function tap(q) {
     const p = P[q.pi];
     // each stop where it sits on the line (the stop itself is on the pavement beside it), so its dot is on the line
-    const stops = p.s.map((s, i) => ({ id: s, name: T.stops[s][0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [T.stops[s][1], T.stops[s][2]] }));
+    const stops = p.s.map((s, i) => { const S = stopOf(p, i); return { id: s, name: S[0], sec: q.t0 + p.o[i], past: i <= q.k, pos: p.g[p.gi[i]] || [S[1], S[2]] }; });
     // (ad: the campaign its tram carries, see ADS: { name, colour }, or null)
     const ad = adOf(q.pi, q.key);
-    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
+    // (a train: its number (RJX 662), and that it runs by the timetable only, see site/rail.mjs)
+    const j = Math.floor((q.key % 1e6) / 8), num = p.nums?.[j];
+    onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: p.sr ? p.dest : stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
+      train: p.cat ? { cat: p.cat, num: num ? p.cat + " " + num : p.cat, type: pickType(p, q.key).short || "" } : null, planOnly: !!p.plan, beyond: !!p.beyond,
       ad: ad >= 0 ? { name: ADS[ad].name, colour: ADS[ad].colour } : null });
   }
   // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its
@@ -1813,7 +1858,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function pick(point, only = null) {
     pickWhy = null;
     const z = map.getZoom();
-    if (!on || z < 13 || paused?.() || !live.length) return null;
+    if (!on || z < minZoom || paused?.() || !live.length) return null;
     const coarse = matchMedia("(pointer: coarse)").matches;
     if (z < MODELS_FROM || !hitM) return pickFlat(point, coarse);
     const M = hitM, inv = invert4(M);
@@ -1898,20 +1943,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return !!q;
   }
   // (?test: the key of the vehicle a click there would open, or null)
-  if (TEST) window.__vehHitKey = (pt) => pick(pt)?.key ?? null;
+  if (TEST) HOOK.__vehHitKey = (pt) => pick(pt)?.key ?? null;
   // (?test: where the camera is in the last frame, [lng, lat, metres up])
-  if (TEST) window.__vehCamera = () => {
+  if (TEST) HOOK.__vehCamera = () => {
     const inv = hitM && invert4(hitM);
     if (!inv || Math.abs(inv[11]) < 1e-30) return null;
     const c = new maplibregl.MercatorCoordinate(inv[8] / inv[11] + hitO[0], inv[9] / inv[11] + hitO[1], 0), ll = c.toLngLat();
     return [ll.lng, ll.lat, inv[10] / inv[11] / c.meterInMercatorCoordinateUnits()];
   };
   // (?test: why: what a click there finds and how, and how far along the ray that vehicle's own box is (own))
-  if (TEST) window.__vehHitWhy = (pt, key) => { const k = pick(pt)?.key ?? null, why = pickWhy; pick(pt, key); return { key: k, ...why, own: pickWhy?.t ?? null }; };
+  if (TEST) HOOK.__vehHitWhy = (pt, key) => { const k = pick(pt)?.key ?? null, why = pickWhy; pick(pt, key); return { key: k, ...why, own: pickWhy?.t ?? null }; };
   // (?test: where a vehicle's parts are on screen in the last frame, CSS pixels: per part its middle at roof height
   // (c), near its back and front at half height (b, f), a metre to its left at roof height (n) and the eight corners
   // of the box a tap is tested against (box); null off screen)
-  if (TEST) window.__vehPartPx = (key) => {
+  if (TEST) HOOK.__vehPartPx = (key) => {
     const q = live.find((x) => x.key === key);
     if (!q || !hitM) return null;
     const M = hitM, cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight;
@@ -1945,11 +1990,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const visible = () => { if (!document.hidden) map.triggerRepaint(); };
   document.addEventListener("visibilitychange", visible);
   // for the browser tests (?test): where the vehicles in view are
-  if (new URLSearchParams(location.search).has("test")) window.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: T.stops[P[q.pi].s[P[q.pi].s.length - 1]][0], len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, ad: adOf(q.pi, q.key), raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped }));
+  if (new URLSearchParams(location.search).has("test")) HOOK.__vehicles = () => live.map((q) => ({ x: q.x, y: q.y, line: P[q.pi].line, under: q.under, lift: q.under ? 0 : liftAt(P[q.pi], q.along), live: q.live, key: q.key, last: q.k >= P[q.pi].s.length - 2, kind: P[q.pi].kind, along: q.along, tgt: q.tgt, pi: q.pi, k: q.k, t0: q.t0, late: q.late || 0, held: !!lateness.get(q.key)?.held, eff: lateness.get(q.key)?.eff, hd: shapeAt(P[q.pi], q.along).slice(2), to: P[q.pi].dest, len: P[q.pi].cum[P[q.pi].cum.length - 1], type: pickType(P[q.pi], q.key).name, total: pickType(P[q.pi], q.key).total, ad: adOf(q.pi, q.key), raw: q.raw, side: q.side || 0, glideTo: q.to, capped: !!q.capped }));
   // the shapes built and their program compiled now, not in the first frame that shows a model (?test: how long)
   {
     const t0 = performance.now();
-    geo = geometry();
+    geo = geometry(trains);
     if (gl) progCar = program(gl, CAR_VS, CAR_FS);
     if (TEST) stats.setupMs = performance.now() - t0;
   }
@@ -1959,7 +2004,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   function pose(key) {
     const q = live.find((x) => x.key === key);
     if (q) return q;
-    const pi = Math.floor(key / 1e6), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
+    const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
     if (!p || j >= p.starts.length) return null;
     const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key), late = L ? L.eff ?? L.sec ?? 0 : 0;
     const run = t - p.starts[j] - late;
@@ -1984,13 +2029,30 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return out.filter(([g]) => g.length > 1);
     },
     show(v) { on = v; map.triggerRepaint(); },
+    // more patterns, at their own numbers (the trains of a region, see site/rail.mjs; one already there stays as it is)
+    add(list) {
+      let fresh = 0;
+      for (const raw of list) {
+        if (P[raw.id]) continue;
+        const p = prep(raw);
+        underOf(p);
+        P[raw.id] = p;
+        fresh++;
+        if (atlasTex && !atlas.has(p.line + "|" + p.hex)) { gl?.deleteTexture(atlasTex); atlasTex = null; }
+      }
+      if (!fresh) return 0;
+      relink();
+      pendingAt = -1e9;
+      map.triggerRepaint();
+      return fresh;
+    },
     nextAt,
     hasLine: (line) => P.some((p) => sameLine(p, line)),
     // a trip's key from a shared link names this line towards this destination (after a new timetable the same
     // number can be another line's trip, or none)
     isTrip(key, line, towards) {
       if (!Number.isInteger(key) || key < 0) return false;
-      const p = P[Math.floor(key / 1e6)], j = Math.floor((key % 1e6) / 8), d = key % 8, { day } = clock();
+      const p = P[piOf(key)], j = Math.floor((key % 1e6) / 8), d = key % 8, { day } = clock();
       if (!p || j >= p.starts.length || !sameLine(p, line)) return false;
       // (today's trip, or yesterday's still out after midnight, and running on that day)
       if ((d !== day && d !== (day + 6) % 7) || !(p.t[j][1] & (1 << d))) return false;
@@ -2004,7 +2066,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     where(key) {
       const q = live.find((x) => x.key === key);
       if (q) return [q.x, q.y];
-      const pi = Math.floor(key / 1e6), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
+      const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
       if (!p || j >= p.starts.length) return null;
       const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key);
       const run = t - p.starts[j] - (L ? L.eff ?? L.sec ?? 0 : 0);
@@ -2035,7 +2097,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[q.pi], front = q.along + pickType(p, q.key).total / 2;
       // (on the course the model stands on: a bus in its own lane)
       const [x, y] = courseAt(p, front + 0.8), [ax, ay] = courseAt(p, front + 30);
-      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : 2.7),
+      // (a train's driver sits higher: about 3.2 m over the rail in a Cityjet or a Taurus)
+      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : p.cat ? 3.2 : 2.7),
                bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
     // the side view of a vehicle (app.js): its middle on its course, the height of its track there (on a viaduct up
@@ -2059,7 +2122,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       document.removeEventListener("visibilitychange", visible);
       // (the city's own real time: its socket or its decoding worker ends with it, see site/rt.mjs)
       feed?.close?.();
-      for (const id of ["vehicles-badges", "vehicles-top", "vehicles"]) if (map.getLayer(id)) map.removeLayer(id);
+      for (const id of [layer + "-badges", layer + "-top", layer]) if (map.getLayer(id)) map.removeLayer(id);
       clearTimeout(nextFrame);
     },
   };
@@ -2825,6 +2888,14 @@ const TYPES = {
   DD: { kind: "bus", label: "Double-decker", w: BUS.w, h: DDK.H + 0.4, parts: [part(DD, 10.6, { sign: true, axle: 0.2264 })], c1: COL.red, c2: COL.red, c3: COL.red },
   MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
 };
+// the trains, built with the same tools (site/trains.mjs): their shapes and types marked, built only for the trains'
+// own set (see geometry)
+{
+  const trainShape = (n, b, o = {}) => shape(n, b, { ...o, train: true }), trainBoth = (n, sh, d, o = {}) => both(n, sh, d, { ...o, train: true });
+  const own = TRAINS.define({ MT, rgb, shape: trainShape, both: trainBoth, part, body, box, bar, wheel, bogie, sideSign, pantograph, tank, joint, shifted, quad, lod: () => LOD });
+  for (const t of Object.values(own)) t.train = true;
+  Object.assign(TYPES, own);
+}
 for (const [name, T] of Object.entries(TYPES)) {
   // (written above with the part behind each joint; drawn with the part in front of it, in the gap behind that one)
   const js = T.parts.map((p) => p.joint);
@@ -2898,7 +2969,7 @@ function pickType(p, key) {
   const fleet = globalThis.__noLivery ? null : p.fleet;
   const c = pickCache.get(key);
   if (c && c.line === p.line && c.fleet === fleet) return c.T;
-  const list = (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  const list = (p.cat && TRAINS.railTypes(p)) || (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
   let h = Math.imul(key | 0, 2654435761) >>> 0;
   h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
   let T = TYPES[list[list.length - 1][0]];
@@ -2909,12 +2980,18 @@ function pickType(p, key) {
   return T;
 }
 // every shape built, into one buffer of corners and one of indices: per shape where its indices begin and how many
-function geometry() {
+// (trains: the trains' shapes alone, for their own set; else every other, for a city's. Each kind built once a page:
+// the parts keep their shapes' places in the one built for them)
+const GEOS = {};
+function geometry(trains = false) {
+  if (GEOS[trains]) return GEOS[trains];
   const G = { v: [], ix: [] }, meshes = [], index = new Map();
   // (the U-Bahn's shapes, which the x-ray draws: those of every metro type)
-  for (const T of Object.values(TYPES)) if (T.kind === "metro") for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
+  // (and a train's: under a station's roof it shows as the U-Bahn does under a building)
+  for (const T of Object.values(TYPES)) if (T.kind === "metro" || T.train) for (const p of T.parts) for (const n of [p.mesh, p.joint]) if (SHAPES.has(n)) SHAPES.get(n).metro = true;
   // (every body twice: as it is, and plainer for further out, see LOD)
   for (const [name, S] of SHAPES) for (const lod of S.detail ? [false] : [false, true]) {
+    if (!!S.train !== trains) continue;
     const v0 = G.v.length / VS, i0 = G.ix.length;
     LOD = lod;
     S.build(G);
@@ -2936,19 +3013,22 @@ function geometry() {
     }
     return index.get(key);
   };
-  for (const T of Object.values(TYPES)) for (const p of T.parts) {
+  for (const T of Object.values(TYPES)) for (const p of !!T.train === trains ? T.parts : []) {
     p.di = p.detail ? index.get(p.detail) : null;
     if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
     else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
   }
   // the ads' two shapes once more per campaign (the same corners: only the picture differs, bound per draw, see carPass)
   const ad = { panel: [], band: [] };
-  for (let c = 0; c < ADS.length; c++) for (const [name, list] of [[AD_PANEL, ad.panel], [AD_BAND, ad.band]]) {
+  for (let c = 0; c < (trains ? 0 : ADS.length); c++) for (const [name, list] of [[AD_PANEL, ad.panel], [AD_BAND, ad.band]]) {
     list.push(meshes.length);
     meshes.push({ ...meshes[index.get(name)], name: name + "#" + c, ad: c });
   }
-  return { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad };
+  return (GEOS[trains] = { v: new Float32Array(G.v), ix: new Uint32Array(G.ix), meshes, ad });
 }
+
+// (for scripts/trains_depot.mjs: every type and its shapes without the map, to lay a model's side over its drawing)
+export const DEPOT = { TYPES, geometry, MT, VS };
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };

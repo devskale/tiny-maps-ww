@@ -84,6 +84,12 @@
   "vor ca. {d}": "약 {d} 전",
   "noch ca. {d}": "약 {d} 남음",
   "Route nicht bekannt": "경로 알 수 없음",
+  "Ziel vermutlich {place}": "목적지 추정: {place}",
+  "geschätzt": "추정",
+  "Gestartet in {place}": "{place}에서 이륙",
+  "vermutlich aus {place}": "아마도 {place}에서 출발",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "범위 밖: 지도는 지금 누군가 보고 있는 곳의 항공기만 압니다.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}의 호출부호는 편명이 아닙니다: 근처에 있는 이 항공사의 항공기입니다.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}의 운항 데이터에는 진행 방향에 맞는 경로가 없습니다.",
   "Seit {time} im Empfang": "{time}부터 수신 중",
   "Höhe und Tempo, letzte {n} min": "고도와 속도, 최근 {n}분",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "평소: 최근 며칠 동안 이 항공편의 착륙 시각 중앙값으로, 이 서비스가 직접 본 것입니다(2주 동안 최소 세 번, 같은 경로).",
   "Verfolger": "뒤에서",
   "Seite": "옆에서",
-  "Ton im Flugzeug": "기내 소리"
+  "Ton im Flugzeug": "기내 소리",
+  "Züge auf der Karte": "지도 위 열차",
+  "Nach Fahrplan, nicht live": "시간표 기준, 실시간 아님",
+  "Zugfahrpläne": "열차 시간표",
+  "verändert": "수정됨",
+  "Heute gibt es keinen Zugfahrplan.": "오늘의 열차 시간표가 없습니다.",
+  "Nächster Halt": "다음 정차역",
+  "Fahrplan: {source}": "시간표: {source}"
  },
  "cats": {
   "sehenswert": "명소",

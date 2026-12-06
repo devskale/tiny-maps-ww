@@ -84,6 +84,12 @@
   "vor ca. {d}": "kb. {d} ezelőtt",
   "noch ca. {d}": "még kb. {d}",
   "Route nicht bekannt": "Az útvonal nem ismert",
+  "Ziel vermutlich {place}": "Úti cél valószínűleg {place}",
+  "geschätzt": "becsült",
+  "Gestartet in {place}": "Felszállás: {place}",
+  "vermutlich aus {place}": "valószínű indulási hely: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Hatótávon kívül: a térkép csak ott ismeri a gépeket, ahová éppen valaki néz.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "A(z) {airline} hívójelei nem járatszámok: itt vannak a közeli gépei.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "A menetrendi adatokban nincs olyan útvonal a(z) {cs} számára, amely illik az irányához.",
   "Seit {time} im Empfang": "Vétel {time} óta",
   "Höhe und Tempo, letzte {n} min": "Magasság és sebesség, utolsó {n} perc",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Szokásos: a járat leszállási idejének mediánja az elmúlt napokban, ahogy ez a szolgáltatás maga látta (legalább háromszor két hét alatt, ugyanazon az útvonalon).",
   "Verfolger": "Hátulról",
   "Seite": "Oldalról",
-  "Ton im Flugzeug": "Hang a gépen"
+  "Ton im Flugzeug": "Hang a gépen",
+  "Züge auf der Karte": "Vonatok a térképen",
+  "Nach Fahrplan, nicht live": "Menetrend szerint, nem élő",
+  "Zugfahrpläne": "Vonatmenetrendek",
+  "verändert": "módosítva",
+  "Heute gibt es keinen Zugfahrplan.": "Mára nincs vonatmenetrend.",
+  "Nächster Halt": "Következő megálló",
+  "Fahrplan: {source}": "Menetrend: {source}"
  },
  "cats": {
   "sehenswert": "Látnivalók",

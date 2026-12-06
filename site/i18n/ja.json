@@ -84,6 +84,12 @@
   "vor ca. {d}": "約{d}前",
   "noch ca. {d}": "残り約{d}",
   "Route nicht bekannt": "経路不明",
+  "Ziel vermutlich {place}": "行き先はおそらく{place}",
+  "geschätzt": "推定",
+  "Gestartet in {place}": "{place}から離陸",
+  "vermutlich aus {place}": "おそらく{place}発",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "範囲外：地図が把握しているのは、今だれかが見ている場所の飛行機だけです。",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}のコールサインは便名ではありません：近くにいる同社の機体です。",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs} の運航データに、この進路に合う経路はありません。",
   "Seit {time} im Empfang": "{time} から受信中",
   "Höhe und Tempo, letzte {n} min": "高度と速度（直近{n}分）",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "いつも：この便のここ数日の着陸時刻の中央値。このサービス自身が観測したもの（2週間で3回以上、同じ経路）。",
   "Verfolger": "後方",
   "Seite": "横",
-  "Ton im Flugzeug": "機内の音"
+  "Ton im Flugzeug": "機内の音",
+  "Züge auf der Karte": "地図上の列車",
+  "Nach Fahrplan, nicht live": "時刻表による（リアルタイムではありません）",
+  "Zugfahrpläne": "列車の時刻表",
+  "verändert": "改変あり",
+  "Heute gibt es keinen Zugfahrplan.": "今日の列車の時刻表はありません。",
+  "Nächster Halt": "次の停車駅",
+  "Fahrplan: {source}": "時刻表: {source}"
  },
  "cats": {
   "sehenswert": "観光スポット",

@@ -84,6 +84,12 @@
   "vor ca. {d}": "சுமார் {d} முன்பு",
   "noch ca. {d}": "இன்னும் சுமார் {d}",
   "Route nicht bekannt": "பாதை தெரியவில்லை",
+  "Ziel vermutlich {place}": "இலக்கு அநேகமாக {place}",
+  "geschätzt": "மதிப்பீடு",
+  "Gestartet in {place}": "{place} இலிருந்து புறப்பட்டது",
+  "vermutlich aus {place}": "அநேகமாக {place} இலிருந்து",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "வரம்புக்கு வெளியே: யாராவது இப்போது பார்க்கும் இடத்திலுள்ள விமானங்களை மட்டுமே வரைபடம் அறியும்.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} அழைப்புக் குறிகள் விமான எண்கள் அல்ல: அருகிலுள்ள அதன் விமானங்கள் இதோ.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}க்கான அட்டவணைத் தரவில் அதன் திசைக்குப் பொருந்தும் பாதை இல்லை.",
   "Seit {time} im Empfang": "{time} முதல் பெறப்படுகிறது",
   "Höhe und Tempo, letzte {n} min": "உயரம் மற்றும் வேகம், கடைசி {n} நிமி",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "வழக்கமானது: கடந்த சில நாட்களில் இந்த விமானத்தின் இடைநிலை (median) தரையிறங்கும் நேரம், இந்தச் சேவை தானே பார்த்தபடி (இரண்டு வாரங்களில் குறைந்தது மூன்று முறை, அதே பாதை).",
   "Verfolger": "பின்னால் இருந்து",
   "Seite": "பக்கவாட்டில்",
-  "Ton im Flugzeug": "விமானத்தில் ஒலி"
+  "Ton im Flugzeug": "விமானத்தில் ஒலி",
+  "Züge auf der Karte": "வரைபடத்தில் ரயில்கள்",
+  "Nach Fahrplan, nicht live": "கால அட்டவணைப்படி, நேரலை அல்ல",
+  "Zugfahrpläne": "ரயில் கால அட்டவணைகள்",
+  "verändert": "மாற்றப்பட்டது",
+  "Heute gibt es keinen Zugfahrplan.": "இன்றைக்கு ரயில் கால அட்டவணை இல்லை.",
+  "Nächster Halt": "அடுத்த நிறுத்தம்",
+  "Fahrplan: {source}": "கால அட்டவணை: {source}"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

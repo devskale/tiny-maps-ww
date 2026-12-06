@@ -84,6 +84,12 @@
   "vor ca. {d}": "taxminan {d} oldin",
   "noch ca. {d}": "taxminan {d} qoldi",
   "Route nicht bekannt": "Yo‘nalish noma’lum",
+  "Ziel vermutlich {place}": "Manzil, ehtimol, {place}",
+  "geschätzt": "taxminiy",
+  "Gestartet in {place}": "Uchish joyi: {place}",
+  "vermutlich aus {place}": "ehtimoliy uchish joyi: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Qamrovdan tashqarida: xarita faqat hozir kimdir qarayotgan joydagi samolyotlarni biladi.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} chaqiruv belgilari reys raqamlari emas: mana uning yaqindagi samolyotlari.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Jadval ma’lumotlarida {cs} uchun uning kursiga mos yo‘nalish yo‘q.",
   "Seit {time} im Empfang": "{time} dan beri qabul qilinmoqda",
   "Höhe und Tempo, letzte {n} min": "Balandlik va tezlik, so‘nggi {n} daq",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Odatiy: bu reysning so‘nggi kunlardagi median qo‘nish vaqti, bu xizmat o‘zi ko‘rganidek (ikki haftada kamida uch marta, aynan shu yo‘nalish).",
   "Verfolger": "Orqadan",
   "Seite": "Yondan",
-  "Ton im Flugzeug": "Samolyotdagi ovoz"
+  "Ton im Flugzeug": "Samolyotdagi ovoz",
+  "Züge auf der Karte": "Xaritada poyezdlar",
+  "Nach Fahrplan, nicht live": "Jadval bo‘yicha, jonli emas",
+  "Zugfahrpläne": "Poyezdlar jadvali",
+  "verändert": "o‘zgartirilgan",
+  "Heute gibt es keinen Zugfahrplan.": "Bugun uchun poyezdlar jadvali yo‘q.",
+  "Nächster Halt": "Keyingi bekat",
+  "Fahrplan: {source}": "Jadval: {source}"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

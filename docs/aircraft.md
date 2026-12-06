@@ -59,8 +59,11 @@ Callsign routes are often wrong (`RYR73TJ` is listed as `EGSS-LEBL`, but on 2026
 a route is shown only when it fits: the aircraft within max(50 nautical miles, a fifth of the leg) of the leg's great
 circle, heading towards the leg's end, not climbing over 1,000 ft a minute near the leg's end (nor sinking as fast
 near its start), and the right way round when it is landing at or taking off from an airport.
-adsb.lol's `/api/0/routeset` uses the same data (quota free, at most 100 callsigns a call); not used, our check is
-the same and needs no second service.
+adsb.lol's `POST /api/0/routeset` (callsigns with their positions; "x-quota: free" in its OpenAPI spec, ODbL) serves the
+same data: its source (github.com/adsblol/api) loads `routes.csv.gz` from vrs-standing-data.adsb.lol and describes the
+routes as "Data by https://github.com/vradarserver/standing-data/", with a plausibility flag like our check. It would
+add no route we lack, so it is not used (checked 2026-12-06). Where standing data has no fitting route, see "Routes
+without a route file" below.
 
 `relay/airports.json`: 46 airports (Austria's six, the European capitals' main ones) from the same standing data,
 with their runway numbers and time zones added by hand (the Austrian six checked: 11/29 and 16/34, 15/33, 17/35,
@@ -138,7 +141,7 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
   IATA, city, name, place) and `al` (the airlines' names). `GET /air/board?apt=` or `?lat=&lon=` an airport's board
   (with `avinor` at Norway's airports), `GET /air/flight?hex=` as before plus `trail` (its way over the last half
   hour: [time, lat, lon, ft], a place every 8 s or sooner in turns, 240 at most) and `usual` (below), `GET
-  /air/trace?hex=` its earlier flights today, `GET /air/health` (with `grid`: circles wanted and the age of each).
+  /air/trace?hex=` its earlier flights today, `GET /air/find?q=&c=lon,lat` the search (below), `GET /air/health` (with `grid`: circles wanted and the age of each).
 - **Row**: `[hex, callsign, type, registration, lat, lon, altitude ft (null on the ground), ground speed kt, track,
   vertical rate ft/min, seconds since the position (0 when the relay moved it on), class S/R/N/W/H, state
   "L:"/"D:"/"G:" (going around) + ICAO or "", ground height m, seconds since the real reading, route "FROM-TO" | "-"
@@ -179,10 +182,113 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
 - **Model class**, **replay**, **ages and ground tracks**: as before. `AIR_SYNTH=world` plays made-up traffic (9,000
   flights between 95 hubs, `relay/synth.mjs`) in adsb.fi's form, for tests and screenshots: no network.
 
+### Routes without a route file (2026-12-06)
+
+Low-cost airlines fly with alphanumeric callsigns (WZZ7EH, RYR4AB) that standing data often lists stale or not at all.
+In the 2026-12-06 recording (24 min over Central Europe, 920 airborne airliners: an airline callsign and a regional,
+narrow or wide body; a sample every 2 min) 79.6 % of the samples had a checked route; of the rest, 12.6 % of all had a
+callsign standing data does not list and 7.8 % one whose route did not fit (WZZ 71 %, WMT 62 %, EJU 62 %, EZY 49 %
+with a route; DLH 92 %, AUA 98 %). Three things fill the gap, all in `relay/air.mjs`:
+
+- **The start the relay saw** (`deps`, per aircraft): where it last stood or rolled (within 5 km of a world airport),
+  took off (the boards' take-offs and the ground-to-air changes elsewhere), first climbed out low (within 25 km,
+  under 4,000 ft above the field, climbing away from it: estimated) or where its trace's flight under way started (the
+  card asks adsb.lol for the trace anyway; /flight waits for that answer when the card asked). It counts as the
+  flight's start while the aircraft is in the air, not longer than the way from there at 100 m/s plus half an hour,
+  flying away from there; the next landing ends it. A checked route whose start lies over 30 km from a start seen
+  (not an estimated one) is dropped. Kept a day in `deps.json` in `AIR_STATE_DIR`. An estimated start counts as a
+  guess ("vermutlich aus"), never as seen, and teaches no route. In the recording the start seen matched the checked
+  route's start in all 262 samples that had both.
+- **Flights seen whole**: a start seen (not an estimated one), then a landing (or a reading on the ground) at another airport in a plausible
+  time for the way between, is learnt as the callsign's route: an "F" event in the day files (`{c, k: "F", a, t, f,
+  o}`; a relay from before ignores them, the usual times look at "L" and "D" only). For seven days the newest flight
+  seen whole under a callsign is its route wherever it fits (the same check as standing data), before standing data.
+  None in a 24-minute recording; checked on made-up days in `scripts/test_air_routes.mjs` (taken off in Vienna, on
+  the ground in Palma, the next day after a restart the same callsign over northern Italy gets VIE-PMI; heading back
+  it gets none).
+- **The destination guessed** (`guessRoute`), only for /flight, never as a route: no moving along it, no landing told
+  by it, no usual times, not in the rows. The hypotheses are the legs of the airline's network (every leg in its route
+  files the relay holds, weighed by how many callsigns fly it, plus its flights seen whole) and every airport it serves
+  with the start unknown (weighed by its share of the network, and the take-offs and landings seen there); an airline
+  with no network known gets the world's 3,242 airports. Each is scored by the track and the way flown in the last 25
+  minutes pointing at the destination (a heavy-tailed score, at least 15 degrees wide: airways bend, the true
+  destination was often 20 to 30 degrees off the track), the distance from the leg's great circle (5 % of its length,
+  30 km at least), the height against the distance left (coming down: about 3 nautical miles per 1,000 ft above the
+  field, the top of descent rule; level, or climbing to the cruise level its flight management system sends: not
+  closer than that), the kind's usual stage (a wide body under 2,500 km, a regional over 1,500, a narrow body over
+  4,500 km weigh less), and a start seen keeps only its legs. The share of all weight on the best destination, with a
+  fixed weight for "somewhere else", is its certainty `p`; climbing out under 10,000 ft gives no destination (Geneva's
+  departures to Lisbon first head for Zurich). Shown from `p` 0.6; the start guessed the same way from 0.7. Worked
+  out only when a card asks, kept while the reading and the start are the same; for an airline whose route files go
+  by the callsign's first digit (RYR, WZZ, EZY, EJU) the first card fetches the other nine as well (a second apart as
+  ever, then kept with the other files); until they are there /flight sends no guess and says `pending` (the card asks
+  again in five seconds), a part of the network would make a guess look surer than it is. `/flight` waits at most 1.5 s
+  for a trace the card asked for. `/health` counts the flights seen whole (`flights`).
+
+`/flight` sends, when there is no checked route, `seenFrom` (`{icao, iata, name, city, lat, lon, tz, t, est}`, `est`
+when not the take-off itself) and `guess` (`{to, p, from, pf}`, `to` or `from` null when not sure enough, null when
+neither is), and `routeSeen: true` when
+the checked route comes from a flight seen whole; a page from before ignores them. The card then says "Ziel
+vermutlich Palma" with a small "geschätzt" tag, and under it "Gestartet in Wien · 10:42" (the time only when the
+relay saw the take-off) or "vermutlich aus Wien"; with neither, "Route nicht bekannt" as before, now only once
+/flight has answered (no flicker from it to the guess). Four new texts in all 53 languages.
+
+Measured with `scripts/air_route_eval.mjs` (the recording played through the relay on its own clock, the route files
+from a local copy of standing data, no network; the truth is the checked route of callsigns that have one, with that
+callsign's own legs taken out of the network first, or a landing later in the recording). The aircraft are split in
+two halves by transponder address and both are reported; the weights were chosen while looking at both, so there is
+no held-out set and the numbers are likely a little better than on another day. A sample every two minutes, so one
+aircraft counts several times:
+
+| | Half A (tuned on) | Half B |
+|---|---|---|
+| Guesses shown, right: cruise | 362/380, 95.3 % | 320/363, 88.2 % |
+| climb (above 10,000 ft) | 83/90, 92.2 % | 48/51, 94.1 % |
+| descent | 279/303, 92.1 % | 247/276, 89.5 % |
+| all | 724/773, 93.7 % | 615/690, 89.1 % |
+| shown at all (of the samples with a truth) | 28.4 % | 26.0 % |
+
+Without a checked route, the guesses shown were right against the landing seen later in 36 of 41 samples (11
+aircraft). The low-cost airlines alone fare worse than the whole: right in 302 of 361 shown samples (84 %; WZZ 35/41
+from 10 aircraft, RYR 116/142 from 35, EJU 20/27, WUK 30/38, PGT 29/31, EWG 12/17), shown for about a fifth of them.
+The start guessed (pf 0.7 or more, or estimated; no start seen) was right in 1049 of 1090. Overall: a checked route or
+a shown guess for 84.8 % of the samples (was 79.6 %; WZZ 70.7 % to 78.0 %), with a start seen 86.1 %, with a start
+guessed 88.4 %. The certainty is the limit: at
+`p` 0.5 a third of the samples would get a guess, 87 to 88 % of them right; at 0.3 nearly 60 %, three in four right.
+The flights seen whole are not in these numbers (24 minutes), nor is the trace's start (offline). In the Frankfurt
+recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
+estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
+
+### Finding an aircraft in the search (2026-12-06)
+
+The map's search field (the magnifier, "/") lists aircraft above the places, at most six, each with its flight number
+where one is known, callsign (else its last one, registration or address), type, checked route and height or "am
+Boden"; a tap flies the map there (zoom 9 at least) and opens its card once the aircraft layer has it, as a shared
+link does (Mitfliegen on the card as ever). Only with the aircraft on and a relay that answers `GET /air/find?q=&c=lon,lat`
+(an older relay answers 404 and the field shows places only). The relay searches only the aircraft it holds now (the
+fast regions and grid circles someone looked at in the last minutes): a search never asks adsb.fi or adsb.lol, and
+falls under the same ten questions a second per address. It matches
+
+- an IATA flight number (`OS 123`, `os123`, `LH 0400`, `W6 2345`): the airline's ICAO prefixes from standing data's
+  airlines file (IATA column) plus groups set by hand (FR: RYR RUK MAY LDM RYS, U2: EZY EJU EZS, LH: DLH CLH DLA, EW:
+  EWG EWL), and the number as the callsign's number without leading zeros. Low-cost airlines fly alphanumeric
+  callsigns (WZZ7EH) that are not their flight numbers; standing data's route files list such a callsign's "number"
+  as the callsign's own tail (`WMT0AN,WMT,0AN,...`), and no open source the relay uses maps them to flight numbers. So
+  for a flight number of an airline whose aircraft send such callsigns, when none matches, its aircraft nearest the
+  view come instead with a note saying so;
+- a callsign or its start (`AUA123`, `WZZ7EH`, `WZZ` for all of them), a registration (`OE-LBA` or `OELBA`), a
+  transponder address (`440a01`), an airport (`VIE` or `LOWW`: checked routes from or to it, and those on the ground
+  there).
+
+Exact matches first, then the nearest to the view's middle; ten at most. When a flight number, callsign, registration
+or address finds nothing: "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht." Two
+new texts in all 53 languages. Checked in `scripts/test_air_routes.mjs`.
+
 ### What it needs to run on a server
 
 Deno 2 on the VPS (or the Pi), the files of `relay/` (`air.mjs`, `airports.json`, `grid.json`,
-`world-airports.json`), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
+`world-airports.json`; one file, `air.mjs`, changed on 2026-12-06 for the routes above, no new host, no new
+environment variable, the same unit), outgoing HTTPS to `opendata.adsb.fi`, `api.adsb.lol`, `raw.githubusercontent.com` and now
 `asrv.avinor.no`, a writable state directory, and a public HTTPS name in front of it (`air.nenaj.at`, proxying to
 `127.0.0.1:8790`, with `AIR_TRUST_PROXY=1`). As its own unprivileged user under systemd, with `StateDirectory=air`:
 `deno run --allow-net=opendata.adsb.fi,api.adsb.lol,raw.githubusercontent.com,asrv.avinor.no,127.0.0.1:8790 --allow-env --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air.mjs`
@@ -851,12 +957,81 @@ aprons, but many taxiways only as thin lines, and the grass showed where aircraf
 and `runway-edges` (white edge lines on the runways' paving). Checked from above at VIE and FRA and from the cockpit
 lining up on VIE 29 (local replay).
 
+### Cockpit windows and noses of every airliner family (2026-12-06, night)
+
+Measured the way the 747, A320 and 737 were. Each maker's dimensioned drawings were rendered at 600 to 2400 dpi and the
+scale checked against two or more printed dimensions. The nose outline and every window pane's corners were then
+found as drawn lines with a script, not read by eye. Only numbers went into `NOSE` and `CPW` in site/aircraft-shapes.mjs:
+the nose's top and bottom per station as shares of the half height, its half width per station (`phw`, new), and
+the panes in metres (`m: 1`, as the A320's).
+
+| family | drawing | note |
+| --- | --- | --- |
+| 777 | Boeing D6-58329-2 rev G, 777-300ER (2.3.2 side, 2.2.2 front, 9.2.2 plan) | nose full at 10 m; centre post 0.36 m wide at its foot |
+| 787 | Boeing 787 ACAP, 787-9 (raster scans: +-4 cm) | one side window; the windscreen's curved lower edge (sag) |
+| 767 | Boeing 767 ACAP, 767-300ER (2.2) | drawn 2.5 % taller than the printed 5.41 m: heights scaled |
+| 757 | Boeing 757 ACAP, 757-200 | the drooped nose, windows low on it; heights scaled 0.978 |
+| A330, A340 | Airbus AC A330 rev 35 (2-2-0) | the A340's nose the same within 1 % |
+| A350 | Airbus AC A350 rev 17 (2-7-0's larger nose) | rounded panes in the dark mask, +-5 to 10 cm |
+| A380 | Airbus AC A380 rev 21 (2-7-0 fitted to 2-2-0) | between the decks, +-10 to 15 cm |
+| A220 | Airbus A220 ACP issue 014-01 | fuselage 3.51 by 3.72 m as drawn |
+| E-Jets | Embraer E190 APM-1901 rev 24 (the large nose on p19) | one side window |
+| CRJ | CRJ900 APM CSP C-020 rev 11 | one band, a windscreen and one side window |
+| ATR 72 | ATR's dimensioned three-view (no free planning manual) | +-3 cm |
+| Dash 8 Q400 | De Havilland's specification sheet (8 cm a pixel) | the least sure, +-8 cm |
+
+The MD-11, ERJ, RJ85, the business jets and the small aircraft keep their earlier shapes. Checked as hangar renders of
+the noses (`scripts/aircraft-hangar.html?view=nose`); the drawings and measuring scripts are in the session's scratch
+folder, not in the repository.
+
+### Landing gear, steering and the wing's moving parts (2026-12-06, night)
+
+- The gear (`GEAR_GLSL`, one motion for the map and the hangar page): coming up, the bay doors open (the first 13 % of
+  the nine seconds), the legs fold with an ease in and out, the doors close. Going down, the doors open, the legs fall
+  free (speeding up, the dampers slowing the last part), the doors close again. Doors: the nose gear's ahead of the
+  strut and one riding on it, a door on each main strut, a wide body's wheel-well doors near the keel, the body
+  gear's. Closed they are the belly's own skin and are not drawn. Every jet leg is hinged high enough that its
+  folded wheels lie inside the belly.
+- Bogies tilt about their pivot in the air and come level on the ground. Direction per type, from text sources
+  (manuals quoted on forums, accident reports): 777 13 degrees toe up and 5 down to stow; 787 up to land and down to
+  stow; 767 down; 757 and 747 up; A330/A340 wing gear up and level to stow; A340 centre gear, A350 and A380 down. The
+  angles are unsure except the 777's.
+- The take-off bob: the take-off profile's lead over the delayed readings is now given back at most 1 m/s. Faded
+  with the profile, it pulled the climb from 10 to 3 m/s and back within ten seconds, just as the gear came up.
+- Nose-wheel steering: on the ground and slow, the nose wheels, axle and torque links turn about the strut by
+  atan(wheelbase / turn radius), with the radius from the drawn turn rate and speed. It stops at the tiller's limit
+  (A320 75, 737 78, 777/747/A380/787/A350 70 degrees), keeps its angle standing, turns the other way when pushed
+  back, and is none in the air. `p.steerT`, set by the ground code, wins.
+- The wing's moving parts (`SURF_GLSL`, detail models; materials 14 to 18; the instance is 24 floats with `i_ms`):
+  - Fowler flaps in two panels a wing, sliding aft and down, then turning down.
+  - Slats forward and drooping.
+  - Spoilers: full on the roll-out, 0.4 as a speed brake on a steep descent above 2,500 m, a little on the wing whose
+    aileron rises in a roll.
+  - Ailerons: the outboard trailing edge (the wing ends at 78 % of its chord there), deflecting with the roll rate.
+  - Reversers: the sleeves slide aft by 16 % of the cowl and open the dark cascades. The A320's CFM pivoting doors
+    are drawn as sleeves too.
+- Scheduled as crews use them (`moving()` in site/aircraft.mjs):
+  - Flaps: the take-off setting once taxiing out; retracted in steps at 300 and 900 m in the climb; set in steps near
+    an airport as it slows (250, 195, 165 kt) and lowers (1,500 and 600 m); landing flap on short final; up once
+    slow off the runway.
+  - Ground spoilers and reversers: once each on the roll-out, the reversers to 70 kt.
+  - The speeds are ground speeds; the data has no airspeed.
+- `poseNow` gives the cockpit and the cabin `flap` (share), `flapDetent` (the lever's label: Airbus 0, 1, 1+F, 2,
+  3, FULL; Boeing UP, 1, 5, 15, 25, 30, the 747's 10 and 20; the regionals' own), `spoiler`, `rev` and `steer`. They
+  are null on fixed-gear types and helicopters. The hangar page takes `gear=` (0 to 1 going down, 2 to 3 coming up),
+  `air=`, `steer=`, `flap=`, `slat=`, `spoiler=`, `ail=`, `rev=`.
+- Checked on the 2026-12-05 VIE recording, headless: landings at FULL or 30 with spoilers and reversers, departures
+  at 1+F or 5, then 1, then 0.
+
 ## Weak points
 
 - adsb.fi's terms ("personal, non-commercial") may not cover a public site; ask before going live.
 - The board is inferred: no schedule, no flight numbers, times estimated, an aircraft that lands while the region is
   not read is missed, and the first minutes after the relay starts lack history.
 - Routes from standing data are often stale; the plausibility check hides wrong ones, so many rows say "Herkunft offen".
+  The guessed destination covers about a quarter of those (right in about nine of ten); in cruise over a dense
+  low-cost network it often stays unsure, and two airports close together (Venice and Treviso, Linate and Malpensa)
+  are told apart only on the approach. Flights seen whole need the relay to watch both ends.
 - The model class comes from type lists; uncommon types fall back to their emitter category. Proportions beyond
   length, span and diameter (wing position, chord, fin, engine placement) are rules of thumb, not per type.
 - Runways from OpenStreetMap without displaced thresholds or the elevation of each end; the landing aims 400 m past

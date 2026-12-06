@@ -84,6 +84,12 @@
   "vor ca. {d}": "sekitar {d} lalu",
   "noch ca. {d}": "sekitar {d} lagi",
   "Route nicht bekannt": "Rute tidak diketahui",
+  "Ziel vermutlich {place}": "Tujuan kemungkinan {place}",
+  "geschätzt": "perkiraan",
+  "Gestartet in {place}": "Lepas landas dari {place}",
+  "vermutlich aus {place}": "kemungkinan dari {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Di luar jangkauan: peta hanya mengenal pesawat di tempat yang sedang dilihat seseorang.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Di {airline}, tanda panggil bukan nomor penerbangan: ini pesawatnya di dekat sini.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Tidak ada rute di data jadwal untuk {cs} yang cocok dengan arahnya.",
   "Seit {time} im Empfang": "Diterima sejak {time}",
   "Höhe und Tempo, letzte {n} min": "Ketinggian dan kecepatan, {n} menit terakhir",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Biasanya: median waktu mendarat penerbangan ini dalam beberapa hari terakhir, seperti yang dilihat sendiri oleh layanan ini (setidaknya tiga kali dalam dua minggu, rute yang sama).",
   "Verfolger": "Dari belakang",
   "Seite": "Samping",
-  "Ton im Flugzeug": "Suara di pesawat"
+  "Ton im Flugzeug": "Suara di pesawat",
+  "Züge auf der Karte": "Kereta di peta",
+  "Nach Fahrplan, nicht live": "Menurut jadwal, bukan langsung",
+  "Zugfahrpläne": "Jadwal kereta",
+  "verändert": "diubah",
+  "Heute gibt es keinen Zugfahrplan.": "Tidak ada jadwal kereta untuk hari ini.",
+  "Nächster Halt": "Pemberhentian berikutnya",
+  "Fahrplan: {source}": "Jadwal: {source}"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

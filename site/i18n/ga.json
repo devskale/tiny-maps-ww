@@ -84,6 +84,12 @@
   "vor ca. {d}": "thart ar {d} ó shin",
   "noch ca. {d}": "thart ar {d} fós",
   "Route nicht bekannt": "Níl an bealach ar eolas",
+  "Ziel vermutlich {place}": "Ceann scríbe is dóichí: {place}",
+  "geschätzt": "measta",
+  "Gestartet in {place}": "Éirí de thalamh: {place}",
+  "vermutlich aus {place}": "bunáit is dóichí: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "As raon: ní aithníonn an léarscáil ach aerárthaí san áit a bhfuil duine ag féachaint anois.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Ag {airline} ní uimhreacha eitilte iad na comharthaí glaonna: seo a haerárthaí in aice láimhe.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Níl bealach ar bith sna sonraí amchláir do {cs} a oireann dá chúrsa.",
   "Seit {time} im Empfang": "Á fháil ó {time}",
   "Höhe und Tempo, letzte {n} min": "Airde agus luas, na {n} nóiméad deiridh",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Gnách: an t-am tuirlingthe airmheánach don eitilt seo le laethanta beaga anuas, mar a chonaic an tseirbhís seo féin é (trí huaire ar a laghad in dhá sheachtain, an bealach céanna).",
   "Verfolger": "Ón gcúl",
   "Seite": "Ón taobh",
-  "Ton im Flugzeug": "Fuaim san eitleán"
+  "Ton im Flugzeug": "Fuaim san eitleán",
+  "Züge auf der Karte": "Traenacha ar an léarscáil",
+  "Nach Fahrplan, nicht live": "De réir an amchláir, ní beo",
+  "Zugfahrpläne": "Amchláir traenach",
+  "verändert": "athraithe",
+  "Heute gibt es keinen Zugfahrplan.": "Níl amchlár traenach ann don lá inniu.",
+  "Nächster Halt": "An chéad stad eile",
+  "Fahrplan: {source}": "Amchlár: {source}"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

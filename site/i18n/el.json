@@ -84,6 +84,12 @@
   "vor ca. {d}": "πριν από περίπου {d}",
   "noch ca. {d}": "απομένουν περίπου {d}",
   "Route nicht bekannt": "Άγνωστη διαδρομή",
+  "Ziel vermutlich {place}": "Προορισμός πιθανώς {place}",
+  "geschätzt": "εκτίμηση",
+  "Gestartet in {place}": "Απογείωση: {place}",
+  "vermutlich aus {place}": "πιθανή προέλευση: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Εκτός εμβέλειας: ο χάρτης γνωρίζει μόνο αεροσκάφη εκεί που κάποιος κοιτάζει τώρα.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Στην {airline} τα διακριτικά κλήσης δεν είναι αριθμοί πτήσεων: εδώ τα αεροσκάφη της κοντά.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Καμία διαδρομή στα δεδομένα δρομολογίων για το {cs} δεν ταιριάζει με την πορεία του.",
   "Seit {time} im Empfang": "Λήψη από {time}",
   "Höhe und Tempo, letzte {n} min": "Ύψος και ταχύτητα, τελευταία {n} λεπτά",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Συνήθως: η διάμεση ώρα προσγείωσης αυτής της πτήσης τις τελευταίες ημέρες, όπως την είδε η ίδια η υπηρεσία (τουλάχιστον τρεις φορές σε δύο εβδομάδες, ίδια διαδρομή).",
   "Verfolger": "Από πίσω",
   "Seite": "Από το πλάι",
-  "Ton im Flugzeug": "Ήχος στο αεροπλάνο"
+  "Ton im Flugzeug": "Ήχος στο αεροπλάνο",
+  "Züge auf der Karte": "Τρένα στον χάρτη",
+  "Nach Fahrplan, nicht live": "Βάσει δρομολογίου, όχι ζωντανά",
+  "Zugfahrpläne": "Δρομολόγια τρένων",
+  "verändert": "τροποποιημένα",
+  "Heute gibt es keinen Zugfahrplan.": "Δεν υπάρχει δρομολόγιο τρένων για σήμερα.",
+  "Nächster Halt": "Επόμενη στάση",
+  "Fahrplan: {source}": "Δρομολόγιο: {source}"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

@@ -84,6 +84,12 @@
   "vor ca. {d}": "mga {d} na ang nakalipas",
   "noch ca. {d}": "mga {d} pa",
   "Route nicht bekannt": "Hindi alam ang ruta",
+  "Ziel vermutlich {place}": "Malamang na destinasyon: {place}",
+  "geschätzt": "tantiya",
+  "Gestartet in {place}": "Lumipad mula sa {place}",
+  "vermutlich aus {place}": "malamang mula sa {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Wala sa saklaw: alam lang ng mapa ang mga eroplano kung saan may tumitingin ngayon.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Sa {airline}, hindi flight number ang mga callsign: narito ang mga eroplano nito sa malapit.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Walang ruta sa iskedyul para sa {cs} na tugma sa direksyon nito.",
   "Seit {time} im Empfang": "Natatanggap mula {time}",
   "Höhe und Tempo, letzte {n} min": "Taas at bilis, huling {n} min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Karaniwan: ang median na oras ng paglapag ng flight na ito nitong mga nakaraang araw, ayon sa sariling nakita ng serbisyong ito (hindi bababa sa tatlong beses sa loob ng dalawang linggo, parehong ruta).",
   "Verfolger": "Mula sa likod",
   "Seite": "Gilid",
-  "Ton im Flugzeug": "Tunog sa eroplano"
+  "Ton im Flugzeug": "Tunog sa eroplano",
+  "Züge auf der Karte": "Mga tren sa mapa",
+  "Nach Fahrplan, nicht live": "Ayon sa iskedyul, hindi live",
+  "Zugfahrpläne": "Mga iskedyul ng tren",
+  "verändert": "binago",
+  "Heute gibt es keinen Zugfahrplan.": "Walang iskedyul ng tren para ngayong araw.",
+  "Nächster Halt": "Susunod na hintuan",
+  "Fahrplan: {source}": "Iskedyul: {source}"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

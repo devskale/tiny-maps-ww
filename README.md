@@ -47,6 +47,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
+- **Austria's trains, by timetable.** S-Bahn, regional and long-distance trains (Cityjet, Railjet, Nightjet and the
+  rest) run all over Austria on their real tracks, at their timetable's pace, stopping as long as it says. Their card
+  says it plainly: by timetable, not live (no open real-time feed for them yet). Ride along, the driver's and the side
+  view work as for the trams.
 - **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
   Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
@@ -58,15 +62,22 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   the Cessna to the A380, in their airline's livery, with the callsign above them. Far out they stay visible at a
   readable size; close up they are as big as they really are, with their shadow on the ground.
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
-  and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands.
-  Close up, the stands and gates carry their numbers on the apron ("C35", "F12").
+  and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands,
+  in smooth turns with the nose wheel steering. Close up, the taxiways are paved with their yellow centrelines, the
+  lead-in lines and the holding positions before the runways, and the stands and gates carry their numbers ("C35").
+- **Moving parts.** The landing gear comes down below 2,500 ft with its doors, flaps and slats run out in their real
+  steps, the spoilers come up at touchdown and the reversers open on the roll-out.
 - **Runway lights.** Beside every runway the four PAPI lights show red or white as a pilot would see them from where
   your camera is: two red, two white on the 3 degree path. At dusk and night the edges and ends light up too.
 - **Tap an aircraft** for its route, its scheduled and estimated times, height, speed and climb, and its track so
-  far. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
+  far. Where no timetable knows the route, the departure the map saw and a marked guess of the destination stand in.
+- **Search by flight number** as on the ticket ("OS 123", "LH 400"), by callsign, registration or airport code. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
 - **Fly along**, behind it, beside it or from its cockpit: a 3D flight deck for 17 aircraft families, from the A320 and
-  737 to the 787, A350, 747 and A380, the ATR, the Dash 8 and the Cessna, with the instruments moving live and the
-  light following the sun. A wheel or a pinch zooms out, the aircraft staying in the middle.
+  737 to the 787, A350, 747 and A380, the ATR, the Dash 8 and the Cessna, with the instruments moving live (speed
+  and Mach as the aircraft reports them, the selected altitude, the radio altitude, an ILS worked out from the
+  runway's geometry, the navigation display as a moving map) and the light following the sun. With the sound on: the
+  engines per type, the altitude callouts, the radio before take-off and the cabin's announcements. A wheel or a pinch
+  zooms out, the aircraft staying in the middle.
 - The positions come from the community ADS-B networks adsb.fi and adsb.lol through one small relay, which asks only
   for the areas someone is looking at (see [docs/aircraft.md](docs/aircraft.md)).
 
@@ -204,7 +215,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered
-  by TfL Open Data (OGL).
+  by TfL Open Data (OGL). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
+  ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
+  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap.
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports

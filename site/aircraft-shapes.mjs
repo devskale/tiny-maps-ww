@@ -50,18 +50,24 @@ const FAM = {
   // its tail cone 12.2 m long and upswept to a high end)
   b737: { nose: "b737", cockpit: "b737", D: 3.76, Dh: 3.88, hb: 1.15, H: 12.55, sw: 25, A: 124.6, taper: 0.24, dih: 6, ey: [0.28], tip: "blended", eng: "wing", engT: "cfm56_7", tail: "conv", dorsal: 0.32, finSw: 35, tpS: 14.35, main: 0.4989, wheels: 2, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.86, doorH: 1.83, doors: [0.13, 0.807], exits: [0.425, 0.452], lt: 0.28, ln: 1.55,
     ngx: 4.09, exm: 6.33, fusOver: 1.45, ltm: 12.2, tailZ: [0.62, 0.68, 0.3], finE: [6.17, 5.05, 1.02, 1.56, 9.61], tpE: [3.6, 0.68], tipZ: -0.24 },
-  a220: { nose: "a220", cockpit: "ejet", D: 3.7, Dh: 3.7, hb: 1.55, H: 11.5, sw: 25, A: 112.3, taper: 0.26, dih: 5, ey: [0.31], tip: "blended", wl: 1.6, eng: "wing", engT: "pw1500", tail: "conv", finSw: 40, tpS: 11.5, main: 0.49, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.4, winW: 0.3, doorW: 0.86, doorH: 1.83, doors: [0.12, 0.85], exits: [0.45], lt: 0.28, ln: 1.5 },
-  ejet: { nose: "regional", cockpit: "ejet", D: 3.01, Dh: 3.35, hb: 1.3, H: 10.55, sw: 23, A: 92.5, taper: 0.28, dih: 5, ey: [0.32], tip: "blended", wl: 1.4, eng: "wing", engT: "cf34_10e", tail: "conv", finSw: 40, tpS: 10.0, main: 0.48, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.33, winW: 0.24, doorW: 0.84, doorH: 1.83, doors: [0.12, 0.85], exits: [0.44], lt: 0.27, ln: 1.6 },
-  crj: { nose: "crj", cockpit: "crj", D: 2.69, Dh: 2.69, hb: 0.95, H: 7.5, sw: 26, A: 71, taper: 0.3, dih: 3, tip: "blended", wl: 1.1, eng: "rear", engT: "cf34_8c", tail: "T", finSw: 45, tpS: 8.5, main: 0.5, wheels: 2, pitch: 0.5, winZ: 0.05, winH: 0.27, winW: 0.2, doorW: 0.8, doorH: 1.75, doors: [0.12], exits: [0.42], lt: 0.32, ln: 1.9 },
-  erj: { nose: "crj", cockpit: "crj", D: 2.28, Dh: 2.28, hb: 0.95, H: 6.76, sw: 22, A: 51.2, taper: 0.3, dih: 4, tip: "blended", wl: 0.8, eng: "rear", engT: "ae3007", tail: "T", finSw: 42, tpS: 7.6, main: 0.5, wheels: 2, pitch: 0.55, winZ: 0.12, winH: 0.27, winW: 0.2, doorW: 0.72, doorH: 1.7, doors: [0.11], exits: [0.43], lt: 0.33, ln: 1.9 },
+  a220: { nose: "a220", cockpit: "ejet", D: 3.51, Dh: 3.72, hb: 1.55, H: 11.5, sw: 25, A: 112.3, taper: 0.26, dih: 5, ey: [0.31], tip: "blended", wl: 1.6, eng: "wing", engT: "pw1500", tail: "conv", finSw: 40, tpS: 11.5, main: 0.49, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.4, winW: 0.3, doorW: 0.86, doorH: 1.83, doors: [0.12, 0.85], exits: [0.45], lt: 0.28, ln: 1.712 },
+  // (the E-Jets' proportions as drawn in Embraer's E190 APM-1901: gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
+  ejet: { nose: "ejet", cockpit: "ejet", D: 3.01, Dh: 3.35, hb: 1.72, H: 10.55, sw: 23, A: 92.5, taper: 0.28, dih: 4.1, ey: [0.3134], tip: "blended", wl: 1.4, eng: "wing", engT: {d: 1.85, l: 2.71, core: 1.133}, tail: "conv", finSw: 40, tpS: 12.08, main: 0.48, wheels: 2, pitch: 0.53, winZ: 0.18, winH: 0.33, winW: 0.24, doorW: 0.85, doorH: 1.89, doors: [0.12, 0.85], exits: [0.44], lt: 0.27, ln: 1.827, ltm: 11.77, tailZ: [0.552, 0.195, 0.19], ngx: 4.13, wd: 1.07, nwd: 0.65, ez: [-1.79], exm: 5.88, finE: [6.42, 4.63, 1.97, 1.46, 6.78], tpE: [4.59, 0.49], tpDih: 7.0, doorZ: 0.29 },
+  // (the CRJ's proportions as drawn in the CRJ900 APM CSP C-020: gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
+  crj: { nose: "crj", cockpit: "crj", D: 2.69, Dh: 2.69, hb: 1.46, H: 7.5, sw: 26, A: 71, taper: 0.3, dih: 1.2, tip: "blended", wl: 1.1, eng: "rear", engT: {d: 1.55, l: 2.26, core: 1.098}, tail: "T", finSw: 45, tpS: 8.54, main: 0.5, wheels: 2, pitch: 0.5, winZ: 0.05, winH: 0.27, winW: 0.2, doorW: 0.91, doorH: 1.78, doors: [0.12], exits: [0.42], lt: 0.32, ln: 1.487, fusOver: 2.74, ltm: 7.13, tailZ: [0.286, 0.195, 0.2], ngx: 2.15, wd: 0.91, nwd: 0.52, ez: [0.72], ery: 2.29, finE: [3.91, 3.29, 1.74, 2.65, 4.3], tpE: [1.27, 2.818], tpDih: -5.2, doorZ: 0.149 },
+  erj: { nose: "regional", cockpit: "crj", D: 2.28, Dh: 2.28, hb: 0.95, H: 6.76, sw: 22, A: 51.2, taper: 0.3, dih: 4, tip: "blended", wl: 0.8, eng: "rear", engT: "ae3007", tail: "T", finSw: 42, tpS: 7.6, main: 0.5, wheels: 2, pitch: 0.55, winZ: 0.12, winH: 0.27, winW: 0.2, doorW: 0.72, doorH: 1.7, doors: [0.11], exits: [0.43], lt: 0.33, ln: 1.9 },
   md80: { nose: "boeing", cockpit: "b737", D: 3.34, Dh: 3.6, hb: 1.0, H: 9.05, sw: 24.5, A: 112.3, taper: 0.25, dih: 3, tip: "none", eng: "rear", engT: "jt8d", tail: "T", finSw: 45, tpS: 12.2, main: 0.56, wheels: 2, pitch: 0.508, winZ: 0.2, winH: 0.33, winW: 0.24, doorW: 0.86, doorH: 1.83, doors: [0.11], exits: [0.45], lt: 0.27, ln: 1.6 },
-  b757: { tilt: [10, 10], nose: "boeing", cockpit: "b757", D: 3.76, Dh: 4.1, hb: 1.6, H: 13.56, sw: 25, A: 185.25, taper: 0.22, dih: 5, ey: [0.32], tip: "blended", wl: 2.2, eng: "wing", engT: "rb211", tail: "conv", finSw: 38, tpS: 15.2, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.86, doorH: 1.83, doors: [0.1, 0.28, 0.58, 0.86], exits: [], lt: 0.25, ln: 1.4 },
-  b767: { tilt: [-8, -8], nose: "boeing", cockpit: "b767", D: 5.03, Dh: 5.41, hb: 2.1, H: 15.85, sw: 31.5, A: 283.3, taper: 0.22, dih: 6, ey: [0.32], tip: "blended", wl: 3.4, eng: "wing", engT: "cf6", tail: "conv", finSw: 40, tpS: 18.6, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.22, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.42, 0.86], exits: [0.47], lt: 0.25, ln: 1.25 },
-  a330: { tilt: [10, 0], nose: "airbus", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.79, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.31], tip: "canted", wl: 2.7, eng: "wing", engT: "trent700", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
-  a340: { tilt: [10, 0], tiltB: [-6, 0], nose: "airbus", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.85, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.36, 0.64], tip: "canted", wl: 2.7, eng: "wing", engT: "cfm56_5c", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, body: [2], pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.2 },
-  a350: { tilt: [-5, -5], nose: "a350", cockpit: "a350", D: 5.96, Dh: 6.09, hb: 2.45, H: 17.05, sw: 31.9, A: 442, taper: 0.2, dih: 5.5, ey: [0.33], tip: "curved", wl: 3.2, eng: "wing", engT: "trentxwb", tail: "conv", finSw: 42, tpS: 18.6, main: 0.5, wheels: 4, pitch: 0.635, winZ: 0.22, winH: 0.42, winW: 0.3, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.3, 0.64, 0.87], exits: [], lt: 0.25, ln: 1.2 },
-  b777: { tilt: [13, -5], nose: "b777", cockpit: "b777", D: 6.2, Dh: 6.2, hb: 2.5, H: 18.5, sw: 31.6, A: 436.8, taper: 0.2, dih: 6, ey: [0.31], tip: "raked", eng: "wing", engT: "ge90", tail: "conv", finSw: 42, tpS: 21.5, main: 0.49, wheels: 6, pitch: 0.635, winZ: 0.22, winH: 0.38, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.09, 0.27, 0.48, 0.66, 0.86], exits: [], lt: 0.24, ln: 1.15 },
-  b787: { tilt: [12, -8], nose: "b787", cockpit: "b787", D: 5.77, Dh: 5.97, hb: 2.4, H: 17.0, sw: 32.2, A: 377, taper: 0.2, dih: 6, ey: [0.32], tip: "raked", eng: "wing", engT: "genx1b", tail: "conv", finSw: 42, tpS: 19.5, main: 0.5, wheels: 4, pitch: 0.61, winZ: 0.24, winH: 0.47, winW: 0.27, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.3, 0.62, 0.87], exits: [], lt: 0.25, ln: 1.25 },
+  // (the 757's proportions as drawn in Boeing's 757 airport planning document: gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
+  b757: { tilt: [10, 10], nose: "b757", cockpit: "b757", D: 3.76, Dh: 4.1, hb: 2.34, H: 13.56, sw: 25, A: 185.25, taper: 0.22, dih: 5.2, ey: [0.3406], tip: "blended", wl: 2.2, eng: "wing", engT: {d: 2.69, l: 4.26, core: 0.0}, tail: "conv", finSw: 38, tpS: 15.21, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.24, winH: 0.36, winW: 0.25, doorW: 0.84, doorH: 1.83, doors: [0.1, 0.28, 0.58, 0.86], exits: [], lt: 0.25, ln: 2.128, fusOver: 0.35, ltm: 13.47, tailZ: [0.401, 0.225, 0.26], ngx: 5.89, wd: 1.016, nwd: 0.787, ez: [-2.2], exm: 7.57, finE: [9.19, 6.63, 2.12, 2.45, 9.27], tpE: [6.67, 0.289], tpDih: 7.9, doorZ: 0.237 },
+  // (the 767's proportions as drawn in Boeing's 767 ACAP: nose gear, engines, tail cone, fin and tailplane; the -300ER's stations in its own entry)
+  b767: { tilt: [-8, -8], nose: "b767", cockpit: "b767", D: 5.03, Dh: 5.41, hb: 1.93, H: 15.85, sw: 31.5, A: 283.3, taper: 0.22, dih: 5.3, ey: [0.333], tip: "blended", wl: 3.4, eng: "wing", engT: {d: 2.79, l: 3.37, core: 1.823}, tail: "conv", finSw: 40, tpS: 18.62, main: 0.5, wheels: 4, pitch: 0.508, winZ: 0.22, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.42, 0.86], exits: [0.47], lt: 0.25, ln: 1.392, fusOver: 1.29, ltm: 14.15, tailZ: [0.318, 0.65, 0.22], ngx: 4.55, wd: 1.168, nwd: 0.94, ez: [-2.4], exm: 8.77, finE: [9.54, 7.14, 1.22, 2.5, 11.08], tpE: [6.98, 0.251], tpDih: 9.0, doorZ: 0.233 },
+  // (the A330's proportions as drawn in Airbus AC A330 rev 35: nose gear, engines ahead of the main gear, the tail cone, fin and tailplane from the fuselage's end; the -300's stations in its own entry)
+  a330: { tilt: [10, 0], nose: "a330", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.4, H: 16.79, sw: 30, A: 361.6, taper: 0.22, dih: 4.9, ey: [0.3108], tip: "canted", wl: 2.7, eng: "wing", engT: {d: 3.1, l: 7.07, core: 0.025}, tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.592, fusOver: 0.78, ltm: 19.39, tailZ: [0.768, 0.285, 0.42], ngx: 6.67, wd: 1.4, nwd: 1.05, ez: [-2.76], exm: 10.77, finE: [10.46, 7.79, 2.32, 3.1, 11.12], tpE: [6.64, 0.585], tpDih: 6.1 },
+  a340: { tilt: [10, 0], tiltB: [-6, 0], nose: "a330", cpw: "a330", cockpit: "a330", D: 5.64, Dh: 5.64, hb: 2.35, H: 16.85, sw: 30, A: 361.6, taper: 0.22, dih: 5.5, ey: [0.36, 0.64], tip: "canted", wl: 2.7, eng: "wing", engT: "cfm56_5c", tail: "conv", finSw: 40, tpS: 19.4, main: 0.5, wheels: 4, body: [2], pitch: 0.533, winZ: 0.2, winH: 0.33, winW: 0.23, doorW: 1.07, doorH: 1.93, doors: [0.11, 0.3, 0.62, 0.86], exits: [], lt: 0.24, ln: 1.592 },
+  // (the A350's proportions as drawn in Airbus AC A350 rev 17: gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
+  a350: { tilt: [-5, -5], nose: "a350", cockpit: "a350", D: 5.96, Dh: 6.09, hb: 2.53, H: 17.05, sw: 31.9, A: 442, taper: 0.2, dih: 5.1, ey: [0.3243], tip: "curved", wl: 3.2, eng: "wing", engT: {d: 3.96, l: 5.99, core: 0.814}, tail: "conv", finSw: 42, tpS: 18.79, main: 0.5, wheels: 4, pitch: 0.635, winZ: 0.22, winH: 0.42, winW: 0.3, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.3, 0.64, 0.87], exits: [], lt: 0.25, ln: 1.513, fusOver: 1.35, ltm: 19.76, tailZ: [0.417, 0.3, 0.28], ngx: 4.63, wd: 1.4, nwd: 1.05, ez: [-2.77], exm: 11.32, finE: [10.78, 7.79, 1.69, 3.04, 11.53], tpE: [6.97, 0.378], tpDih: 6.4 },
+  b777: { tilt: [13, -5], nose: "b777", cockpit: "b777", D: 6.2, Dh: 6.2, hb: 2.5, H: 18.5, sw: 31.6, A: 436.8, taper: 0.2, dih: 6, ey: [0.31], tip: "raked", eng: "wing", engT: "ge90", tail: "conv", finSw: 42, tpS: 21.5, main: 0.49, wheels: 6, pitch: 0.635, winZ: 0.22, winH: 0.38, winW: 0.25, doorW: 1.07, doorH: 1.88, doors: [0.09, 0.27, 0.48, 0.66, 0.86], exits: [], lt: 0.24, ln: 1.613 },
+  b787: { tilt: [12, -8], nose: "b787", cockpit: "b787", D: 5.77, Dh: 5.94, hb: 2.4, H: 17.0, sw: 32.2, A: 377, taper: 0.2, dih: 6, ey: [0.32], tip: "raked", eng: "wing", engT: "genx1b", tail: "conv", finSw: 42, tpS: 19.5, main: 0.5, wheels: 4, pitch: 0.61, winZ: 0.24, winH: 0.47, winW: 0.27, doorW: 1.07, doorH: 1.88, doors: [0.1, 0.3, 0.62, 0.87], exits: [], lt: 0.25, ln: 1.56 },
   // (the 747: its fuselage, wing, engines, tail and gear from Boeing's drawings, see G747; wg the wing: root leading edge
   // at the fuselage's side and its chord, the tip's leading edge and chord, the trailing edge's kink (span, x); ex, ez
   // the engines' inlets (x) and centre heights; fin: root leading edge, root chord, tip leading edge, tip chord, top;
@@ -69,11 +75,12 @@ const FAM = {
   // nose, wing and body gear's stations and the wing and body gear's track halves; all metres from the nose)
   b747: { tilt: [12, 12], tiltB: [8, 8], nose: "b747", cockpit: "b747", prof: 1, D: 6.5, Dh: 7.22, hb: 1.95, H: 19.4, sw: 37.5, A: 524.9, taper: 0.26, dih: 7, ey: [0.3625, 0.652], tip: "canted", wl: 1.8, eng: "wing", engT: { d: 2.75, l: 4.6, core: 1.4 }, tail: "conv", finSw: 50, tpS: 22.17, main: 0.48, wheels: 4, body: [4, 4], pitch: 0.508, winZ: 0.03, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.134, 0.266, 0.433, 0.6, 0.78], exits: [], lt: 0.24, ln: 1.05,
     deck747: [20.5, 29.8], upWin: [9.6, 21.0], upDoors: [0.216], wg: [21.1, 15.0, 46.4, 3.9, 12.8, 38.9], ex: [23.0, 32.2], ez: [-3.13, -2.1], fin: [54.6, 12.0, 66.6, 4.05, 13.66], tp: [58.8, 10.0, 67.2, 2.6, 2.1, 1.8], gx: [7.75, 33.35, 36.42], gy: [5.5, 1.92] },
-  a380: { tilt: [-10, 0], tiltB: [-6, 0], nose: "a380", cockpit: "a380", D: 7.14, Dh: 8.41, hb: 2.7, H: 24.09, sw: 33.5, A: 845, taper: 0.2, dih: 5.6, ey: [0.38, 0.64], tip: "fence", wl: 1.6, eng: "wing", engT: "trent900", tail: "conv", finSw: 42, tpS: 30.4, main: 0.52, wheels: 4, body: [6, 6], pitch: 0.533, winZ: -0.28, winH: 0.36, winW: 0.25, deck: 0.47, doorW: 1.07, doorH: 1.93, doors: [0.12, 0.3, 0.5, 0.66, 0.84], upDoors: [0.2, 0.52, 0.82], exits: [], lt: 0.24, ln: 1.0 },
-  md11: { tilt: [8, 0], nose: "b777", cockpit: "b767", D: 6.02, Dh: 6.02, hb: 2.3, H: 17.6, sw: 35, A: 338.9, taper: 0.22, dih: 6, ey: [0.32], tip: "canted", wl: 2.2, eng: "wing", engT: "cf6_50", tail: "conv", trijet: 1, finSw: 42, tpS: 18.0, main: 0.51, wheels: 4, body: [2], pitch: 0.508, winZ: 0.2, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.32, 0.6, 0.82], exits: [], lt: 0.22, ln: 1.15 },
+  a380: { tilt: [-10, 0], tiltB: [-6, 0], nose: "a380", cockpit: "a380", D: 7.14, Dh: 8.41, hb: 2.7, H: 24.09, sw: 33.5, A: 845, taper: 0.2, dih: 5.6, ey: [0.38, 0.64], tip: "fence", wl: 1.6, eng: "wing", engT: "trent900", tail: "conv", finSw: 42, tpS: 30.4, main: 0.52, wheels: 4, body: [6, 6], pitch: 0.533, winZ: -0.28, winH: 0.36, winW: 0.25, deck: 0.47, doorW: 1.07, doorH: 1.93, doors: [0.12, 0.3, 0.5, 0.66, 0.84], upDoors: [0.2, 0.52, 0.82], exits: [], lt: 0.24, ln: 1.96 },
+  md11: { tilt: [8, 0], nose: "md11", cockpit: "b767", D: 6.02, Dh: 6.02, hb: 2.3, H: 17.6, sw: 35, A: 338.9, taper: 0.22, dih: 6, ey: [0.32], tip: "canted", wl: 2.2, eng: "wing", engT: "cf6_50", tail: "conv", trijet: 1, finSw: 42, tpS: 18.0, main: 0.51, wheels: 4, body: [2], pitch: 0.508, winZ: 0.2, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.32, 0.6, 0.82], exits: [], lt: 0.22, ln: 1.15 },
   rj85: { nose: "regional", cockpit: "crj", D: 3.56, Dh: 3.56, hb: 0.9, H: 8.6, sw: 15, A: 77.3, taper: 0.36, dih: -3, high: true, ey: [0.24, 0.42], tip: "none", eng: "wing", engT: "lf507", tail: "T", finSw: 38, tpS: 11.1, main: 0.52, wheels: 2, pitch: 0.53, winZ: 0.15, winH: 0.33, winW: 0.24, doorW: 0.8, doorH: 1.83, doors: [0.12, 0.85], exits: [], lt: 0.27, ln: 1.4 },
-  dh8: { kind: "prop", nose: "turbo", cockpit: "dh8", D: 2.69, Dh: 2.69, hb: 1.0, H: 8.34, sw: 3, A: 63.1, taper: 0.5, dih: 0, high: true, ey: [0.29], tip: "none", eng: "prop", engT: { d: 1.25, l: 7.2 }, tail: "T", dorsal: 0.4, finSw: 33, tpS: 8.8, main: 0.5, wheels: 2, pitch: 0.6, winZ: 0.12, winH: 0.32, winW: 0.25, doorW: 0.76, doorH: 1.65, doors: [0.12, 0.86], exits: [], lt: 0.3, ln: 1.6, props: 6, pd: 4.11 },
-  atr: { kind: "prop", nose: "turbo", cockpit: "atr", D: 2.87, Dh: 2.87, hb: 0.55, H: 7.65, sw: 2, A: 61, taper: 0.55, dih: 0, high: true, ey: [0.29], tip: "none", eng: "prop", engT: { d: 1.15, l: 5.0 }, tail: "cross", dorsal: 0.6, finSw: 30, tpS: 7.3, main: 0.52, wheels: 2, sponson: 1, pitch: 0.65, winZ: 0.15, winH: 0.32, winW: 0.26, doorW: 0.72, doorH: 1.75, doors: [0.86], exits: [], lt: 0.3, ln: 1.4, props: 6, pd: 3.93 },
+  dh8: { kind: "prop", nose: "dh8", cockpit: "dh8", D: 2.69, Dh: 2.69, hb: 1.0, H: 8.34, sw: 3, A: 63.1, taper: 0.5, dih: 0, high: true, ey: [0.29], tip: "none", eng: "prop", engT: { d: 1.25, l: 7.2 }, tail: "T", dorsal: 0.4, finSw: 33, tpS: 8.8, main: 0.5, wheels: 2, pitch: 0.6, winZ: 0.12, winH: 0.32, winW: 0.25, doorW: 0.76, doorH: 1.65, doors: [0.12, 0.86], exits: [], lt: 0.3, ln: 1.673, props: 6, pd: 4.11 },
+  // (the ATR 72's proportions as drawn in ATR's dimensioned three-view: nose gear, nacelles and propellers, the tail cone, the fin and the tailplane high on it; the -72's stations in its own entry)
+  atr: { kind: "prop", nose: "atr", cockpit: "atr", D: 2.85, Dh: 2.64, hb: 0.79, H: 7.65, sw: 2, A: 61, taper: 0.55, dih: 2.0, high: true, ey: [0.2994], tip: "none", eng: "prop", engT: {d: 1.03, l: 3.98}, tail: "cross", dorsal: 0.6, finSw: 30, tpS: 7.28, main: 0.52, wheels: 2, sponson: 1, pitch: 0.65, winZ: 0.15, winH: 0.32, winW: 0.26, doorW: 1.38, doorH: 1.81, doors: [0.86], exits: [], lt: 0.3, ln: 1.25, props: 6, pd: 3.93, ltm: 8.45, tailZ: [0.424, 0.25, 0.25], ngx: 2.08, wd: 0.88, nwd: 0.58, ez: [1.1], finE: [4.51, 3.41, 1.9, 2.08, 5.37], tpE: [2.35, 3.561], tpDih: 0.0, doorZ: -0.004 },
   // military: the C-17 and C-5 (high wing, T-tail, four engines, the gear in fairings), the C-130 and A400M (four
   // turboprops), the KC-135 and E-3 (the 707's shape); painted grey when no livery is known, no cabin windows
   mil4: { nose: "boeing", cockpit: "b737", D: 6.85, Dh: 6.85, hb: 1.1, H: 16.8, sw: 25, A: 353, taper: 0.3, dih: -3, high: true, ey: [0.3, 0.52], tip: "blended", wl: 2.9, eng: "wing", engT: { d: 2.7, l: 5.0, core: 0 }, tail: "T", finSw: 40, tpS: 19.8, main: 0.5, wheels: 2, sponson: 1, pitch: 1.2, winZ: 0.3, winH: 0.3, winW: 0.3, doorW: 0.9, doorH: 1.8, doors: [0.12], exits: [], lt: 0.3, ln: 1.1, mil: 1, nowin: 1 },
@@ -102,28 +109,28 @@ const TYPES = {
   a223: ["a220", { L: 38.7, S: 35.1 }],
   e170: ["ejet", { L: 29.9, S: 26.0, H: 9.67, A: 72.7, engT: "cf34_8e", main: 0.47 }],
   e175: ["ejet", { L: 31.68, S: 26.0, H: 9.73, A: 72.7, engT: "cf34_8e", main: 0.47 }],
-  e190: ["ejet", { L: 36.24, S: 28.72, H: 10.57 }],
+  e190: ["ejet", { L: 36.24, S: 28.72, H: 10.57, tcT: [[26.64, 1.67], [28.6, 1.62], [30.07, 1.55], [31.53, 1.49], [33.0, 1.4], [34.4, 1.32], [35.26, 1.23], [36.18, 1.12], [36.21, 1.12]], tcB: [[24.44, -1.67], [25.67, -1.57], [27.13, -1.36], [28.6, -1.1], [30.07, -0.81], [31.53, -0.49], [33.0, -0.17], [34.47, 0.15], [35.93, 0.58], [36.21, 0.73]], gx: [4.13, 17.96], gy: [2.97], wg: [13.8, 5.43, 19.81, 1.57, 5.05, 19.23], ex: [12.08], tp: [31.62, 2.99, 35.15, 0.82, 0.82, 0.95], doors: [0.1429, 0.1289, 0.7729, 0.7729] }],
   e195: ["ejet", { L: 38.65, S: 28.72 }],
   e290: ["ejet", { L: 36.25, S: 33.72, H: 10.96, A: 103, engT: "pw1900", tip: "raked", wl: 0, cockpit: "ejet" }],
   e295: ["ejet", { L: 41.5, S: 35.12, H: 10.91, A: 110, engT: "pw1900", tip: "raked", wl: 0 }],
   crj2: ["crj", { L: 26.77, S: 21.21, H: 6.22, A: 48.35, engT: "cf34_3", main: 0.5, wl: 0.9 }],
   crj7: ["crj", { L: 32.51, S: 23.24, H: 7.57, A: 70.6, doors: [0.11] }],
-  crj9: ["crj", { L: 36.2, S: 24.85, H: 7.51, A: 71.1, doors: [0.1] }],
+  crj9: ["crj", { L: 36.2, S: 24.85, H: 7.51, A: 71.1, doors: [0.13], tcT: [[27.61, 1.4], [28.6, 1.28], [29.6, 1.1], [30.84, 0.96], [32.08, 0.82], [32.7, 0.76], [33.32, 0.63], [33.57, 0.58]], tcB: [[26.12, -1.35], [27.12, -1.27], [28.11, -1.15], [29.1, -1.0], [29.6, -0.89], [30.53, -0.69], [31.46, -0.48], [32.08, -0.33], [32.7, -0.16], [33.32, 0.06], [33.57, 0.19]], gx: [2.15, 19.51], gy: [2.04], wg: [15.62, 4.85, 21.7, 1.08, 4.67, 20.76], ex: [25.51], tp: [32.23, 2.62, 35.05, 1.11, 3.79, 0.0] }],
   crjx: ["crj", { L: 39.1, S: 26.2, H: 7.5, A: 77.4, doors: [0.1] }],
   e145: ["erj", { L: 29.87, S: 20.04 }],
   f100: ["md80", { L: 35.53, S: 28.08, H: 8.5, A: 93.5, D: 3.3, Dh: 3.4, engT: "tay", sw: 17.5, cockpit: "b737" }],
   md80: ["md80", { L: 45.06, S: 32.87 }],
   b712: ["md80", { L: 37.8, S: 28.45, H: 8.92, A: 92.97, engT: "br715" }],
   rj85: ["rj85", { L: 28.6, S: 26.21 }],
-  b752: ["b757", { L: 47.32, S: 41.1 }],
-  b763: ["b767", { L: 54.94, S: 50.88 }],
+  b752: ["b757", { L: 47.32, S: 41.1, tcT: [[33.5, 2.005], [37.2, 2.005], [38.5, 1.952], [40.0, 1.867], [41.5, 1.772], [43.0, 1.644], [44.5, 1.517], [46.75, 1.029], [46.92, 1.029], [46.97, 1.03]], tcB: [[33.5, -2.016], [35.0, -1.91], [36.5, -1.75], [38.0, -1.559], [39.5, -1.326], [41.0, -1.05], [42.5, -0.732], [44.0, -0.371], [45.5, 0.032], [46.75, 0.541], [46.92, 0.583], [46.97, 0.58]], gx: [5.89, 24.18], gy: [3.66], wg: [18.06, 8.28, 27.21, 1.85, 7.48, 26.34], ex: [16.61], tp: [40.3, 4.29, 44.74, 1.72, 0.58, 1.64], doors: [0.1067, 0.2956, 0.8079] }],
+  b763: ["b767", { L: 54.94, S: 50.88, tcT: [[39.5, 2.716], [43.3, 2.716], [44.5, 2.62], [46.0, 2.471], [47.5, 2.311], [49.0, 2.119], [50.5, 1.896], [52.0, 1.747], [53.65, 1.512]], tcB: [[39.5, -2.662], [41.0, -2.449], [42.5, -2.109], [44.0, -1.789], [45.5, -1.47], [47.0, -1.15], [48.5, -0.852], [50.0, -0.532], [51.5, -0.213], [53.0, 0.106], [53.65, 0.213]], gx: [4.55, 27.31], gy: [4.65], wg: [18.92, 10.36, 32.87, 2.29, 8.51, 30.05], ex: [18.54], tp: [46.67, 5.7, 52.53, 1.72, 0.68, 1.74], doors: [0.1037, 0.2905, 0.7745] }],
   a332: ["a330", { L: 58.82, S: 60.3, H: 17.39, main: 0.49 }],
-  a333: ["a330", { L: 63.66, S: 60.3 }],
+  a333: ["a330", { L: 63.66, S: 60.3, tcT: [[43.5, 2.84], [46.0, 2.85], [48.0, 2.84], [50.0, 2.85], [52.0, 2.87], [54.0, 2.89], [56.0, 2.88], [58.0, 2.83], [60.0, 2.74], [62.0, 2.65], [62.89, 2.45]], tcB: [[43.5, -2.8], [46.0, -2.6], [48.0, -2.34], [50.0, -2.0], [52.0, -1.54], [54.0, -1.01], [56.0, -0.41], [58.0, 0.29], [60.0, 0.91], [62.0, 1.47], [62.89, 1.88]], gx: [6.67, 32.05], gy: [5.34], wg: [22.84, 10.56, 39.1, 2.51, 9.04, 34.08], ex: [21.28], tp: [56.25, 4.82, 61.67, 2.03, 1.65, 1.53], doors: [0.0919, 0.2786, 0.5648, 0.8004] }],
   a338: ["a330", { L: 58.82, S: 64.0, H: 17.39, engT: "trent7000", tip: "sharklet", wl: 3.6, main: 0.49 }],
   a339: ["a330", { L: 63.66, S: 64.0, engT: "trent7000", tip: "sharklet", wl: 3.6 }],
   a343: ["a340", { L: 63.69, S: 60.3 }],
   a346: ["a340", { L: 75.36, S: 63.45, A: 439.4, engT: "trent500", sw: 31.1, body: [4], doors: [0.1, 0.28, 0.5, 0.68, 0.87] }],
-  a359: ["a350", { L: 66.8, S: 64.75 }],
+  a359: ["a350", { L: 66.8, S: 64.75, tcT: [[45.5, 3.02], [48.0, 3.05], [50.0, 2.98], [52.0, 2.91], [54.0, 2.8], [56.0, 2.62], [58.0, 2.46], [60.0, 2.27], [62.0, 2.1], [65.26, 1.57]], tcB: [[45.5, -3.02], [48.0, -2.79], [50.0, -2.53], [52.0, -2.17], [54.0, -1.73], [56.0, -1.26], [58.0, -0.78], [60.0, -0.3], [62.0, 0.25], [64.0, 0.66], [65.26, 0.97]], gx: [4.63, 33.29], gy: [5.3], wg: [22.34, 13.47, 41.5, 1.88, 11.07, 36.31], ex: [21.97], tp: [58.29, 5.62, 64.34, 2.46, 1.15, 1.43], doors: [0.1024, 0.2831, 0.5694, 0.7889] }],
   a35k: ["a350", { tilt: [3, 0], L: 73.79, S: 64.75, H: 17.08, A: 464.3, wheels: 6, doors: [0.09, 0.28, 0.6, 0.72, 0.88] }],
   b772: ["b777", { L: 63.73, S: 60.93, A: 427.8, tip: "none", engT: "ge90_94", doors: [0.1, 0.3, 0.62, 0.86] }],
   b77l: ["b777", { L: 63.73, S: 64.8, doors: [0.1, 0.3, 0.62, 0.86], freighter: 1 }],
@@ -144,7 +151,7 @@ const TYPES = {
   md11: ["md11", { L: 61.6, S: 51.97, freighter: 1 }],
   dh8d: ["dh8", { L: 32.83, S: 28.42 }],
   dh8c: ["dh8", { L: 25.68, S: 27.43, H: 7.49, A: 56.2, props: 4, pd: 3.96, engT: { d: 1.15, l: 6.2 } }],
-  atr72: ["atr", { L: 27.17, S: 27.05 }],
+  atr72: ["atr", { L: 27.17, S: 27.05, tcT: [[19.54, 1.32], [20.12, 1.3], [21.27, 1.24], [22.42, 1.16], [24.72, 1.01], [25.87, 0.92], [26.44, 0.85], [26.9, 0.82], [27.11, 0.81], [27.13, 0.81]], tcB: [[18.68, -1.32], [19.54, -1.27], [20.12, -1.19], [21.27, -0.98], [22.42, -0.72], [23.57, -0.46], [24.72, -0.21], [25.87, 0.05], [26.44, 0.19], [26.9, 0.28], [27.11, 0.31], [27.13, 0.31]], gx: [2.08, 12.85], gy: [2.05], wg: [11.15, 2.63, 11.81, 1.56, 4.81, 13.78], ex: [9.06], tp: [24.78, 1.99, 25.36, 1.24, 4.7, 0.27], doors: [0.1612, 0.7365] }],
   atr42: ["atr", { L: 22.67, S: 24.57, H: 7.59, A: 54.5, doors: [0.84] }],
   c17: ["mil4", { L: 53.04, S: 51.75 }],
   c5m: ["mil4", { L: 75.31, S: 67.89, H: 19.84, D: 7.0, Dh: 7.0, A: 576, engT: { d: 3.0, l: 5.6, core: 1.2 }, tpS: 20.5, wl: 0, tip: "none" }],
@@ -162,6 +169,20 @@ const LOF = { c17: 60, c5m: 70, c130: 50, a400: 55, k35r: 75, a319: 68, a320: 70
   b788: 78, b789: 80, b78x: 83, b744: 85, b748: 86, b74f: 85, b48f: 86, a388: 85, md11: 84, dh8d: 62, dh8c: 56, atr72: 58, atr42: 55, bizS: 55, bizM: 60, bizL: 65 };
 const CLS = (id, f) => (f === "biz" ? "S" : ["a330", "a340", "a350", "b777", "b787", "b747", "a380", "b767", "md11", "mil4"].includes(f) ? "W" : ["ejet", "crj", "erj", "dh8", "atr", "rj85"].includes(f) || id === "f100" ? "R" : "N");
 
+// the flap lever's detents per phase, as the crews set them: [clean, first on the approach (and last in the climb),
+// take-off, second, third, landing]; each [the lever's label, the flaps' share of their travel, the slats' share]
+const DETENTS = {
+  airbus: [["0", 0, 0], ["1", 0, 0.7], ["1+F", 0.29, 0.7], ["2", 0.43, 0.7], ["3", 0.57, 0.85], ["FULL", 1, 1]],
+  b737: [["UP", 0, 0], ["1", 0.025, 0.5], ["5", 0.125, 0.5], ["15", 0.375, 1], ["25", 0.625, 1], ["30", 0.75, 1]],
+  boeing: [["UP", 0, 0], ["1", 0.033, 0.6], ["5", 0.167, 0.6], ["15", 0.5, 1], ["25", 0.833, 1], ["30", 1, 1]],
+  b747: [["UP", 0, 0], ["1", 0.033, 0.6], ["10", 0.333, 1], ["20", 0.667, 1], ["25", 0.833, 1], ["30", 1, 1]],
+  ejet: [["0", 0, 0], ["1", 0.15, 0.6], ["2", 0.3, 0.6], ["3", 0.45, 0.8], ["5", 0.75, 1], ["FULL", 1, 1]],
+  crj: [["0", 0, 0], ["1", 0.02, 0], ["8", 0.18, 0], ["20", 0.44, 0], ["30", 0.67, 0], ["45", 1, 0]],
+  atr: [["0", 0, 0], ["0", 0, 0], ["15", 0.5, 0], ["15", 0.5, 0], ["30", 1, 0], ["30", 1, 0]],
+  dh8: [["0", 0, 0], ["5", 0.14, 0], ["10", 0.29, 0], ["15", 0.43, 0], ["35", 1, 0], ["35", 1, 0]],
+  plain: [["0", 0, 0], ["1", 0.1, 0], ["2", 0.3, 0], ["3", 0.5, 0], ["4", 0.8, 0], ["FULL", 1, 0]],
+};
+const DET_OF = { b737: "b737", md80: "b737", b747: "b747", ejet: "ejet", crj: "crj", erj: "crj", rj85: "crj", atr: "atr", milprop: "atr", dh8: "dh8", biz: "plain" };
 /* ---------- SPEC: per model the numbers the motion and the drawing use. The motion reads kind, cls, L, S, sw, lof,
    fixed; the rest is for the shapes ---------- */
 export const SPEC = {};
@@ -173,6 +194,16 @@ for (const [id, [fam, own]] of Object.entries(TYPES)) {
   sp.ed = sp.engT.d; sp.el = sp.engT.l; sp.tt = sp.tail === "T";
   sp.wl ??= { fence: 0.9, sharklet: 2.4, blended: 2.4, at: 2.0, canted: 2.7, curved: 3.0 }[sp.tip] || 0;
   if (sp.tip === "fence" && fam === "a380") sp.wl = 2.3;
+  // (the wheelbase, for the nose wheel's steering angle in a turn; the tiller's limit, degrees)
+  sp.wb = sp.gx ? sp.gx[1] - sp.gx[0] : sp.main * sp.L - (sp.ngx ?? Math.max(sp.ln * sp.D * 0.55, 2.0));
+  sp.steerMax ??= { a320: 75, b737: 78, b777: 70, b747: 70, a380: 70, b787: 70, a350: 70, a330: 72, a340: 72, b767: 65, b757: 65 }[fam] || 60;
+  // (the wing's moving parts: the flaps' largest angle, slats, spoilers, reversers; the flap lever's detents per phase)
+  const ab = ["a320", "a330", "a340", "a350", "a380", "a220"].includes(fam), jet = sp.kind === "jet" && fam !== "biz";
+  sp.flapDeg ??= ab ? 35 : fam === "b737" ? 40 : fam === "dh8" ? 35 : 30;
+  sp.slats ??= jet && !["crj", "erj", "md80", "rj85", "b707", "mil4"].includes(fam);
+  sp.spoil ??= jet || fam === "dh8";
+  sp.rev ??= jet && fam !== "mil4";
+  sp.det = DETENTS[ab ? "airbus" : DET_OF[fam] || (jet ? "boeing" : "plain")];
   SPEC[id] = sp;
 }
 // the small aircraft keep their older plainer shapes (built in single() and heli())
@@ -353,18 +384,38 @@ const CPW = {
   // (the 737's as drawn, in metres: the windscreen 1.35 to 1.8 m, the side windows to 2.25 and 2.9 m, the lower edge
   // falling aft from 0.43 to 0.22 m, the top from 0.9 to 0.7 m)
   b737: { m: 1, rl: 1.1, xf: 1.35, xt: 1.8, x1: 2.25, x2: 2.9, hb: 0.38, hbs: -0.25, ht: 0.82, hts: -0.15, htf: 0.9, pf: 0.95, post: 0.06, cpost: 0.03, drop: 0.15, lean: [0.45, 0.3, -0.1, -0.15], rad: 0.05, rim: 0.04, sag: 0 },
-  a220: { xf: 0.38, xt: 0.64, x1: 0.88, x2: 0.88, hb: 0.44, hbs: 0.03, ht: 0.82, hts: -0.04, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.04, drop: 0, lean: [0.24, 0.32, 0.2, 0], rad: 0.07, rim: 0.05, sag: 0 },
+  // (Airbus A220 ACP issue 014-01: one large windscreen pane a side with its post leaning from 2.05 to 2.40 m, one rounded side window to 3.11 m; the band from 0.31 to 0.89 m)
+  a220: { m: 1, rl: 1.08, xf: 1.286, xt: 2.09, x1: 3.156, x2: 3.156, hb: 0.4, hbs: -0.04, ht: 0.88, hts: 0, htf: 0.86, pf: 1.3, post: 0.1, cpost: 0.03, drop: 0, lean: [0.65, 0.42, 0, 0], rad: 0.12, rim: 0.05, sag: 0 },
   regional: { xf: 0.38, xt: 0.62, x1: 0.86, x2: 0.86, hb: 0.46, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.94, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0, lean: [0.26, 0.32, 0.24, 0.2], rad: 0.06, rim: 0.045, sag: 0 },
-  crj: { xf: 0.48, xt: 0.74, x1: 0.95, x2: 0.95, hb: 0.48, hbs: 0.06, ht: 0.86, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.06, cpost: 0.03, drop: 0, lean: [0.24, 0.3, 0.22, 0.2], rad: 0.05, rim: 0.04, sag: 0 },
-  a330: { xf: 0.36, xt: 0.6, x1: 0.78, x2: 0.92, hb: 0.44, hbs: 0, ht: 0.8, hts: 0, htf: 0.93, pf: 0.95, post: 0.07, cpost: 0.045, drop: 0.32, lean: [0.22, 0.34, 0.12, -0.12], rad: 0.08, rim: 0.05, sag: 0 },
-  b777: { xf: 0.32, xt: 0.53, x1: 0.69, x2: 0.82, hb: 0.48, hbs: 0.03, ht: 0.83, hts: -0.04, htf: 0.95, pf: 0.92, post: 0.09, cpost: 0.03, drop: 0.32, lean: [0.3, 0.32, 0.24, 0.14], rad: 0.07, rim: 0.05, sag: 0 },
-  b787: { xf: 0.3, xt: 0.56, x1: 0.78, x2: 0.78, hb: 0.42, hbs: 0.03, ht: 0.84, hts: -0.05, htf: 0.95, pf: 1.0, post: 0.1, cpost: 0.03, drop: 0, lean: [0.36, 0.52, 0.3, 0.3], rad: 0.2, rim: 0.07, sag: 0.1 },
-  a350: { xf: 0.32, xt: 0.54, x1: 0.71, x2: 0.84, hb: 0.44, hbs: 0, ht: 0.82, hts: 0, htf: 0.93, pf: 0.95, post: 0.09, cpost: 0.04, drop: 0.3, mask: 1, lean: [0.24, 0.36, 0.18, 0], rad: 0.12, rim: 0.08, sag: 0.04 },
-  a380: { xf: 0.3, xt: 0.5, x1: 0.64, x2: 0.76, hb: 0.06, hbs: 0, ht: 0.45, hts: 0, htf: 0.47, pf: 1.65, post: 0.1, cpost: 0.03, drop: 0.12, lean: [0.24, 0.3, 0.18, 0], rad: 0.08, rim: 0.05, sag: 0 },
+  crj: { m: 1, rl: 0.792, xf: 1.632, xt: 2.252, x1: 3.412, x2: 3.412, hb: 0.386, hbs: 0.006, ht: 0.751, hts: 0.0, htf: 0.751, pf: 1.3, post: 0.099, cpost: 0.03, drop: 0.0, lean: [0.569, 0.392, 0.0, 0.0], rad: 0.06, rim: 0.045, sag: 0 },
+  // (Airbus AC A330 rev 35, 2-2-0: the windscreen from 0.92 m, its post leaning from 1.52 to 1.80 m, the side windows to 2.28 and 2.98 m with the last one's chamfered top; the band 0.72 m over the centre line under the windscreen falling aft, its top level at 1.16 m; the A340's the same)
+  a330: { m: 1, rl: 1.07, xf: 0.917, xt: 1.615, x1: 2.334, x2: 2.978, hb: 0.7, hbs: -0.06, ht: 1.16, hts: 0, htf: 1.16, pf: 1.3, post: 0.15, cpost: 0.03, drop: 0.2, lean: [0.54, 0.29, 0, 0], rad: 0.07, rim: 0.05, sag: 0 },
+  md11: { xf: 0.32, xt: 0.53, x1: 0.69, x2: 0.82, hb: 0.48, hbs: 0.03, ht: 0.83, hts: -0.04, htf: 0.95, pf: 0.92, post: 0.09, cpost: 0.03, drop: 0.32, lean: [0.3, 0.32, 0.24, 0.14], rad: 0.07, rim: 0.05, sag: 0 },
+  // (Airbus AC A350 rev 17, 2-7-0's larger nose: the windscreen from 1.86 m, its post leaning from 2.42 to 2.73 m, the side windows to 3.17 m and the D-shaped one to 3.77 m, rounded, in the dark mask)
+  a350: { m: 1, rl: 1.34, xf: 1.86, xt: 2.465, x1: 3.21, x2: 3.77, hb: 0.45, hbs: -0.08, ht: 1.12, hts: 0, htf: 1.09, pf: 1.3, post: 0.1, cpost: 0.03, drop: 0.4, mask: 1, lean: [0.63, 0.45, 0, 0], rad: 0.12, rim: 0.08, sag: 0.04 },
+  // (Airbus AC A380 rev 21, the door figure 2-7-0 fitted to 2-2-0: the windows between the decks, 0.3 to 0.89 m over the centre line, the windscreen from 1.73 m, the side windows to 3.08 and 3.61 m)
+  a380: { m: 1, rl: 1.878, xf: 1.728, xt: 2.243, x1: 3.114, x2: 3.614, hb: 0.325, hbs: 0.006, ht: 0.894, hts: 0.0, htf: 0.877, pf: 1.3, post: 0.08, cpost: 0.03, drop: 0.025, lean: [0.567, 0.481, 0.0, -0.284], rad: 0.06, rim: 0.045, sag: 0 },
   // (the 747 in metres: the windscreen from 4.55 m, the two side windows to 6.35 m, their lower edge level at 2.78 m)
   b747: { m: 1, xf: 4.55, xt: 5.25, x1: 5.85, x2: 6.35, hb: 2.78, hbs: 0, ht: 3.32, hts: -0.06, htf: 3.5, pf: 1.05, post: 0.09, cpost: 0.05, drop: 0.14, lean: [0.25, 0.3, 0.22, 0.12], rad: 0.06, rim: 0.045, sag: 0 },
   turbo: { xf: 0.34, xt: 0.6, x1: 0.82, x2: 1.0, hb: 0.42, hbs: 0.02, ht: 0.86, hts: -0.04, htf: 0.95, pf: 0.95, post: 0.06, cpost: 0.035, drop: 0.35, lean: [0.24, 0.3, 0.2, 0.1], rad: 0.06, rim: 0.045, sag: 0 },
+  // (measured off the makers' dimensioned drawings, in metres as the A320's: see docs/aircraft.md)
+  // (Boeing D6-58329-2 rev G (777-300ER, 2.3.2 and 2.2.2))
+  b777: { m: 1, rl: 1.224, xf: 1.166, xt: 1.79, x1: 2.393, x2: 2.915, hb: 0.494, hbs: -0.09, ht: 0.987, hts: 0.0, htf: 0.958, pf: 1.3, post: 0.147, cpost: 0.12, drop: 0.036, lean: [0.517, 0.301, 0.123, 0.056], rad: 0.06, rim: 0.045, sag: 0 },
+  // (Boeing 787 airport planning (787-9))
+  b787: { m: 1, rl: 1.395, xf: 1.461, xt: 2.152, x1: 3.5, x2: 3.5, hb: 0.496, hbs: 0.089, ht: 1.231, hts: -0.23, htf: 1.059, pf: 1.3, post: 0.187, cpost: 0.065, drop: 0.0, lean: [0.714, 0.603, -0.125, 0.0], rad: 0.06, rim: 0.045, sag: 0.06 },
+  // (Boeing 767 airport planning (767-300ER))
+  b767: { m: 1, rl: 1.304, xf: 1.294, xt: 1.845, x1: 2.363, x2: 2.988, hb: 0.623, hbs: -0.099, ht: 1.023, hts: 0.138, htf: 1.116, pf: 1.3, post: 0.068, cpost: 0.015, drop: 0.091, lean: [0.393, 0.239, 0.105, -0.048], rad: 0.06, rim: 0.045, sag: 0 },
+  // (Embraer 190 Airport Planning Manual APM-1901)
+  ejet: { m: 1, rl: 0.776, xf: 1.712, xt: 2.297, x1: 3.273, x2: 3.273, hb: 0.481, hbs: -0.049, ht: 0.951, hts: -0.023, htf: 0.951, pf: 1.3, post: 0.141, cpost: 0.03, drop: 0.0, lean: [0.639, 0.388, 0.0, 0.0], rad: 0.06, rim: 0.045, sag: 0 },
+  // (CRJ900 Airport Planning Manual CSP C-020)
+  crj: { m: 1, rl: 0.807, xf: 1.632, xt: 2.252, x1: 3.412, x2: 3.412, hb: 0.386, hbs: 0.006, ht: 0.751, hts: 0.0, htf: 0.751, pf: 1.3, post: 0.099, cpost: 0.03, drop: 0.0, lean: [0.569, 0.392, 0.0, 0.0], rad: 0.06, rim: 0.045, sag: 0 },
+  // (ATR 72 three-view with dimensions (ATR's brochure; no airport planning manual is free))
+  atr: { m: 1, rl: 0.855, xf: 1.251, xt: 1.665, x1: 2.29, x2: 2.742, hb: 0.452, hbs: -0.038, ht: 0.939, hts: 0.0, htf: 0.939, pf: 1.3, post: 0.067, cpost: 0.03, drop: 0.0, lean: [0.494, 0.391, 0.0, -0.226], rad: 0.06, rim: 0.045, sag: 0 },
+  // (Dash 8-400 specification sheet (a small drawing: the least sure of these))
+  dh8: { m: 1, rl: 0.807, xf: 1.63, xt: 2.32, x1: 3.585, x2: 3.585, hb: 0.29, hbs: -0.016, ht: 0.816, hts: -0.053, htf: 0.795, pf: 1.3, post: 0.05, cpost: 0.03, drop: 0.0, lean: [0.748, 0.495, 0.0, 0.0], rad: 0.06, rim: 0.045, sag: 0 },
   biz: { xf: 0.44, xt: 0.72, x1: 0.92, x2: 0.92, hb: 0.48, hbs: 0.05, ht: 0.88, hts: -0.08, htf: 0.95, pf: 0.92, post: 0.05, cpost: 0.03, drop: 0, lean: [0.24, 0.36, 0.3, 0], rad: 0.12, rim: 0.05, sag: 0 },
+  // (Boeing 757 airport planning (757-200), the drooped nose's windows low on it; heights scaled to the printed fuselage)
+  b757: { m: 1, rl: 0.962, xf: 0.993, xt: 1.72, x1: 2.322, x2: 2.978, hb: 0.04, hbs: 0.028, ht: 0.612, hts: -0.073, htf: 0.549, pf: 1.3, post: 0.05, cpost: 0.046, drop: 0.0, lean: [0.449, 0.274, 0.09, -0.091], rad: 0.06, rim: 0.045, sag: 0 },
 };
 const NOSE = {
   // the nose's form: its length (to the full section) a share of D, the tip's height (share of the half height), and
@@ -377,16 +428,32 @@ const NOSE = {
     pbot: [[0, -0.362], [0.1, -0.522], [0.25, -0.604], [0.5, -0.681], [0.75, -0.739], [1, -0.783], [1.33, -0.836], [1.6, -0.870], [2.2, -0.918], [3, -0.957], [4, -0.981], [5.7, -1.000]] },
   boeing: { tip: -0.34, top: [1.55, 0.78], bot: [2.1, 0.56], side: [1.8, 0.62] },
   b737: { tip: -0.24, top: [1.55, 0.78], bot: [2.1, 0.56], side: [1.8, 0.62] },
-  a220: { tip: -0.32, top: [1.8, 0.62], bot: [2.1, 0.55], side: [2.0, 0.56] },
+  // (as drawn: A220)
+  a220: { tip: -0.427, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.427], [0.1, -0.303], [0.25, -0.217], [0.5, -0.106], [0.75, -0.01], [1, 0.083], [1.25, 0.166], [1.5, 0.259], [1.75, 0.349], [2, 0.437], [2.5, 0.602], [3, 0.719], [3.5, 0.805], [4, 0.872], [4.5, 0.922], [5, 0.96], [5.5, 0.984], [6, 0.997]], pbot: [[0, -0.427], [0.1, -0.545], [0.25, -0.613], [0.5, -0.687], [0.75, -0.741], [1, -0.784], [1.25, -0.817], [1.5, -0.848], [1.75, -0.873], [2, -0.894], [2.5, -0.925], [3, -0.948], [3.5, -0.959], [4, -0.978], [4.5, -0.987], [5, -0.994], [5.5, -0.999], [6, -1.0]], phw: [[0, 0.0], [0.1, 0.145], [0.25, 0.232], [0.5, 0.337], [0.75, 0.419], [1, 0.488], [1.25, 0.547], [1.5, 0.6], [1.75, 0.647], [2, 0.689], [2.5, 0.762], [3, 0.824], [3.5, 0.873], [4, 0.915], [4.5, 0.947], [5, 0.973], [5.5, 0.989], [6, 0.999]] },
   regional: { tip: -0.34, top: [1.65, 0.72], bot: [2.1, 0.56], side: [1.9, 0.6] },
-  crj: { tip: -0.3, top: [1.5, 0.82], bot: [2.0, 0.6], side: [1.7, 0.66] },
-  b777: { tip: -0.3, top: [1.9, 0.62], bot: [2.2, 0.52], side: [2.1, 0.54] },
-  b787: { tip: -0.26, top: [2.0, 0.66], bot: [2.3, 0.5], side: [2.2, 0.52] },
-  a350: { tip: -0.3, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52] },
-  a380: { tip: -0.42, top: [2.0, 0.66], bot: [2.4, 0.46], side: [2.3, 0.5] },
+  crj: { tip: -0.51, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.51], [0.1, -0.397], [0.25, -0.316], [0.5, -0.188], [0.75, -0.079], [1, 0.026], [1.25, 0.13], [1.5, 0.224], [1.75, 0.342], [2, 0.461], [2.5, 0.694], [3, 0.853], [3.5, 0.949], [4, 0.995]], pbot: [[0, -0.51], [0.1, -0.613], [0.25, -0.659], [0.5, -0.728], [0.75, -0.788], [1, -0.837], [1.25, -0.874], [1.5, -0.91], [1.75, -0.938], [2, -0.956], [2.5, -0.979], [3, -0.988], [3.5, -0.993], [4, -0.997]], phw: [[0, 0.0], [0.1, 0.091], [0.25, 0.155], [0.5, 0.248], [0.75, 0.328], [1.0, 0.401], [1.5, 0.518], [2.0, 0.603], [2.5, 0.665], [3.0, 0.707], [3.5, 0.732], [4.0, 0.743]] },
+  md11: { tip: -0.3, top: [1.9, 0.62], bot: [2.2, 0.52], side: [2.1, 0.54] },
+  b787: { tip: -0.434, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.434], [0.1, -0.332], [0.25, -0.248], [0.5, -0.153], [0.75, -0.069], [1, 0.015], [1.5, 0.149], [2, 0.294], [2.5, 0.432], [3, 0.542], [3.5, 0.622], [4, 0.691], [5, 0.792], [6, 0.868], [7, 0.923], [8, 0.956], [9, 0.984], [10, 0.989], [11, 1.0]], pbot: [[0, -0.434], [0.1, -0.519], [0.25, -0.566], [0.5, -0.628], [0.75, -0.672], [1, -0.709], [1.5, -0.767], [2, -0.804], [2.5, -0.84], [3, -0.868], [3.5, -0.89], [4, -0.912], [5, -0.969], [6, -0.967], [7, -0.989], [8, -1.0], [9, -1.0], [10, -1.0], [11, -1.0]], phw: [[0, 0.0], [0.1, 0.125], [0.25, 0.161], [0.5, 0.246], [0.75, 0.295], [1, 0.355], [1.5, 0.44], [2, 0.51], [2.5, 0.577], [3, 0.626], [3.5, 0.689], [4, 0.73], [5, 0.813], [6, 0.875], [7, 0.938], [8, 0.979], [9, 0.984], [10, 1], [11, 1]] },
+  // (as drawn: A350)
+  a350: { tip: -0.477, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.477], [0.1, -0.376], [0.25, -0.307], [0.5, -0.218], [0.75, -0.143], [1, -0.074], [1.25, -0.007], [1.5, 0.058], [1.75, 0.121], [2, 0.204], [2.5, 0.379], [3, 0.519], [3.5, 0.617], [4, 0.695], [4.5, 0.756], [5, 0.807], [5.5, 0.851], [6, 0.887], [6.5, 0.917], [7, 0.943], [7.5, 0.962], [8, 0.976], [8.5, 0.989], [9, 0.997]], pbot: [[0, -0.477], [0.1, -0.574], [0.25, -0.628], [0.5, -0.685], [0.75, -0.728], [1, -0.763], [1.25, -0.793], [1.5, -0.819], [1.75, -0.842], [2, -0.863], [2.5, -0.897], [3, -0.925], [3.5, -0.948], [4, -0.966], [4.5, -0.98], [5, -0.989], [5.5, -0.997], [6, -1.0], [6.5, -1.0], [7, -1.0], [7.5, -1.0], [8, -1.0], [8.5, -1.0], [9, -1.0]], phw: [[0, 0.0], [0.1, 0.098], [0.25, 0.154], [0.5, 0.216], [0.75, 0.275], [1, 0.314], [1.25, 0.36], [1.5, 0.393], [1.75, 0.432], [2, 0.462], [2.5, 0.524], [3, 0.576], [3.5, 0.629], [4, 0.671], [4.5, 0.717], [5, 0.756], [6, 0.828], [7, 0.887], [8, 0.933], [9, 0.969]] },
+  // (as drawn: A380)
+  a380: { tip: -0.404, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.404], [0.1, -0.302], [0.25, -0.237], [0.5, -0.152], [0.75, -0.09], [1, -0.037], [1.25, 0.009], [1.5, 0.046], [1.75, 0.088], [2, 0.139], [2.5, 0.243], [3, 0.348], [3.5, 0.439], [4, 0.517], [4.5, 0.585], [5, 0.643], [6, 0.737], [7, 0.804], [8, 0.854], [9, 0.896], [10, 0.931], [11, 0.959], [12, 0.979], [13, 0.993], [14, 0.999]], pbot: [[0, -0.404], [0.1, -0.506], [0.25, -0.562], [0.5, -0.617], [0.75, -0.659], [1, -0.694], [1.25, -0.721], [1.5, -0.746], [1.75, -0.768], [2, -0.787], [2.5, -0.817], [3, -0.841], [3.5, -0.862], [4, -0.881], [4.5, -0.899], [5, -0.913], [6, -0.932], [7, -0.95], [8, -0.964], [9, -0.977], [10, -0.986], [11, -0.993], [12, -0.998], [13, -0.999], [14, -1.0]], phw: [[0, 0.0], [0.1, 0.136], [0.25, 0.215], [0.5, 0.291], [0.75, 0.348], [1, 0.394], [1.25, 0.433], [1.5, 0.468], [1.75, 0.499], [2, 0.527], [2.5, 0.579], [3, 0.624], [3.5, 0.664], [4, 0.701], [4.5, 0.733], [5, 0.764], [6, 0.817], [7, 0.862], [8, 0.9], [9, 0.932], [10, 0.957], [11, 0.976], [12, 0.99], [13, 0.998], [14, 1]] },
   // (the 747's from Boeing's drawings: G747)
   turbo: { tip: -0.28, top: [1.7, 0.7], bot: [2.1, 0.56], side: [1.9, 0.6] },
+  // (measured per station off the makers' dimensioned drawings: top and bottom as shares of the half height, phw the half
+  // width as a share of the fuselage's; see docs/aircraft.md)
+  b777: { tip: -0.208, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.208], [0.1, -0.09], [0.25, -0.032], [0.5, 0.046], [0.75, 0.1], [1, 0.145], [1.5, 0.277], [2, 0.414], [2.5, 0.503], [3, 0.572], [3.5, 0.636], [4, 0.693], [5, 0.783], [6, 0.85], [7, 0.906], [8, 0.957], [9, 0.99], [10, 1.0]], pbot: [[0, -0.208], [0.1, -0.29], [0.25, -0.358], [0.5, -0.425], [0.75, -0.477], [1, -0.52], [1.5, -0.583], [2, -0.639], [2.5, -0.692], [3, -0.739], [3.5, -0.781], [4, -0.821], [5, -0.89], [6, -0.942], [7, -0.972], [8, -0.992], [9, -0.995], [10, -1.0]], phw: [[0, 0.0], [0.1, 0.078], [0.25, 0.136], [0.5, 0.204], [0.75, 0.263], [1, 0.313], [1.5, 0.394], [2, 0.467], [2.5, 0.526], [3, 0.588], [3.5, 0.64], [4, 0.694], [5, 0.782], [6, 0.856], [7, 0.916], [8, 0.962], [9, 0.996], [10, 1]] },
+  b787: { tip: -0.434, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.434], [0.1, -0.332], [0.25, -0.248], [0.5, -0.153], [0.75, -0.069], [1, 0.015], [1.5, 0.149], [2, 0.294], [2.5, 0.432], [3, 0.542], [3.5, 0.622], [4, 0.691], [5, 0.792], [6, 0.868], [7, 0.923], [8, 0.956], [9, 1.0]], pbot: [[0, -0.434], [0.1, -0.519], [0.25, -0.566], [0.5, -0.628], [0.75, -0.672], [1, -0.709], [1.5, -0.767], [2, -0.804], [2.5, -0.84], [3, -0.868], [3.5, -0.89], [4, -0.912], [5, -0.969], [6, -0.967], [7, -0.989], [8, -1.0], [9, -1.0]], phw: [[0, 0.0], [0.1, 0.125], [0.25, 0.161], [0.5, 0.246], [0.75, 0.295], [1, 0.355], [1.5, 0.44], [2, 0.51], [2.5, 0.577], [3, 0.626], [3.5, 0.689], [4, 0.73], [5, 0.813], [6, 0.875], [7, 0.938], [8, 0.979], [9, 0.984]] },
+  b767: { tip: -0.174, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.174], [0.1, -0.082], [0.25, -0.003], [0.5, 0.091], [0.75, 0.163], [1, 0.216], [1.5, 0.366], [2, 0.544], [2.5, 0.644], [3, 0.723], [3.5, 0.793], [4, 0.851], [5, 0.939], [6, 0.988], [7, 1.0]], pbot: [[0, -0.174], [0.1, -0.263], [0.25, -0.33], [0.5, -0.408], [0.75, -0.456], [1, -0.499], [1.5, -0.573], [2, -0.643], [2.5, -0.707], [3, -0.764], [3.5, -0.814], [4, -0.856], [5, -0.927], [6, -0.974], [7, -0.997]], phw: [[0, 0.0], [0.1, 0.104], [0.25, 0.186], [0.5, 0.29], [0.75, 0.363], [1, 0.418], [1.5, 0.51], [2, 0.594], [2.5, 0.669], [3, 0.737], [3.5, 0.795], [4, 0.847], [5, 0.927], [6, 0.979], [7, 1]] },
+  ejet: { tip: -0.53, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.53], [0.1, -0.397], [0.25, -0.297], [0.5, -0.165], [0.75, -0.053], [1.0, 0.05], [1.25, 0.144], [1.5, 0.231], [1.75, 0.325], [2.0, 0.43], [2.5, 0.638], [3.0, 0.794], [3.5, 0.889], [4.0, 0.945], [4.5, 0.977], [5.0, 0.993], [5.5, 1.0]], pbot: [[0, -0.53], [0.1, -0.632], [0.25, -0.69], [0.5, -0.752], [0.75, -0.798], [1.0, -0.833], [1.25, -0.861], [1.5, -0.883], [1.75, -0.903], [2.0, -0.919], [2.5, -0.945], [3.0, -0.965], [3.5, -0.978], [4.0, -0.989], [4.5, -0.995], [5.0, -0.998], [5.5, -1.0]], phw: [[0, 0.0], [0.1, 0.094], [0.25, 0.173], [0.5, 0.266], [0.75, 0.325], [1.0, 0.375], [1.5, 0.456], [2.0, 0.52], [2.5, 0.561], [3.0, 0.595], [3.5, 0.621], [4.0, 0.638], [4.5, 0.651], [5.0, 0.66], [5.5, 0.664]] },
+  crj: { tip: -0.51, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.51], [0.1, -0.397], [0.25, -0.316], [0.5, -0.188], [0.75, -0.079], [1, 0.026], [1.25, 0.13], [1.5, 0.224], [1.75, 0.342], [2, 0.461], [2.5, 0.694], [3, 0.853], [3.5, 0.949], [4, 0.995]], pbot: [[0, -0.51], [0.1, -0.613], [0.25, -0.659], [0.5, -0.728], [0.75, -0.788], [1, -0.837], [1.25, -0.874], [1.5, -0.91], [1.75, -0.938], [2, -0.956], [2.5, -0.979], [3, -0.988], [3.5, -0.993], [4, -0.997]] },
+  atr: { tip: -0.33, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.33], [0.1, -0.178], [0.25, -0.086], [0.5, 0.04], [0.75, 0.149], [1.0, 0.252], [1.25, 0.372], [1.5, 0.564], [1.75, 0.74], [2.0, 0.847], [2.5, 0.952], [3.0, 0.991], [3.5, 1.0]], pbot: [[0, -0.33], [0.1, -0.487], [0.25, -0.577], [0.5, -0.686], [0.75, -0.76], [1.0, -0.821], [1.25, -0.865], [1.5, -0.908], [1.75, -0.935], [2.0, -0.956], [2.5, -0.985], [3.0, -1.0], [3.5, -1.0]] },
+  dh8: { tip: -0.63, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.63], [0.25, -0.38], [0.5, -0.27], [0.75, -0.09], [1.0, 0.03], [1.25, 0.09], [1.5, 0.21], [1.75, 0.33], [2.0, 0.51], [2.5, 0.74], [3.0, 0.92], [3.5, 0.97], [4.0, 1.0]], pbot: [[0, -0.63], [0.25, -0.83], [0.5, -0.86], [0.75, -0.9], [1.0, -0.92], [1.25, -0.93], [1.5, -0.95], [1.75, -1.0], [2.0, -1.0], [2.5, -0.99], [3.0, -1.0], [4.0, -1.0]] },
   biz: { tip: -0.25, top: [1.5, 0.85], bot: [1.9, 0.6], side: [1.6, 0.68] },
+  // (as drawn: A330 and A340)
+  a330: { tip: -0.07, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.07], [0.1, 0.042], [0.25, 0.107], [0.5, 0.171], [0.75, 0.216], [1, 0.268], [1.25, 0.357], [1.5, 0.426], [1.75, 0.511], [2, 0.565], [2.5, 0.649], [3, 0.712], [3.5, 0.764], [4, 0.808], [4.5, 0.845], [5, 0.877], [6, 0.931], [7, 0.968], [8, 0.991], [9, 1.001]], pbot: [[0, -0.07], [0.1, -0.188], [0.25, -0.263], [0.5, -0.343], [0.75, -0.405], [1, -0.459], [1.25, -0.505], [1.5, -0.545], [1.75, -0.585], [2, -0.619], [2.5, -0.679], [3, -0.732], [3.5, -0.778], [4, -0.814], [4.5, -0.848], [5, -0.878], [6, -0.928], [7, -0.966], [8, -0.991], [9, -1.0]], phw: [[0, 0.0], [0.1, 0.133], [0.25, 0.179], [0.5, 0.245], [0.75, 0.298], [1, 0.342], [1.25, 0.384], [1.5, 0.423], [1.75, 0.46], [2, 0.497], [2.5, 0.565], [3, 0.627], [3.5, 0.683], [4, 0.733], [4.5, 0.777], [5, 0.818], [6, 0.886], [7, 0.938], [8, 0.975], [9, 0.996]] },
+  // (as drawn: 757)
+  b757: { tip: -0.458, top: [2.0, 0.6], bot: [2.2, 0.5], side: [2.2, 0.52], ptop: [[0, -0.458], [0.1, -0.302], [0.25, -0.23], [0.5, -0.163], [0.75, -0.081], [1, 0.024], [1.5, 0.293], [2, 0.482], [2.5, 0.625], [3, 0.732], [3.5, 0.808], [4, 0.852], [5, 0.918], [6, 0.966], [7, 0.992], [8, 1.0]], pbot: [[0, -0.458], [0.1, -0.615], [0.25, -0.693], [0.5, -0.75], [0.75, -0.787], [1, -0.821], [1.5, -0.877], [2, -0.921], [2.5, -0.951], [3, -0.968], [3.5, -0.974], [4, -0.976], [5, -0.983], [6, -0.989], [7, -0.995], [8, -0.997]], phw: [[0, 0.0], [0.1, 0.071], [0.25, 0.136], [0.5, 0.239], [0.75, 0.33], [1, 0.415], [1.5, 0.561], [2, 0.678], [2.5, 0.772], [3, 0.842], [3.5, 0.891], [4, 0.919], [5, 0.951], [6, 0.98], [7, 0.998], [8, 1]] },
 };
 /* ---------- the 747 from Boeing's dimensioned drawings ("747-400 Airplane Characteristics for Airport Planning",
    D6-58326-1 rev F: 2.2.1 the general dimensions, 2.3.1 the ground clearances, 2.5.1 the cabin cross-sections; the 747-8
@@ -579,11 +646,11 @@ export function geometry() {
   const AF_LO = [[1, 0.02], [0.3, 0.5], [0, 0], [0.4, -0.3], [1, -0.02]];
   // a lifting surface (wing, tailplane, fin, winglet, pylon) through sections [leading edge x, y, z, chord, thickness]
   // along y (vertical: along z, the thickness across y); material m; z for paint: [chord share, span share, 0]
-  function surface(secs, m, hi, vertical = false, zf = null) {
+  function surface(secs, m, hi, vertical = false, zf = null, o = null) {
     const af = hi ? AF_HI : AF_LO;
     const rings = secs.map(([x, y, z, c, t]) => af.map(([u, h]) => (vertical ? [x - u * c, y + h * t, z] : [x - u * c, y, z + h * t])));
     const n = secs.length;
-    loft(rings, m, { z: (i, k) => (k < 0 ? [0.5, i / Math.max(1, n - 1), 0] : zf ? zf(i, k) : [af[k][0], i / Math.max(1, n - 1), 0]),
+    loft(rings, m, { o, z: (i, k) => (k < 0 && !o ? [0.5, i / Math.max(1, n - 1), 0] : zf ? zf(i, k) : [af[k][0], i / Math.max(1, n - 1), 0]),
       out: (i, k, p) => { const [x, y, z, c] = secs[i]; const u = af[k][0]; return vertical ? [u < 0.05 ? 1 : 0, p[1] - y, 0] : [u < 0.05 ? 1 : 0, 0, p[2] - z]; },
       cap0: -1, cap1: m });
   }
@@ -595,6 +662,8 @@ export function geometry() {
     const L = L0 - (sp.fusOver || 0), lt = sp.ltm || sp.lt * L0;
     const NS = hi ? 24 : 8, nf = NOSE[sp.nose] || NOSE.airbus, x0 = L0 / 2;   // (x0: the nose tip; xm = x0 - x)
     const curve = ([a, b], t) => Math.pow(1 - Math.pow(1 - t, a), b);
+    // (a table [metres from the nose, value] read at xm)
+    const nfAt = (T, xm) => { let i = 1; while (i < T.length - 1 && T[i][0] < xm) i++; const [a, b] = [T[i - 1], T[i]]; return a[1] + (b[1] - a[1]) * clamp((xm - a[0]) / (b[0] - a[0]), 0, 1); };
     // the fuselage's section at xm metres back from the nose: [half width, middle z, half height]
     const zTip = (sp.tipZ ?? nf.tip) * Rz, zEnd = Rz * (sp.tailZ?.[0] ?? 0.42), rEnd = sp.tailZ?.[1] ?? Rr * 0.09, wEnd = sp.tailZ?.[2] ?? Rr * 0.09;
     // (the 747: from the drawings, G747)
@@ -605,11 +674,14 @@ export function geometry() {
         const t = clamp(xm / ln, 0.002, 1);
         let top = zTip + (Rz - zTip) * curve(nf.top, t), bot = zTip - (Rz + zTip) * curve(nf.bot, t);
         // (a nose measured per station: its drawn top and bottom)
-        if (nf.ptop) { const at = (T) => { let i = 1; while (i < T.length - 1 && T[i][0] < xm) i++; const [a, b] = [T[i - 1], T[i]]; return a[1] + (b[1] - a[1]) * clamp((xm - a[0]) / (b[0] - a[0]), 0, 1); }; top = at(nf.ptop) * Rz; bot = at(nf.pbot) * Rz; }
-        return [Rr * curve(nf.side, t), (top + bot) / 2, (top - bot) / 2];
+        if (nf.ptop) { top = nfAt(nf.ptop, xm) * Rz; bot = nfAt(nf.pbot, xm) * Rz; }
+        return [Rr * (nf.phw ? clamp(nfAt(nf.phw, xm), 0.002, 1) : curve(nf.side, t)), (top + bot) / 2, (top - bot) / 2];
       }
       if (xm > L - lt) {
-        const s = clamp((xm - (L - lt)) / lt, 0, 1), top = Rz - (Rz - zEnd - rEnd) * Math.pow(s, 2.0), bot = -Rz + (Rz + zEnd - rEnd) * Math.pow(s, 1.15);
+        const s = clamp((xm - (L - lt)) / lt, 0, 1);
+        let top = Rz - (Rz - zEnd - rEnd) * Math.pow(s, 2.0), bot = -Rz + (Rz + zEnd - rEnd) * Math.pow(s, 1.15);
+        // (measured: the drawn top and bottom per station)
+        if (sp.tcT) { top = nfAt(sp.tcT, xm); bot = nfAt(sp.tcB, xm); }
         return [Rr - (Rr - wEnd) * Math.pow(s, 1.35), (top + bot) / 2, (top - bot) / 2];
       }
       return [Rr, 0, Rz];
@@ -618,7 +690,8 @@ export function geometry() {
     const noseT = hi ? [0, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.63, 0.78, 0.9, 1] : [0, 0.12, 0.45, 1];
     const tailT = hi ? [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96, 1] : [0, 0.6, 1];
     const noseX = nf.ptop && hi ? [0.01, ...nf.ptop.slice(1).map((q) => q[0]).filter((x) => x < ln - 0.05), ln] : noseT.map((t) => Math.max(0.01, t * ln));
-    const xs = [...noseX, ...(hi ? [L * 0.3, L * 0.5] : []), ...tailT.map((t) => L - lt + t * lt)];
+    const tailX = sp.tcT && hi ? [...new Set([L - lt, ...sp.tcT.map((q) => q[0]).filter((x) => x > L - lt && x < L), L])].sort((a, b) => a - b) : tailT.map((t) => L - lt + t * lt);
+    const xs = [...noseX, ...(hi ? [L * 0.3, L * 0.5] : []), ...tailX];
     const shapeF = sp.fam === "a380" ? (a) => [1 + 0.05 * Math.cos(2 * a), 1] : null;
     const fusW = (xm) => sec(xm)[0];
     if (B) {
@@ -661,10 +734,13 @@ export function geometry() {
     const chord = (y) => (prop ? sideC + (tipC - sideC) * clamp((y - ySide) / (half - ySide), 0, 1) : lead(y) - trail(y));
     const zW = sp.high ? Rz * 1.04 : -Rz * 0.56, dihT = Math.tan(sp.dih * R);
     const zAt = (y) => zW + Math.max(0, y - ySide) * dihT, tc = (y) => (0.15 - 0.05 * (y / half)) * chord(y);
-    const wy = prop ? [0, ySide, half] : hi ? [0, ySide, yk, half * 0.7, half] : [0, yk, half];
+    // (in detail the ailerons are the wing's trailing edge from yA to yB: the wing ends at 78 % of its chord there)
+    const yA = Math.max(yk + 0.6, half * 0.72), yB = half * 0.96, ail = hi && yB - yA > 1;
+    const wy = !hi ? [0, yk, half] : [...new Set([0, ySide, yk, ...(ail ? [yA, yA + 0.02, yB - 0.02, yB] : prop ? [] : [half * 0.7]), half])].sort((a, b) => a - b);
+    const kc = (y) => (ail && y > yA + 0.01 && y < yB - 0.01 ? 0.78 : 1);
     const tipDy = sp.tip === "raked" && !WG ? half * 0.08 : 0;
     for (const s of [1, -1]) {
-      const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c, (0.15 - 0.05 * (yy / half)) * c]; });
+      const secs = wy.map((y) => { const yy = y === half ? half - tipDy : y, c = y === half && tipDy ? tipC * 1.5 : chord(yy); return [lead(yy), s * yy, zAt(yy), c * kc(yy), (0.15 - 0.05 * (yy / half)) * c]; });
       if (tipDy) secs.push([lead(half - tipDy) - (tipC * 1.5) * 0.85 + 0.1, s * half, zAt(half) + 0.15, tipC * 0.35, tipC * 0.04]);
       surface(secs, 4, hi, false, (i, k) => [(hi ? AF_HI : AF_LO)[k]?.[0] ?? 0, i / secs.length, 0]);
       // (its outline from above: from the fuselage's side out)
@@ -676,6 +752,27 @@ export function geometry() {
       // (far out, a pixel or two, none)
       const t0 = secs[secs.length - 1], segs = hi ? tipDevice(sp, [t0[0], Math.abs(t0[1]), t0[2], t0[3]]) : [];
       for (const seg of segs) surface(seg.map((q) => [q[0], s * q[1], q[2], q[3], q[4]]), 12, hi, false, (i, k) => [(hi ? AF_HI : AF_LO)[k]?.[0] ?? 0, i, 0]);
+      // the moving parts (detail): each panel between two spans, x0 its leading edge's share of the chord back from the
+      // wing's, cc its chord's share, its thickness's share of the wing's there, dz its middle over the wing's; m, the
+      // largest angle (degrees, trailing edge down positive), the slide (share of the chord), hinge at its leading edge or
+      // (slats) its trailing edge
+      if (hi) {
+        const panel = (y0, y1, x0, cc, th, dz, m, deg, slide, back = false) => {
+          if (y1 - y0 < 0.4) return;
+          const sec = (y) => [lead(y) - x0 * chord(y), s * y, zAt(y) + dz * tc(y), cc * chord(y), th * tc(y)];
+          const a = sec(y0), b = sec(y1), hx = back ? (p) => p[0] - p[3] : (p) => p[0];
+          const o = [(hx(a) + hx(b)) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+          let dx = hx(b) - hx(a), dy = b[1] - a[1], dzz = b[2] - a[2];
+          const L = Math.hypot(dx, dy, dzz), k = (dy > 0 ? -1 : 1) * deg * R / L, sl = slide * chord((y0 + y1) / 2);
+          surface([a, b], m, false, false, () => [dx * k, dy * k, dzz * k, sl], o);
+        };
+        const f0 = ySide + 0.15, f1 = yA - 0.1;
+        // (Fowler flaps, in two parts at the trailing edge's kink: lying in the wing, sliding out aft and down)
+        for (const [y0, y1] of yk - f0 > 1 ? [[f0, yk - 0.05], [yk + 0.05, f1]] : [[f0, f1]]) panel(y0, y1, 0.7, 0.3, 0.3, -0.05, 14, sp.flapDeg, 0.3);
+        if (ail) panel(yA + 0.02, yB - 0.02, 0.78, 0.22, 0.48, 0.05, 15, 18, 0);
+        if (sp.slats) panel(ySide + 0.4, yB, 0, 0.14, 0.55, 0.1, 17, 22, 0.08, true);
+        if (sp.spoil) for (const [y0, y1] of yk - f0 > 1.5 ? [[f0 + 0.2, yk - 0.1], [yk + 0.1, yA - 0.3]] : [[f0 + 0.2, yA - 0.3]]) panel(y0, y1, 0.56, 0.18, 0.08, 0.47, 16, 50, 0);
+      }
       // flap track fairings under the wing (detail)
       if (hi && !prop) for (const f of (S > 45 ? [0.22, 0.42, 0.6, 0.76] : [0.25, 0.48, 0.7])) {
         const y = half * f, xe = lead(y) - chord(y), z = zAt(y) - tc(y) * 0.3, len = chord(y) * 0.55, rr = Math.max(0.12, chord(y) * 0.045);
@@ -711,7 +808,7 @@ export function geometry() {
       const TP = sp.tp, tsec = ts.map((t) => {
         const y = 0.05 + (tpHalf - 0.05) * t;
         // (the 747's as drawn: from its root at the fuselage's side to its tip, 7 degrees of dihedral)
-        if (TP) { const u = (y - TP[5]) / (tpHalf - TP[5]), c = TP[1] + (TP[3] - TP[1]) * u; return [x0 - (TP[0] + (TP[2] - TP[0]) * u), s * y, TP[4] + (y - TP[5]) * Math.tan(7 * R), c, c * 0.1]; }
+        if (TP) { const u = (y - TP[5]) / (tpHalf - TP[5]), c = TP[1] + (TP[3] - TP[1]) * u; return [x0 - (TP[0] + (TP[2] - TP[0]) * u), s * y, TP[4] + (y - TP[5]) * Math.tan((sp.tpDih ?? 7) * R), c, c * 0.1]; }
         const c = tpC * (1 - 0.6 * t); return [tpX - y * tpSw, s * y, tpZ + (sp.tail === "conv" ? y * Math.tan(6 * R) : 0), c, c * 0.1];
       });
       surface(tsec, 4, hi);
@@ -735,6 +832,13 @@ export function geometry() {
       const core = eT.core ? [[1, 0.3], [1 + eT.core / l * 0.5, 0.27], [1 + eT.core / l, 0.2], [1 + eT.core / l + 0.001, 0.13], [1 + (eT.core + d * 0.35) / l, 0.01]]
         : [[1, 0.31], [1.02, 0.22], [1 + d * 0.25 / l, 0.01]];
       if (hi) loft(core.map(([u, r]) => ring(xf - u * l, r * d, z, r * d, 12, y)), 11, { z: (i) => [core[i][0], 0, 0] });
+      // (a jet's reverser: the sleeve slides aft by 16 % of the cowl's length, the cascades under it dark)
+      if (hi && sp.rev) {
+        const rAt = (u) => { for (let i = 1; i < cw.length; i++) if (u <= cw[i][0]) return cw[i - 1][1] + (cw[i][1] - cw[i - 1][1]) * (u - cw[i - 1][0]) / (cw[i][0] - cw[i - 1][0]); return cw.at(-1)[1]; };
+        const sl = 0.16 * l, us = [0.45, 0.6, 0.78];
+        loft([0.45, 0.45 + sl / l].map((u) => ring(xf - u * l, rAt(u) * d * 1.006, z, rAt(u) * d * 1.006, en, y)), 2, { z: () => [0.5, 0, 0] });
+        loft(us.map((u) => ring(xf - u * l, rAt(u) * d * 1.014, z, rAt(u) * d * 1.014, en, y)), 18, { o: [sl, 0, 0], z: (i, k) => [us[i], k < 0 ? 0 : angleOf(en)(k), 0], out: (i, k, p) => [0, p[1] - y, p[2] - z] });
+      }
       return { d, l };
     }
     const yMainDefault = sp.gy ? sp.gy[0] : Math.max(Rr * 0.95, S * 0.085);
@@ -751,7 +855,8 @@ export function geometry() {
       if (hi) surface([[xf - E.l * 0.15, s * y, z + E.d * 0.3], [lead(y) + 0.2, s * y, zt + tc(y) * 0.2]].map(([x, yy, zz], i) => [x, yy, zz, i ? chord(y) * 0.55 : pc, pt]), 4, hi, true);
     }
     if (sp.eng === "rear") for (const s of [1, -1]) {
-      const xm = L - lt * 0.98 + E.l * 0.1, rz = sec(xm)[1] + sec(xm)[2] * 0.3, y = s * (sec(xm)[0] + E.d * 0.55 + 0.12), xf = x0 - xm + E.l * 0.45;
+      let xm = L - lt * 0.98 + E.l * 0.1, rz = sec(xm)[1] + sec(xm)[2] * 0.3, y = s * (sec(xm)[0] + E.d * 0.55 + 0.12), xf = x0 - xm + E.l * 0.45;
+      if (sp.ex) { xf = x0 - sp.ex[0]; xm = sp.ex[0] + E.l * 0.45; rz = sp.ez[0]; y = s * sp.ery; }
       nacelle(xf, y, rz, E);
       if (s > 0) both([[xf - E.l * 1.1, Math.abs(y) - E.d / 2], [xf, Math.abs(y) - E.d / 2], [xf, Math.abs(y) + E.d / 2], [xf - E.l * 1.1, Math.abs(y) + E.d / 2]]);
       surface([[xf - E.l * 0.25, s * (Math.abs(y) - E.d * 0.3), rz], [xf - E.l * 0.25, s * sec(xm)[0] * 0.5, rz]].map(([x, yy, zz]) => [x, yy, zz, E.l * 0.5, 0.2]), 4, hi, false);
@@ -762,7 +867,7 @@ export function geometry() {
       nacelle(xf, 0, z, E);
     }
     if (prop) for (const f of sp.ey) for (const s of [1, -1]) {
-      const y = f * half, xf = lead(y) + E.d * 1.15, z = zW - E.d * 0.28;
+      const j = sp.ey.indexOf(f), y = f * half, xf = sp.ex ? x0 - sp.ex[j] : lead(y) + E.d * 1.15, z = sp.ez ? sp.ez[j] : zW - E.d * 0.28;
       const cw = hi ? [[0, 0.08], [0.06, 0.38], [0.16, 0.5], [0.5, 0.52], [0.8, 0.42], [1, 0.12]] : [[0, 0.1], [0.2, 0.5], [1, 0.15]];
       loft(cw.map(([u, r]) => ring(xf - u * E.l, r * E.d, z - (u > 0.3 ? (u - 0.3) * E.d * 0.25 : 0), r * E.d * 1.15, en, s * y)), 3,
         { z: (i, k) => [0.5, k < 0 ? 0 : angleOf(en)(k), 0], out: (i, k, p) => [0, p[1] - s * y, p[2] - z] });
@@ -777,7 +882,7 @@ export function geometry() {
     // the 747 and A380 more legs under the fuselage). Each leg swings up about its hinge at the top (a_o) as the
     // aircraft retracts it, its axis and angle in the paint's coordinates (fold): the nose gear forward, the wing gear
     // inward into the belly, the body gear and the Dash 8's (into its nacelles) aft; see the model shader
-    const ground = -(Rz + sp.hb), wr = clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75, Q = Math.PI / 2;
+    const ground = -(Rz + sp.hb), wr = sp.wd ? sp.wd / 2 : clamp(sp.D * 0.155, 0.28, 0.66), ww = wr * 0.75, Q = Math.PI / 2;
     // (a bogie's tilt in degrees, toe up (the front wheels higher) positive: in flight with the gear down and as it is
     // stowed, sp.tilt, the body gear's sp.tiltB; packed for GEAR_GLSL)
     const tiltOf = (body) => { const [a, b] = (body ? sp.tiltB ?? sp.tilt : sp.tilt) || [0, 0]; return Math.round(a) + 50 + 100 * (Math.round(b) + 50); };
@@ -799,12 +904,14 @@ export function geometry() {
       }
       return top;
     };
-    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9 } = {}) => {
+    const legs = (x, y, top0, n, r, fold, { tilt = 0, sdoor = 0, sw = 0.9, steer = false } = {}) => {
       const top = stowTop(x, y, top0, n, r, fold), hinge = [x, y, top], len = top - (ground + r);
       box([x - 0.1, y - 0.1, ground + r], [x + 0.1, y + 0.1, top], 8, hinge, fold);
       if (sdoor) { const o = Math.sign(sdoor); box([x - sw / 2, y + o * 0.12, top - len * Math.abs(sdoor)], [x + sw / 2, y + o * 0.16, top], 8.06, hinge, fold); }
       const rows = n <= 2 ? [0] : n === 4 ? [-1.1, 1.1] : [-2.2, 0, 2.2], bog = rows.length > 1;
-      const bm = bog ? 8.2 + clamp(len, 0, 9.9) * 0.002 : 8, bo = bog ? [x, y, ground + r] : hinge, bz = bog ? [...fold, tilt] : fold;
+      const bm = bog ? 8.2 + clamp(len, 0, 9.9) * 0.002 : steer ? 8.3 : 8, bo = bog ? [x, y, ground + r] : hinge, bz = bog ? [...fold, tilt] : fold;
+      // (a steered leg: the axle across under the strut and the torque links behind it turn with the wheels)
+      if (steer) { box([x - 0.06, y - ww * 0.75 - 0.07, ground + r - 0.06], [x + 0.06, y + ww * 0.75 + 0.07, ground + r + 0.06], 8.3, hinge, fold); box([x - r * 0.9, y - 0.05, ground + r + 0.05], [x - 0.08, y + 0.05, ground + r + r * 0.9], 8.3, hinge, fold); }
       if (bog) box([x - r * (rows.length + 0.2), y - 0.07, ground + r - 0.07], [x + r * (rows.length + 0.2), y + 0.07, ground + r + 0.07], bm, bo, bz);
       for (const dx of rows) for (const dy of n === 1 ? [0] : [-1, 1]) wheel([x + dx * r, y + dy * (ww * 0.62 + 0.07), ground + r], r, ww, bo, hi ? 10 : 6, bz, bm);
       return { len, top, half: bog ? r * (Math.abs(rows[0]) + 1.15) : r * 1.1, wy: ww * 1.3 + 0.14 };
@@ -818,9 +925,9 @@ export function geometry() {
       face(out.map((q) => [q[0], q[1], q[2] + 0.05]), 8.1, [hinge[0], hinge[1], hinge[2] - 5], hinge, ax);
     };
     if (hi) {
-      const xn = sp.gx ? x0 - sp.gx[0] : sp.ngx ? x0 - sp.ngx : x0 - Math.max(ln * 0.55, 2.0), nr = wr * 0.72;
+      const xn = sp.gx ? x0 - sp.gx[0] : sp.ngx ? x0 - sp.ngx : x0 - Math.max(ln * 0.55, 2.0), nr = sp.nwd ? sp.nwd / 2 : wr * 0.72;
       // (the nose gear forward into its bay: the doors ahead of the strut open and close again, the aft ones ride on it)
-      const N = legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0]), nxm = x0 - xn;
+      const N = legs(xn, 0, botAt(x0 - xn) + 0.1, 2, nr, [0, -Q, 0], { steer: true }), nxm = x0 - xn;
       if (jet) {
         box([xn - 0.16, -N.wy * 0.9, botAt(nxm) - Math.min(0.8, N.len * 0.4)], [xn - 0.12, N.wy * 0.9, botAt(nxm) + 0.02], 8.06, [xn, 0, N.top], [0, -Q, 0]);
         for (const s of [1, -1]) door(nxm - N.len - nr * 1.2, nxm - N.len * 0.42, s * N.wy, s * 0.02);
@@ -937,7 +1044,7 @@ export function geometry() {
     // (moved so that the main gear stands at the origin; the discs last, drawn over what is behind them)
     for (let i = v0; i < v.length / 7; i++) {
       v[i * 7] += dx; v[i * 7 + 2] += dz;
-      if (v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
+      if ((v[i * 7 + 6] > 7.5 && v[i * 7 + 6] < 8.5 || v[i * 7 + 6] > 13.5 && v[i * 7 + 6] < 17.5) && extra[i]) extra[i] = [extra[i][0] + dx, extra[i][1], extra[i][2] + dz];
     }
     const solid = [], discs = [];
     for (let i = first; i < ix.length; i += 3) (v[ix[i] * 7 + 6] === 9 ? discs : solid).push(ix[i], ix[i + 1], ix[i + 2]);
@@ -993,15 +1100,38 @@ export function geometry() {
    hangar page. g: the gear's state, 0 up to 1 down, linear in time over the sequence, plus 2 while it is coming up;
    air: 0 on the ground to 1 in the air (the bogies tilt once off the ground). The parts (a_m): 8 a leg (strut, small
    wheels), 8.06 a door fixed to a leg (its outside painted), 8.1 and 8.15 a door of the bay (inside and outside) that
-   opens and closes again, 8.2 + 0.002 x the leg's length a bogie (beam and wheels: tilts about its pivot a_o, then
+   opens and closes again, 8.3 the nose wheels, axle and torque links (turned by the steering about the strut), 8.2 + 0.002 x
+   the leg's length a bogie (beam and wheels: tilts about its pivot a_o, then
    folds with the leg about the hinge above it). A leg folds about its hinge a_o by its axis times angle (a_z.xyz); a
    door opens about its hinge line a_o by a_z.xyz; a bogie's tilt in flight and as stowed (degrees, packed) is in a_z.w.
    Coming up: the doors open (the first 13 % of the time), the legs fold in with an easing in and out, the doors close
    (the last 14 %). Going down: the doors open, the legs fall free (speeding up as they drop, the dampers slowing the
    last part), the doors close again ---------- */
+/* ---------- the wing's moving parts and the reversers (materials 14 to 18, see airliner() in geometry), for the vertex
+   shaders: s.x the flaps' share (0 to 1) plus 2 x the slats' share in fiftieths, s.y the spoilers (1 the ground spoilers
+   up, 0.4 the speed brake), s.z the ailerons (-1 to 1, rolling right positive), s.w the reversers (0 stowed to 1).
+   A panel turns about its hinge line through a_o (a_z.xyz: the line's direction, pointing to the right, times the
+   largest angle; a positive angle puts the trailing edge down) and slides by a_z.w metres: 14 a flap (aft and down, then
+   turning down; not drawn retracted, it lies in the wing), 15 an aileron (the wing's trailing edge out there; the left
+   one down rolling right), 16 a spoiler (up; the ones on the wing whose aileron is up rise a little in a roll; not drawn
+   closed), 17 a slat (forward and drooping), 18 a reverser's sleeve (aft by a_o.x) ---------- */
+export const SURF_GLSL = `
+void surfMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, vec4 s) {
+  float hs = floor(s.x * 0.5 + 0.001), sl = hs / 50.0, fl = s.x - 2.0 * hs;
+  int k = int(m + 0.5);
+  if (k == 18) { p.x -= o.x * s.w; m = 3.0; return; }
+  float fa = length(z.xyz), side = o.y > 0.0 ? 1.0 : -1.0, an = 0.0;
+  vec3 ax = fa > 1e-5 ? z.xyz / fa : vec3(0.0, -1.0, 0.0), mv = vec3(0.0);
+  if (k == 14) { if (fl < 0.003) { p = o; return; } an = fa * fl * fl; mv = vec3(-z.w * min(1.0, fl * 1.5), 0.0, -0.15 * z.w * fl); }
+  else if (k == 15) an = fa * side * s.z;
+  else if (k == 16) { float sp = max(s.y, max(0.0, -side * s.z) * 0.4); if (sp < 0.003) { p = o; return; } an = -fa * sp; }
+  else if (k == 17) { if (sl < 0.003) { p = o; return; } an = -fa * sl; mv = vec3(z.w * sl, 0.0, -0.4 * z.w * sl); }
+  p = o + gearRot(p - o, ax, an) + mv; n = gearRot(n, ax, an);
+  m = 4.0;
+}`;
 export const GEAR_GLSL = `
 vec3 gearRot(vec3 d, vec3 ax, float an) { float c = cos(an), s = sin(an); return d * c + cross(ax, d) * s + ax * dot(ax, d) * (1.0 - c); }
-void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air) {
+void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g, float air, float steer) {
   bool up = g > 1.5;
   float t = up ? 3.0 - g : g, fold, door;
   if (up) { fold = smoothstep(0.14, 0.86, t); door = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.86, 1.0, t)); }
@@ -1020,7 +1150,13 @@ void gearMove(inout vec3 p, inout vec3 n, inout float m, vec3 o, vec4 z, float g
     return;
   }
   vec3 h = o;
-  if (k > 0.18) {
+  // (the nose wheels, their axle and torque links: turned about the strut by the steering angle, radians, left positive)
+  if (k > 0.27) {
+    float c = cos(steer), s = sin(steer);
+    vec2 q = p.xy - o.xy; p.xy = o.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
+    k = 0.0;
+  }
+  else if (k > 0.18) {
     // (a bogie: tilted about its pivot in the air, level on the ground; to its stowing angle as the gear comes up and
     // back to its flying one once down. z.w: degrees + 50, the stowing one's times 100)
     float ta = mod(z.w, 100.0) - 50.0, ts = floor(z.w / 100.0 + 0.001) - 50.0;

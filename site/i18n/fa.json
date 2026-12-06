@@ -84,6 +84,12 @@
   "vor ca. {d}": "حدود {d} پیش",
   "noch ca. {d}": "حدود {d} مانده",
   "Route nicht bekannt": "مسیر نامعلوم است",
+  "Ziel vermutlich {place}": "مقصد احتمالاً {place}",
+  "geschätzt": "تخمینی",
+  "Gestartet in {place}": "برخاست از {place}",
+  "vermutlich aus {place}": "احتمالاً از {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "خارج از محدوده: نقشه فقط هواپیماهایی را می‌شناسد که کسی همین حالا آنجا را می‌بیند.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "در {airline} علائم تماس شماره پرواز نیستند: این هواپیماهای نزدیک آن است.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "در داده‌های برنامهٔ پرواز هیچ مسیری برای {cs} با جهت حرکتش جور نیست.",
   "Seit {time} im Empfang": "دریافت از {time}",
   "Höhe und Tempo, letzte {n} min": "ارتفاع و سرعت، {n} دقیقهٔ اخیر",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "معمول: میانهٔ زمان فرود این پرواز در روزهای اخیر، همان‌طور که این سرویس خودش دیده است (دست‌کم سه بار در دو هفته، همان مسیر).",
   "Verfolger": "از پشت",
   "Seite": "از کنار",
-  "Ton im Flugzeug": "صدای داخل هواپیما"
+  "Ton im Flugzeug": "صدای داخل هواپیما",
+  "Züge auf der Karte": "قطارها روی نقشه",
+  "Nach Fahrplan, nicht live": "طبق جدول زمانی، نه زنده",
+  "Zugfahrpläne": "جدول زمانی قطارها",
+  "verändert": "تغییریافته",
+  "Heute gibt es keinen Zugfahrplan.": "برای امروز جدول زمانی قطار وجود ندارد.",
+  "Nächster Halt": "ایستگاه بعدی",
+  "Fahrplan: {source}": "جدول زمانی: {source}"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

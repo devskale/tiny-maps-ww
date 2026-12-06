@@ -84,6 +84,12 @@
   "vor ca. {d}": "circa {d} fa",
   "noch ca. {d}": "ancora circa {d}",
   "Route nicht bekannt": "Rotta sconosciuta",
+  "Ziel vermutlich {place}": "Destinazione probabile: {place}",
+  "geschätzt": "stimato",
+  "Gestartet in {place}": "Decollato da {place}",
+  "vermutlich aus {place}": "probabilmente da {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Fuori portata: la mappa conosce solo gli aerei dove qualcuno sta guardando ora.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Per {airline} i nominativi non sono numeri di volo: ecco i suoi aerei vicini.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Nessuna rotta degli orari per {cs} corrisponde alla sua direzione.",
   "Seit {time} im Empfang": "Ricevuto dalle {time}",
   "Höhe und Tempo, letzte {n} min": "Quota e velocità, ultimi {n} min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Abituale: l'orario mediano di atterraggio di questo volo negli ultimi giorni, come lo ha visto questo servizio (almeno tre volte in due settimane, stessa rotta).",
   "Verfolger": "Dietro",
   "Seite": "Lato",
-  "Ton im Flugzeug": "Audio dell'aereo"
+  "Ton im Flugzeug": "Audio dell'aereo",
+  "Züge auf der Karte": "Treni sulla mappa",
+  "Nach Fahrplan, nicht live": "Secondo l'orario, non in tempo reale",
+  "Zugfahrpläne": "Orari dei treni",
+  "verändert": "modificati",
+  "Heute gibt es keinen Zugfahrplan.": "Per oggi non c'è un orario dei treni.",
+  "Nächster Halt": "Prossima fermata",
+  "Fahrplan: {source}": "Orario: {source}"
  },
  "cats": {
   "sehenswert": "Da vedere",

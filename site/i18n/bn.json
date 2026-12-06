@@ -84,6 +84,12 @@
   "vor ca. {d}": "প্রায় {d} আগে",
   "noch ca. {d}": "আর প্রায় {d}",
   "Route nicht bekannt": "রুট জানা নেই",
+  "Ziel vermutlich {place}": "গন্তব্য সম্ভবত {place}",
+  "geschätzt": "আনুমানিক",
+  "Gestartet in {place}": "উড্ডয়ন: {place}",
+  "vermutlich aus {place}": "সম্ভবত {place} থেকে",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "সীমার বাইরে: মানচিত্র শুধু সেই বিমানগুলো জানে যেখানে এখন কেউ দেখছে।",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline}-এর কলসাইন ফ্লাইট নম্বর নয়: এখানে কাছাকাছি তার বিমানগুলো।",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs}-এর জন্য সময়সূচির তথ্যে এর গতিপথের সাথে মেলে এমন কোনো রুট নেই।",
   "Seit {time} im Empfang": "{time} থেকে সংকেত পাওয়া যাচ্ছে",
   "Höhe und Tempo, letzte {n} min": "উচ্চতা ও গতি, শেষ {n} মিনিট",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "স্বাভাবিক: গত কয়েক দিনে এই ফ্লাইটের মধ্যমা অবতরণ সময়, যেমনটা এই পরিষেবা নিজে দেখেছে (দুই সপ্তাহে অন্তত তিনবার, একই রুট)।",
   "Verfolger": "পেছন থেকে",
   "Seite": "পাশ থেকে",
-  "Ton im Flugzeug": "বিমানের ভেতরের শব্দ"
+  "Ton im Flugzeug": "বিমানের ভেতরের শব্দ",
+  "Züge auf der Karte": "মানচিত্রে ট্রেন",
+  "Nach Fahrplan, nicht live": "সময়সূচি অনুযায়ী, লাইভ নয়",
+  "Zugfahrpläne": "ট্রেনের সময়সূচি",
+  "verändert": "পরিবর্তিত",
+  "Heute gibt es keinen Zugfahrplan.": "আজকের জন্য কোনো ট্রেনের সময়সূচি নেই।",
+  "Nächster Halt": "পরবর্তী স্টপ",
+  "Fahrplan: {source}": "সময়সূচি: {source}"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

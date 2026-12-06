@@ -84,6 +84,12 @@
   "vor ca. {d}": "تقریباً {d} پہلے",
   "noch ca. {d}": "تقریباً {d} باقی",
   "Route nicht bekannt": "راستہ معلوم نہیں",
+  "Ziel vermutlich {place}": "منزل غالباً {place}",
+  "geschätzt": "تخمینی",
+  "Gestartet in {place}": "{place} سے پرواز بھری",
+  "vermutlich aus {place}": "غالباً {place} سے",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "حد سے باہر: نقشہ صرف وہ طیارے جانتا ہے جہاں ابھی کوئی دیکھ رہا ہے۔",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} کے کال سائن فلائٹ نمبر نہیں ہیں: یہ رہے اس کے قریبی طیارے۔",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs} کے لیے شیڈول کے ڈیٹا میں کوئی راستہ اس کی سمت سے میل نہیں کھاتا۔",
   "Seit {time} im Empfang": "{time} سے موصول ہو رہا ہے",
   "Höhe und Tempo, letzte {n} min": "اونچائی اور رفتار، آخری {n} منٹ",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "معمول: پچھلے دنوں میں اس پرواز کا درمیانی (میڈین) لینڈنگ وقت، جیسا اس سروس نے خود دیکھا (دو ہفتوں میں کم از کم تین بار، اسی راستے پر)۔",
   "Verfolger": "پیچھے سے",
   "Seite": "پہلو سے",
-  "Ton im Flugzeug": "جہاز میں آواز"
+  "Ton im Flugzeug": "جہاز میں آواز",
+  "Züge auf der Karte": "نقشے پر ٹرینیں",
+  "Nach Fahrplan, nicht live": "ٹائم ٹیبل کے مطابق، لائیو نہیں",
+  "Zugfahrpläne": "ٹرینوں کے ٹائم ٹیبل",
+  "verändert": "ترمیم شدہ",
+  "Heute gibt es keinen Zugfahrplan.": "آج کے لیے ٹرینوں کا کوئی ٹائم ٹیبل نہیں ہے۔",
+  "Nächster Halt": "اگلا اسٹاپ",
+  "Fahrplan: {source}": "ٹائم ٹیبل: {source}"
  },
  "cats": {
   "sehenswert": "دیکھنے کی جگہیں",

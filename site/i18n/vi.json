@@ -84,6 +84,12 @@
   "vor ca. {d}": "khoảng {d} trước",
   "noch ca. {d}": "còn khoảng {d}",
   "Route nicht bekannt": "Không rõ tuyến bay",
+  "Ziel vermutlich {place}": "Điểm đến có thể là {place}",
+  "geschätzt": "ước tính",
+  "Gestartet in {place}": "Cất cánh từ {place}",
+  "vermutlich aus {place}": "có thể từ {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Ngoài phạm vi: bản đồ chỉ biết máy bay ở nơi có người đang xem.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Ở {airline}, hô hiệu không phải số hiệu chuyến bay: đây là các máy bay của hãng ở gần.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Dữ liệu lịch bay không có tuyến nào của {cs} khớp với hướng bay.",
   "Seit {time} im Empfang": "Nhận tín hiệu từ {time}",
   "Höhe und Tempo, letzte {n} min": "Độ cao và tốc độ, {n} phút gần nhất",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Thường lệ: giờ hạ cánh trung vị của chuyến bay này trong những ngày gần đây, theo những gì dịch vụ này tự ghi nhận (ít nhất ba lần trong hai tuần, cùng tuyến bay).",
   "Verfolger": "Phía sau",
   "Seite": "Bên hông",
-  "Ton im Flugzeug": "Âm thanh trên máy bay"
+  "Ton im Flugzeug": "Âm thanh trên máy bay",
+  "Züge auf der Karte": "Tàu hỏa trên bản đồ",
+  "Nach Fahrplan, nicht live": "Theo lịch trình, không trực tiếp",
+  "Zugfahrpläne": "Lịch trình tàu hỏa",
+  "verändert": "đã chỉnh sửa",
+  "Heute gibt es keinen Zugfahrplan.": "Hôm nay không có lịch trình tàu hỏa.",
+  "Nächster Halt": "Ga tiếp theo",
+  "Fahrplan: {source}": "Lịch trình: {source}"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

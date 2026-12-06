@@ -84,6 +84,12 @@
   "vor ca. {d}": "il y a environ {d}",
   "noch ca. {d}": "encore environ {d}",
   "Route nicht bekannt": "Itinéraire inconnu",
+  "Ziel vermutlich {place}": "Destination probable : {place}",
+  "geschätzt": "estimé",
+  "Gestartet in {place}": "Décollé de {place}",
+  "vermutlich aus {place}": "probablement depuis {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Hors de portée : la carte ne connaît que les avions là où quelqu'un regarde en ce moment.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Chez {airline}, les indicatifs ne sont pas des numéros de vol : voici ses avions à proximité.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Aucun itinéraire des horaires pour {cs} ne correspond à son cap.",
   "Seit {time} im Empfang": "Reçu depuis {time}",
   "Höhe und Tempo, letzte {n} min": "Altitude et vitesse, {n} dernières min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Habituel : l'heure d'atterrissage médiane de ce vol ces derniers jours, telle que ce service l'a lui-même observée (au moins trois fois en deux semaines, même trajet).",
   "Verfolger": "Derrière",
   "Seite": "Côté",
-  "Ton im Flugzeug": "Son dans l'avion"
+  "Ton im Flugzeug": "Son dans l'avion",
+  "Züge auf der Karte": "Trains sur la carte",
+  "Nach Fahrplan, nicht live": "Selon l'horaire, pas en direct",
+  "Zugfahrpläne": "Horaires des trains",
+  "verändert": "modifiés",
+  "Heute gibt es keinen Zugfahrplan.": "Il n'y a pas d'horaire de trains pour aujourd'hui.",
+  "Nächster Halt": "Prochain arrêt",
+  "Fahrplan: {source}": "Horaire : {source}"
  },
  "cats": {
   "sehenswert": "À voir",

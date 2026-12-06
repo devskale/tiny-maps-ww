@@ -84,6 +84,12 @@
   "vor ca. {d}": "близько {d} тому",
   "noch ca. {d}": "лишилося близько {d}",
   "Route nicht bekannt": "Маршрут невідомий",
+  "Ziel vermutlich {place}": "Пункт призначення, імовірно, {place}",
+  "geschätzt": "оцінка",
+  "Gestartet in {place}": "Виліт: {place}",
+  "vermutlich aus {place}": "імовірний пункт вильоту: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Поза зоною: мапа знає лише літаки там, куди зараз хтось дивиться.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "У {airline} позивні не збігаються з номерами рейсів: ось її літаки поблизу.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Для {cs} у даних розкладу немає маршруту, що відповідає його курсу.",
   "Seit {time} im Empfang": "Приймається з {time}",
   "Höhe und Tempo, letzte {n} min": "Висота і швидкість, останні {n} хв",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Зазвичай: медіанний час посадки цього рейсу за останні дні, як його бачив сам цей сервіс (щонайменше тричі за два тижні, той самий маршрут).",
   "Verfolger": "Ззаду",
   "Seite": "Збоку",
-  "Ton im Flugzeug": "Звук у літаку"
+  "Ton im Flugzeug": "Звук у літаку",
+  "Züge auf der Karte": "Потяги на карті",
+  "Nach Fahrplan, nicht live": "За розкладом, не наживо",
+  "Zugfahrpläne": "Розклади потягів",
+  "verändert": "змінено",
+  "Heute gibt es keinen Zugfahrplan.": "На сьогодні немає розкладу потягів.",
+  "Nächster Halt": "Наступна зупинка",
+  "Fahrplan: {source}": "Розклад: {source}"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

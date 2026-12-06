@@ -84,6 +84,12 @@
   "vor ca. {d}": "maždaug prieš {d}",
   "noch ca. {d}": "liko apie {d}",
   "Route nicht bekannt": "Maršrutas nežinomas",
+  "Ziel vermutlich {place}": "Tikėtina paskirtis: {place}",
+  "geschätzt": "įvertinta",
+  "Gestartet in {place}": "Pakilimas: {place}",
+  "vermutlich aus {place}": "tikėtina išvykimo vieta: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Už aprėpties ribų: žemėlapis žino tik orlaivius ten, kur kas nors dabar žiūri.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} šaukiniai nėra skrydžių numeriai: štai jos orlaiviai netoliese.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Tvarkaraščio duomenyse nėra {cs} maršruto, atitinkančio jo kursą.",
   "Seit {time} im Empfang": "Gaunama nuo {time}",
   "Höhe und Tempo, letzte {n} min": "Aukštis ir greitis, paskutinės {n} min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Įprastas: šio skrydžio nusileidimo laiko mediana per pastarąsias dienas, kaip ją matė pati ši paslauga (bent tris kartus per dvi savaites, tas pats maršrutas).",
   "Verfolger": "Iš galo",
   "Seite": "Iš šono",
-  "Ton im Flugzeug": "Garsas lėktuve"
+  "Ton im Flugzeug": "Garsas lėktuve",
+  "Züge auf der Karte": "Traukiniai žemėlapyje",
+  "Nach Fahrplan, nicht live": "Pagal tvarkaraštį, ne realiuoju laiku",
+  "Zugfahrpläne": "Traukinių tvarkaraščiai",
+  "verändert": "pakeista",
+  "Heute gibt es keinen Zugfahrplan.": "Šiandienai traukinių tvarkaraščio nėra.",
+  "Nächster Halt": "Kita stotelė",
+  "Fahrplan: {source}": "Tvarkaraštis: {source}"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

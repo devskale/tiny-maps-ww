@@ -84,6 +84,12 @@
   "vor ca. {d}": "ok. {d} temu",
   "noch ca. {d}": "jeszcze ok. {d}",
   "Route nicht bekannt": "Trasa nieznana",
+  "Ziel vermutlich {place}": "Cel prawdopodobnie: {place}",
+  "geschätzt": "szacunek",
+  "Gestartet in {place}": "Start: {place}",
+  "vermutlich aus {place}": "prawdopodobne miejsce startu: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Poza zasięgiem: mapa zna tylko samoloty tam, gdzie ktoś właśnie patrzy.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "W {airline} znaki wywoławcze nie są numerami lotów: oto jej samoloty w pobliżu.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "W danych rozkładowych nie ma trasy {cs} pasującej do jego kursu.",
   "Seit {time} im Empfang": "Odbierany od {time}",
   "Höhe und Tempo, letzte {n} min": "Wysokość i prędkość, ostatnie {n} min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Zwykle: mediana godziny lądowania tego lotu z ostatnich dni, tak jak widziała ją sama ta usługa (co najmniej trzy razy w dwa tygodnie, ta sama trasa).",
   "Verfolger": "Z tyłu",
   "Seite": "Z boku",
-  "Ton im Flugzeug": "Dźwięk w samolocie"
+  "Ton im Flugzeug": "Dźwięk w samolocie",
+  "Züge auf der Karte": "Pociągi na mapie",
+  "Nach Fahrplan, nicht live": "Według rozkładu, nie na żywo",
+  "Zugfahrpläne": "Rozkłady jazdy pociągów",
+  "verändert": "zmienione",
+  "Heute gibt es keinen Zugfahrplan.": "Na dziś nie ma rozkładu jazdy pociągów.",
+  "Nächster Halt": "Następna stacja",
+  "Fahrplan: {source}": "Rozkład: {source}"
  },
  "cats": {
   "sehenswert": "Atrakcje",

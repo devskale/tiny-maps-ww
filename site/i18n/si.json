@@ -84,6 +84,12 @@
   "vor ca. {d}": "ආසන්න {d} කට පෙර",
   "noch ca. {d}": "තව ආසන්න {d}",
   "Route nicht bekannt": "මාර්ගය නොදනී",
+  "Ziel vermutlich {place}": "ගමනාන්තය බොහෝ විට {place}",
+  "geschätzt": "ඇස්තමේන්තුගත",
+  "Gestartet in {place}": "{place} වෙතින් ගුවන්ගත විය",
+  "vermutlich aus {place}": "බොහෝ විට {place} වෙතින්",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "පරාසයෙන් පිටත: සිතියම දන්නේ දැන් කවුරුන් හෝ බලන තැන්වල ගුවන් යානා පමණි.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} හි ඇමතුම් සංකේත ගුවන් ගමන් අංක නොවේ: මෙන්න අසල ඇති එහි ගුවන් යානා.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "{cs} සඳහා කාලසටහන් දත්තවල එහි ගමන් දිශාවට ගැළපෙන මාර්ගයක් නැත.",
   "Seit {time} im Empfang": "{time} සිට ලැබෙමින් පවතී",
   "Höhe und Tempo, letzte {n} min": "උස සහ වේගය, අවසාන මිනිත්තු {n}",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "සුපුරුදු: පසුගිය දිනවල මෙම ගුවන් ගමනේ මධ්‍යස්ථ ගොඩබෑමේ වේලාව, මෙම සේවාව විසින්ම දුටු පරිදි (සති දෙකකදී අවම වශයෙන් තුන් වතාවක්, එකම මාර්ගය).",
   "Verfolger": "පිටුපසින්",
   "Seite": "පැත්තෙන්",
-  "Ton im Flugzeug": "ගුවන් යානයේ ශබ්දය"
+  "Ton im Flugzeug": "ගුවන් යානයේ ශබ්දය",
+  "Züge auf der Karte": "සිතියමේ දුම්රිය",
+  "Nach Fahrplan, nicht live": "කාලසටහන අනුව, සජීවී නොවේ",
+  "Zugfahrpläne": "දුම්රිය කාලසටහන්",
+  "verändert": "වෙනස් කළ",
+  "Heute gibt es keinen Zugfahrplan.": "අද දින සඳහා දුම්රිය කාලසටහනක් නැත.",
+  "Nächster Halt": "ඊළඟ නැවතුම",
+  "Fahrplan: {source}": "කාලසටහන: {source}"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

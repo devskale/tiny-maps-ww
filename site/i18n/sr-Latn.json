@@ -84,6 +84,12 @@
   "vor ca. {d}": "pre oko {d}",
   "noch ca. {d}": "još oko {d}",
   "Route nicht bekannt": "Ruta nije poznata",
+  "Ziel vermutlich {place}": "Odredište verovatno {place}",
+  "geschätzt": "procena",
+  "Gestartet in {place}": "Poletanje: {place}",
+  "vermutlich aus {place}": "verovatno polazište: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Van dometa: mapa poznaje samo avione tamo gde neko upravo gleda.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "Kod {airline} pozivni znaci nisu brojevi letova: evo njenih aviona u blizini.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Za {cs} u podacima reda letenja nema rute koja odgovara njegovom kursu.",
   "Seit {time} im Empfang": "U prijemu od {time}",
   "Höhe und Tempo, letzte {n} min": "Visina i brzina, poslednjih {n} min",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Uobičajeno: medijana vremena sletanja ovog leta poslednjih dana, kako ju je ova usluga sama videla (najmanje tri puta u dve nedelje, ista ruta).",
   "Verfolger": "Otpozadi",
   "Seite": "Sa strane",
-  "Ton im Flugzeug": "Zvuk u avionu"
+  "Ton im Flugzeug": "Zvuk u avionu",
+  "Züge auf der Karte": "Vozovi na karti",
+  "Nach Fahrplan, nicht live": "Prema redu vožnje, nije uživo",
+  "Zugfahrpläne": "Redovi vožnje vozova",
+  "verändert": "izmenjeno",
+  "Heute gibt es keinen Zugfahrplan.": "Za danas nema reda vožnje vozova.",
+  "Nächster Halt": "Sledeća stanica",
+  "Fahrplan: {source}": "Red vožnje: {source}"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

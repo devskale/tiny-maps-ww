@@ -84,6 +84,12 @@
   "vor ca. {d}": "около {d} назад",
   "noch ca. {d}": "осталось около {d}",
   "Route nicht bekannt": "Маршрут неизвестен",
+  "Ziel vermutlich {place}": "Пункт назначения, вероятно, {place}",
+  "geschätzt": "оценка",
+  "Gestartet in {place}": "Вылет: {place}",
+  "vermutlich aus {place}": "вероятный пункт вылета: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Вне зоны: карта знает только самолёты там, куда сейчас кто-то смотрит.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "У {airline} позывные не совпадают с номерами рейсов: вот её самолёты поблизости.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Для {cs} в данных расписания нет маршрута, совпадающего с его курсом.",
   "Seit {time} im Empfang": "Принимается с {time}",
   "Höhe und Tempo, letzte {n} min": "Высота и скорость, последние {n} мин",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Обычно: медианное время посадки этого рейса за последние дни, как его видел сам этот сервис (не меньше трёх раз за две недели, тот же маршрут).",
   "Verfolger": "Сзади",
   "Seite": "Сбоку",
-  "Ton im Flugzeug": "Звук в самолёте"
+  "Ton im Flugzeug": "Звук в самолёте",
+  "Züge auf der Karte": "Поезда на карте",
+  "Nach Fahrplan, nicht live": "По расписанию, не в реальном времени",
+  "Zugfahrpläne": "Расписания поездов",
+  "verändert": "изменено",
+  "Heute gibt es keinen Zugfahrplan.": "На сегодня нет расписания поездов.",
+  "Nächster Halt": "Следующая остановка",
+  "Fahrplan: {source}": "Расписание: {source}"
  },
  "cats": {
   "sehenswert": "Достопримечательности",

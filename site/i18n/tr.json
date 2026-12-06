@@ -84,6 +84,12 @@
   "vor ca. {d}": "yaklaşık {d} önce",
   "noch ca. {d}": "yaklaşık {d} kaldı",
   "Route nicht bekannt": "Rota bilinmiyor",
+  "Ziel vermutlich {place}": "Varış yeri muhtemelen {place}",
+  "geschätzt": "tahmini",
+  "Gestartet in {place}": "Kalkış: {place}",
+  "vermutlich aus {place}": "muhtemel kalkış yeri: {place}",
+  "Nicht in Reichweite: die Karte kennt nur Flugzeuge dort, wo gerade jemand hinsieht.": "Menzil dışında: harita yalnızca şu anda birinin baktığı yerdeki uçakları bilir.",
+  "Bei {airline} sind Rufzeichen keine Flugnummern: hier seine Flugzeuge in der Nähe.": "{airline} çağrı kodları uçuş numarası değildir: işte yakındaki uçakları.",
   "Für {cs} steht keine Route im Flugplan, die zu seinem Kurs passt.": "Tarife verilerinde {cs} için rotasına uyan bir rota yok.",
   "Seit {time} im Empfang": "{time} itibarıyla alınıyor",
   "Höhe und Tempo, letzte {n} min": "İrtifa ve hız, son {n} dk",
@@ -534,7 +540,14 @@
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Olağan: bu uçuşun son günlerdeki medyan iniş saati, bu hizmetin kendisinin gördüğü şekliyle (iki haftada en az üç kez, aynı rota).",
   "Verfolger": "Arkadan",
   "Seite": "Yandan",
-  "Ton im Flugzeug": "Uçaktaki ses"
+  "Ton im Flugzeug": "Uçaktaki ses",
+  "Züge auf der Karte": "Haritada trenler",
+  "Nach Fahrplan, nicht live": "Tarifeye göre, canlı değil",
+  "Zugfahrpläne": "Tren tarifeleri",
+  "verändert": "değiştirildi",
+  "Heute gibt es keinen Zugfahrplan.": "Bugün için tren tarifesi yok.",
+  "Nächster Halt": "Sonraki durak",
+  "Fahrplan: {source}": "Tarife: {source}"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",
