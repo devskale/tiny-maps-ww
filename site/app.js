@@ -4101,6 +4101,7 @@ function stopFly(quiet = false, note = "") {
   const f = flying;
   cancelAnimationFrame(f.raf);
   flying = null;
+  f.ctlSize?.disconnect();
   f.hud?.remove(); f.ctl?.remove(); f.cabin?.close(); f.cockpit?.remove(); document.body.classList.remove("in-cockpit");
   if (f.cockpit?.fit) removeEventListener("resize", f.cockpit.fit);
   air?.ride(null); air?.hide(null); air?.showRoute(null);
@@ -4164,6 +4165,9 @@ function buildFlyHud() {
   ctl.append(back, el("div", "fly-row"), out);
   ctl.querySelector(".fly-row").append(views, rb, snd);
   $("app").append(hud, ctl);
+  // (the place's name, bottom right, stands above the buttons while flying along: see app.css .flying .where)
+  f.ctlSize = new ResizeObserver(() => document.documentElement.style.setProperty("--fly-ctl-h", ctl.offsetHeight + "px"));
+  f.ctlSize.observe(ctl);
   f.hud = hud; f.ctl = ctl;
 }
 const flySound = () => voice.on && localStorage.getItem("tv-fly-sound") !== "off";
@@ -4293,7 +4297,9 @@ function flyStrip(a) {
   f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
     : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug"));
   const city = (q) => placeName(q.city || q.name || q.icao);
-  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : a.label;
+  // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
+  const airline = j.airline?.name || j.airline || a.airline;
+  f.title.textContent = r ? `${city(r.from)} – ${city(r.to)}` : [typeof airline === "string" ? airline : "", a.t].filter(Boolean).join(" · ") || a.label;
   f.from.textContent = r ? r.from.iata || r.from.icao : ""; f.to.textContent = r ? r.to.iata || r.to.icao : "";
   f.from.parentNode.hidden = !r; f.times.hidden = !r;
   if (r) {
@@ -4353,9 +4359,11 @@ function flyStep() {
     // above. Beside it the camera's place round the aircraft is eased slowly, over about three seconds: turned with
     // every small swing of the heading, the aircraft seemed to rock to and fro in the frame)
     // (the distance eased too: the speed it grows with changes with every reading)
-    const want = f.view === "side" ? S * 4 : S * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
+    // (from its true length: the length drawn grows with the distance far out, and the distance would grow with it.
+    // A wheel or a pinch moves the camera nearer or further, the aircraft staying in the middle: f.far)
+    const want = f.view === "side" ? P.L * 4 : P.L * 3 + Math.min(P.v, 260) * 0.45 + P.drawnH * 0.015;
     f.D = f.D == null ? want : f.D + (want - f.D) * Math.min(1, dt / 2);
-    const D = f.D;
+    const D = f.D * (f.far || 1);
     let b = f.view === "side" ? f.bear + 90 : f.bear + 180;
     const up = f.view === "side" ? S * 0.45 : D * 0.2 + S * 0.15;
     if (f.view === "side") {
@@ -4387,8 +4395,27 @@ function flyStep() {
 {
   const box = map.getCanvasContainer();
   let look = null;
-  box.addEventListener("pointerdown", (e) => { if (!flying || !e.isPrimary) return; look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation(); }, true);
+  // (two fingers: a pinch moves the camera nearer or further instead, outside the cockpit)
+  const touches = new Map();
+  let pinch = null;
+  const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+  box.addEventListener("pointerdown", (e) => {
+    if (!flying) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1 }; e.stopPropagation(); return; }
+    if (!e.isPrimary) return;
+    look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation();
+  }, true);
+  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
+  box.addEventListener("wheel", (e) => {
+    if (!flying || flying.view === "cockpit") return;
+    e.preventDefault(); e.stopPropagation();
+    flying.far = Math.max(0.6, Math.min(40, (flying.far || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
+  }, { capture: true, passive: false });
   addEventListener("pointermove", (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && flying && flying.view !== "cockpit" && touches.size === 2) { flying.far = Math.max(0.6, Math.min(40, pinch.far * pinch.d / Math.max(10, spread()))); return; }
     if (!look || !flying || !e.isPrimary) return;
     flying.lookB = look.b - (e.clientX - look.x) * 0.25;
     flying.lookP = Math.max(-40, Math.min(20, look.p - (e.clientY - look.y) * 0.15));
