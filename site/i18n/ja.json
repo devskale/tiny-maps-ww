@@ -689,6 +689,9 @@
   "Zur Liste „In der Nähe“": "「近く」リストへ",
   "Die Liste kennt bisher nur Orte in Österreich.": "このリストは今のところオーストリアの場所だけを扱っています。",
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。",
+  "Startlauf": "離陸滑走",
+  "Ausrollen": "着陸滑走",
+  "Rollt auf die Startbahn": "滑走路に進入中",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "インターネット接続から推定したおおよその位置: {place}。",
   "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "位置情報が許可されていません。インターネット接続から推定したおおよその位置: {place}。"
  },

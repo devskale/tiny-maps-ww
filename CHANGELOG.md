@@ -46,6 +46,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   timetable ends on 12 December and the 2027 one is not published yet
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
+**Trams and buses in bends**
+- Articulated trams and buses bend as the real ones do: the ULF's modules hang between its portals, which turn
+  halfway with the bend; the Flexity's modules 1, 3 and 5 ride on their bogies with 2 and 4 hung between them; the E2's
+  halves share a bogie under the joint; the articulated bus's rear section is pushed round its turntable. Neighbours
+  always meet in their joint, their ends are rounded, and the bellows stretch on the outside of a bend and fold on the
+  inside, so no module runs into the next one any more. Trams also run on a smoothed track (no jolts at the points of
+  the course), lean a little in fast bends, and show their wheels close up
+
 **Driver's cabs**
 - Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
   free; "Von oben" opens it again as it was
@@ -74,6 +82,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Flying along, the strip says what the aircraft really does: taxiing, lining up, the take-off roll, climbing,
+  cruising, descending, on approach and the landing roll. An aircraft whose transponder already says "in the air" on
+  the runway no longer shows as cruising
+- Flying along, the screen is calmer: the city box at the top and the footer's links step aside (the map's sources
+  stay, small), the buttons are one even row that never breaks a word and stays clear of the radar, and the radar
+  shows the map around the aircraft, the whole airport on the ground and the country from cruise height
+- The flown part of the route lies on the runway and ends behind the tail, instead of floating over the wing and
+  starting in the middle of the aircraft
 - A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
   phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
   another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.

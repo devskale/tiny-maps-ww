@@ -689,6 +689,9 @@
   "Zur Liste „In der Nähe“": "前往「附近」清單",
   "Die Liste kennt bisher nur Orte in Österreich.": "目前清單只收錄奧地利的地點。",
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像電玩一樣簡潔的造型。載入的資料很少。",
+  "Startlauf": "起飛滑跑",
+  "Ausrollen": "落地滑跑",
+  "Rollt auf die Startbahn": "進入跑道",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "根據你的網路連線估算的大致位置：{place}。",
   "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "未允許存取位置。根據你的網路連線估算的大致位置：{place}。"
  },

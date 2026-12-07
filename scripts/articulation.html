@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- The articulated vehicles of site/vehicles.mjs through a curve, for checking how their modules, joints and bogies
+     move: the models' own shapes and shaders (read from the module's source), placed by its own articulation
+     (DEPOT.articulate) on a stretch of real track, drawn frame by frame from above and from low down inside the curve.
+     Driven by scripts/articulation_shots.mjs (window.RUN); a copy of the placement before December 2026 is kept here
+     (mode "before") to draw the same frames as the models moved then. Serve the repository's root. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>tiny maps, articulation</title>
+<style>body { margin: 0; background: #20262C; }</style></head>
+<body>
+<script type="module">
+// the old placement (site/vehicles.mjs until December 2026): every part on two axles of its own on the drawn line,
+// the articulated bus's rear section pulled as a trailer on the bus's smoothed course
+function legacy(V, at, along) {
+  const out = [], A = [0, 0], B = [0, 0];
+  if (V.kind !== "bus") {
+    let front = along + V.total / 2;
+    for (const part of V.parts) {
+      const l = part.len, mid = front - l / 2, axle = l * (0.5 - part.axle);
+      at(mid + axle + part.shift, A); at(mid - axle + part.shift, B);
+      const dx = A[0] - B[0], dy = A[1] - B[1], c = Math.hypot(dx, dy) || 1, ux = dx / c, uy = dy / c;
+      const cx = (A[0] + B[0]) / 2 - ux * part.shift, cy = (A[1] + B[1]) / 2 - uy * part.shift;
+      out.push({ X: cx - ux * l / 2, Y: cy - uy * l / 2, ux, uy, bend: 0 });
+      front -= l + part.gap;
+    }
+    return out;
+  }
+  const R = [];
+  const step = (s0, start) => {
+    let front = s0 + V.total / 2;
+    for (let k = 0; k < V.parts.length; k++) {
+      const part = V.parts[k], l = part.len, o = out[k] ||= {};
+      o.bend = 0;
+      if (k && part.trail != null) {
+        const prev = out[k - 1], h = V.parts[k - 1].gap / 2, reach = h + part.trail, r = R[k] ||= [0, 0];
+        const jx = prev.X - prev.ux * h, jy = prev.Y - prev.uy * h;
+        if (start) { r[0] = jx - prev.ux * reach; r[1] = jy - prev.uy * reach; }
+        const d = Math.hypot(jx - r[0], jy - r[1]) || 1, ux = (jx - r[0]) / d, uy = (jy - r[1]) / d;
+        r[0] = jx - ux * reach; r[1] = jy - uy * reach;
+        o.ux = ux; o.uy = uy; o.X = jx - ux * (h + l); o.Y = jy - uy * (h + l);
+        prev.bend = Math.atan2(prev.ux * uy - prev.uy * ux, prev.ux * ux + prev.uy * uy);
+      } else {
+        const mid = front - l / 2, axle = l * (0.5 - part.axle);
+        at(mid + axle + part.shift, A); at(mid - axle + part.shift, B);
+        const c = Math.hypot(A[0] - B[0], A[1] - B[1]) || 1, ux = (A[0] - B[0]) / c, uy = (A[1] - B[1]) / c;
+        o.ux = ux; o.uy = uy; o.X = (A[0] + B[0]) / 2 - ux * (part.shift + l / 2); o.Y = (A[1] + B[1]) / 2 - uy * (part.shift + l / 2);
+      }
+      front -= l + part.gap;
+    }
+  };
+  if (V.trails) { let s = Math.floor((along - 24) / 0.5) * 0.5; step(s, true); for (s += 0.5; s < along; s += 0.5) step(s, false); }
+  step(along, !V.trails);
+  return out;
+}
+// the old bus course: the drawn one, every metre averaged with its neighbours up to 6 m away (a bell 2.5 m wide)
+function legacySmooth(rx, ry) {
+  const K = 6, W = Array.from({ length: K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * 2.5 * 2.5))), n = rx.length, x = new Float32Array(n), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = Math.min(K, i, n - 1 - i);
+    let sx = rx[i] * W[0], sy = ry[i] * W[0], sw = W[0];
+    for (let j = 1; j <= k; j++) { sx += (rx[i - j] + rx[i + j]) * W[j]; sy += (ry[i - j] + ry[i + j]) * W[j]; sw += 2 * W[j]; }
+    x[i] = sx / sw; y[i] = sy / sw;
+  }
+  return { x, y, n };
+}
+// a course every metre along a polyline (metres east and north), from its first point
+function resample(g) {
+  const cum = [0];
+  for (let i = 1; i < g.length; i++) cum.push(cum[i - 1] + Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]));
+  const total = cum[cum.length - 1], n = Math.max(2, Math.floor(total) + 1), rx = new Float32Array(n), ry = new Float32Array(n);
+  for (let i = 0, seg = 1; i < n; i++) {
+    const d = Math.min(i, total);
+    while (seg < cum.length - 1 && cum[seg] < d) seg++;
+    const a = g[seg - 1], b = g[seg], u = (d - cum[seg - 1]) / Math.max(1e-6, cum[seg] - cum[seg - 1]);
+    rx[i] = a[0] + (b[0] - a[0]) * u; ry[i] = a[1] + (b[1] - a[1]) * u;
+  }
+  return { rx, ry, cum, total };
+}
+const sampler = (S) => (d, out) => {
+  const i = Math.max(0, Math.min(S.n - 2, Math.floor(d))), u = d - i;
+  out[0] = S.x[i] + (S.x[i + 1] - S.x[i]) * u; out[1] = S.y[i] + (S.y[i + 1] - S.y[i]) * u;
+  return out;
+};
+// a polyline as it is (the old rail placement), straight on past its ends
+const rawSampler = (g, cum) => (d, out) => {
+  const total = cum[cum.length - 1];
+  let lo = 1;
+  const c = Math.max(0, Math.min(total, d));
+  while (lo < cum.length - 1 && cum[lo] < c) lo++;
+  const a = g[lo - 1], b = g[lo], L = Math.max(1e-6, cum[lo] - cum[lo - 1]), u = (c - cum[lo - 1]) / L + (d - c) / L;
+  out[0] = a[0] + (b[0] - a[0]) * u; out[1] = a[1] + (b[1] - a[1]) * u;
+  return out;
+};
+
+// 4x4 matrices (column-major)
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+function persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = (2 * f * n) / (n - f); return o; }
+function lookAt(e, c, up) {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
+  const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const z = nrm(sub(e, c)), x = nrm(cr(up, z)), y = cr(z, x), o = new Float32Array(16);
+  o[0] = x[0]; o[4] = x[1]; o[8] = x[2]; o[1] = y[0]; o[5] = y[1]; o[9] = y[2]; o[2] = z[0]; o[6] = z[1]; o[10] = z[2];
+  o[12] = -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]); o[13] = -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]); o[14] = -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]); o[15] = 1;
+  return o;
+}
+// (the models' frame as on the map: x east, y south (as Mercator's), z up)
+const FLIP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+function compile(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const GROUND_VS = `#version 300 es
+uniform mat4 u_matrix; in vec3 a_pos; in vec3 a_col; out vec3 v_col;
+void main() { v_col = a_col; gl_Position = u_matrix * vec4(a_pos, 1.0); }`;
+const GROUND_FS = `#version 300 es
+precision highp float; in vec3 v_col; out vec4 o; void main() { o = vec4(v_col, 1.0); }`;
+
+window.RUN = async (cfg) => {
+  const src = await (await fetch(cfg.src)).text();
+  const shader = (name) => { const m = src.match(new RegExp("const " + name + " = `([\\s\\S]*?)`;")); return m[1]; };
+  const mod = await import(cfg.src);
+  const { TYPES, geometry, VS } = mod.DEPOT;
+  const after = cfg.mode === "after" && mod.DEPOT.articulate;
+  const V = TYPES[cfg.type], geo = geometry(false);
+  // the course: rail on the drawn line (before) or the smoothed one (after); a bus on its smoothed course
+  const g = cfg.scene.g, R = resample(g);
+  let at;
+  if (after) { const S = mod.DEPOT.smoothCourse(R.rx, R.ry, V.kind === "bus" ? "bus" : "rail"); at = sampler(S); }
+  else at = V.kind === "bus" ? sampler(legacySmooth(R.rx, R.ry)) : rawSampler(g, R.cum);
+  const W = cfg.W, H = cfg.H, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+  const car = compile(gl, shader("CAR_VS"), shader("CAR_FS")), ground = compile(gl, GROUND_VS, GROUND_FS);
+  const loc = (p, n) => gl.getAttribLocation(p, n);
+  // the shapes
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, geo.v, gl.STATIC_DRAW);
+  for (const [n, size, off] of [["a_p", 3, 0], ["a_n", 3, 3], ["a_m", 3, 6]]) { const l = loc(car, n); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, VS * 4, off * 4); }
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.ix, gl.STATIC_DRAW);
+  const instB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, instB);
+  const INST = [["i_o", 4, 0], ["i_s", 4, 4], ["i_t", 4, 8], ["i_c1", 3, 12], ["i_c2", 3, 15], ["i_c3", 3, 18], ["i_c4", 3, 21]];
+  for (const [n] of INST) { const l = loc(car, n); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
+  gl.bindVertexArray(null);
+  const tex = (unit) => { gl.activeTexture(gl.TEXTURE0 + unit); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([40, 40, 40, 255])); gl.activeTexture(gl.TEXTURE0); };
+  tex(1); tex(2);
+  // the ground: a plane, the track (two rails, or a bus's lane line) and the course's points
+  const gv = [], tri = (p, c) => { for (const q of p) gv.push(q[0], -q[1], q[2], ...c); };
+  const gq = (a, b, c, d, col) => { tri([a, b, c], col); tri([a, c, d], col); };
+  const cx = cfg.scene.cx ?? 0, cy = cfg.scene.cy ?? 0, E = 400;
+  gq([cx - E, cy - E, 0], [cx + E, cy - E, 0], [cx + E, cy + E, 0], [cx - E, cy + E, 0], [0.42, 0.44, 0.43]);
+  const rails = V.kind === "bus" ? [[0, 0.08, [0.95, 0.95, 0.9]]] : [[0.7175, 0.07, [0.18, 0.18, 0.2]], [-0.7175, 0.07, [0.18, 0.18, 0.2]]];
+  for (const [off, w, col] of rails) for (let i = 1; i < g.length; i++) {
+    const a = g[i - 1], b = g[i], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const P = (p, o) => [p[0] + nx * o, p[1] + ny * o, 0.01];
+    gq(P(a, off - w / 2), P(b, off - w / 2), P(b, off + w / 2), P(a, off + w / 2), col);
+  }
+  const gbuf = gl.createBuffer(), gvao = gl.createVertexArray();
+  gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gv), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc(ground, "a_pos")); gl.vertexAttribPointer(loc(ground, "a_pos"), 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(loc(ground, "a_col")); gl.vertexAttribPointer(loc(ground, "a_col"), 3, gl.FLOAT, false, 24, 12);
+  gl.bindVertexArray(null);
+  const line = [0.85, 0.1, 0.1];
+  // one vehicle's instances at a distance along, as buildModels puts them
+  function instances(along) {
+    const poses = after ? mod.DEPOT.articulate(V, at, along) : legacy(V, at, along);
+    const list = [];
+    const put = (mi, ox, oy, ux, uy, lb, flags, bend) => {
+      if (mi == null) return;
+      list.push([mi, [ox, -oy, ux, uy, 1, -1, 1, lb, 0, flags, -1, bend, ...V.c1, ...V.c2, ...V.c3, ...line]]);
+    };
+    for (let k = 0; k < V.parts.length; k++) {
+      const part = V.parts[k], o = poses[k], l = part.len;
+      const ux = o.ux * (o.roll ? 1 + o.roll : 1), uy = o.uy * (o.roll ? 1 + o.roll : 1);
+      const extra = o.flags || 0;
+      const bend = o.bend && (part.joint || part.ji != null) ? o.bend + 8 * Math.round(part.gap * 100) : 0;
+      if (part.ji != null) put(part.ji, o.X, o.Y, ux, uy, 0, extra, bend);
+      if (part.rev) {
+        put(part.mi, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, part.inner ? 3 : 1, 0);
+        put(part.di, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, 1, 0);
+      } else {
+        put(part.mi, o.X, o.Y, ux, uy, 0, (part.inner ? 2 : 0) + extra, part.ji != null ? 0 : bend);
+        put(part.di, o.X, o.Y, ux, uy, 0, 0, 0);
+      }
+    }
+    return list;
+  }
+  function draw(matrix, eye, along) {
+    gl.viewport(0, 0, W, H); gl.clearColor(0.13, 0.15, 0.17, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
+    gl.useProgram(ground); gl.uniformMatrix4fv(gl.getUniformLocation(ground, "u_matrix"), false, matrix);
+    gl.bindVertexArray(gvao); gl.drawArrays(gl.TRIANGLES, 0, gv.length / 6);
+    gl.useProgram(car);
+    gl.uniformMatrix4fv(gl.getUniformLocation(car, "u_matrix"), false, matrix);
+    gl.uniform3fv(gl.getUniformLocation(car, "u_eye"), eye);
+    gl.uniform1f(gl.getUniformLocation(car, "u_mode"), 0);
+    gl.uniform1i(gl.getUniformLocation(car, "u_sign"), 1); gl.uniform1i(gl.getUniformLocation(car, "u_ad"), 2);
+    gl.bindVertexArray(vao);
+    for (const [mi, a] of instances(along)) {
+      const m = geo.meshes[mi];
+      gl.bindBuffer(gl.ARRAY_BUFFER, instB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW);
+      for (const [n, size, off] of INST) { const l = loc(car, n); if (l >= 0) gl.vertexAttribPointer(l, size, gl.FLOAT, false, 96, off * 4); }
+      gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, m.first * 4, 1);
+    }
+    gl.bindVertexArray(null);
+  }
+  // the views: [eye, centre] in metres (east, north, up); the strip: one frame per distance along, side by side
+  const strips = [];
+  for (const view of cfg.views) {
+    const strip = document.createElement("canvas");
+    strip.width = W * cfg.frames.length; strip.height = H;
+    const c2 = strip.getContext("2d");
+    for (let f = 0; f < cfg.frames.length; f++) {
+      const along = cfg.frames[f], P = [0, 0];
+      let eye = view.eye, centre = view.centre;
+      if (view.follow) { at(along, P); centre = [P[0], P[1], 1.5]; eye = [P[0] + view.follow[0], P[1] + view.follow[1], view.follow[2]]; }
+      const fovy = (view.fov || 40) * Math.PI / 180;
+      const m = mul(persp(fovy, W / H, 1, 3000), mul(lookAt(eye, centre, view.up || [0, 0, 1]), FLIP));
+      draw(m, new Float32Array([eye[0], -eye[1], eye[2]]), along);
+      c2.drawImage(cv, f * W, 0);
+      c2.fillStyle = "#fff"; c2.font = "600 15px sans-serif"; c2.fillText(`${cfg.label} ${cfg.mode} ${view.name} ${f + 1}`, f * W + 10, 22);
+    }
+    strips.push(strip.toDataURL("image/png"));
+  }
+  return strips;
+};
+window.READY = true;
+</script>
+</body>
+</html>

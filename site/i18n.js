@@ -62,6 +62,7 @@ const EN = {
   "Dieser Flug ist gerade nicht im Empfang.": "This flight is out of range right now.", "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} is out of range. Flying along has ended.", "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} is at its parking position and its transponder is off. Flying along has ended.",
   "Parkt": "Parked", "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} has landed and its transponder is now off. Flying along has ended.", "Parkt in {place}": "Parked in {place}", "Rollt": "Taxiing", "Rollt in {place}": "Taxiing in {place}",
   "Steigflug": "Climbing", "Steigflug nach {place}": "Climbing, bound for {place}", "Steigt nach dem Start in {place}": "Climbing after take-off from {place}",
+  "Startlauf": "Take-off roll", "Ausrollen": "Landing roll", "Rollt auf die Startbahn": "Lining up",
   "Reiseflug": "Cruising", "Sinkflug": "Descending", "Sinkflug nach {place}": "Descending to {place}", "Landeanflug": "Approach", "im Anflug": "on approach",
   "Landet in {place} in {n} min": "Landing in {place} in {n} min", "Durchstarten": "Going around", "Startet durch in {place}": "Going around at {place}",
   "Route": "Route", "Route auf der Karte": "Route on the map", "Der geflogene Weg": "The way flown so far", "Geflogen und weiter bis {place}": "Flown so far and on to {place}",
