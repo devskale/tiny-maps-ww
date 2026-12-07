@@ -26,6 +26,8 @@ const STREETISH = /(strasse|str|gasse|platz|weg|allee|ring|kai|markt|brucke|zeil
 const NEARISH = /^(nahe|nachste[nrsm]?|naheste[nrsm]?|umgebung|near|nearby|nearest|closest|cerca|cercana|cercano|malapit|pinakamalapit)$/;
 // (a name that begins with its kind is a place's name however long: "Restaurant zum goldenen Hirschen")
 const PLACEISH = /^(restaurant|gasthaus|gasthof|wirtshaus|heuriger|hotel|pension|cafe|kaffee|kaffeehaus|konditorei|bar|pizzeria|museum|kirche|schule|park|bahnhof|flughafen|apotheke|spital|krankenhaus|theater|kino|hospital|church|school|station|airport|museo|iglesia|hostal)$/;
+// shown text never breaks at a hyphen between letters ("U-Bahn-Station" stays on one line, as in the settings)
+const unbroken = (s) => String(s).replace(/(\p{L})-(?=\p{L})/gu, "$1‑");
 // a phrase the model wrote twice ("Stephans Platz Stephans Platz", running on into the silence) shown once, without
 // its closing full stop
 export function once(text) {
@@ -233,7 +235,9 @@ export function setup(o) {
     // With the spoken follow-up the map's voice output is unlocked in the same tap, and this context stays open for
     // the answers)
     const ctx = new (self.AudioContext || self.webkitAudioContext)();
-    if (talkOk) o.talk.audio();
+    // (only with the voice output unlocked here, in the tap, may the dialog speak: an iPhone keeps it silent otherwise)
+    const unlocked = talkOk;
+    if (unlocked) o.talk.audio();
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
@@ -275,7 +279,7 @@ export function setup(o) {
       quiet();
       o.input.value = found.text;
       // the spoken follow-up where the map has a voice for this language, switched on and already on the device
-      if (await talkReady()) {
+      if (unlocked && await talkReady()) {
         // (the voice failing, or anything else in the dialog: the list as without it)
         await converse(found, conf, res.nbest, ctx).catch((err) => {
           if (err === ENDED) return;
@@ -358,11 +362,11 @@ export function setup(o) {
       const draw = (mode) => {
         o.find.dataset.vsTalk = mode;
         box.hidden = false; box.className = "vs-talk is-" + mode;
-        const q = Object.assign(document.createElement("p"), { className: "vs-q", textContent: question });
+        const q = Object.assign(document.createElement("p"), { className: "vs-q", textContent: unbroken(question) });
         const parts = [];
         if (mode === "speaking") {
           const row = Object.assign(document.createElement("div"), { className: "vs-ask" });
-          row.innerHTML = SPEAKER; row.append(q); parts.push(row, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: T.speaking }));
+          row.innerHTML = SPEAKER; row.append(q); parts.push(row, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: unbroken(T.speaking) }));
         } else {
           const row = Object.assign(document.createElement("div"), { className: "vs-ear" });
           const m = Object.assign(document.createElement("span"), { className: "vs-mini" });
@@ -370,7 +374,7 @@ export function setup(o) {
           row.append(m, Object.assign(document.createElement("strong"), { textContent: T.listening }));
           const bar = Object.assign(document.createElement("span"), { className: "vs-left" });
           bar.append(document.createElement("i"));
-          parts.push(q, row, bar, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: hint }));
+          parts.push(q, row, bar, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: unbroken(hint) }));
         }
         if (buttons.length) {
           const bs = Object.assign(document.createElement("div"), { className: "vs-answers" });
@@ -453,14 +457,14 @@ export function setup(o) {
       const opts = ch.choices.map((c) => c.item);
       showList(opts, f.text); number(opts.length);
       const words = ch.choices.filter((c) => c.dim === "kind" || (c.dim === "place" && !c.district)).map((c) => T.quote.replace("{w}", c.say.replace(/^(der|die|das|the|in|im) /i, "")));
-      const hint = T.hintWhich.replace("{words}", D.joinOr(words.length ? words : ch.choices.map((c, i) => T.quote.replace("{w}", T.numbers[i])), T));
+      const hint = T.hintWhich.replace("{words}", (words.length ? words : ch.choices.map((c, i) => T.quote.replace("{w}", T.numbers[i]))).join(", "));
       let a = await ask(ch.say, { hint }), w = D.whichOf(a.readings, ch.choices);
       if (!w && budget > 0) { a = await ask(D.repeatQuestion(opts.length, o.lang), { hint }); w = D.whichOf(a.readings, ch.choices); }
       if (!w || w.cancel) return finish(w ? "cancel" : "list", () => showList(f.items, f.text));
       const i = w.any ? 0 : w.pick;
       item = opts[i];
       rows().forEach((b, j) => b.classList.toggle("vs-chosen", j === i));
-      box.hidden = false; box.className = "vs-talk is-done"; box.replaceChildren(Object.assign(document.createElement("p"), { className: "vs-q", textContent: T.heard.replace("{text}", once(a.readings[0] || ch.choices[i].say)) }));
+      box.hidden = false; box.className = "vs-talk is-done"; box.replaceChildren(Object.assign(document.createElement("p"), { className: "vs-q", textContent: unbroken(T.heard.replace("{text}", once(a.readings[0] || ch.choices[i].say))) }));
       o.find.dataset.vsTalk = "done";
       await new Promise((r) => setTimeout(r, 700));
       check();
@@ -497,7 +501,7 @@ export function setup(o) {
   }
   mic.addEventListener("click", () => { if (talking) { endTalk("cancel"); return; } if (rec) rec.stop(); else turn(); });
   // closing the search ends listening, and nothing is left on screen; a tap on a row of the list ends the dialog
-  const talkCheck = () => talkReady().then((v) => { talkOk = v; }, () => { talkOk = false; });
+  const talkCheck = () => talkReady().then((v) => { talkOk = v; }, () => { talkOk = false; }).then(() => { if (talkOk) o.find.dataset.vsCanTalk = "1"; else delete o.find.dataset.vsCanTalk; });
   new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } else talkCheck(); }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
   if (!o.find.hidden) talkCheck();
   o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);

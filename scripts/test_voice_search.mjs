@@ -46,7 +46,7 @@ await ctx.addInitScript(() => {
 const watch = (page, tag) => {
   page.on("pageerror", (e) => errs.push(`${tag} pageerror ` + String(e).slice(0, 300)));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errs.push(`${tag} console ` + m.text().slice(0, 300)); });
-  page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push(`${tag} 404 ` + r.url()); });
+  page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push(`${tag} 404 ` + r.url()); if (r.status() >= 500) console.log(`(${tag} ${r.status()} ${r.url().slice(0, 160)})`); });
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.map === "ready" || document.documentElement.dataset.map === "failed", null, { timeout: 90000 });
 
@@ -93,11 +93,15 @@ const voiceFiles = await page.evaluate(async () => {
 });
 step("voices: " + voiceFiles.join("; "));
 if (voiceFiles.some((s) => /NOT kept/.test(s))) errs.push("voices not kept: " + voiceFiles.join("; "));
+// (the search open again: whether the dialog can speak is checked as it opens)
+await page.click("#findClose"); await page.click("#findBtn");
 
 // 2. the cases
 async function speak(pg, c) {
   clips = [c.wav, ...(c.turns || [])].map((f) => fs.readFileSync(f));
   if (!(await pg.isVisible("#find"))) await pg.click("#findBtn");
+  // (a case that expects the dialog: the search knows it can speak)
+  if (c.expect) await pg.waitForFunction(() => "vsCanTalk" in document.querySelector("#find").dataset, null, { timeout: 15000 }).catch(() => errs.push("the dialog never became ready"));
   await pg.evaluate(() => { window.__micN = -1; const i = document.querySelector("#findInput"); i.value = ""; delete i.dataset.voice; document.querySelector("#findList").hidden = true; const p = document.querySelector(".vs-panel"); if (p) p.hidden = true; for (const k of ["vsAsked", "vsOutcome", "vsMode"]) delete document.querySelector("#find").dataset[k]; });
   const t = Date.now();
   await pg.click("#findMic");
