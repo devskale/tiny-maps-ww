@@ -72,7 +72,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   cities. Trains that run in two portions (REX 63 and REX 64 from Wien, parting in Neusiedl am See for Pamhagen and
   Eisenstadt) run coupled end to end and part or join where the timetable says; the card names both destinations.
   Germany's long-distance trains (ICE, IC, EC and the trains of its neighbours on German timetables) join them, a
-  train crossing the border drawn once from both timetables; Europe's other countries follow country by country.
+  train crossing the border drawn once from both timetables, and so do France's TGV, OUIGO and Intercités with
+  Eurostar, Finland's, Norway's and Ireland's trains and Luxembourg's CFL, each
+  as the type that runs it, at its size and in its colours.
 - **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
   Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
@@ -258,10 +260,22 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   by TfL Open Data (OGL). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
   ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
-  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Germany's long-distance trains:
-  gtfs.de, data by DELFI e.V. ([gtfs.de](https://gtfs.de/en/feeds/de_fv/),
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week, a train listed by both
-  feeds drawn once, their courses matched onto OpenStreetMap's railways with
+  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Europe's other trains, each changed the
+  same way (cut down to one week, a train listed by two timetables drawn once): Germany's long-distance trains from
+  gtfs.de, data by DELFI e.V. ([gtfs.de](https://gtfs.de/en/feeds/de_fv/), CC BY 4.0); France: SNCF Voyageurs
+  ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf),
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): contains information from SNCF Voyageurs' timetables,
+  made available under the ODbL; the train files built from it are a derived database, available under the ODbL
+  too); Eurostar ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel),
+  [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)); Finland: Fintraffic /
+  digitraffic.fi ([digitraffic.fi](https://www.digitraffic.fi/en/railway-traffic/), CC BY 4.0); Norway: Entur
+  ([developer.entur.org](https://developer.entur.org/stops-and-timetable-data),
+  [NLOD 2.0](https://data.norge.no/nlod/en/2.0)); Ireland: National Transport
+  Authority ([transportforireland.ie](https://www.transportforireland.ie/transitData/PT_Data.html), CC BY 4.0);
+  Luxembourg: Administration des transports publics
+  ([data.public.lu](https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/), CC BY 4.0).
+  CC BY 4.0: [creativecommons.org/licenses/by/4.0](https://creativecommons.org/licenses/by/4.0/). The courses of the
+  timetables without their own are matched onto OpenStreetMap's railways with
   [pfaedle](https://github.com/ad-freiburg/pfaedle) (the courses © OpenStreetMap contributors, ODbL; the built files
   under the ODbL). Each build lists its sources in `SOURCES.txt` beside the data; see `docs/trains-europe.md`.
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and

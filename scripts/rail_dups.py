@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trains drawn twice in a build (docs/trains-europe.md): two trips of different sources leaving one station (within
-300 m) in the same minute (+-1) for the same next station on a common day, not drawn coupled (cp).
+300 m) in the same minute (+-1) for the same next station on a common day, not drawn coupled (cp, also through a third portion).
   python3 -I scripts/rail_dups.py BUILD_DIR"""
 import json, glob, os, sys, collections
 d = sys.argv[1]
@@ -20,12 +20,19 @@ for pid, (q, st) in pats.items():
             dep = t0 + q["o"][k]
             a, b = st[k], st[k + 1]
             ev[(round(a[1] * 300), round(a[2] * 300), round(b[1] * 300), round(b[2] * 300))].append((dep // 60, m, src, pid, ti, a[0], b[0], q["l"], q["n"][ti]))
-cpl = set()
+# (coupled: one behind the other, also through a third: of three portions each is behind one other only)
+par = {}
+def find(x):
+    while par.get(x, x) != x:
+        par[x] = par.get(par[x], par[x])
+        x = par[x]
+    return x
 for pid, (q, st) in pats.items():
     for ti, c in enumerate(q.get("cp") or []):
         for e in (c or []):
-            cpl.add(((pid, ti), (e[0], e[1]))); cpl.add(((e[0], e[1]), (pid, ti)))
-LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight"}
+            par[find((pid, ti))] = find((e[0], e[1]))
+cpl = type("C", (), {"__contains__": lambda self, k: find(k[0]) == find(k[1])})()
+LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST", "PEN", "PYO", "F", "AVE", "AVLO", "AVANT", "EUROMED"}
 dups = {}
 for key, lst in ev.items():
     lst.sort()
