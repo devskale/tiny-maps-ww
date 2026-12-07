@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Δεν υπάρχει τίποτα κοντά εδώ. Μετακίνησε τον χάρτη ή διάλεξε άλλο είδος.",
   "{where}: am nächsten {name}, {dir}.": "{where}: πιο κοντά είναι το {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ως κείμενο: η λίστα «Κοντά», πλήκτρο {key}.",
-  "Zur Liste „In der Nähe“": "Στη λίστα «Κοντά»"
+  "Zur Liste „In der Nähe“": "Στη λίστα «Κοντά»",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Προς το παρόν η λίστα γνωρίζει μόνο μέρη στην Αυστρία."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

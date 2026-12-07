@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "یہاں قریب کچھ نہیں ہے۔ نقشہ ہلائیں یا کوئی اور قسم چنیں۔",
   "{where}: am nächsten {name}, {dir}.": "{where}: سب سے قریب {name}، {dir}۔",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "متن کے طور پر: «قریب» فہرست، کلید {key}۔",
-  "Zur Liste „In der Nähe“": "«قریب» فہرست پر جائیں"
+  "Zur Liste „In der Nähe“": "«قریب» فہرست پر جائیں",
+  "Die Liste kennt bisher nur Orte in Österreich.": "فی الحال یہ فہرست صرف آسٹریا کی جگہیں جانتی ہے۔"
  },
  "cats": {
   "sehenswert": "دیکھنے کی جگہیں",

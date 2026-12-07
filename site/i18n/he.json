@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "אין כאן שום דבר בקרבת מקום. הזז את המפה או בחר סוג אחר.",
   "{where}: am nächsten {name}, {dir}.": "{where}: הקרוב ביותר הוא {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "כטקסט: הרשימה „בקרבת מקום“, מקש {key}.",
-  "Zur Liste „In der Nähe“": "לרשימה „בקרבת מקום“"
+  "Zur Liste „In der Nähe“": "לרשימה „בקרבת מקום“",
+  "Die Liste kennt bisher nur Orte in Österreich.": "בינתיים הרשימה מכירה רק מקומות באוסטריה."
  },
  "cats": {
   "sehenswert": "אתרים",

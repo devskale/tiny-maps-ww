@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Burada yakında hiçbir şey yok. Haritayı kaydır ya da başka bir tür seç.",
   "{where}: am nächsten {name}, {dir}.": "{where}: en yakını {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Metin olarak: “Yakında” listesi, {key} tuşu.",
-  "Zur Liste „In der Nähe“": "“Yakında” listesine git"
+  "Zur Liste „In der Nähe“": "“Yakında” listesine git",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Liste şimdilik yalnızca Avusturya'daki yerleri biliyor."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

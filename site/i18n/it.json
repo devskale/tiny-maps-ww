@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Qui nei dintorni non c'è niente. Sposta la mappa o scegli un altro tipo.",
   "{where}: am nächsten {name}, {dir}.": "{where}: il più vicino è {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Come testo: l'elenco «Nei dintorni», tasto {key}.",
-  "Zur Liste „In der Nähe“": "All'elenco «Nei dintorni»"
+  "Zur Liste „In der Nähe“": "All'elenco «Nei dintorni»",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Per ora l'elenco conosce solo luoghi in Austria."
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "이 근처에는 아무것도 없습니다. 지도를 움직이거나 다른 종류를 고르세요.",
   "{where}: am nächsten {name}, {dir}.": "{where}: 가장 가까운 곳은 {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "텍스트로: ‘주변’ 목록, {key} 키.",
-  "Zur Liste „In der Nähe“": "‘주변’ 목록으로"
+  "Zur Liste „In der Nähe“": "‘주변’ 목록으로",
+  "Die Liste kennt bisher nur Orte in Österreich.": "이 목록은 아직 오스트리아의 장소만 알고 있습니다."
  },
  "cats": {
   "sehenswert": "명소",

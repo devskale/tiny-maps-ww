@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "แถวนี้ไม่มีอะไรเลย เลื่อนแผนที่หรือเลือกประเภทอื่น",
   "{where}: am nächsten {name}, {dir}.": "{where}: ใกล้ที่สุดคือ {name} {dir}",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "แบบข้อความ: รายการ “ใกล้เคียง” ปุ่ม {key}",
-  "Zur Liste „In der Nähe“": "ไปที่รายการ “ใกล้เคียง”"
+  "Zur Liste „In der Nähe“": "ไปที่รายการ “ใกล้เคียง”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "ตอนนี้รายการรู้จักเฉพาะสถานที่ในออสเตรีย"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

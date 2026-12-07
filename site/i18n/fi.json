@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Täällä ei ole mitään lähellä. Siirrä karttaa tai valitse toinen laji.",
   "{where}: am nächsten {name}, {dir}.": "{where}: lähimpänä {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstinä: luettelo ”Lähellä”, näppäin {key}.",
-  "Zur Liste „In der Nähe“": "Luetteloon ”Lähellä”"
+  "Zur Liste „In der Nähe“": "Luetteloon ”Lähellä”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Luettelo tuntee toistaiseksi vain Itävallan paikat."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Itt nincs semmi a közelben. Mozgasd a térképet, vagy válassz másik fajtát.",
   "{where}: am nächsten {name}, {dir}.": "{where}: a legközelebbi {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Szövegként: a „A közelben” lista, {key} billentyű.",
-  "Zur Liste „In der Nähe“": "Ugrás a „A közelben” listára"
+  "Zur Liste „In der Nähe“": "Ugrás a „A közelben” listára",
+  "Die Liste kennt bisher nur Orte in Österreich.": "A lista egyelőre csak ausztriai helyeket ismer."
  },
  "cats": {
   "sehenswert": "Látnivalók",

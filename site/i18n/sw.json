@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Hakuna kitu karibu hapa. Sogeza ramani au chagua aina nyingine.",
   "{where}: am nächsten {name}, {dir}.": "{where}: kilicho karibu zaidi ni {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kama maandishi: orodha “Karibu”, kitufe {key}.",
-  "Zur Liste „In der Nähe“": "Nenda kwenye orodha “Karibu”"
+  "Zur Liste „In der Nähe“": "Nenda kwenye orodha “Karibu”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Kwa sasa orodha inajua maeneo ya Austria pekee."
  },
  "cats": {
   "sehenswert": "Vivutio",

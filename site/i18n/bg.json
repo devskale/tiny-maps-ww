@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Тук наблизо няма нищо. Премести картата или избери друг вид.",
   "{where}: am nächsten {name}, {dir}.": "{where}: най-близо е {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Като текст: списъкът „Наблизо“, клавиш {key}.",
-  "Zur Liste „In der Nähe“": "Към списъка „Наблизо“"
+  "Zur Liste „In der Nähe“": "Към списъка „Наблизо“",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Засега списъкът познава само места в Австрия."
  },
  "cats": {
   "sehenswert": "Забележителности",

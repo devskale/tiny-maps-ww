@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "لا شيء قريب هنا. حرّك الخريطة أو اختر نوعًا آخر.",
   "{where}: am nächsten {name}, {dir}.": "{where}: الأقرب {name}، {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "كنص: قائمة «بالقرب»، المفتاح {key}.",
-  "Zur Liste „In der Nähe“": "إلى قائمة «بالقرب»"
+  "Zur Liste „In der Nähe“": "إلى قائمة «بالقرب»",
+  "Die Liste kennt bisher nur Orte in Österreich.": "حتى الآن لا تعرف القائمة إلا أماكن في النمسا."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

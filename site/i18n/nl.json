@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Hier is niets in de buurt. Verschuif de kaart of kies een andere soort.",
   "{where}: am nächsten {name}, {dir}.": "{where}: het dichtstbij is {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Als tekst: de lijst ‘In de buurt’, toets {key}.",
-  "Zur Liste „In der Nähe“": "Naar de lijst ‘In de buurt’"
+  "Zur Liste „In der Nähe“": "Naar de lijst ‘In de buurt’",
+  "Die Liste kennt bisher nur Orte in Österreich.": "De lijst kent voorlopig alleen plaatsen in Oostenrijk."
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

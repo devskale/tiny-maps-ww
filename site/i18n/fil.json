@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Walang malapit dito. Galawin ang mapa o pumili ng ibang uri.",
   "{where}: am nächsten {name}, {dir}.": "{where}: pinakamalapit ang {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Bilang text: ang listahang “Malapit”, key {key}.",
-  "Zur Liste „In der Nähe“": "Pumunta sa listahang “Malapit”"
+  "Zur Liste „In der Nähe“": "Pumunta sa listahang “Malapit”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Sa ngayon, mga lugar lang sa Austria ang alam ng listahan."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

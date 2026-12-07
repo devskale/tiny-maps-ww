@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Këtu nuk ka asgjë afër. Lëviz hartën ose zgjidh një lloj tjetër.",
   "{where}: am nächsten {name}, {dir}.": "{where}: më afër është {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Si tekst: lista „Afër“, tasti {key}.",
-  "Zur Liste „In der Nähe“": "Te lista „Afër“"
+  "Zur Liste „In der Nähe“": "Te lista „Afër“",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Deri tani lista njeh vetëm vende në Austri."
  },
  "cats": {
   "sehenswert": "Pamje turistike",

@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Aquí no hi ha res a prop. Mou el mapa o tria un altre tipus.",
   "{where}: am nächsten {name}, {dir}.": "{where}: el més proper és {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Com a text: la llista «A prop», tecla {key}.",
-  "Zur Liste „In der Nähe“": "A la llista «A prop»"
+  "Zur Liste „In der Nähe“": "A la llista «A prop»",
+  "Die Liste kennt bisher nur Orte in Österreich.": "De moment la llista només coneix llocs d'Àustria."
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

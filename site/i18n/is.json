@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Hér er ekkert í grennd. Færðu kortið eða veldu aðra tegund.",
   "{where}: am nächsten {name}, {dir}.": "{where}: næst er {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sem texti: listinn „Í grennd“, lykill {key}.",
-  "Zur Liste „In der Nähe“": "Á listann „Í grennd“"
+  "Zur Liste „In der Nähe“": "Á listann „Í grennd“",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Enn sem komið er þekkir listinn aðeins staði í Austurríki."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

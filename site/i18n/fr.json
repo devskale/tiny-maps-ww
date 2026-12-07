@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Rien à proximité ici. Déplace la carte ou choisis un autre type.",
   "{where}: am nächsten {name}, {dir}.": "{where} : le plus proche est {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "En texte : la liste « À proximité », touche {key}.",
-  "Zur Liste „In der Nähe“": "Aller à la liste « À proximité »"
+  "Zur Liste „In der Nähe“": "Aller à la liste « À proximité »",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Pour l'instant, la liste ne connaît que des lieux en Autriche."
  },
  "cats": {
   "sehenswert": "À voir",

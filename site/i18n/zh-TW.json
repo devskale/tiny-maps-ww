@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "這裡附近沒有任何東西。移動地圖或選擇其他類別。",
   "{where}: am nächsten {name}, {dir}.": "{where}：最近的是 {name}，{dir}。",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "文字版：「附近」清單，按鍵 {key}。",
-  "Zur Liste „In der Nähe“": "前往「附近」清單"
+  "Zur Liste „In der Nähe“": "前往「附近」清單",
+  "Die Liste kennt bisher nur Orte in Österreich.": "目前清單只收錄奧地利的地點。"
  },
  "cats": {
   "sehenswert": "景點",

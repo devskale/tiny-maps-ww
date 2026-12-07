@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Tiada apa-apa berdekatan di sini. Gerakkan peta atau pilih jenis lain.",
   "{where}: am nächsten {name}, {dir}.": "{where}: yang terdekat {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sebagai teks: senarai “Berdekatan”, kekunci {key}.",
-  "Zur Liste „In der Nähe“": "Ke senarai “Berdekatan”"
+  "Zur Liste „In der Nähe“": "Ke senarai “Berdekatan”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Buat masa ini senarai hanya mengenali tempat di Austria."
  },
  "cats": {
   "sehenswert": "Tempat menarik",

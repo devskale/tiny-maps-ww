@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Tu v bližini ni ničesar. Premakni zemljevid ali izberi drugo vrsto.",
   "{where}: am nächsten {name}, {dir}.": "{where}: najbližje je {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kot besedilo: seznam »V bližini«, tipka {key}.",
-  "Zur Liste „In der Nähe“": "Na seznam »V bližini«"
+  "Zur Liste „In der Nähe“": "Na seznam »V bližini«",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Seznam za zdaj pozna le kraje v Avstriji."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

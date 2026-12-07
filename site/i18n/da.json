@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Der er intet i nærheden her. Flyt kortet, eller vælg en anden type.",
   "{where}: am nächsten {name}, {dir}.": "{where}: nærmest er {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som tekst: listen »I nærheden«, tast {key}.",
-  "Zur Liste „In der Nähe“": "Til listen »I nærheden«"
+  "Zur Liste „In der Nähe“": "Til listen »I nærheden«",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Indtil videre kender listen kun steder i Østrig."
  },
  "cats": {
   "sehenswert": "Seværdigheder",

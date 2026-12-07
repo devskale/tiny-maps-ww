@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Bu yerda yaqinda hech narsa yoʻq. Xaritani suring yoki boshqa turni tanlang.",
   "{where}: am nächsten {name}, {dir}.": "{where}: eng yaqini {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Matn sifatida: “Yaqinda” roʻyxati, {key} tugmasi.",
-  "Zur Liste „In der Nähe“": "“Yaqinda” roʻyxatiga oʻtish"
+  "Zur Liste „In der Nähe“": "“Yaqinda” roʻyxatiga oʻtish",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Hozircha roʻyxat faqat Avstriyadagi joylarni biladi."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

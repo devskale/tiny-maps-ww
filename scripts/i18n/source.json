@@ -722,7 +722,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Nothing nearby here. Move the map or pick another kind.",
   "{where}: am nächsten {name}, {dir}.": "{where}: nearest is {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "As text: the “Nearby” list, key {key}.",
-  "Zur Liste „In der Nähe“": "Go to the “Nearby” list"
+  "Zur Liste „In der Nähe“": "Go to the “Nearby” list",
+  "Die Liste kennt bisher nur Orte in Österreich.": "So far the list only knows places in Austria."
  },
  "cats": {
   "sehenswert": "Sights",

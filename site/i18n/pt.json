@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Não há nada por perto aqui. Move o mapa ou escolhe outro tipo.",
   "{where}: am nächsten {name}, {dir}.": "{where}: o mais perto é {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Como texto: a lista «Por perto», tecla {key}.",
-  "Zur Liste „In der Nähe“": "Ir para a lista «Por perto»"
+  "Zur Liste „In der Nähe“": "Ir para a lista «Por perto»",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Por agora a lista só conhece lugares na Áustria."
  },
  "cats": {
   "sehenswert": "Locais de interesse",

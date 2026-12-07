@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Tu w pobliżu nic nie ma. Przesuń mapę lub wybierz inny rodzaj.",
   "{where}: am nächsten {name}, {dir}.": "{where}: najbliżej jest {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Jako tekst: lista „W pobliżu”, klawisz {key}.",
-  "Zur Liste „In der Nähe“": "Do listy „W pobliżu”"
+  "Zur Liste „In der Nähe“": "Do listy „W pobliżu”",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Na razie lista zna tylko miejsca w Austrii."
  },
  "cats": {
   "sehenswert": "Atrakcje",

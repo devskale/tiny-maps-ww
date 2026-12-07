@@ -687,7 +687,8 @@
   "Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.": "Siin lähedal pole midagi. Liiguta kaarti või vali muu liik.",
   "{where}: am nächsten {name}, {dir}.": "{where}: lähim on {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstina: loend „Lähedal“, klahv {key}.",
-  "Zur Liste „In der Nähe“": "Loendisse „Lähedal“"
+  "Zur Liste „In der Nähe“": "Loendisse „Lähedal“",
+  "Die Liste kennt bisher nur Orte in Österreich.": "Loend tunneb seni ainult Austria kohti."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",
