@@ -2562,6 +2562,8 @@ const AIR_ONLINE = "https://air.nenaj.at";
 // (the online relay answers only maps.nenaj.at and world.nenaj.at: elsewhere, a copy run on another computer without its
 // own relay, there are no aircraft rather than failed requests)
 const AIR_BASE = document.documentElement.dataset.air || (/(^|\.)nenaj\.at$/.test(location.hostname) ? AIR_ONLINE : "");
+// the train relay (relay/rail.mjs, docs/trains-europe.md "Real time"): online at rail.nenaj.at, inside the portable app under /rail
+const RAIL_RT = document.documentElement.dataset.rail || (/(^|\.)nenaj\.at$/.test(location.hostname) ? "https://rail.nenaj.at" : "");
 let air = null, airLoading = false, airTimer = 0;
 const airOn = () => localStorage.getItem("tv-air") !== "off";
 const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
@@ -3077,7 +3079,7 @@ async function maybeTrains() {
   trainsLoading = true;
   const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
   const start = (base) => rail.startRail(map, maplibregl, {
-    vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR,
+    vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR, rt: RAIL_RT || null,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
     now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
@@ -3840,7 +3842,10 @@ function showVehicle(v) {
   let shown = "", asked = -1, liveLate = 0;
   const draw = (st) => {
     $("cardKind").hidden = false;
-    $("cardKind").textContent = (train ? [train.num, train.type, tr("Nach Fahrplan, nicht live")] : [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")]).filter(Boolean).join(" · ");
+    // (a train with real time from the train relay: its live position, or how late it runs, and whose reading it is)
+    const rt = train && st.wl != null ? trains?.rtOf?.(v.key) : null;
+    const rtText = rt && (rt.live ? tr("Live-Position") : Math.round(st.wl / 60) >= 2 ? tr("{n} min später", { n: Math.round(st.wl / 60) }) : tr("pünktlich"));
+    $("cardKind").textContent = (train ? [train.num, train.type, rt ? rtText + " · " + rt.credit : tr("Nach Fahrplan, nicht live")] : [tr(kindName), tr(st.live ? "Live-Position" : "Nach Fahrplan")]).filter(Boolean).join(" · ");
     // a stop twice in a row (the last one's two platforms at a loop) is shown once
     // the times as the vehicle really runs; when it runs late, the timetable's time beside them, struck through
     // late as the Wiener Linien count it (the same as the line under the title), known from the reading at once

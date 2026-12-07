@@ -485,6 +485,8 @@ def read_feed(fid, conf, zpath, week_arg=None):
         if m and r["route_id"] in routes:
             if conf["numbers"] == "trip":
                 tsn = (r.get("trip_short_name") or "").split()
+            elif conf["numbers"] == "desc":
+                tsn = [routes[r["route_id"]].get("route_desc") or "", r.get("trip_short_name") or ""]
             else:
                 tsn = (routes[r["route_id"]].get("route_short_name") or "").split()[:1]
             cat = tsn[0] if tsn else ""
@@ -523,7 +525,7 @@ def read_feed(fid, conf, zpath, week_arg=None):
             # (no headsign: the first stop's own, else where it ends)
             head = seq[0][5] or (stops[ids[-1]][0] if ids[-1] in stops else "")
         lab = label(cat, routes[rid]["route_short_name"])
-        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": routes[rid].get("route_short_name") or "" if conf["numbers"] == "route" else "",
+        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": routes[rid].get("route_short_name") or "" if conf["numbers"] in ("route", "desc") else "",
                     "part": [x[:5] for x in part], "beyond": b < len(ids) - 1,
                     "full": [(stops[x[1]][3], x[1], x[2], x[3]) for x in seq if x[1] in stops], "a": a - sum(1 for x in seq[:a] if x[1] not in stops)})
 

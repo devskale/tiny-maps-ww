@@ -2567,5 +2567,288 @@
     ]
    }
   ]
+ },
+ "rlIC2000": {
+  "H": 4.595,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "Re 460 locomotive",
+    "len": 18.5,
+    "doors": []
+   },
+   {
+    "label": "AD 1st + luggage/busines",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "A 1st cl.",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "A 1st cl.",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "WR/WRB restaurant",
+    "len": 26.8,
+    "doors": [
+     6.3
+    ]
+   },
+   {
+    "label": "B 2nd cl.",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "B 2nd cl.",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "B 2nd cl.",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   },
+   {
+    "label": "Bt 2nd cl. cab car (Lok-",
+    "len": 26.8,
+    "doors": [
+     6.3,
+     20.5
+    ]
+   }
+  ]
+ },
+ "rlFVD": {
+  "H": 4.59,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "end car (cab, pantograph",
+    "len": 25.6,
+    "doors": [
+     9.48,
+     18.88
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "end car (cab, pantograph",
+    "len": 25.6,
+    "doors": [
+     6.72,
+     16.12
+    ]
+   }
+  ]
+ },
+ "rlFVD4": {
+  "H": 4.59,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "end car (cab, pantograph",
+    "len": 25.6,
+    "doors": [
+     9.48,
+     18.88
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "intermediate double-deck",
+    "len": 24.9,
+    "doors": [
+     6.69,
+     18.18
+    ]
+   },
+   {
+    "label": "end car (cab, pantograph",
+    "len": 25.6,
+    "doors": [
+     6.72,
+     16.12
+    ]
+   }
+  ]
+ },
+ "rlICN": {
+  "H": 3.95,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "1 end car (cab)",
+    "len": 27.05,
+    "doors": [
+     6.5,
+     25.95
+    ]
+   },
+   {
+    "label": "2 intermediate",
+    "len": 26.9,
+    "doors": [
+     0.9,
+     26.0
+    ]
+   },
+   {
+    "label": "3 AD/WRA (pantograph)",
+    "len": 27.0,
+    "doors": [
+     1.1,
+     15.4,
+     26.0
+    ]
+   },
+   {
+    "label": "4 intermediate",
+    "len": 26.9,
+    "doors": [
+     0.9,
+     25.93
+    ]
+   },
+   {
+    "label": "5 WRA/AD (pantograph)",
+    "len": 27.0,
+    "doors": [
+     1.0,
+     16.7
+    ]
+   },
+   {
+    "label": "6 intermediate",
+    "len": 26.9,
+    "doors": [
+     0.9,
+     26.0
+    ]
+   },
+   {
+    "label": "7 end car (cab)",
+    "len": 27.05,
+    "doors": [
+     1.0,
+     20.25
+    ]
+   }
+  ]
+ },
+ "rlFLIRT": {
+  "H": 3.85,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end car A (cab)",
+    "len": 20.939,
+    "doors": [
+     10.13,
+     15.76
+    ]
+   },
+   {
+    "label": "middle car B",
+    "len": 16.1,
+    "doors": [
+     5.37,
+     11.0
+    ]
+   },
+   {
+    "label": "middle car B (pantograph",
+    "len": 16.1,
+    "doors": [
+     5.37,
+     11.0
+    ]
+   },
+   {
+    "label": "end car A (cab)",
+    "len": 20.939,
+    "doors": [
+     5.18,
+     10.81
+    ]
+   }
+  ]
  }
 }

@@ -139,7 +139,7 @@ export async function startRail(map, maplibregl, opts) {
     return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, beyond: !!q.e, lo: q.lo || null, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
       t: q.t, nums: q.n, far, al: q.al || null, cp: q.cp || null, pt: q.pt || null, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null,
       // (its feeds, by their place in sources; kr: trains keep right where it runs, see vehicles.mjs passing)
-      src, kr: !!q.kr, rough, rs: q.rs || null };
+      src, kr: !!q.kr, rough, rs: q.rs || null, fid: src.map((i) => sources[i]?.id) };
   }).filter(Boolean);
   // a file of trains, its stretches first (a long-distance file with coarse stretches: those, and the fine ones of the
   // regions in view, see fine)
@@ -180,10 +180,39 @@ export async function startRail(map, maplibregl, opts) {
       if (pats.length) again.push(...decode({ ...f, pats }, true));
     }
     for (const p of again) if (!p.rough) rough.delete(p.id);
+    for (const p of again) byId.set(p.id, p);
     if (again.length) veh.swap(again);
   };
 
+  // Real time from the train relay (relay/rail.mjs, opts.rt its address): for the trains of a feed it covers, by their
+  // numbers, how late each runs or where it is; the relay's feeds have the ids of the timetables' feeds (fi, no, es,
+  // fr, eu). rtOf(key): the credit of a trip's reading and whether it is a position, for the card
+  const byId = new Map(), rtSeen = new Map();
+  const RT_FEEDS = new Set(["fi", "no", "es", "fr", "eu"]);
+  const rtFeed = opts.rt ? async (asked, { view }) => {
+    const want = {}, of = [];
+    for (const a of asked) {
+      const p = byId.get(a.pi), num = p?.nums?.[a.j], f = p?.fid?.find((x) => RT_FEEDS.has(x));
+      if (!f || !num) continue;
+      (want[f] ||= new Set()).add(String(num));
+      of.push([a, f, String(num)]);
+    }
+    const n = Object.entries(want).map(([f, s]) => f + ":" + [...s].slice(0, 300).join(".")).join(",");
+    const r = await fetch(`${opts.rt}/?b=${view.map((x) => x.toFixed(3)).join(",")}${n ? "&n=" + n : ""}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    if (!r) return null;
+    const got = new Map(r.t.map(([f, num, d, x, y, ts]) => [f + ":" + num, { d, x, y, ts }])), out = [];
+    for (const [a, f, num] of of) {
+      const g = got.get(f + ":" + num);
+      if (!g) continue;
+      const credit = r.src[f]?.credit || f;
+      if (g.x != null && g.ts) { out.push({ key: a.key, at: [g.x, g.y], ts: g.ts }); rtSeen.set(a.key, { credit, live: true }); }
+      else if (g.d != null) { out.push({ key: a.key, sec: g.d, ki: Math.min(a.k + 1, (byId.get(a.pi)?.s.length || 2) - 1) }); rtSeen.set(a.key, { credit, live: false }); }
+    }
+    if (rtSeen.size > 3000) rtSeen.clear();
+    return out;
+  } : null;
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
+    feed: rtFeed,
     colour: (line, own) => own,
     now: opts.now, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
     lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, farZoom, lifted: () => false, trains: true, keep: opts.keep || null,
@@ -219,7 +248,7 @@ export async function startRail(map, maplibregl, opts) {
       busy.add(k);
       jobs.push(loadFile(k, k[0] === "l").then((list) => {
         busy.delete(k);
-        if (list) { have.add(k); for (const p of list) if (p.rough) rough.add(p.id); veh.add(list); }
+        if (list) { have.add(k); for (const p of list) { if (p.rough) rough.add(p.id); if (!byId.has(p.id)) byId.set(p.id, p); } veh.add(list); }
       }));
     }
     await Promise.all(jobs);
@@ -236,6 +265,8 @@ export async function startRail(map, maplibregl, opts) {
     remove() { on = false; map.off("moveend", update); veh.remove(); },
     // the feeds the trains come from: [{credit, licence, licence_url, source, from, to}], and a pattern's own
     sources, sourcesOf: (p) => (p?.src || [0]).map((i) => sources[i]).filter(Boolean), staleOf,
+    // (a trip's real time: {credit, live} once the relay has had it, else null)
+    rtOf: (key) => rtSeen.get(key) || null,
     from: index.from, to: index.to,
   };
 }

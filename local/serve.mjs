@@ -7,6 +7,7 @@
 //   the portable app is this file compiled with Deno, see .github/workflows/portable.yml
 import worker from "../worker.js";
 import { createRelay } from "../relay/air.mjs";
+import { createRailRelay } from "../relay/rail.mjs";
 
 const SITE = new URL("../site/", import.meta.url);
 const PORT = Number(Deno.env.get("PORT")) || 8787;
@@ -105,6 +106,9 @@ const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH
 // addresses. It reads the open ADS-B data only while a map looks at aircraft, at most once a second. AIR=off leaves
 // it out (no aircraft, no setting); AIR_REPLAY=file plays a recorded reading instead of asking the internet
 const AIR = Deno.env.get("AIR") !== "off" ? createRelay({ origins: "", always: "", base: "/air" }) : null;
+// the trains' real time: the train relay (relay/rail.mjs) under /rail, reading a feed only while a map looks at its
+// trains; RAIL_RT=off leaves it out
+const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off" ? createRailRelay({ origins: "", base: "/rail", quiet: true }) : null;
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
@@ -113,6 +117,7 @@ function serve(port, sub) {
     if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(request.headers.get("host") || "")) return new Response("not here", { status: 403 });
     const url = new URL(request.url);
     if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
+    if (RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/"))) return RAIL.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     // the visitor's country, which Cloudflare adds to every request online (worker.js opens the world over it): here
     // Austria, as this program opened before the world moved to its start page; COUNTRY=DE ./tiny-maps or ?cc=DE in the
@@ -136,7 +141,7 @@ function serve(port, sub) {
     // the pages learn both local addresses: the hand-over page goes on to the first, the maps know the second as the
     // world's former address (see OLD_WORLD in app.js)
     if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
-      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}`);
+      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}${RAIL ? ' data-rail="/rail"' : ""}`);
       const out = new Response(html, res);
       // no https here, so no HSTS
       out.headers.delete("Strict-Transport-Security");
