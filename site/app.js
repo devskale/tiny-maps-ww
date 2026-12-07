@@ -1858,7 +1858,8 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 {
   const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
   const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi"), los = navi && h.has("los") && PHONE_APP;
-  if (navi) { h.delete("navi"); h.delete("los"); writeHash(h); }
+  // (navi and los belong to a search from the app when there is no goal: #suche=, below)
+  if (navi && h.has("ziel")) { h.delete("navi"); h.delete("los"); writeHash(h); }
   if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
     if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
     if (name) $("goalInput").value = name;
@@ -1884,7 +1885,7 @@ let appGo = null;
   if (q) {
     for (const k of ["suche", "navi", "los"]) h.delete(k);
     writeHash(h);
-    map.once("idle", () => { appSearch(q, { navi, los }).catch(() => {}); });
+    map.once("idle", () => { appSearch(q, { navi, los }).catch((e) => console.warn("app search", e)); });
   }
 }
 async function appSearch(q, how) {
@@ -1910,8 +1911,8 @@ async function appSearch(q, how) {
 function appTake(it, how) {
   $("goalInput").value = it.name;
   setWaypoint(it.pos, it.real || it.name);
-  map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
   if (how?.navi) openTake({ resume: true, auto: !!how.los });
+  else map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
 }
 /* ---------- sharing: one link for what is open, made from this page's own address (maps.nenaj.at, world.nenaj.at,
    the portable app on localhost alike), no request to the server, nothing about the person in it. The kinds:
