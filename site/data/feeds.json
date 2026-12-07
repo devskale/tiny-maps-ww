@@ -97,6 +97,7 @@
    "kind": "gtfsrt-tu",
    "via": "direct",
    "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT",
+   "relay": "/raw/no-rut",
    "headers": {
     "ET-Client-Name": "nenaj-tinymaps"
    },

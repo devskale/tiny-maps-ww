@@ -183,6 +183,14 @@ self.addEventListener("fetch", (e) => {
     // country the visitor is in now, not the one of the last visit; an address that leads elsewhere (/welt, /germany)
     // is followed and not kept
     if (req.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html" || /^\/[a-z0-9-]+\/?$/.test(url.pathname))) return e.respondWith(page(req, e));
+    // a shared link of a page (/s/wien?s=...&n=...#...): the Worker sends it on to the page; without a network the
+    // same here, so the kept page opens with the link's hash (the preview's query is not kept anywhere)
+    const shared = req.mode === "navigate" && url.searchParams.has("s") ? /^\/s\/([a-z0-9-]{1,40})$/.exec(url.pathname) : null;
+    // (also when the Worker cannot answer: its daily limit reached, an error; the page itself is a file and opens)
+    if (shared) {
+      const away = () => Response.redirect(new URL(shared[1] === "welt" ? "/" : "/" + shared[1], url.origin).href, 302);
+      return e.respondWith(fetch(req).then((res) => (res.ok || res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400) ? res : away()), away));
+    }
     // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
     const v = url.searchParams.get("v");
     // (MapLibre names its worker with its own version, ?v=6.20.0: kept too, else the map cannot start offline)
