@@ -560,10 +560,11 @@ export function flown(p, trail = []) {
   for (const q of trail) {
     if (first && q[0] >= first[0] - 1) continue;
     const o = { lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 };
-    if (!q[3]) {
+    // (and those "in the air" but within 15 m of the field's height on a runway: a transponder that switched over as
+    // its take-off roll began, the barometric height a step or two over the ground; they are on the runway too)
+    if (!q[3] || o.h < 15) {
       const s = icao && GROUND?.runwayLL ? GROUND.runwayLL(icao, o.lat, o.lon) : null;
-      if (!s) continue;
-      o.lat = s.lat; o.lon = s.lon;
+      if (s) { o.lat = s.lat; o.lon = s.lon; o.h = 0; } else if (!q[3]) continue;
     }
     raw.push(o);
   }

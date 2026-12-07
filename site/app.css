@@ -1562,7 +1562,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .flying .foot { opacity: .75; }
 /* (the radar shows the map round the aircraft, see app.js syncRadar; where the bar needs its room, up to 1000 px, and in
    the cockpit, where it is hidden, the bar may use the whole width) */
-@media (max-width: 1000px) { .flying .radar { display: none; } .flying .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); } }
+@media (max-width: 1000px) and (min-width: 641px) { .flying .radar { display: none; } .flying .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); } .flying .foot { left: var(--edge-l); } }
 body.in-cockpit .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
 .flying .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 8px); }
 .flying .bezirk { font-size: 34px; -webkit-text-stroke-width: 4px; }
@@ -1658,6 +1658,11 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
   .fly-views button { padding: 14px 9px; font-size: 13px; letter-spacing: .02em; }
   .fly-deck button { padding: 0 7px; font-size: 13px; }
   .fly-row { gap: 6px; }
+  /* (in the cockpit the row ran past both edges of the screen: there the route button is its dot alone, and anything
+     still too wide goes onto a second line instead of off the screen) */
+  .fly-row:has(.fly-deck:not([hidden])) .fly-word { display: none; }
+  .fly-row:has(.fly-deck:not([hidden])) .fly-route { padding: 0 12px; }
+  .fly-row { flex-wrap: wrap; justify-content: center; }
 }
 
 /* riding along: the card's fold chevron (only then), and the folded card: its head and the ride buttons, no stops */

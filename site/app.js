@@ -6285,7 +6285,8 @@ function buildFlyHud() {
   });
   deck.append(lab);
   f.deck = deck;
-  const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
+  // (its word in a span of its own: on a narrow phone in the cockpit, beside the 3D/2D switch, only the dot shows)
+  const rb = el("button", "fly-route"); rb.type = "button"; rb.setAttribute("aria-label", tr("Route")); rb.append(el("span", "fly-dot"), el("span", "fly-word", tr("Route")));
   rb.querySelector(".fly-dot").style.background = f.colour;
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
   f.routeBtn = rb;
