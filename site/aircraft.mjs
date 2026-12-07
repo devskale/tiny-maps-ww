@@ -874,6 +874,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // (selHex: the aircraft whose card is open: kept at every zoom, also further out than the others are shown, never
   // thinned out, and asked of the relay by name like the one flown along with)
   let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null, selHex = null;
+  // (the aircraft followed, see xray(); its model and its number among that model's in this frame)
+  let xrayHex = null, xrayMi = -1, xrayI = 0;
   const km = (la1, lo1, la2, lo2) => {
     const a = Math.sin(((la2 - la1) * R) / 2) ** 2 + Math.cos(la1 * R) * Math.cos(la2 * R) * Math.sin(((lo2 - lo1) * R) / 2) ** 2;
     return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
@@ -1205,6 +1207,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const tm = (now - t0Clock) / 1000;
       // (the unit of the positions: Mercator units flat, the earth's radius on the globe)
       const unit = gt ? RU : EARTH * Math.cos(c.lat * R);
+      xrayMi = -1;
       for (const d of drawn) {
         const { p, x, y, hz, s, mi, mpu, u } = d, sp = p.spec, h = p.pose.h, lon = p.pose.lon * R, lat = p.pose.lat * R;
         const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), [cr, cg, cb] = hex3(p.colour);
@@ -1214,6 +1217,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
           if (gt) { const P = sphere(p.pose.lon, p.pose.lat, up); inst[i] = P[0] - O[0]; inst[i + 1] = P[1] - O[1]; inst[i + 2] = P[2] - O[2]; }
           inst[i + 16] = lon; inst[i + 17] = lat; inst[i + 18] = up;
         };
+        if (p.hex === xrayHex && mi < SHADOW) { xrayMi = mi; xrayI = at[mi]; }
         let i = at[mi]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
@@ -1303,6 +1307,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // aircraft near the window got a border many pixels thick: none in the cockpit view, the aircraft are big there)
         if (!hidden) {
           gl.uniform1f(prog.u.u_outline, 1);
+          // the aircraft followed, where a house (a terminal, a hangar) hides it: its outline's dark shape through the
+          // house, at 60 %, as a followed vehicle's x-ray (vehicles.mjs)
+          if (xrayMi >= 0 && !sep) {
+            gl.depthFunc(gl.GREATER); gl.blendColor(0, 0, 0, 0.6); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+            drawMesh(xrayMi, starts[xrayMi] + xrayI, 1);
+            gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          }
           for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
         }
         gl.uniform1f(prog.u.u_outline, 0);
@@ -1610,6 +1621,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
     ride(hex) { rideHex = hex || null; RIDE = rideHex; schedule(0); },
+    // (the aircraft followed in app.js, or null: seen through the houses that hide it)
+    xray(hex) { xrayHex = hex || null; map.triggerRepaint(); },
     // (the aircraft whose card is open, or null)
     select(hex) { const was = selHex; selHex = hex || null; if (selHex !== was) { schedule(0); map.triggerRepaint(); } },
     // (read only, for the departure's sounds in flying along, site/departure.mjs: where on its airport's taxiway network

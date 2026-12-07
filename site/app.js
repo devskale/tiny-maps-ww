@@ -4258,6 +4258,8 @@ function startFollow(what) {
     f.drawnAt = t;
   };
   map.on("render", f.drawn);
+  // (seen through the houses that hide it, see vehicles.mjs xray)
+  if (f.key != null) vehOf(f.key)?.xray?.(f.key); else if (f.hex) air?.xray?.(f.hex);
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
@@ -4333,6 +4335,122 @@ function followZoomMax(w, pitch) {
   const C = (40075016.686 * Math.cos((w.lat * Math.PI) / 180)) / 512;
   return Math.log2((1.5 * map.getCanvasContainer().clientHeight * C) / (s + m));
 }
+/* ---------- following: the houses kept out of the way, as a game's camera does. Where a house stands between the
+   camera and the followed vehicle (in the old town's lanes at the 3D button's tilt of 56 degrees, most of the way), the
+   camera tilts less, by at most 20 degrees, or turns by at most 10 if that alone clears it; what that cannot clear the
+   vehicle's x-ray shows (vehicles.mjs xray). Raised at once, let go only after 3 s and when the view the person chose is
+   clear also where the vehicle will be in 1.5 and 3 s (a bus along a lane otherwise pumped the camera down and up eight
+   to seventeen times a minute). A hand on the map makes its view the chosen one. Zooming in cannot help: the line from
+   the camera rises at cot(tilt) at any zoom ---------- */
+const SIGHT = { every: 200, most: 20, turn: 10, hold: 3000, ahead: [1500, 3000], margin: 2, eye: 1.5, refresh: 3000, moved: 15, quiet: 1500 };
+// (the candidates, least change first: tilting less in steps of 5 degrees, then a turn of 5 or 10 degrees alone)
+const SIGHT_TRY = [...Array.from({ length: SIGHT.most / 5 + 1 }, (_, i) => [i * 5, 0]), [0, 5], [0, -5], [0, 10], [0, -10]];
+// the houses near the vehicle as drawn, in metres from a point beside it: those it can stand behind for a tilt 20
+// degrees less or a small turn, now and a few seconds on, a box round it reaching down to the camera's side of the
+// screen (1 to 3 ms on a computer, 3 to 8 at a phone's pace: asked again only after 15 m, a zoom by half a step or 3 s;
+// each check against them takes under 0.1 ms)
+function sightHouses(f, T, now) {
+  const H = f.sight.houses;
+  if (H && now - H.at < SIGHT.refresh && Math.abs(map.getZoom() - H.zoom) < 0.5 && Math.hypot((T.lng - H.lng) * H.kx, (T.lat - H.lat) * H.ky) < SIGHT.moved) return H;
+  const t0 = performance.now(), R = Math.PI / 180, kx = 111320 * Math.cos(T.lat * R), ky = 110540;
+  const layers = ["haus-3d", "haus-wien", "kirchen"].filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+  const pt = map.project([T.lng, T.lat]), r = Math.min(300, 45 / ((40075016.686 * Math.cos(T.lat * R)) / 512 / 2 ** map.getZoom()));
+  const out = [];
+  if (layers.length) for (const ft of map.queryRenderedFeatures([[pt.x - r * 0.75, pt.y - r / 2], [pt.x + r * 0.75, pt.y + r]], { layers })) {
+    const q = ft.properties, h = q.render_height ?? q.h ?? 12, base = q.render_min_height ?? q.b ?? 0;
+    const polys = ft.geometry.type === "Polygon" ? [ft.geometry.coordinates] : ft.geometry.type === "MultiPolygon" ? ft.geometry.coordinates : [];
+    for (const poly of polys) {
+      const ring = poly[0].map(([x, y]) => [(x - T.lng) * kx, (y - T.lat) * ky]);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      out.push({ ring, h, base, box: [x0, y0, x1, y1] });
+    }
+  }
+  f.sight.houses = { at: now, lng: T.lng, lat: T.lat, kx, ky, polys: out, zoom: map.getZoom() };
+  f.sight.qms = performance.now() - t0;
+  return f.sight.houses;
+}
+// whether a house stands on the line from the camera (for a zoom, tilt and turn; 1.5 screen heights from the map's
+// middle along the line of sight) to the vehicle at (vx, vy) metres from the houses' point, 1.5 m up; margin: the
+// houses that much taller (to let go only with room to spare)
+function sightBlocked(H, vx, vy, zoom, pitch, bearing, margin) {
+  const R = Math.PI / 180, D = (1.5 * map.getCanvasContainer().clientHeight * 40075016.686 * Math.cos(H.lat * R)) / 512 / 2 ** zoom;
+  const back = D * Math.sin(pitch * R), cx = -Math.sin(bearing * R) * back, cy = -Math.cos(bearing * R) * back, cz = D * Math.cos(pitch * R), hv = SIGHT.eye;
+  const sx0 = Math.min(vx, vx + cx), sx1 = Math.max(vx, vx + cx), sy0 = Math.min(vy, vy + cy), sy1 = Math.max(vy, vy + cy);
+  for (const P of H.polys) {
+    const b = P.box;
+    if (b[2] < sx0 || b[0] > sx1 || b[3] < sy0 || b[1] > sy1) continue;
+    const r = P.ring;
+    // (a house round the vehicle itself, a hall or a passage: nothing to do about it)
+    let inside = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > vy) !== (r[j][1] > vy) && vx < ((r[j][0] - r[i][0]) * (vy - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside;
+    if (inside) continue;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const ax = r[j][0] - vx, ay = r[j][1] - vy, ex = r[i][0] - r[j][0], ey = r[i][1] - r[j][1], den = cx * ey - cy * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = (ax * ey - ay * ex) / den, u = (ax * cy - ay * cx) / den;
+      if (t <= 0 || t >= 1 || u < 0 || u > 1) continue;
+      const z = hv + (cz - hv) * t;
+      if (z >= P.base && z <= P.h + margin) return true;
+    }
+  }
+  return false;
+}
+// the least change of the chosen view that clears the line at every one of the vehicle's places, or null
+function sightSolve(H, at, zoom, view, margin) {
+  for (const [dp, db] of SIGHT_TRY) {
+    if (view.pitch - dp < 0) break;
+    if (at.every(([x, y]) => !sightBlocked(H, x, y, zoom, view.pitch - dp, view.bearing + db, margin))) return { dp, db };
+  }
+  return null;
+}
+// one step: the tilt and turn to draw now, or null (as the person left them)
+function sightStep(f, T, now, dt, moving) {
+  const S = (f.sight ||= { view: null, cor: { dp: 0, db: 0 }, target: { dp: 0, db: 0 }, setAt: -1e9, checkAt: 0, quiet: 0, sent: null });
+  const pitch = map.getPitch(), bearing = map.getBearing();
+  // (a hand, a key or an ease on the map: its tilt and turn are the chosen ones from then on, nothing changed meanwhile)
+  if (moving) { S.quiet = now + SIGHT.quiet; return null; }
+  if (!S.view || (S.sent && (Math.abs(pitch - S.sent[0]) > 0.01 || Math.abs(((bearing - S.sent[1] + 540) % 360) - 180) > 0.01))) {
+    if (S.view) S.quiet = now + SIGHT.quiet;
+    S.view = { pitch, bearing }; S.cor = { dp: 0, db: 0 }; S.target = { dp: 0, db: 0 }; S.sent = [pitch, bearing];
+  }
+  const cost = (c) => c.dp + 2 * Math.abs(c.db), cur = S.cor, zoom = map.getZoom();
+  // (only on the ground and above it (not an aircraft aloft, not a U-Bahn in its tunnel), close enough for the houses,
+  // tilted; nothing new right after a hand)
+  if (zoom < 15 || S.view.pitch < 12 || T.h > 0.5) S.target = { dp: 0, db: 0 };
+  else if (now >= S.quiet && now - S.checkAt >= SIGHT.every) {
+    S.checkAt = now;
+    if (f.key != null && vehOf(f.key)?.state?.(f.key)?.under) S.target = { dp: 0, db: 0 };
+    else {
+      const t1 = performance.now(), tg = S.target;
+      const qAt = f.sight.houses?.at, H = sightHouses(f, T, now);
+      const vx = (T.lng - H.lng) * H.kx, vy = (T.lat - H.lat) * H.ky;
+      // (where it will be: on at the pace of its last two drawn frames, see followAhead)
+      const a = f.p0, b = f.p1, ms = a && b ? b[2] - a[2] : 0;
+      const ahead = SIGHT.ahead.map((s) => (ms > 4 && ms < 150 ? [vx + ((b[0] - a[0]) * H.kx * s) / ms, vy + ((b[1] - a[1]) * H.ky * s) / ms] : [vx, vy]));
+      if (sightBlocked(H, vx, vy, zoom, S.view.pitch - tg.dp, S.view.bearing + tg.db, 0)) {
+        // hidden: at once to the least change that clears it now and 1.5 s on, if that is more; less, or none within
+        // the limits (the x-ray shows it then), only once the last change has held
+        const t = sightSolve(H, [[vx, vy], ahead[0]], zoom, S.view, 0) || { dp: 0, db: 0 };
+        if ((t.dp !== tg.dp || t.db !== tg.db) && (cost(t) > cost(tg) || now - S.setAt >= SIGHT.hold)) { S.target = t; S.setAt = now; }
+      } else if (cost(tg) > 0 && now - S.setAt >= SIGHT.hold) {
+        // clear: less change once it has held, if that is clear with room to spare now and ahead
+        const t = sightSolve(H, [[vx, vy], ...ahead], zoom, S.view, SIGHT.margin);
+        if (t && cost(t) < cost(tg)) { S.target = t; S.setAt = now; }
+      }
+      // (the check's own time, without looking the houses up again: that is qms)
+      S.ms = performance.now() - t1 - (H.at !== qAt ? S.qms : 0);
+    }
+  }
+  // (eased, in about half a second)
+  const k = reduceMotion ? 1 : Math.min(1, dt * 2.5);
+  cur.dp += (S.target.dp - cur.dp) * k; cur.db += (S.target.db - cur.db) * k;
+  if (Math.abs(cur.dp - S.target.dp) < 0.01) cur.dp = S.target.dp;
+  if (Math.abs(cur.db - S.target.db) < 0.01) cur.db = S.target.db;
+  const want = [S.view.pitch - cur.dp, S.view.bearing + cur.db];
+  if (Math.abs(want[0] - pitch) < 0.005 && Math.abs(((want[1] - bearing + 540) % 360) - 180) < 0.005) return null;
+  return want;
+}
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
 function followAt(f, now) {
@@ -4346,7 +4464,7 @@ function followAt(f, now) {
   // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
   // has opened, the trip is drawn then)
   const vehicles = vehOf(f.key), next = vehicles?.turnedInto?.(f.key);
-  if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = followName(shownVehicle) || f.name; followButton(); } }
+  if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; vehicles.xray?.(next); f.name = followName(shownVehicle) || f.name; followButton(); } }
   // (its next trip not drawn yet: where the timetable has that one, as before)
   const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
   return at ? followAhead(f, at) : null;
@@ -4404,16 +4522,19 @@ function followStep(ts) {
   // (an aircraft at 210 m/s seen at zoom 12.5: 8 to 14 px). And the frame the gate held for this step drawn now: a
   // + or - started at 30 a second was held until the gate's timer, 0.13 s without a frame, then the zoom half done
   // and the vehicle a step on in one frame)
-  if (moving) { try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
-  // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
+  if (moving) { sightStep(f, T, now, dt, true); try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
   // (an aircraft closer than its closest zoom, as it climbs or as following began: eased out to it in a quarter second)
   const zMax = followZoomMax(f.want, pitch), z = map.getZoom();
   let zoom = null;
   if (z > zMax + 1e-4) { zoom = z - (z - zMax) * Math.min(1, dt * 4); if (zoom - zMax < 0.002) zoom = zMax; }
+  // (a house in the way: the tilt and the turn that clear it, see sightStep)
+  const sight = sightStep(f, T, now, dt, false);
+  // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (zoom != null || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
+  if (zoom != null || sight || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
     f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}) }); } catch {}
+    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}), ...(sight ? { pitch: sight[0], bearing: sight[1] } : {}) }); } catch {}
+    if (f.sight) f.sight.sent = [map.getPitch(), map.getBearing()];
   }
   if (followGate.held) followPaint();
 }
@@ -4422,6 +4543,7 @@ function stopFollow(note = "") {
   if (!f) return;
   cancelAnimationFrame(f.raf);
   map.off("render", f.drawn);
+  if (f.key != null) vehOf(f.key)?.xray?.(null); else if (f.hex) air?.xray?.(null);
   following = null;
   followGate(false);
   map.setTransformCameraUpdate?.(f.camWas ?? null);
@@ -4464,7 +4586,7 @@ function toggleFollow() {
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
-if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every, lag: following.lag };
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every, lag: following.lag, sight: following.sight && { view: following.sight.view, cor: following.sight.cor, target: following.sight.target, ms: following.sight.ms, qms: following.sight.qms } };
 // (?test: a key that is drawn nowhere, as a trip that has left the map)
 if (new URLSearchParams(location.search).has("test")) window.__followLose = () => { if (following && !following.hex) following.key = -1; };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
