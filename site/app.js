@@ -1566,8 +1566,9 @@ function setRoute(r) {
   ] } : empty;
   map.getSource("route")?.setData(fc);
   radar?.getSource("route")?.setData(fc);
-  showRoadworks(r && mode === "auto" ? r.line : null);
+  worksReady = showRoadworks(r && mode === "auto" ? r.line : null).catch(() => {});
 }
+let worksReady = Promise.resolve();   // (the roadworks on the route on screen are looked up)
 // Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
 // far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
 let carSeq = 0;
@@ -1615,11 +1616,13 @@ async function updateRoute() {
     r = await osrmRoute(from, wp.pos, profile).catch(() => null);
   }
   if (seq !== carSeq || waypoint !== wp) return;
+  setRoute(r || null);
+  // (the line about roadworks on the way comes with the route when it is quick: the sheet moves once, not twice)
+  if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp) return; }
   // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
   $("tripOptions").hidden = true; $("tripLegs").hidden = true;
   tripList = [];
-  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
-  setRoute(r);
+  if (!r) { label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
   $("navGo").hidden = !!startPick || !player.pos;
   if (!$("navGo").hidden) gpsWarm(true);
   label.textContent = fmtDist(r.metres);
