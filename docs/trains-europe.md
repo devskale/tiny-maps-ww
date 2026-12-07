@@ -96,19 +96,37 @@ Requests to send (short; German where the operator answers in German):
   shows trains moving by their timetable. Your GTFS file at publico.cp.pt/gtfs/gtfs.zip has no licence stated. May I
   use it on the map, with the credit 'CP – Comboios de Portugal' on each train and a link to your data? Is there a
   licence (for example CC BY 4.0) I should name? Thank you very much."
-- **HŽPP (Croatia), English:** the same, for hzpp.hr/Media/Default/GTFS/GTFS_files.zip, noting that data.gov.hr shows
-  "Licence not specified".
-- **Estonia (Regionaal- ja Põllumajandusministeerium), English:** the same, for the national GTFS (Elron's trains),
-  asking whether "freely available to all" means an open licence such as CC BY 4.0 and what credit to show.
-- **Lithuania (visimarsrutai.lt / LTG Link), English:** asking whether LTG Link's trains are published as GTFS, and
-  under which licence.
-- **Správa železnic / CIS JŘ (Czechia), English or Czech:** asking under which terms the timetable files at
-  portal.cisjr.cz/pub/draha/celostatni/szdc/ may be shown on a free public map, with which credit.
-- **SNCB / NMBS (Belgium), English:** asking whether the static GTFS on transportdata.be may be shown on a free public
-  map without signing a licence, and with which credit.
-- **Trenitalia / Italo via the Italian access point, English:** asking for the licence of the NeTEx timetables on
-  the national access point (cciss.it), or a GTFS, for a free public map.
-- **Irish Rail, English:** asking whether the positions from api.irishrail.ie/realtime may be shown on a free public
-  map, with which credit.
-- **Amtrak, English:** asking for a written licence for the GTFS at content.amtrak.com/content/gtfs/GTFS.zip for a
-  free, non-commercial map with credit to Amtrak.
+- **HŽPP (Croatia), English:** "Hello, I run tiny maps (maps.nenaj.at), a free, non-commercial open-source map that
+  shows trains moving by their timetable. Your GTFS file at hzpp.hr/Media/Default/GTFS/GTFS_files.zip is listed on
+  data.gov.hr with 'Licence not specified'. May I use it on the map, with the credit 'HŽ Putnički prijevoz' on each
+  train and a link to your data? Is there a licence (for example CC BY 4.0) I should name? Thank you very much."
+- **Estonia (Regionaal- ja Põllumajandusministeerium), English:** "Hello, I run tiny maps (maps.nenaj.at), a free,
+  non-commercial open-source map that shows trains moving by their timetable. Your national GTFS, with Elron's trains,
+  is described as freely available to all. Does that mean an open licence such as CC BY 4.0, and which credit should
+  I show on each train? Thank you very much."
+- **Lithuania (LTG Link, cc visimarsrutai.lt), English:** "Hello, I run tiny maps (maps.nenaj.at), a free,
+  non-commercial open-source map that shows trains moving by their timetable. Are LTG Link's passenger trains
+  published as GTFS (or another open timetable format), and under which licence? I would show 'LTG Link' as the
+  credit on each train, with a link to the data. Thank you very much."
+- **Správa železnic (Czechia), English:** "Hello, I run tiny maps (maps.nenaj.at), a free, non-commercial open-source
+  map that shows trains moving by their timetable. The national timetable files at
+  portal.cisjr.cz/pub/draha/celostatni/szdc/ have no licence stated. May I show the passenger trains from them on the
+  map, with the credit 'Správa železnic' on each train and a link to the portal? Is there a licence I should name?
+  Thank you very much."
+- **SNCB / NMBS (Belgium), English:** "Hello, I run tiny maps (maps.nenaj.at), a free, non-commercial open-source map
+  that shows trains moving by their timetable. May I use your static GTFS (transportdata.be) on the map, with the
+  credit 'SNCB/NMBS' on each train and a link to your data, without a signed licence? If one is needed, could you tell
+  me its terms? Thank you very much."
+- **Trenitalia and Italo (via the Italian access point), English:** "Hello, I run tiny maps (maps.nenaj.at), a free,
+  non-commercial open-source map that shows trains moving by their timetable. The NeTEx timetables on Italy's national
+  access point (cciss.it) have no licence stated. May I show your long-distance and regional trains from them, with
+  your name as the credit on each train and a link to the data? Is there a licence, or a GTFS, you would point me to?
+  Thank you very much."
+- **Irish Rail, English:** "Hello, I run tiny maps (maps.nenaj.at), a free, non-commercial open-source map that shows
+  trains moving by their timetable. May I show the train positions from api.irishrail.ie/realtime on the map, fetched
+  once a minute by one server for all visitors, with the credit 'Iarnród Éireann / Irish Rail' and a link to your
+  API? Is there a licence I should name? Thank you very much."
+- **Amtrak, English:** "Hello, I run tiny maps (maps.nenaj.at), a free, non-commercial open-source map that shows
+  trains moving by their timetable. May I use your GTFS (content.amtrak.com/content/gtfs/GTFS.zip) on the map, with
+  the credit 'Amtrak' on each train and a link to your data? Is there a written licence I should name? Thank you very
+  much."
