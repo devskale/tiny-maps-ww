@@ -70,6 +70,14 @@ const fake = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, async
     return json({ features: [photonFeature(q.get("q"), 16.3725, 48.2083, { bbox: q.get("bbox") })] });
   }
   if (host === "photon.komoot.io" && path === "/reverse") return json({ features: [photonFeature("", Number(q.get("lon")), Number(q.get("lat")))] });
+  // our own address search (GEOCODER_URL): Photon's answer; "nomi..." makes it fail, so komoot's Photon is asked
+  if (host === "geocoder" && path === "/api") {
+    if ((q.get("q") || "").includes("nomi")) return json({ message: "error" }, 500);
+    // (a place beyond the border: marked, the relay asks komoot for it)
+    if ((q.get("q") || "").includes("Muenchen")) return new Response(JSON.stringify({ features: [photonFeature("own Muenchen", 11.57, 48.13)] }), { headers: { "Content-Type": "application/json", "X-Geocoder-Abroad": "1" } });
+    return json({ features: [photonFeature(q.get("q"), 16.3725, 48.2083, { bbox: q.get("bbox") })] });
+  }
+  if (host === "geocoder" && path === "/health") return json({ ok: true, index: { built: "test", entries: 1 }, ms: { p95: 1 } });
   if (host === "nominatim.openstreetmap.org") return json([{ name: q.get("q"), lon: "16.3725", lat: "48.2083", display_name: "x", address: { road: "Graben", house_number: "1", city: "Wien" } }]);
   if (host === "routing.openstreetmap.de") return json({ code: "Ok", routes: [{ distance: 812.4, duration: 95.2, geometry: { coordinates: [[16.3725, 48.2083], [16.375, 48.209], [16.38, 48.21]] },
     legs: [{ steps: [{ maneuver: { type: "depart", location: [16.3725, 48.2083] }, name: "Graben", distance: 400 }, { maneuver: { type: "arrive", location: [16.38, 48.21] }, name: "", distance: 0 }] }] }] });
@@ -103,7 +111,7 @@ const PORT = 20000 + Math.floor(Math.random() * 20000), RELAY = `http://127.0.0.
 const child = new Deno.Command(DENO, {
   args: ["run", "--no-prompt", `--allow-net=${HOSTS.join(",")},127.0.0.1:${PORT},127.0.0.1:${fake.addr.port}`, "--allow-env", `--allow-read=${REPO}`, `${REPO}/relay/api.mjs`],
   env: { API_PORT: String(PORT), API_TRUST_PROXY: "1", API_ALLOW_LOCAL: "1", API_PER_SEC: "10", API_PER_MIN: "300", LIVE_EVERY: "120", LIVE_FRESH: "25", DENO_NO_UPDATE_CHECK: "1",
-    API_UPSTREAM_OVERRIDE: HOSTS.map((h) => `${h}=${FAKE}/${h}`).join(",") },
+    API_UPSTREAM_OVERRIDE: HOSTS.map((h) => `${h}=${FAKE}/${h}`).join(","), GEOCODER_URL: `${FAKE}/geocoder` },
   stdout: "piped", stderr: "piped",
 }).spawn();
 let logs = "";
@@ -152,6 +160,12 @@ try {
       `${path.split("?")[0]} answers`, `(${res.status}, ${res.headers.get("Cache-Control")}, ${Math.round(performance.now() - t0)} ms)`);
     if (path.startsWith("/api/live2")) check(res.headers.get("X-Live-Every") === "120" && res.headers.get("X-Live-Fresh") === "25" && /X-Live-Every/.test(res.headers.get("Access-Control-Expose-Headers") || ""), "live2 tells the pace, readable cross-origin");
   }
+  // the search in Austria: our own address search first, komoot's Photon not asked; it failing ("nomi..."): komoot
+  const own = asked.slice(n0).filter((a) => a.host === "geocoder" && a.path === "/api");
+  const kom = asked.slice(n0).filter((a) => a.host === "photon.komoot.io" && a.path === "/api/");
+  check(own.some((a) => a.query.includes("Stephansplatz") && a.query.includes("bbox")) && !kom.some((a) => a.query.includes("Stephansplatz")),
+    "a search in Austria: the own geocoder answers, komoot is not asked", `(${own.length} own, ${kom.length} komoot)`);
+  check(own.some((a) => a.query.includes("nomisearch")) && kom.some((a) => a.query.includes("nomisearch")), "the own geocoder failing: komoot's Photon instead");
   // the user agent the services see: tiny maps and its source, never beginning with "tiny" (data.wien.gv.at)
   const uas = new Set(asked.slice(n0).map((a) => a.ua));
   check(uas.size === 1 && /^nenaj-maps-api\/1\.0 \(\+https:\/\/github\.com\/marselnenaj\/tiny-maps/.test([...uas][0]), "one user agent naming tiny maps for every service", JSON.stringify([...uas]));
@@ -170,8 +184,9 @@ try {
   const pa = asked.length;
   await (await ask("/api/geocode?q=Times%20Square&lang=en&scope=world", { origin: "https://world.nenaj.at" })).body?.cancel();
   await (await ask("/api/geocode?q=Graben%20Wien&lang=en", { origin: "https://world.nenaj.at" })).body?.cancel();
-  const [w, m] = asked.slice(pa).filter((a) => a.host === "photon.komoot.io");
-  check(w && !w.query.includes("bbox") && m && m.query.includes("bbox"), "scope=world asks the world, without it Austria, whichever page asks (one answer per address)");
+  // (Austria's search goes to the own geocoder, or to komoot while that counts as down after "nomisearch")
+  const [w, m] = asked.slice(pa).filter((a) => a.host === "photon.komoot.io" || (a.host === "geocoder" && a.path === "/api"));
+  check(w && w.host === "photon.komoot.io" && !w.query.includes("bbox") && m && m.query.includes("bbox"), "scope=world asks the world (komoot), without it Austria, whichever page asks (one answer per address)");
   // a service failing: one line, without the stop numbers
   for (let k = 0; k < 3; k++) { const x = await ask("/api/live2?rbl=9999", { ip: `192.0.2.${50 + k}` }); await x.body?.cancel(); check(k > 0 || x.status === 502, "a failing service: 502"); }
   await sleep(200);
@@ -198,10 +213,18 @@ try {
   // logs: no search text, no coordinates, no address
   check(!/Stephansplatz|nomi|Times|Graben|16\.37|198\.51|203\.0|192\.0|9999/.test(logs), "nothing of the visitors in the log", JSON.stringify(logs.trim().split("\n").slice(-3)));
 
+  // a place beyond the border (after the failures above the own geocoder counts as down for 30 s: wait for that)
+  await sleep(31000);
+  const pb = asked.length;
+  const ab = await (await ask("/api/geocode?q=Muenchen&vb=12.9,47.7,13.1,47.9&lang=de")).json().catch(() => null);
+  check(ab?.[0]?.name === "Muenchen" && asked.slice(pb).some((a) => a.host === "geocoder") && asked.slice(pb).some((a) => a.host === "photon.komoot.io" && a.query.includes("Muenchen")),
+    "a place beyond the border: the own geocoder marks it, komoot answers", JSON.stringify(ab?.[0]?.name));
+
   // health
   const nothing = await ask("/api/doesnotexist"); await nothing.body?.cancel();
   const h = await (await fetch(RELAY + "/health")).json();
   check(h.ok && h.cache.entries > 5 && h.upstream["nominatim.openstreetmap.org"]?.asked === 4 && h.paths.geocode > 0 && !("doesnotexist" in h.paths), "health: counts (known interfaces only)", JSON.stringify({ requests: h.requests, cache: h.cache.entries, hits: h.cache.hits, memory: h.memory }));
+  check(h.geocoder?.answered >= 1 && h.geocoder.failed >= 1 && h.geocoder.toKomoot >= 1 && h.geocoder.last?.ok === true && h.geocoder.last.built === "test", "health: the own geocoder's counts and its index", JSON.stringify(h.geocoder));
 
   /* ---------- load: cached answers only ---------- */
   const secs = Number(args[0]) || 10, conc = 64;
