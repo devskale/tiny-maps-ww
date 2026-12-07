@@ -2599,6 +2599,8 @@ function charging() {
       cardPlace: () => cardPlace, here: () => player.pos || origin(), center: () => map.getCenter().toArray(), goal: () => waypoint,
       route: () => (nav.on ? (nav.route ? { line: nav.route.line, done: nav.done || 0 } : null) : routeLine ? { line: routeLine, done: 0 } : null),
       navOn: () => nav.on, setGoal: (pos, name) => setWaypoint(pos, name), navGoal: navNewGoal,
+      // (a station only E-Control knows: the map's own card, draggable like every other, its blip a charger)
+      openCharger: (pos, name) => { const c = CATS.findIndex((k) => k.key === "laden"); if (c >= 0) openCard({ geometry: { type: "Point", coordinates: pos.slice() }, properties: { c, name: name || "", d: -1 } }); return c >= 0; },
       linkAfter: (a) => { linkParam("weiter", a ? fmtCoord(a.pos) : null); linkParam("wn", a?.name || null); },
       say: (de, en) => { if (nav.on) speak(LANG !== "de" ? vt(en) : de, true); } });
     chargeMod = m;

@@ -287,7 +287,8 @@ export async function showCard(place, blipName) {
   const r5 = (v) => Math.round(v * 1e5) / 1e5;
   let here = byPos.get(r5(place.pos[0]) + "," + r5(place.pos[1]));
   if (!here) here = all.filter((s) => d2(s.pos, place.pos) < 8).sort((a, b) => d2(a.pos, place.pos) - d2(b.pos, place.pos));
-  const st = here.find((s) => s.name === (blipName || "")) || here[0];
+  // (none of ours: a station only E-Control knows, opened through the map's card)
+  const st = here.find((s) => s.name === (blipName || "")) || here[0] || [...only.values()].map((o) => o.st).find((s) => d2(s.pos, place.pos) < 8);
   if (!st || C.cardPlace() !== place) return;
   card.st = st; card.place = place; card.named = !!blipName; card.quick = 0;
   let box = document.getElementById("cardCharge");
@@ -821,6 +822,8 @@ async function paintRings() {
 /* ---------- an E-Control station OSM does not have: its card in a panel of its own (the map's card is app.js's) ---------- */
 let onlyPanel = null;
 function openOnly(o) {
+  // (the map's own card where the page offers it: draggable and placed like every other card)
+  if (C.openCharger?.(o.st.pos, o.st.name || o.st.addr || "")) return;
   cardOff();
   if (!onlyPanel) {
     onlyPanel = el("section", "charge-sheet charge-only"); onlyPanel.id = "chargeOnly";
