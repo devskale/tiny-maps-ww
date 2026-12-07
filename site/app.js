@@ -10044,10 +10044,10 @@ if (WORLD) {
   }
   // while the camera moves: placed again at most every 120 ms (not only when it stops), and once more at the end
   let last = 0, pend = 0;
-  // (flying along the camera moves with every frame: then every 700 ms, the tags far below hardly move between)
-  map.on("move", () => { const now = performance.now(), gap = flying ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
-  // (flying along every frame ends a move: then the throttled placing on "move" alone)
-  map.on("moveend", () => { if (!flying) place(); });
+  // (flying or riding along, a vehicle followed, the camera moves with every frame: then every 700 ms)
+  map.on("move", () => { const now = performance.now(), gap = camLed() ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
+  // (then every frame ends a move too: the throttled placing on "move" alone)
+  map.on("moveend", () => { if (!camLed()) place(); });
   document.addEventListener("island", place);
 }
 
