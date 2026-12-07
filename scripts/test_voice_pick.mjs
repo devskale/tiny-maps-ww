@@ -86,8 +86,9 @@ const idle = (page, sel) => page.waitForFunction((s) => !document.querySelector(
   const ids = await page.$$eval("#voicePick .vp-play", (els) => els.map((e) => e.dataset.voice));
   // the first tap loads the model: the button shows it
   const first = await hear(page, `.vp-play[data-voice="${ids[0]}"]`, true);
+  const sub = await page.textContent("#voicePick .vp-opt:first-child .vp-sub");
   await shot(page, "en-02-laedt");
-  check("en: the first sample shows loading", first.loading === "loading", String(first.loading));
+  check("en: the first sample shows loading", first.loading === "loading" && sub === "Voice loading", `${first.loading} / ${sub}`);
   await page.waitForFunction(() => document.querySelector('.vp-play[data-voice="a000"]')?.dataset.state === "playing", null, { timeout: 180000 });
   const got = {};
   got[ids[0]] = await page.evaluate((n) => window.__heard.slice(n).pop(), first.n0);
@@ -175,6 +176,15 @@ const idle = (page, sel) => page.waitForFunction((s) => !document.querySelector(
   await shot(page, "pl-01-spielt");
   check("pl: the sample was made", a?.n > 22050, JSON.stringify(a));
   check("pl: no page errors", !errors.length, errors.join(" | "));
+  await ctx.close();
+}
+
+/* languages without announcements: the map starts, the rows stay away */
+for (const lang of ["fr", "ar"]) {
+  const { ctx, page, errors } = await open(lang);
+  await settings(page);
+  check(`${lang}: no voice rows`, (await page.isHidden("#rowVoicePick")) && (await page.isHidden("#rowVoiceRate")) && (await page.isHidden("#voicePick")));
+  check(`${lang}: no page errors`, !errors.length, errors.join(" | "));
   await ctx.close();
 }
 

@@ -10868,7 +10868,12 @@ function previewStop() {
   preview.gen++;
   try { preview.src?.stop(); } catch {}
   preview.src = null;
-  if (preview.btn) { delete preview.btn.dataset.state; preview.btn.setAttribute("aria-label", preview.btn.dataset.label); preview.btn = null; }
+  if (preview.btn) {
+    delete preview.btn.dataset.state; preview.btn.setAttribute("aria-label", preview.btn.dataset.label);
+    const sub = preview.btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    preview.btn = null;
+  }
 }
 async function previewVoice(id, btn) {
   const again = preview.btn === btn;
@@ -10880,7 +10885,16 @@ async function previewVoice(id, btn) {
   // (the audio is unlocked inside the tap, as for a navigation)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {}
   btn.dataset.state = "loading";
-  if (!voice.engine) await loadVoice();
+  // (the model not there yet: the row says so under the voice's name until it is)
+  if (!voice.engine) {
+    const sub = btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub) { sub.dataset.was = sub.textContent; sub.textContent = tr("Stimme lädt"); }
+    btn.setAttribute("aria-label", tr("Stimme lädt"));
+    await loadVoice();
+    if (gen !== preview.gen) return;
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    btn.setAttribute("aria-label", tr("Anhalten"));
+  }
   if (gen !== preview.gen) return;
   if (!voice.engine) { previewStop(); return; }
   let made;
@@ -10888,7 +10902,6 @@ async function previewVoice(id, btn) {
   if (gen !== preview.gen) return;
   if (!made?.audio?.length) { previewStop(); return; }
   const audio = quieted(made.audio), rate = made.rate;
-  voice.sampled = (voice.sampled || 0) + 1;
   btn.dataset.state = "playing";
   // (in the iOS app through the app, as every sentence: a mark that changes per sample keeps it from being taken
   // for one already said)
