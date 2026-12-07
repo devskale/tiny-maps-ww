@@ -521,6 +521,8 @@ function lonLat(s) {
 }
 function writeHash(p) {
   const h = hashString(p);
+  // (nothing to write when the address has it already: a camera led by the code asks every frame)
+  if (h ? location.hash === "#" + h : !location.hash && !location.href.endsWith("#")) return;
   history.replaceState(history.state, "", h ? "#" + h : location.pathname + location.search);
 }
 const hadHash = hashParams().has("map");
@@ -947,7 +949,7 @@ async function loadCells(box) {
       fetch(AT("top")).then((r) => r.json()).then((top) => { CELLS.set("top", "ok"); addPlaces(top); refreshPlaces(); }).catch(() => CELLS.delete("top"));
     }
   }
-  const C = META.cell, have = new Set(META.cells);
+  const C = META.cell, have = META.have;
   // half a screen extra on every side, so panning and zooming out find the places already there
   const mx = (b.getEast() - b.getWest()) / 2, my = (b.getNorth() - b.getSouth()) / 2;
   const want = [];
@@ -1022,6 +1024,8 @@ $("bezirk").textContent = FOCUS ? placeName(FOCUS.name) : CITY.name;
 map.on("load", async () => {
   const data = await poiData;
   META = data;
+  // (the cells' names as a set, made once: asked for on every move of the map)
+  META.have = new Set(data.cells);
   CATS = data.cats;
   GROUPS = data.groups.map((g) => tr(g));
   for (const c of CATS) c.label = catLabel(c.key, c.label);
@@ -9601,7 +9605,7 @@ function planBackground() {
   { const [cx, cy] = lonLatToTile(11, c.lng, c.lat);
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) q.push({ ...tile(11, cx + dx, cy + dy), d: 30 + Math.max(Math.abs(dx), Math.abs(dy)) }); }
   if (META) {
-    const C = META.cell, have = new Set(META.cells);
+    const C = META.cell, have = META.have;
     const cx = Math.floor(c.lng / C), cy = Math.floor(c.lat / C);
     for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
       const k = `${cx + dx}_${cy + dy}`;
@@ -9809,7 +9813,7 @@ async function offlinePack(p, near) {
   }
   // in Austria: the places around, with their details (hours, address, lines) for the cards
   if (META) {
-    const C = META.cell, have = new Set(META.cells), cx = Math.floor(p[0] / C), cy = Math.floor(p[1] / C), r = near ? 2 : 1;
+    const C = META.cell, have = META.have, cx = Math.floor(p[0] / C), cy = Math.floor(p[1] / C), r = near ? 2 : 1;
     for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
       const k = `${cx + dx}_${cy + dy}`;
       if (!have.has(k)) continue;
