@@ -384,7 +384,8 @@ what the app does:
 | What | Who uses it | In the iOS app |
 | --- | --- | --- |
 | `navigator.geolocation` | the location button, navigation | refused by WebKit: bridge.js answers it from Core Location |
-| `navigator.share`, `navigator.clipboard` | the share button | not there: bridge.js opens the share sheet, or copies to the pasteboard |
+| `navigator.share`, `navigator.clipboard` | the share buttons, the photo mode, the favourites' file | not there: bridge.js opens the share sheet (links and files, files up to 25 MB as base64), or copies to the pasteboard; a page download (`<a download>`, blob:) also lands in the share sheet |
+| scrolling, zoom, tap flash, callouts | the page is one fixed screen | the web view neither scrolls nor zooms (a focused field cannot push the page up, the keyboard only shrinks the visual viewport the page measures as `--kb`); bridge.js turns off the tap flash, the long-press callout and text selection outside fields |
 | `navigator.wakeLock` | navigation keeps the screen on | not there: bridge.js turns the idle timer off while a lock is held |
 | `crypto.subtle` | `worker.js`, only for the security policy of its HTML pages | not needed: the layer runs only `/api/` requests through `worker.js` |
 | service worker, Cache Storage | the website keeps its files on the device | not needed: the pages register none in the apps, the layer brings its own `caches.default` |
