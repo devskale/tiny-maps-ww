@@ -747,12 +747,14 @@ noscript .notice { z-index: 9; }
 .land-acts button:hover { background: #fff; color: var(--ink); }
 
 /* the world's names, set like a game map */
-.map-county { pointer-events: auto; cursor: pointer; padding: 6px 4px; border: 0; background: none; color: #fff; font: 700 clamp(13px, 1.25vw, 19px)/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+.map-county { pointer-events: auto; cursor: pointer; padding: 2px 4px; border: 0; background: none; color: #fff; font: 700 clamp(13px, 1.25vw, 19px)/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
   text-shadow: 0 1px 2px rgb(10 18 30 / .55), 0 0 10px rgb(10 18 30 / .25); }
 .map-continent { pointer-events: none; color: rgb(255 255 255 / .9); font: 300 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .45em;
   text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 3px rgb(10 18 30 / .35); }
 .map-county[hidden], .map-continent[hidden] { display: none; }
 .map-county:hover { color: #FF9CC8; }
+/* (a taller place to hit than the name itself; its box, which the map's labels make room for, stays as it is) */
+button.map-county.maplibregl-marker::before { content: ""; position: absolute; inset: -4px 0; }
 /* size comparison: name and area over each moved country */
 .cmp-tag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .cmp-tag small { font-size: .7em; letter-spacing: .06em; opacity: .9; text-transform: none; }

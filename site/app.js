@@ -8309,7 +8309,8 @@ function showSuggest(field, items, note) {
   }));
   if (note) { const li = Object.assign(document.createElement("li"), { className: "s-note", textContent: note }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", "true"); li.setAttribute("aria-selected", "false"); ul.append(li); }
   ul.hidden = !items.length && !note;
-  if (field !== "find") ul.setAttribute("aria-labelledby", field === "start" ? "startInput" : "goalInput");
+  // (named like its field, by the words, not by reference: a reference to a field reads out what is typed in it)
+  if (field !== "find") ul.setAttribute("aria-label", $(field === "start" ? "startInput" : "goalInput").getAttribute("aria-label"));
   suggestAria();
   // said to a screen reader once the typing pauses: how many rows there are, or the note alone ("Nichts gefunden.")
   clearTimeout(showSuggest.say);
