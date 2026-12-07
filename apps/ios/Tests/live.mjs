@@ -57,17 +57,47 @@ async function open(withApp, hash) {
   await waitFor(() => window.__tv?.map?.loaded(), 60000, "the map");
   return { ctx, page, errors, waitFor, sent: (op) => page.evaluate((o) => window.__app.sent.filter((m) => m.op === o), op) };
 }
-// a station's card with its board: the search takes the one station of that name
-const station = `#suche=${encodeURIComponent("Stephansplatz")}`;
+// A station's card with its board: a stop of the map tapped (one in the middle of the screen, clear of the buttons; a
+// tap that met a vehicle driving over the stop closes that card and tries the next stop)
+async function board0(page, waitFor) {
+  const find = () => page.evaluate(() => {
+    const m = window.__tv.map;
+    return m.queryRenderedFeatures().filter((f) => ["ubahn", "tram", "bus"].includes(f.properties?.k) && f.geometry.type === "Point")
+      .map((f) => m.project(f.geometry.coordinates)).filter((p) => p.x > 30 && p.x < 360 && p.y > 140 && p.y < 640).slice(0, 8);
+  });
+  // (a part of the inner city with stops close together; set again whenever the page's own start moved the map since)
+  const there = () => page.evaluate(() => {
+    const m = window.__tv.map, c = m.getCenter();
+    if (Math.abs(c.lng - 16.3745) < 1e-4 && Math.abs(c.lat - 48.2045) < 1e-4 && Math.abs(m.getZoom() - 16.4) < 0.05) return true;
+    m.jumpTo({ center: [16.3745, 48.2045], zoom: 16.4, pitch: 0, bearing: 0 });
+    return false;
+  });
+  // (the stops are drawn a moment after the map says it is loaded; each is looked up again right before its tap,
+  // since the map may still be settling)
+  for (let i = 0, k = 0; i < 60 && k < 8; i++) {
+    if (!(await there())) { await page.waitForTimeout(800); continue; }
+    const stops = await find();
+    if (!stops.length) { await page.waitForTimeout(500); continue; }
+    const p = stops[k++ % stops.length];
+    await page.touchscreen.tap(p.x, p.y);
+    if (await waitFor(() => document.querySelectorAll("#cardDeps .dep").length >= 3, 8000, "a board")) return true;
+    await page.evaluate(() => document.getElementById("cardClose").click());
+    await page.waitForTimeout(400);
+  }
+  return false;
+}
 
 /* ---------- the iOS app ---------- */
 {
-  const { ctx, page, errors, waitFor, sent } = await open(true, station);
-  const shown = await waitFor(() => document.querySelectorAll("#cardDeps .dep").length >= 3, 30000, "the board");
+  const { ctx, page, errors, waitFor, sent } = await open(true, "");
+  const shown = await board0(page, waitFor);
   check(shown, "a station's card shows its board");
   const pins = await page.evaluate(() => [...document.querySelectorAll("#cardDeps .dep")].map((r) => [r.querySelector(".line")?.textContent, !!r.querySelector(".dep-pin")]));
-  check(JSON.stringify(pins) === JSON.stringify([["U1", true], ["2", true], ["1A", false]]), `a pin on every departure still ahead: ${JSON.stringify(pins)}`);
-  const pin = page.locator("#cardDeps .dep-pin").first();
+  // (the kind of stop tapped comes first on the board, so the order is the stop's)
+  const has = Object.fromEntries(pins);
+  check(pins.length === 3 && has.U1 === true && has["2"] === true && has["1A"] === false, `a pin on every departure still ahead, none on one leaving now: ${JSON.stringify(pins)}`);
+  const pinOf = (line) => page.locator(`#cardDeps .dep:has(.line:text-is("${line}")) .dep-pin`);
+  const pin = pinOf("U1"), tramPin = pinOf("2");
   check((await pin.getAttribute("aria-label")) === "In der Dynamic Island mitzählen" && (await pin.getAttribute("aria-pressed")) === "false", "the pin is named and not pressed");
   const t0 = Date.now();
   await pin.click();
@@ -78,12 +108,12 @@ const station = `#suche=${encodeURIComponent("Stephansplatz")}`;
     `its times: in ${Math.round((start?.at - t0) / 1000)} s, then ${start?.later.map((x) => Math.round((x - t0) / 1000))} s`);
   check((await pin.getAttribute("aria-pressed")) === "true" && (await pin.getAttribute("aria-label")) === "Aus der Dynamic Island lösen", "the pin is pressed");
   // the tram runs late and leaves now and in 6 min: the one in 6 min is pinned, the U1 let go
-  await page.locator("#cardDeps .dep-pin").nth(1).click();
+  await tramPin.click();
   const tram = (await sent("live.start"))[1];
   check(tram?.line === "2" && tram.vehicle === "tram" && tram.late === 3 && tram.later.length === 0 && Math.abs(tram.at - (Date.now() + 6 * 60000)) < 5000, `another departure takes the pin: ${tram?.line}, ${tram?.vehicle}, ${tram?.late} min late`);
   check((await pin.getAttribute("aria-pressed")) === "false", "one pin at a time");
   // pressed again: taken back
-  await page.locator("#cardDeps .dep-pin").nth(1).click();
+  await tramPin.click();
   check((await sent("live.end")).length === 1 && (await sent("live.end"))[0].kind === "departure", "a second press ends it (live.end)");
   // ended by the island's button
   await pin.click();
@@ -114,8 +144,8 @@ const station = `#suche=${encodeURIComponent("Stephansplatz")}`;
 
 /* ---------- a plain browser: no pin, nothing of the app ---------- */
 {
-  const { ctx, page, errors, waitFor } = await open(false, station);
-  await waitFor(() => document.querySelectorAll("#cardDeps .dep").length >= 3, 30000, "the board");
+  const { ctx, page, errors, waitFor } = await open(false, "");
+  await board0(page, waitFor);
   const n = await page.evaluate(() => [document.querySelectorAll("#cardDeps .dep").length, document.querySelectorAll(".dep-pin").length]);
   check(n[0] >= 3 && n[1] === 0, `a browser's board has no pin: ${n[0]} departures, ${n[1]} pins`);
   check(!errors.length, `no page errors${errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""}`);
