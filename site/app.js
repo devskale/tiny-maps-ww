@@ -10164,9 +10164,9 @@ if (WORLD) {
       const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding });
       if (cam?.zoom != null) map.setMinZoom(Math.max(baseMinZoom ?? 0, cam.zoom - 0.9));
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
-    } else if (!noFit && (!first || !hadHash || offIsland(bb))) {
+    } else if (!noFit) {
       const bb = placed ? placed.bbox : [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
-      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: landPad(), duration: reduceMotion || (first && LAND_BOX) ? 0 : 1400, maxZoom: 8 });
+      if (!first || !hadHash || offIsland(bb)) map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: landPad(), duration: reduceMotion || (first && LAND_BOX) ? 0 : 1400, maxZoom: 8 });
     }
   }
 }
