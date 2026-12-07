@@ -680,6 +680,17 @@ const FROM = {
 };
 // thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
 const BUS_FROM = 15;
+// the same tiers for the map tiles' points (the world outside Austria): 0 sights, 1 stations, museums, viewpoints,
+// 2 cafés, restaurants, bars, 3 everyday shops. A "college" in the tiles is mostly a school (a French collège), not a university
+const WORLD_TIER = (() => {
+  const keys = [...new Set(WORLD_KIND.slice(2).filter((_, i) => i % 2 === 1))].filter(Boolean), by = [[], [], [], []];
+  for (const k of keys) by[{ 0: 0, 12.4: 1, 15: 2 }[FROM[k]] ?? 3].push(k);
+  return ["case", ["==", ["get", "subclass"], "college"], 2, ["match", WORLD_KIND, by[0], 0, by[1], 1, by[2], 2, 3]];
+})();
+// at zoom 14, where a tapped city lands, the first three tiers as Austria shows them there; the everyday shops from 15
+// (the tiles' own "rank", 1 the most important point in a small square of the tile, orders them within a tier)
+const WORLD_RANK = ["coalesce", ["get", "rank"], 99];
+const WORLD_THIN = ["any", [">=", ["zoom"], 15], ["<=", WORLD_TIER, 2]];
 // landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
@@ -1041,7 +1052,7 @@ function poiFilter(i) {
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
     // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
-    return ["all", kinds, notPrivatePool, ["!", ["within", AT_AREA]]];
+    return ["all", kinds, notPrivatePool, ...(shown ? [] : [WORLD_THIN]), ["!", ["within", AT_AREA]]];
   }
   if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
@@ -1124,7 +1135,8 @@ map.on("load", async () => {
       paint: { "text-color": "#F5F8FC", "text-halo-color": C.ink, "text-halo-width": 1.4 } });
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
-                "symbol-sort-key": ["coalesce", ["get", "rank"], 99], "icon-padding": 2, "icon-allow-overlap": false } });
+                // (where blips collide the rarer tier keeps the spot, as with Austria's own: sights, then stations and museums)
+                "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], "icon-padding": 2, "icon-allow-overlap": false } });
   }
   for (let i = LEVELS.length - 1; i >= 0; i--) {
     map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
@@ -1633,6 +1645,9 @@ async function updateRoute() {
 // a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
 // the world: a click on a city tag flies down into that city, like a game map zooming in
 const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
+// where a tapped city lands: the map tiles carry their sights, cafés and shops only from zoom 14 (below it only the
+// stations), so the flight ends just past it, with the blips already there (see "pois-w")
+const CITY_LAND_Z = 14.1;
 function cityTagAt(point) {
   if (!WORLD) return null;
   const layers = CITY_TAGS.filter((id) => map.getLayer(id));
@@ -1653,7 +1668,7 @@ map.on("click", (e) => {
   if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
-    map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    map.flyTo({ center: town.geometry.coordinates, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     return;
   }
   const f = blipAt(e.point, lastPointer === "touch");
@@ -1953,8 +1968,8 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=11/${y}/${x}/-20/55`; return; }
-      map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=${CITY_LAND_Z}/${y}/${x}/-20/55`; return; }
+      map.flyTo({ center: c.at, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
@@ -11377,7 +11392,7 @@ if (WORLD) {
     el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
     el.querySelector(".city-name").textContent = c.name;
     el.title = c.name;
-    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
     // not on the map yet: place() puts each pin on only when it can be seen
     marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
   };
