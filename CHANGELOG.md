@@ -107,6 +107,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
   takes two rows instead of squeezing. Long street names shrink to fit two lines, and by car the map shows only fuel
   and charging stations among the blips (by bike none), so cafés and shops no longer crowd the drive
+- Navigation runs smoother on phones: while the camera follows you, the map no longer redoes the street readout, the
+  place names, the roofs and the background loading with every frame, and the address bar is no longer rewritten
+  several times a second (about a fifth less work per second on a phone-speed test)
 - Navigation names a far destination's town when it isn't the one you start in: "Route gestartet. 2 Stunden bis zu
   deinem Ziel in Linz"
 - Getting off an aircraft keeps it in sight: the view goes as far out as its height needs
