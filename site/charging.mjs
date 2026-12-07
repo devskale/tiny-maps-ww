@@ -104,7 +104,7 @@ async function ask(query) {
 // read yet next); null: no live status at all
 async function liveFor(list) {
   if (!C.live) return null;
-  const ids = [...new Set(list.flatMap((st) => st.evse))].filter((id) => id.split("*").length >= 3);
+  const ids = [...new Set(list.flatMap((st) => st.evse))].filter((id) => { const parts = id.split("*"); return parts.length >= 3 && parts.every(Boolean); });   // (whole ids only, as the relay takes them)
   if (!ids.length) return new Map(list.map((st) => [st, null]));
   const parts = [];
   for (let i = 0; i < ids.length; i += 30) {
