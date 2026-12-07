@@ -467,7 +467,7 @@ const inRange = (n, list) => list.some(([a, b]) => n >= a && n <= b);
 const ICE_T_NUMS = [[20, 29], [90, 95], [228, 229], [1185, 1185], [1200, 1206], [1211, 1215], [1220, 1229]];
 const ICE4_7_NUMS = [[116, 119], [210, 211], [216, 219]];
 function pickDb(p, n, j) {
-  const c = p.cat, line = String(p.line || ""), stops = (p.sr || []).map((s) => String(s[0])), ends = [stops[0] || "", stops[stops.length - 1] || "", String(p.dest || "")].join("|"), all = stops.join("|") + "|" + ends;
+  const c = p.cat, line = String(p.rs || p.line || ""), stops = (p.sr || []).map((s) => String(s[0])), ends = [stops[0] || "", stops[stops.length - 1] || "", String(p.dest || "")].join("|"), all = stops.join("|") + "|" + ends;
   const has = (re) => re.test(all), at = (re) => re.test(ends);
   const no = Number((line.match(/^[A-Z]+ (\d+)$/) || [])[1]);
   if (has(/Westerland|Oberstdorf/)) return [["ICEL", 1]];

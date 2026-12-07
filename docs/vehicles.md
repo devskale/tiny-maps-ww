@@ -324,3 +324,83 @@ isolated, 34 copies); a drag of 240 pointer moves drew it straight once a frame 
 into the cache only where the pointer rested past the 180 ms (twice: the software renderer took 200 ms a frame) and
 once after. Frames a second 7.2 with the cab (the map's own pixels dominate). The V's room (six cars) 14,080 triangles, of
 which 4,592 drawn looking ahead from the second car (four cars outside the view), 0.1 ms of JavaScript a frame.
+
+# Germany's long-distance trains (December 2026)
+
+The trains of the Europe build (docs/trains-europe.md) in Germany and on their runs abroad, modelled 1:1 in
+`site/trains.mjs` and designed in Bogen first (file "tiny vienna", page "Züge Europa": the type table, the reference
+sheets and the models over their drawings). Sources as [Dn] below; "sheet" a maker's or operator's data sheet,
+"drawing" read off a dimensioned type drawing (DB's rescue data sheets show each type side-on with every door marked;
+the cars scaled to their lengths, about +-0.2 to 0.5 m), "estimate" not confirmed. scripts/trains_ref.json holds the
+cars for scripts/trains_depot.mjs.
+
+## Types
+
+| Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
+|---|---|---|---|---|
+| ICE 1 (BR 401) [D1][D2] | 2 power cars 20.56 m and 9 cars 26.40 m (since the redesign), 278.72 m | 3.02 m, 3.84 m (the restaurant car 4.295 m), 1.21 m | 1.12 m plug doors 1.36 and 25.11 m from a car's end (drawing); none on the restaurant car | pantograph over each power car's inner half (drawing) |
+| ICE 2 (BR 402) [D1][D2] | power car, 6 cars 26.40 m, cab car 808 26.40 m: 205.36 m a half-set | as the ICE 1 | as the ICE 1; the cab car's 7.81 m from its tip and 1.32 m from its coupled end (drawing) | line 10's two portions coupled cab car to cab car |
+| ICE 3 (BR 403) [D1][D3] | end cars 25.835 m, 6 middle cars 24.775 m: 200.32 m (200.84 m stated: conflict) | 2.95 m, 3.89 m, 1.25 m | 1.0 m, the end car's 8.78 m from the tip (drawing +-0.5 m) | pantographs on the transformer cars 2 and 7 |
+| ICE 3 Velaro D (BR 407), ICE 3neo (BR 408) [D1][D4] | end cars 26.035 m, middle cars 24.775 m: 200.72 m (de.wikipedia's car bodies plus 0.6 m couplers: estimate) | 2.924 m, 3.89 m (one source 4.343 m), 1.24 m | as the 403 (drawing +-0.2 m) | the 3neo drawn as the Velaro D |
+| ICE 4 (BR 412) [D1][D5] | end cars 29.106 m, middle cars 28.75 m: 7 cars 201.96 m, 12 cars 345.71 m, 13 cars 374.46 m | 2.852 m, 3.87 m, 1.22 m | 1.15 m, the end car's 8.48 and 27.65 m from the tip, the middle cars' 1.3 and 27.3 m; none on the restaurant car (drawing) | pantographs on cars 3 and 5 (7 cars) |
+| ICE T (BR 411) [D1][D6] | end cars 27.45 m, 5 middle cars 25.90 m: 184.40 m (car lengths from one source) | 2.85 m, 3.91 m, 1.25 m | 1.0 m, the end car's 7.95 m from the tip (drawing +-0.5 m) | BR 415 retired in February 2026 |
+| IC2 Twindexx [D1][D7] | BR 146.5 18.90 m, 4 double-deck cars 26.80 m, cab car 27.27 m: 153.37 m | 2.784 m, 4.632 m | 1.8 m in the low middle, the cab car's 1.3 m (drawing) | light grey, red band along the lower deck |
+| IC2 KISS (BR 4110) [D7] | 4 cars, 100.36 m | 2.8 m, 4.595 m, 0.57 m | as the KISS above | sold to ÖBB in 2025; the CFL KISS on IC 37 on the same body |
+| IC1 [D8] | BR 101 19.10 m (or a Vectron) and 7 IC coaches 26.40 m with the cab car | 2.825 m, 4.05 m | single 0.8 m near the car ends (estimate) | off DB's day lines since September 2026 |
+| ICE L [D9] | Vectron 18.98 m, end cars 18.30 m, 15 Talgo cars 13.30 m on shared single axles: 255.08 m | 2.9 m, 3.6 m (end cars 3.8 m), 0.76 m | one a car (drawing +-0.5 m) | Westerland, Oberstdorf |
+| Giruno (SBB RABe 501) [D10] | cab cars 22.25 m, 9 cars 17.50 m: 202.0 m | 2.90 m, 4.255 m, 0.94 m (1.20 m over the bogies) | one a car, none on the restaurant car (drawing) | ECE 20 two coupled |
+| Astoro (SBB RABe 503) [D11] | end cars 28.2 m, 5 cars 26.2 m: 187.4 m | 2.83 m, 4.10 m | the end car's 6.5 m from the tip (estimate) | ECE München to Zürich |
+| ČD ComfortJet [D12] | Vectron 18.98 m, 9 Viaggio Comfort cars (26.45, 7 x 26.50, cab car 26.85 m): 257.78 m | 2.825 m, 4.05 m, 1.25 m | 0.85 m near the car ends (drawing) | runs as RJ since December 2025 |
+| DSB Talgo 230 [D13] | DSB Vectron (EB) and 15 Talgo cars: 228.48 m (209 m published for the rake: conflict) | as the ICE L | as the ICE L | ECE Hamburg to København |
+| PKP Intercity EC [D14] | EU44 (a Taurus) 19.58 m and 6 coaches about 24.5 m (estimate) | estimate | estimate | EC Berlin to Warszawa, Kraków, Przemyśl |
+
+Liveries as colour zones: DB light grey (RAL 7035) with the traffic red stripe under the black window band (ICE 1 and 2:
+1.41 to 1.73 m, the rest 1.55 to 1.70 m; window band about 1.95 to 2.75 m), the IC2's red band along the lower deck;
+SBB white with a dark window band and the red nose (the shader's fixed red line colour); ČD dark blue with a light blue
+line along the sill; DSB light grey with red; PKP light grey with a navy band. No logos.
+
+## Which type where
+
+`site/trains.mjs` pickDb, by DB's line (gtfs.de has no train numbers), the route, ÖBB's train number where given, and
+the share by the trip where only the rotation decides. From the end state of timetable 2026 per train number
+(fernbahn.de ICE-Verzeichnis [D15]), the de.wikipedia line lists [D16] and DB's announcements for 2027 [D17]; lines new
+in 2027 (ICE 3, 4, 5, 23, 40, IC 14, IC 60) are estimates.
+
+- ICE 1 (9 cars): lines 1, 3, 13, 15, 18, 27, 50; line 1 to Rostock and line 18 München to Nürnberg alone ICE T; line 15
+  to Paris the Velaro D; line 4 Hamburg to Frankfurt half ICE 1, half ICE 4 (12).
+- ICE 4: 12 cars on lines 5, 11, 22, 25, 28; 13 cars on 12, 20, 42, 43 and on the ICE into Switzerland; 7 cars on 10
+  (unless coupled: ICE 2), 62, 60 to Saarbrücken, 77 from Münster, ÖBB's ICE 116 to 119, 210, 211, 216 to 219 (Graz,
+  Klagenfurt, the Arlberg).
+- ICE T: lines 14, 16, 19, 24, 26, 33, 51, 90, 91 (Wien by Passau or Salzburg), ÖBB's ICE 20 to 29, 90 to 95, 228, 229,
+  1185, 1200 to 1206, 1211 to 1215, 1220 to 1229; line 22 Hamburg to Hannover alone, 28 to Jena, 62 Frankfurt to
+  Stuttgart alone; line 23 half and half with the ICE 4 (12).
+- ICE 3: lines 6, 29, 60 (BR 403); 40 and 41 403 45 %, 3neo 35 %, Velaro D 20 %; 45 Velaro D; 49 3neo 60 %, Velaro D
+  40 %; 47, 77, 78, 79 the 3neo; 82 and 83 to Paris the Velaro D (a share of them is SNCF's TGV Euroduplex: not drawn
+  yet).
+- ICE L: to Westerland and Oberstdorf (lines 14, 18, 24, 33, 55).
+- IC2 Twindexx: IC 14, 17, 35, 55, 56, 57, 60, 61, 87 (and its Swiss part to Zürich), half with the cab car in front;
+  IC 37 ("IC RE1"): the CFL KISS; other IC lines with a number: IC1. gtfs.de's "IC" over night from Basel: Nightjets.
+- ECE 20 two Girunos, ECE 85 and the Gotthard ECs (EC 85, ECM) one; ECE 88 and the ECs Lindau to Zürich the Astoro;
+  ECE 75 to København DSB's Talgo; EC 95 to 97 PKP; EC 12N (the night train Zürich to Praha) the classic Nightjet
+  coaches; the RJ through Hamburg, Berlin, Dresden, Praha, Brno and to København the ČD ComfortJet (half with the cab
+  car in front), ÖBB's Railjets elsewhere; EC 62 and 90 as before (a Taurus with coaches).
+
+## Germany's sources
+
+D1. DB, Einsatzmerkblätter (rescue data sheets: each type side-on with its doors marked), index: https://www.deutschebahn.com/de/hidden_notfallmanagement/notfallmanagement/einsatzmerkblaetter_notfallmanagement-1198340
+D2. de.wikipedia, ICE 1, ICE 2: https://de.wikipedia.org/wiki/ICE_1 , https://de.wikipedia.org/wiki/ICE_2
+D3. de.wikipedia, ICE 3: https://de.wikipedia.org/wiki/ICE_3
+D4. de.wikipedia, Siemens Velaro (Velaro D, BR 408): https://de.wikipedia.org/wiki/DB-Baureihe_407 , https://de.wikipedia.org/wiki/DB-Baureihe_408
+D5. de.wikipedia, ICE 4; Siemens Mobility, ICE 4 data sheet: https://de.wikipedia.org/wiki/ICE_4
+D6. de.wikipedia, ICE T: https://de.wikipedia.org/wiki/ICE_T
+D7. de.wikipedia, Intercity 2 (Deutsche Bahn), Stadler KISS: https://de.wikipedia.org/wiki/Intercity_2_(Deutsche_Bahn)
+D8. de.wikipedia, DB-Baureihe 101, Intercity (Deutsche Bahn): https://de.wikipedia.org/wiki/DB-Baureihe_101
+D9. de.wikipedia, ICE L: https://de.wikipedia.org/wiki/ICE_L
+D10. Stadler, SMILE / Giruno data sheet; de.wikipedia, SBB RABe 501: https://de.wikipedia.org/wiki/SBB_RABe_501
+D11. de.wikipedia, SBB RABe 503 / ETR 610: https://de.wikipedia.org/wiki/FS_ETR_610
+D12. Siemens Mobility, Viaggio Comfort; de.wikipedia, ComfortJet: https://de.wikipedia.org/wiki/ComfortJet
+D13. Railway Gazette, DSB's Talgo trains enter service on København to Hamburg: https://www.railwaygazette.com/traction-and-rolling-stock/dsbs-talgo-trains-enter-service-on-københavn-hamburg-route/69883.article
+D14. de.wikipedia, PKP-Baureihe EU44: https://de.wikipedia.org/wiki/PKP-Baureihe_EU44
+D15. fernbahn.de, ICE-Verzeichnis 2026: https://www.fernbahn.de/datenbank/suche/?fahrplan_jahr=2026&fv_suche_iceverzeichnis=1
+D16. de.wikipedia, Liste der Intercity-Express-Linien, Liste der Intercity-Linien (Deutschland), EuroCity-Express: https://de.wikipedia.org/wiki/Liste_der_Intercity-Express-Linien
+D17. Deutsche Bahn, Fahrplan 2027: https://www.deutschebahn.com/de/presse/pressestart_zentrales_uebersicht/Fahrplan-2027-stabile-Preise-neue-Sprinter-mehr-europaeische-Verbindungen-14065322
