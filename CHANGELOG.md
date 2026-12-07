@@ -93,6 +93,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
 - Looking down from the 3D cockpit at cruising height no longer freezes the page (the map loaded some 10,000 tiles
   at full detail; now its detail follows the real distance to the ground)
+- In the 3D cockpit the map reaches as far whether you look up, ahead or down: after take-off, on the approach and at
+  cruise it no longer ends in a line well below the horizon with sky in between as you look down, and the far map's
+  detail no longer changes as the head moves
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
