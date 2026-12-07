@@ -7423,11 +7423,15 @@ function suggestWhileTyping(el, field) {
   typeTimer = setTimeout(async () => {
     let remote = [], lost = false;
     const planes = field === "find" ? airFind(q).catch(() => ({ items: [], note: "" })) : { items: [], note: "" };
+    // (a misspelt or misheard name of this city: "Weiringergasse" is the Weyringergasse; only when the page itself
+    // has few names that begin so, see site/match.mjs)
+    const close = local.length < 3 && q.length >= 4 ? fuzzyItems(q).catch(() => []) : [];
     try { remote = await geocodeList(q, true); } catch { lost = true; }
-    const air = await planes;
-    if (seq !== typeSeq || document.activeElement !== el) return;
+    const air = await planes, fz = await close;
+    // (a heard phrase put into the field by the voice search counts as the field's own, without the keyboard)
+    if (seq !== typeSeq || (document.activeElement !== el && !el.dataset.voice)) return;
     const near = (a, b) => Math.abs(a.pos[0] - b.pos[0]) < 0.0005 && Math.abs(a.pos[1] - b.pos[1]) < 0.0005 && norm(a.name) === norm(b.name);
-    const top = local.slice(0, remote.length ? Math.max(4, mine.length) : 8);
+    const top = [...local, ...fz.filter((f) => !local.some((l) => near(l, f) || (l.name === f.name && f.street)))].slice(0, remote.length ? Math.max(4, mine.length) : 8);
     const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
@@ -7435,7 +7439,7 @@ function suggestWhileTyping(el, field) {
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);
-  el.addEventListener("input", () => suggestWhileTyping(el, field));
+  el.addEventListener("input", () => { delete el.dataset.voice; suggestWhileTyping(el, field); });
   el.addEventListener("focus", () => {
     if (field === "start" && el.value === "Mein Standort") el.select();
     // an empty field offers the saved places (home, work, marked) at once
@@ -7469,11 +7473,100 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
 function openFind() {
   closeCard(); $("trip").hidden || clearWaypoint();
   $("find").hidden = false; $("findBtn").setAttribute("aria-expanded", "true");
-  $("findInput").value = ""; $("findInput").focus({ preventScroll: true });
+  $("findInput").value = ""; delete $("findInput").dataset.voice; $("findInput").focus({ preventScroll: true });
+  // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
+  if (asrModel()) voiceSearch().catch(() => {});
 }
 function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
+
+/* ---------- the names of this city on the device (scripts/names.py), matched by letters and sounds (site/match.mjs):
+   a misspelt or misheard name still finds its place. And the voice search (site/voice-search.mjs, docs/voice-search.md):
+   a microphone in the search field for the languages with a speech model on the device; what was heard becomes a
+   short list to tap, never a jump. Everything here is loaded on first use. ---------- */
+// (var: openFind may run before this line has; no temporal dead zone)
+var nameIx = null, vsLoad = null, vsLoaded = false, vsText = null;
+function nameIndex() {
+  return nameIx ??= Promise.all([import(new URL("./match.mjs" + new URL(import.meta.url).search, import.meta.url).href),
+    !WORLD && CITY.slug && CITY.mode !== "tiles" ? fetch(`/data/${CITY.slug}/names.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null])
+    .then(([m, names]) => ({ m, ix: m.makeIndex(names, Object.values(CITIES).filter((c) => c.name && c.start && c.mode !== "world").map((c) => [c.name, "city", null, c.start[0], c.start[1]])) }))
+    .catch(() => { nameIx = null; return null; });
+}
+// the kind words of the list ("Haltestelle", "Straße") from the voice search's own table of words
+function kindWords() {
+  return vsText ??= import(new URL("./voice-search-text.mjs" + new URL(import.meta.url).search, import.meta.url).href)
+    .then((m) => m.TEXT[LANG] || m.TEXT.en).catch(() => { vsText = null; return []; });
+}
+// a name of the index as a row of the list: a place opens its card (when the page has it loaded), a street with a
+// house number goes to that house (the address register's files, scripts/addresses.py), a city flies there
+async function nameItem(e, nr) {
+  const ref = searchRef(), words = await kindWords(), d = fmtDist(dist(ref[0], ref[1], e.x, e.y));
+  if (e.k === "city") return { name: e.n, sub: [d, tr("Stadt")].join(", "), pos: [e.x, e.y], city: Object.values(CITIES).find((c) => c.name === e.n) };
+  if (e.k === "place") {
+    const nn = norm(e.n), f = FEATS.find((x) => x.properties.name && Math.abs(x.geometry.coordinates[0] - e.x) < 0.0015 && Math.abs(x.geometry.coordinates[1] - e.y) < 0.001 && (x.properties.nn ??= norm(x.properties.name)) === nn);
+    const cat = CATS.find((c) => c.key === e.c);
+    return { name: e.n, sub: [d, cat ? catLabel(cat.key, cat.label) : ""].filter(Boolean).join(", "), pos: f ? f.geometry.coordinates : [e.x, e.y], cat, f };
+  }
+  if (e.k === "street" && nr) {
+    let pos = [e.x, e.y];
+    const idx = await adrLoadIndex().catch(() => null), key = idx && adrCell(idx, pos), cell = key && (await adrLoad(key));
+    if (cell) { const si = cell.streets.indexOf(e.n); for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) { pos = [cell.x[i], cell.y[i]]; break; } }
+    return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], pos[0], pos[1])), pos };
+  }
+  return { name: e.n, sub: [d, e.k === "stop" ? words[21] : words[22]].filter(Boolean).join(", "), pos: [e.x, e.y] };
+}
+// typed: the names that come close, for the list under the ones that begin with what was typed
+async function fuzzyItems(q) {
+  const n = await nameIndex();
+  if (!n) return [];
+  const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
+  return Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)));
+}
+// heard: the speech model's readings, the best one the map understands, as a list to tap
+async function heardItems(nbest) {
+  const n = await nameIndex();
+  if (!n) return { text: nbest[0] || "", items: [] };
+  const catWords = {};
+  for (const c of CATS) if (c.key) (catWords[c.key] ??= []).push(norm(c.label), norm(catLabel(c.key, c.label)));
+  const ref = searchRef(), { u, text } = n.m.bestReading(nbest, n.ix, { here: ref, catWords });
+  if (u.kind === "none") return { nothing: true };
+  if (u.kind === "flight") return { text: u.text, items: (await airFind(u.text).catch(() => ({ items: [] }))).items };
+  if (u.kind === "near") {
+    const fit = u.cat ? (f) => f.properties.k === u.cat : (f) => f.properties.name && (f.properties.nn ??= norm(f.properties.name)) === u.chain;
+    const near = FEATS.filter(fit).map((f) => [f, dist(ref[0], ref[1], ...f.geometry.coordinates)]).sort((a, b) => a[1] - b[1]).slice(0, 5);
+    if (near.length) return { text: text.trim(), items: near.map(([f, d]) => ({ name: f.properties.name || CATS[f.properties.c].label, sub: [fmtDist(d), catLabel(CATS[f.properties.c].key, CATS[f.properties.c].label)].join(", "), pos: f.geometry.coordinates, cat: CATS[f.properties.c], f })) };
+    if (u.chain) return { text: u.chain, items: await Promise.all(n.ix.list.filter((e) => e.k === "place" && e.f === u.chain).sort((a, b) => dist(ref[0], ref[1], a.x, a.y) - dist(ref[0], ref[1], b.x, b.y)).slice(0, 5).map((e) => nameItem(e))) };
+  }
+  if (u.kind === "names") return { text: text.trim(), items: await Promise.all(u.hits.map((h) => nameItem(h.e, u.nr))) };
+  return { text: (u.text || text).trim(), items: [] };
+}
+// the page's languages with a speech model (scripts/asr_models.json app_langs); ?asrtest&asrlang= tries another
+function asrModel() {
+  const q = new URLSearchParams(location.search), own = { de: "de", en: "en", "es-MX": "es", ja: "ja", "zh-CN": "zh", "zh-TW": "zh", vi: "vi", ar: "ar", fil: "tl" }[LANG];
+  const want = q.has("asrtest") && /^[a-z]{2}$/.test(q.get("asrlang") || "") ? q.get("asrlang") : own;
+  return want && typeof WebAssembly === "object" && typeof Worker === "function" && navigator.mediaDevices?.getUserMedia ? want : null;
+}
+function voiceSearch() {
+  return vsLoad ??= import(new URL("./voice-search.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => {
+    const input = $("findInput"), o = { lang: LANG, locale: LOCALE, model: asrModel(), dv: DV, input, mic: $("findMic"), find: $("find"), placeholder: input.placeholder,
+      show: (items, note) => { showSuggest("find", items, ""); const ul = $("findList"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; },
+      typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, "find"); },
+      heard: heardItems };
+    const api = m.setup(o);
+    vsLoaded = true;
+    return { m, o, api };
+  }).catch((err) => { vsLoad = null; throw err; });
+}
+if (asrModel()) {
+  $("findMic").hidden = false;
+  // (before its code is there, the first tap loads it and starts; afterwards the voice search answers the taps itself)
+  $("findMic").addEventListener("click", () => { if (!vsLoaded) voiceSearch().then(({ api }) => api.turn()).catch(() => {}); });
+  if (new URLSearchParams(location.search).has("asrtest")) {
+    const go = () => setTimeout(() => { openFind(); voiceSearch().then(({ m, o, api }) => m.test(o, api)).catch((err) => console.warn("asrtest", err)); }, 500);
+    if (document.readyState === "complete") go(); else addEventListener("load", go);
+  }
+}
 /* ---------- the keyboard: W A S D or the arrows move the map (held, it keeps going), Q and E turn it, R and F tilt it;
    the buttons have a key each ("/" searches, as on many sites), set anew in the settings ---------- */
 const KEY_ACTIONS = [

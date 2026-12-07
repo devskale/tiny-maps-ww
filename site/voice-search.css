@@ -1,0 +1,48 @@
+/* The voice search (site/voice-search.mjs; Bogen "tiny vienna", page "Spracheingabe") */
+#findMic.is-live { background: var(--route); color: #fff; border-radius: 50%; }
+#findMic.is-off { color: #FF9A9A; }
+#findMic svg { width: 20px; height: 20px; }
+.vs-panel { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; padding: 16px 16px 20px; background: var(--hud-solid); border-top: 1px solid var(--hud-line); box-shadow: 0 10px 24px rgb(10 18 30 / .45); }
+.vs-panel[hidden] { display: none; }
+.vs-meter { height: 64px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.vs-meter i { width: 6px; height: 8px; border-radius: 3px; background: rgb(255 255 255 / .12); transition: height .06s linear; }
+.vs-meter i.on { background: var(--route); }
+.vs-meter.is-still i { height: 8px !important; }
+.vs-meter.is-still i:nth-child(n+5):nth-child(-n+7) { background: var(--route); animation: vs-pulse 1s ease-in-out infinite alternate; }
+@keyframes vs-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vs-meter i { transition: none; } .vs-meter.is-still i { animation: none; } }
+.vs-title { margin: 0; text-align: center; color: var(--fg); font: 600 17px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-note { margin: 0; text-align: center; color: #B7C3D3; font: 400 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-panel.is-error .vs-title { text-align: left; color: #FF9A9A; }
+.vs-panel.is-error .vs-note, .vs-panel.is-info .vs-note { text-align: left; color: var(--fg); }
+.vs-panel.is-info .vs-title { text-align: left; }
+.vs-heard { padding: 8px 12px 4px; color: #B7C3D3; font: 400 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; list-style: none; }
+
+.vs-sheet { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgb(5 8 13 / .62); }
+.vs-sheet[hidden] { display: none; }
+.vs-sheet > div { width: min(480px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 8px 16px max(32px, env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26); border-radius: 14px 14px 0 0; color: var(--fg); font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .25); }
+.vs-head { display: flex; align-items: center; gap: 16px; padding-top: 12px; }
+.vs-head > span { width: 56px; height: 56px; flex: none; display: grid; place-items: center; background: rgb(255 255 255 / .05); border-radius: 10px; }
+.vs-head svg { width: 28px; height: 28px; }
+.vs-head h2 { margin: 0; font: 700 24px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-head p { margin: 4px 0 0; color: #B7C3D3; font-variant-numeric: tabular-nums; }
+.vs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.vs-list li { display: flex; gap: 8px; }
+.vs-list svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: #7CE6A2; }
+.vs-cell { display: flex; gap: 16px; padding: 12px; background: rgb(255 138 138 / .18); border-radius: 10px; font-size: 14px; }
+.vs-cell[hidden] { display: none; }
+.vs-bar { height: 8px; background: rgb(255 255 255 / .18); border-radius: 4px; overflow: hidden; }
+.vs-bar[hidden] { display: none; }
+.vs-bar i { display: block; height: 100%; width: 0; background: var(--route); }
+.vs-actions { display: flex; gap: 16px; }
+.vs-actions button { flex: 1; min-height: 48px; border: 0; border-radius: 10px; background: #364256; color: var(--fg); font: 600 16px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-actions button.go { flex: 1.4; background: var(--route); color: #fff; font: 700 19px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.vs-actions button[hidden] { display: none; }
+
+/* ?asrtest: the measuring page on the phone */
+.vs-test { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 31; max-height: 70vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgb(9 15 26 / .96); color: var(--fg); font: 400 13px/1.4 ui-monospace, Menlo, monospace; border-radius: 10px; }
+.vs-test .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs-test button, .vs-test a { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: #364256; color: var(--fg); font: 600 15px/40px system-ui, sans-serif; text-decoration: none; }
+.vs-test button.go { background: var(--route); color: #fff; }
+.vs-test pre { margin: 0; white-space: pre-wrap; word-break: break-word; }

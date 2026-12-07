@@ -35,3 +35,8 @@ site/offline/
 # twice a week, site/data/rail-eu a link to the last good build; uploaded by the deploy
 site/data/rail-eu
 .offline/
+# the voice search's speech models (scripts/asr_models.py, about 230 MB): built on another disk, site/asr a link to
+# them, uploaded by the deploy
+site/asr
+# the names of each city for the search's matching (scripts/names.py): written by every deploy
+site/data/*/names.json

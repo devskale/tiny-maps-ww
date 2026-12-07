@@ -1,0 +1,204 @@
+// What was heard or typed, matched against the names the map has on the device (site/data/<city>/names.json from
+// scripts/names.py: places, stops, streets, lines), so "Schweden Platz", "Weiringergasse 12", "Villa in der Nähe" or
+// "Flug O S hundertdreiundzwanzig" still find Schwedenplatz, Weyringergasse 12, the nearest Billa and OS 123.
+// Letters without spaces and the sounds of the words (Kölner Phonetik) count together; a weak match is no match, so
+// a name the map does not know goes on to the normal search unchanged. Pure functions, no model (docs/voice-search.md).
+
+// ---------------------------------------------------------------- text
+export const fold = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/ı/g, "i").replace(/đ/g, "dj")
+  .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const squash = (t) => fold(t).replace(/strasse\b/g, "str").replace(/ /g, "");
+
+// Kölner Phonetik (Postel 1969): German sounds as digits, repeats and the vowels after the first left out
+export function koeln(word) {
+  const s = word.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "s").normalize("NFD").replace(/[^a-z]/g, "");
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], p = s[i - 1] || "", n = s[i + 1] || "";
+    let d = "";
+    if ("aeijouy".includes(c)) d = "0";
+    else if (c === "h") d = "";
+    else if (c === "b") d = "1";
+    else if (c === "p") d = n === "h" ? "3" : "1";
+    else if (c === "d" || c === "t") d = "csz".includes(n) ? "8" : "2";
+    else if ("fvw".includes(c)) d = "3";
+    else if ("gkq".includes(c)) d = "4";
+    else if (c === "c") d = i === 0 ? ("ahkloqrux".includes(n) ? "4" : "8") : "sz".includes(p) ? "8" : "ahkoqux".includes(n) ? "4" : "8";
+    else if (c === "x") d = "ckq".includes(p) ? "8" : "48";
+    else if (c === "l") d = "5";
+    else if (c === "m" || c === "n") d = "6";
+    else if (c === "r") d = "7";
+    else if (c === "s" || c === "z") d = "8";
+    out += d;
+  }
+  let r = "";
+  for (let i = 0; i < out.length; i++) if (out[i] !== out[i - 1]) r += out[i];
+  return r ? r[0] + r.slice(1).replace(/0/g, "") : "";
+}
+const phon = (t) => fold(t).split(" ").filter(Boolean).map(koeln).join("");
+// which letters a word has (a cheap first sieve before the edit distance)
+const letters = (s) => { let m = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); m |= 1 << (c >= 97 ? (c - 97) % 31 : 26 + (c % 5)); } return m; };
+const bits = (m) => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
+
+let ROW = new Int32Array(64), ROW2 = new Int32Array(64);
+function lev(a, b) {
+  if (a === b) return 0;
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  if (ROW.length <= n) { ROW = new Int32Array(n + 1); ROW2 = new Int32Array(n + 1); }
+  let prev = ROW, cur = ROW2;
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i; const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca === b.charCodeAt(j - 1) ? 0 : 1));
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+const sim = (a, b) => (a.length + b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0);
+
+// ---------------------------------------------------------------- numbers and letters said as words
+const DE_ONES = { null: 0, eins: 1, ein: 1, eine: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwolf: 12,
+  dreizehn: 13, vierzehn: 14, funfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19 };
+const DE_TENS = { zwanzig: 20, dreissig: 30, vierzig: 40, funfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
+const EN = { zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+  fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function deNumber(w) {
+  const m = /^(?:(ein|zwei|drei|vier|funf|sechs|sieben|acht|neun)?hundert)?(?:(ein|zwei|drei|vier|funf|sechs|sieben|acht|neun)und)?(.*)$/.exec(w);
+  if (!m) return null;
+  let v = 0, any = false;
+  if (/hundert/.test(w)) { v += 100 * (m[1] ? DE_ONES[m[1]] : 1); any = true; }
+  const rest = m[3];
+  if (m[2]) return rest in DE_TENS ? v + DE_ONES[m[2]] + DE_TENS[rest] : null;
+  if (rest in DE_TENS) return v + DE_TENS[rest];
+  if (rest in DE_ONES) return v + DE_ONES[rest];
+  return any && !rest ? v : null;
+}
+export function numbersToDigits(text) {
+  const words = fold(text).split(" "), out = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i], v = /^\d+$/.test(w) ? null : deNumber(w) ?? EN[w] ?? null;
+    if (w === "hundred" && out.length && /^\d$/.test(out[out.length - 1])) { out[out.length - 1] = String(Number(out[out.length - 1]) * 100); continue; }
+    if (v === null) { out.push(w); continue; }
+    // "eins zwei drei", "one two three": digits one after another; "twenty three"
+    if (v < 10 && out.length && /^\d+$/.test(out[out.length - 1]) && words[i - 1] !== "und") { out[out.length - 1] += String(v); continue; }
+    if (v < 10 && out.length && /^[2-9]0$/.test(out[out.length - 1])) { out[out.length - 1] = String(Number(out[out.length - 1]) + v); continue; }
+    out.push(String(v));
+  }
+  return out.join(" ");
+}
+const LETTERS = { a: "a", be: "b", bee: "b", ce: "c", see: "c", de: "d", dee: "d", e: "e", ef: "f", ge: "g", ha: "h", i: "i", jot: "j", ka: "k", el: "l", em: "m",
+  en: "n", o: "o", pe: "p", ku: "q", er: "r", es: "s", ess: "s", te: "t", u: "u", vau: "v", we: "w", ix: "x", ypsilon: "y", zet: "z", oh: "o" };
+
+// a phrase said once but written twice ("Kagran Kagran": a model running on into the silence)
+export function collapse(q) {
+  const w = q.split(" ");
+  for (let k = Math.ceil(w.length / 2); k < w.length; k++) if (w.slice(k).every((x, i) => x === w[i])) return w.slice(0, k).join(" ");
+  return q;
+}
+// what speech models write when nobody spoke (thanks and subtitle credits from their training data)
+const NOTHING = /^(vielen dank( fur (ihre|eure|die) aufmerksamkeit| furs zuschauen)?|danke( schon| fur (das|s) zuschauen)?|untertitel.*|copyright.*|thank you( (so much|for watching))?|thanks for watching|bye|tschuss|amen|you|musik|music|applaus|ah|oh|hm+|mhm|uh|um)$/;
+export const heardNothing = (text) => !fold(text) || NOTHING.test(fold(text));
+
+// ---------------------------------------------------------------- the index
+const dist = (a, b) => { const dx = (a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), dy = a[1] - b[1]; return Math.hypot(dx, dy) * 111320; };
+// names: the city's names.json; extra: more names the page has ([name, kind, category, lon, lat], such as its cities)
+export function makeIndex(names, extra = []) {
+  const kinds = names?.k || [], cats = names?.c || [];
+  const list = [];
+  for (const [n, k, c, x, y] of names?.n || []) list.push(entry(n, kinds[k], c >= 0 ? cats[c] : null, x / 1e5, y / 1e5));
+  for (const [n, k, c, x, y] of extra) list.push(entry(n, k, c, x, y));
+  const count = new Map(); for (const e of list) if (e.k === "place") count.set(e.f, (count.get(e.f) || 0) + 1);
+  return { list, chains: new Map([...count].filter(([, c]) => c >= 5)), lines: new Map(list.filter((e) => e.k === "line").map((e) => [e.f.replace(/ /g, ""), e])) };
+}
+function entry(n, k, c, x, y) { const f = fold(n), s = squash(n); return { n, k, c, x, y, f, s, p: phon(n), m: letters(s) }; }
+
+const NEAR = /\b(in der nahe|in meiner nahe|nachste[nrs]?|nachstgelegene[nrs]?|in der umgebung|near me|nearby|nearest|closest|around here|cerca|cerca de mi|mas cercana?o?|gan nhat|gan day|malapit|pinakamalapit)\b/g;
+// the kinds of place by their words: German and English here, the page's own names of its categories in its language
+// come in as catWords
+const CAT_WORDS = { apotheke: ["apotheke", "pharmacy", "chemist", "drugstore"], ubahn: ["u bahn", "ubahn", "u bahn station", "subway", "subway station", "metro", "underground", "tube"],
+  supermarkt: ["supermarkt", "supermarket", "grocery"], bankomat: ["bankomat", "atm", "geldautomat", "cash machine"], wc: ["wc", "toilette", "klo", "toilet", "restroom"],
+  tram: ["strassenbahn", "bim", "tram", "streetcar"], bus: ["bus", "bushaltestelle", "bus stop"], restaurant: ["restaurant"], kaffeehaus: ["kaffeehaus", "cafe", "coffee"],
+  tanke: ["tankstelle", "gas station", "petrol station"], post: ["post", "post office"], spital: ["spital", "krankenhaus", "hospital"], polizei: ["polizei", "police"] };
+const LINE_WORDS = /^(linie|line|strassenbahn|tram|bim|bus|buslinie|autobus|u bahn linie)\s+/;
+const FLIGHT_WORDS = /^(flug|flugnummer|flight|flight number|vuelo|chuyen bay|lipad)\s+/;
+const KIND_WORD = /^(restaurant|gasthaus|wirtshaus|cafe|kaffee|kaffeehaus|hotel|bar|apotheke|museum|kirche|heuriger|pizzeria|konditorei|eissalon)\s+|\s+(restaurant|cafe|hotel|bar|museum|apotheke)$/;
+
+// what a phrase asks for:
+//   { kind: "none" }                      nothing said
+//   { kind: "flight", flight: "OS123" }   a flight number
+//   { kind: "line", name: "13A" }         a line
+//   { kind: "near", cat }                 the nearest place of a kind; { kind: "near", chain } the nearest of a chain
+//   { kind: "names", hits: [{ e, score }], nr }  places, stops, streets (with a house number) by name
+//   { kind: "text" }                      nothing the map knows: the words as they are
+export function understand(text, ix, { here = [16.3725, 48.2085], catWords = {} } = {}) {
+  if (heardNothing(text)) return { kind: "none", text: "" };
+  let q = collapse(numbersToDigits(text).replace(/\b(bitte|please|zeig mir|show me|wo ist|where is|navigiere zu|navigate to)\b/g, " ").replace(/\s+/g, " ").trim());
+  if (!q) return { kind: "none", text: "" };
+  const fm = FLIGHT_WORDS.exec(q), bare = /^([a-z][a-z0-9]|[0-9][a-z]) ?(\d{1,4})$/.exec(q);
+  if (fm || bare) {
+    const rest = fm ? q.slice(fm[0].length).split(" ").map((w) => LETTERS[w] ?? w).join("") : q.replace(" ", "");
+    const m = /^([a-z][a-z0-9]|[0-9][a-z])(\d{1,4})$/.exec(rest);
+    if (m) return { kind: "flight", flight: (m[1] + m[2]).toUpperCase(), text: (m[1] + " " + m[2]).toUpperCase() };
+  }
+  const lw = LINE_WORDS.exec(q), lq = (lw ? q.slice(lw[0].length) : q).replace(/^u bahn\s*/, "u").replace(/\s+/g, "");
+  const line = ix.lines.get(lq) || (/^o\d$/.test(lq) && ix.lines.get("u" + lq.slice(1)));
+  if (line && (lw || lq.length <= 4)) return { kind: "line", name: line.n, text: line.n };
+  if (new RegExp(NEAR.source).test(q)) {
+    const rest = q.replace(NEAR, " ").replace(/\b(eine?[nmr]?|die|der|das|a|an|the|el|la|una?|station|haltestelle)\b/g, " ").replace(/\s+/g, " ").trim();
+    for (const [cat, words] of Object.entries(CAT_WORDS)) if (words.includes(rest) || (catWords[cat] || []).includes(rest)) return { kind: "near", cat, text };
+    for (const [cat, words] of Object.entries(catWords)) if (words.includes(rest)) return { kind: "near", cat, text };
+    // a chain, also misheard ("Villa in der Nähe" is Billa)
+    if (rest.length >= 3) {
+      if (ix.chains.has(rest)) return { kind: "near", chain: rest, text };
+      let bn = null, bs = 0.75;
+      for (const [n, c] of ix.chains) { const v = sim(rest.replace(/ /g, ""), n.replace(/ /g, "")); if (v > bs || (v === bs && bn && c > ix.chains.get(bn))) { bs = v; bn = n; } }
+      if (bn) return { kind: "near", chain: bn, text };
+    }
+    q = rest;
+  }
+  const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/.exec(q);
+  const name = am ? am[1] : q, nr = am ? am[2] : null;
+  let hits = bestNames(name, ix, here, nr);
+  const plain = fold(name).replace(KIND_WORD, " ").trim();
+  if (plain && plain !== fold(name)) { const h2 = bestNames(plain, ix, here, nr); if (h2.length && (!hits.length || h2[0].score > hits[0].score)) hits = h2; }
+  return hits.length ? { kind: "names", hits, nr: hits[0].e.k === "street" ? nr : null, text } : { kind: "text", text: text.trim() };
+}
+// the best reading of a few (a speech model's n best): the first that names something the map knows well, else the first
+export function bestReading(hyps, ix, opts) {
+  let best = null;
+  hyps.forEach((h, i) => {
+    const u = understand(h, ix, opts);
+    const s = (u.kind === "names" ? u.hits[0].score : u.kind === "flight" || u.kind === "line" || u.kind === "near" ? 1 : 0) - 0.04 * i;
+    if (!best || s > best.s) best = { u, s, text: h };
+  });
+  return best;
+}
+
+// names by letters and sounds, the five best different ones above the line
+const KIND_BONUS = { place: 0.02, stop: 0.02, street: 0, city: 0.04, line: -1 };
+export function bestNames(name, ix, here, nr = null, max = 5, floor = 0.78) {
+  const s = squash(name), p = phon(name), f = fold(name), m = letters(s);
+  if (s.length < 3) return [];
+  const top = [];
+  for (const e of ix.list) {
+    if (nr ? e.k !== "street" : e.k === "line") continue;
+    if (Math.abs(e.s.length - s.length) > Math.max(4, s.length * 0.6) && !e.f.startsWith(f + " ") && !e.f.includes(" " + f)) continue;
+    const prefix = e.f.startsWith(f + " ") || e.s.startsWith(s);
+    if (!prefix && bits(m ^ e.m) > 3 + s.length * 0.35) continue;
+    const ss = sim(s, e.s);
+    if (ss < 0.55 && !prefix) continue;
+    let score = 0.55 * ss + 0.45 * (p.length >= 3 ? sim(p, e.p) : ss);
+    if (s.length < 7) score -= 0.06;
+    if (prefix) score = Math.max(score, 0.93 - 0.002 * (e.s.length - s.length));
+    if (e.k === "city" && p.length >= 2 && p === e.p) score = Math.max(score, 0.86);
+    score += KIND_BONUS[e.k] || 0;
+    score -= Math.min(0.03, dist(here, [e.x, e.y]) / 300000);
+    if (score < floor) continue;
+    if (top.length < max || score > top[top.length - 1].score) {
+      const same = top.findIndex((t) => t.e.n === e.n);
+      if (same >= 0) { if (top[same].score >= score) continue; top.splice(same, 1); }
+      top.push({ e, score }); top.sort((a, b) => b.score - a.score); if (top.length > max) top.pop();
+    }
+  }
+  return top;
+}
