@@ -2953,8 +2953,8 @@ function voiceCommands() {
   b.addEventListener("click", () => voiceCommands().then((v) => v.kinds()).catch(() => {}));
   $("navExtra").append(b);
 }
-/* ---------- "Hey Maps" (site/wake-word.mjs, docs/wake-word.md): off until switched on (the settings, or the question
-   asked once when a navigation starts where the map can hear commands). On: the microphone is open only while a
+/* ---------- "Hey Maps" (site/wake-word.mjs, docs/wake-word.md): an experiment, off until switched on in the
+   settings. On: the microphone is open only while a
    navigation runs and the page is in front; a tiny model on the audio thread waits for the word, nothing is recorded
    or sent. Heard: a short tone, then one command as after a tap on the microphone ---------- */
 let wakeMod = null, wakeLoad = null;
@@ -2976,16 +2976,10 @@ function wakeSetup() {
 async function wakeWord(on) {
   if (!on) { wakeMod?.stop(); return; }
   if (!nav.on || !voiceCmd?.hears || document.hidden) return;
-  const want = localStorage.getItem("tv-wake");
-  if (want === "off") return;
+  // (only when switched on in the settings: the map never offers it by itself)
+  if (localStorage.getItem("tv-wake") !== "on") return;
   const w = await wakeSetup().catch(() => null);
   if (!w || w.on || !(await w.available())) return;
-  if (want !== "on") {
-    const yes = await voiceCmd.askWake();
-    try { localStorage.setItem("tv-wake", yes ? "on" : "off"); } catch {}
-    $("setWake").checked = yes;
-    if (!yes || !nav.on) return;
-  }
   w.start().catch((err) => {
     console.warn("wake word", err);
     if (err?.name === "NotAllowedError" || err?.name === "SecurityError") flash(tr("Das Mikrofon ist für diese Seite gesperrt."));

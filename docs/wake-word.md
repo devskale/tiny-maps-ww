@@ -6,9 +6,9 @@ tap. It is an experiment: it works on the voices it was measured with, and it ha
 
 ## The rules it keeps
 
-- **Off until switched on**: the settings' "Auf „Hey Maps“ hören (Versuch)", or the question the map asks once when a
-  navigation starts where it can hear commands (German and English). "Nein danke" is remembered; it is never asked
-  again.
+- **Off until switched on** in the settings: "Auf „Hey Maps“ hören (Experiment)", with a note that it may react to
+  conversation. The map never offers it by itself (a question at the start of a navigation was built and taken out
+  again: too early with the numbers below).
 - **Only while a navigation runs** and the page is in front: the microphone opens when the navigation starts, closes
   when it ends, when the page goes to the background, and when the setting is switched off. The browser shows its
   microphone sign the whole time, a green dot sits on the navigation's microphone button.

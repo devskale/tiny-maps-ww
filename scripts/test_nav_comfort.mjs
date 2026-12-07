@@ -3,7 +3,7 @@
 // so nothing leaves this computer), voice commands without a microphone (?test: what was "heard" is handed to the
 // page as text), a stop on the way by voice and by tap, the destination kept behind it across a reload, arriving at
 // the stop, the search's quick choices. Screenshots of the states go to SHOTS (a folder), when it is set.
-// With KWS (the work folder of scripts/kws_train.py) also "Hey Maps": the question asked once, then a held-out
+// With KWS (the work folder of scripts/kws_train.py) also "Hey Maps": switched on in the settings, a held-out
 // recording of the wake word played into the page as its microphone wakes the command.
 //   [SHOTS=folder] [KWS=folder] node scripts/test_nav_comfort.mjs <playwright-core index.mjs> <base url>
 import fs from "node:fs";
@@ -171,8 +171,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
 
 /* English */
 {
-  const { ctx, page, errors } = await open("en", navLink);
+  const { ctx, page, errors } = await open("en", navLink, { "tv-wake": null });
   await drive(page);
+  await page.waitForTimeout(2500);
+  check("Hey Maps: never offered or opened by itself", !(await page.$(".vc-sheet")) && !(await page.evaluate(() => document.body.classList.contains("wake-open") || localStorage.getItem("tv-wake"))));
   await say(page, "How long?");
   let s = await said(page);
   check("English: how long", /^.+ left, arrival \d\d:\d\d$/.test(s), s);
@@ -264,14 +266,14 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   await ctx.close();
 }
 
-/* "Hey Maps": asked once; switched on, the word wakes the microphone (a recording as the page's microphone) */
+/* "Hey Maps": switched on in the settings, the word wakes the microphone (a recording as the page's microphone) */
 if (process.env.KWS) {
   const K = process.env.KWS, list = JSON.parse(fs.readFileSync(`${K}/synth/list.json`, "utf8")), clip = list.find((e) => e.kind === "pos" && e.voice === "de1-s1.12-p0");
   const pcm = fs.readFileSync(`${K}/synth/${clip.file}`).subarray(44), lead = Buffer.alloc(16000 * 2 * 4), tail = Buffer.alloc(16000 * 2 * 6), data = Buffer.concat([lead, pcm, tail]);
   const head = Buffer.alloc(44);
   head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8); head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
   head.writeUInt32LE(16000, 24); head.writeUInt32LE(32000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(data.length, 40);
-  const { ctx, page, errors } = await open("de", navLink, { "tv-wake": null });
+  const { ctx, page, errors } = await open("de", navLink, { "tv-wake": "on" });
   await ctx.route("**/__wake.wav", (r) => r.fulfill({ contentType: "audio/wav", body: Buffer.concat([head, data]) }));
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -282,10 +284,6 @@ if (process.env.KWS) {
     };
   });
   await drive(page);
-  await page.waitForSelector(".vc-sheet .go", { timeout: 15000 });
-  check("Hey Maps: asked once, nothing listens before", !(await page.evaluate(() => document.body.classList.contains("wake-open"))) && /Nichts wird aufgenommen oder gesendet/.test(await page.textContent(".vc-sheet")));
-  await shot(page, "07-hey-maps-frage");
-  await page.click(".vc-sheet .go");
   await page.waitForFunction(() => document.body.classList.contains("wake-open"), null, { timeout: 15000 });
   check("Hey Maps: switched on, the microphone shows it is open", await page.evaluate(() => document.getElementById("navMic").classList.contains("is-open") && localStorage.getItem("tv-wake") === "on" && document.getElementById("setWake").checked));
   await page.waitForSelector('#vc[data-state="listening"]', { timeout: 20000 });

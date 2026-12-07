@@ -116,9 +116,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   comes after the stop. Also: "Wie lange noch", "Wo bin ich", "Nochmal", "Zu Fuß weiter", "Nach Hause", "Zur Arbeit",
   "Teile meine Ankunftszeit", "Stimme aus", "Leiser", "Stopp überspringen" and "Navigation beenden" (asked back
   once). Recognised on the device, nothing is sent
-- "Hey Maps", an experiment: switched on in the settings (or when the map asks once at the start of a navigation), the two words
-  wake the microphone without a tap. Off by default; the microphone is open only while a navigation runs, a small
-  model on the device waits for the words, nothing is recorded or sent
+- "Hey Maps", an experiment in the settings (off unless you switch it on): the two words wake the microphone without
+  a tap. The microphone is then open only while a navigation runs, a small model on the device waits for the words,
+  nothing is recorded or sent. It sometimes misses the words and may react to conversation
 - A stop on the way without the voice: "Stopp am Weg" under "Mehr" in the navigation's bar, or a long press on the
   map and "Als Stopp hinzufügen". A reload on the way to the stop keeps the stop and the destination
 - The empty search offers kinds of place to tap (fuel, chargers, supermarkets, pharmacies, cash machines, toilets:
