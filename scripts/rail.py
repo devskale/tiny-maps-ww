@@ -282,7 +282,7 @@ def platforms(out, stops, osm=None):
     print(len(moved), "trips moved to another track at", sum(len(v) for v in moved.values()), "stops;", beside, "of those on a track of their own beside the station", flush=True)
     if besides:
         import collections
-        print(collections.Counter(besides).most_common(12))
+        print(collections.Counter(besides).most_common(int(os.environ["RAIL_DEBUG"]) if os.environ["RAIL_DEBUG"].isdigit() else 12))
     res = []
     for pi, p in enumerate(out):
         groups = {}
@@ -889,6 +889,14 @@ def main():
     # pattern is the list of the stretches it runs along. The stretches are files per region (n/), the patterns too.
     Q = lambda x, y: (round(x * QS), round(y * QS))
     courses = []   # per pattern: its points (as integer keys) and the index of each stop among them
+    # (a train given a track of its own at a big station (rail_osm.py assign, its stop "<id>~<track>"): its course
+    # there along the tracks into that one, rail_osm.Throats. Where no way is found, the course as matched and the
+    # station's own stop)
+    throats = None
+    gpath = os.path.join(folder, "station_graph.json")
+    if any("~" in k for k in stops) and os.path.exists(gpath):
+        import rail_osm
+        throats = rail_osm.Throats(gpath)
     for key, p in patterns.items():
         sids = p["sids"]
         line = None
@@ -924,6 +932,10 @@ def main():
             # no course: straight from stop to stop
             line = [(stops[s][1], stops[s][2], i) for i, s in enumerate(sids)]
             dists = list(range(len(sids)))
+        elif throats and any("~" in s for s in sids):
+            line, dists, ok = throats.splice(line, dists, [(stops[s][1], stops[s][2]) if "~" in s else None for s in sids], [stops[s][0] for s in sids])
+            if not all(ok_ is not False for ok_ in ok):
+                p["sids"] = sids = [s.split("~")[0] if ok_ is False else s for s, ok_ in zip(sids, ok)]
         nodes, at = [], []
         for x, y, d in line:
             q = Q(x, y)
@@ -936,6 +948,10 @@ def main():
                 j += 1
             gi.append(j)
         courses.append((nodes, gi))
+    if throats:
+        print(sum(throats.failed.values()), "stops at big stations without a way into their track", throats.why, sorted(throats.failed.items(), key=lambda kv: -kv[1])[:12], flush=True)
+        if throats.samples:
+            json.dump(throats.samples, open(os.path.abspath(out_dir).rstrip("/") + "-throats.json", "w"))
     # (the stretches end at stations: every point where some pattern stops, and where a course begins or ends. Two
     # courses between the same two stations are one stretch; the feed's courses also share most of their points
     # elsewhere, but not all: one may have a point the other skips, so between stations the tracks cannot be told
@@ -984,8 +1000,20 @@ def main():
         # (each stop's point on the course and the way the course runs there, in metres: for the platforms below)
         pts, dirs = [], []
         for i in gi:
-            a, b = nodes[max(0, i - 1)], nodes[min(len(nodes) - 1, i + 1)]
+            # (the way it comes in over the last 50 m, or at its first stop the way it leaves over the first: where
+            # a train turns back at a terminus, the points either side of the stop lie on the same side of it)
             kx = kxb(nodes[i][1] / QS)
+            far = lambda j: math.hypot((nodes[j][0] - nodes[i][0]) / QS * kx, (nodes[j][1] - nodes[i][1]) / QS * KY) >= 50
+            j = i - 1
+            while j > 0 and not far(j):
+                j -= 1
+            if i > 0:
+                a, b = nodes[max(0, j)], nodes[i]
+            else:
+                j = 1
+                while j < len(nodes) - 1 and not far(j):
+                    j += 1
+                a, b = nodes[i], nodes[min(len(nodes) - 1, j)]
             dx, dy = (b[0] - a[0]) / QS * kx, (b[1] - a[1]) / QS * KY
             ln = math.hypot(dx, dy) or 1
             pts.append((nodes[i][0] / QS * kx, nodes[i][1] / QS * KY))

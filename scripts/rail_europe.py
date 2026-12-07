@@ -77,7 +77,7 @@ def fetch(fid, conf):
 
 def osm():
     """OpenStreetMap's railways for the build: tunnels, lines without wire, tracks (rail_osm.py), refreshed monthly."""
-    tracks = HOME / "osm" / "tracks.json"
+    tracks = HOME / "osm" / "station_graph.json"
     days = float(os.environ.get("OSM_DAYS", "30"))
     if tracks.exists() and time.time() - tracks.stat().st_mtime < days * 86400:
         return
@@ -94,6 +94,13 @@ def osm():
     seq = OSM_DIR / "tracks.geojsonseq"
     subprocess.run(OSMIUM + ["export", str(trk), "-f", "geojsonseq", "--geometry-types=linestring", "-a", "type,id", "-o", str(seq), "--overwrite"], check=True)
     subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "rail_osm.py"), "extract", str(seq), "-11", "34", "42", "72", str(HOME / "osm")], check=True)
+    # the platforms, for the tracks a train stands on in a big station (rail_osm.py stations: station_tracks.json and
+    # station_graph.json, the tracks around them)
+    plat = OSM_DIR / "platforms.osm.pbf"
+    subprocess.run(OSMIUM + ["tags-filter", str(rail), "nwr/railway=platform,platform_edge", "nwr/public_transport=platform", "-o", str(plat), "--overwrite"], check=True)
+    pseq = OSM_DIR / "platforms.geojsonseq"
+    subprocess.run(OSMIUM + ["export", str(plat), "-f", "geojsonseq", "-a", "type,id", "-o", str(pseq), "--overwrite"], check=True)
+    subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "rail_osm.py"), "stations", str(seq), str(pseq), str(HOME / "osm" / "station_tracks.json")], check=True)
 
 
 def match(fid, gz):
@@ -110,6 +117,10 @@ def match(fid, gz):
     t = time.time()
     subprocess.run([str(PFAEDLE), "-c", str(PFAEDLE.parent.parent / "pfaedle.cfg"), "-x", str(OSM_DIR / "europe-rail.osm.pbf"), "-m", "rail",
                     "-o", str(work / "out"), str(work / "in")], check=True, stdout=open(work / "pfaedle.log", "w"), stderr=subprocess.STDOUT)
+    # the big stations' tracks: each train given one of its own there (rail_osm.assign; rail.py takes its course into it)
+    import rail_osm
+    st = rail_osm.assign(str(work / "out"), str(HOME / "osm" / "station_tracks.json"), str(HOME / "osm" / "station_graph.json"))
+    log(fid, "tracks at", len(st), "big stations")
     out = HOME / fid / "matched.zip"
     with zipfile.ZipFile(str(out) + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         for f in sorted((work / "out").iterdir()):
