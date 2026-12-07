@@ -7033,6 +7033,9 @@ makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.
 makeSheet($("favTake"), { kind: "top", outside: true, head: ".take-head", scrollers: ".gi-list", opener: () => ftk.btn, close: () => closeFavTake() });
 // (the question before a navigation starts: Esc, the back step and a swipe down answer it as its second button does)
 makeSheet($("navTake"), { kind: "top", close: () => $("navTakeClose").click() });
+// (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered, the
+// ride does not start and it is asked again next time)
+makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { $("rideExplain").hidden = true; } });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
