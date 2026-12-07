@@ -64,7 +64,7 @@ final class BundleTests: XCTestCase {
         guard let address = ProcessInfo.processInfo.environment["TINYMAPS_REDIRECT_URL"], let url = URL(string: address) else {
             throw XCTSkip("TINYMAPS_REDIRECT_URL names no server")
         }
-        let answer = try await URLSessionTransport().get(url, userAgent: "nenaj-maps-app/test", timeout: 10)
+        let answer = try await URLSessionTransport().get(url, userAgent: "nenaj-maps-app/test", origin: nil, timeout: 10)
         XCTAssertTrue((300...399).contains(answer.status), "\(answer.status)")
         XCTAssertNotNil(answer.location)
     }

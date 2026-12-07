@@ -31,7 +31,9 @@ async function upstream(request, url) {
     let target = first;
     try {
       for (let hops = 0; ; hops++) {
-        const up = await fetch(target, { headers: { "User-Agent": APP.upstream.userAgent }, redirect: "manual", signal });
+        // (tiny maps' own relays are asked as the website: upstream.origins, see docs/apps.md)
+        const origin = APP.upstream.origins?.[new URL(target).hostname];
+        const up = await fetch(target, { headers: { "User-Agent": APP.upstream.userAgent, ...(origin ? { Origin: origin } : {}) }, redirect: "manual", signal });
         if (up.status >= 300 && up.status < 400) {
           await up.body?.cancel();
           const next = up.headers.get("Location") ? new URL(up.headers.get("Location"), target) : null;

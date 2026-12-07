@@ -33,6 +33,12 @@ UPSTREAM = {
     "gbfs.nextbike.net": "free WienMobil bikes (nextbike GBFS)",
     "data.wien.gv.at": "roadworks (Stadt Wien open data)",
 }
+# tiny maps' own relays, which the page itself asks online (aircraft, live trains, charging status). They answer only
+# the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in
+# the apps the page asks them through /__up/ (data-air, data-rail, data-charge on the page), and the app asks them
+# with the website's Origin. Only the relays the website itself uses (site/app.js) go in.
+RELAYS = {"air": "air.nenaj.at", "rail": "rail.nenaj.at", "charge": "charge.nenaj.at"}
+RELAY_ORIGIN = "https://maps.nenaj.at"
 # named in worker.js, never asked by it: its own addresses, its cache keys, the page's security policy
 NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflareinsights.com", "cloudflareinsights.com", "tiles.openfreemap.org"}
 # The app's own name towards those services. Not "tiny-maps-app/...": data.wien.gv.at answers every user agent that
@@ -169,10 +175,15 @@ def main():
         if f.endswith(".html") and f not in ("index.html", "404.html") and f[:-5] not in pages and f not in LEGAL:
             if 'data-city="' in open(os.path.join(www, f)).read(4096 * 4):
                 pages[f[:-5]] = f
+    # the relays the website uses: the aircraft relay (AIR_ONLINE), the train relay, the charging status (CHARGE_ONLINE)
+    appjs = open(os.path.join(www, "app.js")).read()
+    used = {k: host for k, host in RELAYS.items() if f"https://{host}" in appjs
+            and not re.search(rf'const {k.upper()}_ONLINE = ""', appjs)}
+    relay_attrs = "".join(f' data-{k}="/__up/{host}"' for k, host in used.items())
     for slug, rel in pages.items():
         path = os.path.join(www, rel)
         h = open(path).read()
-        h, n1 = re.subn(r"<html\b([^>]*)>", lambda m: f'<html{m.group(1)} data-app="phone">', h, count=1)
+        h, n1 = re.subn(r"<html\b([^>]*)>", lambda m: f'<html{m.group(1)} data-app="phone"{relay_attrs}>', h, count=1)
         h, n2 = re.subn(r'<meta charset="utf-8">', lambda m: m.group(0) + '\n<script type="module" src="/phone/layer.mjs"></script>', h, count=1)
         h = re.sub(r'<script defer src="https://static\.cloudflareinsights\.com/[^>]*></script>\n?', "", h)
         h = re.sub(r'\s*<a href="/orte/">[^<]*</a>\.', "", h)
@@ -217,7 +228,8 @@ def main():
     stamp = re.search(r'const V = "([0-9a-z]+)"', open(os.path.join(www, "app.js")).read()).group(1)
     app = {"_about": "Read by the Android and iOS apps and by local/phone/serve.mjs; what each field means is in docs/apps.md.",
            "format": 1, "stamp": stamp, "notFound": "404.html", "routes": routes,
-           "upstream": {"path": "/__up/", "hosts": sorted(UPSTREAM), "userAgent": USER_AGENT, "timeoutSeconds": 20, "maxRedirects": 3},
+           "upstream": {"path": "/__up/", "hosts": sorted([*UPSTREAM, *used.values()]), "userAgent": USER_AGENT, "timeoutSeconds": 20,
+                        "maxRedirects": 3, "origins": {host: RELAY_ORIGIN for host in used.values()}},
            "types": TYPES}
     json.dump(app, open(os.path.join(www, "phone", "app.json"), "w"), ensure_ascii=False, indent=1)
 
@@ -236,7 +248,7 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     os.rename(www, out)
     shutil.rmtree(stage)
-    print(f"app bundle {out}: {len(files)} files, {size / 1e6:.0f} MB, stamp {stamp}, {len(routes)} routes, {len(UPSTREAM)} services")
+    print(f"app bundle {out}: {len(files)} files, {size / 1e6:.0f} MB, stamp {stamp}, {len(routes)} routes, {len(UPSTREAM)} services, relays {sorted(used.values())}")
     print("  " + ", ".join(f"{d} {'in it' if ok else 'not in it'}" for d, ok in have.items()) + f"; legal pages: {'the apps own' if legal else 'none'}")
 
 

@@ -62,7 +62,15 @@ Fields of `phone/app.json`:
 - `types`: file extension to `Content-Type`. Every file in the bundle has one of these extensions, and every path is
   plain ASCII (`A-Z a-z 0-9 . _ - /`): nothing to decode.
 - `upstream`: `path` (`/__up/`), `hosts` (the only hosts `/__up/` asks), `userAgent`, `timeoutSeconds` (20),
-  `maxRedirects` (3).
+  `maxRedirects` (3), `origins` (host to the `Origin` header the request carries: tiny maps' own relays, below).
+
+tiny maps' own relays (`air.nenaj.at` for aircraft, `rail.nenaj.at` for live trains, `charge.nenaj.at` for the
+charging status) are asked by the page itself on the website and answer only the website's pages (CORS for
+`https://maps.nenaj.at` and `https://world.nenaj.at`). A page on the app's own address is none of them, so in the
+apps the page asks them through `/__up/` (the bundle marks the pages `data-air="/__up/air.nenaj.at"`,
+`data-rail=...`, `data-charge=...`, only for the relays the website uses: a relay whose `*_ONLINE` constant in
+`site/app.js` is empty stays off), and the app asks them with `Origin: https://maps.nenaj.at`. No other service
+gets an `Origin`, and the relays stay as strict as they are.
 - `stamp`: the build, `format`: 1 for this layout.
 
 ## The app's address (origin)

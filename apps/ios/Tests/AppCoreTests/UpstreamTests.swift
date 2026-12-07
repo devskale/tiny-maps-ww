@@ -9,6 +9,7 @@ import FoundationNetworking
 final class FakeTransport: UpstreamTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var calls: [(url: URL, userAgent: String, timeout: TimeInterval)] = []
+    private var sentOrigins: [String?] = []
     private let script: @Sendable (URL, Int) async throws -> UpstreamResponse
 
     init(_ script: @escaping @Sendable (URL, Int) async throws -> UpstreamResponse) {
@@ -16,9 +17,10 @@ final class FakeTransport: UpstreamTransport, @unchecked Sendable {
     }
 
     var asked: [(url: URL, userAgent: String, timeout: TimeInterval)] { lock.withLock { calls } }
+    var origins: [String?] { lock.withLock { sentOrigins } }
 
-    func get(_ url: URL, userAgent: String, timeout: TimeInterval) async throws -> UpstreamResponse {
-        let n = lock.withLock { calls.append((url, userAgent, timeout)); return calls.count }
+    func get(_ url: URL, userAgent: String, origin: String?, timeout: TimeInterval) async throws -> UpstreamResponse {
+        let n = lock.withLock { calls.append((url, userAgent, timeout)); sentOrigins.append(origin); return calls.count }
         return try await script(url, n)
     }
 }
@@ -34,6 +36,16 @@ func redirect(_ to: String?) -> UpstreamResponse { UpstreamResponse(status: 301,
 let ok = UpstreamResponse(status: 200, contentType: "application/json;charset=UTF-8", body: Data("[1]".utf8))
 
 final class UpstreamTests: XCTestCase {
+    /// tiny maps' own relays are asked as the website (they answer only its pages); every other service gets no Origin
+    func testTheRelaysAreAskedAsTheWebsite() async {
+        let t = FakeTransport { _, _ in ok }
+        let c = UpstreamClient(hosts: ["air.nenaj.at", "photon.komoot.io"], origins: ["air.nenaj.at": "https://maps.nenaj.at"],
+                               userAgent: agent, timeout: .seconds(20), maxRedirects: 3, transport: t)
+        _ = await c.ask(URL(string: "https://air.nenaj.at/?b=16,48,17,49&z=9")!)
+        _ = await c.ask(first)
+        XCTAssertEqual(t.origins, ["https://maps.nenaj.at", nil])
+    }
+
     func testTheAnswerGoesBackAsItCame() async {
         let t = FakeTransport { _, _ in ok }
         let reply = await client(t).ask(first)

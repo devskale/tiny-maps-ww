@@ -43,6 +43,8 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
     private val upPath = upstream.getString("path")
     private val hosts = upstream.getJSONArray("hosts").let { a -> List(a.length()) { a.getString(it) }.toSet() }
     private val userAgent = upstream.getString("userAgent")
+    // tiny maps' own relays (aircraft, trains, charging) answer only the website's pages: asked with its Origin
+    private val origins = upstream.optJSONObject("origins")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } } ?: emptyMap()
     private val timeLimit = upstream.getLong("timeoutSeconds") * 1000
     private val maxRedirects = upstream.getInt("maxRedirects")
 
@@ -142,6 +144,7 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
             conn.instanceFollowRedirects = false
             conn.useCaches = false
             conn.setRequestProperty("User-Agent", userAgent)
+            origins[target.host.orEmpty().lowercase()]?.let { conn.setRequestProperty("Origin", it) }
             // the time limit holds for the whole exchange: when it runs out, the connection is closed under the read
             val watch = watchdog.schedule(Runnable { conn.disconnect() }, left, TimeUnit.MILLISECONDS)
             try {

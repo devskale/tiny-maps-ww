@@ -9,6 +9,9 @@ public struct AppManifest: Decodable, Sendable {
         public let userAgent: String
         public let timeoutSeconds: Double
         public let maxRedirects: Int
+        /// host -> the Origin the request carries: tiny maps' own relays (aircraft, trains, charging) answer only the
+        /// website's pages, so the app asks them as the website (docs/apps.md, "/__up/"). Older bundles have none
+        public let origins: [String: String]?
     }
 
     public let format: Int

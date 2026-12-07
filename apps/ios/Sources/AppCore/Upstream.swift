@@ -21,7 +21,8 @@ public struct UpstreamResponse: Sendable {
 /// One GET to a service that follows no redirect and reads the answer to its end. URLSessionTransport on the phone;
 /// the tests put in their own.
 public protocol UpstreamTransport: Sendable {
-    func get(_ url: URL, userAgent: String, timeout: TimeInterval) async throws -> UpstreamResponse
+    /// origin: the Origin header for this one host, or nil for none
+    func get(_ url: URL, userAgent: String, origin: String?, timeout: TimeInterval) async throws -> UpstreamResponse
 }
 
 /// What goes back to the page for a /__up/ request: the service's status, body and Content-Type, or the app's own
@@ -47,19 +48,21 @@ public struct UpstreamReply: Sendable, Equatable {
 /// one time limit for the whole exchange, and one more try when a service gives no answer or its answer breaks off.
 public struct UpstreamClient: Sendable {
     let hosts: Set<String>
+    let origins: [String: String]
     let userAgent: String
     let timeout: Duration
     let maxRedirects: Int
     let transport: any UpstreamTransport
 
     public init(manifest: AppManifest, transport: any UpstreamTransport) {
-        self.init(hosts: Set(manifest.upstream.hosts), userAgent: manifest.upstream.userAgent,
+        self.init(hosts: Set(manifest.upstream.hosts), origins: manifest.upstream.origins ?? [:], userAgent: manifest.upstream.userAgent,
                   timeout: .milliseconds(Int(manifest.upstream.timeoutSeconds * 1000)),
                   maxRedirects: manifest.upstream.maxRedirects, transport: transport)
     }
 
-    init(hosts: Set<String>, userAgent: String, timeout: Duration, maxRedirects: Int, transport: any UpstreamTransport) {
+    init(hosts: Set<String>, origins: [String: String] = [:], userAgent: String, timeout: Duration, maxRedirects: Int, transport: any UpstreamTransport) {
         self.hosts = hosts
+        self.origins = origins
         self.userAgent = userAgent
         self.timeout = timeout
         self.maxRedirects = maxRedirects
@@ -78,7 +81,8 @@ public struct UpstreamClient: Sendable {
                     let left = clock.now.duration(to: deadline)
                     guard left > .zero else { throw Expired() }
                     let (url, agent, transport) = (target, userAgent, transport)
-                    let up = try await within(deadline) { try await transport.get(url, userAgent: agent, timeout: left.seconds) }
+                    let origin = target.host.flatMap { origins[$0.lowercased()] }
+                    let up = try await within(deadline) { try await transport.get(url, userAgent: agent, origin: origin, timeout: left.seconds) }
                     guard (300...399).contains(up.status) else {
                         return UpstreamReply(status: up.status, contentType: up.contentType, body: up.body)
                     }
@@ -151,11 +155,12 @@ public final class URLSessionTransport: UpstreamTransport, @unchecked Sendable {
         session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
     }
 
-    public func get(_ url: URL, userAgent: String, timeout: TimeInterval) async throws -> UpstreamResponse {
+    public func get(_ url: URL, userAgent: String, origin: String?, timeout: TimeInterval) async throws -> UpstreamResponse {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if let origin { request.setValue(origin, forHTTPHeaderField: "Origin") }
         let (body, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         // a session that followed a redirect after all would have asked an address nobody checked: handed back as a
