@@ -8348,6 +8348,7 @@ async function navRoute() {
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
+  appNavRoute(r);
   // the dot finds its place on the new line from where it is drawn now (see glide)
   glide.mode = null; glide.i = 0; glide.trimS = -1;
   if (nav.fix) snapFix(nav.fix);
@@ -8450,7 +8451,7 @@ function navUpdate() {
   if (left < 25 && d < 60) {
     const next = chargeMod?.arrived();
     if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
-    else { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    else { if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
     stopNav();
     if (next) setWaypoint(next.pos, next.name);
     return;
@@ -8767,9 +8768,10 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
-function stopNav() {
+function stopNav(fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
+  if (!fromApp) appNavStop();
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
@@ -9253,6 +9255,8 @@ function speak(text, force, cue = false) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
+  // (navigating in the app: the app says it, in turn with its own announcements)
+  if (appNav?.on && nav.on) { appNavSay(text, cue); return; }
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
   voice.queue.push({ text, t: Date.now(), chime: cue });
@@ -9317,6 +9321,7 @@ const sayTime = (sec) => {
 $("navVoice").setAttribute("aria-pressed", String(voice.on));
 function setVoice(on) {
   voice.on = on;
+  if (appNav?.on) APP.post({ op: "nav.voice", on });
   localStorage.setItem("tv-voice", on ? "on" : "off");
   $("navVoice").setAttribute("aria-pressed", String(on));
   $("setVoice").checked = on;
@@ -9553,8 +9558,90 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   }
 }
 // called on every position fix: announce the next move at fixed distances before it
+/* ---------- navigating in the app (docs/apps.md, "Navigation with the screen locked"; Bogen page "iOS App"): WebKit
+   stops this page when the iPhone is locked, so the app says the moves itself (NavController, NavEngine: the same
+   rules as announce above), in front too, each once. The page hands it the route and its words in the page's
+   language (nav.start, nav.route after a new route), renders the sentences the app asks for with its own voice
+   (nav.need, nav.clip), sends its other words (a speed camera, the bike pushed) as nav.say, and takes the route the
+   app planned while the page slept (nav.rerouted). Only with a voice for the page's language and announcements on;
+   the website is unchanged. ---------- */
+// (var: speak, stopNav and setVoice may run before this line has)
+var appNav = { on: false, gen: 0, sent: new Set() };
+function appNavPhrases() {
+  const en = LANG !== "de";
+  const v = (s) => vt(s, { d: "{d}", what: "{what}", then: "{then}", street: "{street}", next: "{next}" }).replace(/[⁨⁩]/g, "");
+  const moves = {};
+  const types = ["turn", "fork", "end of road", "merge", "on ramp", "off ramp", "continue", "new name", "roundabout", "rotary", "roundabout turn", "arrive", "notification"];
+  for (const type of types) for (const mod of ["", ...Object.keys(MOD)]) {
+    moves[`${type}|${mod}`] = en ? sayEn({ type, mod, exit: 0 }) : say({ type, mod, exit: 0 });
+    if (/^(roundabout|rotary|roundabout turn)$/.test(type)) for (let exit = 1; exit <= 8; exit++) moves[`${type}|${mod}|${exit}`] = en ? sayEn({ type, mod, exit }) : say({ type, mod, exit });
+  }
+  moves["*"] = en ? sayEn({ type: "", mod: "" }) : say({ type: "", mod: "" });
+  const dist = {};
+  for (const m of [15, 50, 60, 80, 100, 150, 200, 250, 300, 350, 400, 450, 500]) dist[m] = sayDist(m);
+  return en
+    ? { moves, ahead: v("In {d}, {what}{then}."), now: v("Now {what}{then}."), onto: v("{what} onto {street}"), then: v(", then {next}"),
+        thenArrive: v(", then you have arrived"), goalAhead: v("Your destination is in {d}."), arrived: vt("You have arrived."), rerouting: vt("Finding a new route."), dist }
+    : { moves, ahead: "In {d} {what}{then}.", now: "Jetzt {what}{then}.", onto: "{what} in {street}", then: ", dann {next}",
+        thenArrive: ", dann bist du am Ziel", goalAhead: "In {d} ist dein Ziel.", arrived: "Du hast dein Ziel erreicht.", rerouting: "Route wird neu berechnet.", dist };
+}
+const appNavRouteOf = (r) => ({ line: r.line, seconds: r.seconds || 0, steps: (r.steps || []).map((st) => ({ type: st.type || "", mod: st.mod || "", exit: st.exit || 0, name: st.name || "", loc: st.loc })) });
+function appNavRoute(r) {
+  if (!APP || !HAS_VOICE || !nav.on) return;
+  if (!appNav.on) {
+    appNav.on = true; appNav.gen++; appNav.sent.clear();
+    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: { de: "de-AT", en: "en-GB", "sr-Latn": "sr" }[LANG] || LANG, phrases: appNavPhrases() });
+    if (!voice.on) APP.post({ op: "nav.voice", on: false });
+  } else APP.post({ op: "nav.route", route: appNavRouteOf(r) });
+}
+function appNavStop() {
+  if (!appNav?.on) return;
+  appNav.on = false; appNav.gen++;
+  APP.post({ op: "nav.stop" });
+}
+// the page's own words while navigating, rendered with its voice when it can (else the phone speaks the text)
+async function appNavSay(text, cue) {
+  let wav = "";
+  try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, cue && voice.chime); } catch {}
+  if (appNav.on) APP.post({ op: "nav.say", text, wav, cue: !!cue });
+}
+// the sentences the app will say, rendered one by one while the page is in front
+async function appNavClips(texts) {
+  const gen = appNav.gen;
+  for (const text of texts) {
+    if (gen !== appNav.gen || document.hidden) return;
+    if (appNav.sent.has(text)) continue;
+    let wav = "";
+    try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
+    if (gen !== appNav.gen) return;
+    appNav.sent.add(text);
+    APP.post({ op: "nav.clip", text, wav });
+    await new Promise((r) => setTimeout(r, 30));
+  }
+}
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  if (m.kind === "nav.need" && appNav.on) appNavClips(m.texts || []);
+  if (m.kind === "nav.ended" && appNav.on) {
+    appNav.on = false; appNav.gen++;
+    if (nav.on) { stopNav(true); if (m.reason === "arrived") flash(tr("Ziel erreicht.")); }
+  }
+  // the route the app planned while the page slept: the map shows what the app says
+  if (m.kind === "nav.rerouted" && appNav.on && nav.on && m.route?.line?.length) {
+    const r = m.route;
+    nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined; nav.reroute = null;
+    nav.cum = [0];
+    for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
+    setRoute({ line: r.line, walk: [], profile: navProfile(), metres: Math.round(nav.cum[nav.cum.length - 1]), seconds: r.seconds });
+    glide.mode = null; glide.i = 0; glide.trimS = -1;
+    if (nav.fix) snapFix(nav.fix);
+  }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && appNav.on) APP.post({ op: "nav.hello" }); });
 function announce(next, after) {
   if (!next) return;
+  // (in the app the app says the moves, also with the screen locked: see appNav below)
+  if (appNav?.on) return;
   const st = next.st;
   // how far ahead each move is announced, for the speed of each way to travel: a car hears it half a kilometre ahead,
   // a bike about 40 s and 12 s before, someone walking about a minute and a few steps before
