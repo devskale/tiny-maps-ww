@@ -273,11 +273,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)), var top = webView.window?.rootViewController else { return }
         while let shown = top.presentedViewController { top = shown }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = webView
-            popover.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
-        }
+        ShareAnchor.place(sheet, in: webView)
         top.present(sheet, animated: true)
     }
 

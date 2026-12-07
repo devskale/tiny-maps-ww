@@ -40,7 +40,10 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "geo.stop":
             if wanted.removeValue(forKey: id) != nil { locate(fresh: false) }
         case "share":
+            ShareAnchor.take(body["at"])
             share(id: id, url: body["url"] as? String ?? "", text: body["text"] as? String ?? "", files: body["files"] as? [[String: Any]] ?? [])
+        case "anchor":
+            ShareAnchor.take(body["at"])
         case "copy":
             UIPasteboard.general.string = body["text"] as? String ?? ""
             answer(["kind": "done", "id": id, "ok": true])
@@ -172,12 +175,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         }
         while let shown = top.presentedViewController { top = shown }
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        // on an iPad the sheet is a popover and needs a place to come from: the middle of the map
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = webView
-            popover.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
-        }
+        ShareAnchor.place(sheet, in: webView)
         sheet.completionWithItemsHandler = { [weak self] _, completed, _, _ in
             MainActor.assumeIsolated { self?.answer(["kind": "done", "id": id, "ok": completed]) }
         }
@@ -190,6 +188,28 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
     /// One message to bridge.js in the page
     private func answer(_ message: [String: Any]) {
         webView?.callAsyncJavaScript("window.__tinymaps?.answer(m)", arguments: ["m": message], in: nil, in: .page, completionHandler: nil)
+    }
+}
+
+/// Where a share sheet comes from on an iPad (a popover there): the button the finger last pressed, as the page
+/// reported it (CSS pixels are the web view's points, the page never zooms), else the middle of the map
+@MainActor
+enum ShareAnchor {
+    private static var rect: CGRect?
+    static func take(_ value: Any?) {
+        guard let r = value as? [String: Any], let x = r["x"] as? Double, let y = r["y"] as? Double,
+              let w = r["w"] as? Double, let h = r["h"] as? Double, w >= 0, h >= 0 else { return }
+        rect = CGRect(x: x, y: y, width: max(w, 1), height: max(h, 1))
+    }
+    static func place(_ sheet: UIViewController, in view: UIView) {
+        guard let popover = sheet.popoverPresentationController else { return }
+        popover.sourceView = view
+        if let r = rect, view.bounds.intersects(r) {
+            popover.sourceRect = r
+        } else {
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
     }
 }
 

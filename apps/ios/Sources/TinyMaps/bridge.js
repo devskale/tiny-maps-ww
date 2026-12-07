@@ -124,8 +124,14 @@
     const files = data.files == null ? [] : fileOk(data.files)
       ? await Promise.all(data.files.map(async (f, i) => ({ name: f.name || `tiny-maps-${i + 1}`, type: f.type || "", data: await base64(f) })))
       : (() => { throw new TypeError("These files cannot be shared"); })();
-    return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url, files });
+    return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url, files, at: tapAt });
   }
+  // where the finger last went down (the share button): the share sheet comes from there on an iPad; a download
+  // link tells the app before its file arrives
+  let tapAt = null;
+  const rectOf = (el) => { const r = el?.getBoundingClientRect?.(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; };
+  addEventListener("pointerdown", (e) => { tapAt = rectOf(e.target?.closest?.("button, a, [role=button], label") || e.target); }, true);
+  addEventListener("click", (e) => { const a = e.target?.closest?.("a[download]"); if (a) post({ op: "anchor", at: rectOf(a) || tapAt }); }, true);
   const canShare = (data) => !!data && (data.files != null ? fileOk(data.files) : ["url", "text", "title"].some((k) => data[k] != null));
   const clipboard = { writeText: (text) => ask({ op: "copy", text: String(text) }) };
 
@@ -186,7 +192,12 @@
     sheet.replaceSync(`* { -webkit-tap-highlight-color: transparent; }
       html { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
       input, textarea, [contenteditable], [contenteditable] * { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }`);
-    const adopt = () => { document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; };
+    // (and no zoom when a field gets the focus, which iOS does for text under 16 px: the page never zooms in the app)
+    const adopt = () => {
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      const vp = document.querySelector('meta[name="viewport"]');
+      if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1, user-scalable=no";
+    };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adopt, { once: true }); else adopt();
   } catch {}
 
