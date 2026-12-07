@@ -11,6 +11,9 @@
 //   RAIL_CLIENT=tiny-maps-relay        the name the feeds that ask for one are told (Digitraffic-User, ET-Client-Name)
 // local/serve.mjs runs the same code inside the portable app, under /rail on its own address.
 //
+// GET /raw/<feed> (RAW below): a city's whole real-time feed as the operator gives it, for the maps that decode it
+// themselves (Oslo: site/rt.mjs), read once per its interval for everyone while someone asks.
+//
 // The answer to GET /?b=west,south,east,north&n=fi:12.45,no:601 (the trains' numbers in view per feed, the map asks
 // for them): { now, src: {id: {credit, licence, url, at}}, t: [[feed, number, seconds late or null, lon or null, lat or
 // null, seconds since 1970 of the reading]] }: the trains asked for by number (a feed is only
@@ -148,6 +151,14 @@ export const FEEDS = {
     parse: ([tu], now) => (tu || []).map((e) => ({ n: numIn(e.vid) || numIn(e.trip.id), d: lastDelay(e, now), x: null, y: null, ts: e.ts || null })).filter((t) => t.n && t.d != null),
   },
 };
+// Whole feeds handed on as they are, for the cities whose map decodes them itself (site/data/feeds.json "relay"): Oslo's
+// buses, trams and T-bane (Entur's TripUpdates of Ruter, NLOD 2.0, about 200 KB, updated by Entur every 15 s). Each
+// open map read it every minute straight from Entur, every one under the same ET-Client-Name; here it is read once
+// every `every` ms for everyone, only while a map asked in the last minute and a half, and the maps read it here
+export const RAW = {
+  "no-rut": { credit: "Entur", licence: "NLOD 2.0", every: 30000,
+    url: "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT", headers: { "ET-Client-Name": ENTUR_CLIENT } },
+};
 // the hosts the relay reads, for the unit's --allow-net
 export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com"];
 
@@ -160,7 +171,27 @@ export function createRailRelay(opts = {}) {
   const clock = opts.clock || (() => Date.now());
   // per feed: its trains by number, when read, whether busy, when someone last wanted it
   const state = Object.fromEntries(O.sources.map((id) => [id, { trains: new Map(), at: 0, tried: 0, busy: false, wanted: -1e15, fails: 0 }]));
-  const stats = { reads: 0, fails: 0 };
+  const stats = { reads: 0, fails: 0, raw: 0 };
+  // per whole feed: its last reading (as it came and gzipped), when, whether a read is under way, when last asked for
+  const raws = Object.fromEntries(Object.keys(RAW).filter(() => (opts.raw ?? env("RAIL_RAW", "on")) !== "off").map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0 }]));
+  function readRaw(id) {
+    const F = RAW[id], S = raws[id];
+    if (S.pending) return S.pending;
+    S.tried = clock();
+    S.pending = (async () => {
+      try {
+        const r = await O.fetch(F.url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", ...F.headers }, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error(id + " " + r.status);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        S.bytes = bytes; S.gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+        S.at = clock(); S.fails = 0; stats.raw++;
+      } catch (e) {
+        S.fails++; stats.fails++;
+        if (!opts.quiet) console.error("rail relay:", id, String(e?.message || e));
+      } finally { S.pending = null; }
+    })();
+    return S.pending;
+  }
   async function read(id) {
     const F = FEEDS[id], S = state[id];
     S.busy = true; S.tried = clock();
@@ -185,6 +216,10 @@ export function createRailRelay(opts = {}) {
       const S = state[id], F = FEEDS[id];
       const wait = Math.min(600000, F.every * 2 ** Math.min(S.fails, 5));
       if (!S.busy && now - S.wanted < 90000 && now - S.tried >= wait) read(id);
+    }
+    for (const [id, S] of Object.entries(raws)) {
+      const wait = Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5));
+      if (!S.pending && now - S.wanted < 90000 && now - S.tried >= wait) readRaw(id);
     }
   }, opts.tick ?? 1000);
   const cors = (req) => { const o = req.headers.get("Origin"); return o && O.origins.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" }; };
@@ -212,7 +247,21 @@ export function createRailRelay(opts = {}) {
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();
-    if (path === "/health") return reply(req, { ok: true, ...stats, feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
+    if (path === "/health") return reply(req, { ok: true, ...stats, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
+    if (path.startsWith("/raw/")) {
+      const id = path.slice(5), S = raws[id];
+      if (!S) return reply(req, { error: "not here" }, 60, 404);
+      S.wanted = clock();
+      // (the first map to ask, or after a pause: the reading is made now and waited for, 12 s at most)
+      if (!S.at && !S.pending && clock() - S.tried >= RAW[id].every) readRaw(id);
+      if (!S.at && S.pending) await Promise.race([S.pending, new Promise((r) => setTimeout(r, 12000))]);
+      // (a reading over five minutes old is not handed out)
+      if (!S.at || clock() - S.at > 300000) return reply(req, { error: "no reading" }, 5, 503);
+      const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
+      return new Response(req.method === "HEAD" ? null : gz ? S.gz : S.bytes, { headers: { "Content-Type": "application/x-protobuf", "Cache-Control": "public, max-age=10",
+        "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", "X-Reading-At": String(Math.round(S.at / 1000)),
+        ...(gz ? { "Content-Encoding": "gzip" } : {}), ...cors(req), Vary: "Origin, Accept-Encoding" } });
+    }
     if (path !== "/") return reply(req, { error: "not here" }, 60, 404);
     const b = (url.searchParams.get("b") || "").split(",").map(Number);
     if (b.length !== 4 || !b.every(Number.isFinite)) return reply(req, { error: "b=west,south,east,north" }, 60, 400);
@@ -238,7 +287,7 @@ export function createRailRelay(opts = {}) {
     }
     return reply(req, { now: Math.round(now / 1000), src, t }, 5);
   }
-  return { handle, close() { clearInterval(loop); }, _state: state, _read: read };
+  return { handle, close() { clearInterval(loop); }, _state: state, _read: read, _raws: raws };
 }
 
 if (import.meta.main) {

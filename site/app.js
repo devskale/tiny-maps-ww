@@ -3195,7 +3195,8 @@ async function capitalVehicles(slug) {
     now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
-    feed: rt.feedFor(F, T, idx, `?v=${V}`),
+    // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
+    feed: rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`),
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
     // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
     city: slug,

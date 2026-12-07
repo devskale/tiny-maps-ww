@@ -155,7 +155,9 @@ export function feedFor(F, T, idx, version = "") {
 }
 
 // Oslo: the whole TripUpdates reading of the operator (one request, about 200 KB), decoded in a worker so a phone's
-// map does not stutter; read again only every rt.every seconds, whatever asks in between gets the last reading
+// map does not stutter; read again only every rt.every seconds, whatever asks in between gets the last reading.
+// Read from the train relay where the page has one (rt.relayUrl: relay/rail.mjs RAW, one request to Entur every 30 s
+// for every map together); straight from the operator (rt.url, with its headers) only when the relay does not answer
 function tripUpdatesFeed(F, gids, trips, version) {
   const rt = F.rt;
   let byId = new Map(), at = 0, pending = null, worker = null;
@@ -173,7 +175,8 @@ function tripUpdatesFeed(F, gids, trips, version) {
     w.postMessage(buf, [buf]);
   });
   const read = async () => {
-    const r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
+    let r = rt.relayUrl ? await fetch(rt.relayUrl, { signal: timeout(15000) }).catch(() => null) : null;
+    if (!r?.ok) r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
     if (!r.ok) throw new Error("upstream " + r.status);
     const { trips: list } = await decode(await r.arrayBuffer());
     byId = new Map(list.map(([id, , stops]) => [id, stops]));

@@ -57,5 +57,31 @@ check("not read again before its interval", asked.length, n0);
 now += 200000; await new Promise((r) => setTimeout(r, 30));
 check("nobody looking for 90 s: not read", asked.length, n0);
 relay.close();
+
+// a whole feed handed on (Oslo, /raw/no-rut): one request to Entur for every map together, its client name sent,
+// read again only after its interval and only while maps ask
+{
+  const rawAsked = [];
+  const oslo = feed([tripUpdate("RUT:ServiceJourney:1", [["NSR:Quay:1", 60]])]);
+  const raw = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 5, quiet: true,
+    fetch: async (url, init) => { rawAsked.push([url, init.headers["ET-Client-Name"] || ""]); return new Response(oslo); } });
+  const ask = (ip) => raw.handle(new Request("http://x/raw/no-rut", { headers: { Origin: "https://maps.nenaj.at", "Accept-Encoding": "gzip" } }), { remoteAddr: { hostname: ip } });
+  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => ask("10.9.0." + i)));
+  const r0 = many[0], body = new Uint8Array(await new Response(r0.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  check("twenty maps at once: one request to Entur, with its client name", rawAsked.map(([u, h]) => [u.split("?")[0], h]), [["https://api.entur.io/realtime/v1/gtfs-rt/trip-updates", "tiny_maps-relay"]]);
+  check("each gets the feed as Entur gave it (gzipped)", [r0.status, r0.headers.get("Content-Encoding"), r0.headers.get("Access-Control-Allow-Origin"), body.length === oslo.length && body.every((b, i) => b === oslo[i])], [200, "gzip", "https://maps.nenaj.at", true]);
+  for (const r of many.slice(1)) await r.body?.cancel();
+  now += 20000; await new Promise((r) => setTimeout(r, 30));
+  check("not read again within 30 s", rawAsked.length, 1);
+  now += 15000; await new Promise((r) => setTimeout(r, 30));
+  check("read again after 30 s while maps ask", rawAsked.length, 2);
+  now += 120000; await new Promise((r) => setTimeout(r, 30));
+  const k = rawAsked.length;
+  now += 60000; await new Promise((r) => setTimeout(r, 30));
+  check("nobody asking for 90 s: not read", rawAsked.length, k);
+  const unknown = await raw.handle(new Request("http://x/raw/elsewhere"), { remoteAddr: { hostname: "10.9.1.1" } });
+  check("an unknown feed: 404", unknown.status, 404);
+  raw.close();
+}
 console.log(ok ? "all ok" : "FAILED");
 if (!ok) Deno.exit(1);
