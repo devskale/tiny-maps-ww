@@ -104,6 +104,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Explored: an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
+  bike or by car (squares of about 30 metres, never the route or the times) and, behind a new button, lays a dark
+  veil over the rest. A panel shows the district in the middle of the map with its share of streets walked, the next
+  milestone, every district of the nine cities by its share with your first and last day there, and the kilometres by
+  foot, bike and car
+- Explored records from the positions the map already has (your location shown, a navigation) and never turns the
+  GPS on by itself; "Record on the move" adds a battery-light recording of its own that pauses while you stand still
+- Explored stays on your device only: save it as a file, load it on another device, or delete everything in the
+  settings. A picture to share shows the city's districts lit by their share, with the area around home left dark
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar

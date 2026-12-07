@@ -129,6 +129,11 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   English the map asks back with its own voice when it helps, and listens for the answer without another tap: which of
   several places of one name, whether it heard you right, and on foot, by transit or by car after "navigiere zu ...".
 - **An app on your home screen** for every city, starting full screen like a native app.
+- **Explored, if you want it.** Turn it on in the settings and the city becomes a fog of war: the streets you have
+  walked, cycled or driven are clear, the rest lies under a dark veil, and a panel counts each district's share of
+  streets walked, with milestones and a picture to share that keeps the area around your home dark. It uses the
+  positions the map already has and never turns the GPS on by itself (unless you switch on "Record on the move"). It
+  keeps squares of about 30 metres, not your route, only on your device ([how](docs/explored.md)).
 - **Your places at hand.** Mark a place as home, work or a favourite; it stays on your device. Bike stations show
   how many bikes and e-bikes are there.
 - **Works offline.** After the first visit the page, its code, the places and every map tile you have looked at stay
@@ -267,7 +272,8 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text.
+or stored, and what was heard goes into the search like typed text. Explored is off until you turn it on; then the
+squares you passed through stay in the browser's storage on your device and are never sent anywhere.
 
 ## Not affiliated
 

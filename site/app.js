@@ -115,6 +115,10 @@ if (!PHONE_APP) {
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
+// (Entdeckt, site/explored.mjs: the module once it is loaded, see "Entdeckt" below; every position the map gets is
+// handed to it through exploredFix, so it never needs a GPS of its own)
+let exploredMod = null;
+function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
@@ -6696,8 +6700,10 @@ locBtn.addEventListener("click", () => {
   let got = false;
   navigator.geolocation.getCurrentPosition((pos) => {
     got = true; delete locBtn.dataset.busy;
+    exploredFix(pos);
     placeMe([pos.coords.longitude, pos.coords.latitude]);
     navigator.geolocation.getCurrentPosition((fine) => {
+      exploredFix(fine);
       if (fine.coords.accuracy < pos.coords.accuracy && inside([fine.coords.longitude, fine.coords.latitude])) { player.pos = [fine.coords.longitude, fine.coords.latitude]; showPlayer(); updateRoute(); }
     }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }, (err) => { if (!got) fail(err); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
@@ -9018,6 +9024,7 @@ function navFrame(ts) {
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
 function onFix(pos) {
+  exploredFix(pos);
   const c = pos.coords, now = performance.now();
   let p = [c.longitude, c.latitude];
   const acc = Number.isFinite(c.accuracy) ? c.accuracy : 30, prev = nav.fix?.cached ? null : nav.fix;
@@ -9141,6 +9148,7 @@ function gpsWarm(on) {
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
+      exploredFix(p);
       const q = [p.coords.longitude, p.coords.latitude];
       if (p.coords.accuracy <= 50 && inside(q) && !startPick) { player.pos = q; showPlayer(); warmLast = { at: Date.now(), acc: p.coords.accuracy }; }
     }, () => gpsWarm(false), { enableHighAccuracy: true, maximumAge: 5000 });
@@ -10308,6 +10316,33 @@ for (const r of document.querySelectorAll('input[name="look"]')) {
   r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
 }
 applyLook();
+/* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog
+   of war. Off until it is turned on in the settings; only then the module loads. The app may hand it positions
+   (a "tinymaps" event explored.fixes) and is told whether it is on (explored.state) ---------- */
+function exploredWanted() { return localStorage.getItem("tv-explored") === "on"; }
+function exploredLoad() {
+  return exploredMod ??= import(`./explored.mjs?v=${V}`).then((m) => m.setup({ map, tr, LOCALE, DV, CITIES, flash, app: APP,
+    css: `/explored.css?v=${V}`, test: new URLSearchParams(location.search).has("test"),
+    home: () => savedList().find((x) => x.kind === "home")?.pos || null,
+    closeSettings: () => { if (!$("settings").hidden) $("settingsClose").click(); },
+    locate: () => locBtn.click(),
+    locationFailed: (err) => flash(err.code !== 1 ? tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.")
+      : PHONE_APP ? tr("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
+      : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.")),
+  })).catch((err) => { exploredMod = null; console.warn("explored", err); return null; });
+}
+$("exploredBtn").hidden = !exploredWanted();
+$("setExplored").checked = exploredWanted();
+$("setExplored").addEventListener("change", (e) => {
+  const want = e.target.checked;
+  exploredLoad().then((m) => { if (m) m.setFromSettings(want); else e.target.checked = exploredWanted(); });
+});
+$("exploredBtn").addEventListener("click", () => { if (!exploredMod) exploredLoad().then((m) => m?.view(true)); });
+if (exploredWanted()) { map.once("idle", () => setTimeout(exploredLoad, 1500)); setTimeout(exploredLoad, 10000); }
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  if (m.kind === "explored.fixes" && Array.isArray(m.fixes) && exploredWanted()) exploredLoad().then((x) => x?.feed(m.fixes));
+});
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {
