@@ -32,7 +32,12 @@ const TIP = (() => {
 // iOS home-screen apps: the status bar is drawn by the system ("default" style). Its colour follows the top of the
 // page while the app starts, the loading screen (app.css .poster: sea blue, night sky on the world). The see-through
 // style would let the map run under it, but iOS then sizes the app short by the status bar and leaves a band at the
-// bottom (WebKit bugs 313800, 301994), so it is not used.
+// bottom (WebKit bugs 313800, 301994), so it is not used. It is tried on one test page, maps.nenaj.at/pwa-test (its
+// own home-screen app, see scripts/pages.py), marked data-bar="clear" (app.css). iOS keeps the bar style the app was
+// added with, so inside that app a reload after the address moved on to a city (/graz) keeps the mark for this session
+{ const el = document.documentElement;
+  try { if (el.dataset.bar) sessionStorage.setItem("tv-bar", el.dataset.bar);
+    else if (sessionStorage.getItem("tv-bar") === "clear" && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) el.dataset.bar = "clear"; } catch {} }
 // after the keyboard closes iOS can leave the whole page scrolled up: put it back
 const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };
 addEventListener("focusout", () => setTimeout(unshift, 60));
