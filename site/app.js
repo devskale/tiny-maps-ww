@@ -8982,13 +8982,15 @@ async function navOrigin(p, acc) {
   if (nav.planning || nav.route || !nav.on) return;
   nav.planning = true;
   player.pos = p; nav.coarse = !(acc <= 35);
+  // (the destination's town is looked up while the route is planned, so the start sentence comes first and at once)
+  const townAsk = destTown(p, waypoint?.pos).catch(() => null);
   const ok = await navRoute();
   nav.planning = false;
   if (!nav.on) return;
   if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
   // (a destination in another town than the one you start in is named: "bis zu deinem Ziel in Linz"; the towns from the
   // address lookup, asked only for routes longer than 8 km and given 1.5 s, else said as before)
-  const town = await destTown(player.pos, waypoint?.pos);
+  const town = await Promise.race([townAsk, new Promise((r) => setTimeout(() => r(null), 250))]);
   if (!nav.on) return;
   const how = nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : "";
   speak(LANG === "en" && town
