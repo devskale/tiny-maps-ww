@@ -243,6 +243,8 @@ const settle = (page, ms = 3500) => page.waitForTimeout(SHOTS ? 6000 : ms);
 /* ---------- the map alone, nothing moving ---------- */
 if (want("idle")) {
   const S = await open({ "tv-veh": "off", "tv-air": "off" });
+  // (the trains' layers and the tiles around the view still come in during the first seconds)
+  await settle(S.page, 10000);
   await measure(S, "idle");
   await hidden(S, "idle-hidden");
   await S.ctx.close();
