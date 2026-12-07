@@ -421,8 +421,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             }
             continue;
           }
-          // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above)
-          if (run - late < 0 && !(wanted.has(key) && run - late >= -LAYOVER)) continue;
+          // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above).
+          // One already on its way that a reading makes later than the time it has been on its way (it still waits at
+          // its first stop: the first reading of a trip drawn by the timetable, of the trip a vehicle turned into at its
+          // terminus, or one five minutes off) stays on the map, standing at its first stop until then: taken off,
+          // a ride along on it ended 3 s later as its vehicle was gone (and the card with it)
+          if (run - late < 0 && !(wanted.has(key) && run - late >= -LAYOVER) && !onItsWay(key)) continue;
           const el = Math.max(0, run - late);
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
@@ -1037,6 +1041,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // same pace before, during and after, never ahead of the clock. Its box reaches a quarter of the view further out
   // on every side, so zooming out stays inside it
   const ROUND = 250, MOVING_ROUND = 1000, lastDrawn = new Map();   // (per vehicle where it was drawn last)
+  // (a trip drawn in the last minute: on the map, out on its way or standing at its first stop, see vehicles())
+  const onItsWay = (key) => { const w = lastDrawn.get(key); return !!w && testNow() - w.t < 60000; };
   let fromAt = 0, lastFrame = 0, fastest = 0;
   let round = [], roundAt = -1e9, roundLen = ROUND, targetAt = -1e9, roundBox = [0, 0, 0, 0];
   function glide(t) {
@@ -2208,8 +2214,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
     if (!p || j >= p.starts.length) return null;
     const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key), late = L ? L.eff ?? L.sec ?? 0 : 0;
-    const run = t - p.starts[j] - late;
-    if (run < 0 || run > p.span) return null;
+    // (later than the time it has been on its way, once on the map: standing at its first stop, as vehicles() draws it)
+    let run = t - p.starts[j] - late;
+    if (run > p.span || (run < 0 && !onItsWay(key))) return null;
+    run = Math.max(0, run);
     const along = alongAt(p, run);
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= run) k++;
     return { pi, along, k, under: underAt(p, along), t0: p.starts[j] - (t - sec) + late, late, live: !!L && !L.plan, rt: !!L && !L.plan, wl: L?.wl };
@@ -2288,8 +2296,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!p || j >= p.starts.length) return null;
       const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key);
       const run = t - p.starts[j] - (L ? L.eff ?? L.sec ?? 0 : 0);
-      if (run < 0 || run > p.span) return null;
-      const [x, y] = shapeAt(p, alongAt(p, run));
+      if (run > p.span || (run < 0 && !onItsWay(key))) return null;
+      const [x, y] = shapeAt(p, alongAt(p, Math.max(0, run)));
       return [x, y];
     },
     // a trip asked for from a station's departures: drawn even before its real time is known (for ten minutes)
