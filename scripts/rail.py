@@ -334,11 +334,35 @@ def coupled(out, tinfo, stops):
         for j, u in enumerate(p["uid"]):
             at[u] = (pi, j)
     mask = lambda u: out[at[u][0]]["t"][at[u][1]][1]
+    # (one station as two feeds list it, within 400 m: one, so a night train's portion merged with gtfs.de's and its
+    # other portion, ÖBB's alone, meet at Freilassing; two feeds' stop points within 150 m one platform)
+    feed_of = lambda k: k.split(":", 1)[0]
+    dist = lambda a, b: math.hypot((stops[a][1] - stops[b][1]) * kxb(stops[a][2]), (stops[a][2] - stops[b][2]) * KY)
+    pos, cpar = {}, {}
+    for u in at:
+        for par, sk, arr, dep in tinfo[u]["full"]:
+            pos.setdefault(par, sk)
+
+    def C(k):
+        while cpar.get(k, k) != k:
+            k = cpar[k]
+        return k
+    grid = {}
+    for par, sk in pos.items():
+        grid.setdefault((round(stops[sk][1] * 200), round(stops[sk][2] * 200)), []).append(par)
+    for (gx, gy), lst in grid.items():
+        for par in lst:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for q in grid.get((gx + dx, gy + dy), ()):
+                        if feed_of(q) != feed_of(par) and C(q) != C(par) and dist(pos[q], pos[par]) < 400:
+                            cpar[C(q)] = C(par)
+    same_stop = lambda a, b: a == b or (feed_of(a) != feed_of(b) and dist(a, b) < 150)
     idx = {}
     for u in at:
         f = tinfo[u]["full"]
         for k in range(len(f) - 1):
-            idx.setdefault((f[k][0], f[k][3] // 60), []).append((u, k))
+            idx.setdefault((C(f[k][0]), f[k][3] // 60), []).append((u, k))
     runs = {}
     for (par, mnt), lst in idx.items():
         cands = lst + idx.get((par, mnt + 1), [])
@@ -347,17 +371,21 @@ def coupled(out, tinfo, stops):
                 if ua == ub or (ua, ub) in runs or (ub, ua) in runs or not (mask(ua) & mask(ub)):
                     continue
                 A, B = tinfo[ua]["full"], tinfo[ub]["full"]
-                if abs(A[ka][3] - B[kb][3]) > TOL or A[ka + 1][0] != B[kb + 1][0] or abs(A[ka + 1][2] - B[kb + 1][2]) > TOL:
+                if abs(A[ka][3] - B[kb][3]) > TOL or C(A[ka + 1][0]) != C(B[kb + 1][0]) or abs(A[ka + 1][2] - B[kb + 1][2]) > TOL:
                     continue
                 a0, b0 = ka, kb
-                while a0 > 0 and b0 > 0 and A[a0 - 1][0] == B[b0 - 1][0] and abs(A[a0 - 1][3] - B[b0 - 1][3]) <= TOL and abs(A[a0][2] - B[b0][2]) <= TOL:
+                while a0 > 0 and b0 > 0 and C(A[a0 - 1][0]) == C(B[b0 - 1][0]) and abs(A[a0 - 1][3] - B[b0 - 1][3]) <= TOL and abs(A[a0][2] - B[b0][2]) <= TOL:
                     a0 -= 1
                     b0 -= 1
                 a1, b1 = ka + 1, kb + 1
-                while a1 + 1 < len(A) and b1 + 1 < len(B) and A[a1 + 1][0] == B[b1 + 1][0] and abs(A[a1 + 1][2] - B[b1 + 1][2]) <= TOL and abs(A[a1][3] - B[b1][3]) <= TOL:
+                while a1 + 1 < len(A) and b1 + 1 < len(B) and C(A[a1 + 1][0]) == C(B[b1 + 1][0]) and abs(A[a1 + 1][2] - B[b1 + 1][2]) <= TOL and abs(A[a1][3] - B[b1][3]) <= TOL:
                     a1 += 1
                     b1 += 1
-                plat = all(A[a0 + i][1] == B[b0 + i][1] for i in range(a1 - a0 + 1))
+                same = [same_stop(A[a0 + i][1], B[b0 + i][1]) for i in range(a1 - a0 + 1)]
+                # (where they join or part the feed may give each portion its own track: ÖBB's EC 462 ends at
+                # Salzburg on track 6, the EN 40462 behind it leaves from track 7; the stations in between decide, or
+                # on a run of two stations the one where both stand together)
+                plat = all(same) or (a1 - a0 >= 2 and all(same[1:-1])) or (a1 - a0 == 1 and any(same))
                 block = tinfo[ua]["block"] and tinfo[ua]["block"] == tinfo[ub]["block"]
                 # (a long-distance train with a long-distance one, a regional one with a regional one: an EC and an
                 # S-Bahn leaving Wien Hbf together for Meidling run on two tracks the timetable gives as one platform)
