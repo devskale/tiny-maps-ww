@@ -54,9 +54,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
-- **From the driver's cab.** In a Flexity or a ULF the driver's view is from inside its cab in 3D, its screens live (speed,
-  line, destination, next stop, the doors, the time) and its light following the sun and the night; a switch moves
-  you back to a passenger seat, the tram bending through the curves ahead.
+- **From the driver's cab.** In a Flexity or a ULF, and in the U-Bahn's V and X trains wherever they run above ground,
+  the driver's view is from inside its cab in 3D, its screens live (speed, line, destination, next stop, the doors, the
+  time; the V's speedometer a needle) and its light following the sun and the night; a switch moves you back to a
+  passenger seat, the tram bending through the curves ahead.
 - **Follow.** The Folgen button on any vehicle's or aircraft's card keeps it in the middle of the map as it moves,
   with your own zoom, tilt and turn; the card stays open and the map works as usual. A drag lets go (on a computer
   the V key starts and stops it).

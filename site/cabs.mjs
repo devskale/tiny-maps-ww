@@ -146,6 +146,51 @@ const PAINT = {
     for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { const o = ((y / 32) | 0) % 2 ? 16 : 0; g.beginPath(); g.moveTo(x + o, y); g.lineTo(x + o + 12, y + 12); g.stroke(); }
   },
   parkBox(g, w, h) { g.fillStyle = "#6A6F76"; g.fillRect(0, 0, w, h); legend(g, w * 0.2, h * 0.86, w * 0.6, 10); },
+  // the U-Bahn V's middle panel (photo 7, its plate 743 x 324 px there): anthracite, an orange-on-black legend plate
+  // over every push button (the buttons themselves stand out of it in 3D), the small pressure gauge top left, the
+  // speedometer's black square round its dial, screws in the corners
+  ubMid(g, w, h) {
+    g.fillStyle = "#2A2C30"; g.fillRect(0, 0, w, h);
+    const P = (px, py) => [((px - 392) / 743) * w, ((py - 243) / 324) * h];
+    for (const [px, py] of [[518, 308], [572, 305], [628, 305], [695, 293], [752, 293], [810, 292], [879, 301], [937, 301], [996, 299], [1059, 299], [488, 390], [627, 377], [1029, 384],
+      [486, 457], [535, 490], [484, 523], [624, 452], [625, 525], [694, 525], [753, 525], [812, 525], [883, 525], [881, 375], [882, 450], [979, 490], [1031, 455], [1034, 523]]) {
+      const [x, y] = P(px, py - 33);
+      g.fillStyle = "#0E0F11"; g.fillRect(x - 17, y - 6, 34, 12); g.fillStyle = "#E89A3A"; g.fillRect(x - 11, y - 1.5, 22, 3);
+    }
+    const [gx, gy] = P(453, 308); g.fillStyle = "#E9E6DD"; g.fillRect(gx - 14, gy - 16, 28, 32); g.strokeStyle = "#1A1B1D"; g.lineWidth = 2; g.beginPath(); g.moveTo(gx, gy + 8); g.lineTo(gx + 6, gy - 8); g.stroke();
+    const [dx, dy] = P(757, 399); g.fillStyle = "#121315"; g.fillRect(dx - 52, dy - 52, 104, 104);
+    g.fillStyle = "#6C7076"; for (const [x, y] of [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]]) { g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); }
+  },
+  // its right panel (photo 2): the line table over the radio's display (four coloured heads, U1 to U4, and a light
+  // grid), the keys round the display, a red key at its foot
+  ubRight(g, w, h) {
+    g.fillStyle = "#2A2C30"; g.fillRect(0, 0, w, h);
+    const tx = w * 0.3, tw = w * 0.5, ty = h * 0.05, th = h * 0.24;
+    g.fillStyle = "#ECECE8"; g.fillRect(tx, ty, tw, th);
+    ["#E3000F", "#A862A4", "#EF7C00", "#00963F"].forEach((c, i) => { g.fillStyle = c; g.fillRect(tx + (tw / 4) * i, ty, tw / 4 - 1, th * 0.2); });
+    g.strokeStyle = "#9DA1A6"; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(tx, ty + th * 0.2 + (th * 0.8 * i) / 4); g.lineTo(tx + tw, ty + th * 0.2 + (th * 0.8 * i) / 4); g.stroke(); }
+    g.fillStyle = "#16171A"; g.fillRect(w * 0.29, h * 0.29, w * 0.42, h * 0.33);
+    for (let r = 0; r < 4; r++) { g.fillStyle = "#C9CCCF"; g.fillRect(w * 0.24, h * (0.31 + r * 0.075), 14, 11); g.fillRect(w * 0.73, h * (0.31 + r * 0.075), 14, 11); }
+    for (let c = 0; c < 7; c++) { g.fillStyle = "#C9CCCF"; g.fillRect(w * (0.3 + c * 0.058), h * 0.66, 14, 11); }
+    g.fillStyle = "#B3262B"; g.fillRect(w * 0.24, h * 0.66, 14, 11);
+    for (const [x, y] of [[0.22, 0.12], [0.2, 0.5], [0.12, 0.78], [0.52, 0.86], [0.82, 0.16], [0.82, 0.42], [0.8, 0.68]]) legend(g, w * x - 18, h * y, 36, 8);
+  },
+  // its left panel (photo 7): the vehicle's display among its keys, the light instruction plate under it, the dimmer's
+  // legend
+  ubLeft(g, w, h) {
+    g.fillStyle = "#2A2C30"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#121315"; g.fillRect(w * 0.06, h * 0.08, w * 0.75, h * 0.5);
+    for (let r = 0; r < 5; r++) { g.fillStyle = "#AEB2B7"; g.fillRect(w * 0.08, h * (0.13 + r * 0.085), 12, 10); g.fillRect(w * 0.7, h * (0.13 + r * 0.085), 12, 10); }
+    g.fillStyle = "#E6E7E3"; g.fillRect(w * 0.05, h * 0.64, w * 0.62, h * 0.3);
+    g.fillStyle = "#5A5E64"; for (let i = 0; i < 6; i++) g.fillRect(w * 0.08, h * (0.68 + i * 0.04), w * (0.3 + (i % 3) * 0.08), 3);
+    legend(g, w * 0.82, h * 0.62, 34, 8);
+  },
+  // the X's panel right of the screens' hood: dark, a row of keys under its display
+  xPanel(g, w, h) {
+    g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
+    for (let c = 0; c < 6; c++) { g.fillStyle = "#9EA3A9"; g.fillRect(w * (0.06 + c * 0.075), h * 0.84, 18, 12); }
+    legend(g, w * 0.72, h * 0.12, 44, 10);
+  },
 };
 function atlas(tiles, size) {
   const cv = document.createElement("canvas"); cv.width = cv.height = size;
@@ -164,7 +209,10 @@ function atlas(tiles, size) {
 
 /* ---------- the screens' pages: per page its canvas size and how often at most it is painted (ms); painted again only
    when what it shows changes ---------- */
-const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250] };
+const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250],
+  dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250] };
+// the U-Bahn lines' own colours (the line table, the radio's display)
+const LINE_COL = { U1: "#E3000F", U2: "#A862A4", U3: "#EF7C00", U4: "#00963F", U5: "#4FB3BF", U6: "#9D6930" };
 const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 const fit = (g, text, max, size, weight = 700) => { let s = size; g.font = `${weight} ${s}px ${FONT}`; while (s > 10 && g.measureText(text).width > max) { s -= 1; g.font = `${weight} ${s}px ${FONT}`; } return text; };
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -226,11 +274,59 @@ function paintPage(name, g, w, h, s) {
     // (the passenger display: the line's badge, the destination, the next stop large, the time; amber on black as the
     // displays in the cars, the stop in white)
     g.fillStyle = "#06080A"; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#C3202A"; g.fillRect(10, 12, 70, 44);
+    g.fillStyle = LINE_COL[s.line] || "#C3202A"; g.fillRect(10, 12, 70, 44);
     g.fillStyle = "#FFFFFF"; g.font = `700 32px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(fit(g, s.line || "", 64, 32), 45, 35);
     g.textAlign = "left"; g.fillStyle = "#FFB238"; g.font = `600 26px ${FONT}`; g.fillText(fit(g, s.dest || "", w - 190, 26, 600), 92, 35);
     g.textAlign = "right"; g.fillText(hhmm(s.now), w - 12, 35);
     g.textAlign = "left"; g.fillStyle = "#F4F4F0"; g.font = `700 40px ${FONT}`; g.fillText(fit(g, s.next || "", w - 24, 40), 12, 92);
+    return;
+  }
+  if (name === "dial") {
+    // (the analogue speedometer in the U-Bahn V's desk: a white face in its black square, 0 to 100 km/h over 270
+    // degrees, a tick every 5, figures every 20, the needle at the speed, the red mark at 80)
+    const cx = w / 2, cy = h / 2, r = w * 0.44, a = (v) => (135 + (v / 100) * 270) * (Math.PI / 180);
+    g.fillStyle = "#121315"; g.fillRect(0, 0, w, h);
+    g.fillStyle = night ? "#C9C6B8" : "#F2F0E8"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = "#1A1B1D"; g.fillStyle = "#1A1B1D"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (let v = 0; v <= 100; v += 5) {
+      const k = v % 20 === 0 ? 0.13 : v % 10 === 0 ? 0.09 : 0.05, c = Math.cos(a(v)), sn = Math.sin(a(v));
+      g.lineWidth = v % 10 === 0 ? 3 : 1.5; g.beginPath(); g.moveTo(cx + c * r * 0.93, cy + sn * r * 0.93); g.lineTo(cx + c * r * (0.93 - k), cy + sn * r * (0.93 - k)); g.stroke();
+      if (v % 20 === 0) { g.font = `600 22px ${FONT}`; g.fillText(String(v), cx + c * r * 0.66, cy + sn * r * 0.66); }
+    }
+    g.strokeStyle = "#D2262B"; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r * 0.9, a(79), a(81)); g.stroke();
+    g.font = `600 16px ${FONT}`; g.fillStyle = "#3A3C40"; g.fillText("km/h", cx, cy - r * 0.38);
+    const va = a(clamp(s.kmh || 0, 0, 100));
+    g.strokeStyle = "#1A1B1D"; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - Math.cos(va) * r * 0.12, cy - Math.sin(va) * r * 0.12); g.lineTo(cx + Math.cos(va) * r * 0.82, cy + Math.sin(va) * r * 0.82); g.stroke();
+    g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
+    return;
+  }
+  if (name === "ubDiag") {
+    // (the vehicle's display: the six cars from above with their doors each side (green closed, amber open), the
+    // speed as a bar, the line, the next stop and the time; black, as the display in photo 7)
+    g.fillStyle = "#07080A"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#D8DCE0"; g.font = `700 26px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(s.line || "", 14, 22);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 14, 22);
+    const n = 6, x0 = 16, cw = (w - 32) / n, y = h * 0.36, hh = 34, open = s.doors > 0.05;
+    for (let i = 0; i < n; i++) {
+      g.strokeStyle = "#AEB4BA"; g.lineWidth = 2; g.strokeRect(x0 + i * cw + 3, y, cw - 6, hh);
+      for (let d = 0; d < 3; d++) { const dx = x0 + i * cw + 3 + ((cw - 6) * (d + 0.5)) / 3; g.fillStyle = open ? "#F0A830" : "#3CC07A"; g.fillRect(dx - 5, y - 6, 10, 5); g.fillRect(dx - 5, y + hh + 1, 10, 5); }
+    }
+    const v = Math.max(0, Math.round(s.kmh || 0));
+    g.fillStyle = "#1E2A33"; g.fillRect(16, h * 0.66, w - 32, 14); g.fillStyle = "#4FC38A"; g.fillRect(16, h * 0.66, (w - 32) * clamp(v / 80, 0, 1), 14);
+    g.fillStyle = "#F2F4F6"; g.font = `600 22px ${FONT}`; g.textAlign = "left"; g.fillText(fit(g, s.next || "", w - 110, 22, 600), 14, h - 22);
+    g.textAlign = "right"; g.fillText(`${v} km/h`, w - 14, h - 22);
+    return;
+  }
+  if (name === "ubAtc") {
+    // (the train radio's display: the line in its colour, the destination, the next stop large, the time)
+    g.fillStyle = "#0B0D10"; g.fillRect(0, 0, w, h);
+    g.fillStyle = LINE_COL[s.line] || "#C3202A"; g.fillRect(12, 12, 74, 44);
+    g.fillStyle = "#FFFFFF"; g.font = `700 32px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(fit(g, s.line || "", 66, 32), 49, 35);
+    g.textAlign = "left"; g.fillStyle = "#C9D2DA"; g.font = `600 24px ${FONT}`; g.fillText(fit(g, s.dest || "", w - 180, 24, 600), 98, 35);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 12, 35);
+    g.textAlign = "left"; g.fillStyle = "#8C98A3"; g.font = `600 17px ${FONT}`; g.fillText(s.t.next, 12, 86);
+    g.fillStyle = "#F4F4F0"; g.font = `700 38px ${FONT}`; g.fillText(fit(g, s.next || "", w - 24, 38), 12, 124);
+    (s.ahead || []).slice(1, 3).forEach((x, i) => { g.fillStyle = "#8C98A3"; g.font = `600 18px ${FONT}`; g.fillText(fit(g, x, w - 24, 18, 600), 12, 160 + i * 22); });
     return;
   }
   if (name === "mirror") {
@@ -307,6 +403,9 @@ export function createCab(gl, { family, small = false } = {}) {
     if (name === "speed") return [Math.round(s.kmh), s.line, m, s.doors > 0.05, s.night > 0.5].join();
     if (name === "doors") return [s.doors > 0.05, s.next, s.doorCount].join();
     if (name === "ibis") return [s.dest, s.line, m, ...(s.ahead || []).slice(0, 3), s.night > 0.5].join();
+    if (name === "dial") return [Math.round((s.kmh || 0) * 2) / 2, s.night > 0.5].join();
+    if (name === "ubDiag") return [Math.round(s.kmh), s.line, m, s.doors > 0.05, s.next].join();
+    if (name === "ubAtc") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3)].join();
     return String(s.night > 0.5);
   };
   function paint(now, force) {
@@ -516,7 +615,8 @@ export function createRoom(gl, { family, parts }) {
       }
       const ax = axesOf(yaw, pitch), d = ax.d, eye = [0.1 * (d[0] - 1), 0.1 * d[1], 0.08 * d[2]];
       // (the projection, as the cab's: the map's field of view, a near plane 2 cm out)
-      const f = 1 / Math.tan(fovy / 2), n = 0.02, fa = 60, P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0];
+      // (far enough for a whole U-Bahn train, 111 m)
+      const f = 1 / Math.tan(fovy / 2), n = 0.02, fa = 130, P =[f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0];
       const { r, u } = ax, V = [r[0], u[0], -d[0], 0, r[1], u[1], -d[1], 0, r[2], u[2], -d[2], 0, -dot(r, eye), -dot(u, eye), dot(d, eye), 1];
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let q = 0; q < 4; q++) s += P[q * 4 + j] * V[i * 4 + q]; pv[i * 4 + j] = s; }
       gl.useProgram(prog.p);
@@ -535,16 +635,23 @@ export function createRoom(gl, { family, parts }) {
       gl.bindVertexArray(vao);
       // (each module: its middle from the eye, east and north, into the camera's frame, turned by its way against
       // the camera's heading; its floor under the eye)
+      // (a module wholly outside the view (its bounding sphere beyond a side of the frustum or behind the eye) is not
+      // drawn: looking ahead in a six-car train, the cars behind cost nothing)
       const hc = heading * R, sh = Math.sin(hc), ch = Math.cos(hc), z = spec.inside.floor - eyeH;
+      const tv = Math.tan(fovy / 2), th0 = tv * aspect, kv = Math.hypot(1, tv), kh = Math.hypot(1, th0);
+      let drawn = 0;
       parts.forEach((p, i) => {
         if (!ranges[i]) return;
+        const tx = p.x * sh + p.y * ch, ty = -p.x * ch + p.y * sh, q = [tx - eye[0], ty - eye[1], z + 1.1 - eye[2]], rad = p.len / 2 + 1.8;
+        const fw = dot(d, q), rt = dot(r, q), up = dot(u, q);
+        if (fw < -rad || Math.abs(rt) - fw * th0 > rad * kh || Math.abs(up) - fw * tv > rad * kv) { stats.culled = (stats.culled || 0) + 1; return; }
         const th = -((p.bearing - heading) * R), c = Math.cos(th), s = Math.sin(th);
-        model.set([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, p.x * sh + p.y * ch, -p.x * ch + p.y * sh, z, 1]);
+        model.set([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, tx, ty, z, 1]);
         gl.uniformMatrix4fv(prog.u.u_model, false, model);
-        gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4);
+        gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4); drawn += ranges[i][1] / 3;
       });
       gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
-      stats.ms += performance.now() - t; stats.frames++;
+      stats.drawn = drawn; stats.ms += performance.now() - t; stats.frames++;
     },
     dispose() { gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteVertexArray(vao); gl.deleteTexture(tDisp); gl.deleteProgram(prog.p); },
   };
