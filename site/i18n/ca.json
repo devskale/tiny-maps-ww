@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Avui no hi ha horari de trens.",
   "Nächster Halt": "Propera parada",
   "Fahrplan: {source}": "Horari: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Horari del {date}, el nou encara no s'ha publicat",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "No queda espai al dispositiu. Allibera'n una mica i toca Continua.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Sense connexió. Toca Continua quan tornis a estar en línia.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "El servidor no respon ara mateix. Torna-ho a provar més tard.",

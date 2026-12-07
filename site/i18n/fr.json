@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Il n'y a pas d'horaire de trains pour aujourd'hui.",
   "Nächster Halt": "Prochain arrêt",
   "Fahrplan: {source}": "Horaire : {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Horaire du {date}, le nouveau n'est pas encore publié",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Plus d'espace sur l'appareil. Libérez-en un peu et touchez Reprendre.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Pas de connexion. Touchez Reprendre dès que vous êtes de nouveau en ligne.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Le serveur ne répond pas pour le moment. Réessayez plus tard.",

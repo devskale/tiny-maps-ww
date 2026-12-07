@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "இன்றைக்கு ரயில் கால அட்டவணை இல்லை.",
   "Nächster Halt": "அடுத்த நிறுத்தம்",
   "Fahrplan: {source}": "கால அட்டவணை: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date} தேதியிட்ட கால அட்டவணை, புதியது இன்னும் வெளியிடப்படவில்லை",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "சாதனத்தில் இடம் இல்லை. சிறிது இடத்தைக் காலி செய்து “தொடர்க” என்பதைத் தட்டவும்.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "இணைப்பு இல்லை. மீண்டும் ஆன்லைனுக்கு வந்ததும் “தொடர்க” என்பதைத் தட்டவும்.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "சேவையகம் இப்போது பதிலளிக்கவில்லை. பிறகு மீண்டும் முயலவும்.",

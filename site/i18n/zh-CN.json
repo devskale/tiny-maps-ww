@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "今天没有火车时刻表。",
   "Nächster Halt": "下一站",
   "Fahrplan: {source}": "时刻表：{source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date}的时刻表，新时刻表尚未发布",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "设备空间已满。请释放一些空间，然后轻点“继续”。",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "没有网络。恢复联网后请轻点“继续”。",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "服务器暂时没有响应。请稍后再试。",

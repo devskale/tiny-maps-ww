@@ -3742,6 +3742,13 @@ function showVehicle(v) {
         const parts = (train.src || [0]).map((i) => trains.sources[i]).filter(Boolean).flatMap((s, i) => [...(i ? ["; "] : []), link(s.source, s.credit), ", ", link(s.licence_url, s.licence)]);
         p.append(pre, ...parts, post || "");
         src.push(p);
+        // (its timetable has ended and the next is not out yet: the last one's week runs on, and the card says so)
+        const week = trains.staleOf?.(train.src);
+        if (week) {
+          const date = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+            .format(new Date(Date.UTC(+week.slice(0, 4), +week.slice(4, 6) - 1, +week.slice(6, 8))));
+          src.push(Object.assign(document.createElement("p"), { className: "stop-src", textContent: tr("Fahrplan vom {date}, der neue ist noch nicht veröffentlicht", { date }) }));
+        }
       }
       $("cardDeps").replaceChildren(...notes, list, ...src);
     }

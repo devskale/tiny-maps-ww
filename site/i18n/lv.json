@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Šodienai vilcienu saraksta nav.",
   "Nächster Halt": "Nākamā pietura",
   "Fahrplan: {source}": "Saraksts: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Kustības saraksts no {date}, jaunais vēl nav publicēts",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Ierīcē vairs nav vietas. Atbrīvo vietu un pieskaries pogai Turpināt.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Nav savienojuma. Pieskaries pogai Turpināt, kad savienojums atkal ir.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Serveris pašlaik neatbild. Mēģini vēlreiz vēlāk.",

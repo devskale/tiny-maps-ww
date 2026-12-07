@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Er is geen treindienstregeling voor vandaag.",
   "Nächster Halt": "Volgende halte",
   "Fahrplan: {source}": "Dienstregeling: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Dienstregeling van {date}, de nieuwe is nog niet gepubliceerd",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Er is geen ruimte meer op dit apparaat. Maak wat ruimte vrij en tik op Doorgaan.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Geen verbinding. Tik op Doorgaan zodra je weer online bent.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "De server reageert nu niet. Probeer het later opnieuw.",

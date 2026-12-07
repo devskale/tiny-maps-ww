@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Det finns ingen tågtidtabell för i dag.",
   "Nächster Halt": "Nästa station",
   "Fahrplan: {source}": "Tidtabell: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Tidtabell från {date}, den nya är inte publicerad ännu",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Det finns inget utrymme kvar på enheten. Frigör lite och tryck på ”Fortsätt”.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Ingen anslutning. Tryck på ”Fortsätt” när du är online igen.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Servern svarar inte just nu. Försök igen senare.",

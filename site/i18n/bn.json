@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "আজকের জন্য কোনো ট্রেনের সময়সূচি নেই।",
   "Nächster Halt": "পরবর্তী স্টপ",
   "Fahrplan: {source}": "সময়সূচি: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date} তারিখের সময়সূচি, নতুনটি এখনও প্রকাশিত হয়নি",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "ডিভাইসে আর জায়গা নেই। কিছু জায়গা খালি করে “চালিয়ে যান” ট্যাপ করুন।",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "নেটওয়ার্ক নেই। আবার অনলাইন হলে “চালিয়ে যান” ট্যাপ করুন।",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "সার্ভার এখন সাড়া দিচ্ছে না। পরে আবার চেষ্টা করুন।",

@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "วันนี้ไม่มีตารางเวลารถไฟ",
   "Nächster Halt": "สถานีถัดไป",
   "Fahrplan: {source}": "ตารางเวลา: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "ตารางเวลาวันที่ {date} ตารางใหม่ยังไม่เผยแพร่",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "พื้นที่ในอุปกรณ์เต็มแล้ว ลบข้อมูลบางส่วนแล้วแตะ “ดำเนินการต่อ”",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "ไม่มีการเชื่อมต่อ แตะ “ดำเนินการต่อ” เมื่อกลับมาออนไลน์แล้ว",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "เซิร์ฟเวอร์ไม่ตอบสนองในขณะนี้ ลองอีกครั้งภายหลัง",

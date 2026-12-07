@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Za danas nema reda vožnje vozova.",
   "Nächster Halt": "Sledeća stanica",
   "Fahrplan: {source}": "Red vožnje: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Red vožnje od {date}, novi još nije objavljen",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Nema više mesta na uređaju. Oslobodi prostor i dodirni „Nastavi”.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Nema mreže. Dodirni „Nastavi” čim ponovo budeš na mreži.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Server trenutno ne odgovara. Pokušaj ponovo kasnije.",

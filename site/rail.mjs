@@ -30,8 +30,15 @@ export async function startRail(map, maplibregl, opts) {
   const index = await get("index.json");
   if (!index || index.v !== 2) return null;
   const sources = index.sources;
-  // (a feed's trains only between its first and last day)
-  const running = (i) => { const s = sources[i], d = today(); return !!s && d >= s.from && d <= s.to; };
+  // (a feed's trains from its first day on. After its last day, until the build has the next one (ÖBB publishes the
+  // next year's around the change in mid-December, the build takes it twice a week), its reference week runs on, day
+  // by day of the week, and the card says from when the timetable is: see staleOf)
+  const running = (i) => { const s = sources[i], d = today(); return !!s && d >= s.from; };
+  // the reference week's Monday (YYYYMMDD) of a train whose timetables have all ended, else null
+  const staleOf = (src) => {
+    const d = today(), list = (src || [0]).map((i) => sources[i]).filter(Boolean);
+    return !list.length || list.some((s) => d <= s.to) ? null : list.map((s) => s.week).sort().pop();
+  };
   if (!sources.some((_, i) => running(i))) { onNone("out"); return null; }
   // the tracks, by the stretches' numbers: points as [lon, lat], each one's length and its tunnels (metres from its
   // start as the build measures them, put into the metres the vehicles count in)
@@ -136,7 +143,7 @@ export async function startRail(map, maplibregl, opts) {
     show(v) { on = v; veh.show(v); if (v) update(); },
     remove() { on = false; map.off("moveend", update); veh.remove(); },
     // the feeds the trains come from: [{credit, licence, licence_url, source, from, to}], and a pattern's own
-    sources, sourcesOf: (p) => (p?.src || [0]).map((i) => sources[i]).filter(Boolean),
+    sources, sourcesOf: (p) => (p?.src || [0]).map((i) => sources[i]).filter(Boolean), staleOf,
     from: index.from, to: index.to,
   };
 }

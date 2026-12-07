@@ -554,6 +554,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Днес няма разписание на влаковете.",
   "Nächster Halt": "Следваща гара",
   "Fahrplan: {source}": "Разписание: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Разписание от {date}, новото още не е публикувано",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "На устройството няма повече място. Освободете малко място и докоснете „Продължи“.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Няма връзка. Докоснете „Продължи“, когато отново сте онлайн.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Сървърът не отговаря в момента. Опитайте отново по-късно.",
