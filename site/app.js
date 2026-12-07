@@ -2865,7 +2865,8 @@ function nearLoad() {
   return import(`./near.mjs?v=${V}`).then((m) => {
     m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, badge, css: `/near.css?v=${V}`,
       cats: () => CATS, feats: () => FEATS, here: () => player.pos, world: WORLD,
-      austria: (p) => p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1,   // (as loadCells reads it: roughly) phone: () => innerWidth <= 640, button: () => $("nearBtn"),
+      // (Austria roughly, as loadCells reads it)
+      austria: (p) => p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1, phone: () => innerWidth <= 640, button: () => $("nearBtn"),
       busy: () => nav.on || !!riding || !!following || !!flying,
       loadAround: (box) => loadCells(box), loading: () => [...CELLS.values()].includes("loading"),
       details: async (f) => {
