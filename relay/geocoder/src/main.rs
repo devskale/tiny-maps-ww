@@ -1,6 +1,6 @@
 // geocoder: tiny maps' own address search for Austria, answering as Photon does (docs/geocoder.md).
 //
-//   geocoder build --bev <dir with the register's CSV files> --dump <photon-dump-austria.jsonl, or - for stdin> --out <file>
+//   geocoder build --bev <dir with the register's CSV files> --dump <photon-dump-austria.jsonl, or - for stdin> [--border border_places.tsv] --out <file>
 //   geocoder serve --data <file, or a link to it> [--listen 127.0.0.1:8789] [--threads 4]
 //   geocoder query --data <file> [--at lon,lat] <words...>
 //   geocoder check --data <file>      loads an index and asks it the smoke questions: exit 1 when one fails
@@ -16,9 +16,7 @@ fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a 
 
 pub fn load(path: &Path) -> Result<search::Loaded, String> {
     let real = std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let f = std::fs::File::open(&real).map_err(|e| format!("{}: {e}", real.display()))?;
-    let ix: index::Index = bincode::deserialize_from(std::io::BufReader::with_capacity(1 << 20, f)).map_err(|e| format!("{}: {e}", real.display()))?;
-    if ix.meta.format != index::FORMAT { return Err(format!("{}: format {} (this program reads {})", real.display(), ix.meta.format, index::FORMAT)); }
+    let ix = index::read(&real).map_err(|e| format!("{}: {e}", real.display()))?;
     Ok(search::Loaded::new(ix, real.display().to_string()))
 }
 
@@ -47,7 +45,8 @@ fn main() {
                 Some(p) => Some(Box::new(std::fs::File::open(p).expect("dump"))),
             };
             let t = std::time::Instant::now();
-            let (mut ix, st) = index::build(bev.as_deref().map(Path::new), dump, &mut |m| eprintln!("{m}")).expect("build");
+            let border = arg(&args, "--border");
+            let (mut ix, st) = index::build(bev.as_deref().map(Path::new), dump, border.as_deref().map(Path::new), &mut |m| eprintln!("{m}")).expect("build");
             ix.meta.built = arg(&args, "--stamp").unwrap_or_default();
             eprintln!("register streets {}, house numbers {} (+{} from OSM), OSM named {}, OSM street pieces joined {}, entries {}, words {}, postings {} ({:.1} s)",
                 st.bev_streets, st.bev_numbers, st.osm_numbers, st.osm_named, st.osm_streets_merged, st.entries, st.words, ix.post.len(), t.elapsed().as_secs_f64());
@@ -95,6 +94,7 @@ fn main() {
             let t = std::time::Instant::now();
             let hits = search::search(&l, &p);
             let took = t.elapsed();
+            if search::abroad(&l, &p.q, &hits) { println!("(abroad: the relay asks komoot)"); }
             for h in &hits {
                 let e = &l.ix.ents[h.ent as usize];
                 let n = if h.num != index::NONE { l.ix.str(l.ix.nums[h.num as usize].s).unwrap_or("") } else { "" };

@@ -58,22 +58,34 @@ esac
 
 # ---- what is new
 new=0
-fetch() {   # fetch <url> <file>: only when the server has a newer copy (If-Modified-Since); 0 when a new one came
+check_zst() { zstd -tq "$1"; }
+check_zip() { python3 -I -c 'import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+assert {"ADRESSE.csv", "STRASSE.csv", "GEMEINDE.csv", "Aktualitaetsstand.txt"} <= set(z.namelist())' "$1"; }
+# fetch <url> <file> <check>: only when the server has a newer copy (If-Modified-Since). 0: a new copy, checked, in
+# place; 1: nothing newer; 2: the download failed or came damaged (the copy here stays as it was)
+fetch() {
   rm -f dl/fetch.part
-  curl -fsSL -A "$UA" --retry 3 --retry-delay 30 --max-time 3600 --remote-time -z "$2" -o dl/fetch.part "$1"
-  if [ -s dl/fetch.part ]; then mv -f dl/fetch.part "$2"; return 0; fi
-  rm -f dl/fetch.part
-  return 1
+  if ! curl -fsSL -A "$UA" --retry 3 --retry-delay 30 --max-time 3600 --remote-time -z "$2" -o dl/fetch.part "$1"; then
+    rm -f dl/fetch.part; say "download failed: $1"; return 2
+  fi
+  [ -s dl/fetch.part ] || { rm -f dl/fetch.part; return 1; }
+  if ! "$3" dl/fetch.part; then rm -f dl/fetch.part; say "download damaged: $1"; return 2; fi
+  mv -f dl/fetch.part "$2"
 }
-if fetch "$DUMP_URL" dl/dump.jsonl.zst; then new=1; say "new OpenStreetMap export"; fi
-# (the register comes twice a year: asked only when the copy here is four weeks old)
-if [ ! -f dl/bev.zip ] || [ -n "$(find dl/bev.zip -mtime +28)" ]; then
-  if fetch "$BEV_URL" dl/bev.zip; then new=1; say "new address register"; fi
-  touch dl/bev.zip
+rc=0; fetch "$DUMP_URL" dl/dump.jsonl.zst check_zst || rc=$?
+[ "$rc" = 0 ] && { new=1; say "new OpenStreetMap export"; }
+[ "$rc" = 2 ] && [ ! -s dl/dump.jsonl.zst ] && exit 1
+# (the register comes twice a year: asked only when the copy here is four weeks old; the next question four weeks
+# after an answer, at once again after a failure)
+if [ ! -s dl/bev.zip ] || [ -n "$(find dl/bev.zip -mtime +28)" ]; then
+  rc=0; fetch "$BEV_URL" dl/bev.zip check_zip || rc=$?
+  [ "$rc" = 0 ] && { new=1; say "new address register"; }
+  [ "$rc" != 2 ] && [ -s dl/bev.zip ] && touch dl/bev.zip
 fi
-[ -f dl/dump.jsonl.zst ] && [ -f dl/bev.zip ] || { say "downloads missing"; exit 1; }
+[ -s dl/dump.jsonl.zst ] && [ -s dl/bev.zip ] || { say "downloads missing"; exit 1; }
 if [ "$new" = 0 ] && [ -f current.idx ] && [ "${1:-}" != "--force" ]; then say "nothing new"; exit 0; fi
-zstd -tq dl/dump.jsonl.zst || { say "the export is damaged"; exit 1; }
+check_zst dl/dump.jsonl.zst || { say "the export is damaged"; exit 1; }
 
 # ---- build, in work/
 rm -f work/ADRESSE.csv work/STRASSE.csv work/GEMEINDE.csv work/Aktualitaetsstand.txt work/new.idx work/new.idx.part
@@ -81,7 +93,11 @@ python3 -I -c 'import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 for n in ("ADRESSE.csv", "STRASSE.csv", "GEMEINDE.csv", "Aktualitaetsstand.txt"): z.extract(n, sys.argv[2])' dl/bev.zip work
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-zstd -dc dl/dump.jsonl.zst | "$BIN" build --bev work --dump - --out work/new.idx --stamp "$stamp"
+border=""
+[ -f /opt/geocoder/border_places.tsv ] && border="--border /opt/geocoder/border_places.tsv"
+# (the places beyond the border are a file of the repository: scripts/geocoder_border.py, run now and then)
+# shellcheck disable=SC2086
+zstd -dc dl/dump.jsonl.zst | "$BIN" build --bev work --dump - $border --out work/new.idx --stamp "$stamp"
 rm -f work/ADRESSE.csv work/STRASSE.csv work/GEMEINDE.csv work/Aktualitaetsstand.txt
 
 # ---- check: the smoke questions, and no index much smaller than the one in use

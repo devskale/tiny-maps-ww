@@ -9,16 +9,17 @@
 //   --komoot N  also N questions to komoot's public Photon (photon.komoot.io), two seconds apart: a handful, never a
 //               load test. Only judged, not timed against the others (its time includes the internet).
 //   --show      every question with each engine's first three answers
-import worker from "../worker.js";
-
+//   --set <file>     another set of questions (scripts/geocoder_holdout.json: written after the engine was tuned)
+//   --worker <file>  another worker.js to rank with (the one a server runs, to judge what is live there)
 const args = Deno.args;
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+const { default: worker } = await import(opt("--worker") ? new URL(opt("--worker"), `file://${Deno.cwd()}/`).href : "../worker.js");
 const engines = [];
 for (let i = 0; i < args.length; i++) if (args[i] === "--engine") { const [n, u] = args[i + 1].split("="); engines.push({ name: n, base: u.replace(/\/+$/, "") }); }
 const komoot = Number(opt("--komoot", 0));
 if (komoot) engines.push({ name: "komoot", base: "https://photon.komoot.io", public: true });
 const passes = Number(opt("--passes", 3));
-const set = JSON.parse(await Deno.readTextFile(new URL("./geocoder_queries.json", import.meta.url)));
+const set = JSON.parse(await Deno.readTextFile(opt("--set") || new URL("./geocoder_queries.json", import.meta.url)));
 
 const fold = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss")
   .replace(/\bstr\.?(?=\s|$|\d)/g, "strasse").replace(/[^a-z0-9]+/g, " ").replace(/strasse\b/g, "strasse").trim();

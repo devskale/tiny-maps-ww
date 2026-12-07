@@ -21,6 +21,8 @@ pub struct Loaded {
     first: Vec<(u32, u32)>,
     phon: HashMap<String, Vec<u32>>,
     grid: HashMap<(i32, i32), Vec<u32>>,
+    /// words that are the name of a town or city beyond the border and of no place in Austria ("munchen", "passau")
+    abroad_words: std::collections::HashSet<u32>,
     pub loaded_at: std::time::SystemTime,
     pub source: String,
 }
@@ -51,7 +53,19 @@ impl Loaded {
         }
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (i, e) in ix.ents.iter().enumerate() { grid.entry(cell(e.lon as f64 / 1e6, e.lat as f64 / 1e6)).or_default().push(i as u32); }
-        Loaded { ix, masks, lens, first, phon, grid, loaded_at: std::time::SystemTime::now(), source }
+        // a place's name as one word: its only word, or its words joined
+        let name_word = |e: &Ent| -> Option<u32> {
+            if e.joined { Some(ix.toks[(e.tok + e.n_n as u32) as usize]) } else if e.nw == 1 { Some(ix.toks[e.tok as usize]) } else { None }
+        };
+        let mut abroad_words = std::collections::HashSet::new();
+        let mut home = std::collections::HashSet::new();
+        for e in &ix.ents {
+            if e.kind != Kind::Place { continue; }
+            let Some(w) = name_word(e) else { continue };
+            if e.cc == NONE { home.insert(w); } else if matches!(ix.str(e.value), Some("city" | "town")) { abroad_words.insert(w); }
+        }
+        abroad_words.retain(|w| !home.contains(w));
+        Loaded { ix, masks, lens, first, phon, grid, abroad_words, loaded_at: std::time::SystemTime::now(), source }
     }
     fn bucket(&self, b: u8) -> (usize, usize) {
         let k = match b { b'a'..=b'z' => (b - b'a') as usize, b'0'..=b'9' => 26 + (b - b'0') as usize, _ => return (0, 0) };
@@ -115,6 +129,14 @@ fn expand(l: &Loaded, w: &str, prefix: bool, out: &mut Vec<(u32, f32)>) {
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out.dedup_by_key(|x| x.0);
+}
+
+/// whether the question is about a place beyond the border: its first answer is one, or one of its words is the name
+/// of a town abroad and of no place in Austria ("Marienplatz München"). The API relay then asks komoot's Photon, which
+/// knows the streets and objects there (this index has only the places)
+pub fn abroad(l: &Loaded, q: &str, hits: &[Hit]) -> bool {
+    if hits.first().is_some_and(|h| l.ix.ents[h.ent as usize].cc != NONE) { return true; }
+    words(q).iter().any(|w| l.ix.dict.binary_search_by(|x| x.as_str().cmp(w)).is_ok_and(|i| l.abroad_words.contains(&(i as u32))))
 }
 
 fn in_range(s: &str, n: u32) -> bool {
@@ -331,7 +353,8 @@ pub fn photon_json(l: &Loaded, hits: &[Hit], en: bool) -> String {
         }
         put("postcode", ix.str(e.postcode)); put("city", ix.str(e.city)); put("district", ix.str(e.district));
         put("county", ix.str(e.county)); put("state", ix.str(e.state));
-        put("country", Some(if en { "Austria" } else { "Österreich" })); put("countrycode", Some("AT"));
+        if e.cc == NONE { put("country", Some(if en { "Austria" } else { "Österreich" })); put("countrycode", Some("AT")); }
+        else { put("countrycode", ix.str(e.cc)); }
         if e.osm_id > 0 {
             pr.insert("osm_type".into(), serde_json::Value::String((e.osm_type as char).to_string()));
             pr.insert("osm_id".into(), serde_json::Value::from(e.osm_id));

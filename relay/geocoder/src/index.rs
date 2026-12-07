@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 
 pub const NONE: u32 = u32::MAX;
-pub const FORMAT: u32 = 1;
+/// 2: entries carry their country (places beyond the border); format 1 still loads (as Austria throughout)
+pub const FORMAT: u32 = 2;
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Meta {
@@ -60,6 +61,38 @@ pub struct Ent {
     pub joined: bool,
     pub num: u32,
     pub nnum: u32,
+    /// the country's ISO code beyond the border ("DE"), NONE in Austria
+    pub cc: u32,
+}
+
+// format 1, without the country: read and turned into format 2
+#[derive(Deserialize)]
+struct EntV1 {
+    kind: Kind, key: u32, value: u32, name: u32, name_en: u32, street: u32, hnr: u32, postcode: u32, city: u32,
+    district: u32, county: u32, state: u32, lon: i32, lat: i32, ext: [i32; 4], imp: f32, osm_type: u8, osm_id: u64,
+    tok: u32, nw: u8, n_n: u8, n_x: u8, n_k: u8, n_c: u8, joined: bool, num: u32, nnum: u32,
+}
+#[derive(Deserialize)]
+struct IndexV1 { meta: Meta, strs: Vec<String>, ents: Vec<EntV1>, toks: Vec<u32>, dict: Vec<String>, post_off: Vec<u32>, post: Vec<u32>, nums: Vec<Num> }
+
+/// an index file of format 1 or 2
+pub fn read(path: &std::path::Path) -> Result<Index, String> {
+    let open = || std::fs::File::open(path).map(|f| BufReader::with_capacity(1 << 20, f)).map_err(|e| e.to_string());
+    let meta: Meta = bincode::deserialize_from(open()?).map_err(|e| e.to_string())?;
+    match meta.format {
+        FORMAT => bincode::deserialize_from(open()?).map_err(|e| e.to_string()),
+        1 => {
+            let o: IndexV1 = bincode::deserialize_from(open()?).map_err(|e| e.to_string())?;
+            let ents = o.ents.into_iter().map(|e| Ent {
+                kind: e.kind, key: e.key, value: e.value, name: e.name, name_en: e.name_en, street: e.street, hnr: e.hnr,
+                postcode: e.postcode, city: e.city, district: e.district, county: e.county, state: e.state, lon: e.lon, lat: e.lat,
+                ext: e.ext, imp: e.imp, osm_type: e.osm_type, osm_id: e.osm_id, tok: e.tok, nw: e.nw, n_n: e.n_n, n_x: e.n_x,
+                n_k: e.n_k, n_c: e.n_c, joined: e.joined, num: e.num, nnum: e.nnum, cc: NONE,
+            }).collect();
+            Ok(Index { meta: o.meta, strs: o.strs, ents, toks: o.toks, dict: o.dict, post_off: o.post_off, post: o.post, nums: o.nums })
+        }
+        f => Err(format!("format {f} (this program reads 1 and {FORMAT})")),
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
@@ -295,6 +328,30 @@ struct Draft {
     osm_nums: Vec<(String, f64, f64)>,
     /// the street's length on the map, for the point of the longest piece
     span: f64,
+    /// beyond the border: the country's ISO code
+    cc: String,
+}
+
+/// the places beyond the border (relay/geocoder/border_places.tsv, scripts/geocoder_border.py): name, other names,
+/// kind, population, lon, lat, country code, country
+fn border_places(path: &std::path::Path) -> std::io::Result<Vec<Draft>> {
+    let mut out = Vec::new();
+    for line in BufReader::new(std::fs::File::open(path)?).lines() {
+        let line = line?;
+        if line.starts_with('#') || line.trim().is_empty() { continue; }
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() < 8 { continue; }
+        let (Ok(lon), Ok(lat)) = (f[4].parse::<f64>(), f[5].parse::<f64>()) else { continue };
+        let mut names = vec![f[0].to_string()];
+        names.extend(f[1].split('|').filter(|s| !s.is_empty()).map(String::from));
+        let pop: f32 = f[3].parse().unwrap_or(0.0);
+        // (importance as Nominatim gives it in Austria, roughly: by kind, a little more for more people)
+        let base = match f[2] { "city" => 0.45, "town" => 0.3, "suburb" => 0.15, _ => 0.12 };
+        let imp = base + (0.05 * (pop + 1.0).log10()).min(0.3);
+        out.push(Draft { kind: Some(Kind::Place), key: "place".into(), value: f[2].into(), names, county: f[7].into(),
+            lon, lat, imp, cc: f[6].into(), ..Default::default() });
+    }
+    Ok(out)
 }
 
 #[derive(Deserialize)]
@@ -326,12 +383,12 @@ fn addr(a: &HashMap<String, serde_json::Value>, k: &str) -> String {
 const PLACE_VALUES: [&str; 14] = ["city", "town", "village", "hamlet", "suburb", "quarter", "neighbourhood", "locality",
     "isolated_dwelling", "farm", "island", "islet", "municipality", "borough"];
 
-pub struct BuildStats { pub bev_streets: usize, pub bev_numbers: usize, pub osm_numbers: usize, pub osm_named: usize, pub osm_streets_merged: usize, pub entries: usize, pub words: usize }
+pub struct BuildStats { pub bev_streets: usize, pub bev_numbers: usize, pub osm_numbers: usize, pub border: usize, pub osm_named: usize, pub osm_streets_merged: usize, pub entries: usize, pub words: usize }
 
-pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log: &mut dyn FnMut(String)) -> std::io::Result<(Index, BuildStats)> {
+pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, border: Option<&std::path::Path>, log: &mut dyn FnMut(String)) -> std::io::Result<(Index, BuildStats)> {
     let mut drafts: Vec<Draft> = Vec::new();
     let mut meta = Meta { format: FORMAT, ..Default::default() };
-    let mut stats = BuildStats { bev_streets: 0, bev_numbers: 0, osm_numbers: 0, osm_named: 0, osm_streets_merged: 0, entries: 0, words: 0 };
+    let mut stats = BuildStats { bev_streets: 0, bev_numbers: 0, osm_numbers: 0, border: 0, osm_named: 0, osm_streets_merged: 0, entries: 0, words: 0 };
 
     // ---- the register: a street of a municipality and a postcode is one entry, with its house numbers
     let mut street_at: HashMap<(String, String), usize> = HashMap::new(); // (canonical name, postcode) -> draft
@@ -516,6 +573,14 @@ pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log
         }
     }
 
+    // ---- the towns and villages beyond the border in the search box
+    if let Some(p) = border {
+        let more = border_places(p)?;
+        log(format!("beyond the border: {} places", more.len()));
+        stats.border = more.len();
+        drafts.extend(more);
+    }
+
     // ---- ranks: importance, places a little before streets before objects
     let rank = |d: &Draft| d.imp + match (d.kind, d.value.as_str()) {
         (Some(Kind::Place), "city") => 0.3,
@@ -565,7 +630,9 @@ pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log
         let mut ctx_words: Vec<String> = Vec::new();
         for v in [&d.city, &d.district, &d.street] { ctx_words.extend(words(v)); }
         if !d.postcode.is_empty() { ctx_words.push(fold(&d.postcode)); }
-        if d.kind == Some(Kind::Place) { ctx_words.extend(words(&d.county.replace("Bezirk ", ""))); ctx_words.extend(words(&d.state)); }
+        if d.kind == Some(Kind::Place) && d.cc.is_empty() { ctx_words.extend(words(&d.county.replace("Bezirk ", ""))); ctx_words.extend(words(&d.state)); }
+        // (beyond the border: its country, "Freilassing Deutschland")
+        if !d.cc.is_empty() { ctx_words.extend(words(&d.county)); }
         for x in &ctx_words { push(w(x), &mut cc); }
         // (a name word is never also a context word: "Wiener Straße" in Wien)
         cc.retain(|t| !nn.contains(t) && !xx.contains(t));
@@ -585,7 +652,7 @@ pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log
             street: s(&d.street), hnr: s(&d.hnr), postcode: s(&d.postcode), city: s(&d.city), district: s(&d.district),
             county: s(&d.county), state: s(&d.state), lon: e6(d.lon), lat: e6(d.lat), ext, imp: d.imp,
             osm_type: d.osm_type, osm_id: d.osm_id, tok, nw, n_n: nn.len().min(255) as u8, n_x: xx.len().min(255) as u8,
-            n_k: kk.len().min(255) as u8, n_c: cc.len().min(255) as u8, joined, num, nnum: d.nums.len() as u32,
+            n_k: kk.len().min(255) as u8, n_c: cc.len().min(255) as u8, joined, num, nnum: d.nums.len() as u32, cc: s(&d.cc),
         });
         d.nums = Vec::new();
     }

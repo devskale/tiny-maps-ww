@@ -237,9 +237,11 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
   }
   // Our own address search (GEOCODER_URL, relay/geocoder): a Photon search within Austria's box is asked there first,
   // answered as Photon answers. Whatever it answers with a 200 is the answer, nothing found too (komoot's Photon, over
-  // the same box, would not find more, and every key typed would ask it again). It not answering (down, an error, 1.5 s)
-  // sends the search on to komoot under the cap above, and the next ones too for 30 seconds.
-  const local = { asked: 0, answered: 0, empty: 0, failed: 0, toKomoot: 0, downUntil: 0, last: null };
+  // the same box, would rarely find more, and every key typed would ask it again), except a search it marks as being
+  // about a place beyond the border (X-Geocoder-Abroad: the box reaches München, Passau, Bratislava, Bozen, Maribor):
+  // that one goes to komoot. It not answering (down, an error, 1.5 s) sends the search on to komoot under the cap
+  // above, and the next ones too for 30 seconds.
+  const local = { asked: 0, answered: 0, empty: 0, failed: 0, toKomoot: 0, abroad: 0, abroadOwn: 0, downUntil: 0, last: null };
   async function own(url) {
     if (!geocoder || url.hostname !== "photon.komoot.io" || !/^\/api\/?$/.test(url.pathname) || !url.searchParams.has("bbox")) return null;
     if (local.downUntil > clock()) { local.toKomoot++; return null; }
@@ -250,7 +252,8 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
         const body = await r.text();
         local.answered++;
         try { if (!JSON.parse(body).features?.length) local.empty++; } catch {}
-        return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
+        const res = new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
+        return { res, abroad: r.headers.get("X-Geocoder-Abroad") === "1" };
       }
       await r.body?.cancel();
     } catch {}
@@ -263,7 +266,19 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
     const url = new URL(input instanceof Request ? input.url : String(input));
     const host = url.hostname;
     const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if (method === "GET") { const r = await own(url); if (r) return r; }
+    const mine = method === "GET" ? await own(url) : null;
+    if (mine && !mine.abroad) return mine.res;
+    if (mine) {
+      // a place beyond the border ("München", "Marienplatz München"): komoot's Photon knows the streets and objects
+      // there, under its cap; our own answer (the places only) when komoot is busy or fails
+      local.abroad++;
+      try { const r = await outward(input, init, url, host, method); if (r.ok) return r; await r.body?.cancel(); } catch {}
+      local.abroadOwn++;
+      return mine.res;
+    }
+    return outward(input, init, url, host, method);
+  }
+  async function outward(input, init, url, host, method) {
     if (input instanceof Request) { init = { method, headers: input.headers, body: input.body, signal: input.signal, ...init }; }
     if (method !== "GET" || init?.body) return ask(url, init, host);
     // the same question asked while it is under way: one request, every asker gets its own copy of the answer

@@ -20,6 +20,7 @@ struct Stats {
     requests: AtomicU64,
     answered: AtomicU64,
     empty: AtomicU64,
+    abroad: AtomicU64,
     bad: AtomicU64,
     errors: AtomicU64,
     micros: AtomicU64,
@@ -75,16 +76,18 @@ fn handle(sh: &Shared, target: &str) -> Answer {
             let p = Params { q, lon: f("lon"), lat: f("lat"), limit: get("limit").and_then(|v| v.parse().ok()).unwrap_or(10).clamp(1, 50), en: get("lang") == Some("en"), bbox };
             let l = sh.current.read().unwrap().clone();
             let t = Instant::now();
-            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let hits = search::search(&l, &p); (hits.len(), search::photon_json(&l, &hits, p.en)) }));
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let hits = search::search(&l, &p); (hits.len(), search::photon_json(&l, &hits, p.en), search::abroad(&l, &p.q, &hits)) }));
             let us = t.elapsed().as_micros() as u64;
             match res {
-                Ok((n, body)) => {
+                Ok((n, body, ab)) => {
+                    if ab { st.abroad.fetch_add(1, Relaxed); }
                     st.answered.fetch_add(1, Relaxed);
                     if n == 0 { st.empty.fetch_add(1, Relaxed); }
                     st.micros.fetch_add(us, Relaxed);
                     st.buckets[BUCKETS.iter().position(|&x| us <= x).unwrap_or(BUCKETS.len())].fetch_add(1, Relaxed);
                     { let mut r = st.recent.lock().unwrap(); if r.len() >= 1024 { r.remove(0); } r.push(us.min(u32::MAX as u64) as u32); }
-                    Answer { status: 200, ctype: "application/json; charset=utf-8", body, extra: format!("X-Geocoder-Micros: {us}\r\n") }
+                    // (a place beyond the border: the relay asks komoot for this one, see search::abroad)
+                    Answer { status: 200, ctype: "application/json; charset=utf-8", body, extra: format!("X-Geocoder-Micros: {us}\r\n{}", if ab { "X-Geocoder-Abroad: 1\r\n" } else { "" }) }
                 }
                 Err(_) => { st.errors.fetch_add(1, Relaxed); eprintln!("geocoder: a search failed"); answer(500, "application/json", r#"{"message":"error"}"#.into()) }
             }
@@ -99,7 +102,7 @@ fn handle(sh: &Shared, target: &str) -> Answer {
                 "ok": true, "uptime": sh.started.elapsed().as_secs(),
                 "index": { "file": l.source, "built": l.ix.meta.built, "register": l.ix.meta.bev_date, "osm": l.ix.meta.osm_date,
                            "entries": l.ix.ents.len(), "words": l.ix.dict.len(), "numbers": l.ix.nums.len(), "loadedSecondsAgo": age },
-                "requests": st.requests.load(Relaxed), "answered": st.answered.load(Relaxed), "empty": st.empty.load(Relaxed),
+                "requests": st.requests.load(Relaxed), "answered": st.answered.load(Relaxed), "empty": st.empty.load(Relaxed), "abroad": st.abroad.load(Relaxed),
                 "bad": st.bad.load(Relaxed), "errors": st.errors.load(Relaxed), "reloads": st.reloads.load(Relaxed),
                 "reloadFailed": st.reload_failed.load(Relaxed), "connections": st.connections.load(Relaxed), "refused": st.refused.load(Relaxed),
                 "ms": { "p50": pct(0.5), "p95": pct(0.95), "p99": pct(0.99), "of": r.len() },
@@ -112,6 +115,7 @@ fn handle(sh: &Shared, target: &str) -> Answer {
             let c = |m: &mut String, name: &str, help: &str, kind: &str, v: String| { m.push_str(&format!("# HELP {name} {help}\n# TYPE {name} {kind}\n{name} {v}\n")); };
             c(&mut m, "geocoder_requests_total", "Searches asked.", "counter", st.requests.load(Relaxed).to_string());
             c(&mut m, "geocoder_empty_total", "Searches answered with nothing found.", "counter", st.empty.load(Relaxed).to_string());
+            c(&mut m, "geocoder_abroad_total", "Searches about a place beyond the border (the relay asks komoot).", "counter", st.abroad.load(Relaxed).to_string());
             c(&mut m, "geocoder_errors_total", "Searches that failed.", "counter", st.errors.load(Relaxed).to_string());
             c(&mut m, "geocoder_reload_failed_total", "New indexes that failed to load.", "counter", st.reload_failed.load(Relaxed).to_string());
             c(&mut m, "geocoder_index_entries", "Entries in the index in use.", "gauge", l.ix.ents.len().to_string());
@@ -181,7 +185,7 @@ pub fn run(data: &str, listen: &str, _threads: usize) {
         current: RwLock::new(Arc::new(first)),
         started: Instant::now(),
         stats: Stats {
-            requests: AtomicU64::new(0), answered: AtomicU64::new(0), empty: AtomicU64::new(0), bad: AtomicU64::new(0),
+            requests: AtomicU64::new(0), answered: AtomicU64::new(0), empty: AtomicU64::new(0), abroad: AtomicU64::new(0), bad: AtomicU64::new(0),
             errors: AtomicU64::new(0), micros: AtomicU64::new(0), buckets: Default::default(), recent: Mutex::new(Vec::with_capacity(1024)),
             reloads: AtomicU64::new(0), reload_failed: AtomicU64::new(0), connections: AtomicUsize::new(0), refused: AtomicU64::new(0),
         },

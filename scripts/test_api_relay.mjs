@@ -73,6 +73,8 @@ const fake = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, async
   // our own address search (GEOCODER_URL): Photon's answer; "nomi..." makes it fail, so komoot's Photon is asked
   if (host === "geocoder" && path === "/api") {
     if ((q.get("q") || "").includes("nomi")) return json({ message: "error" }, 500);
+    // (a place beyond the border: marked, the relay asks komoot for it)
+    if ((q.get("q") || "").includes("Muenchen")) return new Response(JSON.stringify({ features: [photonFeature("own Muenchen", 11.57, 48.13)] }), { headers: { "Content-Type": "application/json", "X-Geocoder-Abroad": "1" } });
     return json({ features: [photonFeature(q.get("q"), 16.3725, 48.2083, { bbox: q.get("bbox") })] });
   }
   if (host === "geocoder" && path === "/health") return json({ ok: true, index: { built: "test", entries: 1 }, ms: { p95: 1 } });
@@ -210,6 +212,13 @@ try {
 
   // logs: no search text, no coordinates, no address
   check(!/Stephansplatz|nomi|Times|Graben|16\.37|198\.51|203\.0|192\.0|9999/.test(logs), "nothing of the visitors in the log", JSON.stringify(logs.trim().split("\n").slice(-3)));
+
+  // a place beyond the border (after the failures above the own geocoder counts as down for 30 s: wait for that)
+  await sleep(31000);
+  const pb = asked.length;
+  const ab = await (await ask("/api/geocode?q=Muenchen&vb=12.9,47.7,13.1,47.9&lang=de")).json().catch(() => null);
+  check(ab?.[0]?.name === "Muenchen" && asked.slice(pb).some((a) => a.host === "geocoder") && asked.slice(pb).some((a) => a.host === "photon.komoot.io" && a.query.includes("Muenchen")),
+    "a place beyond the border: the own geocoder marks it, komoot answers", JSON.stringify(ab?.[0]?.name));
 
   // health
   const nothing = await ask("/api/doesnotexist"); await nothing.body?.cancel();
