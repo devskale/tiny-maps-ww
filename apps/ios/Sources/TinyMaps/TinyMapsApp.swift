@@ -11,6 +11,8 @@ struct TinyMapsApp: App {
     init() {
         // a ride along kept from before iOS ended the app goes on (iOS may start the app in the background for it)
         RideController.shared.restore()
+        // the page's sounds play also with the ring switch on silent, as on the website (AudioSetup)
+        AudioSetup.base()
     }
 
     var body: some Scene {

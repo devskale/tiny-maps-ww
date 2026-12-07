@@ -152,6 +152,24 @@
   // a page that is hidden loses its wake locks, as in browsers; app.js asks again when it is shown
   document.addEventListener("visibilitychange", () => { if (document.hidden) for (const s of [...locks]) s.release(); });
 
+  // the page's sounds in the phone's log: each audio context the page makes (the siren, the cabin, the radio, the
+  // voice) and each change of its state (running, suspended, interrupted), so a sound that stays silent can be told
+  {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A) {
+      let n = 0;
+      const Wrapped = function (...args) {
+        const ctx = new A(...args), id = ++n;
+        const where = (new Error().stack || "").split("\n").slice(2, 3).join("").replace(/\?v=\w+/g, "").trim().slice(0, 120);
+        post({ op: "log", level: "info", text: `audio ${id} made (${ctx.state}) ${where}` });
+        ctx.addEventListener?.("statechange", () => post({ op: "log", level: "info", text: `audio ${id} ${ctx.state}` }));
+        return ctx;
+      };
+      Wrapped.prototype = A.prototype;
+      try { window.AudioContext = Wrapped; if (window.webkitAudioContext) window.webkitAudioContext = Wrapped; } catch {}
+    }
+  }
+
   // the map is up (html data-map="ready", boot.js): the app confirms an update of the web part on trial by it
   {
     const seen = () => document.documentElement?.dataset.map === "ready";

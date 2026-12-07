@@ -356,7 +356,7 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     private func quiet() {
         guard speaking else { return }
         speaking = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSetup.afterVoice()
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

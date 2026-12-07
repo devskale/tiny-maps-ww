@@ -290,7 +290,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private func quiet() {
         guard speaking else { return }
         speaking = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSetup.afterVoice()
     }
 
     private func stopAudio() {
