@@ -30,14 +30,44 @@
 .charge-more > summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 .charge-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 .charge-more > summary:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.charge-more[open] { padding-bottom: 12px; }
-.charge-more[open] > :not(summary) { margin-top: 10px; }
-.charge-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: 500 15px/1.3 var(--font-ui); }
-.charge-points li { display: flex; flex-wrap: wrap; gap: 2px 8px; }
-.charge-point-id { color: var(--dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.charge-point-st { margin-left: auto; }
-.charge-detail { margin: 0; font: 500 15px/1.3 var(--font-ui); color: var(--fg); }
-.charge-detail.is-quiet { color: var(--dim); }
+.charge-more[open] { padding-bottom: 16px; }
+.charge-more[open] > :not(summary) { margin-top: 16px; }
+.charge-more[open] > summary + * { margin-top: 8px; }
+/* Details (Bogen: "Ladestationen", "Details neu"): a tile per charge point, grouped per E-Control station, the fees as a
+   small table per price. A tile carries its state twice, the dot's mark and the word, never a coloured edge */
+.charge-sec { display: flex; flex-direction: column; gap: 12px; }
+.charge-sec-head { margin: 0; font: 700 14px/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.charge-group { display: flex; flex-direction: column; gap: 8px; }
+.charge-group + .charge-group { margin-top: 4px; }
+.charge-group-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.charge-group-name { font: 700 16px/1.2 var(--font-ui); color: var(--fg); overflow-wrap: normal; hyphens: manual; }
+.charge-group-meta { font: 500 14px/1.25 var(--font-ui); color: var(--dim); overflow-wrap: normal; hyphens: manual; }
+.charge-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; }
+.charge-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 8px; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); text-align: left; font-family: var(--font-ui); cursor: pointer; }
+.charge-tile:hover { background: rgb(255 255 255 / .12); }
+.charge-tile[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: -2px; }
+.charge-tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.charge-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.charge-tile-n { font: 700 24px/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.charge-tile-head svg { flex: none; }
+.charge-tile-plug { display: flex; align-items: center; gap: 4px; font: 600 15px/1.1 var(--font-ui); overflow-wrap: normal; }
+.charge-tile-plug .charge-plug-icon { width: 16px; height: 16px; }
+.charge-tile-kw { font: 500 15px/1.1 var(--font-ui); color: var(--dim); white-space: nowrap; }
+.charge-tile-st { font: 700 15px/1.1 var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+.charge-id { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: rgb(255 255 255 / .06); }
+.charge-id-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.charge-id-label { font: 500 13px/1.2 var(--font-ui); color: var(--dim); }
+.charge-id-value { font: 600 15px/1.2 var(--font-ui); color: var(--fg); overflow-wrap: anywhere; user-select: all; }
+.charge-id-copy, .charge-all { min-height: 36px; padding: 0 12px; border: 0; background: rgb(255 255 255 / .12); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.charge-all { min-height: 44px; background: rgb(255 255 255 / .08); font-size: 15px; letter-spacing: .06em; }
+.charge-id-copy:hover, .charge-all:hover { background: rgb(255 255 255 / .18); }
+.charge-fees { display: flex; flex-direction: column; gap: 4px; }
+.charge-fees-for { margin: 0; font: 600 15px/1.2 var(--font-ui); color: var(--fg); }
+.charge-fee-table { margin: 0; }
+.charge-fee { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border-top: 1px solid rgb(255 255 255 / .14); font: 500 15px/1.3 var(--font-ui); }
+.charge-fee dt { color: var(--dim); }
+.charge-fee dd { margin: 0; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.charge-fee dt:only-child { color: var(--fg); }
 .charge-more .charge-key { margin: 0; }
 /* what the dots on the charger blips mean: green with a tick free, yellow with a bar occupied, red with a cross out of order */
 .charge-key { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }

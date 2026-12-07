@@ -314,8 +314,9 @@ name, operator and address, and matches them to its own in `makeMatcher` (`site/
   one) add up on it; of several of ours at one E-Control station (OSM maps each column) the nearest gets it, the
   others stay "Stand unbekannt" rather than show a status twice. The result does not depend on which question
   brought the station: the page holds all of `laden.json`.
-- The card of a station matched by position names the E-Control station(s) it got the status from, as E-Control
-  names them ("E-Control: label, operator, address"), so a wrong match is easy to see and report.
+- The card of a station matched by position names the E-Control station(s) it got the status from in its details,
+  as E-Control names them (a header over each station's points: label and street, operator, distance), so a wrong
+  match is easy to see and report.
 - **E-Control's stations that none of ours matches** get a charger blip of their own (layer `ev-only`, from zoom 12,
   only where the map shows chargers: the charging kind picked, or charger blips drawn in the view), with their dot.
   Tapped, a panel like the card: E-Control's name, "Ladestation, operator", status, plugs, price, address, E-Control's
@@ -342,9 +343,17 @@ real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)
   with a status; UNKNOWN or missing is not occupied), "außer Betrieb", or the number of points from OSM without live
   status. One price line, shortened but every digit as E-Control gives it ("0,525 €/kWh · Blockiergebühr 0,10
   €/min", a free point's price first). Operator and address small. The rest is folded into **Details** (stays open
-  across the minute's refresh): every point with its EVSE id, plug, kW and status (reserved named), every price per
-  plug in full ("Bei Direktzahlung: ..."), the E-Control station(s) matched by position, the key to the map's dots and
-  our outage disclaimer ("Ohne Gewähr: ...", section 3 h only asks for it on the website). Then E-Control's quiet
+  across the minute's refresh; since 2026-12-07 evening redesigned, Bogen section "Details neu (2026-12-07)"): every
+  point as a small tile (its number, the last part of its EVSE id when that is short and unique, else 1, 2, 3; a
+  status dot with the map's marks plus a clock for reserved and a dashed ring for unknown; plug, kW and the status in
+  words), grouped per E-Control station when there are several at the site or the station was matched by position
+  (E-Control's name and street, operator and how far off), more than 14 points folded to 12 with "Alle 24 anzeigen";
+  a tapped tile shows its whole EVSE id with "Kennung kopieren" (tile, fold and tap all kept across the refresh).
+  Then "Preise bei Direktzahlung": one small table per price exactly as E-Control gives it (pro kWh, pro Minute,
+  Startgebühr, Blockiergebühr pro Minute; every digit, only formatted as euro), headed by the plugs it is for when
+  prices differ (and the points' numbers when two prices share a plug). E-Control's API as the relay passes it has
+  no payment or authentication modes and no "per minute after N minutes", so the card shows none. Then the key to
+  the map's dots and our outage disclaimer ("Ohne Gewähr: ...", section 3 h only asks for it on the website). Then E-Control's quiet
   footer: the logo (small, still an image link to www.e-control.at), "Stand 14:32 · Datenquelle: E-Control" and their
   liability text word for word, set small but **not** folded: 3 e asks for it "gut sichtbar beim Nutzer-Service bzw.
   beim Quellen-Hinweis". The list and the warning on the way keep the full source with both disclaimers. Asked again
