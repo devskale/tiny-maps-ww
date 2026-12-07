@@ -10894,8 +10894,10 @@ if (WORLD) {
         paint: { "line-color": ["get", col], "line-width": ["interpolate", ["linear"], ["zoom"], 1, 14 * w, 4, 28 * w, 8, 46 * w] } });
     map.addLayer({ id: "w-sand", type: "line", source: "w-coast", layout: { "line-join": "round" },
       paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 2, .8, 8, 1.8, 14, 3] } });
-    // routes and the player stay above the sea
+    // routes and the player stay above the sea, and so does everything drawn in 3D of its own: the aircraft, the trains and
+    // the city's vehicles (custom layers made before the island's sea; the sea covered an aircraft flying along over it)
     for (const id of ["route-casing", "route", "route-fuss", "transit-line", "player-shadow", "player"]) if (map.getLayer(id)) map.moveLayer(id);
+    for (const l of map.getStyle().layers || []) if (l.type === "custom") map.moveLayer(l.id);
   }
   // ?test: an outside script (the video) can set the island directly, without the camera moving
   if (new URLSearchParams(location.search).has("test")) window.__island = async (ids) => {
