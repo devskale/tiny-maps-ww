@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "سب دوبارہ دکھائیں",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "صرف منظر۔ سب دوبارہ دکھانے کے لیے منظر پر ٹیپ کریں۔",
   "Hitzeschutz": "گرمی سے حفاظت",
-  "Automatisch": "خودکار",
   "Nach 30 Min.": "30 منٹ بعد",
   "Aus": "بند",
   "In der Nähe": "قریب",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: سب سے قریب {name}، {dir}۔",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "متن کے طور پر: «قریب» فہرست، کلید {key}۔",
   "Zur Liste „In der Nähe“": "«قریب» فہرست پر جائیں",
-  "Die Liste kennt bisher nur Orte in Österreich.": "فی الحال یہ فہرست صرف آسٹریا کی جگہیں جانتی ہے۔"
+  "Die Liste kennt bisher nur Orte in Österreich.": "فی الحال یہ فہرست صرف آسٹریا کی جگہیں جانتی ہے۔",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ویڈیو گیم جیسی صاف شکلیں۔ کم ڈیٹا لوڈ ہوتا ہے۔"
  },
  "cats": {
   "sehenswert": "دیکھنے کی جگہیں",

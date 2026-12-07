@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "すべて再表示",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "景色だけを表示中。画面をタップするとすべて再表示されます。",
   "Hitzeschutz": "発熱対策",
-  "Automatisch": "自動",
   "Nach 30 Min.": "30分後",
   "Aus": "オフ",
   "In der Nähe": "近く",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}：いちばん近いのは {name}、{dir}。",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "テキストで：「近く」リスト、キー {key}。",
   "Zur Liste „In der Nähe“": "「近く」リストへ",
-  "Die Liste kennt bisher nur Orte in Österreich.": "このリストは今のところオーストリアの場所だけを扱っています。"
+  "Die Liste kennt bisher nur Orte in Österreich.": "このリストは今のところオーストリアの場所だけを扱っています。",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。"
  },
  "cats": {
   "sehenswert": "観光スポット",

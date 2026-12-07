@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Minden újra látszik",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Csak a kilátás. Koppints a képre, és minden újra megjelenik.",
   "Hitzeschutz": "Túlmelegedés elleni védelem",
-  "Automatisch": "Automatikus",
   "Nach 30 Min.": "30 perc után",
   "Aus": "Ki",
   "In der Nähe": "A közelben",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: a legközelebbi {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Szövegként: a „A közelben” lista, {key} billentyű.",
   "Zur Liste „In der Nähe“": "Ugrás a „A közelben” listára",
-  "Die Liste kennt bisher nur Orte in Österreich.": "A lista egyelőre csak ausztriai helyeket ismer."
+  "Die Liste kennt bisher nur Orte in Österreich.": "A lista egyelőre csak ausztriai helyeket ismer.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Tiszta formák, mint egy videojátékban. Kevés adatot tölt le."
  },
  "cats": {
   "sehenswert": "Látnivalók",

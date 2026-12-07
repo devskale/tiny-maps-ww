@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "แสดงทั้งหมดอีกครั้ง",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "ดูวิวอย่างเดียว แตะที่ภาพเพื่อแสดงทั้งหมดอีกครั้ง",
   "Hitzeschutz": "ป้องกันความร้อน",
-  "Automatisch": "อัตโนมัติ",
   "Nach 30 Min.": "หลัง 30 นาที",
   "Aus": "ปิด",
   "In der Nähe": "ใกล้เคียง",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: ใกล้ที่สุดคือ {name} {dir}",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "แบบข้อความ: รายการ “ใกล้เคียง” ปุ่ม {key}",
   "Zur Liste „In der Nähe“": "ไปที่รายการ “ใกล้เคียง”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "ตอนนี้รายการรู้จักเฉพาะสถานที่ในออสเตรีย"
+  "Die Liste kennt bisher nur Orte in Österreich.": "ตอนนี้รายการรู้จักเฉพาะสถานที่ในออสเตรีย",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

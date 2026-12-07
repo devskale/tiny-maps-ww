@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "அனைத்தையும் மீண்டும் காட்டு",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "காட்சி மட்டும். அனைத்தையும் மீண்டும் காட்ட காட்சியைத் தட்டவும்.",
   "Hitzeschutz": "வெப்பப் பாதுகாப்பு",
-  "Automatisch": "தானியங்கி",
   "Nach 30 Min.": "30 நிமிடங்களுக்குப் பிறகு",
   "Aus": "அணை",
   "In der Nähe": "அருகில்",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: மிக அருகில் {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "உரையாக: „அருகில்“ பட்டியல், விசை {key}.",
   "Zur Liste „In der Nähe“": "„அருகில்“ பட்டியலுக்குச் செல்",
-  "Die Liste kennt bisher nur Orte in Österreich.": "இப்போதைக்கு இந்தப் பட்டியல் ஆஸ்திரியாவில் உள்ள இடங்களை மட்டுமே அறியும்."
+  "Die Liste kennt bisher nur Orte in Österreich.": "இப்போதைக்கு இந்தப் பட்டியல் ஆஸ்திரியாவில் உள்ள இடங்களை மட்டுமே அறியும்.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "வீடியோ கேம் போன்ற தெளிவான வடிவங்கள். குறைந்த தரவே ஏற்றப்படும்."
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

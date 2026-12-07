@@ -5,7 +5,7 @@
   "An": "Kufika",
   "Mehr": "Zaidi",
   "Ansicht": "Mwonekano",
-  "Automatisch": "Otomatiki",
+  "Automatisch": "Kiotomatiki",
   "3D folgen": "Fuata kwa 3D",
   "Nah": "Karibu",
   "2D in Fahrtrichtung": "2D kuelekea unakoenda",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Onyesha kila kitu tena",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Mandhari tu. Gusa mandhari ili kuonyesha kila kitu tena.",
   "Hitzeschutz": "Kinga dhidi ya joto",
-  "Automatisch": "Kiotomatiki",
   "Nach 30 Min.": "Baada ya dak. 30",
   "Aus": "Imezimwa",
   "In der Nähe": "Karibu",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: kilicho karibu zaidi ni {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kama maandishi: orodha “Karibu”, kitufe {key}.",
   "Zur Liste „In der Nähe“": "Nenda kwenye orodha “Karibu”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Kwa sasa orodha inajua maeneo ya Austria pekee."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Kwa sasa orodha inajua maeneo ya Austria pekee.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Maumbo safi kama kwenye mchezo wa video. Hupakia data kidogo."
  },
  "cats": {
   "sehenswert": "Vivutio",

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Tout réafficher",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Rien que la vue. Touchez la vue pour tout réafficher.",
   "Hitzeschutz": "Protection contre la chaleur",
-  "Automatisch": "Automatique",
   "Nach 30 Min.": "Après 30 min",
   "Aus": "Désactivé",
   "In der Nähe": "À proximité",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where} : le plus proche est {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "En texte : la liste « À proximité », touche {key}.",
   "Zur Liste „In der Nähe“": "Aller à la liste « À proximité »",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Pour l'instant, la liste ne connaît que des lieux en Autriche."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Pour l'instant, la liste ne connaît que des lieux en Autriche.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Des formes nettes comme dans un jeu vidéo. Charge peu de données."
  },
  "cats": {
   "sehenswert": "À voir",

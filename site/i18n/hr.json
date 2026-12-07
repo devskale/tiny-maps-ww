@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Ponovno prikaži sve",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo pogled. Dodirni pogled da ponovno prikažeš sve.",
   "Hitzeschutz": "Zaštita od pregrijavanja",
-  "Automatisch": "Automatski",
   "Nach 30 Min.": "Nakon 30 min",
   "Aus": "Isključeno",
   "In der Nähe": "U blizini",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: najbliže je {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kao tekst: popis „U blizini”, tipka {key}.",
   "Zur Liste „In der Nähe“": "Na popis „U blizini”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Popis zasad poznaje samo mjesta u Austriji."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Popis zasad poznaje samo mjesta u Austriji.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisti oblici kao u videoigri. Učitava malo podataka."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

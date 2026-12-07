@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "إظهار كل شيء مجددًا",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "المنظر فقط. المس المنظر لإظهار كل شيء مجددًا.",
   "Hitzeschutz": "الحماية من الحرارة",
-  "Automatisch": "تلقائي",
   "Nach 30 Min.": "بعد 30 دقيقة",
   "Aus": "إيقاف",
   "In der Nähe": "بالقرب",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: الأقرب {name}، {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "كنص: قائمة «بالقرب»، المفتاح {key}.",
   "Zur Liste „In der Nähe“": "إلى قائمة «بالقرب»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "حتى الآن لا تعرف القائمة إلا أماكن في النمسا."
+  "Die Liste kennt bisher nur Orte in Österreich.": "حتى الآن لا تعرف القائمة إلا أماكن في النمسا.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "أشكال واضحة كما في ألعاب الفيديو. بيانات قليلة."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

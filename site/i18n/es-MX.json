@@ -5,7 +5,7 @@
   "An": "Llegada",
   "Mehr": "Más",
   "Ansicht": "Vista",
-  "Automatisch": "Automática",
+  "Automatisch": "Automático",
   "3D folgen": "Seguir en 3D",
   "Nah": "De cerca",
   "2D in Fahrtrichtung": "2D en dirección de avance",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Mostrar todo de nuevo",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Toca la vista para mostrar todo de nuevo.",
   "Hitzeschutz": "Protección contra el calor",
-  "Automatisch": "Automático",
   "Nach 30 Min.": "Después de 30 min",
   "Aus": "Desactivado",
   "In der Nähe": "Cerca",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: lo más cercano es {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Como texto: la lista “Cerca”, tecla {key}.",
   "Zur Liste „In der Nähe“": "Ir a la lista “Cerca”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Por ahora la lista solo conoce lugares en Austria."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Por ahora la lista solo conoce lugares en Austria.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpias como en un videojuego. Carga pocos datos."
  },
  "cats": {
   "sehenswert": "Lugares de interés",

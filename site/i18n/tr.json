@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Her şeyi yeniden göster",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Yalnızca manzara. Her şeyi yeniden göstermek için görüntüye dokun.",
   "Hitzeschutz": "Isınma koruması",
-  "Automatisch": "Otomatik",
   "Nach 30 Min.": "30 dk sonra",
   "Aus": "Kapalı",
   "In der Nähe": "Yakında",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: en yakını {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Metin olarak: “Yakında” listesi, {key} tuşu.",
   "Zur Liste „In der Nähe“": "“Yakında” listesine git",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Liste şimdilik yalnızca Avusturya'daki yerleri biliyor."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Liste şimdilik yalnızca Avusturya'daki yerleri biliyor.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Video oyunundaki gibi net şekiller. Az veri yükler."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",
