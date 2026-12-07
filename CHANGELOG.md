@@ -164,6 +164,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   a large site shows 12 and "Alle 24 anzeigen", and tapping a tile shows its full ID to copy. Prices come as a tidy
   table per kWh, per minute, start and blocking fee
 
+**Sound**
+- I gave the English announcements a new voice: tiny-voca-english by oddadmix, built on tiny-voca. In my tests it
+  was understood more often than the old one, and its makers rate it more natural; it speaks at the same pace and
+  loudness, and like before it is an AI voice that runs right on your device. The flight deck's English callouts use its male
+  voice at the pitch and length they had before
+
 **Everywhere**
 - A small GitHub mark in the footer links to the source code.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
