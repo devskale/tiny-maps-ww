@@ -16,6 +16,8 @@ const SHOTS = process.env.SHOTS || "";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 let bad = 0;
+// (ONLY=1,3 runs those parts; ONLY=5:München one drive)
+const ONLY = process.env.ONLY || "", part = (n) => !ONLY || ONLY.split(",").some((x) => x.split(":")[0] === n);
 const check = (what, ok, info = "") => { if (!ok) { bad++; console.log("FAIL", what, info); } else console.log("ok  ", what); };
 
 // the route API: a straight line from "from" to "to", a corner every 40 m
@@ -54,7 +56,7 @@ const navOn = (page) => page.evaluate(() => window.__tv.nav.on);
 const takeGo = async (page) => { await page.waitForSelector("#navTake:not([hidden]) #navTakeGo", { timeout: 30000 }); await page.click("#navTakeGo"); };
 
 /* ---------- 1. the notice before the first navigation (phone, German) ---------- */
-{
+if (part("1")) {
   const START = [16.3725, 48.2010], GOAL = [16.3390, 48.1955];
   const link = `#ziel=${GOAL[0]},${GOAL[1]}&zn=Westbahnhof&navi`;
   const { ctx, page, errors } = await open({ at: START, hash: link });
@@ -98,7 +100,7 @@ const takeGo = async (page) => { await page.waitForSelector("#navTake:not([hidde
 }
 
 /* ---------- 2. the notice in English on a computer, and both sheets' pictures ---------- */
-for (const [lang, phone] of [["en", false], ["de", false], ["en", true]]) {
+for (const [lang, phone] of part("2") ? [["en", false], ["de", false], ["en", true], ["de", true]] : []) {
   const START = [16.3725, 48.2010], GOAL = [16.3390, 48.1955];
   const { ctx, page } = await open({ lang, phone, at: START, hash: `#ziel=${GOAL[0]},${GOAL[1]}&zn=Westbahnhof&navi` });
   await takeGo(page);
@@ -126,7 +128,7 @@ for (const [lang, phone] of [["en", false], ["de", false], ["en", true]]) {
 }
 
 /* ---------- 3. speed camera announcements: off by default, asked before on ---------- */
-{
+if (part("3")) {
   const { ctx, page, errors } = await open({ at: [16.3725, 48.2010] });
   const state = () => page.evaluate(() => ({ on: document.getElementById("setBlitzer").checked, v: localStorage.getItem("tv-blitzer"), ok: localStorage.getItem("tv-blitzer-ok"), ask: !document.getElementById("camAsk").hidden }));
   check("speed camera announcements off by default", !(await state()).on);
@@ -171,7 +173,7 @@ for (const [lang, phone] of [["en", false], ["de", false], ["en", true]]) {
 }
 
 /* ---------- 4. where the announcements may speak ---------- */
-{
+if (part("4")) {
   const { ctx, page } = await open({ at: [16.3725, 48.2010] });
   await page.waitForFunction(() => window.__tv.deepInAustria([16.37, 48.2]), null, { timeout: 20000 }).catch(() => {});
   const P = {
@@ -200,6 +202,7 @@ for (const [name, path, START, GOAL, want] of [
   ["München", "/oesterreich", [11.5755, 48.1374], [11.5400, 48.1430], false],
   ["Zürich", "/oesterreich", [8.5417, 47.3769], [8.5100, 47.3900], false],
 ]) {
+  if (!part("5") || (ONLY.includes("5:") && !ONLY.split(",").includes(`5:${name}`))) continue;
   const cam = along(START, GOAL, 0.6);
   const { ctx, page, errors } = await open({ path, at: START, cam, settings: { "tv-nav-ok": "1", "tv-blitzer": "on", "tv-blitzer-ok": "1" },
     hash: `#ziel=${GOAL[0]},${GOAL[1]}&zn=Ziel&navi&mit=auto` });
