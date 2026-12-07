@@ -5356,7 +5356,15 @@ function flyQuiet(on) {
         // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
         // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
         // (and no finer than the ground nearest the camera needs, see flyTileCap: n is the view's zoom in the source's tiles)
-        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov), C = Math.min(M, n + flyTileCap()); return E > C ? C : E; };
+        // (in the 3D cockpit the tiles' detail as at the eye's resting tilt, wherever the head looks: MapLibre takes i, the
+        // camera's height over the map's middle, for its height over the ground, and the cockpit's middle floats 300 m
+        // along the line of sight, so i went with the look, D times its cosine: the far ring a zoom level coarser looking
+        // at the horizon than resting, and at exactly level (i 0) no answer at all, the tile under the eye split down to
+        // level 22. A quarter of the middle's distance is i at a tilt of 75.5 degrees, about the resting one)
+        src.calculateTileZoom = (n, r, i, a, fov) => {
+          const E = own(n, r, flying?.ck3 && flying.view === "cockpit" ? a * 0.25 : i, a, fov), C = Math.min(M, n + flyTileCap());
+          return E > C ? C : E === E ? E : Math.min(M, n);
+        };
         src.calculateTileZoom.fly = true; changed = true;
       }
       if (changed) map._update?.(true);
@@ -5390,6 +5398,8 @@ function flyQuiet(on) {
 // a cruising aircraft (the map's tilt about 35 degrees, its zoom 16 for the middle 300 m away) MapLibre took the whole
 // ground in view at zoom 14, over 1,100 tiles per source and 10,000 in all, and removing them on the next look round
 // took one task of 14 seconds on a 4x slowed phone: the hang "looking down". Read once per frame of the camera
+// (MapLibre 6 has neither map.transform nor getFreeCameraOptions: there it caps nothing, and what keeps that hang away
+// is the cockpit's middle going down to the ground looking down, see flyStep)
 function flyTileCap() {
   const t = map.transform, key = t ? `${t.zoom}|${t.pitch}|${t.bearing}|${t.elevation}|${t.center?.lng}|${t.center?.lat}` : "";
   if (key === flyTileCap.key) return flyTileCap.v;
@@ -5401,6 +5411,32 @@ function flyTileCap() {
     if (Number.isFinite(h) && Number.isFinite(d) && d > 0 && h > d) flyTileCap.v = 0.5 - Math.log2(h / d);
   } catch { /* an older MapLibre: no cap */ }
   return flyTileCap.v;
+}
+// the 3D cockpit's far plane, how far out the map is drawn: MapLibre puts it from the map's middle, by how far its
+// horizon lies above the middle, and the cockpit's middle floats 300 m along the line of sight (see flyStep), so it went
+// with the look. Over the ground straight ahead: on the runway 3 km looking a little down, 18.5 km level, 39 km up; on
+// final 0.9 to 70 km; at cruise 15 to 940 km: the map ended in a line well under the horizon, sky in between, as the
+// head went down. In the cockpit
+// it ends at a fixed distance over the ground instead, from the eye's height h alone: MapLibre's own looking level (178
+// times the height and 700 m), at least that of 200 m up (36 km on the runway: the city and the hills round the
+// airport). The far plane at that ground's depth along the look. MapLibre 6 has no call for it: written into its
+// camera's state (nearFarZOverride, in pixels at the map's zoom, so again after every jumpTo); h null clears it
+function flyFar(h) {
+  try {
+    const s = map._camera?._store, cam = s?.getState?.()?.camera, v = cam?.view;
+    if (!v || !("nearFarZOverride" in v)) return;
+    let o = null;
+    // (the world page's globe only once it is drawn flat, as it is this close: while it is round the field also feeds the
+    // globe's camera, in units of its own)
+    if (h != null && (cam.projection === "mercator" || cam.projectionTransition === 0)) {
+      const R = Math.PI / 180, p = v.pitchInRadians ?? map.getPitch() * R, ppm = (v.tileSize * 2 ** v.zoom) / (40075016.686 * Math.cos(v.center.lat * R));
+      const X = 178 * Math.max(h, 200) + 700, nearZ = v.height / 50, farZ = (X * Math.sin(p) + h * Math.cos(p)) * ppm;
+      if (Number.isFinite(farZ) && Number.isFinite(nearZ)) o = { nearZ, farZ: Math.max(nearZ * 4, farZ) };
+    }
+    const w = v.nearFarZOverride;
+    if (o ? w && w.nearZ === o.nearZ && Math.abs(w.farZ - o.farZ) <= o.farZ * 1e-6 : !w) return;
+    s.setState({ camera: { ...cam, view: { ...v, nearFarZOverride: o } } });
+  } catch { /* another MapLibre: its own far plane */ }
 }
 // the address bar not rewritten with every frame while a camera of its own moves the map (flying, riding along: the
 // map's hash wrote it three times a second, each a history.replaceState, 1.4 % of a 4x slowed phone's time in the
@@ -5754,6 +5790,7 @@ function fov2dOff(f) {
 }
 function cockpit3dOff(f) {
   fov2dOff(f);
+  flyFar(null);
   if (!f.ck3) return;
   if (f.ck3.top) map.off("styledata", f.ck3.top);
   try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
@@ -6164,7 +6201,7 @@ function flyStep(ts) {
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
     f.ck3.ck?.values(deckReadings(f, a, P, dt, f.att), now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
-    if (!blind) try { map.jumpTo(c); } catch {}
+    if (!blind) { try { map.jumpTo(c); } catch {} flyFar(eyeH); }
     flyPaint();
     return;
   }
