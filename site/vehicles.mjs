@@ -1347,10 +1347,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // this frame's parts, per shape: IS numbers each (see CAR_VS for what they are)
   const IS = 24, inst = [], instN = [], instOff = [];
   let instAll = new Float32Array(IS * 256), geo = null, vao = null, instBuf = null, progCar = null, anyMetro = false;
+  // (the followed vehicle, see xray(): its parts' places in this frame's runs, shape and number, while it is put)
+  let xrayKey = null, xrayOn = false;
+  const xrayAt = [];
   function put(mi, ox, oy, ux, uy, sx, sy, sz, lb, slope, flags, sign, V, p, bend = 0) {
     if (mi == null) return;
     let a = inst[mi];
     const n = instN[mi] || 0;
+    if (xrayOn) xrayAt.push(mi, n);
     if (!a || (n + 1) * IS > a.length) { const b = new Float32Array(Math.max(IS * 16, (n + 1) * IS * 2)); if (a) b.set(a); a = inst[mi] = b; }
     const o = n * IS;
     a[o] = ox; a[o + 1] = oy; a[o + 2] = ux; a[o + 3] = uy;
@@ -1580,6 +1584,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
+    xrayAt.length = 0;
     instN.fill(0);
     anyMetro = false;
     signFrame++;
@@ -1601,6 +1606,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const under = q.under, outline = [0, 0, 0], ad = under ? -1 : adOf(q.pi, q.key);
       if (ad >= 0) adWanted(ad);
       placeParts(p, V, q.along, q.side);
+      xrayOn = q.key === xrayKey && !under;
       for (let k = 0; k < V.parts.length; k++) {
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
@@ -1648,6 +1654,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         }
       }
     }
+    xrayOn = false;
     // all parts in one buffer, the shapes' runs one after the other
     let total = 0;
     for (let mi = 0; mi < instN.length; mi++) total += instN[mi] || 0;
@@ -1712,21 +1719,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     gl.bindVertexArray(null);
   }
-  function carPass(matrix, xray) {
+  // (only: [shape, number in its run, ...]: those parts alone, the followed vehicle's)
+  function carPass(matrix, xray, only = null) {
     gl.useProgram(progCar.p);
     gl.uniformMatrix4fv(progCar.u.u_matrix, false, matrix);
     gl.uniform3fv(progCar.u.u_eye, eye);
-    gl.uniform1f(progCar.u.u_mode, xray ? 1 : 0);
+    gl.uniform1f(progCar.u.u_mode, xray ? (only ? 2 : 1) : 0);
     if (progCar.u.u_sign) gl.uniform1i(progCar.u.u_sign, 1);
     if (progCar.u.u_ad) { gl.uniform1i(progCar.u.u_ad, 2); adBind(null); }
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-    for (let mi = 0; mi < geo.meshes.length; mi++) {
-      const n = instN[mi], g = geo.meshes[mi];
-      if (!n || (xray && (!g.metro || g.detail))) continue;
+    const runs = only ? only.length / 2 : geo.meshes.length;
+    for (let r = 0; r < runs; r++) {
+      const mi = only ? only[2 * r] : r, n = only ? 1 : instN[mi], g = geo.meshes[mi];
+      // (the followed one: its bodies, without the details close up and the ads)
+      if (!n || (xray && (only ? g.detail || g.ad != null : !g.metro || g.detail))) continue;
       // (an ad: its campaign's picture, or none until it has come)
       if (g.ad != null) { const t = adTexture(g.ad); if (!t) continue; adBind(t); }
-      const base = instOff[mi] * IS * 4;
+      const base = (instOff[mi] + (only ? only[2 * r + 1] : 0)) * IS * 4;
       for (const [name, size, off] of INST) {
         const loc = progCar.a[name];
         if (loc != null && loc >= 0) gl.vertexAttribPointer(loc, size, gl.FLOAT, false, IS * 4, base + off * 4);
@@ -1768,6 +1778,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (TEST) { stats.verts += ghost.n / 16; stats.calls++; }
       }
     } else if (instAll.n) {
+      // the followed vehicle hidden by a house (in a lane of the old town, most of the way at the 3D button's tilt): its
+      // shape in its line's colour where the house stands in front of it, as the U-Bahn's below, and nowhere else
+      if (xrayAt.length) {
+        const tx = TEST ? performance.now() : 0;
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.GREATER); gl.depthMask(false);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        carPass(matrix, true, xrayAt);
+        if (TEST) { stats.xray = (stats.xray || 0) + 1; stats.xrayMs = (stats.xrayMs || 0) + performance.now() - tx; }
+      }
       // a U-Bahn hidden by a building (a station hall, a covered stretch): its outline where a building stands in
       // front of it, as in a tunnel. Drawn before the trains themselves, against the buildings' depth alone (after
       // them, a train's own far side would count as hidden behind its near side and veil it in its line's colour)
@@ -2267,6 +2286,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // where a tapped vehicle is now (while it is in view): the stop it passed last, its day's clock and whether it is live
     // the card of a vehicle is open (its key) or closed (null)
     follow(key) { followed = key; },
+    // the vehicle followed ("Folgen" in app.js), or null: seen through the houses that hide it, see drawModels
+    xray(key) { xrayKey = key ?? null; map.triggerRepaint(); },
     // the driver's view of a vehicle: just ahead of its front, at the height of a driver's eyes (on a viaduct up on
     // it), looking along the line 30 m ahead
     ride(key) {
@@ -2292,7 +2313,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kxAt(y), (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
     },
     state(key) {
-      const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
+      const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl, under: !!q.under };
     },
     // the cab and the passenger room (site/cabs.mjs): an eye inside the vehicle (eye.part: which part from the front,
     // eye.back: metres behind that part's front or eye.fromBack: ahead of its back, eye.right: metres right of its middle, eye.h: over the track), as
@@ -2401,7 +2422,8 @@ void main() {
   if (u_mode > 0.5) {
     // the x-ray: where a building hides a U-Bahn, its shape in its line's colour, its edges brighter
     float rim = 1.0 - abs(dot(N, V));
-    o = vec4(mix(v_c4, vec3(1.0), 0.25), 1.0) * mix(0.16, 0.85, smoothstep(0.3, 0.95, rim));
+    // (the followed vehicle, u_mode 2: stronger, about 60 % through the house, so it is plainly there)
+    o = vec4(mix(v_c4, vec3(1.0), 0.25), 1.0) * (u_mode > 1.5 ? mix(0.55, 0.9, smoothstep(0.3, 0.95, rim)) : mix(0.16, 0.85, smoothstep(0.3, 0.95, rim)));
     return;
   }
   float extra = fract(mf) * 10.0;

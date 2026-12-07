@@ -169,6 +169,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   either, and a followed bus stays in the middle as drawn in its lane, not 1.6 m beside it
 - Following an aircraft up high, zooming in now stops before the camera reaches it: it used to swell over the screen
   and vanish behind the camera; as it climbs the camera eases back
+- A followed vehicle no longer disappears behind the houses: where a house hides it, it shows through in its line's
+  colour, and where tilting the camera a little less (up to 20 degrees) or turning it a few degrees clears the view,
+  the camera does so for a while and then goes back to your own tilt
 - After following ended, a tilted camera could again go down between the houses: following switched off the rule
   that keeps the camera above the roofs for the rest of the visit
 
