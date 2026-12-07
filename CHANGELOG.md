@@ -51,7 +51,8 @@ v1.0.46 on.
   live one to follow it; the card's "flown today" rows open it too
 - The flight search also finds aircraft nobody is looking at right now (by callsign, registration or
   transponder address)
-- A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
+- A guessed destination shows only when it is surer, and no longer for a return flight (back to where the aircraft
+  came from): that guess was wrong too often, it said Leipzig for a cargo flight from Porto to Linz
 - Flying along no longer ends with "out of range" after the page stood still for a moment
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped

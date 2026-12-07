@@ -243,7 +243,8 @@ with a route; DLH 92 %, AUA 98 %). Three things fill the gap, all in `relay/air.
   closer than that), the kind's usual stage (a wide body under 2,500 km, a regional over 1,500, a narrow body over
   4,500 km weigh less), and a start seen keeps only its legs. The share of all weight on the best destination, with a
   fixed weight for "somewhere else", is its certainty `p`; climbing out under 10,000 ft gives no destination (Geneva's
-  departures to Lisbon first head for Zurich). Shown from `p` 0.6; the start guessed the same way from 0.7. Worked
+  departures to Lisbon first head for Zurich). Shown from `p` 0.7 (0.6 until 2026-12-07: against nine days of real landings a guess between 0.6 and 0.7 was right
+  in only three of four); the start guessed the same way from 0.7. Worked
   out only when a card asks, kept while the reading and the start are the same; for an airline whose route files go
   by the callsign's first digit (RYR, WZZ, EZY, EJU) the first card fetches the other nine as well (a second apart as
   ever, then kept with the other files); until they are there /flight sends no guess and says `pending` (the card asks

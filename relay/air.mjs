@@ -427,7 +427,7 @@ export function ownerFrom(sightings, now) {
 // destination and start with their share of all the weight (p, pf; a fixed weight stands for "somewhere else"), or
 // null. G holds the weights (tuned on the 2026-12-06 recording, scripts/air_route_eval.mjs)
 const WORLD_ONE = new Map(WORLD.map((x) => [x.icao, 1]));
-export const GUESS = { single: 0.15, other: 0.6, otherFrom: 0.25, show: 0.6, showFrom: 0.7, sx: 0.05, sxMin: 30000, ang: 2500, angMin: 15, trail: 0.25, desc: 0.5, tod: 1.0, cauchy: 1 };
+export const GUESS = { single: 0.15, other: 0.6, otherFrom: 0.25, show: 0.7, showFrom: 0.7, sx: 0.05, sxMin: 30000, ang: 2500, angMin: 15, trail: 0.25, desc: 0.5, tod: 1.0, cauchy: 1 };
 export function guessRoute(a, { pairs = new Map(), ports = new Map(), from = null, place = (icao) => worldByIcao.get(icao) || null, world = true, G = GUESS } = {}) {
   if (a.ground || a.trk == null || !(a.gs > 80) || a.alt == null) return null;
   const maxKm = { R: 3000, N: 7500, W: 17000, S: 3000, H: 600 }[a.cls] || 7500, vr = a.vr ?? 0;
@@ -1878,17 +1878,8 @@ export function createRelay(opts = {}) {
         // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf; 1.5 s at most)
         if (!depOf(a) && traces.has(a.hex)) await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(r, 1500))]);
         gs = await guess(a, { prio: 2 });
-        // (no destination from the network: a return flight. The trace's last finished leg today ended where this flight
-        // took off (e.g. Leipzig to Porto, now taking off at Porto) and the aircraft heads back towards that leg's start:
-        // that start is the likely destination, said as a guess like the others. Only when it heads almost straight there
-        // (20 degrees): from Porto, Leipzig and Linz lie nearly the same way, and no destination beats a wrong one)
-        if (!gs?.to && traces.has(a.hex)) {
-          const tr = await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(() => r(null), 1500))]);
-          const d = depOf(a), last = (tr?.legs || []).filter((l) => l.on && l.to && l.from).at(-1);
-          const back = last && d && last.to.icao === d.icao && last.from.icao !== d.icao && clock() / 1000 - last.on < 20 * 3600 ? placeOf(last.from.icao) : null;
-          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 20)
-            gs = { ...(gs || {}), to: back, p: 0.8, why: "back" };
-        }
+        // (no "return flight" guess: back to where the trace's last leg came from was right in only 72 to 90 % of nine
+        // days of adsb.lol's history, even within 20 degrees; BCS238P Porto to Linz headed straight for Leipzig)
       }
       // (path=1: the way before the relay's trail, from the flight's trace, when its trail begins far from the start
       // (over 50 km) or high (over 5,000 ft): the trace the card asked for (/trace), waited for 2 s at most; path=2 (a

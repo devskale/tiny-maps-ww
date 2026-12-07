@@ -2,7 +2,7 @@
 // the airline's network, the start it saw, and the flights it saw whole learnt as routes. Made-up data, no network.
 //   deno run -A scripts/test_air_routes.mjs
 // (Measured against a real recording: scripts/air_route_eval.mjs.)
-import { guessRoute, createRelay, dist, bearing, travel, WORLD } from "../relay/air.mjs";
+import { guessRoute, createRelay, dist, bearing, travel, WORLD, GUESS } from "../relay/air.mjs";
 
 let fails = 0;
 const ok = (cond, what) => { console.log((cond ? "ok   " : "FAIL ") + what); if (!cond) fails++; };
@@ -22,20 +22,20 @@ ok(g?.to?.icao === "LEPA" && g.from?.icao === "LOWW", `cruise VIE-PMI halfway: $
 // coming down 100 nautical miles before Palma (FL300, sinking): Palma, sure
 p = at("LOWW", "LEPA", 0.85);
 g = guessRoute(plane(p, toward(p, "LEPA"), 30000, -2000), { pairs, ports });
-ok(g?.to?.icao === "LEPA" && g.p >= 0.6, `descent into PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)}`);
+ok(g?.to?.icao === "LEPA" && g.p >= GUESS.show, `descent into PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)}`);
 // the start seen in Budapest: only its legs (Palma, Barcelona lie close together on that course): not sure enough
 p = at("LHBP", "LEBL", 0.3);
 g = guessRoute(plane(p, toward(p, "LEBL"), 37000, 0), { pairs, ports, from: AP.get("LHBP") });
 ok(g && g.from.icao === "LHBP" && g.pf === 1, `start known: from ${g?.from?.icao}`);
-ok(g && (g.to.icao === "LEBL" || g.p < 0.6), `start known, BUD towards BCN or PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)} (not shown when under 0.6)`);
+ok(g && (g.to.icao === "LEBL" || g.p < GUESS.show), `start known, BUD towards BCN or PMI: ${g?.to?.icao} p ${g?.p?.toFixed(2)} (not shown under GUESS.show)`);
 // flying away from every airport of the network (north over Germany): nothing sure
 p = at("LOWW", "EDDH", 0.4);
 g = guessRoute(plane(p, toward(p, "EDDH"), 37000, 0), { pairs, ports });
-ok(!g || g.p < 0.6, `off the network: ${g?.to?.icao ?? "none"} p ${g?.p?.toFixed(2) ?? "-"}`);
+ok(!g || g.p < GUESS.show, `off the network: ${g?.to?.icao ?? "none"} p ${g?.p?.toFixed(2) ?? "-"}`);
 // level at FL370 only 120 km before Rome: too close to be its destination at that height
 p = at("LOWW", "LIRF", 0.86);
 g = guessRoute(plane(p, toward(p, "LIRF"), 37000, 0), { pairs, ports: new Map([["LIRF", 5], ["LOWW", 5]]), world: false });
-ok(!g || g.to.icao !== "LIRF" || g.p < 0.6, `level FL370 120 km before FCO: not sure of FCO (p ${g?.p?.toFixed(2) ?? "-"})`);
+ok(!g || g.to.icao !== "LIRF" || g.p < GUESS.show, `level FL370 120 km before FCO: not sure of FCO (p ${g?.p?.toFixed(2) ?? "-"})`);
 // still climbing out under 10,000 ft: no destination yet (departures turn away from their course)
 p = at("LOWW", "LEPA", 0.02);
 g = guessRoute(plane(p, toward(p, "LEPA"), 6000, 2500), { pairs, ports, from: VIE0 });
