@@ -74,6 +74,11 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The aircraft carry their real lights: red and green on the wingtips and white at the tail, the red beacons blinking
+  from push-back until the engines are off, white strobes on the runway and in the air (a double flash on Airbus, a
+  single one on the others), landing, taxi and turn-off lights as crews switch them, and the lit fin at night. Brighter
+  at dusk and night where the aircraft is, seen from far out as small blinking dots and close up from the chase view
+  and the cockpit. Never more than three flashes a second; with reduced motion they glow steadily
 - A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
   phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
   another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.

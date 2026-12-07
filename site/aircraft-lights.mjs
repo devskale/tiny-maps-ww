@@ -175,7 +175,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
 
   // one light into the buffer: a point of the model (its metres) turned with the aircraft (R: the frame's turn), its
   // aim turned the same way
-  let n = 0, cur = null;
+  let n = 0, nFlash = 0;
   const T = { ux: 0, uy: 1, cp: 1, spn: 0, cr: 1, sr: 0, s: 1, lift: 0, i0: 0, inst: null, pk: 1 };
   function put(x, y, z, ax, ay, az, col, int, kind, cosH, size, px, glow) {
     if (int < 0.01) return;
@@ -205,7 +205,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     const dt = tPrev < 0 ? 0 : clamp(t - tPrev, 0, 0.5), tp = tPrev < 0 || t - tPrev > 0.5 || t < tPrev ? t : tPrev;
     tPrev = t; lastMs = nowMs;
     const { drawn, inst, view, sep, z } = ctx, steady = calm.matches;
-    n = 0;
+    n = 0; nFlash = 0;
     if (TEST) states.clear();
     for (const d of drawn) {
       const p = d.p, mk = d.mk || 0, a = A[p.model];
@@ -224,6 +224,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       // (the least size on screen: the map stays light at night, a light must still read as one)
       T.pk = 1.35 + 0.35 * night;
       // the flashes
+      if (!steady && (L.bcn > 0 || (L.strb > 0 && a.strobes))) nFlash++;
       let st = 0, bt = 0, bb = 0;
       if (steady) { st = L.strb > 0 ? 0.45 : 0; bt = bb = L.bcn > 0 ? 0.6 : 0; }
       else {
@@ -238,17 +239,17 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
         }
       }
       // navigation: red left (y positive), green right, white aft
-      const [tx, ty, tz] = a.tip;
+      const tx = a.tip[0], ty = a.tip[1], tz = a.tip[2];
       put(tx, ty, tz, C55, S55, 0, RED, kNav * L.nav, SECTOR, COS55, 0.3, 1.25, glow);
       put(tx, -ty, tz, C55, -S55, 0, GREEN, kNav * L.nav, SECTOR, COS55, 0.3, 1.25, glow);
-      if (a.aftTips) { const [ax, ay, az] = a.tipTE; put(ax, ay, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); put(ax, -ay, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); }
-      else { const [ax, , az] = a.tail; put(ax, 0, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); }
+      if (a.aftTips) { const ax = a.tipTE[0], ay = a.tipTE[1], az = a.tipTE[2]; put(ax, ay, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); put(ax, -ay, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); }
+      else { const ax = a.tail[0], az = a.tail[2]; put(ax, 0, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); }
       // strobes on the wingtips (a little behind the nav lights), the tail cone's in step with them
       if (st > 0 && L.strb > 0 && a.strobes) {
         const k = st * L.strb * kS * 1.35, sg = 3 + 3 * night;
         put(tx - 0.35, ty, tz + 0.05, 1, 0, 0, STROBE, k, OMNI, 0, 0.35, 1.9, sg);
         put(tx - 0.35, -ty, tz + 0.05, 1, 0, 0, STROBE, k, OMNI, 0, 0.35, 1.9, sg);
-        if (a.tailStrobe) { const [ax, , az] = a.tail; put(ax - 0.1, 0, az + 0.15, 1, 0, 0, STROBE, k * 0.9, OMNI, 0, 0.3, 1.7, sg); }
+        if (a.tailStrobe) { const ax = a.tail[0], az = a.tail[2]; put(ax - 0.1, 0, az + 0.15, 1, 0, 0, STROBE, k * 0.9, OMNI, 0, 0.3, 1.7, sg); }
       }
       // the beacons
       if (L.bcn > 0) {
@@ -258,12 +259,12 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       }
       // landing lights (both wing roots, or the nose), taxi and runway turn-off lights on the nose gear (gear down)
       if (L.land > 0) {
-        const [lx, ly, lz] = a.land, k = L.land * kL;
+        const lx = a.land[0], ly = a.land[1], lz = a.land[2], k = L.land * kL;
         if (ly > 0) { put(lx, ly, lz, DC, 0, -DOWN, LAMP, k, BEAM, 0, 0.45, 1.6, glow); put(lx, -ly, lz, DC, 0, -DOWN, LAMP, k, BEAM, 0, 0.45, 1.6, glow); }
         else put(lx, 0, lz, DC, 0, -DOWN, LAMP, k, BEAM, 0, 0.45, 1.6, glow);
       }
       if (L.taxi > 0 && a.gear && (p.gear ?? 1) > 0.95) {
-        const [gx, , gz] = a.gear, k = L.taxi * kL * 0.85;
+        const gx = a.gear[0], gz = a.gear[2], k = L.taxi * kL * 0.85;
         put(gx, 0, gz, 0.996, 0, -0.087, LAMP, k, BEAM, 0, 0.35, 1.4, glow);
         // (turn-off lights: angled out about 30 degrees each side)
         put(gx - 0.05, 0.25, gz + 0.05, 0.866, 0.5, -0.05, LAMP, k * 0.7, BEAM, 0, 0.3, 1.2, glow);
@@ -340,8 +341,9 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     }
     prog = vao = quadBuf = instBuf = null; cap = 0;
   }
-  // (whether a light flashes on screen right now: the layer then draws at least 10 frames a second)
-  const blinking = () => n > 0 && performance.now() - lastMs < 1000;
+  // (whether a beacon or strobe flashes on screen right now (not with reduced motion): close up the layer then draws
+  // at least 15 frames a second)
+  const blinking = () => nFlash > 0 && performance.now() - lastMs < 1000;
   return { frame, drop, blinking, anchors: A };
 }
 

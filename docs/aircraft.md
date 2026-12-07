@@ -529,6 +529,44 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   `__lightsSun = -10` makes it night, `__lightsOff` switches them off. Measured 2026-12-06 (headless Chromium,
   software GL, the cockpit on final to VIE 29): 0.08 ms per frame for VIE's 16 PAPI units by day, 0.09 ms for its 320
   lights at night; the frame interval with them on and off within the noise (64 to 71 ms either way).
+- **Exterior lights** (`site/aircraft-lights.mjs`, loaded with the aircraft module's version beside the shapes; drawn
+  in the aircraft layer's own frame after the models, one instanced draw of screen-facing squares for all of them).
+  Where: read once off each detail model's corners by material (the wing's tip, leading and trailing edge, the tail
+  cone, the fin's top and middle, the fuselage's top and belly line a few metres behind the wing root, the nose gear),
+  the wing root's leading edge from the tip along the sweep and down the dihedral. Which, per family: navigation
+  lights red left, green right (each into its sector, dead ahead to 110 degrees out, a few degrees across the nose
+  softly), white aft on the tail cone (on Boeings on the wingtips' trailing edges); red beacons on top of the fuselage
+  and under the belly (on the fin's top for ATR, Dash 8, CRJ, ERJ, RJ, business jets, light aircraft and helicopters;
+  none under light aircraft and helicopters), a soft rotating pulse; white strobes on the wingtips and, on airliner
+  jets, the tail cone, a double flash on Airbus (A220 included), single on the others; landing lights in the wing
+  roots (light aircraft and helicopters: the nose), a bright wide glow straight ahead and only the lit fixture from
+  the side; taxi and two turn-off lights on the nose gear (only with the gear down); the fin washed with light at
+  night (airliners, from zoom 13). When, as crews switch them: beacons from the first movement in the readings
+  (ground speed over 0.5 m/s, push-back included) until three minutes standing on the ground (one first seen
+  standing is parked, engines off); strobes on a runway (the runway logic's take-off, roll-out or touchdown, or the
+  taxiway network's runway stretch) and in the air, off once off the runway; landing lights on the runway with
+  engines running and in the air below 10,000 ft; taxi and turn-off lights taxiing over 1.5 m/s and on the runway;
+  logo light at night below 10,000 ft with engines running; navigation lights always. Each eased over a quarter
+  second. Timing: per aircraft a cycle of 1.1 to 1.25 s and its phase from its address (no two in step); per cycle
+  the strobes' flash (two for Airbus, 0.13 s apart) and one beacon pulse half a cycle later, top and belly taking
+  turns (far out, below zoom 13, every pulse on the top one): at most three pulses a second per aircraft, measured
+  over its lights' levels read every 25 ms of the lights' clock (`__lightsT`, `__airLightsOf`). A pulse that began and is already
+  fading by the next frame is shown at its peak in it, so the layer's 10 frames a second far out miss none; close up
+  (zoom 12 and more) a flashing beacon or strobe keeps the layer at 15 frames a second at least. Reduced motion
+  (`prefers-reduced-motion`, read live): strobes and beacons glow steadily. Brightness: the sun at each aircraft's
+  place (the cockpit's formula, worked out once a minute per aircraft), night from 4 degrees down to -6; by day the
+  strobes still bright, the rest subtle. The map has no night style, so a light is a near-opaque core in its colour,
+  white-hot in the middle, with a halo that tints what lies behind as well as adding to it; a least core of 1.35 to
+  1.7 CSS px, the glow capped at 7 px round below zoom 9, growing to 70 px by zoom 13. Depth: close up (zoom 13 and
+  more) tested against the map and the models (a belly beacon behind the fuselage, a light behind a hangar), moved a
+  little towards the camera so the surface it sits on does not cut it; far out on top of the layered planes. On the
+  globe placed by the same `place()` as the models (`PLACE_GLSL`, shared), without the facing rules. Not drawn: the
+  lights' beams on the ground, wing scan lights, the aircraft flown along with in the cockpit view. `?test`:
+  `__airLightsOf(hex)` an aircraft's levels last frame, `__airLightStats` the time per frame and the lights drawn,
+  `__lightsT = s` sets the lights' clock (frame strips), `__lightsSun` as for the runway lights, `__airLightsOff`
+  switches them off. Measured 2026-12-07 (headless Chromium on the GPU, AMD RX 6900 XT through ANGLE/Vulkan, 800
+  replayed aircraft drawn at night at zoom 8.6, 4,330 lights): 0.55 to 0.75 ms per frame for the lights (their JS and
+  the upload), the aircraft layer 3.2 to 3.7 ms per frame with them off and 3.7 to 5.2 ms on.
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the

@@ -1439,13 +1439,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(true);
         gl.bindVertexArray(null);
         // their exterior lights over them (site/aircraft-lights.mjs): one draw
-        exLights.frame(gl, { drawn, inst, view: V, sep, z, origin, cssW: W0, cssH: H0 });
+        const lc = lightCtx; lc.drawn = drawn; lc.inst = inst; lc.view = V; lc.sep = sep; lc.z = z; lc.origin = origin; lc.cssW = W0; lc.cssH = H0;
+        exLights.frame(gl, lightCtx);
       }
       prog = full;
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
-      // (lights flashing: at least 15 a second, a beacon's pulse in more than two steps)
-      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : exLights?.blinking() ? Math.max(fastest, 15) : fastest);
+      // (close up, a beacon or strobe flashing: at least 15 a second, a beacon's pulse in more than two steps)
+      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : z >= 12 && exLights?.blinking() ? Math.max(fastest, 15) : fastest);
     },
   };
   /* ---------- the aircraft in focus far out: a page element over the map (see MARK_Z) ----------
@@ -1539,6 +1540,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   }
   const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_x", 2, 14], ["i_ll", 3, 16], ["i_lv", 1, 19], ["i_ms", 4, 20]];
   let planeVb = null, planeIb = null, palTex = null, exLights = null;
+  const lightCtx = { drawn: null, inst: null, view: null, sep: false, z: 0, origin: null, cssW: 0, cssH: 0 };
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
   function dropGl(del) {
