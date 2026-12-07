@@ -7636,7 +7636,9 @@ function favUnpack(t) {
 // so they are added without a question, as any list is added here: places already saved stay as they are, home and
 // work only where this device has none, up to SAVE_MAX
 if (MOVED_IN) {
-  const h = hashParams(), packed = h.get("wfav"), idle = new Promise((done) => map.once("idle", done));
+  // (the list as move.js wrote it: the last "wfav=" of the address as it stands, not the first by its decoded name,
+  // which a link could have put in front as "%77fav=" to have its own places added without the question)
+  const h = hashParams(), packed = location.hash.slice(1).split("&").filter((x) => x.startsWith("wfav=")).pop()?.slice(5) || null, idle = new Promise((done) => map.once("idle", done));
   h.delete("umzug"); h.delete("wfav"); writeHash(h);
   (packed ? favMods().then((m) => { ftk.mods = m; return m.unpackBytes(m.fromBase64url(packed)); }).catch(() => null) : Promise.resolve([]))
     .then((l) => idle.then(() => {
