@@ -32,7 +32,8 @@ pattern as
   (negative: run backwards), sc: [the stretch each stop ends], t: [[first departure in seconds of the day on Vienna's
   clock, weekday mask (bit 0 Monday)], ...] sorted, n: [train number per trip, in the order of t], x: 1 a diesel
   train, e: 1 a train that goes on beyond its last stop here; src: [its feeds, by their place in sources] when not the
-  first alone, kr: 1 trains keep right where it runs; per trip in the order of t, only where one of the pattern has
+  first alone, kr: 1 trains keep right where it runs, rs: the line as the feed names it where it gives no train
+  numbers (gtfs.de's "ICE 25", for the type: site/trains.mjs); per trip in the order of t, only where one of the pattern has
   them, 0 for none (see coupled): al: its second number, cp: the trips it runs coupled behind, pt: the card's words
   on its portions; lo: [[stop, metres to the left], ...] where it stands at another platform (see platforms)
 The reference week of a feed is the given Monday, else the first one from today whose seven days lie in the feed and
@@ -522,7 +523,7 @@ def read_feed(fid, conf, zpath, week_arg=None):
             # (no headsign: the first stop's own, else where it ends)
             head = seq[0][5] or (stops[ids[-1]][0] if ids[-1] in stops else "")
         lab = label(cat, routes[rid]["route_short_name"])
-        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block,
+        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": routes[rid].get("route_short_name") or "" if conf["numbers"] == "route" else "",
                     "part": [x[:5] for x in part], "beyond": b < len(ids) - 1,
                     "full": [(stops[x[1]][3], x[1], x[2], x[3]) for x in seq if x[1] in stops], "a": a - sum(1 for x in seq[:a] if x[1] not in stops)})
 
@@ -764,7 +765,7 @@ def merge(feeds, stops):
             continue
         last = kept[-1][0]
         res.append({"feed": prim["feed"], "feeds": sorted(feeds_in), "m": prim["m"], "shape": None, "cat": attr["cat"], "num": attr["num"],
-                    "head": dest_of(G), "lab": attr["lab"], "block": "", "beyond": last[0]["beyond"] and last[1] >= last[0]["a"] + len(last[0]["part"]) - 1,
+                    "head": dest_of(G), "lab": attr["lab"], "block": "", "rs": next((T["rs"] for T in G if T.get("rs")), ""), "beyond": last[0]["beyond"] and last[1] >= last[0]["a"] + len(last[0]["part"]) - 1,
                     "part": [(i, sk, arr, dep, None) for i, (par, sk, arr, dep) in enumerate(full)], "full": full, "a": 0, "hops": hops})
     # A trip left alone on another feed's ground where that feed has a train of its kind at the same station at the
     # same time (one portion of a night train: the other runs merged with the owner's trip) is cut back to the first
@@ -977,6 +978,7 @@ def main():
         p = patterns.setdefault(key, {"trips": {}, "offs": [], "dwell": [], "shape": t["shape"], "dists": None, "sids": [x[1] for x in part],
                                       "feed": t["feed"], "feeds": t.get("feeds") or [t["feed"]], "hops": t.get("hops")})
         p["beyond"] = p.get("beyond", False) or t["beyond"]
+        p["rs"] = p.get("rs") or t.get("rs") or ""
         k2 = (t0, num)
         p["trips"][k2] = p["trips"].get(k2, 0) | t["m"]
         p["offs"].append([x[3] - t0 for x in part])
@@ -1188,7 +1190,7 @@ def main():
             ln = math.hypot(dx, dy) or 1
             pts.append((nodes[i][0] / QS * kx, nodes[i][1] / QS * KY))
             dirs.append((dx / ln, dy / ln))
-        out.append({"lab": lab, "cat": cat, "head": head, "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc, "pts": pts, "dirs": dirs,
+        out.append({"lab": lab, "cat": cat, "head": head, "rs": p.get("rs") or "", "sids": p["sids"], "beyond": p.get("beyond", False), "o": offs, "w": dwell, "ch": refs, "sc": sc, "pts": pts, "dirs": dirs,
                     "box": (min(xs), min(ys), max(xs), max(ys)), "feed": p["feed"], "feeds": p["feeds"],
                     "t": [[t0, m] for t0, m, _ in trips_sorted], "n": [num for _, _, num in trips_sorted],
                     "uid": [(key, t0, num) for t0, _, num in trips_sorted], "al": [0] * len(trips_sorted)})
@@ -1422,6 +1424,8 @@ def main():
                 extra["src"] = srcs
             if side_of[p["feed"]] == "right":
                 extra["kr"] = 1
+            if p.get("rs") and p["rs"] != p["lab"]:
+                extra["rs"] = p["rs"]
             res.append({**extra, "id": p["id"], "l": p["lab"], "c": p["cat"], "d": p["head"], "s": si, "o": p["o"], "w": p["w"], "ch": p["ch"], "sc": p["sc"], "t": p["t"], "n": p["n"], **({"x": 1} if p["diesel"] else {}), **({"e": 1} if p["beyond"] else {})})
         return {"stops": st, "pats": res, "nk": ["%d_%d" % c for c in sorted(nk)], **({"fk": ["%d_%d" % c for c in sorted(fk)]} if fk else {})}
 
