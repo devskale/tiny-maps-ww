@@ -62,8 +62,9 @@ export async function startRail(map, maplibregl, opts) {
   // a pattern of a file as vehicles.mjs takes it: its course put together from the stretches, each stop where one
   // ends, its tunnels in metres along it (far: the long-distance trains', drawn from farZoom)
   const decode = (file, far = false) => file.pats.map((q) => {
+    // (a train from several feeds: shown while any of them runs)
     const src = q.src || [0];
-    if (!running(src[0])) return null;
+    if (!src.some(running)) return null;
     const refs = [];
     for (let i = 0; i < q.ch.length; i += 2) { const r = q.ch[i], n = q.ch[i + 1], step = n > 0 ? 1 : -1; for (let k = 0; k < Math.abs(n); k++) refs.push(r + k * step); }
     const g = [], ends = [0], um = [];

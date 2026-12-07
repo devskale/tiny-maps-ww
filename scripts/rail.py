@@ -650,7 +650,7 @@ def merge(feeds, stops):
         par = max((T["full"][-1] for T in G), key=lambda v: v[2])[0]
         sk = max((T["full"][-1] for T in G), key=lambda v: v[2])[1]
         return nice((stops.get(par) or stops[sk])[0])
-    res, merged = [], 0
+    res, merged, failed = [], 0, 0
     for members in groups.values():
         if len(members) == 1:
             res.append(trips[members[0]])
@@ -710,6 +710,16 @@ def merge(feeds, stops):
             src = next(((T, ua["m"][id(T)][1], ub["m"][id(T)][1]) for T in [ra[0], rb[0]] + G if id(T) in ua["m"] and id(T) in ub["m"]
                         and ua["m"][id(T)][1] < ub["m"][id(T)][1]), None)
             hops.append(src)
+        # (the check: times that never run back, no stretch without a course from either feed, no stretch faster than
+        # 350 km/h; a train failing it stays as its feeds list it, and the rule below cuts the leftovers back)
+        speed = lambda a, b: math.hypot((xy(a[1])[0] - xy(b[1])[0]) * kxb(xy(a[1])[1]), (xy(a[1])[1] - xy(b[1])[1]) * KY) / max(1, b[2] - a[3]) * 3.6
+        dist = lambda a, b: math.hypot((xy(a[1])[0] - xy(b[1])[0]) * kxb(xy(a[1])[1]), (xy(a[1])[1] - xy(b[1])[1]) * KY)
+        # (a stretch no trip lists both ends of: only a short one, at a border, drawn straight)
+        if (any(b[2] < a[3] - 60 or b[3] < b[2] for a, b in zip(full, full[1:])) or any(h is None and dist(a, b) > 15000 for h, a, b in zip(hops, full, full[1:]))
+                or any(speed(a, b) > 350 for a, b in zip(full, full[1:]))):
+            res.extend(G)
+            failed += 1
+            continue
         last = kept[-1][0]
         res.append({"feed": prim["feed"], "feeds": sorted(feeds_in), "m": prim["m"], "shape": None, "cat": attr["cat"], "num": attr["num"],
                     "head": dest_of(G), "lab": attr["lab"], "block": "", "beyond": last[0]["beyond"] and last[1] >= last[0]["a"] + len(last[0]["part"]) - 1,
@@ -754,7 +764,7 @@ def merge(feeds, stops):
         t["part"], t["full"], t["a"] = t["part"][i0: i1 + 1], t["full"][i0: i1 + 1], 0
         cut += 1
     res = [t for t in res if len(t["part"]) >= 2]
-    print(len(trips), "trips of", len(feeds), "feeds:", pairs, "pairs the same train,", merged, "trains merged from several feeds,", cut, "cut back where the owner draws them,", len(res), "trips", flush=True)
+    print(len(trips), "trips of", len(feeds), "feeds:", pairs, "pairs the same train,", merged - failed, "trains merged from several feeds,", failed, "left apart (their merge did not hold),", cut, "cut back where the owner draws them,", len(res), "trips", flush=True)
     return res
 
 
