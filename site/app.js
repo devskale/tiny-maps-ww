@@ -4799,22 +4799,21 @@ function deskPad() {
   return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
 }
 // the part of the map an open card leaves free, as the camera's padding on all four sides: on a phone above the card
-// (cardPad; rest: where the sheet comes to rest, not where its glide in is now), on a computer beside it (left or right,
-// wherever it was put), and off the bar at the top and the buttons down the side (a column taller than 40 % of the free
-// height is a side, anything else near the top a band). Never so much that less than 140 px stay free either way
-function cardRoom(rest = false) {
+// (cardPad; rest: where the sheet comes to rest, not where its glide in is now), on a computer beside it (on its side
+// with more room, wherever it was put), and off the bar at the top and the buttons down the side (a column taller than 40 % of the free
+// height is a side, anything else near the top a band). Never so much that less than 140 px stay free either way.
+// bare: only the bar and the buttons, without the card
+function cardRoom(rest = false, bare = false) {
   const room = { top: 0, bottom: 0, left: 0, right: 0 }, card = $("card");
   if (card.hidden || document.body.classList.contains("view-only")) return room;
   const box = map.getContainer().getBoundingClientRect(), W = box.width, H = box.height;
   const seen = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width > 0 && r.height > 0 ? r : null; };
-  const r = seen(card);
-  if (innerWidth <= 640) {
+  const r = bare ? null : seen(card);
+  if (innerWidth <= 640 && !bare) {
     if (rest && r && card._sheetTop == null) {
       const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(card).translate || ""), k = r.height / (card.offsetHeight || 1) || 1;
       room.bottom = Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - (r.top - (m ? +m[1] : 0) * k))));
     } else room.bottom = cardPad();
-  } else if (r) {
-    if (r.left + r.width / 2 > box.left + W / 2) room.right = box.right - r.left + 16; else room.left = r.right - box.left + 16;
   }
   const top = box.top, bottom = box.bottom - room.bottom;
   for (const el of [$("legend"), document.querySelector(".controls")]) {
@@ -4823,6 +4822,11 @@ function cardRoom(rest = false) {
     if (Math.min(q.bottom, bottom) - Math.max(q.top, top) > 0.4 * (bottom - top)) {
       if (q.left + q.width / 2 < box.left + W / 2) room.left = Math.max(room.left, q.right - box.left + 8); else room.right = Math.max(room.right, box.right - q.left + 8);
     } else if (q.top - top < 80) room.top = Math.max(room.top, q.bottom - top + 8);
+  }
+  // (on a computer the free part on the side of the card with more room: a place's card stands in the middle)
+  if (innerWidth > 640 && r) {
+    if (r.left - box.left - room.left >= box.right - room.right - r.right) room.right = Math.max(room.right, box.right - r.left + 16);
+    else room.left = Math.max(room.left, r.right - box.left + 16);
   }
   for (const [a, b, size] of [["left", "right", W], ["top", "bottom", H]]) {
     const over = room[a] + room[b] - Math.max(0, size - 140);
@@ -4853,9 +4857,13 @@ function cardTapCam() {
   else at = cardPlace?.pos;
   if (!at) return;
   const room = cardRoom(true);
+  // (a place: when the bar or the buttons hide it, or the card does or will once its details are in: on a phone below
+  // the top 40 % of the map, the most the card takes, on a computer in the card's column)
   if (kind !== "flugzeug" && kind !== "fahrzeug") {
-    const p = map.project(at), c = map.getContainer();
-    if (p.x > room.left + 24 && p.x < c.clientWidth - room.right - 24 && p.y > room.top + 24 && p.y < c.clientHeight - room.bottom - 24) return;
+    const p = map.project(at), c = map.getContainer(), b = c.getBoundingClientRect(), cr = card.getBoundingClientRect(), free = cardRoom(true, true), m = 24;
+    const seen = p.x > free.left + m && p.x < c.clientWidth - free.right - m && p.y > free.top + m && p.y < c.clientHeight - free.bottom - m;
+    const under = innerWidth <= 640 ? p.y > c.clientHeight * 0.4 - m : p.x > cr.left - b.left - m && p.x < cr.right - b.left + m;
+    if (seen && !under) return;
   }
   followPad ??= map.getPadding();
   cardTapCam.on = true;
