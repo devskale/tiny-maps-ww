@@ -22,6 +22,17 @@ How to keep this file current:
 Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
 vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 
+**Notices**
+- Before your first navigation a short notice says what the map can and cannot promise: routes, limits and times
+  without guarantee, traffic rules and the police first, and set the destination before you drive. One "Got it" and
+  it does not come again; the navigation settings keep a short line of it
+- Speed camera announcements are off until you switch them on and confirm a question about the law. They speak only
+  when navigating by car in Austria, at least a kilometre from the border, never in Germany or Switzerland, where such
+  warnings are forbidden; driving there, the map also hides the camera symbols
+- Small "without guarantee" lines where live data appear: departures and disruptions in Vienna, opening hours and
+  wheelchair access, vehicles' times, aircraft (received by volunteers, not for aviation) and flying along
+- The legal notice has a new section, "Terms of use and liability"; "?quellen" in a map's address opens its sources
+
 **Trains**
 - Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
   a train that finds its platform taken moves to a real track of the station, not beside it

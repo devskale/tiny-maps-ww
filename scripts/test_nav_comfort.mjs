@@ -31,7 +31,7 @@ function route(url) {
 async function open(lang, hash, settings = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: lang === "en" ? "en-GB" : "de-AT", geolocation: { longitude: START[0], latitude: START[1], accuracy: 8 }, permissions: ["geolocation"] });
   await ctx.addInitScript((o) => { for (const [k, v] of Object.entries(o)) if (v == null) localStorage.removeItem(k); else if (localStorage.getItem("tv-test-" + k) == null) { localStorage.setItem(k, v); localStorage.setItem("tv-test-" + k, "1"); } window.__vcHeard = []; },
-    { "tv-voice": "off", "tv-veh": "off", "tv-air": "off", "tv-wake": "off", ...settings });
+    { "tv-voice": "off", "tv-veh": "off", "tv-air": "off", "tv-wake": "off", "tv-nav-ok": "1", ...settings });
   await ctx.route("**/api/route*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(route(r.request().url())) }));
   const page = await ctx.newPage();
   const errors = [];

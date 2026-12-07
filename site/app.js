@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -661,7 +661,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
   // (riding along: the trip ridden and since when its vehicle is not found, see startRide)
   get ride() { return riding ? { key: riding.key, lostAt: riding.lostAt || 0, k: riding.k } : null; } };
@@ -2695,7 +2695,7 @@ async function openCard(f) {
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
   $("cardKind").hidden = !f.properties.name;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardAir"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir"]) $(id).hidden = true;
   clearInterval(depTimer); clearInterval(airTimer);
   card.hidden = false;
   placeCard();
@@ -2735,6 +2735,9 @@ async function openCard(f) {
   // OpenStreetMap's wheelchair tag, in words: yes (or designated), limited, no; nothing where it is not recorded
   const wheelText = { yes: "Mit dem Rollstuhl zugänglich", designated: "Mit dem Rollstuhl zugänglich", limited: "Mit dem Rollstuhl teilweise zugänglich", no: "Mit dem Rollstuhl nicht zugänglich" }[wheel];
   if (wheelText) { $("cardAccess").hidden = false; $("cardAccess").textContent = tr(wheelText); }
+  // (where the hours and the access come from, in one quiet line under them)
+  const srcText = hours && wheelText ? "Öffnungszeiten und Zugänglichkeit laut OpenStreetMap, ohne Gewähr." : hours ? "Öffnungszeiten laut OpenStreetMap, ohne Gewähr." : wheelText ? "Zugänglichkeit laut OpenStreetMap, ohne Gewähr." : "";
+  if (srcText) { $("cardSrc").hidden = false; $("cardSrc").textContent = tr(srcText); }
   if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
@@ -3225,6 +3228,8 @@ async function showDepartures(diva, place, tapped) {
           kids.push(row);
         }
       }
+      // (the departures' source under them: the Wiener Linien's real time, without guarantee)
+      if (kids.length) kids.push(Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("Echtzeit ohne Gewähr. Quelle: {src}", { src: "Wiener Linien" }) }));
       box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
       box.hidden = false;
       livePinPaint(); livePinSeen(diva, place.name, data.lines || []);
@@ -3272,7 +3277,7 @@ async function noteDisruptions(box, lines, place) {
   const fold = document.createElement("details"); fold.className = "live-notes";
   const head = document.createElement("summary");
   head.textContent = `${tr(d.lifts.some((l) => name && plainName(l.station) === name) && notes.length === 1 ? "Aufzug außer Betrieb" : "Störung")} (${notes.length})`;
-  fold.append(head, ...notes);
+  fold.append(head, ...notes, Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("Meldungen der Wiener Linien, ohne Gewähr.") }));
   box.prepend(fold);
 }
 // on an Öffi trip: a note under every ride whose line has a disruption
@@ -3423,7 +3428,11 @@ map.once("idle", maybeSignals);
    while navigating by car. Places that stand still only, no mobile checks: the app compares your position with this
    list and detects nothing ---------- */
 let blitzer = null;
-const blitzerWarn = () => localStorage.getItem("tv-blitzer") === "on";
+// the announcements: off unless switched on in the settings AND confirmed in the question about the law (camAsk). The
+// answer has a key of its own that only the question's button writes: an old "on" (from before the question, or carried
+// over from world.nenaj.at) announces nothing
+const CAM_OK = "tv-blitzer-ok";
+const blitzerWarn = () => { try { return localStorage.getItem("tv-blitzer") === "on" && localStorage.getItem(CAM_OK) === "1"; } catch { return false; } };
 let blitzerStand = "", blitzerSections = [];
 const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
@@ -3455,6 +3464,7 @@ function maybeBlitzer() {
       return Math.min(1.9, Math.max(Math.min(1.25, 0.75 + (z - 12.5) * 0.12), 3.5 / mpp / 30));
     };
     mod.startSignals(map, maplibregl, all, cv, { beforeId: before, from: 12.5, id: "blitzer", size: camSize });
+    blitzerLayer();
   }).catch(() => { blitzerShown = false; });
 }
 map.on("moveend", maybeBlitzer);
@@ -3481,10 +3491,43 @@ async function routeCams() {
   return out.sort((a, b) => a.at - b.at);
 }
 // once per camera, 400 m ahead by car (with the cue), and on the screen; a section control at its start and its end
+// Where the announcements may speak: inside Austria by its full outline and at least 1 km from its border (the
+// outline's corners lie a few hundred metres apart; a position near the border may be in Germany or Switzerland, where
+// such warnings are forbidden while driving: § 23 Abs. 1c StVO, Art. 98a SVG). No outline or no position: nowhere.
+// Asked once a second at most while navigating
+const CAM_MARGIN = 1000;
+function deepInAustria(p) {
+  if (!AT_RING || !p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return false;
+  const [x, y] = p;
+  if (x < 9.4 || x > 17.2 || y < 46.3 || y > 49.1 || !inRing(p, AT_RING)) return false;
+  const kx = 111320 * Math.cos(y * Math.PI / 180), ky = 110540, dx = CAM_MARGIN / kx, dy = CAM_MARGIN / ky;
+  for (let i = 1; i < AT_RING.length; i++) {
+    const [ax, ay] = AT_RING[i - 1], [bx, by] = AT_RING[i];
+    if (Math.min(ax, bx) > x + dx || Math.max(ax, bx) < x - dx || Math.min(ay, by) > y + dy || Math.max(ay, by) < y - dy) continue;
+    const ux = (bx - ax) * kx, uy = (by - ay) * ky, px = (x - ax) * kx, py = (y - ay) * ky, L = ux * ux + uy * uy;
+    const t = L ? Math.max(0, Math.min(1, (px * ux + py * uy) / L)) : 0;
+    if (Math.hypot(px - t * ux, py - t * uy) < CAM_MARGIN) return false;
+  }
+  return true;
+}
+const camHere = { at: 0, ok: false };
+function camAllowedHere() {
+  const now = Date.now();
+  if (now - camHere.at > 1000) { camHere.at = now; camHere.ok = deepInAustria(player.pos); }
+  return camHere.ok;
+}
+// the cameras on the map: as set in the settings ("Radarstandorte"), and while navigating by car only where the
+// announcements could speak (in Austria, away from the border): never on the screen of a car in Germany or Switzerland
+function blitzerLayer() {
+  if (!map.getLayer("blitzer")) return;
+  const show = radarShown() && !(nav.on && nav.profile === "car" && !camAllowedHere());
+  for (const l of map.getStyle().layers) if (/^blitzer/.test(l.id) && map.getLayoutProperty(l.id, "visibility") !== (show ? "visible" : "none")) map.setLayoutProperty(l.id, "visibility", show ? "visible" : "none");
+}
 function warnCams(done) {
-  // only by car, only if switched on, and only while you are in Austria (never across the border)
+  // only by car, only if switched on and confirmed, and only while you are in Austria, away from the border
   nav.section = null;
-  if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || leavesAustria([[player.pos]])) return;
+  blitzerLayer();
+  if (nav.profile !== "car" || !blitzerWarn() || !camAllowedHere()) return;
   if (nav.camsFor !== nav.route) { nav.camsFor = nav.route; nav.cams = []; routeCams().then((c) => { if (nav.camsFor === nav.route) nav.cams = c; }); return; }
   const en = LANG !== "de";
   for (const c of nav.cams || []) {
@@ -3777,8 +3820,11 @@ function airCredit(src) {
   const parts = (src?.length ? src : ["adsb.fi"]).filter((s) => links[s]).map((s) => Object.assign(el("a", "", s === "adsb.lol" ? "adsb.lol (ODbL)" : s), { href: links[s], target: "_blank", rel: "noopener" }));
   parts.push(Object.assign(el("a", "", "standing data (CC0)"), { href: "https://github.com/vradarserver/standing-data", target: "_blank", rel: "noopener" }));
   parts.forEach((a, i) => { if (i) p.append(", "); p.append(a); });
-  return p;
+  return airNote(p);
 }
+// (every flight's data: received by volunteers, not for flying; Bogen "tiny vienna", page "Hinweise")
+const AIR_NOTE = "Von Freiwilligen über ADS-B empfangen, ohne Gewähr. Nicht für die Luftfahrt oder sicherheitsrelevante Zwecke.";
+function airNote(p) { p.append(". ", el("span", "air-disc", tr(AIR_NOTE))); return p; }
 // an aircraft's card: its airline's livery as the head (the airline, its callsign, type and registration, in white or
 // ink, whichever reads on that colour), where from and where to (when the route fits where it flies) with the take-off
 // and the landing and how far along it is, landing or taking off nearby, its height, speed, climb and course every
@@ -3877,7 +3923,7 @@ function showAircraft(hex) {
     if (s0?.operator) $("cardKind").append(el("small", "air-infer", tr("betrieben von {airline}", { airline: s0.operator })));
   };
   kindLine(a.t);
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
@@ -3957,7 +4003,7 @@ function showAircraft(hex) {
     }
     const c = el("p", "air-credit", tr("Daten") + ": ");
     c.append(Object.assign(el("a", "", "adsb.lol (ODbL)"), { href: "https://adsb.lol", target: "_blank", rel: "noopener" }));
-    today.replaceChildren(head, list, c);
+    today.replaceChildren(head, list, airNote(c));
     today.hidden = false;
   });
   box.hidden = false;
@@ -4296,7 +4342,7 @@ function dayCard() {
   }
   const c = el("p", "air-credit", tr("Daten") + ": ");
   c.append(Object.assign(el("a", "", "adsb.lol (ODbL)"), { href: "https://adsb.lol", target: "_blank", rel: "noopener" }));
-  parts.push(c);
+  parts.push(airNote(c));
   box.replaceChildren(...parts);
   box.hidden = false;
   // (the flight under way: the live card, as the row does)
@@ -4318,7 +4364,7 @@ async function showDay(hex, o = {}) {
   if (a?.colour || o.colour) { card.classList.add("is-livery"); card.style.setProperty("--livery", a?.colour || o.colour); card.style.setProperty("--livery-ink", air?.ink?.(a?.colour || o.colour) || "#FFFFFF"); }
   $("cardName").textContent = o.name || a?.r || a?.label || hex.toUpperCase();
   $("cardKind").textContent = tr("Tagesverlauf"); $("cardKind").hidden = false;
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
   $("cardAir").replaceChildren(el("p", "day-sum is-wait", tr("Tagesverlauf")));
   $("cardAir").hidden = false;
   card.hidden = false; placeCard(); document.body.classList.add("card-open");
@@ -4679,7 +4725,7 @@ function showVehicle(v) {
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   // (a train of the ÖBB timetable: its number and type, and that it is drawn by the timetable, not live)
   const veh = vehOf(v.key), train = v.train;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
@@ -4772,6 +4818,7 @@ function showVehicle(v) {
           src.push(Object.assign(document.createElement("p"), { className: "stop-src", textContent: tr("Fahrplan vom {date}, der neue ist noch nicht veröffentlicht", { date }) }));
         }
       }
+      src.push(Object.assign(document.createElement("p"), { className: "stop-src", textContent: tr("Zeiten ohne Gewähr.") }));
       $("cardDeps").replaceChildren(...notes, list, ...src, ...(choosing ? [rideEverySwitch()] : []));
     }
     if (choosing) appRideTimes(v, st);
@@ -6242,7 +6289,8 @@ function buildFlyHud() {
   f.times = el("div", "fly-times"); f.t1 = el("span"); f.t2 = el("span"); f.times.append(f.t1, f.t2);
   const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
   f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
-  hud.append(head, prog, f.times, vals);
+  // (where the flight comes from, in one quiet line under the values; folded away with them)
+  hud.append(head, prog, f.times, vals, el("p", "fly-disc", tr("ADS-B von Freiwilligen, ohne Gewähr. Nicht für die Luftfahrt.")));
   const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
   views.setAttribute("role", "group");
   f.viewBtns = {};
@@ -7753,6 +7801,48 @@ makeSheet($("navTake"), { kind: "top", close: () => $("navTakeClose").click() })
 // (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered: the
 // ride goes on without the location and it is asked again next time, see appRideAsk)
 makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = $("rideExplain"); if (b._later) b._later(); else b.hidden = true; } });
+/* ---------- the notice before the first navigation, and the question before speed camera announcements (Bogen "tiny
+   vienna", page "Hinweise"; the same words stand in the legal pages, "Nutzungshinweise und Haftung") ----------
+   The notice comes once, before the first navigation of any kind on this device (startNav waits for it): "Verstanden"
+   starts the navigation from that tap (sound and the position may start inside it) and is remembered; Abbrechen, Esc,
+   the back step or a swipe start nothing and it comes again next time. The question comes every time the speed camera
+   announcements are switched on: only "Einschalten" switches them on; anything else leaves the switch off */
+const NAV_OK = "tv-nav-ok", NAV_NOTICE = "1";   // (a new version of the notice's words would ask once more)
+let navNoticeSeen = false, navNoticeThen = null;
+const navNoticeOk = () => { if (navNoticeSeen) return true; try { return localStorage.getItem(NAV_OK) === NAV_NOTICE; } catch { return false; } };
+function navNotice(then) {
+  navNoticeThen = then;
+  $("navNoticeMore").href = LANG === "de" ? "/impressum#nutzung" : "/legal#terms";
+  $("navNotice").hidden = false;
+  $("navNoticeOk").focus({ preventScroll: true, focusVisible: false });
+}
+function navNoticeClose(ok) {
+  const then = navNoticeThen;
+  navNoticeThen = null;
+  $("navNotice").hidden = true;
+  if (!ok) return;
+  navNoticeSeen = true;
+  try { localStorage.setItem(NAV_OK, NAV_NOTICE); } catch {}
+  then?.();
+}
+$("navNoticeOk").addEventListener("click", () => navNoticeClose(true));
+$("navNoticeNo").addEventListener("click", () => navNoticeClose(false));
+makeSheet($("navNotice"), { kind: "top", head: ".legal-ask-head", scrollers: ".legal-ask-body", foot: ".legal-ask-acts", close: () => navNoticeClose(false) });
+function camAsk() {
+  $("camAsk").hidden = false;
+  $("camAskNo").focus({ preventScroll: true, focusVisible: false });
+}
+function camAskClose(ok) {
+  $("camAsk").hidden = true;
+  if (ok) {
+    try { localStorage.setItem("tv-blitzer", "on"); localStorage.setItem(CAM_OK, "1"); } catch {}
+    loadBlitzer();
+  }
+  $("setBlitzer").checked = blitzerWarn();
+}
+$("camAskOk").addEventListener("click", () => camAskClose(true));
+$("camAskNo").addEventListener("click", () => camAskClose(false));
+makeSheet($("camAsk"), { kind: "top", head: ".legal-ask-head", scrollers: ".legal-ask-body", foot: ".legal-ask-acts", opener: () => $("setBlitzer"), close: () => camAskClose(false) });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
@@ -7774,6 +7864,8 @@ $("creditToggle").addEventListener("click", () => {
   document.body.classList.toggle("credits-open", open);
   $("creditToggle").setAttribute("aria-expanded", String(open));
 });
+// (?quellen opens the list of sources at once: the legal pages link to it)
+if (new URLSearchParams(location.search).has("quellen")) $("creditToggle").click();
 // the footer wraps to a second row in long languages: the place name and the source list sit above it
 new ResizeObserver(() => { const h = Math.ceil($("foot").getBoundingClientRect().height); if (h) document.documentElement.style.setProperty("--foot-h", h + "px"); }).observe($("foot"));
 
@@ -9327,7 +9419,7 @@ function showAddress(it) {
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;
   $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps"]) $(id).hidden = true;
   $("cardRoute").hidden = false;
   card.hidden = false;
   placeCard();
@@ -9981,6 +10073,8 @@ function gpsWarm(on) {
 async function startNav() {
   if (!waypoint) return;
   closeTake();
+  // (the first navigation on this device: the notice first, the navigation from its "Verstanden")
+  if (!navNoticeOk()) { navNotice(() => startNav()); return; }
   if (voice.on) { unlockAudio(); loadVoice(); }
   // (a fix from the GPS getting ready in the last 15 s is precise: no second plan needed)
   const ready = warmLast && Date.now() - warmLast.at < 15000 ? warmLast.acc : 1e9;
@@ -10031,6 +10125,7 @@ function stopNav(arrived = false, fromApp = false) {
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  blitzerLayer();
   navKinds = null; applyFilters(); navMenu(false); navViews(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
@@ -10828,10 +10923,15 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setRadar").checked = radarShown();
   $("setRadar").addEventListener("change", (e) => {
     localStorage.setItem("tv-radar", e.target.checked ? "on" : "off");
-    if (map.getLayer("blitzer")) map.setLayoutProperty("blitzer", "visibility", e.target.checked ? "visible" : "none");
+    if (map.getLayer("blitzer")) blitzerLayer();
     else if (e.target.checked) maybeBlitzer();
   });
-  $("setBlitzer").addEventListener("change", (e) => { localStorage.setItem("tv-blitzer", e.target.checked ? "on" : "off"); if (e.target.checked) loadBlitzer(); });
+  // (switching the announcements on asks first, every time: the switch stays off until "Einschalten" in the question;
+  // switching them off forgets that answer)
+  $("setBlitzer").addEventListener("change", (e) => {
+    if (e.target.checked) { e.target.checked = false; camAsk(); return; }
+    try { localStorage.setItem("tv-blitzer", "off"); localStorage.removeItem(CAM_OK); } catch {}
+  });
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });
   $("access").addEventListener("click", () => { $("setAccess").checked = access; });
