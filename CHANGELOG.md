@@ -47,6 +47,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
+  up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
   traction dials, the ETCS display and the distance to the next stop live; the Railjet's passenger room car by car
   (Economy, restaurant, First)
