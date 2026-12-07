@@ -107,6 +107,9 @@ v1.0.46 on.
 - Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich
   and / with several saved settings and stops when the map does not come up
 - Charging stations brought up to date
+- Following a vehicle or an aircraft, a zoom step no longer makes the camera jump: after the mouse wheel's zoom the
+  map stood still for a fifth of a second while the vehicle went on, then caught up with it, and the + and - keys and
+  buttons first paused and then jumped half the way
 
 ## 2026-12-06
 

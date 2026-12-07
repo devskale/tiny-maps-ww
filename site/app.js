@@ -4358,8 +4358,13 @@ function followStep(ts) {
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
   f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
-  // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle)
-  if (moving) return;
+  // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
+  // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
+  // its last change: the camera stood still that long while the vehicle went on, then jumped to it as the zoom ended
+  // (an aircraft at 210 m/s seen at zoom 12.5: 8 to 14 px). And the frame the gate held for this step drawn now: a
+  // + or - started at 30 a second was held until the gate's timer, 0.13 s without a frame, then the zoom half done
+  // and the vehicle a step on in one frame)
+  if (moving) { try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
   if (!(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
