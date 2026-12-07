@@ -8262,7 +8262,10 @@ function showSuggest(field, items, note) {
   suggestFor = field; suggestItems = items; suggestSel = -1;
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "option");
+    // (a listbox owns its options directly: the list item between them is layout only; the id is what the field
+    // names as its active row while the arrow keys move through the list)
+    li.setAttribute("role", "presentation");
+    b.type = "button"; b.setAttribute("role", "option"); b.id = `sug-${field}-${i}`; b.setAttribute("aria-selected", "false");
     if (it.cat || it.icon) { const im = document.createElement("img"); im.src = it.icon || svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
     b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
     b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -8277,10 +8280,23 @@ function showSuggest(field, items, note) {
     }
     return li;
   }));
-  if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
+  if (note) { const li = Object.assign(document.createElement("li"), { className: "s-note", textContent: note }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", "true"); li.setAttribute("aria-selected", "false"); ul.append(li); }
   ul.hidden = !items.length && !note;
+  if (field !== "find") ul.setAttribute("aria-labelledby", field === "start" ? "startInput" : "goalInput");
+  suggestAria();
+  // said to a screen reader once the typing pauses: how many rows there are, or the note alone ("Nichts gefunden.")
+  clearTimeout(showSuggest.say);
+  showSuggest.say = setTimeout(() => { $(field === "find" ? "findStatus" : "suggestStatus").textContent = ul.hidden ? "" : [items.length ? tr("Treffer: {n}", { n: items.length }) : "", note || ""].filter(Boolean).join(". "); }, 600);
 }
-function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; }
+function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; suggestAria(); }
+// the three fields tell assistive technology whether their list is open and which row the arrow keys are on
+function suggestAria() {
+  for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
+    const ul = $(field === "find" ? "findList" : "suggest"), open = suggestFor === field && !ul.hidden, on = open && suggestSel >= 0 ? ul.querySelectorAll('button[role="option"]')[suggestSel] : null;
+    $(id).setAttribute("aria-expanded", String(open));
+    if (on) $(id).setAttribute("aria-activedescendant", on.id); else $(id).removeAttribute("aria-activedescendant");
+  }
+}
 function choose(i) {
   const it = suggestItems[i]; if (!it) return;
   hideSuggest();
@@ -8376,14 +8392,15 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
     if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
   });
   // leaving a field closes its own list only, not the one the other field just opened
-  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
   el.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = suggestItems.length; if (!n) return;
       listOf(field).hidden = false;
       suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      [...listOf(field).querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      [...listOf(field).querySelectorAll('button[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      suggestAria();
     } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !listOf(field).hidden) {
       e.preventDefault();
       choose(suggestSel >= 0 ? suggestSel : 0);
@@ -8407,7 +8424,7 @@ function openFind() {
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
   if (asrModel()) voiceSearch().catch(() => {});
 }
-function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
+function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); suggestAria(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
 

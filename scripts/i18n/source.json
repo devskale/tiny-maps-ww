@@ -519,6 +519,7 @@
   "Suche {i} von {n}: {name}": "Looking up {i} of {n}: {name}",
   "Gefunden: {n}": "Found: {n}",
   "Nicht gefunden: {n}": "Not found: {n}",
+  "Treffer: {n}": "Results: {n}",
   "Die Adresssuche ist gerade ausgelastet. Es geht gleich weiter.": "The address search is busy right now. It carries on in a moment.",
   "Überspringen": "Skip",
   "Anhalten": "Stop",

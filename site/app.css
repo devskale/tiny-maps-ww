@@ -84,6 +84,8 @@ html:not([data-map="ready"]) .where { opacity: 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 .maplibregl-canvas:focus-visible { outline: 2px solid var(--hot); outline-offset: -2px; }
+/* text for screen readers only (what a list or a notice says, where the sighted see it anyway) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .maplibregl-marker { position: absolute; left: 0; top: 0; will-change: transform; }
 .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
 .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
