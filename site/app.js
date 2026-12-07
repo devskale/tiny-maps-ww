@@ -4252,6 +4252,9 @@ function startFollow(what) {
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  // (the camera's own rule, the roof clamp, put back when following ends: set to none, it was gone for good after the
+  // first follow and a tilted camera went down between the houses again)
+  following.camWas = map._camera?.transformCameraUpdate ?? null;
   map.setTransformCameraUpdate?.(followHold);
   followGate(true);
   followButton();
@@ -4379,7 +4382,7 @@ function stopFollow(note = "") {
   cancelAnimationFrame(f.raf);
   following = null;
   followGate(false);
-  map.setTransformCameraUpdate?.(null);
+  map.setTransformCameraUpdate?.(f.camWas ?? null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   // (the card still open: the picture stays as it is, the padding from before goes back when the card closes)
   if (!$("card").hidden) followPad = f.pad;
