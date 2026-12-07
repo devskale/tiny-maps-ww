@@ -27,10 +27,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const lowest = Math.min(minZoom, farZoom);
   let fpsMode = fps;   // "30": about 30 frames a second, "60": every frame the screen shows, "eco": fewer far out
   const ky = 110540, kx = 111320 * Math.cos(lat * R);
+  // (metres per degree of longitude where a vehicle is: the trains run from Sicily to the North Cape, so theirs is
+  // their own latitude's (in Hamburg 13 % less than at lat 47.6, their set's); a city's set keeps its one latitude.
+  // kx alone where a longitude itself is multiplied (a grid's cells): there one value for all)
+  const kxAt = trains ? (y) => 111320 * Math.cos(y * R) : () => kx;
   // per pattern: distance along its shape at every shape point and at every stop, and its bounding box
   const prep = (p) => {
     const cum = [0];
-    for (let i = 1; i < p.g.length; i++) cum.push(cum[i - 1] + Math.hypot((p.g[i][0] - p.g[i - 1][0]) * kx, (p.g[i][1] - p.g[i - 1][1]) * ky));
+    for (let i = 1; i < p.g.length; i++) cum.push(cum[i - 1] + Math.hypot((p.g[i][0] - p.g[i - 1][0]) * kxAt((p.g[i][1] + p.g[i - 1][1]) / 2), (p.g[i][1] - p.g[i - 1][1]) * ky));
     let w = 180, s = 90, e = -180, n = -90;
     for (const [x, y] of p.g) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
     const route = p.route || T.routes[p.r], line = route[0], kind = KIND[route[1]] || "bus";
@@ -65,6 +69,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   const inTunnel = ([x, y], kind) => {
     const segs = grids[TUNNEL_KIND[kind]]?.get(Math.floor(x / cell) + ":" + Math.floor(y / cell));
     if (!segs) return false;
+    const kx = kxAt(y);
     for (let i = 0; i < segs.length; i += 2) {
       const ax = (segs[i][0] - x) * kx, ay = (segs[i][1] - y) * ky, bx = (segs[i + 1][0] - x) * kx, by = (segs[i + 1][1] - y) * ky;
       const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
@@ -142,7 +147,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const byLine = new Map();
     P.forEach((p, i) => (byLine.get(p.line) || byLine.set(p.line, []).get(p.line)).push(i));
     P.forEach((p) => {
-      const [ex, ey] = p.g[p.g.length - 1];
+      const [ex, ey] = p.g[p.g.length - 1], kx = kxAt(ey);
       // (a train that goes on abroad does not end at its last stop here: it turns into nothing)
       if (p.beyond) { p.next = []; return; }
       p.next = byLine.get(p.line).filter((i) => Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30);
@@ -192,7 +197,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     d = Math.max(0, Math.min(p.cum[p.cum.length - 1], d));
     let lo = 1, hi = p.cum.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (p.cum[mid] < d) lo = mid + 1; else hi = mid; }
-    const a = p.g[lo - 1], b = p.g[lo], u = (d - p.cum[lo - 1]) / Math.max(1e-6, p.cum[lo] - p.cum[lo - 1]);
+    const a = p.g[lo - 1], b = p.g[lo], u = (d - p.cum[lo - 1]) / Math.max(1e-6, p.cum[lo] - p.cum[lo - 1]), kx = kxAt(a[1]);
     const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = Math.hypot(dx, dy) || 1;
     if (p.lat) {
       // on another platform's track there: moved across in full within 170 m of the stop (a whole train stands on
@@ -212,7 +217,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // a terminus (clamped to the end, half of its cars lay on that one point with no length)
   function trackAt(p, d) {
     const total = p.cum[p.cum.length - 1], over = d < 0 ? d : d > total ? d - total : 0, at = shapeAt(p, d);
-    if (over) { at[0] += at[2] * over / kx; at[1] += at[3] * over / ky; }
+    if (over) { at[0] += at[2] * over / kxAt(at[1]); at[1] += at[3] * over / ky; }
     return at;
   }
 
@@ -624,7 +629,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // a GPS point on the trip's course: the nearest pass within 60 m (of several, the one nearest to where it is drawn),
   // then the time by the timetable at that place; how late it runs is the time since its start minus that
   function fromPoint(a, [x, y], ts) {
-    const p = P[a.pi];
+    const p = P[a.pi], kx = kxAt(y);
     let best = null;
     for (let i = 1; i < p.g.length; i++) {
       const [ax, ay] = p.g[i - 1], [bx, by] = p.g[i];
@@ -661,7 +666,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = hd[i], b = hd[j];
       if (a[2] * b[2] + a[3] * b[3] > -0.5) continue;
-      const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, lat = Math.abs(dx * a[3] - dy * a[2]), lon = dx * a[2] + dy * a[3];
+      const dx = (b[0] - a[0]) * kxAt(a[1]), dy = (b[1] - a[1]) * ky, lat = Math.abs(dx * a[3] - dy * a[2]), lon = dx * a[2] + dy * a[3];
       // (near enough across to touch, and along within both halves and 200 m more; past each other only once clear)
       if (lat < 3.2 && Math.abs(lon) < (pickType(P[list[i].pi], list[i].key).total + pickType(P[list[j].pi], list[j].key).total) / 2 + 200) { want.add(list[i].key); want.add(list[j].key); }
     }
@@ -690,7 +695,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // a point projected onto a course between two distances along it (straight on past its ends): the distance along
   // it there and how far to the side, in metres
   function projectOn(p, x, y, lo, hi) {
-    const c = p.cum, n = c.length;
+    const c = p.cum, n = c.length, kx = kxAt(y);
     let i = 1, j = n - 1;
     while (i < j) { const m = (i + j) >> 1; if (c[m] < lo) i = m + 1; else j = m; }
     let s = null, lat = Infinity;
@@ -746,10 +751,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const terminus = (a, b) => {
       const ta = totalOf(a.p);
       if (a.ref < ta - 200 || b.ref > (a.L + b.L) / 2 + 40) return false;
-      const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kx, (e[1] - s0[1]) * ky);
+      const e = a.p.g[a.p.g.length - 1], s0 = b.p.g[0], ends = Math.hypot((e[0] - s0[0]) * kxAt(e[1]), (e[1] - s0[1]) * ky);
       if (ends > 30) return false;
       const need = (a.L + b.L) / 2 + gapOf(a, b), pr = a.p === b.p ? null : projectOn(a.p, b.x, b.y, ta - 250, ta + 250);
-      const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky);
+      const on = pr && pr.lat <= 3.5, d = on ? pr.s - a.ref : Math.hypot((a.x - b.x) * kxAt(a.y), (a.y - b.y) * ky);
       if (on && d < -need) return false;   // (b leaves from behind a: it follows it, see below)
       ahead(a, b, d, on ? -1 : ends);
       // (several new ones there at once: one ahead of the other)
@@ -765,7 +770,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const ta = totalOf(a.p), tb = totalOf(b.p);
       if (a.p === b.p || a.ref < ta - 200 || b.ref < tb - 200) return false;
       const ea = a.p.g[a.p.g.length - 1], eb = b.p.g[b.p.g.length - 1];
-      if (Math.hypot((ea[0] - eb[0]) * kx, (ea[1] - eb[1]) * ky) > 30) return false;
+      if (Math.hypot((ea[0] - eb[0]) * kxAt(ea[1]), (ea[1] - eb[1]) * ky) > 30) return false;
       const d = (ta - a.ref) - (tb - b.ref);
       let bAhead = d > 0;
       if (Math.abs(d) < 0.5) bAhead = a.st?.lead === b.q.key || (b.st?.lead !== a.q.key && a.q.key < b.q.key);
@@ -894,10 +899,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (a.p === b.p) d = b.ref - a.ref;
         else {
           if (was) { side = 5; turn = 0.3; }
-          if (a.dx * b.dx + a.dy * b.dy < -0.2) { if (street(a) && street(b) && Math.abs(a.lift - b.lift) <= 2 && Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10) crossed(a, b); continue; }
+          if (a.dx * b.dx + a.dy * b.dy < -0.2) { if (street(a) && street(b) && Math.abs(a.lift - b.lift) <= 2 && Math.hypot((a.x - b.x) * kxAt(a.y), (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10) crossed(a, b); continue; }
           // (all four points of each only for two of a kind near enough to meet before either could stop; a bus and a
           // tram by their middles and fronts, as two in one street: a tram does not queue behind a bus turning in)
-          nk = a.p.kind === b.p.kind && Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10 ? 4 : 2;
+          nk = a.p.kind === b.p.kind && Math.hypot((a.x - b.x) * kxAt(a.y), (a.y - b.y) * ky) < (a.L + b.L) / 2 + a.look + b.look + 10 ? 4 : 2;
           if (!(r = rel(a, b, side, turn, nk))) { if (street(a) && street(b) && Math.abs(a.lift - b.lift) <= 2) crossed(a, b); continue; }
           d = r.d;
         }
@@ -935,7 +940,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         solve(b);
         need = (a.L + b.L) / 2 + gapOf(a, b);
         // where the one in front is drawn now, on this one's course
-        if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kx, (y - a.y) * ky); }
+        if (a.term >= 0) { const [x, y] = shapeAt(b.p, b.sol); at = a.ref + Math.hypot((x - a.x) * kxAt(y), (y - a.y) * ky); }
         else if (a.term === -2) at = a.ref + a.ld + (b.sol - b.ref);
         else if (a.p === b.p) at = b.sol;
         else {
@@ -1474,7 +1479,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
       // alike, as a real one does
       const axle = l * (0.5 - part.axle);
-      const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift);
+      const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift), kx = kxAt(fy);
       const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
       const ux = dx / chord, uy = dy / chord;
       // the body its full length, centred between the axles and turned with them
@@ -1544,6 +1549,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // how far a point is from a course as drawn, in metres
     HOOK.__vehOff = (pi, x, y) => {
       let best = Infinity;
+      const kx = kxAt(y);
       for (let i = 1; i < P[pi].g.length; i++) {
         const [ax, ay] = P[pi].g[i - 1], [bx, by] = P[pi].g[i], dx = (bx - ax) * kx, dy = (by - ay) * ky, l2 = dx * dx + dy * dy;
         const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * kx * dx + (y - ay) * ky * dy) / l2)) : 0;
@@ -1572,7 +1578,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const q of live) {
       if (q.key === hidden || outOfSight(q, matrix)) continue;
       if (S && q !== S) {
-        const dx = (q.x - S.x) * kx, dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = (dx * hy - dy * hx) * soloSide;
+        const dx = (q.x - S.x) * kxAt(S.y), dy = (q.y - S.y) * ky, hx = Sh[2], hy = Sh[3], right = (dx * hy - dy * hx) * soloSide;
         if (right > 1 && right < soloD + 3 && Math.abs(dx * hx + dy * hy) < 40) continue;
       }
       if (TEST) stats.models++;
@@ -1589,7 +1595,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // the part's back on the map once, its other points by the metre from there, east, north and up (over a
         // part's length the map is flat to well under a millimetre)
         const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
-        const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+        const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
         if (under) {
           // in a tunnel: the flat outline only
           const pt = (a, s) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, 0.05 * sz], hw = V.w / 2;
@@ -1929,7 +1935,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (goal.length && !dest.some((w) => goal.includes(w))) continue;
       // its stop at this station: the nearest one on the course within 300 m
       let k = -1, kd = 300;
-      p.s.forEach((st, i) => { const S = stopOf(p, i), d = Math.hypot((S[1] - pos[0]) * kx, (S[2] - pos[1]) * ky); if (d < kd) { kd = d; k = i; } });
+      p.s.forEach((st, i) => { const S = stopOf(p, i), d = Math.hypot((S[1] - pos[0]) * kxAt(pos[1]), (S[2] - pos[1]) * ky); if (d < kd) { kd = d; k = i; } });
       if (k < 0) continue;
       for (let j = 0; j < p.starts.length; j++) {
         if (!(p.t[j][1] & bit)) continue;
@@ -2058,7 +2064,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
           const l = V.parts[k].len, { bx, by, ux, uy, mid } = poses[k];
           const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
           const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
-          const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+          const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
           // the ray in the part's own frame (as CAR_VS places it): a along it from its back, s to its left, z up
           // from its floor (a ramp's tilt taken out)
           const e0 = (r0[0] - ox) / sx, n0 = (r0[1] - oy) / sy, h0 = r0[2] / sz, de = rd[0] / sx, dn = rd[1] / sy, dh = rd[2] / sz;
@@ -2112,7 +2118,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const l = part.len, { bx, by, ux, uy, mid } = poses[k];
       const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
       const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
-      const sx = 1 / (360 * kx), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
+      const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
       const at = (a, s, z) => toPx(ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + slope * a) * sz);
       const roof = q.under ? 0.2 : Math.min(V.h, 3), half = q.under ? 0.1 : 1.5;
       const top = q.under ? 0.3 : V.h, box = [];
@@ -2240,7 +2246,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const [x, y] = courseAt(p, front + 0.8), [ax, ay] = courseAt(p, front + 30);
       // (a train's driver sits higher: about 3.2 m over the rail in a Cityjet or a Taurus)
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : p.cat ? 3.2 : 2.7),
-               bearing: (Math.atan2((ax - x) * kx, (ay - y) * ky) * 180) / Math.PI, under: q.under };
+               bearing: (Math.atan2((ax - x) * kxAt(y), (ay - y) * ky) * 180) / Math.PI, under: q.under };
     },
     // the side view of a vehicle (app.js): its middle on its course, the height of its track there (on a viaduct up
     // on it) and the way it points, from its back to its front (steady through a curve, as the whole length turns)
@@ -2252,7 +2258,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!q) return null;
       const p = P[q.pi], half = pickType(p, q.key).total / 2;
       const [x, y] = courseAt(p, q.along), [bx, by] = courseAt(p, q.along - half), [fx, fy] = courseAt(p, q.along + half);
-      return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kx, (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
+      return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kxAt(y), (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
     },
     state(key) {
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl };
@@ -2265,7 +2271,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const q = pose(key);
       if (!q) return null;
       const p = P[q.pi], V = typeOf(q.pi, key), k = Math.min(eye.part || 0, V.parts.length - 1), ps = placeParts(p, V, q.along, q.side);
-      const o = ps[k], part = V.parts[k], d = eye.fromBack ?? part.len - (eye.back || 0), r = eye.right || 0;
+      const o = ps[k], part = V.parts[k], d = eye.fromBack ?? part.len - (eye.back || 0), r = eye.right || 0, kx = kxAt(o.by);
       const lng = o.bx + (o.ux * d + o.uy * r) / kx, lat = o.by + (o.uy * d - o.ux * r) / ky;
       // (each part's middle from the eye, metres east and north)
       const ex = o.ux * d + o.uy * r, ey = o.uy * d - o.ux * r;

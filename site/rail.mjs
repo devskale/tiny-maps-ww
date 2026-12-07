@@ -13,7 +13,10 @@ const KEY_BASE = 50000;
 const CAT_COLOUR = { S: "#1F6FBF", R: "#58646E", RB: "#58646E", SP: "#58646E", ER: "#58646E", OS: "#58646E", RR: "#58646E", REX: "#8E2236", CJX: "#B3263A",
   RJ: "#B0122C", RJX: "#B0122C", NJ: "#1E2D55", EN: "#1E2D55", IC: "#3F4A55", EC: "#3F4A55", D: "#3F4A55", IR: "#3F4A55", ICE: "#6B7680", ECB: "#3F4A55", CAT: "#00877F", ATB: "#58646E" };
 export const railColour = (cat) => CAT_COLOUR[cat] || "#58646E";
-const LAT = 47.6, KY = 110540, KX = 111320 * Math.cos((LAT * Math.PI) / 180);
+const LAT = 47.6, KY = 110540;
+// (metres per degree of longitude at a latitude: as site/vehicles.mjs measures the trains' courses, segment by
+// segment at its middle, so the tunnels' metres here meet its)
+const kxAt = (lat) => 111320 * Math.cos((lat * Math.PI) / 180);
 // (the build's metres per degree of longitude: the same in a band of 4 degrees of latitude, scripts/rail.py kxb)
 const kxb = (lat) => 111320 * Math.cos(((47.6 + 4 * Math.round((lat - 47.6) / 4)) * Math.PI) / 180);
 
@@ -54,7 +57,7 @@ export async function startRail(map, maplibregl, opts) {
           const pt = [x / 1e5, y / 1e5];
           if (g.length) {
             const q = g[g.length - 1];
-            len += Math.hypot((pt[0] - q[0]) * KX, (pt[1] - q[1]) * KY);
+            len += Math.hypot((pt[0] - q[0]) * kxAt((pt[1] + q[1]) / 2), (pt[1] - q[1]) * KY);
             lenB += Math.hypot((pt[0] - q[0]) * kxb(g[0][1]), (pt[1] - q[1]) * KY);
           }
           g.push(pt);
