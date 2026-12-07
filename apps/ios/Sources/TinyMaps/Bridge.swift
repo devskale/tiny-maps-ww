@@ -48,6 +48,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
             UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
         case "app.sheet":
             if let which = AppSheet(rawValue: body["which"] as? String ?? "") { onSheet?(which) }
+        case "voice.kind":
+            VoiceChoice.system = (body["kind"] as? String) == "system"
         case "log":
             NSLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
         case "favs":

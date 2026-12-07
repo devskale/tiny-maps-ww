@@ -338,6 +338,12 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
             player = p
             if p.play() { return }
         }
+        // (no clip: Apple's speech only when the person chose it in the settings, else nothing is said)
+        guard VoiceChoice.system else {
+            NSLog("tiny maps voice: silent (no clip, ride): %@", item.text)
+            after()
+            return
+        }
         let u = AVSpeechUtterance(string: item.text)
         u.voice = AVSpeechSynthesisVoice(language: item.lang) ?? AVSpeechSynthesisVoice(language: String(item.lang.prefix(2)))
         speech.usesApplicationAudioSession = true

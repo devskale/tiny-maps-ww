@@ -78,10 +78,9 @@ final class NavEngineTests: XCTestCase {
         for _ in 0..<3 { XCTAssertEqual(e.update(lon: Self.at(0, 80)[0], lat: Self.at(0, 80)[1]), []) }
     }
 
-    func testAMoveThatComesUpNearerSaysItsRealDistance() {
-        XCTAssertEqual(NavEngine.spoken(480, band: 500), 500)
-        XCTAssertEqual(NavEngine.spoken(320, band: 500), 300)
-        XCTAssertEqual(NavEngine.spoken(120, band: 200), 100)
+    /// the band's distance, also for a move that first comes up nearer: its sentence is one rendered ahead
+    func testTheBandsDistanceIsSaid() {
+        XCTAssertEqual(NavEngine.spoken(320, band: 500), 500)
         XCTAssertEqual(NavEngine.spoken(40, band: 50), 50)
     }
 

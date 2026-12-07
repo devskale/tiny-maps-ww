@@ -63,7 +63,7 @@ public struct NavPhrases: Codable, Equatable, Sendable {
         moves["\(s.type)|\(s.mod)|\(s.exit)"] ?? moves["\(s.type)|\(s.mod)"] ?? moves[s.type] ?? moves["*"] ?? ""
     }
 
-    /// the distances the app may say: the bands, and every 50 m up to 500 for a move that first comes up nearer
+    /// the distances the app may say (the bands; the others the page sends as well)
     public static let spokenMetres: [Int] = [15, 50, 60, 80] + Array(stride(from: 100, through: 500, by: 50))
 }
 
@@ -187,7 +187,7 @@ public final class NavEngine {
             let gap = after.at - next.at
             for b in bands where b >= gap || now { said.insert(key(after, b)) }
         }
-        // the distance said: the band, or less in steps of 50 m when the move came up nearer than the band
+        // the distance said: the band's, so the sentence is one the page rendered ahead (also with the screen locked)
         let spoken = Self.spoken(metres, band: band)
         guard let text = sentence(next, after: after, metres: spoken, now: now) else { return [] }
         return [.say(text, cue: true)]
@@ -195,10 +195,7 @@ public final class NavEngine {
 
     private var joinGap: Double { profile == .car ? 150 : profile == .bike ? 60 : 30 }
 
-    static func spoken(_ metres: Double, band: Double) -> Double {
-        if band <= 80 || metres >= band * 0.75 { return band }
-        return max(50, (metres / 50).rounded(.down) * 50)
-    }
+    static func spoken(_ metres: Double, band: Double) -> Double { band }
 
     func sentence(_ m: Move, after: Move?, metres: Double, now: Bool) -> String? {
         let d = phrases.dist[String(Int(metres))] ?? "\(Int(metres))"

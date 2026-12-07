@@ -75,11 +75,16 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             if !active, let l = m["lang"] as? String { lang = l }
             let url = store(m["wav"] as? String, text: text)
             say(text, url: url, cue: (m["cue"] as? Bool) ?? false, why: url != nil ? "the page's sentence" : "the page had no voice")
-        case "nav.stop": stop(nil)
+        case "nav.stop":
+            // (ended by the person: what is being said stops at once; at the destination the arrival is still said)
+            let arrived = (m["arrived"] as? Bool) ?? false
+            stop(nil)
+            if !arrived { stopAudio() }
         case "nav.voice":
             muted = !((m["on"] as? Bool) ?? true)
             if muted { stopAudio() }
         case "nav.hello":
+            askClips()
             // the page is back in front: the route the app planned meanwhile, so the map shows what is said
             if let r = rerouted, let data = try? JSONEncoder().encode(r), let json = try? JSONSerialization.jsonObject(with: data) {
                 toPage?(["kind": "nav.rerouted", "route": json])
@@ -127,8 +132,11 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     /* ---------- the page's voice ---------- */
 
+    private var lastAsk = Date.distantPast
+
     private func askClips() {
         guard let engine else { return }
+        lastAsk = Date()
         let missing = engine.sentences().filter { clips[$0] == nil }
         if !missing.isEmpty { toPage?(["kind": "nav.need", "texts": missing]) }
     }
@@ -146,7 +154,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     }
 
     /// A move: with the page's clip when there is one; else, while the page is awake, the page is asked for this very
-    /// sentence and up to 3 s are waited for it; asleep (the screen locked), or after that, the phone's speech
+    /// sentence and up to 6 s are waited for it; asleep (the screen locked), or after that, nothing is said, unless
+    /// the person chose Apple's voice
     private func sayMove(_ text: String, cue: Bool) {
         if let url = clips[text] { say(text, url: url, cue: cue, why: "clip ready"); return }
         guard UIApplication.shared.applicationState == .active, awaiting[text] == nil else {
@@ -155,9 +164,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         }
         toPage?(["kind": "nav.need", "texts": [text], "first": true])
         let task = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled, let self, self.awaiting.removeValue(forKey: text) != nil else { return }
-            self.say(text, url: self.clips[text], cue: cue, why: "no clip within 3 s")
+            self.say(text, url: self.clips[text], cue: cue, why: "no clip within 6 s")
         }
         awaiting[text] = (cue, task)
     }
@@ -182,6 +191,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
             guard let fix = locations.last(where: { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 100 }), let engine else { return }
+            // (while the page is awake, the sentences still missing are asked for now and then, so a locked screen
+            // later finds them ready)
+            if UIApplication.shared.applicationState == .active, Date().timeIntervalSince(lastAsk) > 15 { askClips() }
             // (a position older than half a minute, kept by Core Location, says nothing about where the person is now)
             guard -fix.timestamp.timeIntervalSinceNow < 30 else { return }
             for e in engine.update(lon: fix.coordinate.longitude, lat: fix.coordinate.latitude, accuracy: fix.horizontalAccuracy) {
@@ -242,6 +254,12 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private func playNext() {
         guard !queue.isEmpty else { quiet(); return }
         let item = queue.removeFirst()
+        // (no clip and Apple's voice not chosen: nothing is said, and the music is not ducked for it)
+        if item.url == nil && !VoiceChoice.system {
+            NSLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
+            playNext()
+            return
+        }
         if !speaking {
             let session = AVAudioSession.sharedInstance()
             try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
@@ -256,8 +274,13 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
                 return
             }
         }
+        // (no clip: Apple's voice only when the person chose it in the settings; else this sentence is not said)
+        guard VoiceChoice.system else {
+            NSLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
+            after()
+            return
+        }
         NSLog("tiny maps voice: system (%@): %@", item.url != nil ? "the clip did not play" : item.why, item.text)
-        // (no clip: the phone's own voice, without the chime the page's clips carry)
         let u = AVSpeechUtterance(string: item.text)
         u.voice = AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: String(lang.prefix(2)))
         speech.usesApplicationAudioSession = true
