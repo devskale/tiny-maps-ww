@@ -696,7 +696,8 @@ const WORLD_THIN = ["any", [">=", ["zoom"], 15], ["<=", WORLD_TIER, 2]];
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
 // the world adds one more: the map tiles' own points, for everywhere outside Austria
-const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w", "flughafen-w"] : []);
+// (a city page lies in the world as well: a world city tapped there gets them too, see "pois-w")
+const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
 const NONE = ["==", ["get", "i"], -2];
 let shown = null; // null: all kinds; else a Set of kind keys
@@ -1027,7 +1028,7 @@ async function loadCells(box) {
 
 // Austria's border for the world page: the tiles' own points only outside it, so nothing shows twice
 let AT_AREA = null;
-if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
+if (!ISLE) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
   const ring = fc.features[0].geometry.coordinates[0].filter((_, i) => i % 4 === 0);
   ring.push(ring[0]);
   AT_AREA = { type: "Polygon", coordinates: [ring] };
@@ -1127,7 +1128,7 @@ map.on("load", async () => {
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
              "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
-  if (WORLD) {
+  if (!ISLE) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
     // airports come in with the other far-view blips (as in Austria), not across a whole continent
     map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: LEVELS[0], filter: NONE,
@@ -1137,7 +1138,21 @@ map.on("load", async () => {
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
                 // (where blips collide the rarer tier keeps the spot, as with Austria's own: sights, then stations and museums)
-                "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], "icon-padding": 2, "icon-allow-overlap": false } });
+                "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], // (a wide screen at zoom 14 keeps more room round each: some 300 blips instead of 700, about as many as
+                // a phone's 150 to 200 for its size; closer in the room shrinks as usual)
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, innerWidth > 900 ? 6 : 2, 15.5, 2], "icon-allow-overlap": false } });
+  }
+  // (on a city page only while the middle of the view lies outside Austria: Vienna's own blips never wait for the
+  // tiles' points to be sorted out, inside Austria they are never shown anyway)
+  if (!WORLD && !ISLE) {
+    let was = null;
+    const sync = () => {
+      const c = map.getCenter(), out = c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1];
+      if (out === was) return;
+      was = out;
+      for (const id of ["pois-w", "flughafen-w"]) map.setLayoutProperty(id, "visibility", out ? "visible" : "none");
+    };
+    sync(); map.on("moveend", sync);
   }
   for (let i = LEVELS.length - 1; i >= 0; i--) {
     map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
@@ -1658,6 +1673,43 @@ const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
 // where a tapped city lands: the map tiles carry their sights, cafés and shops only from zoom 14 (below it only the
 // stations), so the flight ends just past it, with the blips already there (see "pois-w")
 const CITY_LAND_Z = 14.1;
+// the flight there: the landing view's tiles are asked for with the tap (in the browser's cache by the time the
+// camera arrives), and through the middle of the flight the map asks for no tiles of the levels it only passes
+// (held as the navigation's flight in holds them, see navTiles)
+// (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
+const LAND = { z: CITY_LAND_Z, pitch: 45, ms: 3200 };
+function warmCity(at) {
+  try {
+    if (!bg.tpl || saveData()) return;
+    // the tile under the middle and its ring (two more across on a wide screen): what the landing view shows near
+    const [cx, cy] = lonLatToTile(14, at[0], at[1]), rx = innerWidth > 900 ? 2 : 1;
+    for (let dx = -rx; dx <= rx; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const id = `t14/${cx + dx}/${cy + dy}`;
+      if (bg.done.has(id)) continue;
+      bg.done.add(id);
+      fetch(bg.tpl.replace("{z}", 14).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+        .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+    }
+  } catch { /* the map is still starting */ }
+}
+let landHold = 0;
+function holdLandTiles(on) {
+  if (!!landHold === on) return;
+  clearTimeout(landHold); landHold = 0;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) on ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+  if (on) landHold = setTimeout(() => holdLandTiles(false), LAND.ms);
+}
+function flyToCity(at) {
+  warmCity(at);
+  const ms = reduceMotion ? 0 : LAND.ms;
+  map.flyTo({ center: at, zoom: LAND.z, pitch: LAND.pitch, bearing: -20, duration: ms, curve: 1.5, essential: true });
+  if (!ms) return;
+  // from a tenth of the way to two thirds: then the map loads the tiles of where it lands (or as soon as the flight
+  // ends or a hand takes the map)
+  const t = setTimeout(() => holdLandTiles(true), ms * 0.1);
+  setTimeout(() => holdLandTiles(false), ms * 0.68);
+  map.once("moveend", () => { clearTimeout(t); holdLandTiles(false); });
+}
 function cityTagAt(point) {
   if (!WORLD) return null;
   const layers = CITY_TAGS.filter((id) => map.getLayer(id));
@@ -1678,7 +1730,7 @@ map.on("click", (e) => {
   if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
-    map.flyTo({ center: town.geometry.coordinates, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    flyToCity(town.geometry.coordinates);
     return;
   }
   const f = blipAt(e.point, lastPointer === "touch");
@@ -1984,8 +2036,8 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=${CITY_LAND_Z}/${y}/${x}/-20/55`; return; }
-      map.flyTo({ center: c.at, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=${CITY_LAND_Z}/${y}/${x}/-20/${LAND.pitch}`; return; }
+      flyToCity(c.at);
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
@@ -11938,7 +11990,7 @@ if (WORLD) {
     el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
     el.querySelector(".city-name").textContent = c.name;
     el.title = c.name;
-    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: CITY_LAND_Z, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); flyToCity(c.at); });
     // not on the map yet: place() puts each pin on only when it can be seen
     marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
   };
