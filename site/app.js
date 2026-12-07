@@ -5422,7 +5422,7 @@ function rideBlips(on) {
 function stopRide() {
   if (!riding) return;
   setView("top");
-  $("cardEgo").hidden = true; $("cardSide").hidden = true; $("cardRoom").hidden = true;
+  $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
   $("cardRide").parentElement.classList.remove("snug", "wrap");
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
@@ -5500,7 +5500,7 @@ function viewOnlyFor() {
   try { keep = sessionStorage.getItem(VIEW_ONLY_KEY) === "on"; } catch {}
   if (riding || flying) { viewOnlyTold ||= keep; setViewOnly(keep, true); } else setViewOnly(false, true);
 }
-$("viewOnly").addEventListener("click", () => setViewOnly(!document.body.classList.contains("view-only")));
+$("viewOnly")?.addEventListener("click", () => setViewOnly(!document.body.classList.contains("view-only")));
 {
   // (on the map's own box, before MapLibre's: the tap that brings the buttons back opens nothing under it)
   const box = map.getContainer(), downs = new Map();
@@ -5758,7 +5758,7 @@ function buildFlyHud() {
   // (only the view: the same as the camera's first button while riding along, see setViewOnly; a tap on it does not fold
   // the strip)
   const only = el("button", "fly-view-only"); only.type = "button";
-  only.innerHTML = $("viewOnly").innerHTML;
+  only.innerHTML = $("viewOnly")?.innerHTML || "";
   only.addEventListener("click", (e) => { e.stopPropagation(); setViewOnly(!document.body.classList.contains("view-only")); });
   head.append(only, fold);
   hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k, true); });

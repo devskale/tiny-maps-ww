@@ -333,6 +333,9 @@ FAMILIES.citaro = {
   eye: { back: 1.8, h: 1.9, right: -0.75 },
   mid: -0.75,
   rail: -1.9, floor: -1.56, ceil: 0.74, wall: 1.2, rear: -2.6, rest: -2, restUpright: -8,
+  // (the cockpit camera nearer and lower than in the trams: the dials seen large through the wheel's upper half, as a
+  // driver sees them, not small behind its rim)
+  cam: { back: 0.2, down: 0.14 },
   ws: { bot: [1.5, -0.9], top: [1.4, 0.62], halfBot: 1.12, halfTop: 1.1, bow: 0.24, postD: 0.08 },
   // (left: the driver's window back past the partition; right: the front door's glass leaves, then a window)
   side: [[null, -2.5, -0.78, 0.55, 1], [null, 0.02, -1.5, 0.62, -1], [-0.1, -2.5, -0.78, 0.55, -1]],

@@ -1667,13 +1667,15 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 @media (hover: hover) { .stop.is-choice:hover { background: rgb(255 255 255 / .06); } }
 .stop.is-exit.is-choice { box-shadow: none; }
 /* only the view ("Nur Aussicht", app.js setViewOnly): riding or flying along, everything over the view goes but its own
-   button top right, pressed, the one way back (and a tap on the view). The map's sources stay, small, bottom left */
+   button top right, pressed, the one way back (and a tap on the view). The map's sources stay, small, bottom left: the
+   footer's OpenStreetMap and the sources of the look shown, nothing else of it */
 #viewOnly { display: none; }
 .riding #viewOnly, .view-only #viewOnly { display: grid; }
-.view-only :is(.legend, .top-tint, .lights, .wanted, .cheat, .find, .radar, .card, .trip, .where, .foot, .credit, .ride-sign, .ride-recenter, .fly-strip, .fly-ctl, .fly-over, .share-menu, .stop-mark, .ctx, .tip) { display: none !important; }
+.view-only :is(.legend, .top-tint, .lights, .wanted, .cheat, .find, .radar, .card, .trip, .where, .credit, .ride-sign, .ride-recenter, .fly-strip, .fly-ctl, .fly-over, .share-menu, .stop-mark, .ctx, .tip) { display: none !important; }
 .view-only .controls > :not(#viewOnly) { display: none !important; }
 .flying.view-only .controls { display: flex; }
-.view-only .mini-compact { display: block !important; top: auto; bottom: var(--foot-b); opacity: .75; }
+.view-only .foot > :not(:first-child):not([id^="miniCredit"]) { display: none !important; }
+.view-only .foot { display: flex !important; opacity: .75; }
 /* the same button in the flying strip, beside its fold */
 .fly-view-only { margin-left: auto; flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / .25); background: transparent; color: #F2F5F8; cursor: pointer; }
 .fly-view-only svg { width: 18px; height: 18px; }
