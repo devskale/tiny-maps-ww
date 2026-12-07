@@ -21,13 +21,17 @@ const ST = 24;   // floats per drawn instance (see INST)
 // less, down to 60 % at 2: the whole globe is then only a few hundred pixels wide)
 const MIN_PX = { S: 20, H: 22, R: 28, N: 32, W: 40 };
 const farScale = (z) => Math.min(1, Math.max(0.6, 0.6 + (z - 2) * 0.1));
-// the one aircraft in focus (its card open, followed or flown along with) far out larger: 38 px at zoom 9, growing to
-// 44 px by zoom 3, so it stays readable among the cities' pins; from zoom 12 in its class's own least size again
-// (blended in between, from `top`), so close up and from the cockpit nothing changes
-const focusPx = (z, base, top = 12) => {
-  const t = Math.min(1, Math.max(0, (top - z) / 3)), far = 38 + 6 * Math.min(1, Math.max(0, (9 - z) / 6));
-  return Math.max(base, base + (far - base) * t);
-};
+// the one aircraft in focus (its card open, followed or flown along with) far out at one steady size, 31 px from zoom 9
+// out whatever its class (it no longer grows as one zooms out: a tick too big), so it stays readable among the cities'
+// pins; from zoom 12 in its class's own least size again (blended in between, from `top`), so close up and from the
+// cockpit nothing changes
+const FOCUS_PX = 31;
+const focusPx = (z, base, top = 12) => base + (FOCUS_PX - base) * Math.min(1, Math.max(0, (top - z) / 3));
+// (its ring's radius by that length; the other aircraft within it and a little more are not drawn, see CALM)
+const ringOf = (len) => Math.round(len * 0.72);
+// with one in focus and zoomed out below 9, a calm view round it: the other aircraft thinned to one per 96 px square
+// of the screen and drawn at 55 %, none inside its ring. The overview without one in focus stays as it was
+const CALM_Z = 9, CALM_PX = 96, CALM_A = 0.55, CALM_RING = 8;
 // further out than zoom 11 (to where the world's city tags reach) that aircraft is drawn as a page element over the
 // map instead of in it: its outline from above with a soft ring in its airline's colour and its callsign, above the
 // cities' pins and the place names, which otherwise covered it. Blended over half a zoom step. Flying along, where
@@ -1229,6 +1233,21 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const riding = !!focus && focus === rideHex, mkZ = riding ? MARK_RIDE_Z : MARK_Z;
       const mkT = focus && !document.body.classList.contains("photo-mode") ? Math.min(1, Math.max(0, (mkZ - z) / MARK_FADE)) : 0;
       let focusD = null;
+      // (the calm view round the one in focus: where its ring is on screen this frame, and the squares taken)
+      const calm = focus && !riding && z < CALM_Z ? new Set() : null;
+      let ringX = null, ringY = 0, ringR2 = 0;
+      const fp = focus && (calm || mkT > 0) ? planes.get(focus) : null;
+      if (fp?.pose) {
+        const { lat, lon, h } = fp.pose, [mx, my] = merc(lon, lat), hm = drawnHeight(h);
+        let [cx, cy, cw] = clip(m, mx - origin[0], my - origin[1], hm / (EARTH * Math.cos(lat * R)));
+        if (gt) { const P = sphere(lon, lat, hm / RU), [gx, gy, gw] = clip(gm, P[0] - O[0], P[1] - O[1], P[2] - O[2]); cx += (gx - cx) * gt; cy += (gy - cy) * gt; cw += (gw - cw) * gt; }
+        if (cw > 0) {
+          ringX = ((cx / cw + 1) / 2) * W0; ringY = ((1 - cy / cw) / 2) * H0;
+          const rr = ringOf(focusPx(z, (MIN_PX[fp.spec.cls] || 28) * far)) + CALM_RING; ringR2 = rr * rr;
+          // (its own square is taken: no other one right beside it)
+          if (calm) calm.add(Math.floor(ringX / CALM_PX) * 4096 + Math.floor(ringY / CALM_PX));
+        }
+      }
       for (const p of planes.values()) {
         if (!p.pose || (only && p.hex !== only)) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
@@ -1254,7 +1273,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         const sx = cx / cw, sy = cy / cw;
         // (flying along and zoomed far out, below zoom 8, to see the whole route: only that aircraft, the others faded out)
         if (rideHex && z < 8 && p.hex !== rideHex) p.thinA = (p.thinA ?? 1) * (1 - Math.min(1, fdt * 3));
-        else if (thin && p.hex !== rideHex && p.hex !== selHex && routeSel?.hex !== p.hex) {
+        // (inside the ring of the one drawn as the page element over the map: not drawn at all)
+        else if (ringX != null && mkT > 0 && p.hex !== focus && (((sx + 1) / 2) * W0 - ringX) ** 2 + (((1 - sy) / 2) * H0 - ringY) ** 2 < ringR2) { p.thinA = 0; continue; }
+        else if (calm && p.hex !== focus && routeSel?.hex !== p.hex) {
+          const key = Math.floor(((sx + 1) / 2) * W0 / CALM_PX) * 4096 + Math.floor(((1 - sy) / 2) * H0 / CALM_PX), show = calm.has(key) ? 0 : CALM_A;
+          if (show) calm.add(key);
+          p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
+        } else if (thin && p.hex !== rideHex && p.hex !== selHex && routeSel?.hex !== p.hex) {
           const key = Math.floor(((sx + 1) / 2) * W0 / thinPx) * 4096 + Math.floor(((1 - sy) / 2) * H0 / thinPx), show = thin.has(key) ? 0 : 1;
           if (show) thin.add(key);
           p.thinA = (p.thinA ?? show) + (show - (p.thinA ?? show)) * Math.min(1, fdt * 3);
@@ -1455,8 +1480,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         + (faint.length ? `<path d="${path(faint)}" fill="#F4F6F8" fill-opacity=".35"/>` : "")
         + `<path d="${path(solid)}" fill="#F4F6F8"/>`;
       const c = p.colour;
-      mk.ring.style.background = `radial-gradient(closest-side, ${c}66, ${c}40 65%, ${c}00)`;
-      mk.ring.style.boxShadow = `inset 0 0 0 2px ${c}, 0 0 0 1px rgb(10 18 30 / .45)`;
+      mk.ring.style.background = `radial-gradient(closest-side, ${c}40, ${c}26 65%, ${c}00)`;
+      mk.ring.style.boxShadow = `inset 0 0 0 1.5px ${c}CC, 0 0 0 1px rgb(10 18 30 / .3)`;
       mk.chip.textContent = p.label || p.cs || p.hex;
       mk.chip.style.background = c; mk.chip.style.color = inkOn(c);
       mk.chip.style.boxShadow = `0 0 0 2px ${sos ? "#E0242B" : "#0A121E"}`;
@@ -1466,7 +1491,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const len = d.px;
     if (Math.abs(len - mk.px) > 0.5) {
       mk.px = len;
-      const r = Math.round(len * 0.78);
+      const r = ringOf(len);
       Object.assign(mk.ring.style, { left: -r + "px", top: -r + "px", width: 2 * r + "px", height: 2 * r + "px" });
       mk.chip.style.transform = `translate(-50%, calc(-100% - ${r + 5}px))`;
     }
