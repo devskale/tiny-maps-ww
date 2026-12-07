@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Hozir {city} hududida emassiz. maps.nenaj.at saytida oʻzingizni Avstriyaning istalgan joyida koʻrasiz.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Hozir {city} hududida emassiz. Strelka joyida qoladi.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Joylashuv bloklangan. iPhone qurilmasida: Sozlamalar, keyin Chrome yoki Safari, keyin Joylashuvni ilovadan foydalanilganda rejimiga qoʻying va sahifani qayta yuklang.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Joylashuv bloklangan. Telefoningiz sozlamalarida tiny maps uchun ruxsat bering.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Joylashuvga ruxsat berilmagan. Brauzeringizning sayt sozlamalarida ruxsat bering.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Joylashuv hozir mavjud emas. Ochiq havoda qayta urinib koʻring.",
   "{city} mit allen Details öffnen": "{city} xaritasini toʻliq tafsilotlar bilan ochish",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "davlatlar, shaharlar, katta yoʻllar",
   "jede Hausnummer, auch ohne Netz": "har bir uy raqami, internetsiz ham",
   "jeder Gebäudeteil mit echter Höhe": "binoning har bir qismi haqiqiy balandligida",
-  "Straßen und Fassaden im Detail": "Batafsil koʻchalar va fasadlar"
+  "Straßen und Fassaden im Detail": "Batafsil koʻchalar va fasadlar",
+  "Startet in {n} s": "{n} soniyadan keyin boshlanadi",
+  "Siri und Kurzbefehle": "Siri va Tezkor buyruqlar",
+  "Als Navigations-App": "Navigatsiya ilovasi sifatida",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone cho'ntakda bo'lsa ham navigatsiya va safar gapirishda davom etadi. Musiqa bir lahza pasayadi.",
+  "iPhone-Stimme verwenden": "iPhone ovozidan foydalanish",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca o'rniga Apple ovozi gapiradi. U boshqacha eshitiladi va ba'zi joy va ko'cha nomlarini noto'g'ri aytadi."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Tani nuk je në {city}. Në maps.nenaj.at e sheh veten kudo në Austri.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Tani nuk je në {city}. Shigjeta mbetet ku është.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Vendndodhja është e bllokuar. Në iPhone: Cilësimet, pastaj Chrome ose Safari, pastaj Vendndodhja te „Gjatë përdorimit“ dhe rifresko faqen.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Vendndodhja është e bllokuar. Lejoje për tiny maps te cilësimet e telefonit tënd.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Vendndodhja nuk lejohet. Lejoje te cilësimet e faqes në shfletuesin tënd.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Vendndodhja nuk është e disponueshme tani. Provo sërish jashtë.",
   "{city} mit allen Details öffnen": "Hap {city} me të gjitha detajet",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "shtete, qytete, rrugë kryesore",
   "jede Hausnummer, auch ohne Netz": "çdo numër shtëpie, edhe pa rrjet",
   "jeder Gebäudeteil mit echter Höhe": "çdo pjesë ndërtese në lartësinë e vërtetë",
-  "Straßen und Fassaden im Detail": "Rrugë dhe fasada të detajuara"
+  "Straßen und Fassaden im Detail": "Rrugë dhe fasada të detajuara",
+  "Startet in {n} s": "Nis pas {n} s",
+  "Siri und Kurzbefehle": "Siri dhe Shkurtoret",
+  "Als Navigations-App": "Si aplikacion navigimi",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigimi dhe udhëtimi vazhdojnë të flasin, edhe me iPhone në xhep. Muzika ulet për një çast.",
+  "iPhone-Stimme verwenden": "Përdor zërin e iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Në vend të tiny voca flet zëri i Apple. Tingëllon ndryshe dhe i shqipton gabim disa emra vendesh dhe rrugësh."
  },
  "cats": {
   "sehenswert": "Pamje turistike",

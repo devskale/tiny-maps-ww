@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Je bent nu niet in {city}. Op maps.nenaj.at zie je jezelf overal in Oostenrijk.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Je bent nu niet in {city}. De pijl blijft waar hij is.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Locatie is geblokkeerd. Op een iPhone: Instellingen, dan Chrome of Safari, dan Locatie op ‘Bij gebruik van app’, en laad de pagina opnieuw.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Locatie is geblokkeerd. Sta deze toe voor tiny maps in de instellingen van je telefoon.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Locatie niet toegestaan. Sta deze toe in de website-instellingen van je browser.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Locatie nu niet beschikbaar. Probeer het buiten opnieuw.",
   "{city} mit allen Details öffnen": "{city} met alle details openen",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "landen, steden, grote wegen",
   "jede Hausnummer, auch ohne Netz": "elk huisnummer, ook offline",
   "jeder Gebäudeteil mit echter Höhe": "elk deel van een gebouw op zijn echte hoogte",
-  "Straßen und Fassaden im Detail": "Gedetailleerde straten en gevels"
+  "Straßen und Fassaden im Detail": "Gedetailleerde straten en gevels",
+  "Startet in {n} s": "Start over {n} s",
+  "Siri und Kurzbefehle": "Siri en Opdrachten",
+  "Als Navigations-App": "Als navigatie-app",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigatie en meerijden blijven praten, ook met de iPhone in je zak. De muziek gaat even zachter.",
+  "iPhone-Stimme verwenden": "iPhone-stem gebruiken",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "In plaats van tiny voca spreekt de stem van Apple. Die klinkt anders en spreekt sommige plaats- en straatnamen verkeerd uit."
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

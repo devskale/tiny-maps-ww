@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Anda sedang tidak berada di {city}. Di maps.nenaj.at Anda dapat melihat lokasi Anda di mana saja di Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Anda sedang tidak berada di {city}. Panah tetap di tempatnya.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Lokasi diblokir. Di iPhone: Pengaturan, lalu Chrome atau Safari, lalu atur Lokasi ke “Saat Menggunakan”, dan muat ulang halaman.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Lokasi diblokir. Izinkan untuk tiny maps di pengaturan ponsel Anda.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Akses lokasi belum diizinkan. Izinkan di setelan situs browser Anda.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Lokasi tidak tersedia saat ini. Coba lagi di luar ruangan.",
   "{city} mit allen Details öffnen": "Buka {city} dengan detail lengkap",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "negara, kota, jalan utama",
   "jede Hausnummer, auch ohne Netz": "setiap nomor rumah, juga tanpa koneksi",
   "jeder Gebäudeteil mit echter Höhe": "setiap bagian bangunan dengan tinggi sebenarnya",
-  "Straßen und Fassaden im Detail": "Jalan dan fasad terperinci"
+  "Straßen und Fassaden im Detail": "Jalan dan fasad terperinci",
+  "Startet in {n} s": "Mulai dalam {n} dtk",
+  "Siri und Kurzbefehle": "Siri dan Pintasan",
+  "Als Navigations-App": "Sebagai app navigasi",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigasi dan ikut naik terus berbicara, juga dengan iPhone di saku. Musik sebentar lebih pelan.",
+  "iPhone-Stimme verwenden": "Gunakan suara iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Suara Apple berbicara sebagai ganti tiny voca. Bunyinya berbeda dan salah mengucapkan beberapa nama tempat dan jalan."
  },
  "cats": {
   "sehenswert": "Tempat wisata",

@@ -1,0 +1,9 @@
+# Gradle, Kotlin and the IDE
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+# the app bundle the APK carries (python3 -I scripts/app_bundle.py apps/android/app/bundle/www, about 110 MB)
+/app/bundle

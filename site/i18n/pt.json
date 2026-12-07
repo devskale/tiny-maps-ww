@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Não está em {city} neste momento. Em maps.nenaj.at vê-se em qualquer ponto da Áustria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: está fora da área neste momento. A seta fica onde está.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "A localização está bloqueada. No iPhone: Definições, depois Chrome ou Safari, depois Localização em «Durante a utilização da app», e recarregue a página.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "A localização está bloqueada. Permita-a para o tiny maps nas definições do seu telemóvel.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Localização não permitida. Permita-a nas definições do site do seu navegador.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Localização indisponível de momento. Tente novamente ao ar livre.",
   "{city} mit allen Details öffnen": "Abrir {city} com todo o detalhe",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "países, cidades, estradas principais",
   "jede Hausnummer, auch ohne Netz": "cada número de porta, mesmo sem ligação",
   "jeder Gebäudeteil mit echter Höhe": "cada parte de um edifício à sua altura real",
-  "Straßen und Fassaden im Detail": "Ruas e fachadas detalhadas"
+  "Straßen und Fassaden im Detail": "Ruas e fachadas detalhadas",
+  "Startet in {n} s": "Começa dentro de {n} s",
+  "Siri und Kurzbefehle": "Siri e Atalhos",
+  "Als Navigations-App": "Como app de navegação",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "A navegação e a viagem continuam a falar, também com o iPhone no bolso. A música baixa por um instante.",
+  "iPhone-Stimme verwenden": "Usar a voz do iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Em vez do tiny voca fala a voz da Apple. Soa diferente e pronuncia mal alguns nomes de locais e ruas."
  },
  "cats": {
   "sehenswert": "Locais de interesse",

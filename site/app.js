@@ -32,6 +32,12 @@ const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 // the status bar test page (maps.nenaj.at/pwa-test, scripts/pages.py) keeps its address, so its home-screen app reopens there
 const TEST_PAGE = location.pathname === "/pwa-test";
+// inside the Android and iOS apps (docs/apps.md): the page comes from the app, its /api/ requests are answered in the
+// page (local/phone/layer.mjs), and every map lives on the app's one address, as on maps.nenaj.at
+const PHONE_APP = document.documentElement.dataset.app === "phone";
+// MapLibre looks for its worker next to its own file only on http and https: inside the iOS app the page comes
+// through a scheme of the app's own, so it is told where the worker is
+if (!/^https?:$/.test(location.protocol)) maplibregl.setWorkerUrl(new URL(`./maplibre-gl-worker.mjs?v=${V}`, import.meta.url).href);
 // One app on one address, maps.nenaj.at: the whole world (/, opening over the visitor's country), every Austrian city
 // (/wien, /graz ...) and the capitals with live Öffis (/helsinki ...), with one list of favourites and one set of
 // settings. The world's former addresses, maps.nenaj.at/welt and world.nenaj.at, lead to / (world.nenaj.at hands
@@ -84,7 +90,8 @@ document.getElementById("navVoice").dataset.error = tr("Nochmal versuchen");
 if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // a page kept on this device from an older deploy can show another map than the address names (maps.nenaj.at/
 // showing Austria from before the world moved there): then throw away what is kept here and load fresh, once
-{
+// (the apps keep no page that way)
+if (!PHONE_APP) {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
   // (the world at "/" and the capitals are world pages: data-city "welt")
   // (not on the status bar test page, maps.nenaj.at/pwa-test: the Wien page at an address that names no map)
@@ -1912,8 +1919,9 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 // starts it from this device's own position (or carries on with it, after a reload of the window that navigated)
 {
   const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
-  const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi");
-  if (navi) { h.delete("navi"); writeHash(h); }
+  const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi"), los = navi && h.has("los") && PHONE_APP;
+  // (navi and los belong to a search from the app when there is no goal: #suche=, below)
+  if (navi && h.has("ziel")) { h.delete("navi"); h.delete("los"); writeHash(h); }
   if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
     if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
     if (name) $("goalInput").value = name;
@@ -1924,9 +1932,65 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
       let here = null;
       try { here = sessionStorage.getItem("tv-nav-here"); } catch {}
       const resume = here === `${r5(x)},${r5(y)}`;
-      openTake({ resume, other: resume ? null : navElsewhere() });
+      openTake({ resume: resume || los, other: resume || los ? null : navElsewhere(), auto: los });
     }
   });
+}
+// the iOS app's own sheets from the settings (group "iPhone", Bogen page "iOS App"): Siri's sentences, and tiny maps
+// as the default navigation app where iOS offers it (the EU: the app marks the page, data-eu)
+if (PHONE_APP && window.webkit?.messageHandlers?.tinymaps) {
+  $("grpPhone").hidden = false;
+  $("rowNavApp").hidden = document.documentElement.dataset.eu !== "1";
+  $("rowSiri").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "siri" }));
+  // the voice: the page's own (tiny voca) unless the person picks Apple's here
+  $("setSysVoice").checked = appSystemVoice();
+  window.__tinymaps?.post({ op: "voice.kind", kind: appSystemVoice() ? "system" : "page" });
+  window.__tinymaps?.post({ op: "nav.voice", on: localStorage.getItem("tv-voice") !== "off" });
+  $("setSysVoice").addEventListener("change", (e) => {
+    try { localStorage.setItem("tv-voice-kind", e.target.checked ? "system" : "page"); } catch {}
+    window.__tinymaps?.post({ op: "voice.kind", kind: e.target.checked ? "system" : "page" });
+  });
+  $("rowNavApp").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "navigation" }));
+}
+/* ---------- a destination by its words, from the app (Siri, other apps through the default navigation app; docs/apps.md):
+   #suche=<words>, with &navi a navigation, with &los it starts by itself after three seconds (the app opens the page
+   for it, nobody tapped). One clear match is taken at once: a saved place of that name (home and work by their own
+   words), else the only place of this map with exactly that name, else the address search's answer when it gives one.
+   More than one: the planner's list, the nearest first; picking one goes on the same way ---------- */
+let appGo = null;
+{
+  const h = hashParams(), q = (h.get("suche") || "").trim().slice(0, 200), navi = h.has("navi"), los = h.has("los");
+  if (q) {
+    for (const k of ["suche", "navi", "los"]) h.delete(k);
+    writeHash(h);
+    map.once("idle", () => { appSearch(q, { navi, los }).catch((e) => console.warn("app search", e)); });
+  }
+}
+async function appSearch(q, how) {
+  const same = (it) => norm(it.real || it.name) === norm(q);
+  const saved = savedMatches(q), local = localMatches(q);
+  let pick = saved.find(same) || (saved.length === 1 ? saved[0] : null);
+  if (!pick) {
+    const exact = local.filter(same);
+    pick = exact.length === 1 ? exact[0] : null;
+  }
+  let list = [...saved, ...local];
+  if (!pick && !list.length) {
+    list = await geocodeList(q, false).catch(() => []);
+    if (list.length === 1) pick = list[0];
+  }
+  if (pick) { appTake(pick, how); return; }
+  appGo = how;
+  openPlanner("goal");
+  $("goalInput").value = q;
+  $("goalInput").blur();
+  showSuggest("goal", list, list.length ? "" : tr("Nichts gefunden."));
+}
+function appTake(it, how) {
+  $("goalInput").value = it.name;
+  setWaypoint(it.pos, it.real || it.name);
+  if (how?.navi) openTake({ resume: true, auto: !!how.los });
+  else map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
 }
 /* ---------- sharing: one link for what is open, made from this page's own address (maps.nenaj.at, world.nenaj.at,
    the portable app on localhost alike), no request to the server, nothing about the person in it. The kinds:
@@ -1954,7 +2018,9 @@ function shareKind() {
   return "view";
 }
 function shareLink(kind) {
-  const path = location.pathname.replace(/\/index\.html$/, "/"), u = new URL(path, location.origin);
+  // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
+  const own = location.pathname.replace(/\/index\.html$/, "/");
+  const u = new URL(own, PHONE_APP ? "https://maps.nenaj.at" : location.origin);
   // (only what chooses the page: ?city= picks the map where no host does, as on localhost; not ?lang, ?test, ?fresh,
   // ?source: the person who opens it gets their own language)
   const q = new URLSearchParams(location.search);
@@ -4137,6 +4203,7 @@ function adLine(ad) {
   el.replaceChildren(sq, text);
   el.hidden = false;
 }
+let cardRedraw = null;     // draws that card's list again at once (the apps: the stop to get off at was chosen)
 function showVehicle(v) {
   closeCard();
   shownVehicle = v;
@@ -4173,9 +4240,11 @@ function showVehicle(v) {
     // late as the Wiener Linien count it (the same as the line under the title), known from the reading at once
     const lateSec = st.wl ?? ((st.live && liveLate) || 0);
     // (from two minutes on, as the Wiener Linien call anything less on time)
-    const stops = v.stops.map((x, i) => ({ ...x, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 120 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
+    const stops = v.stops.map((x, i) => ({ ...x, i, sec: st.t0 + offs[i], plan: Math.abs(lateSec) >= 120 ? st.t0 + offs[i] - lateSec : null, past: i <= st.k })).filter((x, i, all) => all[i + 1]?.name !== x.name);
     const ahead = stops.filter((x) => !x.past), behind = stops.filter((x) => x.past).slice(-2);
-    const sig = [st.live, lateSec, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
+    // in the apps, while the app rides along with this vehicle: the stop to get off at is chosen in the list
+    const choosing = appRideFor(v);
+    const sig = [st.live, lateSec, choosing && `${appRide.exit}/${appRide.every}`, ...behind, ...ahead].map((x) => (typeof x === "object" ? x.name + hhmm(x.sec) : x)).join("|");
     if (sig !== shown) {
       shown = sig;
       const row = (x, cls) => {
@@ -4183,10 +4252,19 @@ function showVehicle(v) {
         // pointed at in the list: the station marked on the map; clicked: the map goes there
         r.addEventListener("mouseenter", () => markStop(x.pos));
         r.addEventListener("mouseleave", () => markStop(null));
-        r.addEventListener("click", () => { stopFollow(); if (riding) stopRide(); map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }); });
+        const exit = choosing && !x.past && appRide.exit === x.i;
+        if (choosing && !x.past) {
+          // (a tap picks it as the stop to get off at, a second tap takes the choice back)
+          r.classList.add("is-choice"); r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(exit));
+          const pick = () => setRideExit(exit ? null : x.i);
+          r.addEventListener("click", pick);
+          r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+        } else r.addEventListener("click", () => { stopFollow(); if (riding) stopRide(); map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }); });
+        if (exit) r.classList.add("is-exit");
         r.append(Object.assign(document.createElement("span"), { className: "stop-dot" }),
-          Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }),
-          Object.assign(document.createElement("span"), { className: "stop-time" + (x.plan != null ? (x.sec > x.plan ? " is-late" : " is-early") : ""), textContent: hhmm(x.sec) }));
+          Object.assign(document.createElement("span"), { className: "stop-name", textContent: x.name }));
+        if (exit) r.append(Object.assign(document.createElement("span"), { className: "stop-exit", textContent: tr("Hier aussteigen") }));
+        r.append(Object.assign(document.createElement("span"), { className: "stop-time" + (x.plan != null ? (x.sec > x.plan ? " is-late" : " is-early") : ""), textContent: hhmm(x.sec) }));
         if (x.plan != null && hhmm(x.plan) !== hhmm(x.sec)) r.lastChild.prepend(Object.assign(document.createElement("s"), { className: "stop-plan", textContent: hhmm(x.plan) }));
         return r;
       };
@@ -4203,6 +4281,7 @@ function showVehicle(v) {
       }
       // (a train going on abroad has no terminus here: its last stop in Austria, or one past the border, is not its end)
       if (ahead.length <= 1 && !v.beyond) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
+      else if (choosing) notes.push(Object.assign(document.createElement("p"), { className: "ride-hint", textContent: tr("Wo steigst du aus? Tippe auf deine Haltestelle.") }));
       // (a train: whose timetable it is, as its licence asks)
       const src = [];
       if (train && trains) {
@@ -4222,16 +4301,19 @@ function showVehicle(v) {
           src.push(Object.assign(document.createElement("p"), { className: "stop-src", textContent: tr("Fahrplan vom {date}, der neue ist noch nicht veröffentlicht", { date }) }));
         }
       }
-      $("cardDeps").replaceChildren(...notes, list, ...src);
+      $("cardDeps").replaceChildren(...notes, list, ...src, ...(choosing ? [rideEverySwitch()] : []));
     }
+    if (choosing) appRideTimes(v, st);
     // the Wiener Linien's word on it (late, air-conditioned, low-floor), asked again at each next stop
     if (ahead[0] && st.k !== asked && !train) { asked = st.k; vehicleLive({ ...v, live: st.live }, st.late ? { ...ahead[0], sec: ahead[0].sec - st.late } : ahead[0]).then((sec) => { if (sec != null) { liveLate = sec; shown = ""; } }); }
   };
   draw(veh?.state(v.key) || { k: v.k, t0: v.t0, live: v.live });
+  cardRedraw = () => { shown = ""; draw(veh?.state(v.key) || { k: v.k, t0: v.t0, live: v.live }); };
   $("cardDeps").hidden = false;
   $("cardRide").hidden = !veh?.ride;
-  $("cardRide").textContent = tr("Mitfahren");
-  $("cardRide").onclick = () => (riding ? stopRide() : startRide(v));
+  $("cardRide").textContent = tr(appRideFor(v) ? "Fahrt beenden" : "Mitfahren");
+  // (in the apps the button ends the announcements too; a drag only ends the camera's ride)
+  $("cardRide").onclick = () => { if (appRideFor(v)) { appRideEnd(); if (riding) stopRide(); return; } riding ? stopRide() : startRide(v); };
   card.hidden = false;
   placeCard();
   renderSave();
@@ -4715,6 +4797,8 @@ function announceStop(v, k) {
       sign.querySelector("small").textContent = tr("Endstation {stop}", { stop: nameOf(stops[stops.length - 1]) });
       sign.querySelector("b").textContent = tr("Bitte alle aussteigen.");
       sign.querySelector(".ride-text span").textContent = "";
+      // (in the apps the last stop was announced as such on the way there)
+      if (appRideFor(v)) return;
       speak(say({ de: "Endstation. Bitte alle aussteigen.", en: vt("Terminus. Please all get off.") }), true, true);
       return;
     }
@@ -4724,6 +4808,11 @@ function announceStop(v, k) {
     sign.querySelector("small").textContent = last ? tr("Endstation {stop}", { stop: next.name }) : tr(train ? "Nächster Halt" : "Nächste Haltestelle");
     sign.querySelector("b").textContent = next.name;
     sign.querySelector(".ride-text span").textContent = change.length ? tr("Umsteigen zu {lines}", { lines: change.join(", ") }) : "";
+    // in the apps the app says it, over the music and only once, also when the page is not in front (see appRide)
+    const exit = appRideFor(v) && appRide.exit === k + 1;
+    sign.classList.toggle("is-exit", exit);
+    if (exit) sign.querySelector("small").textContent = tr("Nächste Haltestelle: aussteigen");
+    if (appRideFor(v)) { APP.post({ op: "ride.say", i: k + 1 }); return; }
     speak(say({
       de: `${train ? "Nächster Halt" : "Nächste Haltestelle"}: ${next.name}.${last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`,
       en: vt("Next stop: {stop}.", { stop: next.name }) + (last ? vt(" This is the last stop.") : "")
@@ -4748,6 +4837,8 @@ function startRide(v) {
   sign.append(b, Object.assign(document.createElement("div"), { className: "ride-text" }));
   sign.lastChild.append(document.createElement("small"), document.createElement("b"), document.createElement("span"));
   $("app").append(sign);
+  // in the apps the app rides along too: it announces the stops over the person's music, also with the app closed
+  if (APP && !appRideFor(v)) appRideAsk(v);
   // (the camera follows from above and behind, turning gently with the line; the wheel or two fingers change how
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
@@ -4757,7 +4848,7 @@ function startRide(v) {
   // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   rideFoldButton();
-  $("cardRide").textContent = tr("Aussteigen");
+  $("cardRide").textContent = tr(APP ? "Fahrt beenden" : "Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
   $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
@@ -4817,7 +4908,10 @@ function startRide(v) {
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
         map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
       }
-    } else if (++riding.lost > 180) { stopRide(); return; }   // the trip has ended (or left the map): out after 3 s
+    // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
+    // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
+    // the ride is over
+    } else if (++riding.lost > 180 && !appRideFor(riding.v)) { stopRide(); return; }
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
@@ -5148,7 +5242,8 @@ function stopRide() {
   hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   rideBlips(false);
-  $("cardRide").textContent = tr("Mitfahren");
+  // (in the apps the announcements go on after the camera's ride: the button still ends them)
+  $("cardRide").textContent = tr(appRideFor(shownVehicle) ? "Fahrt beenden" : "Mitfahren");
   restorePadding(pad);
   camLimits();
   followButton();
@@ -6214,6 +6309,164 @@ function openSharedFlight(fl) {
   tryOpen();
 }
 
+/* ---------- riding along in the Android and iOS apps (docs/apps.md, "Riding along"): close the app, listen to music,
+   and before each stop (or only before the one to get off at) the music goes quieter for the announcement. The page
+   hands the app the trip (its stops, where they are, when the vehicle gets there by its real time, their platforms
+   for the app's own real-time readings) and the announcements, rendered here with the page's own voice, the stop to
+   get off at first; the app says them at the right stop with the music ducked, also while the page sleeps, and never
+   twice. While the page is in front it tells the app when the vehicle leaves a stop. ---------- */
+const APP = PHONE_APP && window.__tinymaps?.post ? window.__tinymaps : null;
+const appRide = { key: null, v: null, exit: null, every: localStorage.getItem("tv-ride-every") !== "off", gen: 0, sent: new Map(), sentAt: 0 };
+const appRideFor = (v) => !!(APP && v && appRide.key != null && appRide.key === v.key);
+// the text said before stop i (the page's own words for the next stop, the stop to get off at and the last one)
+async function rideText(v, i) {
+  const m = await metroLinesAt(), next = v.stops[i], last = i >= v.stops.length - 1, exit = appRide.exit === i;
+  const change = [...(m.get(next.name) || [])].filter((l) => l !== v.line).sort();
+  const list = (arr, and) => (arr.length < 2 ? arr[0] : arr.slice(0, -1).join(", ") + ` ${and} ` + arr[arr.length - 1]);
+  // (German in German, English in every other language: the phone's speech says it there, see labels.lang)
+  if (LANG !== "de") return `Next stop: ${next.name}.${exit ? " Please get off here." : last ? " This is the last stop." : ""}${change.length ? ` Change for the ${list(change, "and")}.` : ""}`;
+  return `Nächste Haltestelle: ${next.name}.${exit ? " Hier aussteigen." : last ? " Endstation." : ""}${change.length ? (change.length === 1 ? ` Umsteigen zur ${change[0]}.` : ` Umsteigen zu den Linien ${list(change, "und")}.`) : ""}`;
+}
+// when the vehicle is at each stop, as milliseconds since 1970 (its real time where the map knows it)
+function rideEtas(v, st) {
+  const dayStart = Date.now() - viennaClock().sec * 1000;
+  return v.stops.map((x) => dayStart + (st.t0 + (x.sec - v.t0)) * 1000);
+}
+// the first ride in an app explains why the location is asked for, then asks; later rides start at once
+function appRideAsk(v) {
+  if (localStorage.getItem("tv-ride-asked")) { appRideStart(v); return; }
+  const box = $("rideExplain");
+  const done = (allow) => {
+    box.hidden = true;
+    localStorage.setItem("tv-ride-asked", allow ? "yes" : "no");
+    if (allow) APP.post({ op: "ride.permission" });
+    appRideStart(v);
+  };
+  $("rideAllow").onclick = () => done(true);
+  $("rideNoLocation").onclick = () => done(false);
+  box.hidden = false;
+  $("rideAllow").focus({ preventScroll: true });
+}
+async function appRideStart(v) {
+  const st = vehOf(v.key)?.state(v.key) || { k: v.k, t0: v.t0 };
+  appRide.key = v.key; appRide.v = v; appRide.exit = null; appRide.gen++; appRide.sent = new Map();
+  const table = await (rblList ??= fetch(`/data/wien/rbl.json?v=${DV}`).then((r) => (r.ok ? r.json() : [])).catch(() => []));
+  const etas = rideEtas(v, st), by = v.kind === "bus" ? "Du fährst mit dem {line} Richtung {to}" : "Du fährst mit der {line} Richtung {to}";
+  APP.post({ op: "ride.start", ride: {
+    key: v.key, line: v.line, towards: v.towards, colour: v.colour, kind: v.kind, next: Math.min(v.stops.length - 1, (st.k ?? 0) + 1),
+    exit: null, every: appRide.every, live: !!st.live,
+    stops: v.stops.map((x, i) => ({ name: x.name, lon: x.pos[0], lat: x.pos[1], eta: etas[i], rbl: table[x.id] || [] })),
+    // the app's own words: the notification on Android, the spoken text when a clip is not ready
+    labels: { title: tr(by, { line: v.line, to: v.towards }), next: tr("Nächste Haltestelle: {stop}"), exit: tr("Du steigst aus: {stop}, {time}"),
+      end: tr("Fahrt beenden"), exitOnly: tr("Nur Ausstieg ansagen"), everyStop: tr("Jede Haltestelle ansagen"), channel: tr("Mitfahren"),
+      done: tr("Du bist in {stop} ausgestiegen."), terminus: tr("Endstation {stop}"), lang: LANG === "de" ? "de-AT" : "en-GB" },
+  } });
+  if (shownVehicle?.key === v.key) { $("cardRide").textContent = tr("Fahrt beenden"); showVehicleAgain(); }
+  rideClips();
+}
+function appRideEnd() {
+  if (appRide.key == null) return;
+  APP?.post({ op: "ride.stop" });
+  appRideGone();
+}
+function appRideGone() {
+  appRide.key = null; appRide.v = null; appRide.exit = null; appRide.gen++;
+  if (!riding) $("cardRide").textContent = tr("Mitfahren");
+  showVehicleAgain();
+}
+// the card of the vehicle drawn again (its list shows the choice of the stop to get off at, or no longer)
+function showVehicleAgain() { if ($("card").dataset.kind === "fahrzeug") cardRedraw?.(); }
+function setRideExit(i) {
+  appRide.exit = i;
+  APP?.post({ op: "ride.exit", exit: i, every: appRide.every });
+  showVehicleAgain();
+  // the stop that was or is now the one to get off at says so in its announcement: rendered again, it first
+  rideClips();
+}
+function rideEverySwitch() {
+  const row = document.createElement("label"); row.className = "ride-every";
+  const text = document.createElement("span");
+  text.append(Object.assign(document.createElement("b"), { textContent: tr("Jede Haltestelle ansagen") }),
+    Object.assign(document.createElement("small"), { textContent: tr("Aus: nur die Haltestelle vor deiner") }));
+  const box = Object.assign(document.createElement("input"), { type: "checkbox", className: "switch", checked: appRide.every });
+  box.addEventListener("change", () => {
+    appRide.every = box.checked; localStorage.setItem("tv-ride-every", box.checked ? "on" : "off");
+    APP?.post({ op: "ride.exit", exit: appRide.exit, every: appRide.every });
+    rideClips();
+  });
+  row.append(text, box);
+  return row;
+}
+// the vehicle's times as the map has them now, to the app every 10 s while the page is in front
+function appRideTimes(v, st) {
+  if (Date.now() - appRide.sentAt < 10000) return;
+  appRide.sentAt = Date.now();
+  APP.post({ op: "ride.times", next: Math.min(v.stops.length - 1, st.k + 1), etas: rideEtas(v, st), live: !!st.live });
+}
+// The announcements as sound for the app: the stop to get off at first, then the next stops in order (twelve at most),
+// each with the chime before it when the chime is on; rendered one by one while the page is in front. A clip that is
+// not ready when its stop comes is said by the phone's own speech, from the text that comes with each one
+async function rideClips() {
+  const gen = appRide.gen, v = appRide.v;
+  if (!v) return;
+  const st = vehOf(v.key)?.state(v.key) || { k: v.k }, from = Math.min(v.stops.length - 1, (st.k ?? 0) + 1);
+  // (the next stop first: the app says it at once and waits a few seconds for its clip; then the stop to get off at)
+  const order = [...new Set([from, appRide.exit, ...v.stops.map((_, i) => i).filter((i) => i > from && i < from + 12)].filter((i) => i != null))];
+  for (const i of order) {
+    if (gen !== appRide.gen) return;
+    const text = await rideText(v, i);
+    if (appRide.sent.get(i) === text) continue;
+    appRide.sent.set(i, text);
+    let wav = "";
+    // (also with spoken directions off in the settings: these announcements are what riding along in the app is for)
+    if (HAS_VOICE) {
+      try {
+        await loadVoice();
+        const { audio, rate } = await voice.engine.synthesize(text, 0);
+        wav = wavBase64(audio, rate, voice.chime);
+      } catch (err) { console.warn("ride voice", err); }
+    }
+    if (gen !== appRide.gen) return;
+    APP.post({ op: "ride.clip", i, text, wav });
+    await new Promise((r) => setTimeout(r, 30));
+  }
+}
+// mono 16-bit WAV as base64, the chime first when wanted (two bell notes, as navigation rings them)
+function wavBase64(audio, rate, withChime) {
+  const pre = withChime ? Math.round(rate * 0.42) : 0, n = pre + audio.length;
+  const buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, "data"); d.setUint32(40, n * 2, true);
+  const mix = new Float32Array(n);
+  if (withChime) {
+    for (const [f, t0] of [[1318.5, 0], [1760, 0.13]]) {
+      const i0 = Math.round(t0 * rate);
+      for (let i = i0; i < Math.min(n, Math.round(rate * 0.62)); i++) {
+        const t = (i - i0) / rate, env = Math.min(1, t / 0.004) * Math.exp(-t / 0.11);
+        mix[i] += 0.3 * env * (Math.sin(2 * Math.PI * f * t) + 0.22 * Math.sin(4 * Math.PI * f * t) + 0.08 * Math.sin(6 * Math.PI * f * t));
+      }
+    }
+  }
+  for (let i = 0; i < audio.length; i++) mix[pre + i] += audio[i];
+  for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mix[i])) * 32767, true);
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// what the app says back: an announcement made (the sign follows it when the page is in front again), the ride over
+// (the stop to get off at passed, the last stop, ended from the notification), the stop chosen in the notification
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  if (m.kind === "ride.ended" && appRide.key != null && (m.key == null || m.key === appRide.key)) appRideGone();
+  if (m.kind === "ride.exit" && appRide.key != null) { appRide.every = !!m.every; localStorage.setItem("tv-ride-every", m.every ? "on" : "off"); showVehicleAgain(); }
+});
+// the card closed by its cross ends the announcements too (another card opening over it does not)
+$("cardClose").addEventListener("click", () => { if (appRide.key != null && shownVehicle?.key === appRide.key) appRideEnd(); });
+// the app's words while the page was asleep: the announcements made are its, the page goes on from there
+document.addEventListener("visibilitychange", () => { if (!document.hidden && appRide.key != null) { appRide.sentAt = 0; APP.post({ op: "ride.hello" }); } });
+
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
 const modeBox = $("tripModes");
@@ -6416,7 +6669,10 @@ locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
   const fail = (err) => {
     delete locBtn.dataset.busy;
-    if (err.code === 1) flash(isIOS
+    // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
+    if (err.code === 1) flash(PHONE_APP
+      ? tr("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
+      : isIOS
       ? tr("Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.")
       : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
     else flash(tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
@@ -7187,6 +7443,12 @@ $("cardFav").addEventListener("click", () => toggleSave("star"));
    blips (they take the spot: the place's own blip under it steps aside), with the name from street level on. A setting
    hides them ("tv-favs"). One small source, so 200 of them cost nothing per frame ---------- */
 const favsOn = () => localStorage.getItem("tv-favs") !== "off";
+// the saved places to the app, for Siri ("Navigiere mit tiny maps nach Hause"): on every change and once at the start
+function favsToApp() {
+  if (!PHONE_APP) return;
+  try { window.__tinymaps?.post({ op: "favs", list: savedList().map((x) => ({ kind: x.kind, name: x.name, pos: x.pos })) }); } catch {}
+}
+favsToApp();
 let FAV_FEATS = [];
 function favFeatures() {
   // one picture per spot: home over work over a heart
@@ -7245,6 +7507,7 @@ function favCityCounts() {
 }
 favCityCounts();
 function favsChanged() {
+  favsToApp();
   favCityCounts();
   favFeatures();
   map.getSource("favs")?.setData(favData());
@@ -7961,6 +8224,7 @@ function choose(i) {
   hideSuggest();
   if (suggestFor === "find") { found(it); return; }
   if (suggestFor === "start") { $("startInput").blur(); setStart(it.pos, it.name); }
+  else if (appGo) { const how = appGo; appGo = null; $("goalInput").blur(); appTake(it, how); }
   else { $("goalInput").value = it.name; $("goalInput").blur(); setWaypoint(it.pos, it.name); map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 }); }
 }
 // the address search on the server (Photon, Nominatim as reserve); its order is kept, the distance is shown
@@ -8161,7 +8425,8 @@ async function heardItems(nbest) {
 function asrModel() {
   const q = new URLSearchParams(location.search), own = { de: "de", en: "en", "es-MX": "es", ja: "ja", "zh-CN": "zh", "zh-TW": "zh", vi: "vi", ar: "ar", fil: "tl" }[LANG];
   const want = q.has("asrtest") && /^[a-z]{2}$/.test(q.get("asrlang") || "") ? q.get("asrlang") : own;
-  return want && typeof WebAssembly === "object" && typeof Worker === "function" && navigator.mediaDevices?.getUserMedia ? want : null;
+  // (in the iOS app the app records: window.__tinymaps.mic, see site/voice-search.mjs listen)
+  return want && typeof WebAssembly === "object" && typeof Worker === "function" && (navigator.mediaDevices?.getUserMedia || window.__tinymaps?.mic) ? want : null;
 }
 function voiceSearch() {
   return vsLoad ??= import(new URL("./voice-search.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => {
@@ -8385,6 +8650,7 @@ async function navRoute() {
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
+  appNavRoute(r);
   // the dot finds its place on the new line from where it is drawn now (see glide)
   glide.mode = null; glide.i = 0; glide.trimS = -1;
   if (nav.fix) snapFix(nav.fix);
@@ -8487,7 +8753,7 @@ function navUpdate() {
   if (left < 25 && d < 60) {
     const next = chargeMod?.arrived();
     if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
-    else { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    else { if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
     stopNav(true);
     if (next) setWaypoint(next.pos, next.name);
     return;
@@ -8823,12 +9089,13 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
-function stopNav(arrived = false) {
+function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
   // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
-  // arrival sentence just queued is still said)
+  // arrival sentence just queued is still said. In the app the app's queue the same: appNavStop)
   if (!arrived) stopVoice();
+  if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
@@ -8847,6 +9114,7 @@ function stopNav(arrived = false) {
   map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
 }
 $("navGo").addEventListener("click", startNav);
+// (no argument: the click event would count as "arrived" and leave the voice talking)
 $("navEnd").addEventListener("click", () => stopNav());
 $("navShare").addEventListener("click", () => { if (nav.on && waypoint) share("nav", $("navShare")); });
 
@@ -8882,8 +9150,11 @@ function navElsewhere() {
 // resume: this window was navigating there before the reload. other: the goal of a navigation already running here
 // or in another window, which the tap replaces
 let takeOther = null;
-function openTake({ resume = false, other = null, title = goalName(), how = [modeName(), access && tripMode === "fuss" ? tr("Barrierefrei") : ""] } = {}) {
+let takeTimer = 0;
+function openTake({ resume = false, other = null, auto = false, title = goalName(), how = [modeName(), access && tripMode === "fuss" ? tr("Barrierefrei") : ""] } = {}) {
   takeOther = other;
+  clearInterval(takeTimer); takeTimer = 0;
+  $("navTakeGo").style.removeProperty("--take-left");
   const box = $("navTake");
   box.classList.toggle("is-replace", !!other);
   $("navTakeLabel").textContent = tr(resume ? "Navigation" : "Geteilte Navigation");
@@ -8898,8 +9169,20 @@ function openTake({ resume = false, other = null, title = goalName(), how = [mod
   document.body.classList.add("taking");
   fitWords($("navTakeTitle"));
   $("navTakeGo").focus({ preventScroll: true, focusVisible: false });
+  // (opened by the app for Siri or another app: it starts by itself after three seconds, the button filling up as it
+  // counts; a tap on it starts at once, the other button stops the count)
+  if (auto) {
+    const go = $("navTakeGo"), t0 = performance.now(), total = 3000;
+    const tick = () => {
+      const left = Math.max(0, total - (performance.now() - t0));
+      go.style.setProperty("--take-left", (left / total).toFixed(3));
+      go.textContent = tr("Startet in {n} s", { n: Math.ceil(left / 1000) });
+      if (!left) { clearInterval(takeTimer); takeTimer = 0; go.style.removeProperty("--take-left"); go.click(); }
+    };
+    tick(); takeTimer = setInterval(tick, 100);
+  }
 }
-function closeTake() { $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
+function closeTake() { clearInterval(takeTimer); takeTimer = 0; $("navTakeGo").style.removeProperty("--take-left"); $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
 $("navTakeGo").addEventListener("click", () => {
   const other = takeOther;
   if (other?.tab && other.tab !== TAB) navChannel?.postMessage({ stop: other.tab });
@@ -9261,10 +9544,15 @@ function loadVoice() {
   // (?de=0 outside Austria: no German voice for the names there. On the world page that is where the navigation
   // starts, as the world page reaches Austria too)
   const here = player.pos || [map.getCenter().lng, map.getCenter().lat], de0 = WORLD && !inAustria(here) ? "&de=0" : "";
+  const t0 = performance.now();
   voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${de0}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${de0}`, location.href).href).then((e) => {
-    voice.engine = e; $("navVoice").dataset.state = "ready";
+    voice.engine = e; voice.failed = false; $("navVoice").dataset.state = "ready";
+    if (APP) console.info(`voice ready in ${Math.round(performance.now() - t0)} ms`);
     playQueue();
-  }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
+  }).catch((err) => {
+    voice.loading = null; voice.failed = true; $("navVoice").dataset.state = "error";
+    if (APP) { console.warn("voice did not load", err?.message || err); playQueue(); }
+  });
   return voice.loading;
 }
 // the voice runs in a worker (tts/worker.mjs), so making a sentence never holds up the map; where a worker cannot
@@ -9297,10 +9585,12 @@ function speak(text, force, cue = false) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
+  // (in the app the app says it, in turn with its own announcements, also with the screen locked: the page renders
+  // the sentence with its voice when it has it, else the phone speaks the text; see playQueue)
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
   voice.queue.push({ text, t: Date.now(), chime: cue });
-  if (!voice.engine) { loadVoice(); return; }
+  if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
   playQueue();
 }
 // the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
@@ -9321,6 +9611,15 @@ function chime(ctx) {
 }
 function stopVoice() { voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
+  // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
+  // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
+  // (Apple's voice, chosen in the settings: the text goes to the app as it is, nothing is rendered here. Else the
+  // page's voice is the voice: while it loads the sentences wait, and when it did not load nothing is said)
+  if (APP && appSystemVoice()) {
+    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+    return;
+  }
+  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); voice.queue = []; return; }
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
@@ -9331,6 +9630,7 @@ async function playQueue() {
         const { audio, rate } = await voice.engine.synthesize(item.text, 0);
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
         if (!voice.on || (voice.gen || 0) !== gen) break;
+        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
         if (voice.ctx.state === "suspended") await voice.ctx.resume();
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
@@ -9362,6 +9662,8 @@ const sayTime = (sec) => {
 $("navVoice").setAttribute("aria-pressed", String(voice.on));
 function setVoice(on) {
   voice.on = on;
+  // (in the app the app's queue too: off stops what it is saying)
+  if (APP) APP.post({ op: "nav.voice", on });
   localStorage.setItem("tv-voice", on ? "on" : "off");
   $("navVoice").setAttribute("aria-pressed", String(on));
   $("setVoice").checked = on;
@@ -9598,8 +9900,94 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   }
 }
 // called on every position fix: announce the next move at fixed distances before it
+/* ---------- navigating in the app (docs/apps.md, "Navigation with the screen locked"; Bogen page "iOS App"): WebKit
+   stops this page when the iPhone is locked, so the app says the moves itself (NavController, NavEngine: the same
+   rules as announce above), in front too, each once. The page hands it the route and its words in the page's
+   language (nav.start, nav.route after a new route), renders the sentences the app asks for with its own voice
+   (nav.need, nav.clip), sends its other words (a speed camera, the bike pushed) as nav.say, and takes the route the
+   app planned while the page slept (nav.rerouted). Only with a voice for the page's language and announcements on;
+   the website is unchanged. ---------- */
+// (var: speak, stopNav and setVoice may run before this line has)
+var appNav = { on: false, gen: 0, sent: new Set() };
+// Apple's voice instead of the page's, only when the person chose it in the settings (group iPhone)
+function appSystemVoice() { try { return !!APP && localStorage.getItem("tv-voice-kind") === "system"; } catch { return false; } }
+// the language Apple's speech uses (only with appSystemVoice)
+function appVoiceLang() { return { de: "de-AT", en: "en-GB", "sr-Latn": "sr" }[LANG] || LANG; }
+function appNavPhrases() {
+  const en = LANG !== "de";
+  const v = (s) => vt(s, { d: "{d}", what: "{what}", then: "{then}", street: "{street}", next: "{next}" }).replace(/[⁨⁩]/g, "");
+  const moves = {};
+  const types = ["turn", "fork", "end of road", "merge", "on ramp", "off ramp", "continue", "new name", "roundabout", "rotary", "roundabout turn", "arrive", "notification"];
+  for (const type of types) for (const mod of ["", ...Object.keys(MOD)]) {
+    moves[`${type}|${mod}`] = en ? sayEn({ type, mod, exit: 0 }) : say({ type, mod, exit: 0 });
+    if (/^(roundabout|rotary|roundabout turn)$/.test(type)) for (let exit = 1; exit <= 8; exit++) moves[`${type}|${mod}|${exit}`] = en ? sayEn({ type, mod, exit }) : say({ type, mod, exit });
+  }
+  moves["*"] = en ? sayEn({ type: "", mod: "" }) : say({ type: "", mod: "" });
+  const dist = {};
+  for (const m of [15, 50, 60, 80, 100, 150, 200, 250, 300, 350, 400, 450, 500]) dist[m] = sayDist(m);
+  return en
+    ? { moves, ahead: v("In {d}, {what}{then}."), now: v("Now {what}{then}."), onto: v("{what} onto {street}"), then: v(", then {next}"),
+        thenArrive: v(", then you have arrived"), goalAhead: v("Your destination is in {d}."), arrived: vt("You have arrived."), rerouting: vt("Finding a new route."), dist }
+    : { moves, ahead: "In {d} {what}{then}.", now: "Jetzt {what}{then}.", onto: "{what} in {street}", then: ", dann {next}",
+        thenArrive: ", dann bist du am Ziel", goalAhead: "In {d} ist dein Ziel.", arrived: "Du hast dein Ziel erreicht.", rerouting: "Route wird neu berechnet.", dist };
+}
+const appNavRouteOf = (r) => ({ line: r.line, seconds: r.seconds || 0, steps: (r.steps || []).map((st) => ({ type: st.type || "", mod: st.mod || "", exit: st.exit || 0, name: st.name || "", loc: st.loc })) });
+function appNavRoute(r) {
+  if (!APP || !HAS_VOICE || !nav.on) return;
+  if (!appNav.on) {
+    appNav.on = true; appNav.gen++; appNav.sent.clear();
+    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: appVoiceLang(), phrases: appNavPhrases() });
+    // (the app says that it took the navigation; without that within 3 s the page announces the moves itself)
+    const gen = appNav.gen;
+    appNav.acked = false;
+    setTimeout(() => { if (appNav.on && appNav.gen === gen && !appNav.acked) { appNav.on = false; console.warn("the app did not take the navigation"); } }, 3000);
+    if (!voice.on) APP.post({ op: "nav.voice", on: false });
+  } else APP.post({ op: "nav.route", route: appNavRouteOf(r) });
+}
+function appNavStop(arrived = false) {
+  if (!appNav?.on) return;
+  appNav.on = false; appNav.gen++;
+  APP.post({ op: "nav.stop", arrived });
+}
+// the sentences the app will say, rendered one by one while the page is in front
+async function appNavClips(texts) {
+  if (appSystemVoice()) return;
+  const gen = appNav.gen;
+  for (const text of texts) {
+    if (gen !== appNav.gen || document.hidden) return;
+    if (appNav.sent.has(text)) continue;
+    let wav = "";
+    try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
+    if (gen !== appNav.gen) return;
+    appNav.sent.add(text);
+    APP.post({ op: "nav.clip", text, wav });
+    await new Promise((r) => setTimeout(r, 30));
+  }
+}
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  if (m.kind === "nav.started") appNav.acked = true;
+  if (m.kind === "nav.need" && appNav.on) appNavClips(m.texts || []);
+  if (m.kind === "nav.ended" && appNav.on) {
+    appNav.on = false; appNav.gen++;
+    if (nav.on) { stopNav(m.reason === "arrived", true); if (m.reason === "arrived") flash(tr("Ziel erreicht.")); }
+  }
+  // the route the app planned while the page slept: the map shows what the app says
+  if (m.kind === "nav.rerouted" && appNav.on && nav.on && m.route?.line?.length) {
+    const r = m.route;
+    nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined; nav.reroute = null;
+    nav.cum = [0];
+    for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
+    setRoute({ line: r.line, walk: [], profile: navProfile(), metres: Math.round(nav.cum[nav.cum.length - 1]), seconds: r.seconds });
+    glide.mode = null; glide.i = 0; glide.trimS = -1;
+    if (nav.fix) snapFix(nav.fix);
+  }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && appNav.on) APP.post({ op: "nav.hello" }); });
 function announce(next, after) {
   if (!next) return;
+  // (in the app the app says the moves, also with the screen locked: see appNav below)
+  if (appNav?.on) return;
   const st = next.st;
   // how far ahead each move is announced, for the speed of each way to travel: a car hears it half a kilometre ahead,
   // a bike about 40 s and 12 s before, someone walking about a minute and a few steps before

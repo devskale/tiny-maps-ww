@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "நீங்கள் இப்போது {city} இல் இல்லை. maps.nenaj.at இல் ஆஸ்திரியாவின் எந்த இடத்திலும் உங்களைப் பார்க்கலாம்.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "நீங்கள் இப்போது {city} இல் இல்லை. அம்புக்குறி அதே இடத்தில் இருக்கும்.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "இருப்பிடம் தடுக்கப்பட்டுள்ளது. iPhone இல்: அமைப்புகள், பிறகு Chrome அல்லது Safari, பிறகு இருப்பிடத்தை “பயன்படுத்தும்போது” என மாற்றி, பக்கத்தை மீண்டும் ஏற்றவும்.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "இருப்பிடம் தடுக்கப்பட்டுள்ளது. உங்கள் தொலைபேசியின் அமைப்புகளில் tiny maps-க்கு அனுமதி வழங்கவும்.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "இருப்பிடம் அனுமதிக்கப்படவில்லை. உங்கள் உலாவியின் தள அமைப்புகளில் அனுமதிக்கவும்.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "இப்போது இருப்பிடம் கிடைக்கவில்லை. வெளியே சென்று மீண்டும் முயலவும்.",
   "{city} mit allen Details öffnen": "{city} ஐ முழு விவரங்களுடன் திற",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "நாடுகள், நகரங்கள், முக்கியச் சாலைகள்",
   "jede Hausnummer, auch ohne Netz": "ஒவ்வொரு வீட்டு எண்ணும், இணைப்பு இல்லாமலும்",
   "jeder Gebäudeteil mit echter Höhe": "கட்டடத்தின் ஒவ்வொரு பகுதியும் உண்மையான உயரத்தில்",
-  "Straßen und Fassaden im Detail": "விரிவான தெருக்கள் மற்றும் முகப்புகள்"
+  "Straßen und Fassaden im Detail": "விரிவான தெருக்கள் மற்றும் முகப்புகள்",
+  "Startet in {n} s": "{n} வி. இல் தொடங்கும்",
+  "Siri und Kurzbefehle": "Siri மற்றும் குறுக்குவழிகள்",
+  "Als Navigations-App": "வழிசெலுத்தல் செயலியாக",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone பாக்கெட்டில் இருந்தாலும் வழிசெலுத்தலும் பயணமும் பேசிக்கொண்டே இருக்கும். அப்போது இசை சற்று குறையும்.",
+  "iPhone-Stimme verwenden": "iPhone குரலைப் பயன்படுத்து",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca-க்கு பதிலாக Apple குரல் பேசும். அது வேறுபட்டு ஒலிக்கும், சில இடம் மற்றும் தெருப் பெயர்களைத் தவறாகச் சொல்லும்."
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

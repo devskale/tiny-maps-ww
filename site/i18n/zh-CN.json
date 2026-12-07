@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "您目前不在{city}。在maps.nenaj.at上，您在奥地利任何地方都能看到自己的位置。",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "您目前不在{city}。箭头会保持在原处。",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "位置权限已被阻止。在iPhone上：打开“设置”，选择Chrome或Safari，将“位置”设为“使用App期间”，然后重新加载页面。",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "位置权限已被阻止。请在手机的“设置”中允许tiny maps使用位置。",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "未允许访问位置。请在浏览器的网站设置中允许。",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "暂时无法获取位置。请到户外再试一次。",
   "{city} mit allen Details öffnen": "查看{city}完整细节",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "国家、城市、主要道路",
   "jede Hausnummer, auch ohne Netz": "每个门牌号，没有网络也可用",
   "jeder Gebäudeteil mit echter Höhe": "每个建筑部分都按真实高度显示",
-  "Straßen und Fassaden im Detail": "详细的街道和建筑立面"
+  "Straßen und Fassaden im Detail": "详细的街道和建筑立面",
+  "Startet in {n} s": "{n} 秒后开始",
+  "Siri und Kurzbefehle": "Siri 与快捷指令",
+  "Als Navigations-App": "作为导航应用",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "即使 iPhone 放在口袋里，导航和随车播报也会继续。音乐会短暂调低。",
+  "iPhone-Stimme verwenden": "使用 iPhone 语音",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "将由 Apple 的语音代替 tiny voca 播报。声音不同，部分地名和街道名会读错。"
  },
  "cats": {
   "sehenswert": "景点",

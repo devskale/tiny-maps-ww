@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "شما اکنون در {city} نیستید. در maps.nenaj.at می‌توانید خودتان را در هر جای اتریش ببینید.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "شما اکنون در {city} نیستید. پیکان سر جای خود می‌ماند.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "دسترسی به موقعیت مسدود است. در iPhone: تنظیمات، سپس Chrome یا Safari، سپس موقعیت مکانی را روی حالت هنگام استفاده از برنامه بگذارید و صفحه را دوباره بارگیری کنید.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "دسترسی به موقعیت مسدود است. در تنظیمات تلفن خود آن را برای tiny maps مجاز کنید.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "اجازه دسترسی به موقعیت داده نشده است. آن را در تنظیمات سایت در مرورگر خود مجاز کنید.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "موقعیت فعلاً در دسترس نیست. در فضای باز دوباره امتحان کنید.",
   "{city} mit allen Details öffnen": "باز کردن {city} با همه جزئیات",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "کشورها، شهرها، جاده‌های اصلی",
   "jede Hausnummer, auch ohne Netz": "هر پلاک، حتی بدون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "هر بخش ساختمان با ارتفاع واقعی‌اش",
-  "Straßen und Fassaden im Detail": "خیابان‌ها و نماهای دقیق"
+  "Straßen und Fassaden im Detail": "خیابان‌ها و نماهای دقیق",
+  "Startet in {n} s": "تا {n} ثانیه دیگر شروع می‌شود",
+  "Siri und Kurzbefehle": "Siri و میان‌برها",
+  "Als Navigations-App": "به‌عنوان برنامهٔ مسیریابی",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "مسیریابی و همراهی حتی با iPhone در جیب ادامه می‌دهند. موسیقی لحظه‌ای آرام‌تر می‌شود.",
+  "iPhone-Stimme verwenden": "استفاده از صدای iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "به‌جای tiny voca صدای Apple صحبت می‌کند. صدایش فرق دارد و بعضی نام‌های مکان و خیابان را اشتباه می‌گوید."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

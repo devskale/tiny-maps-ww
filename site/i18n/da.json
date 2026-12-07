@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Du er ikke i {city} lige nu. På maps.nenaj.at kan du se dig selv overalt i Østrig.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Du er ikke i {city} lige nu. Pilen bliver, hvor den er.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Placering er blokeret. På en iPhone: Indstillinger, derefter Chrome eller Safari, derefter Lokalitet til »Når appen er i brug«, og genindlæs siden.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Placering er blokeret. Tillad den for tiny maps i telefonens indstillinger.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Placering er ikke tilladt. Tillad den i din browsers webstedsindstillinger.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Placering er ikke tilgængelig lige nu. Prøv igen udendørs.",
   "{city} mit allen Details öffnen": "Åbn {city} med alle detaljer",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "lande, byer, store veje",
   "jede Hausnummer, auch ohne Netz": "hvert husnummer, også offline",
   "jeder Gebäudeteil mit echter Höhe": "hver bygningsdel i sin virkelige højde",
-  "Straßen und Fassaden im Detail": "Detaljerede gader og facader"
+  "Straßen und Fassaden im Detail": "Detaljerede gader og facader",
+  "Startet in {n} s": "Starter om {n} s",
+  "Siri und Kurzbefehle": "Siri og Genveje",
+  "Als Navigations-App": "Som navigationsapp",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigation og medkørsel bliver ved med at tale, også med iPhonen i lommen. Musikken skrues kort ned.",
+  "iPhone-Stimme verwenden": "Brug iPhone-stemmen",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "I stedet for tiny voca taler Apples stemme. Den lyder anderledes og udtaler nogle steds- og gadenavne forkert."
  },
  "cats": {
   "sehenswert": "Seværdigheder",

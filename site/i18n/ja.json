@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "現在{city}にいません。maps.nenaj.atならオーストリアのどこにいても現在地を表示できます。",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "現在{city}にいません。矢印は今の位置に残ります。",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "位置情報がブロックされています。iPhoneの場合：「設定」でChromeまたはSafariを選び、「位置情報」を「このAppの使用中」にして、ページを再読み込みしてください。",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "位置情報がブロックされています。端末の「設定」でtiny mapsに位置情報の使用を許可してください。",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "位置情報が許可されていません。ブラウザのサイト設定で許可してください。",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "現在、位置情報を取得できません。屋外でもう一度お試しください。",
   "{city} mit allen Details öffnen": "{city}を詳細表示で開く",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "国、都市、主要道路",
   "jede Hausnummer, auch ohne Netz": "すべての番地、オフラインでも",
   "jeder Gebäudeteil mit echter Höhe": "建物の各部分を実際の高さで",
-  "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に"
+  "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に",
+  "Startet in {n} s": "{n} 秒後に開始",
+  "Siri und Kurzbefehle": "Siri とショートカット",
+  "Als Navigations-App": "ナビゲーション App として",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone をポケットに入れていても、ナビと乗車案内は話し続けます。そのとき音楽は少し小さくなります。",
+  "iPhone-Stimme verwenden": "iPhone の声を使う",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca の代わりに Apple の声が話します。聞こえ方が異なり、一部の地名や通り名を正しく読みません。"
  },
  "cats": {
   "sehenswert": "観光スポット",

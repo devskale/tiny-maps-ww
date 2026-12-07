@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "ขณะนี้คุณไม่ได้อยู่ใน{city} ที่ maps.nenaj.at คุณจะเห็นตำแหน่งของคุณได้ทุกที่ในออสเตรีย",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "ขณะนี้คุณไม่ได้อยู่ใน{city} ลูกศรจะอยู่ที่เดิม",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "ตำแหน่งถูกบล็อก บน iPhone: ไปที่การตั้งค่า แล้วเลือก Chrome หรือ Safari ตั้งตำแหน่งเป็น \"ขณะใช้งาน\" แล้วโหลดหน้านี้ใหม่",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "ตำแหน่งถูกบล็อก โปรดอนุญาตให้ tiny maps ในการตั้งค่าของโทรศัพท์",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "ยังไม่ได้อนุญาตตำแหน่ง โปรดอนุญาตในการตั้งค่าเว็บไซต์ของเบราว์เซอร์",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "ขณะนี้ไม่พบตำแหน่ง โปรดลองอีกครั้งกลางแจ้ง",
   "{city} mit allen Details öffnen": "เปิด{city}แบบรายละเอียดครบ",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "ประเทศ เมือง ถนนสายหลัก",
   "jede Hausnummer, auch ohne Netz": "บ้านเลขที่ทุกหลัง แม้ไม่มีการเชื่อมต่อ",
   "jeder Gebäudeteil mit echter Höhe": "อาคารทุกส่วนตามความสูงจริง",
-  "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด"
+  "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด",
+  "Startet in {n} s": "เริ่มใน {n} วินาที",
+  "Siri und Kurzbefehle": "Siri และคำสั่งลัด",
+  "Als Navigations-App": "เป็นแอปนำทาง",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "การนำทางและการโดยสารยังพูดต่อ แม้ iPhone อยู่ในกระเป๋า เพลงจะเบาลงครู่หนึ่ง",
+  "iPhone-Stimme verwenden": "ใช้เสียงของ iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "เสียงของ Apple จะพูดแทน tiny voca ฟังดูต่างออกไปและออกเสียงชื่อสถานที่และถนนบางชื่อผิด"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Jūs pašlaik neesat šajā vietā: {city}. Vietnē maps.nenaj.at varat redzēt sevi jebkurā vietā Austrijā.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Jūs pašlaik neesat šajā vietā: {city}. Bultiņa paliek savā vietā.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Atrašanās vieta ir bloķēta. iPhone ierīcē: Iestatījumi, tad Chrome vai Safari, tad Atrašanās vieta uz “Lietotnes lietošanas laikā”, un pārlādējiet lapu.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Atrašanās vieta ir bloķēta. Atļaujiet to lietotnei tiny maps tālruņa iestatījumos.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Atrašanās vieta nav atļauta. Atļaujiet to pārlūka vietnes iestatījumos.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Atrašanās vieta pašlaik nav pieejama. Mēģiniet vēlreiz ārā.",
   "{city} mit allen Details öffnen": "{city}: atvērt ar visām detaļām",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "valstis, pilsētas, lielie ceļi",
   "jede Hausnummer, auch ohne Netz": "katrs mājas numurs, arī bez savienojuma",
   "jeder Gebäudeteil mit echter Höhe": "katra ēkas daļa īstajā augstumā",
-  "Straßen und Fassaden im Detail": "Detalizētas ielas un fasādes"
+  "Straßen und Fassaden im Detail": "Detalizētas ielas un fasādes",
+  "Startet in {n} s": "Sāksies pēc {n} s",
+  "Siri und Kurzbefehle": "Siri un Īsceļi",
+  "Als Navigations-App": "Kā navigācijas lietotne",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigācija un brauciens turpina runāt arī ar iPhone kabatā. Mūzika uz brīdi kļūst klusāka.",
+  "iPhone-Stimme verwenden": "Izmantot iPhone balsi",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca vietā runā Apple balss. Tā skan citādi un dažus vietu un ielu nosaukumus izrunā nepareizi."
  },
  "cats": {
   "sehenswert": "Apskates objekti",

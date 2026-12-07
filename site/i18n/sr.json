@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Тренутно сте ван мапе „{city}”. На maps.nenaj.at видите себе било где у Аустрији.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Тренутно сте ван мапе „{city}”. Стрелица остаје где јесте.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Локација је блокирана. На iPhone уређају: „Подешавања”, затим Chrome или Safari, затим „Локација” на „Током коришћења”, па поново учитајте страницу.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Локација је блокирана. Дозволите је за tiny maps у подешавањима телефона.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Локација није дозвољена. Дозволите је у подешавањима сајта у прегледачу.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Локација тренутно није доступна. Покушајте поново напољу.",
   "{city} mit allen Details öffnen": "Отвори детаљну мапу: {city}",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "државе, градови, велики путеви",
   "jede Hausnummer, auch ohne Netz": "сваки кућни број, и без мреже",
   "jeder Gebäudeteil mit echter Höhe": "сваки део зграде у правој висини",
-  "Straßen und Fassaden im Detail": "Детаљне улице и фасаде"
+  "Straßen und Fassaden im Detail": "Детаљне улице и фасаде",
+  "Startet in {n} s": "Почиње за {n} с",
+  "Siri und Kurzbefehle": "Siri и пречице",
+  "Als Navigations-App": "Као апликација за навигацију",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Навигација и вожња настављају да говоре и са iPhone-ом у џепу. Музика се на тренутак утиша.",
+  "iPhone-Stimme verwenden": "Користи глас iPhone-а",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Уместо tiny voca говори Apple-ов глас. Звучи другачије и нека имена места и улица изговара погрешно."
  },
  "cats": {
   "sehenswert": "Знаменитости",

@@ -107,6 +107,13 @@
     <ul class="suggest" id="findList" role="listbox" hidden></ul>
   </div>
 
+  <section class="ride-explain" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
+    <h2 id="rideExplainTitle">Ansagen, während du Musik hörst</h2>
+    <p>Schließ die App ruhig. Vor jeder Haltestelle wird deine Musik kurz leiser, und du hörst die Ansage. Vor deiner Haltestelle kommt eine eigene Ansage, und das Handy vibriert.</p>
+    <p class="ride-explain-note">Dafür braucht tiny maps deinen Standort, auch wenn die App geschlossen ist, bis du aussteigst. Er bleibt auf deinem Handy.</p>
+    <button class="card-route" id="rideAllow" type="button">Standort erlauben</button>
+    <button class="ride-explain-other" id="rideNoLocation" type="button">Ohne Standort, nur bei offener App</button>
+  </section>
   <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
     <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
@@ -159,6 +166,16 @@
         <label class="set-row" id="rowAccess"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
         <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
         <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
+      </div>
+    </details>
+    <details class="set-grp" name="setGroup" id="grpPhone" hidden>
+      <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="20" x="6" y="2" rx="3"/><path d="M10 18h4"/></svg></span><span class="set-gt"><span class="set-gn">iPhone</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+      <div class="set-gb">
+        <p class="set-note">Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.</p>
+        <label class="set-row" id="rowSysVoice"><span>iPhone-Stimme verwenden</span><input type="checkbox" id="setSysVoice" class="switch" aria-describedby="noteSysVoice"></label>
+        <p class="set-note" id="noteSysVoice">Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.</p>
+        <button class="set-row set-link" id="rowSiri" type="button"><span>Siri und Kurzbefehle</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="set-row set-link" id="rowNavApp" type="button" hidden><span>Als Navigations-App</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpLang">

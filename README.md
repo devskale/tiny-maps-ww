@@ -208,6 +208,8 @@ deno run -A local/serve.mjs               # or this: the same Worker on http://l
 first, as online).
 The local server also runs the aircraft relay (`AIR=off` turns it off, `AIR_REPLAY=<file>` plays a recording).
 `local/serve.mjs` is what the portable app runs; `.github/workflows/portable.yml` compiles it for every system.
+The Android and iOS apps carry the site as a bundle (`scripts/app_bundle.py`) and run `worker.js` inside the page,
+without the Worker online: [docs/apps.md](docs/apps.md) is what each app implements.
 
 <details>
 <summary><b>Data, deploy and your own instance</b></summary>
@@ -247,7 +249,10 @@ relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at),
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
+local/           the portable app (serve.mjs); phone/: the apps' layer, their native side for a desktop, its test
+apps/android/    the Android app: one WebView with the bundle; .github/workflows/android.yml builds its APKs
 data/            hand-made inputs
+docs/apps.md     what the Android and iOS apps implement
 docs/img/        the pictures in this file
 ```
 

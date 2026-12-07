@@ -55,6 +55,16 @@ export function setup(o) {
   const quiet = () => { panel.hidden = true; };
 
   let worker = null, ready = null, idle = 0, rec = null, busy = false, lastAudio = null;
+  // A recogniser of the device's own, when the page runs in an app that has one (the iOS app: Apple's speech
+  // recognition on the iPhone, window.__tinymaps.speech; docs/apps.md "Voice search in the app"). It hears the same
+  // samples the page gets while listening and gives readings as the model here does ({ nbest, conf }). For each
+  // listening turn: begin() before, finish() for the readings, cancel() when nothing is to be read. check(lang)
+  // says once whether it has this language (else the model here is used), prepare() fetches its language first.
+  const native = o.native ?? window.__tinymaps?.speech ?? null;
+  let nativeFor = null;
+  // (an app that does not answer within 3 s has none: the model here is used)
+  const nativeOk = () => (native ? (nativeFor ??= Promise.race([native.check(o.lang).then((r) => !!r?.ok, () => false),
+    new Promise((r) => setTimeout(() => r(false), 3000))])) : Promise.resolve(false));
   // the model in its worker: loaded once a session, the worker ended after five idle minutes (memory on a phone)
   function engine(onProgress, runtime = false) {
     clearTimeout(idle);
@@ -92,7 +102,8 @@ export function setup(o) {
     const has = async (path) => ("caches" in self ? !!(await caches.match(new URL(path, location.href).href).catch(() => null)) : false);
     for (const [f, v] of Object.entries(m.files)) if (!(await has(`/asr/${o.model}/${f}`))) bytes += v.bytes;
     let runtime = false;
-    if (!(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
+    // (the iOS app carries ONNX Runtime with the voice: nothing to fetch for it)
+    if (!window.__tinymaps?.mic && !(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
       runtime = true;
       const head = await fetch(`/tts/ort-wasm-simd-threaded.wasm?v=${o.dv}`, { method: "HEAD" }).catch(() => null);
       bytes += Number(head?.headers.get("content-length")) || 15000000;
@@ -135,10 +146,13 @@ export function setup(o) {
 
   // ---------------------------------------------------------------- listening
   async function listen(ctx) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // (in the iOS app the page has no getUserMedia, its address being no secure context: the app records and hands
+    // over the samples at 16 kHz itself, docs/apps.md "Voice search in the app")
+    const app = window.__tinymaps?.mic || null;
+    const stream = app ? null : await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-    const src = ctx.createMediaStreamSource(stream);
-    const ratio = ctx.sampleRate / SR;
+    const src = app ? null : ctx.createMediaStreamSource(stream);
+    const ratio = app ? 1 : ctx.sampleRate / SR;
     const frames = [], levels = new Float32Array(20);
     let carry = new Float32Array(0), pos = 0, n = 0, started = -1, last = -1, loud = 0, quietN = 0, stopped = false;
     // (the room's floor: the quietest frame of the last 1.5 s, so it follows a street that gets louder or quieter)
@@ -148,13 +162,14 @@ export function setup(o) {
     let node;
     const finish = (why) => {
       if (stopped) return; stopped = true;
-      try { node.disconnect(); src.disconnect(); } catch {}
-      for (const tr of stream.getTracks()) tr.stop();
+      try { node?.disconnect(); src?.disconnect(); } catch {}
+      if (stream) for (const tr of stream.getTracks()) tr.stop();
+      app?.stop();
       ctx.close().catch(() => {});
       cancelAnimationFrame(raf);
       const all = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => all.set(f, i * FRAME));
       const speech = started >= 0 ? all.subarray(Math.max(0, (started - PAD) * FRAME), Math.min(all.length, (last + PAD) * FRAME)) : null;
-      resolve({ speech, all, why, frames: frames.length, speechFrames: started >= 0 ? last - started + 1 : 0, rate: ctx.sampleRate });
+      resolve({ speech, all, why, frames: frames.length, speechFrames: started >= 0 ? last - started + 1 : 0, rate: app ? SR : ctx.sampleRate });
     };
     // 16 kHz from the device's rate: each output sample the mean of the input samples it covers
     const take = (block) => {
@@ -180,7 +195,9 @@ export function setup(o) {
       else if (started < 0 && n >= NO_SPEECH) finish("nothing");
       else if (n >= MAX_FRAMES) finish("long");
     };
-    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+    if (app) {
+      await app.start((block) => take(block));
+    } else if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
       await ctx.audioWorklet.addModule(new URL("./asr-capture.js" + Q, import.meta.url).href);
       node = new AudioWorkletNode(ctx, "asr-capture");
       node.port.onmessage = ({ data }) => take(data);
@@ -215,19 +232,23 @@ export function setup(o) {
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
-      const need = ready ? { bytes: 0 } : await missing();
+      const own = await nativeOk();
+      if (own && !(await native.prepare().catch(() => false))) { ctx.close(); say("error", t(19)); return; }
+      const need = own || ready ? { bytes: 0 } : await missing();
       if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
       if (need.bytes > 0) {
         ctx.close();
         if (await ask(need.bytes, need.runtime)) say("info", t(20));
         return;
       }
-      const loading = engine();
+      const loading = own ? null : engine();
+      if (own) native.begin(o.lang);
       quiet();
       say("", t(11), t(13), true); meter.classList.remove("is-still");
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
       try { rec = await listen(ctx); } catch (err) {
         ctx.close().catch(() => {});
+        if (own) native.cancel();
         if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
         else say("error", t(18));
         return;
@@ -236,12 +257,11 @@ export function setup(o) {
       say("", t(12), t(13), true);
       const r = await rec.done; rec = null;
       resetMic();
-      if (r.why === "cancel") { quiet(); return; }
+      if (r.why === "cancel") { if (own) native.cancel(); quiet(); return; }
       lastAudio = r;
-      if (!r.speech || r.speechFrames < 8) { say("info", "", t(16)); return; }
+      if (!r.speech || r.speechFrames < 8) { if (own) native.cancel(); say("info", "", t(16)); return; }
       say("", t(14), "", true); meter.classList.add("is-still");
-      await loading;
-      const res = await recognize(r.speech, 4);
+      const res = own ? await native.finish() : (await loading, await recognize(r.speech, 4));
       // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
       // 1 % of speech and most of the noise that got through the gate)
       const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);

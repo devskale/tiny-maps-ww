@@ -27,6 +27,15 @@
   Cache-Control: no-cache
 /tts/*
   Cache-Control: public, max-age=31536000, immutable
+/app/f/*
+  Cache-Control: public, max-age=31536000, immutable
+/app/manifest.json
+  Cache-Control: no-cache
+/app/manifest.sig
+  Cache-Control: no-cache
+  Content-Type: text/plain; charset=utf-8
+/app/version.json
+  Cache-Control: no-cache
 /asr/*
   Cache-Control: public, max-age=31536000, immutable
 /i18n/*

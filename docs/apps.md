@@ -1,0 +1,611 @@
+# tiny maps in the Android and iOS apps
+
+The apps show the website in a WebView, from a bundle of its files inside the app. They never ask maps.nenaj.at,
+world.nenaj.at or their Cloudflare Worker, so they keep working when the site is down or over its daily request
+limit. Two things still come from the internet:
+
+- the map tiles and their fonts, straight from `https://tiles.openfreemap.org` (it sends CORS headers), as on the web;
+- live departures, routes and the address search from the open services the Worker asks online. They send no CORS
+  headers, so the page cannot ask them itself: it asks the app, through one endpoint on the app's own address,
+  `/__up/`, and the app asks the service.
+
+`worker.js` runs inside the page (`local/phone/layer.mjs`): a request of the page to `/api/...` never reaches the
+native side. The native side only serves files and `/__up/`, and nothing else.
+
+## Building the bundle
+
+```sh
+python3 -I scripts/app_bundle.py [out]      # default build/phone (not in git)
+```
+
+Python 3 is all it needs. It copies `site/`, runs `scripts/stamp.py` and `scripts/pages.py` on the copy (the checkout
+stays as it is) and writes about 110 MB in some 3,100 files. Build it again after any change to `site/`, `worker.js`
+or `local/phone/layer.mjs`, and copy the directory into the app as it is (Android: an assets folder, iOS: a folder
+reference in the app bundle). `phone/app.json` names the build (`stamp`).
+
+Two data sets are not in git: Wien's detailed building model (`site/data/wien/bkm/`, about 55 MB,
+`scripts/fetch_bkm.py`) and every address in Austria (`site/data/at/a/`, about 57 MB, `scripts/addresses.py`).
+`--data <a site folder>` takes them from a checkout that has them (`--data ~/Work/tiny-vienna/site`). Without the
+buildings the setting "Detaillierte Gebäude in Wien" is hidden in the apps; without the addresses an address at a
+point comes from `/api/reverse` in the app (Photon and Nominatim). With both the bundle is about 220 MB, 105 MB
+compressed: under Google Play's 200 MB for an app's base download.
+
+The legal notice and privacy policy belong to whoever publishes the apps and stay out of git, as the website's do.
+`--legal <folder>` (default `~/.config/tiny-maps/legal`) takes `impressum.html`, `datenschutz.html`, `legal.html`,
+`privacy.html` and `legal.css` written for the apps (they talk to the services directly, not through Cloudflare, and
+have no analytics); the map pages then link them at `/impressum` and so on. Without them the pages show no such links.
+
+Each map page gets the website's security policy as a `<meta http-equiv="Content-Security-Policy">`, first in the head,
+with the page's inline style and start script allowed by their hashes (made after every other change to the page) and
+without what only the website has (Cloudflare's analytics and bot check, `frame-ancestors`). `'self'` is the app's own
+address; `tinymaps://app` is named as well, should WebKit not count its scheme as `'self'`.
+
+## What is in it
+
+The bundle directory is the root of the app's address: the file `<bundle>/app.js` is `/app.js`.
+
+| Path | What it is |
+| --- | --- |
+| `c/<slug>.html`, `<land>.html` | the map pages (the world, the nine cities and the capitals with live transit from `c/`, every country and capital as `scripts/pages.py` writes them), marked `data-app="phone"`, the layer their first script |
+| `404.html` | the not-found page |
+| `phone/app.json` | what the native side reads: the route table, the services for `/__up/`, the content types |
+| `phone/layer.mjs`, `phone/worker.mjs` | the layer, and `worker.js` with the layer's `fetch` and `caches` |
+| everything else | the site's own files: code, styles, fonts, data, voices, sounds |
+
+Fields of `phone/app.json`:
+
+- `routes`: request path to file, for the pages: `/`, `/index.html` and `/welt` are the world (`c/welt.html`), `/wien`
+  and `/wien/` are Wien, the same for the other cities, `/oesterreich` Austria as an island, `/deutschland`,
+  `/rom` ... the countries and capitals, the website's short addresses (`/germany`) the same page, `/pixel/` the
+  pixel map; the legal pages (`/impressum` ...) when the build had them.
+- `notFound`: the page for every path that is no file (`404.html`).
+- `types`: file extension to `Content-Type`. Every file in the bundle has one of these extensions, and every path is
+  plain ASCII (`A-Z a-z 0-9 . _ - /`): nothing to decode.
+- `upstream`: `path` (`/__up/`), `hosts` (the only hosts `/__up/` asks), `userAgent`, `timeoutSeconds` (20),
+  `maxRedirects` (3), `origins` (host to the `Origin` header the request carries: tiny maps' own relays, below).
+
+tiny maps' own relays (`air.nenaj.at` for aircraft, `rail.nenaj.at` for live trains, `charge.nenaj.at` for the
+charging status) are asked by the page itself on the website and answer only the website's pages (CORS for
+`https://maps.nenaj.at` and `https://world.nenaj.at`). A page on the app's own address is none of them, so in the
+apps the page asks them through `/__up/` (the bundle marks the pages `data-air="/__up/air.nenaj.at"`,
+`data-rail=...`, `data-charge=...`, only for the relays the website uses: a relay whose `*_ONLINE` constant in
+`site/app.js` is empty stays off), and the app asks them with `Origin: https://maps.nenaj.at`. No other service
+gets an `Origin`, and the relays stay as strict as they are.
+- `stamp`: the build, `format`: 1 for this layout.
+
+## The app's address (origin)
+
+Everything comes from one origin: the pages, every file and `/__up/`.
+
+- Android: `https://appassets.androidplatform.net`, the domain androidx.webkit's `WebViewAssetLoader` reserves (it is
+  never a real site). Intercept every request to it, in `shouldInterceptRequest` or with a `PathHandler` for `/`.
+- iOS: a scheme of the app's own through `WKURLSchemeHandler`, `tinymaps://app`.
+
+Open `<origin>/` for the world, `<origin>/wien` for Wien, `<origin>/oesterreich` for Austria. The pages move between
+each other by themselves, and a page changes its path with `history.replaceState` when it flies into a city, so a
+reload asks `/graz`: the route table has it. The iOS app opens the world over the phone's own country (a script at
+document start sets `data-country` from the phone's region, as the Worker does online from the visitor's).
+
+## Answering a request
+
+Only GET (and HEAD for files); any other method: 405. For each request to the origin, with the query and fragment
+left out and the path percent-decoded once:
+
+1. The path begins with `/__up/`: ask the service (next section).
+2. The path is a key of `routes`: that file.
+3. The path names a file of the bundle (no path segment may begin with `.`): that file.
+4. Anything else: `notFound` with status 404.
+
+A file goes out with status 200 and the `Content-Type` of its extension from `types` (`text/javascript` for `.mjs`
+too: a module script served as anything else does not run). No other header is needed.
+
+## /__up/
+
+`GET /__up/<host><path>?<query>` is a GET to `https://<host><path>?<query>`.
+
+- `<host>` is the path segment after `/__up/`. It must be one of `upstream.hosts` exactly; anything else is answered
+  with 403 and not asked. `<path>` is the rest of the path, from its `/` on (`/` when empty).
+- Path and query go on exactly as they came, still percent-encoded. Do not decode and encode again (Android:
+  `Uri.getEncodedPath()` and `getEncodedQuery()`; iOS: `URLComponents.percentEncodedPath` and
+  `percentEncodedQuery`). The query can repeat a name (`stopId=1&stopId=2`) and can carry JSON (`json=%7B...`).
+- The request carries the header `User-Agent: <upstream.userAgent>` and nothing of the page's request: no other
+  header, no cookie (no cookie store at all), no cache (always ask the service).
+- Redirects: followed up to `maxRedirects` times, and only to an `https://` address whose host is on the list, without
+  a port. Any other redirect: 502.
+- At most `timeoutSeconds` for the whole exchange, redirects and a second try included: 504 after that.
+- No answer at all, or an answer whose body breaks off (connection, DNS or TLS failure): ask once more, then 502. An
+  answer with an error status is passed on, never asked again. Why: with Deno's HTTP/2 client (the desktop stand-in
+  below), a connection to `data.wien.gv.at` that had been idle for a moment broke off the requests sent on it,
+  and the roadworks failed in two of five test runs; the second try opens a new connection. Whether the phones'
+  clients run into the same is not known.
+- The answer to the page: the service's status (never a 3xx, see above), its body unchanged, and its `Content-Type`
+  when it sent one. No other header. The answers measured were 1 to 50 KB; the largest are the live times of many
+  platforms at once (about 10 KB per platform, and worker.js asks at most 120: an estimate of up to about 1 MB).
+- Several requests run at the same time: answer each as it comes, none waits for another.
+
+Android: `WebResourceResponse` needs a reason phrase and refuses 3xx codes. It takes the MIME type and the charset
+apart, for the bundle's files as for `/__up/`: `text/html; charset=utf-8` from `types` is `text/html` and `utf-8`,
+`application/json;charset=UTF-8` from a service is `application/json` and `UTF-8`. `shouldInterceptRequest` runs off
+the main thread, so the request to the service may block there. iOS: when WebKit stops a task (`webView(_:stop:)`,
+the page gave up), cancel its request and never answer that task again.
+
+The services on the list, all asked by `worker.js`: `www.wienerlinien.at` (departures, Öffi trips, live times,
+disruptions), `routing.openstreetmap.de` (car, bike and walking routes), `valhalla1.openstreetmap.de` (walking and
+wheelchair routes, speed limits), `photon.komoot.io` and `nominatim.openstreetmap.org` (address search),
+`gbfs.nextbike.net` (WienMobil bikes), `data.wien.gv.at` (roadworks). A host `worker.js` names that is not on the
+list stops `scripts/app_bundle.py`, so the list grows only on purpose.
+
+The user agent is `nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)`. It names the app and its source,
+as the services' fair-use rules ask. It does not begin with "tiny": `data.wien.gv.at` answers every user agent that
+begins with "tiny" with an empty error 500 (seen on 2026-12-04, `tiny-maps-app/1.0` included).
+
+## What the page expects of the WebView
+
+- JavaScript with ES modules and `import()`, module Web Workers (MapLibre's from `/maplibre-gl-worker.mjs`), WebGL,
+  WebAssembly (the German voice), `localStorage` for the settings, `fetch` with CORS to `https://tiles.openfreemap.org`.
+- No service worker. The pages register none inside the apps (`data-app`), and the bundle has no `sw.js`; do not set
+  one up from the native side either.
+- Location: the location button and navigation use `navigator.geolocation`. Android: the location permission at
+  runtime, `setGeolocationEnabled(true)` and `WebChromeClient.onGeolocationPermissionsShowPrompt` allowing the app's
+  origin. iOS: `NSLocationWhenInUseUsageDescription` in Info.plist.
+- Sound: spoken directions and sound effects start after a tap. iOS: `allowsInlineMediaPlayback`.
+- Links to other sites (OpenStreetMap, the services' pages, nenaj.at, the credits open them with `target="_blank"`)
+  open in the system browser; links within the origin stay in the WebView (Android: `shouldOverrideUrlLoading`,
+  iOS: `decidePolicyFor` and `createWebViewWith` for new windows).
+- Sharing: the page calls `navigator.share({ title, url })` on touch screens where there is one, else
+  `navigator.clipboard.writeText(url)`. The address it shares is the same view on the website
+  (`https://maps.nenaj.at/wien#map=...`), never the app's own.
+- Edge to edge: the page uses `viewport-fit=cover` and the safe-area insets itself. Keep the text zoom at 100 %
+  (Android: `settings.textZoom = 100`); the page has its own text size setting.
+- Android: the back button goes back in the WebView's history while it can.
+
+Nothing has run in WebKit yet (the desktop stand-ins below are Chromium, as Android's WebView is). The iOS app
+answers byte ranges and brings its own location, sharing and wake lock (see "The iOS app"). Check each of these on a
+phone:
+
+- The origin `tinymaps://app`: that WebKit treats it as one origin for the pages, their module scripts, `fetch` to
+  `/__up/` and `localStorage`, and that `location.origin` is `tinymaps://app`.
+- MapLibre finds its worker by itself only on http and https. On the app's own scheme the page names it
+  (`tinymaps://app/maplibre-gl-worker.mjs?v=...`), so WebKit must load that module worker through the scheme handler:
+  check that the map draws.
+- Sound effects and the radio's announcements: WebKit's audio element may ask byte ranges (`Range: bytes=...`); the
+  app answers them with 206, `Content-Range` and `Accept-Ranges: bytes`. Check that they play.
+- Location, sharing and the screen kept on during navigation, through bridge.js on the app's own scheme.
+
+## Trying it on a desktop computer
+
+`local/phone/serve.mjs` is the native side in Deno, rule by rule as above, on `http://127.0.0.1`.
+`local/phone/test.mjs` opens Wien from it in Chromium and checks live vehicles, a station's departures, an address
+search, a walking route, an Öffi trip and a car route with speed limits, with no request to maps.nenaj.at or
+world.nenaj.at, no `/api/` request leaving the page, no service worker and no console error.
+
+```sh
+python3 -I scripts/app_bundle.py "$TMPDIR/phone"
+PORT=9430 deno run -A local/phone/serve.mjs "$TMPDIR/phone" > "$TMPDIR/serve.log" &
+node local/phone/test.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9430 "$TMPDIR/serve.log"
+```
+
+## What the apps do not have
+
+- The speed limit sign on long drives: `worker.js` asks Valhalla for the limits with a POST, which the layer turns into
+  a GET. Valhalla's server refuses addresses of about 8 KB and more (measured: 7.8 KB passed, 10.3 KB did not), so a
+  request longer than 7.8 KB is not sent and that route has no sign; that is about 1,000 to 1,300 points of the route
+  (measured with test lines; how many kilometres that is depends on the road).
+- The list pages (`/orte`, `/en/places`), the sitemap and the link previews stay on the website.
+- No web analytics.
+- The Worker's per-address limits count per app: a guard for the services' fair use.
+- The live times come every 30 s for the vehicles on the map and after 10 s for new ones (`LIVE_EVERY` 30 and
+  `LIVE_FRESH` 10 in the layer's `env`), as on your own computer: in an app one person asks, and the website's slower
+  pace only protects the Worker's daily limit, which the apps do not use.
+
+## Riding along
+
+In the apps a ride along goes on with the app closed: the person picks the stop to get off at ("Hier aussteigen" in
+the vehicle's stop list), chooses whether every stop is announced or only that one, closes the app and listens to
+music; before each stop the music goes quieter for the announcement, and before the stop to get off at there is an
+announcement of its own and the phone vibrates. The screens are on the page "Apps" of the Bogen file "tiny vienna".
+The website is unchanged.
+
+The page and the app share the work:
+
+- `site/app.js` hands the app the trip when the ride starts (`ride.start`: line, direction, colour, each stop with
+  its name, place, time by the vehicle's real time where the map knows it, and its platforms, the next stop, the stop to
+  get off at, every stop or not, and the app's words for its notification in the page's language). It renders the
+  announcements with its own voice (tiny-voca-de, tiny-voca in English), the stop to get off at first, then the next
+  twelve stops in order, each as a WAV with the chime before it, and hands each over with its text (`ride.clip`).
+  While it is in front it tells the app when the vehicle left a stop (`ride.say`) and the times every 10 s
+  (`ride.times`); the choice of stop (`ride.exit`) and the end (`ride.stop`) as they happen.
+- The app says every announcement of the ride itself, in front too, and only once each: `RideEngine` (Android
+  `RideEngine.kt`, iOS `AppCore/RideEngine.swift`, the same rules) says which stop is due. A stop is announced when
+  the vehicle has left the stop before it, as on board: with a fresh position (at most 30 s old, accurate to 150 m) on
+  the stretch the vehicle is on (within 200 m of the line from the stop it left to the next) when the person was at
+  that stop and is now 100 m from it, or is past it towards the next; otherwise (the U-Bahn underground, no location
+  allowed, or the person waiting at a stop further ahead to board there) 20 s after the vehicle's time there. The ride ends when the stop to get off at is
+  left (or was reached three minutes ago), at the last stop, after 90 minutes without a stop left, or by "Fahrt
+  beenden". While the page sleeps the app asks the Wiener Linien for the next two stops' real times every 30 s and
+  moves the times of the stops after them by as much.
+- An announcement without a clip (one not rendered yet, a language without the page's voice) is said by the phone's
+  speech engine from its text.
+- The app answers with `tinymaps` events in the page: `ride.said`, `ride.ended`, `ride.exit` (changed in the
+  notification), `ride.permission`.
+
+The channel: on iOS `bridge.js` and the message handler `tinymaps`; on Android `res/raw/bridge.js` (a document-start
+script) and the message listener `tinymapsNative`, both only for the app's own origin and main frame. In the page
+`window.__tinymaps.post({ op: "ride...." })` sends, a `tinymaps` event on `window` receives.
+
+Android: `RideService`, a foreground service of the type location, started while the app is in front with the
+location allowed while in use (no background location permission, no Google services: Android's own
+`LocationManager`), with the notification "Du fährst mit der 6 Richtung Burggasse-Stadthalle", the next stop, the stop
+to get off at and the buttons "Fahrt beenden" and "Nur Ausstieg ansagen". `Announcer` asks for the audio focus
+`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (usage navigation guidance, content speech) for each announcement and gives it
+back after it, so Android makes the music quieter and brings it back. The ride goes on when the app is swiped away
+from the recent apps; the notification ends it.
+
+iOS: `RideController` keeps Core Location running in the background (`UIBackgroundModes` location and audio,
+`allowsBackgroundLocationUpdates`, no automatic pause, the blue indicator), which keeps the app alive for the ride
+with the permission "While Using". After a ride that ended at its stop, the next ride (started in front) asks once for
+"Always"; with it the next stops and the stop to get off at are also watched as regions (at most 20), so iOS can start
+the app again there should it have ended it. The ride is kept on the device while it lasts (the trip, where it is,
+what was said, the clips, `Application Support/ride/`), so a ride started again that way goes on where it was.
+Each announcement sets the audio session to `.playback` (mode `.voicePrompt`) with `.duckOthers` and
+`.interruptSpokenAudioAndMixWithOthers`, plays, and deactivates it with `.notifyOthersOnDeactivation`, so the music
+comes back up. The stop to get off at vibrates three times. Swiping the app away on an iPhone ends it and its position
+updates; with "Always" the next watched stop starts it again and the kept ride goes on, without it the ride ends there.
+
+Tested so far:
+
+- `apps/ride-fixtures.json` (`scripts/ride_fixtures.py`): six rides (every stop with a position and walking away at
+  the stop, only the stop to get off at underground, the page in front, only the last stop, a stale position, turned
+  on at a stop further ahead and boarding there); the
+  Android test (`gradlew testDebugUnitTest`) and the iOS test (`swift test`) run the same rides.
+- On the Android 16 emulator (Tomacco): the explainer, the location and notification prompts, the stop chosen in the
+  list, then the app in the background while a GPX ride on the 6 from Eichenstraße to Westbahnhof played (Tomacco
+  `gpx.play`): every stop announced with the page's voice as the position left the stop before it, each under the
+  transient may-duck focus (`dumpsys audio`), the real times moved by the Wiener Linien's, "Please get off here" at
+  Westbahnhof, the ride over after walking away, the notification gone.
+- Only a phone can show: the music really ducking under the announcement (the emulator plays no music), the
+  vibration, and on an iPhone everything of `RideController` (the virtual iPhone did not start on 2026-12-04).
+
+## The Android app
+
+`apps/android`: Kotlin, one Activity with a WebView, built with the Gradle wrapper (Gradle 9.6.1 and the Android
+Gradle plugin 9.5.3, which compiles the Kotlin itself). Application id `at.nenaj.tinymaps`, Android 8.0 (API 26) and
+newer, built for and targeting Android 16 (API 36), the level Google Play requires since 31 August 2026. No analytics
+and no Google services: WebView's Safe Browsing and its usage statistics are switched off, the location comes from
+Android's own `LocationManager`, and the app keeps no cookies.
+
+- The bundle lies in the APK's assets as `www/`. Build it into `apps/android/app/bundle/www` before Gradle runs; it is
+  not in git, and the build stops when it is missing.
+- `AppServer.kt` is the native side of this contract: androidx.webkit's `WebViewAssetLoader` on
+  `appassets.androidplatform.net` with one handler for `/` (the route table, every file with its type from
+  `phone/app.json`, `404.html`), and `/__up/` with `HttpURLConnection`. An answer of a service is read up to 4 MB
+  before it goes to the page, so a body that breaks off can be asked again; a larger one streams on as it comes.
+- `MainActivity.kt`: the WebView's settings, Android's location permission (asked the first time the page wants the
+  location, for the app's own origin only), links to other sites in the browser, the back button through the page's
+  history, the page's channel (`res/raw/bridge.js`: the system's share sheet, which Android's WebView lacks, and riding
+  along), links to the website opened in the app. Turning the phone, a keyboard or dark mode do not load the page
+  again.
+- The page lies between the status bar and the navigation bar, with the HUD's dark ink behind both: on the Android 16
+  emulator the WebView handed the page no safe-area insets (the search bar lay under the clock), so the app pads the
+  WebView by the system bars, the display cutout and the keyboard itself.
+- Riding along with the app closed: `RideHub`, `RideEngine`, `RideService`, `Announcer` (see "Riding along").
+- The launcher icon is `apps/icon-1024.png`; `apps/android/icon.py` puts it into the 66 dp every launcher shows whole.
+
+Debug builds also write the page's console to the log (`adb logcat -s TinyMaps`), one line for every answer of
+`/__up/`, `map ready: <city>` once a map is up, and the ride's steps (`ride: ...`). Their pages can be inspected with
+`chrome://inspect`, and they open another page when asked (`adb shell am start -n at.nenaj.tinymaps/.MainActivity
+--es page /wien`; a shared link's hash works there too).
+
+### Building it
+
+On GitHub: the workflow "android app" (`.github/workflows/android.yml`) runs for every release (called by
+`release.yml`), by hand under Actions, and for a push to a branch `apps/...`. It builds the bundle,
+`tiny-maps-android-unsigned.apk` and `tiny-maps-android-unsigned.aab` (release) and `tiny-maps-android-debug.apk`,
+runs the ride engine's test, checks that every file of the bundle is in all three, and starts the debug APK on an
+Android 16 emulator, where the maps of Austria, Wien and the world have to come up. The artifact `android` holds the
+files, `android-emulator` a screenshot and the log of every page. `release.yml` attaches the unsigned APK and AAB to
+the release once both the release and this workflow are done; the release never waits for the app. Its bundle has
+neither the data that is not in git nor the legal pages (see "Building the bundle").
+
+On a computer with the Android SDK (platform 36) and JDK 17 or newer:
+
+```sh
+python3 -I scripts/app_bundle.py apps/android/app/bundle/www --data ~/Work/tiny-vienna/site
+cd apps/android && ./gradlew testDebugUnitTest bundleRelease assembleRelease \
+  -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1
+# -Ptinymaps.buildDir=/some/other/disk/build puts the build output elsewhere
+```
+
+### Signing a release
+
+The upload key was made with Tomacco (`release.keystore`): `~/.config/tiny-maps/release.keystore`, alias `upload`,
+RSA 4096, valid until 2054, its password in `~/.config/tiny-maps/release.keystore.password` beside it. Neither ever goes
+to GitHub or into this repository. Keep a copy of both somewhere safe: with Play App Signing Google keeps the key that
+signs the app on phones, and a lost upload key can be reset in Play Console; for an APK handed out directly, every
+update needs this same key.
+
+```sh
+tomaccoctl call release.sign '{"path":"<app-release.aab>","output":"<tiny-maps-1.0.0.aab>",
+  "keystore":"<home>/.config/tiny-maps/release.keystore","password_file":"<home>/.config/tiny-maps/release.keystore.password","alias":"upload"}' --wait
+tomaccoctl call release.verify '{"path":"<tiny-maps-1.0.0.aab>"}'
+```
+
+The same signs the release APK for people who install it themselves (`adb install`, or open the file on the phone).
+The debug APK of a workflow run is signed with a key of that run: installing it over an app with another signature
+fails, so uninstall the app first.
+
+## The iOS app
+
+`apps/ios` is a SwiftUI app with one `WKWebView`, built on Linux with [xtool](https://github.com/xtool-org/xtool) from a
+Swift package (`Package.swift`, `xtool.yml`, `Info.plist`). Bundle id `at.nenaj.tinymaps`, name "tiny maps", iOS 17 and
+newer, the iPhone only for now (the App Store would want iPad screenshots and an iPad check first), every orientation
+but upside down. The icon is `apps/icon-1024.png`. `TinyMaps.entitlements` asks for the associated domains
+maps.nenaj.at and world.nenaj.at (universal links, see "Links that open the app").
+
+```sh
+python3 -I scripts/app_bundle.py apps/ios/Web --data ~/Work/tiny-vienna/site   # the bundle, as the folder Web
+                                                  # (not in git; a real folder: xtool copies a symlink as a symlink)
+cd apps/ios
+xtool dev build                                   # xtool/TinyMaps.app, unsigned
+xtool dev build --configuration release --ipa     # xtool/TinyMaps.ipa, unsigned
+xtool dev run                                     # signed, onto a connected iPhone (needs the Apple account xtool
+                                                  # is logged in with: it sets up the app's id and a profile there)
+swift test                                        # AppCore on Linux; TINYMAPS_BUNDLE=$PWD/Web also checks every file
+```
+
+`Sources/AppCore` is everything without WebKit, so `swift test` runs it on Linux: `Router` (which file or service
+answers an address, by the rules of "Answering a request"), `ByteRange`, `UpstreamClient` (`/__up/`) and `RideEngine`
+(see "Riding along"). Besides the files below, `RideController.swift` keeps a ride along going with the app closed.
+`Sources/TinyMaps` is the app around it:
+
+- `SchemeHandler.swift`: `tinymaps://app`. Files are read away from the main thread and go out with their type from
+  `types`, `Content-Length` and `Accept-Ranges: bytes`; a request with one byte range gets 206 and `Content-Range`
+  (WebKit's audio element plays the radio's announcements from such requests), one that starts past the end 416.
+  A task WebKit stops is never answered again, and its request to a service is called off.
+- `/__up/` (`Upstream.swift` in AppCore): an ephemeral `URLSession` without a cookie store, credentials or cache, the
+  app's user agent and no header of the page. The session follows no redirect: each one is checked against the list
+  (https, no port, at most `maxRedirects`), anything else is 502. One time limit (`timeoutSeconds`) for the whole
+  exchange, 504 after it; no answer, or one that broke off, is asked once more, an error status never.
+- `MapView.swift`: the web view. Edge to edge (`contentInsetAdjustmentBehavior = .never`, so the page gets the safe
+  area insets), no bounce, no back and forward swipes, no link previews, `allowsInlineMediaPlayback` and no tap needed
+  for sound (navigation speaks by itself), the sea's colour behind the page while it loads, the status bar dark over
+  Austria and the cities and light over the world. Pages of the app stay in the one web view, also those meant for a
+  new window; http, https, mail and phone links open in Safari and their apps. When iOS ends the page's process, the
+  page loads again where it was. Debug builds can be inspected with Safari on a Mac.
+- `bridge.js` and `Bridge.swift`: what the page cannot have on the app's own scheme (below).
+
+### No secure context
+
+A scheme handled by a `WKURLSchemeHandler` is not one WebKit counts as secure, and the host `app` is not
+`localhost`, so a page on `tinymaps://app` is no secure context (expected from WebKit's rules, not yet seen on a
+phone). The app does not depend on either answer. What the page and `worker.js` would need a secure context for, and
+what the app does:
+
+| What | Who uses it | In the iOS app |
+| --- | --- | --- |
+| `navigator.geolocation` | the location button, navigation | refused by WebKit: bridge.js answers it from Core Location |
+| `navigator.share`, `navigator.clipboard` | the share button | not there: bridge.js opens the share sheet, or copies to the pasteboard |
+| `navigator.wakeLock` | navigation keeps the screen on | not there: bridge.js turns the idle timer off while a lock is held |
+| `crypto.subtle` | `worker.js`, only for the security policy of its HTML pages | not needed: the layer runs only `/api/` requests through `worker.js` |
+| service worker, Cache Storage | the website keeps its files on the device | not needed: the pages register none in the apps, the layer brings its own `caches.default` |
+
+The app puts `bridge.js` into each of its pages before their own scripts (a `WKUserScript` at document start, main
+frame only). It stands in for `navigator.geolocation`, `navigator.share`, `navigator.canShare`, `navigator.clipboard`
+and `navigator.wakeLock`, even where WebKit would have them, so the page meets the same behaviour on every iOS version
+and the position needs one permission prompt only, the app's. It asks the app through the message handler `tinymaps`
+(only from the app's own pages, main frame), and the app answers through `window.__tinymaps.answer()`:
+
+- The position: permission is asked at the first request, not at launch (`NSLocationWhenInUseUsageDescription`, in
+  English in `Info.plist` and in German in `Localized/de.lproj`). Core Location runs while a request is open: to 100 m
+  for the quick first fix, as precisely as it can when `enableHighAccuracy` asks for it, and stops when none is left.
+  A request takes only a position no older than its `maximumAge` (Core Location may first hand over one it kept); the
+  time limit counts from the permission on, as in browsers; a direction or speed Core Location does not know is
+  `null`. A refused permission is error 1 (in both apps the page then asks to allow it for tiny maps in the phone's
+  settings, since the phone asks only once), a time limit passed is 3.
+- Sharing: the share sheet with the address the page shares (on an iPad as a popover from the middle of the map);
+  closing it rejects with `AbortError`, as in browsers.
+- The wake lock: held while navigation runs, released when the page is hidden (app.js asks again when it comes back).
+  A new page ends whatever the old one held.
+
+`apps/ios/Tests/bridge.mjs` runs the bundle in Chromium with all of the table taken away and a stand-in for the app's
+side, and checks the page with bridge.js (live vehicles and an address search through `worker.js`, the location
+button, a refused permission, time limits, `watchPosition`, sharing, the wake lock):
+
+```sh
+python3 -I scripts/app_bundle.py "$TMPDIR/phone"
+PORT=9430 deno run -A local/phone/serve.mjs "$TMPDIR/phone" > "$TMPDIR/serve.log" &
+node apps/ios/Tests/bridge.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9430
+```
+
+### Languages
+
+The page picks its language from `navigator.languages`. A web view may report only the languages an app declares,
+so `Info.plist` lists the page's 51 languages in `CFBundleLocalizations` (with `CFBundleAllowMixedLocalizations`).
+Check on a phone set to another language that the page follows it.
+
+### Still open
+
+- Signing: `xtool dev build --sign` signs with the Apple account xtool is logged in with, but only for development: a
+  development profile for the account's registered devices, `get-task-allow`, and an app id of xtool's own making
+  instead of `at.nenaj.tinymaps`, without the associated domains. The
+  App Store needs a distribution signature for `at.nenaj.tinymaps`: Tomacco's `ios.store_ship` builds and signs it from
+  this xtool project with an App Store Connect key (the `.p8` file stays the owner's) and validates it offline.
+- The App Store reads the icon from an asset catalog. xtool on Linux makes none: the app carries the 1024 px icon as a
+  file (`CFBundleIconFiles`), which a phone shows; `ios.store_ship` is where an asset catalog has to come from.
+- Nothing of the iOS app has run yet: the virtual iPhone did not start on 2026-12-04 (its guest tools did not install),
+  and installing on a phone waits for the owner. The Swift code compiles for iOS (xtool, iOS 26 SDK) and AppCore's
+  tests, the ride engine's included, pass on Linux.
+
+## Siri, other apps and navigation with the screen locked (iOS)
+
+Design: Bogen file "tiny vienna", page "iOS App" (every screen and a written spec).
+
+### Opening the map from outside
+
+`Router.swift` (`AppRouter`) is the one way in for Siri, the Shortcuts app and other apps. It loads the map page open
+now (the world when none is) anew, with `?go=<n>` (so the web view really loads it) and a fragment the page reads at
+its start:
+
+| Fragment | What the page does |
+| --- | --- |
+| `#ziel=<lon,lat>&zn=<name>&navi&los` | the route there and the start sheet, which starts the navigation by itself after three seconds (`los`, only in the apps); the start button fills up as it counts, the other button stops it |
+| `#suche=<words>&navi&los` | the words searched as if typed: a saved place of that name, else the only place of the map with exactly that name, else the address search's answer when it gives one, is taken at once; more than one: the planner's list, the nearest first, and a tap goes on the same way |
+| `#ort=<lon,lat>&name=<name>` | the place's card, as a shared link opens it |
+| `#suche=<words>` | the same search without a navigation |
+
+The page sends the saved places (home, work, favourites) to the app on every change (`favs`), for Siri.
+
+### Siri
+
+`Intents.swift`: App Intents and App Shortcuts, German in the source (`CFBundleDevelopmentRegion` is `de`), English in
+`Localized/en.lproj/AppShortcuts.strings` and `Localizable.strings`. A sentence for Siri can hold no free words, only
+a value Siri knows beforehand (an entity or an enum), so:
+
+- "Navigiere mit tiny maps" / "Navigate with tiny maps": Siri asks "Wohin?" and takes any words (`#suche=`).
+- "Navigiere mit tiny maps nach Hause", "... zur Arbeit", "... zu <saved place>", "Zeig <saved place> in tiny maps".
+- "Beende die Navigation in tiny maps": ends a navigation without opening the app.
+- In the Shortcuts app every action takes free words.
+
+`INAlternativeAppNames` lets Siri hear "Tiny Maps" and "Tinymaps" as the app's name.
+
+Siri reads `Metadata.appintents` in the app, which Xcode makes after linking. On Linux the toolkit Tomacco installs
+(omarchy-apple-dev, `tools/appintentsmeta.py`) makes the same files from the `.swiftconstvalues` that the build already
+writes, and trains the sentences for the development language with Xcode's SiriSSUKitModel resources. Those come out
+of an Xcode `.xip` without unpacking it (the resources folder of `SiriSSUKitModel.framework`). Run it after every
+build, before signing:
+
+```sh
+python3 -I <toolkit>/tools/appintentsmeta.py --module-name TinyMaps --bundle-identifier at.nenaj.tinymaps \
+  --output xtool/TinyMaps.app --binary-file xtool/TinyMaps.app/TinyMaps --sdk-root <iPhoneOS.sdk> \
+  --xcode-version 27B52 --ssu-resources <SiriSSUKitModel resources> \
+  --const-values .build/out/Intermediates.noindex/TinyMaps.build/Debug-iphoneos/TinyMaps-t.build/Objects-normal/arm64/*.swiftconstvalues
+```
+
+### Navigation with the screen locked
+
+WebKit stops the page's scripts when the iPhone is locked. So once a navigation starts in the app, the app says every
+move itself, also while the page is in front, each only once (`NavEngine` in AppCore, tested with `swift test`, and
+`NavController`). The rules are the page's (`navUpdate`, `announce` in `site/app.js`): the position projected onto the
+route, one announcement per distance band (a car 500, 200 and 50 m ahead, a bike 200, 60 and 15, on foot 80 and 15),
+two moves close together as one sentence, the destination once ahead (car and bike) and on arrival, off the route
+twice in a row means a new route. A move that first comes up nearer than its band is said with its distance in steps
+of 50 m.
+
+Messages (`window.__tinymaps.post`, and `tinymaps` events back):
+
+- `nav.start` (the route's line and steps, the profile, the destination, the voice's language and the page's words:
+  the moves by type and direction, the sentence patterns, the distances as said), `nav.route` after the page planned
+  again, `nav.stop` when it ends, `nav.voice` for the announcements switch, `nav.hello` when the page comes back.
+- `nav.need` asks the page for the sentences of the route, nearest first; the page renders them with its own voice
+  and answers each with `nav.clip` (text and WAV). A sentence without its clip is said by the phone's speech engine.
+- The page's other words while navigating (a speed camera, the bike pushed) go to the app as `nav.say`.
+- Off the route while the page sleeps, the app asks FOSSGIS OSRM itself (`routing.openstreetmap.de`, the app's user
+  agent) and hands the route to the page as `nav.rerouted` when it is back; the page in front plans again itself.
+- `nav.ended` (arrived, or Siri ended it).
+
+Core Location runs in the background for it (`allowsBackgroundLocationUpdates`, no automatic pause, the blue
+indicator, "While Using" is enough); each announcement sets the audio session to `.playback`, mode `.voicePrompt`,
+with `.duckOthers` and `.interruptSpokenAudioAndMixWithOthers`, and deactivates it after with
+`.notifyOthersOnDeactivation`, so the music comes back up. Only with a voice for the page's language and the
+announcements on.
+
+### The default navigation app (EU)
+
+In the EU, from iOS 18.4, Settings > Apps > Default Apps > Navigation may name tiny maps. Apple's requirements: the
+entitlement `com.apple.developer.navigation-app` (in `TinyMaps.entitlements`; the App ID needs the capability "Default
+Navigation", which the App Store Connect API cannot switch on: tick it in the developer portal), the URL scheme
+`geo-navigation` (Info.plist), and the background mode `location`. Other apps then hand routes and places over as
+`geo-navigation:///directions?destination=...` (with `source` and `waypoint`) and
+`geo-navigation:///place?coordinate=<lat,lng>` or `?address=...` (`GeoNavigation` in AppCore, tested). A coordinate
+becomes `#ziel=`, words become `#suche=`; the route always starts where the phone is, and stops on the way are not
+taken yet. No travel mode comes along: the one picked last in the map applies.
+
+xtool's development signing cannot carry this entitlement (it uses an App ID of its own). A development build for
+`at.nenaj.tinymaps` is signed with a development certificate and profile from the App Store Connect API
+(omarchy-apple-dev `tools/provision-dev.py` and `tools/sign-dev.sh`).
+
+### Voice search in the app
+
+The page on `tinymaps://app` is no secure context, so WebKit gives it no `getUserMedia` (and no AudioWorklet or
+Cache Storage). The app records instead (`MicController`: `AVAudioEngine`, converted to 16 kHz mono Float32, a block
+about every 64 ms) between `mic.start` and `mic.stop`, and bridge.js hands the blocks to the voice search
+(`window.__tinymaps.mic`; `site/voice-search.mjs` listen takes them as it takes the microphone's on the website).
+`NSMicrophoneUsageDescription` (German in `de.lproj`, English in `en.lproj`) is what iOS shows at the first tap.
+
+On iOS 26 and newer the words come from Apple's own speech recognition on the iPhone (`SpeechController`:
+SpeechAnalyzer with SpeechTranscriber, on the device only, alternatives and confidence asked for), not from the
+page's model: the voice search asks a "native recogniser" for each listening turn (`window.__tinymaps.speech`:
+`check(lang)` once, `prepare()`, `begin()` as listening starts, `finish()` for the readings `{ nbest, conf }` as the
+page's model gives them, `cancel()`), and the recording above goes to it as well, so the page's meter, its end of
+speech, the matching (`match.mjs`) and the list stay as they are. No download question then: when iOS does not have
+the language yet, the app asks once in a sheet of its own and iOS fetches it (AssetInventory).
+`NSSpeechRecognitionUsageDescription` beside the microphone's text. Languages: de (de-AT, de-DE), en, es-MX, ja,
+zh-CN, zh-TW, vi, ar, fil, each where Apple has it on the device; otherwise, and before iOS 26, the page's own model:
+
+The speech models (`site/asr`, about 30 MB per language, nine languages) stay out of the bundle. `phone/app.json`
+names them as `remote` (`/asr/` from `https://maps.nenaj.at`): the page asks for `/asr/...` as for any file of the
+app, after its own question with the size; the app fetches the file from the website the first time (static files,
+no Worker request), checks it against the SHA-256 in `asr/manifest.json`, keeps it in Application Support (not in
+the backup) and serves it from there afterwards, also offline. ONNX Runtime comes with the voice in the bundle.
+
+## Updates without the App Store
+
+The web part (pages, code, data, voices) updates over the air; only native changes (Swift, Info.plist, entitlements)
+need an App Store update.
+
+- **Each deploy** (`scripts/deploy.sh`) makes the apps' bundle from the stamped site (`scripts/app_bundle.py
+  --stamped`) and `scripts/app_manifest.py` writes `site/app/`: `manifest.json` (every file of the bundle: SHA-256,
+  size and where to fetch it: the website's own address when the file is the website's byte for byte, else
+  `/app/f/<sha256>.<ext>`, the app's pages and `phone/*`), `manifest.sig` (Ed25519 over the manifest's bytes) and
+  `version.json` (the stamp). All static files, no Worker requests. `APP_UPDATE=off` leaves it out.
+- **The key:** the private key is `~/.config/tiny-maps/app-update.key` (PEM, mode 600, never in git), its backup
+  `app-update-key.age` (age to both YubiKeys over FIDO2, as `updater-key.age`). Without the key the deploy writes no
+  signature and the apps take no update. The public key is in `Info.plist` (`TinyMapsUpdateKey`):
+  `2HABYJHNzYRGr6W3ovEUtafMv+TwC0nKUsrJw5tAv7o=`.
+- **The app** (`UpdateManager`, the logic in AppCore `Updater` and `WebUpdate`, tested with `swift test`) looks at
+  launch and at most every 6 h while in front, only over Wi-Fi or a network without a data cap. A newer stamp, not
+  marked bad, whose signature holds: only the files whose content differs from the bundle's (`phone/files.json`) or the
+  update in use are fetched, each checked against its SHA-256, into Application Support/web/<stamp> (out of the
+  backup). A file that does not match, or an interrupted download, leaves everything as it was.
+- **Switching:** at the next launch, or when the app goes to the background with no navigation or ride along running;
+  never in the middle of one. The scheme handler then serves the update's files first, the bundle's for the rest.
+- **Rollback:** after a switch the page must report its map ready (`data-map="ready"`, bridge op `page.ready`) within
+  30 s; else the app goes back to what it had, marks that stamp as bad and never takes it again.
+- **Native too old:** `MIN_NATIVE` in `scripts/app_manifest.py` (raised with page code that needs something new from
+  the app) against `TinyMapsNativeLevel` in `Info.plist`: an app below it keeps its web part and says once, natively,
+  that the map needs an app update.
+- **App Review:** guideline 2.5.2 allows code that is downloaded and run by WebKit or JavaScriptCore as long as it does
+  not change the app's main purpose; these updates are the same map's pages, code and data, checked by signature.
+  The review notes say so (`apps/store/review-notes.md`).
+
+## Links that open the app
+
+A link to a map page of the website (maps.nenaj.at/, /wien, /graz ... and world.nenaj.at/) opens the same view in the
+app when the app is installed; the place lists stay on the website. The apps are ready for it (Android: an intent
+filter with `autoVerify` in the manifest; iOS: `TinyMaps.entitlements` and `onOpenURL`); the website needs two files on
+both addresses, which are in `apps/links/`:
+
+- `https://maps.nenaj.at/.well-known/assetlinks.json` and the same on world.nenaj.at: `apps/links/assetlinks.json`.
+  It names the upload key's SHA-256 fingerprint; with Play App Signing, Play Console shows the fingerprint of the key
+  Google signs the app with (Setup, App signing), which goes in place of `PLAY_APP_SIGNING_KEY_SHA256`.
+- `https://maps.nenaj.at/.well-known/apple-app-site-association` and the same on world.nenaj.at, without a file
+  extension, served as `application/json` and without a redirect: `apps/links/apple-app-site-association`, for the app
+  id `S4676778F2.at.nenaj.tinymaps` (team S4676778F2).
+
+On Cloudflare: both as files under `site/.well-known/` (check that the deploy carries a folder whose name begins with a
+dot), and a rule in `site/_headers` giving `/.well-known/apple-app-site-association` the type `application/json`.
+
+## Store builds
+
+The builds for the stores come from a computer with all the data and the apps' legal pages, not from CI:
+
+```sh
+python3 -I scripts/app_bundle.py <bundle> --data ~/Work/tiny-vienna/site      # legal pages from ~/.config/tiny-maps/legal
+# Android: the bundle as apps/android/app/bundle/www, then
+./gradlew bundleRelease -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1   # signed with release.sign (above)
+# iOS: the bundle as a real folder apps/ios/Web, then
+xtool dev build --configuration release --ipa                                    # unsigned; ios.store_ship for the store
+```
+
+The store texts, the answers for Apple's App Privacy and Google's Data safety, the age ratings and the release notes
+are in `apps/store/`.

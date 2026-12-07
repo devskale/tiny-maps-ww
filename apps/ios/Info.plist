@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>tiny maps</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<!-- German: the app's own texts and Siri's sentences are written in German (Intents.swift), English in en.lproj.
+	     Siri learns the sentences of this language when the app is built (App Intents metadata, docs/apps.md) -->
+	<!-- updates of the web part without the App Store (UpdateManager, docs/apps.md): the native version the page may
+	     ask for (scripts/app_manifest.py MIN_NATIVE), and the public key the deploy's manifest is signed with (the
+	     private key: ~/.config/tiny-maps/app-update.key, never in git) -->
+	<key>TinyMapsNativeLevel</key>
+	<integer>1</integer>
+	<key>TinyMapsUpdateKey</key>
+	<string>2HABYJHNzYRGr6W3ovEUtafMv+TwC0nKUsrJw5tAv7o=</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<!-- how people may say the app's name to Siri -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Tiny Maps</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Tinymaps</string>
+		</dict>
+	</array>
+	<!-- the default navigation app (EU, iOS 18.4 and newer): other apps hand routes and places over as
+	     geo-navigation:///directions?destination=... and geo-navigation:///place?coordinate=... (GeoNavigation.swift) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>at.nenaj.tinymaps.geo-navigation</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>geo-navigation</string>
+			</array>
+		</dict>
+	</array>
+	<!-- the page's languages (site/i18n.js picks one from navigator.languages): declared so that WebKit and iOS
+	     hand the app the phone's own language instead of falling back to English -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+		<string>en</string>
+		<string>ar</string>
+		<string>bg</string>
+		<string>bn</string>
+		<string>ca</string>
+		<string>cs</string>
+		<string>da</string>
+		<string>el</string>
+		<string>es-MX</string>
+		<string>et</string>
+		<string>fa</string>
+		<string>fi</string>
+		<string>fil</string>
+		<string>fr</string>
+		<string>ga</string>
+		<string>he</string>
+		<string>hi</string>
+		<string>hr</string>
+		<string>hu</string>
+		<string>id</string>
+		<string>is</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>lt</string>
+		<string>lv</string>
+		<string>ms</string>
+		<string>nb</string>
+		<string>nl</string>
+		<string>pl</string>
+		<string>pt-BR</string>
+		<string>pt-PT</string>
+		<string>ro</string>
+		<string>ru</string>
+		<string>si</string>
+		<string>sk</string>
+		<string>sl</string>
+		<string>sq</string>
+		<string>sr</string>
+		<string>sv</string>
+		<string>sw</string>
+		<string>ta</string>
+		<string>th</string>
+		<string>tr</string>
+		<string>uk</string>
+		<string>ur</string>
+		<string>uz</string>
+		<string>vi</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
+	<!-- asked when the location button or navigation is first pressed; the German text is in Localized/de.lproj -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>I show on the map where you are, start routes and navigation there, and announce the stops while you ride along, also with the app closed. Your location stays on your iPhone.</string>
+	<!-- asked at the first tap on the microphone in the search field (the voice search records in the app, MicController) -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>tiny maps recognises your speech for the search right on the iPhone. The recording does not leave the device.</string>
+	<!-- Apple's speech recognition on the iPhone for the voice search (SpeechController; on the device only) -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>tiny maps recognises your speech for the search right on the iPhone. The recording does not leave the device.</string>
+	<!-- asked once, after the first ride along with announcements ended at its stop (RideController): with Always, iOS
+	     can wake the app at the stop should it have ended the app meanwhile -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While you ride along, I announce your stop even if iOS ended the app in the meantime. Your location stays on your iPhone.</string>
+	<!-- riding along with the app closed: the position keeps the ride going, the announcements play over the music -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
+	<!-- the iPhone only for now: the store listing would need iPad screenshots and an iPad check first -->
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
+	<!-- the icon xtool copies into the app by its file name (iconPath in xtool.yml); named here as well, for the
+	     iOS versions that read only the icon list and no longer CFBundleIconFile -->
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>icon-1024</string>
+			</array>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>icon-1024</string>
+			</array>
+		</dict>
+	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

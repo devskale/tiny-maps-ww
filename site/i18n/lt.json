@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: šiuo metu nesate šioje vietovėje. Svetainėje maps.nenaj.at matote savo vietą bet kurioje Austrijos vietoje.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: šiuo metu nesate šioje vietovėje. Rodyklė lieka ten, kur yra.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Vietos nustatymas užblokuotas. „iPhone“: Nustatymai, tada „Chrome“ arba „Safari“, tada Vieta – „Naudojant programą“, ir iš naujo įkelkite puslapį.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Vietos nustatymas užblokuotas. Leiskite jį „tiny maps“ telefono nustatymuose.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Vietos nustatymas neleidžiamas. Leiskite jį naršyklės svetainės nustatymuose.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Vieta šiuo metu nepasiekiama. Bandykite dar kartą lauke.",
   "{city} mit allen Details öffnen": "Atidaryti su visomis detalėmis: {city}",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "šalys, miestai, pagrindiniai keliai",
   "jede Hausnummer, auch ohne Netz": "kiekvienas namo numeris, ir be ryšio",
   "jeder Gebäudeteil mit echter Höhe": "kiekviena pastato dalis tikruoju aukščiu",
-  "Straßen und Fassaden im Detail": "Išsamios gatvės ir fasadai"
+  "Straßen und Fassaden im Detail": "Išsamios gatvės ir fasadai",
+  "Startet in {n} s": "Prasidės po {n} s",
+  "Siri und Kurzbefehle": "Siri ir Spartieji klavišai",
+  "Als Navigations-App": "Kaip navigacijos programa",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija ir važiavimas toliau kalba, net su iPhone kišenėje. Muzika trumpam patyla.",
+  "iPhone-Stimme verwenden": "Naudoti iPhone balsą",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Vietoj tiny voca kalba Apple balsas. Jis skamba kitaip ir kai kuriuos vietovių bei gatvių pavadinimus taria neteisingai."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

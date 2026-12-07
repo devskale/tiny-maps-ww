@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "ඔබ දැන් {city} හි නැත. maps.nenaj.at හි ඔස්ට්‍රියාවේ ඕනෑම තැනක ඔබව දැකිය හැක.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "ඔබ දැන් {city} හි නැත. ඊතලය තිබෙන තැනම රැඳේ.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "ස්ථානය අවහිර කර ඇත. iPhone හි: සැකසීම්, පසුව Chrome හෝ Safari, පසුව ස්ථානය “භාවිත කරන අතරතුර” ලෙස සකසා පිටුව නැවත පූරණය කරන්න.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "ස්ථානය අවහිර කර ඇත. ඔබේ දුරකථනයේ සැකසීම්වල tiny maps සඳහා අවසර දෙන්න.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "ස්ථානයට අවසර දී නැත. ඔබේ බ්‍රව්සරයේ අඩවි සැකසීම්වල අවසර දෙන්න.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "දැනට ස්ථානය ලබාගත නොහැක. එළිමහනේදී නැවත උත්සාහ කරන්න.",
   "{city} mit allen Details öffnen": "{city} සම්පූර්ණ විස්තර සමඟ විවෘත කරන්න",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "රටවල්, නගර, ප්‍රධාන මාර්ග",
   "jede Hausnummer, auch ohne Netz": "සෑම නිවාස අංකයක්ම, සම්බන්ධතාවයක් නැතිව වුවද",
   "jeder Gebäudeteil mit echter Höhe": "ගොඩනැගිල්ලේ සෑම කොටසක්ම සැබෑ උසින්",
-  "Straßen und Fassaden im Detail": "විස්තරාත්මක වීදි සහ මුහුණත්"
+  "Straßen und Fassaden im Detail": "විස්තරාත්මක වීදි සහ මුහුණත්",
+  "Startet in {n} s": "තත්පර {n} කින් ආරම්භ වේ",
+  "Siri und Kurzbefehle": "Siri සහ කෙටිමං",
+  "Als Navigations-App": "සංචාලන යෙදුම ලෙස",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone සාක්කුවේ තිබියදීත් සංචාලනය සහ ගමන කතා කරයි. සංගීතය මොහොතකට අඩු වේ.",
+  "iPhone-Stimme verwenden": "iPhone හඬ භාවිත කරන්න",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca වෙනුවට Apple හඬ කතා කරයි. එය වෙනස් ලෙස ඇසෙන අතර සමහර ස්ථාන සහ වීදි නම් වැරදියට කියයි."
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

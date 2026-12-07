@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: αυτή τη στιγμή δεν βρίσκεστε σε αυτή την περιοχή. Στο maps.nenaj.at βλέπετε τη θέση σας οπουδήποτε στην Αυστρία.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: αυτή τη στιγμή δεν βρίσκεστε σε αυτή την περιοχή. Το βέλος μένει εκεί που είναι.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Η τοποθεσία είναι αποκλεισμένη. Στο iPhone: Ρυθμίσεις, μετά Chrome ή Safari, μετά Τοποθεσία σε «Κατά τη χρήση της εφαρμογής» και φορτώστε ξανά τη σελίδα.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Η τοποθεσία είναι αποκλεισμένη. Επιτρέψτε την για το tiny maps στις ρυθμίσεις του τηλεφώνου σας.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Η τοποθεσία δεν επιτρέπεται. Επιτρέψτε την στις ρυθμίσεις ιστότοπου του προγράμματος περιήγησης.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Η τοποθεσία δεν είναι διαθέσιμη τώρα. Δοκιμάστε ξανά σε εξωτερικό χώρο.",
   "{city} mit allen Details öffnen": "Άνοιγμα με όλες τις λεπτομέρειες: {city}",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "χώρες, πόλεις, μεγάλοι δρόμοι",
   "jede Hausnummer, auch ohne Netz": "κάθε αριθμός σπιτιού, και χωρίς σύνδεση",
   "jeder Gebäudeteil mit echter Höhe": "κάθε τμήμα κτιρίου στο πραγματικό του ύψος",
-  "Straßen und Fassaden im Detail": "Λεπτομερείς δρόμοι και προσόψεις"
+  "Straßen und Fassaden im Detail": "Λεπτομερείς δρόμοι και προσόψεις",
+  "Startet in {n} s": "Ξεκινά σε {n} δ",
+  "Siri und Kurzbefehle": "Siri και Συντομεύσεις",
+  "Als Navigations-App": "Ως εφαρμογή πλοήγησης",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Η πλοήγηση και η διαδρομή συνεχίζουν να μιλούν, και με το iPhone στην τσέπη. Η μουσική χαμηλώνει για λίγο.",
+  "iPhone-Stimme verwenden": "Χρήση της φωνής του iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Αντί για το tiny voca μιλά η φωνή της Apple. Ακούγεται διαφορετικά και προφέρει λάθος κάποια ονόματα τόπων και δρόμων."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

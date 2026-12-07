@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "أنت لست في {city} الآن. على maps.nenaj.at ترى موقعك في أي مكان في النمسا.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "أنت لست في {city} الآن. يبقى السهم في مكانه.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "الموقع محظور. على iPhone: الإعدادات، ثم Chrome أو Safari، ثم اضبط الموقع على «أثناء استخدام التطبيق»، ثم أعد تحميل الصفحة.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "الموقع محظور. اسمح به لتطبيق tiny maps في إعدادات هاتفك.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "لم يُسمح بالوصول إلى الموقع. اسمح به في إعدادات الموقع الإلكتروني في متصفحك.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "الموقع غير متاح الآن. حاول مجددًا في الهواء الطلق.",
   "{city} mit allen Details öffnen": "فتح {city} بكامل التفاصيل",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "دول، مدن، طرق رئيسية",
   "jede Hausnummer, auch ohne Netz": "كل رقم بيت، حتى دون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "كل جزء من المبنى بارتفاعه الحقيقي",
-  "Straßen und Fassaden im Detail": "شوارع وواجهات مفصّلة"
+  "Straßen und Fassaden im Detail": "شوارع وواجهات مفصّلة",
+  "Startet in {n} s": "يبدأ خلال {n} ث",
+  "Siri und Kurzbefehle": "Siri والاختصارات",
+  "Als Navigations-App": "كتطبيق الملاحة",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "تستمر الملاحة والمرافقة في الإعلان، حتى والـ iPhone في جيبك. تنخفض الموسيقى لحظة.",
+  "iPhone-Stimme verwenden": "استخدام صوت iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "يتحدث صوت Apple بدلًا من tiny voca. يبدو مختلفًا وينطق بعض أسماء الأماكن والشوارع بشكل خاطئ."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- the map tiles, live departures, routes and the address search come from the internet -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- lets the page know when the phone is offline (navigator.onLine) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the location button and navigation; asked for only when the page asks for the location -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- riding along with announcements while the app is closed: a foreground service of the type location with its
+         notification (RideService), started while the app is in front; no background location permission -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the stop to get off at vibrates -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- the phone's speech engine, for an announcement whose clip is not ready (Android 11 and newer show an app only
+         the services it names here) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.TinyMaps">
+
+        <!-- No Google services: WebView's Safe Browsing lookups and its usage statistics stay off -->
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+
+        <!-- Turning the phone, a keyboard or dark mode do not restart the page (the map would load again) -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Links to the website open in the app (app links): Android checks
+                 https://maps.nenaj.at/.well-known/assetlinks.json and the same on world.nenaj.at (docs/apps.md) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="maps.nenaj.at" />
+                <data android:host="world.nenaj.at" />
+                <!-- the map pages only: the place lists (/orte, /en/places) stay on the website -->
+                <data android:path="/" />
+                <data android:path="/wien" />
+                <data android:path="/graz" />
+                <data android:path="/linz" />
+                <data android:path="/salzburg" />
+                <data android:path="/innsbruck" />
+                <data android:path="/klagenfurt" />
+                <data android:path="/stpoelten" />
+                <data android:path="/bregenz" />
+                <data android:path="/eisenstadt" />
+            </intent-filter>
+        </activity>
+
+        <!-- riding along while the app is closed (RideHub, RideService) -->
+        <service
+            android:name=".RideService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+</manifest>

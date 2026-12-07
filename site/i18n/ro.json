@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Momentan nu sunteți în {city}. Pe maps.nenaj.at vă vedeți oriunde în Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Momentan nu sunteți în {city}. Săgeata rămâne unde este.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Locația este blocată. Pe iPhone: Configurări, apoi Chrome sau Safari, apoi Localizare la „În timpul utilizării aplicației” și reîncărcați pagina.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Locația este blocată. Permiteți-o pentru tiny maps în setările telefonului.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Locația nu este permisă. Permiteți-o în setările site-ului din browser.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Locația nu este disponibilă momentan. Încercați din nou afară.",
   "{city} mit allen Details öffnen": "Deschideți {city} cu toate detaliile",
@@ -636,7 +637,13 @@
   "Länder, Städte, große Straßen": "țări, orașe, drumuri mari",
   "jede Hausnummer, auch ohne Netz": "fiecare număr de casă, și fără conexiune",
   "jeder Gebäudeteil mit echter Höhe": "fiecare parte a clădirii la înălțimea reală",
-  "Straßen und Fassaden im Detail": "Străzi și fațade detaliate"
+  "Straßen und Fassaden im Detail": "Străzi și fațade detaliate",
+  "Startet in {n} s": "Pornește în {n} s",
+  "Siri und Kurzbefehle": "Siri și Scurtături",
+  "Als Navigations-App": "Ca aplicație de navigație",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigația și călătoria continuă să vorbească, și cu iPhone-ul în buzunar. Muzica scade o clipă.",
+  "iPhone-Stimme verwenden": "Folosește vocea iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "În locul tiny voca vorbește vocea Apple. Sună altfel și pronunță greșit unele nume de locuri și străzi."
  },
  "cats": {
   "sehenswert": "Obiective turistice",
