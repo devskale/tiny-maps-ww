@@ -236,6 +236,17 @@ await run("report", async () => {
   ok(field.top >= k.top && field.bottom <= H - 300, "and its text field is in view", JSON.stringify(field));
   await keyboard(page, 0);
   ok(near((await rest(page, "#report")).bottom, H), "keyboard down: on the bottom edge again");
+  // the largest text size (the sheet is zoomed): still on the bottom edge, inside the screen, and it swipes away
+  await page.evaluate(() => { document.getElementById("cardReport").click(); });
+  await sleep(700);
+  await page.evaluate(() => { document.body.dataset.text = "xl"; });
+  s = await openIt();
+  await shot(page, "report-text-xl");
+  ok(s.shown && near(s.bottom, H) && s.top >= 0, "largest text: the report on the bottom edge, inside the screen", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 30, s.top + 30 + Math.round(s.h * 0.7));
+  ok(!(await rest(page, "#report")).shown, "largest text: swiped down, it closes");
+  await page.evaluate(() => { document.body.dataset.text = ""; });
+  s = await openIt();
   // its parts
   ok(await page.evaluate(() => { const r = document.getElementById("report"); return r.getAttribute("role") === "dialog" && r.getAttribute("aria-modal") === "true" && r.contains(document.activeElement); }), "a dialog, modal on a phone, with the focus in it");
   await ctx.close();
@@ -359,6 +370,17 @@ await run("vehicle", async () => {
   // new content while open (the stop list redraws every 2 s): the sheet stays put
   const w = await watch(page, "#card", 4500, "#nothing");
   inPlace(w, "the list redrawing every 2 s does not move the sheet");
+  // riding along: the next stop's sign hangs under the top bar, the card at full ends under it
+  if (await page.evaluate(() => { const b = document.getElementById("cardRide"); if (!b || b.hidden) return false; b.click(); return true; })) {
+    await page.waitForFunction(() => document.body.classList.contains("riding") && document.querySelector(".ride-sign")?.offsetParent, null, { timeout: 8000 }).catch(() => {});
+    await sleep(1500);
+    await page.evaluate(() => document.getElementById("card")._sheet?.go("full"));
+    s = await rest(page, "#card");
+    const sign = await page.evaluate(() => { const r = document.querySelector(".ride-sign")?.getBoundingClientRect(); return r && r.height ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null; });
+    await shot(page, "vehicle-riding-full");
+    if (sign) ok(/expanded/.test(s.cls) && s.top >= sign.bottom, "riding along: the card at full ends under the next stop's sign", JSON.stringify([s, sign]));
+    else console.log("skip: no next stop's sign on this ride");
+  }
   await ctx.close();
 });
 
@@ -421,6 +443,26 @@ await run("others", async () => {
   await ctx.close();
 });
 
+/* ---------- phone: the charging list from the planner ---------- */
+await run("charging", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960"), cdp = await ctx.newCDPSession(page);
+  const has = await page.waitForFunction(() => { const b = document.getElementById("tripCharge"); return b && !b.hidden && b.offsetParent; }, null, { timeout: 20000 }).then(() => true, () => false);
+  if (!has) { console.log("skip: no charging button in this planner"); await ctx.close(); return; }
+  const openIt = async () => { await page.evaluate(() => document.getElementById("tripCharge").click()); await page.waitForSelector("#chargeSheet:not([hidden])", { timeout: 15000 }); await sleep(1200); return rest(page, "#chargeSheet"); };
+  let s = await openIt();
+  await shot(page, "charging-list");
+  ok(s.shown && near(s.bottom, H) && s.top >= 68, "the charging list: a sheet on the bottom edge, under the top bar", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 28, s.top + 28 + Math.round(s.h * 0.7));
+  ok(!(await rest(page, "#chargeSheet")).shown, "swiped down: the charging list closes");
+  ok((await at(page, "#trip")).shown, "the planner under it is still there");
+  await openIt();
+  await page.keyboard.press("Escape");
+  ok(!(await rest(page, "#chargeSheet")).shown && (await at(page, "#trip")).shown, "Esc closes the charging list, not the planner");
+  await openIt();
+  ok((await goBack(page)) && !(await rest(page, "#chargeSheet")).shown, "the back step closes the charging list");
+  await ctx.close();
+});
+
 /* ---------- a computer: floating panels, Esc, a click outside, nothing jumps ---------- */
 await run("desktop", async () => {
   const ctx = await desk(), page = await open(ctx, "/wien?test" + VIEW);
@@ -445,6 +487,15 @@ await run("desktop", async () => {
   await sleep(300);
   await page.keyboard.press("Escape");
   ok((await rest(page, "#card")).hidden, "Esc closes the card");
+  // the settings: moved by their head, Esc closes them
+  await page.evaluate(() => document.getElementById("settingsBtn").click());
+  let st = await rest(page, "#settings");
+  await page.mouse.move(st.left + 80, st.top + 22); await page.mouse.down(); await page.mouse.move(st.left - 120, st.top + 122, { steps: 8 }); await page.mouse.up();
+  const st2 = await rest(page, "#settings");
+  await shot(page, "desk-settings-moved");
+  ok(near(st2.left, st.left - 200, 6) && near(st2.top, st.top + 100, 6), "the settings follow the pointer by their head", JSON.stringify([st, st2]));
+  await page.keyboard.press("Escape");
+  ok((await rest(page, "#settings")).hidden, "Esc closes the settings");
   // the planner: asking again never moves or hides the panel
   const p2 = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi");
   await p2.waitForSelector("#tripOptions .opt", { timeout: 30000 });
