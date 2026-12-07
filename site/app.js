@@ -8306,14 +8306,14 @@ function snapFix(f) {
 function navGlyph(d, filled) {
   $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
-const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16); else if (id === "navTime" || id === "navRest") navFit(); return true; };
+const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16, true); else if (id === "navTime" || id === "navRest") navFit(); return true; };
 // a long name (a street, a goal): smaller until its longest word fits the line, a word is never split
-function fitWords(el, min = 15) {
+function fitWords(el, min = 15, rows = false) {
   el.style.fontSize = "";
   if (!el.clientWidth) return;
   let size = parseFloat(getComputedStyle(el).fontSize);
-  // (and for the street, kept to two lines in app.css: until it fits them)
-  while (size > min && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1)) { size -= 1; el.style.fontSize = size + "px"; }
+  // (rows: the street, kept to two lines in app.css, also until it fits them)
+  while (size > min && (el.scrollWidth > el.clientWidth || (rows && el.scrollHeight > el.clientHeight + 1))) { size -= 1; el.style.fontSize = size + "px"; }
 }
 // the bar at the bottom laid out for its width and the text size (app.css .nav-bottom, data-fit): every button in the
 // row while the time left fits there at full size; else share and the charger behind "Mehr" while it fits at 24 px;
@@ -8339,7 +8339,7 @@ $("navMore").addEventListener("click", () => navMenu(!$("navBottom").classList.c
 $("navExtra").addEventListener("click", () => { if ($("navBottom").dataset.fit !== "wide") navMenu(false); });
 addEventListener("pointerdown", (e) => { if ($("navBottom").classList.contains("more-open") && !$("navBottom").contains(e.target)) navMenu(false); }, true);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $("navBottom").classList.contains("more-open")) navMenu(false); });
-addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16); navFit(); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
+addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
@@ -8716,7 +8716,7 @@ async function startNav() {
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
-  navMenu(false); navFit(); document.fonts?.ready.then(() => { if (nav.on) { navFit(); fitWords($("navStreet"), 16); } });
+  navMenu(false); navFit(); document.fonts?.ready.then(() => { if (nav.on) { navFit(); fitWords($("navStreet"), 16, true); } });
   clearTransit();
   // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
