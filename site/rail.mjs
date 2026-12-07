@@ -215,7 +215,7 @@ export async function startRail(map, maplibregl, opts) {
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
     feed: rtFeed,
     colour: (line, own) => own,
-    now: opts.now, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
+    now: opts.now, nowMs: opts.nowMs, onTap: opts.onTap, beforeId: opts.beforeId, paused: opts.paused, fps: opts.fps,
     lat: LAT, anyLine: true, layer: "trains", keyBase: KEY_BASE, minZoom, farZoom, lifted: () => false, trains: true, keep: opts.keep || null,
   });
   const have = new Set(), busy = new Set();

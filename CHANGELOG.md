@@ -106,6 +106,8 @@ v1.0.46 on.
   used a value before it was set). Both are fixed.
 - Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich
   and / with several saved settings and stops when the map does not come up
+- A phone or computer whose clock is off (by an hour, or a few minutes) sees Vienna's live trams, buses and U-Bahn
+  again: the map now goes by the server's time, not the device's (only when the two differ by more than half a minute)
 - Charging stations brought up to date
 
 ## 2026-12-06
