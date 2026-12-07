@@ -886,8 +886,10 @@ function pickDb(p, n, j) {
       case 47: case 78: case 79: return [["ICE3N", 1]];
       // (Paris: line 83 to Stuttgart and München is SNCF's TGV Euroduplex, line 82 by Strasbourg half and half, by
       // Saarbrücken DB's Velaro D; where SNCF's timetable is in the build its category decides, see pickFr)
-      case 83: return [["TGVD", 1]];
-      case 82: return has(/Strasbourg|Kehl/) ? [["TGVD", 0.5], ["ICE3D", 0.5]] : [["ICE3D", 1]];
+      case 83: case 82:
+        // (with SNCF's timetable in the train, SNCF calls it ICE: DB's Velaro D; a TGV it calls TGV, see pickFr)
+        if ((p.fid || []).includes("fr")) return [["ICE3D", 1]];
+        return no === 83 ? [["TGVD", 1]] : has(/Strasbourg|Kehl/) ? [["TGVD", 0.5], ["ICE3D", 0.5]] : [["ICE3D", 1]];
       case 55: return [["ICEL", 1]];
     }
     // (no line: a segment abroad, ÖBB's own listing or SNCF's (Paris to Frankfurt: DB's Velaro D), by where it runs)

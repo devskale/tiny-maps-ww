@@ -75,10 +75,13 @@ its other portion is not, the two are no longer found coupled (EN 40417 beside I
 Coupled across feeds (7 Dec, later): `coupled` takes one station as two feeds list it (their stations within 400 m are
 one) and two feeds' stop points within 150 m as one platform; where two portions join or part the feed may give each
 its own track (ÖBB's EC 462 ends at Salzburg on track 6, the EN 40462 behind it leaves from track 7), so the stations in
-between decide, and on a run of two stations the one where both stand together. `rail_dups.py` counts portions coupled
-through a third (of three portions each is behind one other only) as coupled. Austria and Germany (pinned): duplicates
-28 to 9 (the same build counted the new way), trips found coupled 216 to 231, listed twice 46 to 51 (the ICE 117, 119
-and 211 at Klagenfurt, cut copies of one train, now kept once). Left: the night trains' portions from Wien Meidling to
+between decide, and on a run of two stations the one where both stand together (these two loosenings only for two
+long-distance trains). `rail_dups.py` counts portions coupled through a third (of three portions each is behind one
+other only) as coupled. Austria and Germany (pinned): duplicates 28 to 9 (the same build counted the new way), trips
+drawn coupled 216 to 223 (13 trips newly coupled, all long-distance: EC 462, EN 40465, EN 414, IC 407, NJ 236, NJ
+40490, gtfs.de's ICE from Basel, Linz and Nürnberg, none lost), listed twice 46 to 51 (the ICE 117, 119 and 211 at
+Klagenfurt, cut copies of one train, kept once; IC 407 from Salzburg and RJ 110 from Villach on the days the other copy
+runs). Left: the night trains' portions from Wien Meidling to
 Wien Hbf (EN 40467 beside EN 50237, EN 40416 and 40406 beside IC 406), Schwarzach to Bad Gastein (EN 40237 beside EN
 40465), Bohumín, and NJ 237 at Freilassing.
 

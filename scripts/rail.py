@@ -387,7 +387,9 @@ def coupled(out, tinfo, stops):
                 # (where they join or part the feed may give each portion its own track: ÖBB's EC 462 ends at
                 # Salzburg on track 6, the EN 40462 behind it leaves from track 7; the stations in between decide, or
                 # on a run of two stations the one where both stand together)
-                plat = all(same) or (a1 - a0 >= 2 and all(same[1:-1])) or (a1 - a0 == 1 and any(same))
+                # (only for long-distance trains: two regional trains leaving together are not loosened so)
+                both_long = tinfo[ua]["cat"] in LONG and tinfo[ub]["cat"] in LONG
+                plat = all(same) or (both_long and ((a1 - a0 >= 2 and all(same[1:-1])) or (a1 - a0 == 1 and any(same))))
                 block = tinfo[ua]["block"] and tinfo[ua]["block"] == tinfo[ub]["block"]
                 # (a long-distance train with a long-distance one, a regional one with a regional one: an EC and an
                 # S-Bahn leaving Wien Hbf together for Meidling run on two tracks the timetable gives as one platform)

@@ -172,7 +172,9 @@ FEEDS = {
         "page": "https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel",
         "credit": "Eurostar", "licence": "Licence Ouverte 2.0", "licence_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
         "source": "https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel",
-        "tz": "Europe/Brussels", "country": "FRA", "owner": ["GBR", "BEL", "NLD"], "numbers": "short", "cat": "EST",
+        # (owner of no ground: listed by no other feed, it never cuts another's train back; a TGV to Bruxelles lost
+        # its last stop where a Eurostar stood at Lille Europe in the same minute)
+        "tz": "Europe/Brussels", "country": "FRA", "owner": [], "numbers": "short", "cat": "EST",
         "shapes": "match", "redraw": True, "keep": "all", "side": "left", "alone": True,
         "draft": True,
     },
