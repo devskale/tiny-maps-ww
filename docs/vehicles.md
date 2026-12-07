@@ -290,12 +290,15 @@ before (the camera just ahead of the front). In a tunnel the view is from above 
   part of a rail that covers it, a rail thinner than a pixel is drawn a pixel wide and that much fainter, so the
   rails stay sharp close up and thin into the street far out; the map's `bim-schiene` layers are hidden meanwhile
   and the tiles' tram tracks put to no opacity (the boden module's filter stays its own). One draw a frame; the
-  ribbons within 1.2 km are made anew after 150 m. Measured on 2026-12-07 (the eye moved 0.33 m a frame along the
+  ribbons within 900 m are made anew after 150 m. Measured on 2026-12-07 (the eye moved 0.33 m a frame along the
   Universitätsring and through the bend at the Parlament, each frame compared with the same picture drawn at twice
   the pixels; on the track beyond 50 m, phone without MSAA): the frame-to-frame change the reference does not have
   fell from 0.59 to 0.34 on the straight and from 4.6 to 1.9 in the bend (pixels changing by more than 16 of 255:
   11.9 % to 3.1 %), the difference to the reference from 2.7 to 0.9; on a computer with MSAA the straight 0.65 to
-  0.49. The map's drawing time while riding on a phone at 4x CPU throttle 7.9 to 6.0 ms (the two line layers gone).
+  0.49. Not better: the curve's far end on a phone (1.12 to 1.31) and the bend on a computer with MSAA (0.81 to
+  1.80, on 86 pixels), where the old rails, 0.55 m apart and thinner, hardly showed at all. (The reference of the new
+  rails is the same drawing at twice the pixels, its thinnest rail half a pixel.) The map's drawing time while
+  riding on a phone at 4x CPU throttle 7.9 to 6.0 ms (the two line layers gone); a rebuild under 4 ms there.
 - Checking: `scripts/cabs.html` renders the families standalone (`?f=flexity`, `&sun=`, `&yaw=`, `&pitch=`, `&fov=`,
   `&eye=x,y,z` a free eye, `&alpha` without backdrop to lay over a photo, `&bench=`). The Bogen file "tiny vienna",
   page "Fahrerstände und Innenräume", keeps per family the photos (study only, credited), the render laid over the

@@ -12,14 +12,14 @@
    horizon instead of breaking up, and two rails that come closer than a pixel add up to one faint line. In a curve,
    where the track turns across the view and the street foreshortens a rail's width, the same.
    One draw a frame from a buffer kept on the GPU; the ribbons are made anew (on the CPU, from the source's points
-   within 1.2 km) only when the view has moved 150 m. Shown only while riding in the cab or beside the vehicle; the
+   within 900 m) only when the view has moved 150 m. Shown only while riding in the cab or beside the vehicle; the
    map's own rail lines come back as they were when it ends, and stay if anything here fails. */
 
 const ID = "bim-nah";
 const BELOW = "bim-schiene-1";             // (the map's rails, which these stand in for: hidden while these are drawn)
 const MAP_RAILS = ["bim-schiene-1", "bim-schiene1"];
 const HALF = 0.75, WIDTH = 0.05;           // metres: a rail head's middle from the track's middle, its width
-const RADIUS = 1200, REBUILD = 150;        // metres
+const RADIUS = 900, REBUILD = 150;        // metres
 
 const VS = `#version 300 es
 uniform mat4 u_m; uniform vec2 u_vp; uniform float u_hw;
@@ -63,6 +63,7 @@ void main() {
 
 export function startRails(map, maplibregl) {
   let on = false, runs = null, gl = null, prog = null, vao = null, vbo = null, ibo = null, count = 0, anchor = null;
+  let V = new Float32Array(0), I = new Uint32Array(0);
   let loc = null, col = [0.3, 0.33, 0.36, 0.95], swapped = false, failed = false, tramOpacity;
 
   // the source's runs once, in Mercator coordinates with their boxes
@@ -85,12 +86,28 @@ export function startRails(map, maplibregl) {
   // the ribbons around a point: per rail per point two corners (its middle, the way across it, its direction, the side)
   function build(cx, cy) {
     const s = maplibregl.MercatorCoordinate.fromLngLat(new maplibregl.MercatorCoordinate(cx, cy).toLngLat()).meterInMercatorCoordinateUnits();
-    const r = RADIUS * s, r2 = r * r, V = [], I = [];
-    const piece = (P) => {
+    const r = RADIUS * s, r2 = r * r, pieces = [];
+    let pts = 0, segs = 0;
+    for (const { m, box } of runs) {
+      if (box[0] > cx + r || box[2] < cx - r || box[1] > cy + r || box[3] < cy - r) continue;
+      let P = [];
+      const n = m.length / 2, near = (i) => i >= 0 && i < n && (m[i * 2] - cx) ** 2 + (m[i * 2 + 1] - cy) ** 2 < r2;
+      const end = () => { if (P.length >= 4) { pieces.push(P); pts += P.length / 2; segs += P.length / 2 - 1; } P = []; };
+      for (let i = 0; i < n; i++) {
+        // (a point counts while it or a neighbour is within reach: the piece reaches just past the circle)
+        if (near(i) || near(i - 1) || near(i + 1)) P.push((m[i * 2] - cx) / s, (m[i * 2 + 1] - cy) / s);
+        else end();
+      }
+      end();
+    }
+    // (the arrays kept from build to build, grown when too small: no garbage every 150 m)
+    if (V.length < pts * 28) V = new Float32Array(Math.ceil(pts * 28 * 1.3));
+    if (I.length < segs * 12) I = new Uint32Array(Math.ceil(segs * 12 * 1.3));
+    let v = 0, k = 0;
+    for (const P of pieces) {
       const n = P.length / 2;
-      if (n < 2) return;
       for (const side of [-1, 1]) {
-        const base = V.length / 7;
+        const base = v / 7;
         for (let i = 0; i < n; i++) {
           const x = P[i * 2], y = P[i * 2 + 1];
           const pi = Math.max(0, i - 1), ni = Math.min(n - 1, i + 1);
@@ -104,25 +121,14 @@ export function startRails(map, maplibregl) {
             mx /= f; my /= f;
           }
           const px = x + mx * HALF * side, py = y + my * HALF * side;
-          V.push(px, py, mx, my, tx, ty, -1, px, py, mx, my, tx, ty, 1);
-          if (i < n - 1) { const b = base + i * 2; I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+          for (const u of [-1, 1]) { V[v++] = px; V[v++] = py; V[v++] = mx; V[v++] = my; V[v++] = tx; V[v++] = ty; V[v++] = u; }
+          if (i < n - 1) { const b = base + i * 2; I[k++] = b; I[k++] = b + 1; I[k++] = b + 2; I[k++] = b + 1; I[k++] = b + 3; I[k++] = b + 2; }
         }
       }
-    };
-    for (const { m, box } of runs) {
-      if (box[0] > cx + r || box[2] < cx - r || box[1] > cy + r || box[3] < cy - r) continue;
-      let P = [];
-      const n = m.length / 2, near = (i) => i >= 0 && i < n && (m[i * 2] - cx) ** 2 + (m[i * 2 + 1] - cy) ** 2 < r2;
-      for (let i = 0; i < n; i++) {
-        // (a point counts while it or a neighbour is within reach: the piece reaches just past the circle)
-        if (near(i) || near(i - 1) || near(i + 1)) P.push((m[i * 2] - cx) / s, (m[i * 2 + 1] - cy) / s);
-        else if (P.length) { piece(P); P = []; }
-      }
-      piece(P);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
-    count = I.length;
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, V.subarray(0, v), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I.subarray(0, k), gl.STATIC_DRAW);
+    count = k;
     anchor = { x: cx, y: cy, s };
   }
 
@@ -157,7 +163,8 @@ export function startRails(map, maplibregl) {
       if (!on || !prog || !runs) return;
       const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter());
       if (!anchor || Math.hypot(c.x - anchor.x, c.y - anchor.y) > REBUILD * anchor.s) build(c.x, c.y);
-      if (!count) return;
+      // (no track of these within reach, a train ridden on into another city: the map's own rails back there)
+      if (!count) { if (swapped) { swapped = false; setTimeout(restore, 0); } return; }
       // (the anchor folded into the matrix in double precision: the vertices stay small numbers, metres from it)
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, s = anchor.s, m = new Float32Array(16);
       for (let i = 0; i < 4; i++) { m[i] = M[i] * s; m[4 + i] = M[4 + i] * s; m[8 + i] = M[8 + i]; m[12 + i] = M[i] * anchor.x + M[4 + i] * anchor.y + M[12 + i]; }

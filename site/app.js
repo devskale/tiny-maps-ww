@@ -4021,6 +4021,8 @@ async function ubahnFromTracks(T) {
     // (all of them one feature: they carry nothing of their own, and the map tiles one feature for less than hundreds)
     map.getSource("bim")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rails } });
     bimRails = rails.length > 0; boden?.trams(); nearRails?.then((r) => r?.refresh());
+    // (a ride that went into the cab before the tracks were there, from a shared link: its rails now)
+    if (riding?.ego || riding?.side) railsNear(true);
   }
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
