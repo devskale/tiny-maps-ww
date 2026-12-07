@@ -41,6 +41,20 @@
 // per view or card, for our two pages only. GET /health: counts only, no data.
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
+// The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
+// is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
+// counts under the pseudonym, and those are dropped as soon as they have run out
+export function pseudonyms(clock = Date.now) {
+  let key = null, day = NaN;
+  return async (ip) => {
+    ip = String(ip || "?");
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    const d = Math.floor(clock() / 86400000);
+    if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
+    return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+}
 const UA = "tiny-maps-charge-relay/1 (+https://github.com/marselnenaj/tiny-maps)";
 const MINUTE = 60e3, HOUR = 60 * MINUTE;
 const HARD_PER_HOUR = 2400;    // E-Control: 2,500 an hour; this relay never asks more than this, whatever it is told
@@ -370,13 +384,21 @@ export function createChargeRelay(opts = {}) {
     return new Response(req.method === "HEAD" ? null : data, { status, headers });
   }
   // (per address: at most 6 questions a second and 40 a minute; a card, a list and the view together need far fewer)
-  const perIp = new Map();
+  // (counted under the visitor's pseudonym, see pseudonyms, never the address; a minute's count dropped once its
+  // minute is over, checked every ten seconds)
+  const perIp = new Map(), pseudonym = pseudonyms(clock);
+  function prune() {
+    const now = clock();
+    for (const [k, c] of perIp) if (now - c.min >= MINUTE) perIp.delete(k);
+  }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   function limited(ip, now) {
     let c = perIp.get(ip);
     if (!c || now - c.min >= MINUTE) { c = { min: now, n: 0, sec: 0, ns: 0 }; perIp.set(ip, c); }
     const sec = Math.floor(now / 1000);
     if (c.sec !== sec) { c.sec = sec; c.ns = 0; }
-    if (perIp.size > 20000) perIp.clear();
+    if (perIp.size > 20000) prune();
     return ++c.n > 40 || ++c.ns > 6;
   }
   function answer(found, used, now) {
@@ -394,10 +416,9 @@ export function createChargeRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     const now = clock();
     const proxied = O.trustProxy && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
-    let ip = proxied || info?.remoteAddr?.hostname || "?";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
-    if (limited(ip, now)) return reply(req, { error: "busy" }, 0, 429);
+    // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
+    // Worker does)
+    if (limited(await pseudonym(proxied || info?.remoteAddr?.hostname || "?"), now)) return reply(req, { error: "busy" }, 0, 429);
     if (path === "/health") {
       await keyReady;
       const ages = [...leaves.values()].filter((c) => c.at && !c.empty).map((c) => now - c.at);
@@ -464,7 +485,7 @@ export function createChargeRelay(opts = {}) {
     }
     return reply(req, { error: "bbox= or evse=" }, 60, 400);
   }
-  return { handle, tick, save, loaded, _busy: () => busy, close() { clearInterval(loop); clearInterval(saver); }, _points: points, _stations: stations, _leaves: leaves, _stats: stats, _sent: sent };
+  return { handle, tick, save, loaded, _busy: () => busy, close() { clearInterval(loop); clearInterval(saver); clearInterval(pruneLoop); }, _perIp: perIp, _prune: prune, _points: points, _stations: stations, _leaves: leaves, _stats: stats, _sent: sent };
 }
 
 /* ---------- --probe: the answer's structure, for adjusting the parser on the server (no key, no data beyond two records) ---------- */

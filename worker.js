@@ -27,7 +27,10 @@ function legacyTarget(slug, url) {
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
 const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+// (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request; on the
+// API relay the address here is already its pseudonym, relay/api.mjs)
 const seen = new Map();
+let seenPruned = 0;
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
   // one IPv6 subscriber holds a whole /64: count it as one
@@ -38,7 +41,7 @@ function tooMany(request, path) {
   if (!e || now - e.t > 60000) e = { t: now, n: 0 };
   e.n++;
   seen.set(key, e);
-  if (seen.size > 5000) for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k);
+  if (seen.size > 5000 || now - seenPruned > 10000) { seenPruned = now; for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k); }
   return e.n > max;
 }
 // a request without Sec-Fetch-Site: from this site when its Origin or Referer names it, or made on this computer

@@ -53,6 +53,14 @@ const SITE = { headers: { Origin: "https://maps.nenaj.at" } };
   t += 5000;
   for (let i = 0; i < 100; i++) if ((await relay.handle(new Request("http://x/health"), from("2001:db8:1:2::" + i.toString(16)))).status !== 429) passed++;
   ok(passed <= 10, `100 requests in one second from one IPv6 /64: ${passed} answered (at most 10)`);
+  // 6. no address kept: the counts only under pseudonyms, and dropped once they have run out
+  const keys = [...relay._perIp.keys(), ...relay._spent.keys()];
+  const plain = keys.filter((k) => !/^(find|trace)?p[0-9a-f]{24}$/.test(k));
+  ok(keys.length && !plain.length, `the counts are kept under pseudonyms only (${keys.length} keys) ${JSON.stringify(plain.slice(0, 3))}`);
+  t += 2000; relay._prune();
+  ok(relay._perIp.size === 0 && relay._spent.size > 0, `a second later the second's counts are gone (${relay._perIp.size}), the hour's shares kept`);
+  t += 3600001; relay._prune();
+  ok(relay._spent.size === 0, "an hour later the hour's shares are gone too");
   relay.close();
 }
 /* the aircraft relay: every request to adsb.lol in a day together, traces and searches from many addresses */
@@ -76,6 +84,18 @@ const SITE = { headers: { Origin: "https://maps.nenaj.at" } };
   let passed = 0;
   for (let i = 0; i < 100; i++) if ((await relay.handle(new Request("http://x/charge?bbox=16.3,48.1,16.4,48.2", SITE), from("2001:db8:1:2::" + i.toString(16)))).status === 200) passed++;
   ok(passed <= 6, `charging, 100 requests in one second from one IPv6 /64: ${passed} answered (at most 6)`);
+  ok(relay._perIp.size === 1 && [...relay._perIp.keys()].every((k) => /^p[0-9a-f]{24}$/.test(k)), "charging: counted under one pseudonym, no address");
+  relay.close();
+}
+{
+  let t = Date.UTC(2026, 11, 7, 12);
+  const relay = createChargeRelay({ key: "k", tick: 0, origins: "https://maps.nenaj.at", stateDir: "", quiet: true, fetch: async () => new Response("[]"), clock: () => t });
+  await relay.loaded;
+  await relay.handle(new Request("http://x/charge?bbox=16.3,48.1,16.4,48.2", SITE), from("192.0.2.7"));
+  t += 30000; relay._prune();
+  ok(relay._perIp.size === 1, "charging: the minute's count kept within its minute");
+  t += 30000; relay._prune();
+  ok(relay._perIp.size === 0, "charging: dropped once its minute is over");
   relay.close();
 }
 /* the train relay */
@@ -84,6 +104,17 @@ const SITE = { headers: { Origin: "https://maps.nenaj.at" } };
   let passed = 0;
   for (let i = 0; i < 100; i++) if ((await relay.handle(new Request("http://x/health"), from("2001:db8:1:2::" + i.toString(16)))).status !== 429) passed++;
   ok(passed <= 5, `trains, 100 requests in one second from one IPv6 /64: ${passed} answered (at most 5)`);
+  relay.close();
+}
+{
+  let t = Date.UTC(2026, 11, 7, 12);
+  const relay = createRailRelay({ origins: "https://maps.nenaj.at", quiet: true, tick: 1e9, tflKey: "", fetch: async () => new Response("[]"), clock: () => t });
+  await relay.handle(new Request("http://x/health"), from("192.0.2.8"));
+  await relay.handle(new Request("http://x/tfl?s=490000001A"), from("192.0.2.8"));
+  const keys = [...relay._perIp.keys(), ...relay._ipReads.keys()];
+  ok(keys.length === 2 && keys.every((k) => /^p[0-9a-f]{24}$/.test(k)), `trains: counted under pseudonyms only (${keys.length} keys)`);
+  t += 61000; relay._prune();
+  ok(relay._perIp.size === 0 && relay._ipReads.size === 0, "trains: the counts dropped a minute later");
   relay.close();
 }
 console.log(fails ? `${fails} failed` : "all ok");

@@ -359,8 +359,8 @@ export function createApiRelay(opts = {}) {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
     return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  // (the counts of the minutes gone are dropped every minute)
-  const prune = setInterval(() => { const min = Math.floor(Date.now() / 60000); for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k); }, 60000);
+  // (a minute's count dropped once its minute is over, checked every ten seconds; worker.js's own counts likewise)
+  const prune = setInterval(() => { const min = Math.floor(Date.now() / 60000); for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k); }, 10000);
   Deno.unrefTimer?.(prune);
   function tooFast(ip) {
     const now = Date.now(), sec = Math.floor(now / 1000), min = Math.floor(now / 60000);
