@@ -2765,7 +2765,7 @@ function chargeBase() {
 let chargeMod = null;
 function charging() {
   return import(`./charging.mjs?v=${V}`).then((m) => {
-    m.setup({ map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
+    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
       cardPlace: () => cardPlace, here: () => player.pos || origin(), center: () => map.getCenter().toArray(), goal: () => waypoint,
       route: () => (nav.on ? (nav.route ? { line: nav.route.line, done: nav.done || 0 } : null) : routeLine ? { line: routeLine, done: 0 } : null),
       navOn: () => nav.on, setGoal: (pos, name) => setWaypoint(pos, name), navGoal: navNewGoal,
