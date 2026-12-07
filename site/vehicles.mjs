@@ -45,8 +45,19 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
              starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null,
              // (a train moved to another platform at some stops, see scripts/rail.py platforms: [metres along, metres
              // to the left of its course])
-             lat: p.lo?.length ? p.lo.map(([k, o]) => [cum[p.gi[k]], o]) : null };
+             lat: p.lo?.length ? p.lo.map(([k, o]) => [cum[p.gi[k]], o]) : null, rev: trains ? turnsOf(p.g, cum) : null };
   };
+  // (a train's course turning back on itself, where it reverses at a terminus in its track (scripts/rail_osm.py
+  // Throats): the metres along it of each such point, see trackAt)
+  function turnsOf(g, cum) {
+    const out = [];
+    for (let i = 1; i < g.length - 1; i++) {
+      const k = kxAt(g[i][1]), ax = (g[i][0] - g[i - 1][0]) * k, ay = (g[i][1] - g[i - 1][1]) * ky, bx = (g[i + 1][0] - g[i][0]) * k, by = (g[i + 1][1] - g[i][1]) * ky;
+      const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la > 1e-6 && lb > 1e-6 && (ax * bx + ay * by) / (la * lb) < -0.8) out.push(cum[i]);
+    }
+    return out.length ? out : null;
+  }
   // a stop of a pattern: [name, lon, lat]
   const stopOf = (p, i) => (p.sr ? p.sr[i] : T.stops[p.s[i]]);
   // (P: by the pattern's number; the trains' patterns come in later, region by region, at their own numbers from the
@@ -215,7 +226,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // the same for the axles of a model, which may lie past the line's ends: a vehicle's place is its middle, and every
   // line begins and ends at its first and last stop. There the line runs straight on, so a train stands whole at
   // a terminus (clamped to the end, half of its cars lay on that one point with no length)
-  function trackAt(p, d) {
+  // A train turning back at a terminus (p.rev; mid: where its middle is): its course comes into the track and goes back
+  // out the same way, so the half beyond the turning point would lie folded back over the other. That half runs
+  // straight on past it instead, towards the buffers: the train stands whole in its track, and as its middle passes
+  // the point it leaves the other way from the same place
+  function trackAt(p, d, mid) {
+    if (mid != null && p.rev) for (const r of p.rev) {
+      if (Math.abs(mid - r) > 400 || (mid <= r ? d <= r : d >= r)) continue;
+      const at = shapeAt(p, mid <= r ? r - 0.01 : r + 0.01);
+      at[0] += at[2] * (d - r) / kxAt(at[1]); at[1] += at[3] * (d - r) / ky;
+      return at;
+    }
     const total = p.cum[p.cum.length - 1], over = d < 0 ? d : d > total ? d - total : 0, at = shapeAt(p, d);
     if (over) { at[0] += at[2] * over / kxAt(at[1]); at[1] += at[3] * over / ky; }
     return at;
@@ -1459,8 +1480,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // a point on the course a vehicle is drawn on, d metres along it, with its way there: a bus's smoothed one in its
   // own lane (see smoothOf), else the track (straight on past the ends, as trackAt). For the driver's view, the taps
   // and what is out of sight, so they all go by the course the models stand on
-  function courseAt(p, d) {
-    if (p.kind !== "bus") return trackAt(p, d);
+  function courseAt(p, d, mid) {
+    if (p.kind !== "bus") return trackAt(p, d, mid);
     const S = smoothOf(p), total = p.cum[p.cum.length - 1], c = Math.max(0, Math.min(total, d));
     smoothAt(S, c, A_); smoothAt(S, Math.min(total, c + 1), B_);
     let hx = B_[0] - A_[0], hy = B_[1] - A_[1];
@@ -1479,7 +1500,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
       // alike, as a real one does
       const axle = l * (0.5 - part.axle);
-      const [fx, fy] = trackAt(p, mid + axle + part.shift), [ax, ay] = trackAt(p, mid - axle + part.shift), kx = kxAt(fy);
+      const [fx, fy] = trackAt(p, mid + axle + part.shift, along), [ax, ay] = trackAt(p, mid - axle + part.shift, along), kx = kxAt(fy);
       const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
       const ux = dx / chord, uy = dy / chord;
       // the body its full length, centred between the axles and turned with them
@@ -2243,7 +2264,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!q) return null;
       const p = P[q.pi], front = q.along + pickType(p, q.key).total / 2;
       // (on the course the model stands on: a bus in its own lane)
-      const [x, y] = courseAt(p, front + 0.8), [ax, ay] = courseAt(p, front + 30);
+      const [x, y] = courseAt(p, front + 0.8, q.along), [ax, ay] = courseAt(p, front + 30, q.along);
       // (a train's driver sits higher: about 3.2 m over the rail in a Cityjet or a Taurus)
       return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, front)) + (p.kind === "bus" ? 2.3 : p.cat ? 3.2 : 2.7),
                bearing: (Math.atan2((ax - x) * kxAt(y), (ay - y) * ky) * 180) / Math.PI, under: q.under };
@@ -2257,7 +2278,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const q = pose(key);
       if (!q) return null;
       const p = P[q.pi], half = pickType(p, q.key).total / 2;
-      const [x, y] = courseAt(p, q.along), [bx, by] = courseAt(p, q.along - half), [fx, fy] = courseAt(p, q.along + half);
+      const [x, y] = courseAt(p, q.along, q.along), [bx, by] = courseAt(p, q.along - half, q.along), [fx, fy] = courseAt(p, q.along + half, q.along);
       return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kxAt(y), (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
     },
     state(key) {
