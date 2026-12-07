@@ -140,7 +140,7 @@ def osm():
     subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "rail_osm.py"), "stations", str(seq), str(pseq), str(HOME / "osm" / "station_tracks.json")], check=True)
 
 
-def rail_only(gz, out, kinds=None):
+def rail_only(gz, out, kinds=None, conf_routes=None):
     """A feed of all public transport (Switzerland's: 1.5 GB of stop times) cut to its trains (route_type 2 and 100 to
     199) before pfaedle: their routes, trips, stop times and stops (with their stations), the calendars and agencies
     whole; with kinds (SNCF's) only the trips whose first stop point names one of those services. Written into out,
@@ -162,7 +162,8 @@ def rail_only(gz, out, kinds=None):
                         n += 1
             return n
         rail = lambda t: t == "2" or (t.isdigit() and 100 <= int(t) < 200)
-        routes = {r["route_id"] for r in rows("routes.txt") if rail(r["route_type"])}
+        wanted = conf_routes or None
+        routes = {r["route_id"] for r in rows("routes.txt") if rail(r["route_type"]) and (wanted is None or (r.get("route_short_name") or "").strip() in wanted)}
         want = None
         if kinds:
             # (the service of each trip by its first stop: one pass over the stop times first)
@@ -268,7 +269,7 @@ def match(fid, gz):
     work = HOME / fid / "match"
     (work / "in").mkdir(parents=True, exist_ok=True)
     if FEEDS[fid].get("filter") == "rail":
-        rail_only(gz, work / "in", FEEDS[fid].get("kinds"))
+        rail_only(gz, work / "in", FEEDS[fid].get("kinds"), FEEDS[fid].get("cats"))
     else:
         with zipfile.ZipFile(gz) as z:
             for n in z.namelist():

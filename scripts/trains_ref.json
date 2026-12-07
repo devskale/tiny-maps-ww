@@ -3699,5 +3699,376 @@
     ]
    }
   ]
+ },
+ "rlS103": {
+  "title": "AVE S-103 (Velaro E): 8 cars, 200.32 m (as the ICE 3)",
+  "H": 3.89,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 25.835,
+    "doors": [
+     8.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 25.835,
+    "doors": [
+     17.0
+    ]
+   }
+  ]
+ },
+ "rlS112": {
+  "title": "AVE S-112 (Talgo 350.2): 2 power cars of 20.0 m, 12 cars of 13.14 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
+ },
+ "rlALVIA": {
+  "title": "Alvia S-130 / S-730: 2 power cars of 20.0 m, 11 Talgo cars of 13.14 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
+ },
+ "rlS106": {
+  "title": "Avlo S-106 (Talgo Avril): 2 power heads and 12 wide cars, about 200 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
  }
 }

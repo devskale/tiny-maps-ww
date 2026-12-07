@@ -120,6 +120,21 @@ FEEDS = {
         "shapes": "feed", "keep": "all", "side": "left",
         "draft": True,
     },
+    # Spain: Renfe's long-distance timetable (CC BY 4.0, data.renfe.com; its legal page asks for "Origen de los
+    # datos: Renfe Operadora" and no implied endorsement), taken from Renfe directly (the national access point's copy
+    # needs an account and its own credit). The product in route_short_name (cats; its regional trains, Media
+    # Distancia, left out before pfaedle), the number in trip_short_name; no courses, no platforms. Daily
+    "es": {
+        "name": "Renfe",
+        "url": "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip",
+        "page": "https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia",
+        "credit": "Renfe Operadora", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://data.renfe.com/",
+        "tz": "Europe/Madrid", "country": "ESP", "owner": ["ESP"], "numbers": "short", "cat": "",
+        "cats": {"AVE": "AVE", "AVLO": "AVLO", "AVANT": "AVANT", "AVANT EXP": "AVANT", "AVE Euromed": "EUROMED", "Intercity": "IC"},
+        "shapes": "match", "keep": "all", "side": "right", "filter": "rail",
+        "draft": True,
+    },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
     # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
     "eu": {

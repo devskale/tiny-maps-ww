@@ -565,3 +565,24 @@ Swedish trains (drawn as Vy's).
 
 O1. en.wikipedia, NSB Class 73: https://en.wikipedia.org/wiki/NSB_Class_73
 O2. en.wikipedia, NSB Class 74 (Classes 74, 75, 76): https://en.wikipedia.org/wiki/NSB_Class_74
+
+# Spain's long-distance trains (December 2026)
+
+From Renfe's long-distance timetable (docs/trains-europe.md), modelled in `site/trains.mjs`, Bogen page "Züge Europa",
+section Spain. The product (AVE, AVLO, AVANT, Euromed, Intercity) from the route's name; no rolling stock in the data.
+Sizes are the classes' usual figures, most not confirmed in a source this time (estimates).
+
+| Type | Cars, length over couplers | Width, roof | Notes |
+|---|---|---|---|
+| AVE S-103 (Siemens Velaro E) | 8 cars, 200.32 m (end cars 25.835 m, the others 24.775 m, as the ICE 3) | 2.95 m, 3.89 m | on the e320's Velaro body |
+| AVE S-100 (Alstom) | 2 power cars and 8 trailers, about 200 m | 2.9 m | on the TGV Réseau meshes |
+| AVE S-112 (Talgo 350.2) | 2 power cars of 20.0 m and 12 Talgo cars of 13.14 m, 197.68 m (estimate) | 2.96 m, cars 3.36 m | the long "pato" nose |
+| Alvia S-130 / S-730 (Talgo) | 2 power cars and 11 Talgo cars, 184.54 m (estimate) | as the S-112 | |
+| Avlo S-106 (Talgo Avril) | 2 power heads and 12 wide cars, about 203 m (estimate) | 3.2 m | violet |
+| Avant S-104 / S-114 (Alstom) | 4 cars, about 108 m (on the Class 73's meshes: estimate) | | |
+
+Which type (`pickEs`, estimates, not counted): AVE Madrid to Barcelona S-103 60 %, S-112 40 %; to Sevilla, Málaga and
+Granada S-100 50 %, S-112 30 %, S-103 20 %; to Valencia, Alicante and Murcia S-112 60 %, S-100 40 %; to France the S-100;
+elsewhere S-103 and S-112 40 % each, S-100 20 %; AVLO the S-106; AVANT the S-104; Euromed S-100 60 %, Alvia 40 %;
+Intercity the Alvia. Not modelled: the S-102 (drawn as the S-112, the same train), the S-120 / S-121, the S-114 apart,
+Media Distancia and Cercanías (not in the build yet), Iryo and Ouigo España (no open timetable).

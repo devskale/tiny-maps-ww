@@ -754,6 +754,42 @@ export function define(K) {
   T.NEL18 = { kind: "rail", label: "El 18 and coaches (Vy)", short: "El 18", w: 3.0, h: CO.H + 0.5, parts: lokFirst(EL18, 17.9, Array.from({ length: 7 }, () => [N_CO, 25.9])), ...VYL };
   T.NEL18G = { ...T.NEL18, label: "El 18 and coaches (Go-Ahead Norge)", ...GOAL };
   T.NEL18S = { ...T.NEL18, label: "El 18 and coaches (SJ Nord)", ...SJNL };
+  /* ---------- Spain's long-distance trains (docs/vehicles.md, "Spain's trains"; Bogen page "Züge Europa", section
+     Spain). Renfe white over its purple (AVE, Avant), Avlo's violet, Alvia white over grey ---------- */
+  const AVEL = { c1: L("#EEF0F2"), c2: L("#C6CACE"), c3: L("#6D2177") };
+  const AVLOL = { c1: L("#6E2C8E"), c2: L("#B9A8C8"), c3: L("#E9E3F0") };
+  const ALVL = { c1: L("#EEF0F2"), c2: L("#C6CACE"), c3: L("#5B5F66") };
+  /* the S-103 (Siemens Velaro E): 8 cars, 200.32 m (end cars 25.835 m, the others 24.775 m: as the ICE 3), 2.95 m
+     wide, 3.89 m high; on the e320's Velaro body (doors and pantographs as there) */
+  const VEs = (name, len, end, panto) => car(name, { ...VE, len, strips: veStrips, front: end ? VE_NOSE : null, doors: [veDoor(end ? len - 8.5 : 1.1)], roof: [[2.5, 6.0, 0.85, 0.22]],
+    bogies: [len / 2 - 8.69, len / 2 + 8.69], base: 2.5, wr: 0.46, panto: panto ? [3.6] : [], sign: end ? [len - 12.2, len - 10.7, 2.8, 3.0] : undefined, under: [6.0, len - 6.0, 0.55] });
+  const S103_E = VEs("rlS103E", 25.535, true), S103_M = VEs("rlS103M", 24.175, false), S103_P = VEs("rlS103P", 24.175, false, true);
+  T.S103 = { kind: "rail", label: "AVE S-103 (Siemens Velaro E)", short: "S-103", w: VE.w, h: VE.H + 0.6, ...AVEL,
+    parts: train([[S103_E, 25.535, { axle: 0.16 }], [S103_P, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175, { rev: true }], [S103_P, 24.175, { rev: true }], [S103_E, 25.535, { rev: true, sign: true, axle: 0.16 }]]) };
+  /* the S-100 (Alstom, the TGV Atlantique's kin): 2 power cars and 8 trailers, 200.15 m: on the TGV Réseau meshes */
+  T.S100 = { kind: "rail", label: "AVE S-100 (Alstom)", short: "S-100", w: RS.w, h: TGV_PC.H + 0.5, parts: thalys(true, true), ...AVEL };
+  /* the Talgos: the S-112 (Talgo 350.2: 2 power cars of 20.0 m and 12 cars of 13.14 m, about 197.7 m; 2.96 m wide,
+     cars 3.36 m high), the Alvia 130 / 730 (2 power cars and 11 cars, about 184.5 m), the S-106 Avlo (Talgo Avril:
+     12 wide cars, 3.2 m, about 200 m: estimates) */
+  const RTG = { w: 2.96, H: 3.36, zb: 0.3, r: 0.55 };
+  const rtgStrips = [[0.6, MT.DARK], [1.25, MT.PAINT3], [2.4, MT.WIN], [RTG.H - RTG.r, MT.PAINT]];
+  const RTG_M = car("rlRtgM", { ...RTG, len: 12.84, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
+  const TPC = (name, len, nose_) => car(name, { w: 2.96, H: 4.0, zb: 0.95, r: 0.55, len, strips: [[1.2, MT.DARK], [1.9, MT.PAINT3], [4.0 - 0.55, MT.PAINT]], front: nose_,
+    doors: [door(len - 7.5, 0.7, 1.3, 3.1, MT.PAINT3)], roof: [[2.0, 9.0, 0.9, 0.25]], bogies: [3.2, len - 3.2], base: 2.8, wr: 0.5, panto: [len - 3.6], pantoZ: 0.2, under: [5.0, len - 5.0, 0.55] });
+  const PATO = nose({ len: 7.5, plan: 0.42, drop: 1.0, rake: 4.6, zw: 0.95, chin: 0.3, curve: 0.8, pow: 1.5, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.9, 0.9, 1.7, 2.6, MT.GLASS, 0.012], [0.45, 0.9, 1.0, 1.12, MT.LAMP, 0.02]] });
+  const S112_P = TPC("rlS112Pc", 19.7, PATO), ALV_P = TPC("rlAlviaPc", 19.7, nose({ len: 4.0, plan: 0.34, drop: 0.5, rake: 2.4, zw: 1.2, chin: 0.25, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 2.0, 2.95, MT.GLASS, 0.012], [0.55, 0.95, 1.2, 1.34, MT.LAMP, 0.02]] }));
+  const talgoSet = (pc, n, M = RTG_M, ml = 12.84) => [part(pc, 19.7, { gap: 0.6, axle: 0.18, sign: true }), ...Array.from({ length: n }, () => part(M, ml, { gap: 0.3, axle: 0, joint: GANG_LOW })),
+    part(pc, 19.7, { gap: 0, axle: 0.18, rev: true, sign: true, joint: GANG_LOW })];
+  T.S112 = { kind: "rail", label: "AVE S-112 (Talgo 350.2)", short: "S-112", w: RTG.w, h: 4.5, parts: talgoSet(S112_P, 12), ...AVEL };
+  T.ALVIA = { kind: "rail", label: "Alvia (Talgo S-130 / S-730)", short: "Alvia", w: RTG.w, h: 4.5, parts: talgoSet(ALV_P, 11), ...ALVL };
+  const AVR_M = car("rlAvrilM", { ...RTG, w: 3.2, H: 3.5, len: 13.3, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
+  const AVR_P = TPC("rlAvrilPc", 19.7, nose({ len: 6.0, plan: 0.4, drop: 0.8, rake: 3.6, zw: 1.0, chin: 0.3, pow: 1.6, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 1.8, 2.75, MT.GLASS, 0.012], [0.5, 0.95, 1.05, 1.18, MT.LAMP, 0.02]] }));
+  T.S106 = { kind: "rail", label: "Avlo S-106 (Talgo Avril)", short: "S-106", w: 3.2, h: 4.5, parts: talgoSet(AVR_P, 12, AVR_M, 13.3), ...AVLOL };
+  /* Avant: the S-104 / S-114 (Alstom, four cars, about 107 m: on the Class 73's meshes, estimate) */
+  T.S104 = { ...T.N73, label: "Avant S-104 / S-114 (Alstom)", short: "S-104", ...AVEL };
   T.NDI4 = { kind: "rail", label: "Di 4 and coaches (SJ Nord, diesel)", short: "Di 4", w: 3.0, h: CO.H + 0.5, parts: lokFirst(DI4, 20.2, Array.from({ length: 5 }, () => [N_CO, 25.9])), ...SJNL };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
@@ -894,6 +930,25 @@ function pickNo(p) {
   if (/^RE|^RX/.test(line)) return [["N74", 0.5], ["N74x2", 0.5]];
   return [["N74", 0.6], ["N74x2", 0.4]];
 }
+// Spain's long-distance trains (docs/vehicles.md, "Spain's trains: which type where"): by Renfe's product and the
+// corridor; estimates from Renfe's fleet in 2026, not counted
+function pickEs(p) {
+  if (!(p.fid || []).includes("es")) return null;
+  const c = p.cat, all = (p.sr || []).map((s) => String(s[0])).join("|") + "|" + String(p.dest || "");
+  const has = (re) => re.test(all);
+  if (c === "AVLO") return [["S106", 1]];
+  if (c === "AVANT") return [["S104", 1]];
+  if (c === "EUROMED") return [["S100", 0.6], ["ALVIA", 0.4]];
+  if (c === "IC") return [["ALVIA", 1]];
+  if (c === "AVE") {
+    if (has(/Marseille|Lyon|Toulouse|Montpellier|Nîmes|Narbonne|Perpignan/)) return [["S100", 1]];
+    if (has(/Barcelona/) && has(/Madrid/)) return [["S103", 0.6], ["S112", 0.4]];
+    if (has(/Sevilla|Málaga|Malaga|Córdoba|Cordoba|Granada/)) return [["S112", 0.3], ["S103", 0.2], ["S100", 0.5]];
+    if (has(/Valencia|Alicante|Murcia|Castell/)) return [["S112", 0.6], ["S100", 0.4]];
+    return [["S103", 0.4], ["S112", 0.4], ["S100", 0.2]];
+  }
+  return null;
+}
 // France's and Eurostar's trains (docs/vehicles.md, "France's trains: which type where"): by SNCF's service (rs: TGV
 // INOUI, OUIGO, Lyria, Intercités), the route and, for Eurostar, its agency (the Channel trains or the continental
 // ones). Estimates from the operators' fleets in December 2026, not counted
@@ -927,7 +982,7 @@ function pickFr(p) {
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickFi(p) || pickNo(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFi(p) || pickNo(p) || pickEs(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {
