@@ -15,6 +15,21 @@ const MIC_OFF = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5"
 const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SIGNAL = '<svg class="vs-signal" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16v-2M8 16v-5M12 16V8M16 16V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
+// words heard that read like a sentence, not a place: four words or more (Vietnamese, a word per syllable: seven) in
+// Latin letters, without a number and without a word of a street ("Ich suche meinen Schlüssel", or what a speech model
+// makes of a garbled recording). Words in other scripts go on as before (their names cannot match here anyway)
+const STREETISH = /(strasse|str|gasse|platz|weg|allee|ring|kai|markt|brucke|zeile|street|road|avenue|lane|square|calle|avenida|plaza|duong|pho|kalye)$/;
+// (the nearest of a kind or a chain is a place too: "Billa in der Nähe", "nearest pharmacy")
+const NEARISH = /^(nahe|nachste[nrsm]?|naheste[nrsm]?|umgebung|near|nearby|nearest|closest|cerca|cercana|cercano|malapit|pinakamalapit)$/;
+// (a name that begins with its kind is a place's name however long: "Restaurant zum goldenen Hirschen")
+const PLACEISH = /^(restaurant|gasthaus|gasthof|wirtshaus|heuriger|hotel|pension|cafe|kaffee|kaffeehaus|konditorei|bar|pizzeria|museum|kirche|schule|park|bahnhof|flughafen|apotheke|spital|krankenhaus|theater|kino|hospital|church|school|station|airport|museo|iglesia|hostal)$/;
+export function sentence(text, lang) {
+  const w = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
+  if (!w.length || w.some((x) => !/^[a-z0-9]+$/.test(x))) return false;
+  if (w.some((x) => /\d/.test(x) || STREETISH.test(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
+  return w.length >= (lang === "vi" ? 7 : 4);
+}
+
 export function setup(o) {
   const T = TEXT[o.lang] || TEXT.en;
   const t = (i, vars) => { let s = T[i] ?? TEXT.en[i]; for (const k in vars || {}) s = s.split(`{${k}}`).join(vars[k]); return s; };
@@ -192,9 +207,11 @@ export function setup(o) {
   }
   async function turn() {
     if (busy) return;
-    // (the audio context starts within the tap: Safari allows sound only from a gesture)
-    let ctx;
-    try { ctx = new (self.AudioContext || self.webkitAudioContext)({ sampleRate: SR }); } catch { ctx = new (self.AudioContext || self.webkitAudioContext)(); }
+    // (the audio context starts within the tap: Safari allows sound only from a gesture. At the device's own rate,
+    // 44.1 or 48 kHz, and made 16 kHz here (take, below): a context asked for 16 kHz leaves converting the microphone
+    // to the browser, which browsers do not do alike (the likely cause of sentences nobody said on iPhones), and Firefox
+    // refuses it. Measured: 25 clips at 44.1 and 48 kHz through take() give the same places as the 16 kHz clips)
+    const ctx = new (self.AudioContext || self.webkitAudioContext)();
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
@@ -230,6 +247,8 @@ export function setup(o) {
       const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);
       o.log?.({ rec: r, res, found });
       if (!found || found.nothing) { say("info", "", t(16)); return; }
+      // (words that name no place and read like a sentence: said so, not put into the field)
+      if (!found.items.length && sentence(found.text, o.lang)) { say("info", "", t(25)); return; }
       quiet();
       o.input.value = found.text;
       if (found.items.length) o.show(found.items, t(15, { text: found.text }), true);
