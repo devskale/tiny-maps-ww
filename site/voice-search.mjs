@@ -40,6 +40,16 @@ export function setup(o) {
   const quiet = () => { panel.hidden = true; };
 
   let worker = null, ready = null, idle = 0, rec = null, busy = false, lastAudio = null;
+  // A recogniser of the device's own, when the page runs in an app that has one (the iOS app: Apple's speech
+  // recognition on the iPhone, window.__tinymaps.speech; docs/apps.md "Voice search in the app"). It hears the same
+  // samples the page gets while listening and gives readings as the model here does ({ nbest, conf }). For each
+  // listening turn: begin() before, finish() for the readings, cancel() when nothing is to be read. check(lang)
+  // says once whether it has this language (else the model here is used), prepare() fetches its language first.
+  const native = o.native ?? window.__tinymaps?.speech ?? null;
+  let nativeFor = null;
+  // (an app that does not answer within 3 s has none: the model here is used)
+  const nativeOk = () => (native ? (nativeFor ??= Promise.race([native.check(o.lang).then((r) => !!r?.ok, () => false),
+    new Promise((r) => setTimeout(() => r(false), 3000))])) : Promise.resolve(false));
   // the model in its worker: loaded once a session, the worker ended after five idle minutes (memory on a phone)
   function engine(onProgress, runtime = false) {
     clearTimeout(idle);
@@ -205,19 +215,23 @@ export function setup(o) {
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
-      const need = ready ? { bytes: 0 } : await missing();
+      const own = await nativeOk();
+      if (own && !(await native.prepare().catch(() => false))) { ctx.close(); say("error", t(19)); return; }
+      const need = own || ready ? { bytes: 0 } : await missing();
       if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
       if (need.bytes > 0) {
         ctx.close();
         if (await ask(need.bytes, need.runtime)) say("info", t(20));
         return;
       }
-      const loading = engine();
+      const loading = own ? null : engine();
+      if (own) native.begin(o.lang);
       quiet();
       say("", t(11), t(13), true); meter.classList.remove("is-still");
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
       try { rec = await listen(ctx); } catch (err) {
         ctx.close().catch(() => {});
+        if (own) native.cancel();
         if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
         else say("error", t(18));
         return;
@@ -226,12 +240,11 @@ export function setup(o) {
       say("", t(12), t(13), true);
       const r = await rec.done; rec = null;
       resetMic();
-      if (r.why === "cancel") { quiet(); return; }
+      if (r.why === "cancel") { if (own) native.cancel(); quiet(); return; }
       lastAudio = r;
-      if (!r.speech || r.speechFrames < 8) { say("info", "", t(16)); return; }
+      if (!r.speech || r.speechFrames < 8) { if (own) native.cancel(); say("info", "", t(16)); return; }
       say("", t(14), "", true); meter.classList.add("is-still");
-      await loading;
-      const res = await recognize(r.speech, 4);
+      const res = own ? await native.finish() : (await loading, await recognize(r.speech, 4));
       // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
       // 1 % of speech and most of the noise that got through the gate)
       const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);
