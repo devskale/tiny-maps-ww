@@ -1687,14 +1687,29 @@ function queueWhere() {
   // stops
   if (whereQueued || (handZoom && map.isZooming())) return;
   whereQueued = true;
-  setTimeout(() => { whereQueued = false; updateWhere(); }, map.isMoving() ? 260 : 100);
+  // (a camera of its own moves the map every frame without end: the look-up every second and a half then)
+  setTimeout(() => { whereQueued = false; updateWhere(); }, camLed() ? 1500 : map.isMoving() ? 260 : 100);
 }
 map.on("move", queueWhere);
 map.on("moveend", queueWhere);
 // "idle" fires after every frame the map draws, also those the moving Öffis ask for several times a second: work
 // that belongs to a new view runs only when the view changed since its last run
 const viewKey = () => { const c = map.getCenter(); return `${c.lng.toFixed(6)},${c.lat.toFixed(6)},${map.getZoom().toFixed(3)},${map.getBearing().toFixed(1)},${map.getPitch().toFixed(1)}`; };
-function onViewIdle(fn) { let last = ""; map.on("idle", () => { const k = viewKey(); if (k === last) return; last = k; fn(); }); }
+// (while a camera of its own leads (flying along, riding along, following a vehicle) the view changes with every frame
+// and "idle" came after each: the street under the cross, the roofs' heights, the churches, the background loading
+// all ran 30 times a second, a fifth of a phone's time in the chase view. Then once a second and a half)
+function onViewIdle(fn) {
+  let last = "", at = 0;
+  map.on("idle", () => {
+    const k = viewKey();
+    if (k === last) return;
+    const t = performance.now();
+    if (camLed() && t - at < 1500) return;
+    last = k; at = t; fn();
+  });
+}
+// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up)
+function camLed() { try { return !!(flying || riding || following); } catch { return false; } }
 onViewIdle(updateWhere);
 
 /* ---------- the camera above the roofs: zoomed in all the way and tilted, the camera came down among the houses
@@ -3045,7 +3060,18 @@ const trainsOn = () => localStorage.getItem("tv-rail") !== "off";
 const vehOf = (key) => (key >= RAIL_KEYS ? trains?.veh : vehicles) || null;
 const vehiclesNow = () => vehicles;
 // the day in Austria as YYYYMMDD (?test: window.__railToday)
-const austriaDay = () => (new URLSearchParams(location.search).has("test") && window.__railToday) || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date()).replaceAll("-", "");
+// (the trains ask for it per timetable on every move of the map, with every frame while flying along: a new
+// Intl.DateTimeFormat each time was a twentieth of a phone's time there. One, the day read again after 20 s)
+function austriaDay() {
+  austriaDay.test ??= new URLSearchParams(location.search).has("test");
+  if (austriaDay.test && window.__railToday) return window.__railToday;
+  const now = Date.now();
+  if (!austriaDay.day || now - austriaDay.at > 20000) {
+    austriaDay.fmt ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" });
+    austriaDay.day = austriaDay.fmt.format(new Date(now)).replaceAll("-", ""); austriaDay.at = now;
+  }
+  return austriaDay.day;
+}
 // (the long-distance trains, RJ, RJX, ICE, EC, IC, Nightjet, D, as small badges from further out: they run between
 // the large cities, see rail.mjs farZoom; the regional trains and the S-Bahn from TRAINS_Z)
 const TRAINS_Z = WORLD ? 12 : 10, TRAINS_FAR = WORLD ? 4.5 : 6.5;
@@ -10010,7 +10036,8 @@ if (WORLD) {
   }
   // while the camera moves: placed again at most every 120 ms (not only when it stops), and once more at the end
   let last = 0, pend = 0;
-  map.on("move", () => { const now = performance.now(); if (now - last > 120) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, 130); } });
+  // (flying along the camera moves with every frame: then every 700 ms, the tags far below hardly move between)
+  map.on("move", () => { const now = performance.now(), gap = flying ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
   map.on("moveend", place);
   document.addEventListener("island", place);
 }
