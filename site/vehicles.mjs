@@ -2214,6 +2214,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       map.triggerRepaint();
       return fresh;
     },
+    // the same patterns on a finer course (the long-distance trains, drawn far out on the coarse tracks and given the
+    // fine ones of the regions in view as they come: site/rail.mjs); their trips keep their places by their times
+    swap(list) {
+      let n = 0;
+      for (const raw of list) {
+        if (!P[raw.id]) continue;
+        const p = prep(raw);
+        underOf(p);
+        P[raw.id] = p;
+        n++;
+      }
+      if (n) { relink(); pendingAt = -1e9; map.triggerRepaint(); }
+      return n;
+    },
     nextAt,
     hasLine: (line) => P.some((p) => sameLine(p, line)),
     // a trip's key from a shared link names this line towards this destination (after a new timetable the same
@@ -3162,7 +3176,8 @@ function pickType(p, key) {
   const fleet = globalThis.__noLivery ? null : p.fleet;
   const c = pickCache.get(key);
   if (c && c.line === p.line && c.fleet === fleet) return c.T;
-  const list = (p.cat && TRAINS.railTypes(p)) || (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  // (a train's type by its category, line and route, and its own number where the timetable gives one)
+  const list = (p.cat && TRAINS.railTypes(p, p.nums?.[Math.floor((key % 1e6) / 8)])) || (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
   let h = Math.imul(key | 0, 2654435761) >>> 0;
   h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
   let T = TYPES[list[list.length - 1][0]];

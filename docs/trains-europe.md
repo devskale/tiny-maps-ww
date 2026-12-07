@@ -48,6 +48,45 @@ merged, 182 cut back; long-distance trips of different sources leaving one stati
 minute 44 pairs before, 26 after (none Linz-Salzburg-Freilassing of the ICE 1212/1214 and EC 1213 any more, nor the
 EN 414; the rest night train portions, most abroad: Břeclav, Bohumín, Gliwice, Salzburg-Freilassing).
 
+Day by day (7 Dec): trips are only one train on the days both run, and a feed may list one train as two trips on
+different days (ÖBB's EC 1218 on weekdays and on Saturdays): both join gtfs.de's daily one, each on its days. A group is
+merged weekday by weekday from the trips that run on that day; a day with one trip alone keeps that trip as its feed
+lists it. The cutting back goes by weekday too: a portion is cut only on the days the other train runs (a daily one
+beside a train merged Monday to Friday runs whole at the weekend), and a trip cut differently on different days becomes
+one copy per way. The covered station at a run's end is not dropped on the trip's own ground (there it is where the
+portion parts from the other). The other-portion rule needs the same merged train at two stations in a row in the
+same order: before, an ICE 211 passing the other way at Hallein and Golling cut ÖBB's IR 711 to 719 from Wörgl at
+Golling every day.
+
+The check (rail.py, printed with every build; RAIL_DEBUG=n lists them): every long-distance departure of the feeds
+must still have a train leaving there within two minutes and 1.5 km that reaches the trip's next station within three
+minutes, on each of its days. Missing ones on another feed's ground are dropped on purpose (the owner lists the train
+there without that station or not on that day); on the trip's own ground they are faults. Pinned test build (Austria
+30 Nov, gtfs.de 7 Dec), departures without a train on some of their days, of 32,399: the code before 170 (none on the
+own ground, but only because merged trains ran on all the days of the longest trip, which drew some trains on days
+they do not run); now 84, 11 of them on the trip's own ground (ÖBB's EC 1210, 1216 and 1218 at Wels, EC 115 at
+Villach, EC 463 at Wien, RJX 68 at Salzburg, NJ 236 at Freilassing on Sundays, ICE 216 at Bregenz on Sundays, three
+gtfs.de ICE at Passau on Sundays: not looked into yet). Duplicates (`scripts/rail_dups.py BUILD`: trips of different
+sources leaving one station for the same next one in the same minute on a common day, not drawn coupled): 10 before,
+31 now: more trains are merged (173 against 107), and where one portion of a night train is merged with gtfs.de's and
+its other portion is not, the two are no longer found coupled (EN 40417 beside IC 417 from Wien, EN 40462 beside EC
+462, NJ 236 and EN 414 at Salzburg-Freilassing); a merged train's portions should be coupled across feeds (open).
+
+## Far out
+
+From far out (the long-distance trains alone, below zoom 9) the map needs no fine tracks. `rail.py` writes the
+long-distance trains' stretches once more, coarse (`f/<x>_<y>.json` per five-degree tile, simplified to 80 m and stored
+to 1e-4 degrees), and a stretch running within 120 m of another of its tile all along (the same line from another track
+of a big station, or another feed's course of it: 2,287 of 4,186) as that one's number. Each long-distance train lies
+in one file only, its home tile's (the middle of its box); the index's `via` names per tile the files of the trains
+reaching into it. `rail.mjs` decodes a long-distance train on the fine stretches where loaded, else the coarse ones,
+and from zoom 9 loads the fine ones of the one-degree regions in view and decodes the trains there again
+(`vehicles.swap`). A build from before (Austria in git: no `coarse`, no `via`) loads as before. Germany and Austria from
+zoom 6.8 (the five-degree tiles 1 to 3 by 9 to 10): before 1.49 MB gzipped (l 356 KB, n 1,136 KB), now 309 KB (l 160 KB
+in 10 files, f 149 KB in 13). Tried and dropped: breaking the stretches also where courses meet or part, so a line into
+a big station's tracks is kept once; it halved the points but tripled the stretches and doubled the l files that list
+them.
+
 ## Measured
 
 - pfaedle against ÖBB's own courses (400 random courses, 1.55 million points): 84 % within 5 m, 91 % within 10 m,
