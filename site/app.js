@@ -10,6 +10,8 @@ const DV = "953250189ef2";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+// the status bar test page (maps.nenaj.at/pwa-test, scripts/pages.py) keeps its address, so its home-screen app reopens there
+const TEST_PAGE = location.pathname === "/pwa-test";
 // One app on one address, maps.nenaj.at: the whole world (/, opening over the visitor's country), every Austrian city
 // (/wien, /graz ...) and the capitals with live Öffis (/helsinki ...), with one list of favourites and one set of
 // settings. The world's former addresses, maps.nenaj.at/welt and world.nenaj.at, lead to / (world.nenaj.at hands
@@ -66,7 +68,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
   // (the world at "/" and the capitals are world pages: data-city "welt")
   // (not on the status bar test page, maps.nenaj.at/pwa-test: the Wien page at an address that names no map)
-  const expected = sub === "maps" && location.pathname !== "/pwa-test" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
+  const expected = sub === "maps" && !TEST_PAGE ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
   // (twice at most: the first reload can still be answered by the old service worker, which keeps the page it controls
   // even after it is unregistered and knows nothing of "fresh"; by the second it is gone. Never more, so never a loop)
   const tries = Number(new URLSearchParams(location.search).get("fresh") || 0);
@@ -5820,7 +5822,7 @@ function showPlace(c) {
   for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
   // (all of Austria is /oesterreich since the world became "/": with "/" here, a city page zoomed out wrote the world's
   // address over the Austria view, and anything that reloaded it, or shared it, showed something else)
-  history.replaceState(history.state, "", (all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
+  history.replaceState(history.state, "", (TEST_PAGE ? "/pwa-test" : all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
 }
 // zooming into a city by hand counts the same; far out it is all Austria again
 if (!WORLD) map.on("moveend", () => {
