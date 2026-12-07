@@ -84,6 +84,9 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // reads them (the favourites follow once the map is up, see "the move from world.nenaj.at" below). Only when the visit
 // really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
 // asked about as any favourites link's are.
+// (the ground and facades module, see "ground and facades close up" below: declared here, before any code that the
+// starting page runs can reach it)
+let boden = null, bodenLoading = false, bimRails = false;
 const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
@@ -9037,7 +9040,6 @@ async function applyLook() {
    setts and grass from zoom 16, facades on the houses from 17, in the colours of the look; loaded the first time the
    map comes that close. "Sparsam" (or data saving) keeps the streets at their width in plain colours, no facades */
 // (opt-in for now: the switch "Straßen und Fassaden im Detail" in the map settings, off by default)
-let boden = null, bodenLoading = false, bimRails = false;
 const bodenOn = () => localStorage.getItem("tv-boden") === "on";
 const bodenApply = () => { if (bodenOn()) boden?.apply(); };
 function maybeBoden() {
