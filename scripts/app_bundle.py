@@ -46,9 +46,6 @@ TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf
          "wasm": "application/wasm", "onnx": "application/octet-stream", "f32": "application/octet-stream",
          "gguf": "application/octet-stream", "txt": "text/plain; charset=utf-8", "xml": "application/xml",
          "webmanifest": "application/manifest+json"}
-# the page itself (data-city="welt" is the world): where each map lives in the app, as the Worker serves them online.
-# The world is on world.nenaj.at online; the app has one address for all, so the world takes /welt
-WORLD_PATH = "/welt"
 
 
 # the data that is not in the repository, taken from --data when this checkout has none (see above)
@@ -56,19 +53,32 @@ UNTRACKED = ("data/wien/bkm", "data/at/a")
 LEGAL = ("impressum.html", "datenschutz.html", "legal.html", "privacy.html", "legal.css")
 
 
-def page_csp(h):
+def site_hosts(headers):
+    """The hosts the website's policy lets the page talk to (site/_headers, the rule for /*), without Cloudflare's
+    analytics: {"connect": [...], "img": [...]}."""
+    rule = re.search(r"^/\*\n  Content-Security-Policy: (.+)$", headers, re.M).group(1)
+    out = {}
+    for kind in ("connect", "img"):
+        d = re.search(rf"\b{kind}-src ([^;]+)", rule).group(1).split()
+        out[kind] = [x for x in d if re.match(r"(https|wss)://", x) and "cloudflareinsights" not in x]
+    return out
+
+
+def page_csp(h, hosts):
     """The website's security policy (worker.js pageCsp, scripts/pages.py) as the apps can have it: in a meta tag, so
     without frame-ancestors (a meta tag cannot set it), without Cloudflare's analytics and its bot check's nonce (the
-    apps have neither), with the page's inline stylesheet and start script allowed by their hashes. 'self' is the
-    app's own address (https://appassets.androidplatform.net, tinymaps://app); the iOS scheme is named as well, should
-    WebKit not count a scheme of the app's own as 'self'."""
+    apps have neither), with the page's inline stylesheet and start script allowed by their hashes and the website's
+    own hosts for fetch and pictures (tiles, aerial photos, the live relays). 'self' is the app's own address
+    (https://appassets.androidplatform.net, tinymaps://app); the iOS scheme is named as well, should WebKit not count a
+    scheme of the app's own as 'self'."""
     def sha(pattern):
         m = re.search(pattern, h)
         return f" 'sha256-{base64.b64encode(hashlib.sha256(m.group(1).encode()).digest()).decode()}'" if m else ""
     own = "'self' tinymaps://app"
     script, style = sha(r'<script type="module">([\s\S]*?)</script>'), sha(r"<style>([\s\S]*?)</style>")
+    connect, img = " ".join(hosts["connect"]), " ".join(hosts["img"])
     return (f"default-src {own}; script-src {own} 'wasm-unsafe-eval'{script}; worker-src {own} blob:; child-src blob:; "
-            f"connect-src {own} https://tiles.openfreemap.org; img-src {own} data: blob:; style-src {own}{style}; "
+            f"connect-src {own} {connect}; img-src {own} data: blob: {img}; style-src {own}{style}; "
             f"font-src {own}; object-src 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -92,7 +102,8 @@ def main():
     os.makedirs(os.path.join(stage, "scripts"))
     for f in ("stamp.py", "pages.py"):
         shutil.copy2(os.path.join(REPO, "scripts", f), os.path.join(stage, "scripts", f))
-    shutil.copy2(os.path.join(REPO, "analytics.json"), stage)
+    for f in ("analytics.json", "worker.js"):
+        shutil.copy2(os.path.join(REPO, f), stage)
     www = os.path.join(stage, "site")
 
     # the list pages and their inputs (pois.json, details.json) are never fetched by the map, as in the portable app;
@@ -125,19 +136,41 @@ def main():
     for d in ("orte", "en"):
         shutil.rmtree(os.path.join(www, d), ignore_errors=True)
     shutil.rmtree(os.path.join(www, "api"), ignore_errors=True)
-    for f in ["sw.js", "_headers"] + [f for f in os.listdir(www) if re.fullmatch(r"og(-[a-z]+)?\.jpg", f)]:
-        os.remove(os.path.join(www, f))
+    hosts = site_hosts(open(os.path.join(www, "_headers")).read())
+    # the website's short addresses (maps.nenaj.at/germany leads to /deutschland): the app answers them with the page
+    redirects = []
+    if os.path.isfile(os.path.join(www, "_redirects")):
+        for line in open(os.path.join(www, "_redirects")):
+            bits = line.split()
+            if len(bits) >= 2 and bits[0].startswith("/") and bits[1].startswith("/") and not line.startswith("#"):
+                redirects.append((bits[0], bits[1]))
+    for f in ["sw.js", "_headers", "_redirects", "pwa-test.html", "move.html", "move.js"] + [f for f in os.listdir(www) if re.fullmatch(r"og(-[a-z]+)?\.jpg", f)]:
+        if os.path.exists(os.path.join(www, f)):
+            os.remove(os.path.join(www, f))
 
     # the map pages: marked as the app's (data-app="phone": no service worker, the map starts at once, links stay
     # in the app), the layer as their first script; no web analytics; no link to the list pages, which stay online
     cities = json.load(open(os.path.join(www, "data", "cities.json")))
     # the cities' pages as plain files at their own address (site/wien.html, for the website without its Worker): the
-    # apps take every map page from c/, through the route table
-    for slug in cities:
-        if os.path.isfile(os.path.join(www, f"{slug}.html")):
+    # apps take the cities' pages from c/; the countries and capitals (the world page over a country or a city,
+    # site/deutschland.html, site/rom.html) stay where pages.py wrote them. Austria as one tiled map (c/oesterreich.html)
+    # is not linked any more: /oesterreich is the world page with Austria as an island, as on the website
+    for slug, c in cities.items():
+        if c.get("mode") != "tiles" and os.path.isfile(os.path.join(www, f"{slug}.html")):
             os.remove(os.path.join(www, f"{slug}.html"))
-    for slug in cities:
-        path = os.path.join(www, "c", f"{slug}.html")
+    for slug, c in cities.items():
+        if c.get("mode") == "tiles":
+            os.remove(os.path.join(www, "c", f"{slug}.html"))
+    pages = {}
+    for slug, c in cities.items():
+        if c.get("mode") != "tiles":
+            pages[slug] = f"c/{slug}.html"
+    for f in sorted(os.listdir(www)):
+        if f.endswith(".html") and f not in ("index.html", "404.html") and f[:-5] not in pages and f not in LEGAL:
+            if 'data-city="' in open(os.path.join(www, f)).read(4096 * 4):
+                pages[f[:-5]] = f
+    for slug, rel in pages.items():
+        path = os.path.join(www, rel)
         h = open(path).read()
         h, n1 = re.subn(r"<html\b([^>]*)>", lambda m: f'<html{m.group(1)} data-app="phone">', h, count=1)
         h, n2 = re.subn(r'<meta charset="utf-8">', lambda m: m.group(0) + '\n<script type="module" src="/phone/layer.mjs"></script>', h, count=1)
@@ -148,14 +181,16 @@ def main():
             h, n3 = re.subn(r'(<label\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
             assert n3 == 1, slug
         # the security policy as a meta tag, first in the head, made after every other change to the page
-        h = h.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{page_csp(h)}">', 1)
+        h = h.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{page_csp(h, hosts)}">', 1)
         assert n1 == 1 and n2 == 1 and "/orte/" not in h and "cloudflareinsights" not in h, slug
         open(path, "w").write(h)
 
     # worker.js as the apps run it: unchanged, with the layer's fetch and caches in place of the platform's
     os.makedirs(os.path.join(www, "phone"))
     src = open(os.path.join(REPO, "worker.js")).read()
-    unknown = set(re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", src)) - set(UPSTREAM) - NOT_ASKED
+    # (the page's security policy names the hosts the page itself talks to: not asked by worker.js)
+    asked = "\n".join(line for line in src.split("\n") if "connect-src" not in line)
+    unknown = set(re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", asked)) - set(UPSTREAM) - NOT_ASKED
     if unknown:
         sys.exit(f"worker.js names {', '.join(sorted(unknown))}: add each to UPSTREAM in scripts/app_bundle.py (or NOT_ASKED)")
     open(os.path.join(www, "phone", "worker.mjs"), "w").write(
@@ -166,9 +201,12 @@ def main():
 
     # the route table: every path the page links to, and the file it is
     routes = {}
-    for slug, c in cities.items():
-        paths = ["/", "/index.html"] if c.get("mode") == "tiles" else [WORLD_PATH, WORLD_PATH + "/"] if c.get("mode") == "world" else [f"/{slug}", f"/{slug}/"]
-        routes.update({p: f"c/{slug}.html" for p in paths})
+    for slug, rel in pages.items():
+        paths = ["/", "/index.html", "/welt", "/welt/"] if cities.get(slug, {}).get("mode") == "world" else [f"/{slug}", f"/{slug}/"]
+        routes.update({p: rel for p in paths})
+    for src, dst in redirects:
+        if dst.rstrip("/") in routes and src not in routes:
+            routes[src] = routes[dst.rstrip("/")]
     # the pages beside the map: the legal pages (when this instance has them) and the pixel map, as Cloudflare
     # serves them (/impressum is impressum.html, /pixel/ is pixel/index.html)
     if legal:
