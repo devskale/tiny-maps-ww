@@ -27,9 +27,13 @@ The short version:
 - **Accessibility tree**: Playwright's ARIA snapshot of each screen, which is what a screen reader is given.
 - **Keyboard**: Tab pressed up to 60 times per screen, logging each stop, its computed outline, whether it is in view
   and whether something covers it. Escape and where focus goes after a panel closes.
-- **Contrast, measured**: every visible text run against the pixels really behind it. The text is made transparent,
-  the screen photographed, and the text colour compared with the median background pixel in its box. axe cannot judge
-  text on a translucent HUD over a map ("incomplete" for 8 to 102 nodes per screen); this can.
+- **Contrast, measured**: the visible HTML text runs against the pixels really behind them. The text is made
+  transparent, the screen photographed, and the text colour compared with the median background pixel in its box.
+  axe cannot judge text on a translucent HUD over a map ("incomplete" for 8 to 102 nodes per screen); this can. It
+  compares the fill colour only: an outline or shadow around the letters is not counted, as WCAG does not count it.
+  Text drawn inside the map (street names, vehicle displays, labels of blips) is not HTML and was not measured. The
+  table's counts leave out the street sign and district name, which a first version of the script skipped; they are
+  under F.
 - **Target sizes**: the box of every visible button, link, input, select and summary.
 - **Flashing**: the wanted level's animations stepped by hand, 25 ms a frame over 2 s, every pixel's luminance and
   red saturation followed over time (WCAG 2.3.1).
@@ -38,6 +42,10 @@ The short version:
 Screens reached: map and HUD, search with results, place card, route planner (car, on foot, public transport),
 settings (all groups), station card with live departures, vehicle card, charging card, world, country, a second city,
 list pages for a city and a kind, 404, pixel page, text size "very large", reduced motion, English.
+
+Each screen was measured in the game look; the Miniatur look only on the map screen, at the end. Screen "charging
+card" is a charger's place card, not the charging sheet of the route planner. The "before" picture of the focus ring
+is today's page with the new rim switched off by a style, not the old build.
 
 Not reached, and so not measured: **navigation while moving** (it needs a moving position; read from the markup and
 code instead), the cockpits and cabins, the voice search dialog (needs a microphone), the photo mode, the legal pages
@@ -82,11 +90,14 @@ the footer are not inside a landmark, and the page has no `main` and no `h1`.
 - **Reduced motion.** `prefers-reduced-motion` stops the opening flight, every `flyTo` and `easeTo` I found (they
   jump instead), the sheets' slide, the police lights, the wobble, the blinking, the waypoint ring, the stop pulse,
   the polar lights and the voice meter, and slows the vehicles' frame rate.
-- **Flashing.** The police lights at the screen edges flash 2.2 times a second on each side (a 0.9 s cycle with two
-  flashes per side), the blinking Würstel 2.5 times, the radar ring once. Nothing exceeds three flashes in a second.
-  On a phone the lights cover 16 % of the screen, on a desktop 2.8 %; saturated red covers 0.2 to 0.3 %. This passes
-  WCAG 2.3.1, but with little room, and the wanted level only starts when the visitor taps a police station five
-  times (or drives over 140 km/h in the navigation).
+- **Flashing.** By their keyframes the police lights at the screen edges flash 2.2 times a second on each side (a
+  0.9 s cycle with two flashes per side), the blinking Würstel 2.5 times, the radar ring once: each under three a
+  second. Measured frame by frame, no area of the screen flashed more than three times a second (0.0 % of the
+  pixels on a phone and on a desktop); the lights cover 16 % of a phone's screen and 2.8 % of a desktop's, saturated
+  red 0.2 to 0.3 %. Single pixels in the desktop run changed faster (up to 7 times a second): the map stayed live
+  under the frames and they were JPEGs, so I read that as noise, not as flashing, but it is not proven. This passes
+  WCAG 2.3.1 with little room, and the wanted level only starts when the visitor taps a police station five times
+  (or drives over 140 km/h in the navigation).
 - **Language.** `<html lang>` follows the chosen language (53 of them), right-to-left languages set `dir`, names of
   places carry `dir="auto"`.
 - **Text size.** The setting scales the panels by 115 % or 130 % without clipping or sideways scrolling at 390 px.
@@ -120,6 +131,8 @@ place or station can be reached through the search instead; a vehicle only throu
 children between it and its `role="option"` buttons; the input does not say it controls a list, has no
 `aria-expanded` and no `aria-activedescendant`, so the arrow keys move a highlight a screen reader never hears.
 Nothing announces that results arrived or that there are none. Tab picks the first result instead of moving on.
+An aircraft's row in the flight search has a second button ("Tagesverlauf") inside the list; I could not test it
+(aircraft were off in the test) and did not change it.
 
 **D. Focus is lost (WCAG 2.4.3).** After picking a search result, focus is on `body`, not on the card that opened.
 The settings open without taking focus and close (Escape or the button) leaving it on `body`. Cards and the settings
@@ -140,6 +153,9 @@ background. The search and planner inputs remove it too (`outline: none`), leavi
 - Stops a vehicle has yet to reach, their times: 2.85 to 1 on the vehicle card on a phone.
 - Country name on the map ("Österreich", white 13 px on the map itself): 2.77 to 1.
 - Pixel page, "Zur Karte": 4.25 to 1.
+- The street sign and the district name stand on the map itself, white with a dark outline and shadow: the fill
+  against the ground is 1.4 to 2.5 to 1 in the game look (district name 52 px: 2.45; street on a phone: 1.98) and
+  4.0 to 4.3 to 1 in Miniatur. The outline carries them, WCAG's ratio does not count it.
 
 **G. Target sizes (WCAG 2.5.8 AA: 24 px; 2.5.5 AAA and the platforms: 44 to 48 px).** Below 24 px: the footer links
 (22 px high), on a country's map the chips and "Nachbarn dazu", "Ganze Welt" (21 to 22 px) and the city marks
@@ -346,8 +362,8 @@ the audit, at 390 x 844 and 1440 x 900. Anything visible was drawn first on the 
 | The search and planner fields are comboboxes, their result list a proper listbox; the number of results or "Nichts gefunden." is announced | C | axe on the open search: 4 rules, 8 nodes; no `aria-expanded`, no active row, nothing announced | axe: none of them; `aria-expanded` true while open, `aria-activedescendant` follows the arrow keys, "Treffer: 3" in a status region |
 | Focus follows what opens | D | focus on `body` after picking a result, after opening and after closing the settings | on the card (named after the place), on the settings, back on the settings button |
 | Focus ring: pink on a dark rim; rings on departure rows and on the search and planner fields | E | ring against the map beside it 1.08 to 1 (desktop), 2.37 to 1 (phone); no ring on departure rows and fields | ring to rim 5.76 to 1, rim to map 4.77 to 1 and 13.65 to 1; 2 px rings where there were none |
-| Small targets reach 24 px | G | footer links 22 px; a country's chip and buttons 21 to 22 px; country names 17 to 22 px | 24 px and more; under 24 px on the map screens: none (from 3 and 2) |
-| Legend: kinds that are off stay readable | F | name 3.26 to 1, count 2.37 to 1 | 5.6 to 1 and 5.08 to 1 or more |
+| Small targets reach 24 px | G | footer links 22 px; a country's chip and buttons 21 to 22 px; country names 17 to 22 px | 24 px and more, the GitHub mark that came in from main included (28 x 24); under 24 px on the map screens: none (from 3 and 2). A country's name keeps its box (the map's labels make room by it) and takes the tap 4 px above and below it: 25 to 30 px |
+| Legend: kinds that are off stay readable | F | name 3.26 to 1, count 2.37 to 1 | 5.6 to 1 and 5.08 to 1 or more (Miniatur: 6.02 and 5.28) |
 | The place card says whether a wheelchair gets in | plan item 3 | the `wheelchair` tag in the data, not shown | a line in words: accessible, partly accessible, not accessible; nothing without a tag |
 
 Not changed, on purpose:
@@ -359,6 +375,10 @@ Not changed, on purpose:
 - **The 404 page's redirect** and the map's label naming only the mouse: both need new wording in 53 languages.
 - The links to a place's website and phone are 21 px high in rows 29 px apart, which WCAG's spacing exception
   allows; larger with the profile.
+- On a phone the open route planner covers part of the north button (axe: `target-size`, 40 x 17.6 px left free).
+  It was so before; the button belongs above the sheet or hidden under it.
+- The street sign's and district name's contrast (see F): their look is the map's signature; a darker plate behind
+  them belongs to "strong contrast" in the profile.
 
 New strings ("Treffer: {n}" and the three wheelchair lines) are German and English. The other 51 languages show the
 English until they are translated, as other recent strings do.
