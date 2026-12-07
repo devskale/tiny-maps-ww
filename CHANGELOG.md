@@ -238,6 +238,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   was understood more often than the old one, and its makers rate it more natural; it speaks at the same pace and
   loudness, and like before it is an AI voice that runs right on your device. The flight deck's English callouts use its male
   voice at the pitch and length they had before
+- Pick the voice of the announcements in the settings (Navigation, Voice): German has a female and a male voice,
+  English eight; each has a button to hear a turn spoken in it, and the choice stays per language. The speaking speed
+  is slow, normal or fast for every voice. In English the captain and the cabin crew take your voice when it fits
+  their role
 
 **Everywhere**
 - The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the

@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -6335,10 +6335,10 @@ function cabinSay(f, key, facts) {
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
   // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
-  // "F2", the names tts/en.mjs maps to its voices)
+  // "F2", the names tts/en.mjs maps to its voices, or the voice picked in the settings when it is the role's: see roleVoice)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
-    : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
+    : enVoice().then((e) => e?.synthesize(text, { voice: roleVoice(capt), speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
   // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
   // may take a minute on a phone; the announcement waits for it)
   let rung = false;
@@ -7276,7 +7276,7 @@ async function rideClips() {
     if (HAS_VOICE) {
       try {
         await loadVoice();
-        const { audio, rate } = await voice.engine.synthesize(text, 0);
+        const { audio, rate } = await sayVoice(text);
         wav = wavBase64(audio, rate, voice.chime);
       } catch (err) { console.warn("ride voice", err); }
     }
@@ -9247,7 +9247,7 @@ function voiceSearch() {
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
         files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
-        engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
+        engine: () => (voice.engine ? Promise.resolve() : loadVoice()).then(() => voice.engine && { synthesize: (text) => sayVoice(text) }),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
       route: (it, mode) => {
@@ -10722,7 +10722,7 @@ function voiceEngine(url) {
     let n = 0;
     w.onmessage = ({ data }) => {
       // (a sentence that never comes back, the worker gone, is given up after 20 s, so the queue goes on)
-      if (data.type === "ready") ok({ synthesize: (text, speaker = 0) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
+      if (data.type === "ready") ok({ synthesize: (text, speaker = 0, pick) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker, pick }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
       else if (data.type === "error") { w.terminate(); w = null; here(); }
       else if (data.type === "audio") { const [res, rej] = waiting.get(data.id) || []; waiting.delete(data.id); data.error ? rej?.(new Error(data.error)) : res?.({ audio: data.audio, rate: data.rate }); }
     };
@@ -10813,7 +10813,7 @@ async function playQueue() {
       const item = voice.queue.shift(), gen = voice.gen || 0;
       if (Date.now() - item.t > 20000 && voice.queue.length) { item.done?.(false); continue; }
       try {
-        const made = await voice.engine.synthesize(item.text, 0), audio = quieted(made.audio), rate = made.rate;
+        const made = await sayVoice(item.text), audio = quieted(made.audio), rate = made.rate;
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
         if (!voice.on || (voice.gen || 0) !== gen) { item.done?.(false); break; }
         if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 400 + (1000 * audio.length) / rate + (item.chime && voice.chime ? 420 : 0)); continue; }
@@ -10861,6 +10861,159 @@ function setVoice(on) {
 }
 // (the voice did not load: the button says "try again", and a tap does that instead of switching it off)
 $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").dataset.state === "error") { loadVoice(); return; } setVoice(!voice.on); });
+
+/* ---------- the voice of the announcements, picked in the settings (Bogen "tiny vienna", page "Stimmen"): each language's
+   voices by what they sound like, the first one as before. German: tiny-voca-de's two speakers (0 DE-F, 1 DE-M);
+   English: the eight voices of tiny-voca-english (tts/en.mjs); the Piper voices one each. All voices of a language are
+   in its one model file, so nothing more is downloaded for another voice. Kept per language in this browser
+   ("tv-voice-pick", { de: "1", en: "nf2" }), with the pace ("tv-voice-rate": slow, normal, fast) for every voice.
+   Used for navigation, riding along and the voice search's questions; the cabin and the cockpit keep their roles
+   (roleVoice) ---------- */
+const VOICE_PICK = {
+  de: [["0", "Klar", "weiblich"], ["1", "Klar", "männlich"]],
+  en: [["a000", "Klar", "weiblich"], ["am6", "Klar", "männlich"], ["nf2", "Nachrichten", "weiblich"], ["nm2", "Nachrichten", "männlich"],
+    ["sf1", "Erzählend", "weiblich"], ["sm3", "Erzählend", "männlich"], ["pf4", "Lebhaft", "weiblich"], ["pm2", "Lebhaft", "männlich"]],
+  tr: [["tr", "Klar", "weiblich"]], pl: [["pl", "Klar", "weiblich"]], sh: [["sh", "Klar", "männlich"]],
+};
+const VOICE_RATE = { slow: 0.88, normal: 1, fast: 1.14 };
+const VOICES_HERE = VOICE_PICK[["hr", "bs", "sr", "sr-Latn"].includes(LANG) ? "sh" : LANG] || [];
+const voicePicks = () => { try { const m = JSON.parse(localStorage.getItem("tv-voice-pick") || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
+// (a stored id this language does not have, as from an older page or an import, counts as no choice)
+const voiceId = () => { const id = voicePicks()[LANG]; return VOICES_HERE.some(([v]) => v === id) ? id : VOICES_HERE[0]?.[0]; };
+const voiceRate = () => VOICE_RATE[localStorage.getItem("tv-voice-rate")] || 1;
+// the engine's arguments for a voice: German by its speaker number, the others by name; the pace for all
+const voiceArgs = (id = voiceId()) => { const rate = voiceRate(); return LANG === "de" ? [Number(id) || 0, { rate }] : [0, { voice: id, rate }]; };
+const sayVoice = (text, id) => voice.engine.synthesize(text, ...voiceArgs(id));
+// the cabin's roles in English (the captain male, the crew female, site/cabin.mjs): the voice picked in the settings
+// when it is of the role's kind, else the role's own; the radio altimeter and the take-off calls keep theirs (fitted
+// word by word, RA_VOICE)
+const roleVoice = (male) => {
+  const v = LANG === "en" && VOICES_HERE.find(([id]) => id === voiceId());
+  return v && (v[2] === "männlich") === male ? v[0] : male ? "M2" : "F2";
+};
+const voiceLabel = ([, name, sex]) => tr("{name}, {sex}", { name: tr(name), sex: tr(sex) });
+// the sentence to hear a voice by, as navigation says it
+function voiceSample() {
+  if (LANG === "de") return "In 300 Metern rechts abbiegen in die Mariahilfer Straße.";
+  const what = vt("{what} onto {street}", { what: sayEn({ type: "turn", mod: "right" }), street: "Mariahilfer Straße" });
+  return vt("In {d}, {what}{then}.", { d: sayDist(300), what: what.charAt(0).toLowerCase() + what.slice(1), then: "" });
+}
+// one voice heard at a time: its button shows "loading" while the model comes (the first time only), then "playing"
+// until it ends or is tapped again
+const preview = { btn: null, src: null, gen: 0, n: 0 };
+function previewStop() {
+  preview.gen++;
+  try { preview.src?.stop(); } catch {}
+  preview.src = null;
+  if (preview.btn) {
+    delete preview.btn.dataset.state; preview.btn.setAttribute("aria-label", preview.btn.dataset.label);
+    const sub = preview.btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    preview.btn = null;
+  }
+}
+async function previewVoice(id, btn) {
+  const again = preview.btn === btn;
+  previewStop();
+  // (tapped again while it speaks: stopped; in the app its player is told so)
+  if (again) { if (APP && voice.on) { APP.post({ op: "nav.voice", on: false }); APP.post({ op: "nav.voice", on: true }); } return; }
+  const gen = preview.gen;
+  preview.btn = btn; btn.setAttribute("aria-label", tr("Anhalten"));
+  // (the audio is unlocked inside the tap, as for a navigation)
+  try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {}
+  btn.dataset.state = "loading";
+  // (the model not there yet: the row says so under the voice's name until it is)
+  if (!voice.engine) {
+    const sub = btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub) { sub.dataset.was = sub.textContent; sub.textContent = tr("Stimme lädt"); }
+    btn.setAttribute("aria-label", tr("Stimme lädt"));
+    await loadVoice();
+    if (gen !== preview.gen) return;
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    btn.setAttribute("aria-label", tr("Anhalten"));
+  }
+  if (gen !== preview.gen) return;
+  if (!voice.engine) { previewStop(); return; }
+  let made;
+  try { made = await sayVoice(voiceSample(), id); } catch (err) { console.warn("voice sample", err); }
+  if (gen !== preview.gen) return;
+  if (!made?.audio?.length) { previewStop(); return; }
+  const audio = quieted(made.audio), rate = made.rate;
+  btn.dataset.state = "playing";
+  // (in the iOS app through the app, as every sentence: a mark that changes per sample keeps it from being taken
+  // for one already said)
+  if (APP && voice.on) {
+    APP.post({ op: "nav.say", text: voiceSample() + "⁠".repeat((++preview.n % 40) + 1), wav: wavBase64(audio, rate, false), cue: false, lang: appVoiceLang() });
+  } else {
+    if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+    if (gen !== preview.gen) return;
+    const buf = voice.ctx.createBuffer(1, audio.length, rate);
+    buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+    const src = preview.src = voice.ctx.createBufferSource();
+    src.buffer = buf; src.connect(voice.ctx.destination); src.start();
+  }
+  setTimeout(() => { if (gen === preview.gen) previewStop(); }, (1000 * audio.length) / rate + 300);
+}
+{
+  const row = $("rowVoicePick"), list = $("voicePick"), cur = $("voicePickBtn"), note = $("noteVoicePick"), rateRow = $("rowVoiceRate");
+  const PLAY = '<svg class="vp-go" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4l8.6-5.2z" fill="currentColor"/></svg>'
+    + '<svg class="vp-stop" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" fill="currentColor"/></svg>'
+    + '<svg class="vp-spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="rgb(255 255 255 / .25)" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  const playButton = (v) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "vp-play", innerHTML: PLAY });
+    b.dataset.voice = v[0]; b.dataset.label = tr("Anhören: {voice}", { voice: voiceLabel(v) });
+    b.setAttribute("aria-label", b.dataset.label); b.title = b.dataset.label;
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); previewVoice(v[0], b); });
+    return b;
+  };
+  const shown = () => { const v = VOICES_HERE.find(([id]) => id === voiceId()); $("voicePickName").textContent = v ? voiceLabel(v) : ""; };
+  const pick = (id) => {
+    const m = voicePicks(); m[LANG] = id;
+    try { localStorage.setItem("tv-voice-pick", JSON.stringify(m)); } catch {}
+    shown();
+    // (the app's clips made in the voice before are made again)
+    appNav.sent = new Set(); appRide.sent = new Map();
+  };
+  if (VOICES_HERE.length > 1) {
+    for (const v of VOICES_HERE) {
+      const opt = document.createElement("label");
+      opt.className = "vp-opt";
+      const input = Object.assign(document.createElement("input"), { type: "radio", name: "voicePick", value: v[0], checked: v[0] === voiceId() });
+      input.addEventListener("change", () => input.checked && pick(v[0]));
+      const txt = document.createElement("span");
+      txt.className = "vp-txt";
+      txt.append(Object.assign(document.createElement("span"), { className: "vp-name", textContent: tr(v[1]) }), Object.assign(document.createElement("span"), { className: "vp-sub", textContent: tr(v[2]) }));
+      const bars = document.createElement("span");
+      bars.className = "vp-bars"; bars.setAttribute("aria-hidden", "true"); bars.innerHTML = "<i></i><i></i><i></i>";
+      opt.append(input, txt, bars, playButton(v));
+      list.append(opt);
+    }
+    cur.addEventListener("click", () => {
+      const open = list.hidden;
+      list.hidden = note.hidden = !open; cur.setAttribute("aria-expanded", String(open));
+      if (!open) previewStop();
+    });
+  } else if (VOICES_HERE.length === 1) {
+    // one voice: its name and the button to hear it, nothing to choose
+    const one = Object.assign(document.createElement("span"), { className: "vp-one" });
+    one.append(Object.assign(document.createElement("span"), { id: "voicePickName" }), playButton(VOICES_HERE[0]));
+    cur.replaceWith(one);
+  }
+  shown();
+  note.textContent = tr("Zum Anhören: „{text}“", { text: voiceSample() });
+  const rate = $("setVoiceRate");
+  rate.value = VOICE_RATE[localStorage.getItem("tv-voice-rate")] ? localStorage.getItem("tv-voice-rate") : "normal";
+  rate.addEventListener("change", () => { try { localStorage.setItem("tv-voice-rate", rate.value); } catch {} pick(voiceId()); });
+  // (in a language with announcements; in the iOS app not while Apple's voice speaks instead)
+  const rows = () => {
+    row.hidden = rateRow.hidden = !HAS_VOICE || !VOICES_HERE.length || appSystemVoice();
+    if (row.hidden || list.hidden) { list.hidden = note.hidden = true; cur.setAttribute("aria-expanded", "false"); previewStop(); }
+  };
+  rows();
+  $("setSysVoice").addEventListener("change", rows);
+  // (the settings closed, however: the sample stops)
+  new MutationObserver(() => { if ($("settings").hidden) previewStop(); }).observe($("settings"), { attributes: true, attributeFilter: ["hidden"] });
+}
 
 /* ---------- settings: language, voice, the cue before a turn, step-free routes. The two sound choices stay in this
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
@@ -11159,7 +11312,7 @@ async function appNavClips(texts) {
     if (gen !== appNav.gen || document.hidden) return;
     if (appNav.sent.has(text)) continue;
     let wav = "";
-    try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
+    try { await loadVoice(); const { audio, rate } = await sayVoice(text); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
     if (gen !== appNav.gen) return;
     appNav.sent.add(text);
     APP.post({ op: "nav.clip", text, wav });

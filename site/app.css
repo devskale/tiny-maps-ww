@@ -932,6 +932,45 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 .set-note { margin: 0; padding: 0 0 10px; font: 400 14px/1.45 var(--font-read); color: var(--set-note); }
 .set-note[hidden] { display: none; }
 /* edge smoothing changed: it applies after a reload, offered right under it */
+/* the voice of the announcements (Bogen "tiny vienna", page "Stimmen"): the row names the chosen voice and folds the
+   list out; each voice with its button to hear it. With one voice only the name and the button */
+.vp-cur { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: -4px 0; margin-inline-start: auto; padding: 0 0 0 8px; border: 0; background: none; color: var(--set-note); font: 400 15px/1.3 var(--font-read); text-align: end; cursor: pointer; }
+.vp-cur:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 6px; }
+@media (hover: hover) { .vp-cur:hover { color: var(--fg); } }
+.set-grp[open] .vp-cur .set-chev { rotate: 0deg; }
+.set-grp[open] .vp-cur[aria-expanded="true"] .set-chev { rotate: 180deg; }
+.vp-one { display: flex; align-items: center; gap: 12px; margin: -4px 0; margin-inline-start: auto; color: var(--set-note); font: 400 15px/1.3 var(--font-read); text-align: end; }
+.vp { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; padding: 4px; border-radius: 9px; background: var(--set-surface); }
+.vp[hidden] { display: none; }
+.vp-opt { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-block: 4px; padding-inline: 10px 4px; border-radius: 7px; cursor: pointer; }
+@media (hover: hover) { .vp-opt:hover { background: rgb(255 255 255 / .05); } }
+.vp-opt:has(input:checked) { background: rgb(255 63 155 / .16); }
+.vp-opt input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--set-note); cursor: pointer; }
+.vp-opt input:checked { box-shadow: inset 0 0 0 2px var(--route); background: radial-gradient(circle, var(--route) 5px, transparent 5.5px); }
+.vp-opt input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.vp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vp-name { font: 500 15px/1.25 var(--font-read); }
+.vp-opt:has(input:checked) .vp-name { font-weight: 600; }
+.vp-sub { font: 400 13px/1.25 var(--font-read); color: var(--set-note); }
+.vp-bars { display: none; align-items: flex-end; gap: 3px; height: 16px; }
+.vp-bars i { width: 3px; height: 6px; border-radius: 2px; background: var(--route); animation: vp-bar .9s ease-in-out infinite alternate; }
+.vp-bars i:nth-child(2) { animation-delay: -.3s; }
+.vp-bars i:nth-child(3) { animation-delay: -.6s; }
+@keyframes vp-bar { to { height: 16px; } }
+.vp-opt:has(.vp-play[data-state="playing"]) .vp-bars { display: flex; }
+.vp-play { flex: none; position: relative; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--set-on); color: var(--fg); cursor: pointer; }
+.vp-play::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.vp-play svg { width: 14px; height: 14px; }
+.vp-play .vp-stop, .vp-play .vp-spin { display: none; }
+.vp-play[data-state="playing"] { background: var(--route); }
+.vp-play[data-state="playing"] .vp-go, .vp-play[data-state="loading"] .vp-go { display: none; }
+.vp-play[data-state="playing"] .vp-stop { display: block; }
+.vp-play[data-state="loading"] { background: var(--set-surface); }
+.vp-play[data-state="loading"] .vp-spin { display: block; width: 24px; height: 24px; animation: vp-spin .9s linear infinite; }
+@keyframes vp-spin { to { rotate: 360deg; } }
+.vp-play:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+@media (hover: hover) { .vp-play:not([data-state]):hover { background: #435069; } }
+@media (prefers-reduced-motion: reduce) { .vp-bars i, .vp-play .vp-spin { animation-duration: 3s; } }
 .set-reload { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; padding: 4px 4px 4px 12px; border-radius: 9px; background: var(--set-surface); font: 500 14px/1.35 var(--font-read); }
 .set-reload[hidden] { display: none; }
 .set-reload button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--set-on); color: var(--fg); font: 600 14px/1.2 var(--font-read); cursor: pointer; }
