@@ -140,6 +140,19 @@ struct ShowPlaceIntent: AppIntent {
     }
 }
 
+/// "Beende die Navigation in tiny maps": also with the iPhone locked, without opening the app
+struct StopNavigationIntent: AppIntent {
+    static let title: LocalizedStringResource = "Navigation beenden"
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let was = NavController.shared.active
+        NavController.shared.stop("siri")
+        return .result(dialog: was ? "Navigation beendet." : "Es läuft keine Navigation.")
+    }
+}
+
 struct TinyMapsShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: NavigateIntent(), phrases: [
@@ -157,6 +170,10 @@ struct TinyMapsShortcuts: AppShortcutsProvider {
             "Navigiere mit \(.applicationName) zu \(\.$place)",
             "Navigiere mit \(.applicationName) nach \(\.$place)",
         ], shortTitle: "Zu einem Ort", systemImageName: "heart")
+        AppShortcut(intent: StopNavigationIntent(), phrases: [
+            "Beende die Navigation in \(.applicationName)",
+            "Stopp die Navigation in \(.applicationName)",
+        ], shortTitle: "Navigation beenden", systemImageName: "xmark.circle")
         AppShortcut(intent: ShowPlaceIntent(), phrases: [
             "Zeig \(\.$place) in \(.applicationName)",
         ], shortTitle: "Ort zeigen", systemImageName: "map")

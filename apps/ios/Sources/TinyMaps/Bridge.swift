@@ -47,6 +47,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "favs":
             // the saved places of the map, for Siri (Intents.swift)
             Places.update(body["list"])
+        case let nav where nav.hasPrefix("nav."):
+            // navigation that goes on with the screen locked (NavController)
+            NavController.shared.fromPage(body)
         case let ride where ride.hasPrefix("ride."):
             // riding along with the app closed (RideController, docs/apps.md "Riding along")
             RideController.shared.fromPage(body)

@@ -7,3 +7,5 @@
 "Navigiere mit ${applicationName} zu ${place}" = "Navigate to ${place} with ${applicationName}";
 "Navigiere mit ${applicationName} nach ${place}" = "Navigate with ${applicationName} to ${place}";
 "Zeig ${place} in ${applicationName}" = "Show ${place} in ${applicationName}";
+"Beende die Navigation in ${applicationName}" = "End the navigation in ${applicationName}";
+"Stopp die Navigation in ${applicationName}" = "Stop the navigation in ${applicationName}";

@@ -45,8 +45,10 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         guard let root = Bundle.main.url(forResource: "Web", withExtension: nil) else {
             fatalError("tiny maps: the folder Web is not in the app. Build it with scripts/app_bundle.py (docs/apps.md)")
         }
+        let manifest: AppManifest
         do {
-            files = AppSchemeHandler(root: root, manifest: try AppManifest.load(bundle: root))
+            manifest = try AppManifest.load(bundle: root)
+            files = AppSchemeHandler(root: root, manifest: manifest)
         } catch {
             fatalError("tiny maps: Web/phone/app.json: \(error)")
         }
@@ -91,6 +93,9 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         bridge.webView = webView
         // riding along: the ride's messages to this page (the ride itself outlives the page)
         RideController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+        // navigating: the app's announcements and its new routes to this page (the navigation outlives the page)
+        NavController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+        NavController.shared.userAgent = manifest.upstream.userAgent
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
         }
