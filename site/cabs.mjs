@@ -13,7 +13,7 @@
 // when someone takes the driver's view of a vehicle that has a cab; nothing of it costs anyone else.
 
 // (each part asked for with this module's own version (?v=), as the aircraft's cockpit does)
-const { R, clamp, mix, smooth, norm, cross, dot, sub, lerp3, STRIDE } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { R, clamp, smooth, norm, cross, dot, lerp3, STRIDE } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 const { FAMILIES, familyOf, build, buildRoom } = await import(new URL("./cab-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 export { FAMILIES, familyOf };
 

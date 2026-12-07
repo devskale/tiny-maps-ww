@@ -6,7 +6,6 @@
 // - close up also: a model of the vehicle at its real size, every part following the track, so a tram bends in a curve
 
 const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
-const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their bogies, wheels and roof gear from there)
 // Austria's trains (site/trains.mjs: their models and which type runs where), with this deploy's version

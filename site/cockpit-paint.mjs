@@ -7,7 +7,7 @@
 
 // (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
 // deploy for a year and the cockpit failed with "does not provide an export")
-const { PANELS, AP, styleOf } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { PANELS } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
 const R = Math.PI / 180;
@@ -463,14 +463,6 @@ export function geoTo(a, b) {
   const y = Math.sin(dl) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
   const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   return [((Math.atan2(y, x) / R) + 360) % 360, 2 * Math.asin(Math.min(1, Math.sqrt(h))) * NM];
-}
-// a point a share f of the way along the great circle from a to b
-function gcAt(a, b, f) {
-  const v = (p) => [Math.cos(p.lat * R) * Math.cos(p.lon * R), Math.cos(p.lat * R) * Math.sin(p.lon * R), Math.sin(p.lat * R)];
-  const A = v(a), B = v(b), d = Math.acos(clamp(A[0] * B[0] + A[1] * B[1] + A[2] * B[2], -1, 1));
-  if (d < 1e-9) return { lat: a.lat, lon: a.lon };
-  const ka = Math.sin((1 - f) * d) / Math.sin(d), kb = Math.sin(f * d) / Math.sin(d), P = [0, 1, 2].map((i) => A[i] * ka + B[i] * kb);
-  return { lat: Math.atan2(P[2], Math.hypot(P[0], P[1])) / R, lon: Math.atan2(P[1], P[0]) / R };
 }
 // the range (NM, the arc's radius): the smallest that holds the destination, at most 640; on the ground 10; on the
 // final approach the smallest that holds the runway's threshold (10)

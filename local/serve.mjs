@@ -166,7 +166,7 @@ try {
   Deno.exit(1);
 }
 
-const maps = `http://localhost:${PORT}`, world = `http://localhost:${PORT + 1}`;
+const maps = `http://localhost:${PORT}`;
 console.log(`
   tiny maps läuft / is running
 

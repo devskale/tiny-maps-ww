@@ -826,7 +826,7 @@ map.once("idle", bkmUpdate);
 const VIADUCTS = true, viaOn = () => bkmOn;
 const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
-let viaIndex = null, viaRamps = null, viaGroundWas = null;
+let viaIndex = null, viaGroundWas = null;
 // the U-Bahn's track on the ground leaves out the stretches up on a viaduct or ramp while those are shown
 const ON_RAILS_F = ["!=", ["coalesce", ["get", "kind"], ""], "trolleybus"];
 function viaGround(up) {
@@ -3315,7 +3315,7 @@ function showAircraft(hex) {
   kindLine(a.t);
   for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
-  const box = $("cardAir"), trip = el("div", "air-trip"), chipsEl = el("p", "card-status air-chips"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
+  const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
   trip.hidden = true; prof.classList.add("is-wait");
   const sum = el("summary", "air-prof-sum", tr("Höhe und Tempo, letzte {n} min", { n: 30 })), profBody = el("div", "air-prof-body");
@@ -3397,7 +3397,7 @@ function showAircraft(hex) {
     today.hidden = false;
   });
   box.hidden = false;
-  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "", asked = false;
+  let info = null, infoAt = 0, tries = 0, off = 0, tripSig = "", asked = false;
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -3568,7 +3568,7 @@ function showAircraft(hex) {
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
       asked = true;
       info = { ...j, route: j.route || info?.route || null, before: j.before || info?.before || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
-        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
+        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
       if (j.now) off = j.now - Date.now() / 1000;
       // (the relay still looking its route or airline up: asked again in five seconds)
@@ -9885,10 +9885,10 @@ if (new URLSearchParams(location.search).has("perf")) {
   const box = document.createElement("pre");
   box.style.cssText = "position:absolute;left:8px;top:50%;z-index:20;margin:0;padding:8px 10px;background:rgba(5,8,13,.85);color:#9BE67A;font:12px/1.35 ui-monospace,monospace;pointer-events:none";
   $("app").append(box);
-  let frames = [], last = performance.now(), moveStart = 0, moveEnd = 0, settled = 0;
+  let frames = [], last = performance.now(), moveEnd = 0, settled = 0;
   const loop = (t) => { frames.push(t - last); last = t; if (frames.length > 240) frames.shift(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
-  map.on("movestart", () => { moveStart = performance.now(); frames = []; });
+  map.on("movestart", () => { frames = []; });
   map.on("moveend", () => { moveEnd = performance.now(); settled = 0; });
   map.on("idle", () => { if (moveEnd && !settled) settled = performance.now() - moveEnd; });
   setInterval(() => {
@@ -10063,23 +10063,11 @@ function worldKind(p) {
   return "";
 }
 
-/* ---------- the world: name tags for countries, capitals and big cities, like the markers of the Landeshauptstädte ---------- */
+/* ---------- the world: Antarctica's outline for its source ("ata") ---------- */
 if (WORLD) fetch(`/data/welt/land/ATA.json?v=${DV}`).then((r) => r.json()).then(({ rings }) => {
   const set = () => map.getSource("ata")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: rings.map((r) => [r]) } });
   map.loaded() ? set() : map.once("load", set);
 }).catch(() => {});
-if (WORLD) map.once("load", () => {
-  // a dark box that stretches around the text, and the purple pin
-  const box = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g); return g.getImageData(0, 0, w, h); };
-  map.addImage("tag", box(24, 24, (g) => { g.fillStyle = "rgba(10,18,30,0.92)"; g.fillRect(0, 0, 24, 24); }),
-    { pixelRatio: 2, stretchX: [[4, 20]], stretchY: [[4, 20]], content: [4, 4, 20, 20] });
-  const nm = LANG === "de" ? ["coalesce", ["get", "name:de"], ["get", "name:latin"], ["get", "name"]]
-    : ["coalesce", ...NAME_KEYS.map((k) => ["get", k]), ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
-  const tag = (size) => ({ "text-field": ["upcase", nm], "text-font": ["Noto Sans Bold"], "text-size": size, "text-letter-spacing": 0.08, "text-max-width": 14,
-    "icon-image": "tag", "icon-text-fit": "both", "icon-text-fit-padding": [3, 6, 3, 6], "text-padding": 4, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] });
-  const white = { "text-color": "#F5F8FC" };
-  const city = ["==", ["get", "class"], "city"], capital = ["==", ["to-number", ["get", "capital"], 0], 2];
-});
 
 
 // the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)

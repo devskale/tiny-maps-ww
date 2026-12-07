@@ -377,7 +377,6 @@ export function liveryOf(cs) {
   }
   return r;
 }
-export const liveryCode = (i) => LIVERY_IDS[i] || "";
 
 /* ---------- the table the shader reads (one RGBA float texture, 16 texels a row): first a row per livery, then a row
    per model (its windows, doors, cockpit windows). See paint() in PAINT_GLSL for what each texel holds ---------- */
@@ -1719,7 +1718,6 @@ function build(id, o) {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">${defs}${g.join("")}</svg>`;
 }
-const row = (y, h, xs, w) => xs.map((x) => [x, y, w, h]);
 const COCKPITS = {
   // A320: six panes; the captain's PFD outboard, the ND inboard, the engine screen in the middle with the systems
   // screen under it, the first officer's ND and PFD; the sidestick at the left console; two thrust levers
@@ -1790,4 +1788,3 @@ const COCKPITS = {
       spots: { pfd: [250, 620, 100, 100], nd: [500, 620, 100, 100], view: [90, 70, 1440, 500] } };
   },
 };
-export const COCKPIT_FAMILIES = Object.keys(COCKPITS);
