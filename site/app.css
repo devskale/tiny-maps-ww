@@ -377,6 +377,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-label { display: inline; }
 .nav-bottom[data-fit="narrow"] .nav-left { flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
 .nav-bottom[data-fit="narrow"] .nav-time { flex: none; }
+/* (and where even that row is too short, 320 px with the largest text: arrival and distance under the time, whole) */
+.nav-bottom[data-fit="narrow"] .nav-left { flex-wrap: wrap; row-gap: 4px; }
+.nav-bottom[data-fit="narrow"] .nav-rest { flex: 0 0 auto; max-width: 100%; }
 .nav-bottom[data-fit="narrow"] .nav-end { flex: 1; }
 /* (narrow: the voice button sits at the left of the second row, under the time; its note goes over the bar's right
    end instead, clear of the time and of the screen's edge) */
