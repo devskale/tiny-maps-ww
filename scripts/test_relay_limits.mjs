@@ -43,6 +43,11 @@ const SITE = { headers: { Origin: "https://maps.nenaj.at" } };
   for (let i = 0; i < 60; i++) { t += 150; await relay.handle(new Request("http://x/find?q=AUA" + (100 + i)), from("4.4.4.4")); }
   const f1 = asked.filter((u) => u.includes("/v2/callsign/")).length - f0;
   ok(f1 <= 30, `60 searches from one address: ${f1} went upstream (at most 30)`);
+  // (a search that is not asked upstream costs nothing: the same callsign again within a minute, 40 times)
+  for (let i = 0; i < 40; i++) { t += 150; await relay.handle(new Request("http://x/find?q=DLH400"), from("6.6.6.6")); }
+  const g0 = asked.filter((u) => u.includes("/v2/callsign/")).length;
+  for (let i = 0; i < 5; i++) { t += 150; await relay.handle(new Request("http://x/find?q=DLH" + (500 + i)), from("6.6.6.6")); }
+  ok(asked.filter((u) => u.includes("/v2/callsign/")).length - g0 === 5, "40 repeats of one search cost one share: five new ones after them all go upstream");
   // 5. one IPv6 network is one caller
   let passed = 0;
   t += 5000;

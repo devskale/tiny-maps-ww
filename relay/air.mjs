@@ -1876,7 +1876,7 @@ export function createRelay(opts = {}) {
   // not again within a minute
   let lookupDay = "", lookupN = 0;
   const lookupAt = new Map();
-  async function lookup(r) {
+  async function lookup(r, ip) {
     const qc = r.q.replace(/[\s-]/g, "");
     const kind = r.kind === "callsign" || r.kind === "flight" ? "callsign" : r.kind;
     if (!["callsign", "reg", "hex"].includes(kind) || (kind === "callsign" && !/^[A-Z]{3}[A-Z0-9]{1,5}$/.test(qc))) return false;
@@ -1889,6 +1889,8 @@ export function createRelay(opts = {}) {
     if (lookupN >= O.lookupPerDay || clock() - (lookupAt.get(key) ?? -1e15) < 60000) return false;
     if (clock() < lolResetAt || (stats.lolRemaining != null && stats.lolRemaining < 100)) return false;
     if (source || O.replay) return false;
+    // (the address's share of the hour, counted here: only a search that does go upstream costs one)
+    if (!spend(ip, "find", 30)) return false;
     lookupAt.set(key, clock()); lookupN++; stats.lookups = (stats.lookups || 0) + 1;
     if (lookupAt.size > 500) lookupAt.delete(lookupAt.keys().next().value);
     const path = kind === "hex" ? `hex/${qc.toLowerCase()}` : kind === "reg" ? `reg/${r.q.replace(/\s/g, "")}` : `callsign/${qc}`;
@@ -2006,7 +2008,7 @@ export function createRelay(opts = {}) {
       const c = (url.searchParams.get("c") || "").split(",").map(Number);
       const q = url.searchParams.get("q") || "", cc = c.length === 2 && c.every(Number.isFinite) ? c : null;
       let r = find(q, cc);
-      if (r.out && spend(ip, "find", 30) && await lookup(r)) r = find(q, cc);
+      if (r.out && await lookup(r, ip)) r = find(q, cc);
       return reply(req, r, 2);
     }
     if (path === "/trace") {
