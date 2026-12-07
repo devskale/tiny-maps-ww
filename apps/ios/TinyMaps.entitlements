@@ -9,5 +9,10 @@
 		<string>applinks:maps.nenaj.at</string>
 		<string>applinks:world.nenaj.at</string>
 	</array>
+	<!-- the default navigation app (EU, iOS 18.4 and newer): Settings, Apps, Standard-Apps, Navigation may name tiny maps;
+	     other apps' routes and places then come as geo-navigation:// links (Info.plist, GeoNavigation.swift). The
+	     App ID needs the capability "Default Navigation" in the developer portal for a profile to carry it -->
+	<key>com.apple.developer.navigation-app</key>
+	<true/>
 </dict>
 </plist>
