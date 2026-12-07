@@ -9457,10 +9457,16 @@ function navUpdate() {
 // work that would cost frames in the middle of the flight in as a navigation starts (the roadworks along a new route,
 // ...): kept until it has landed, then done one piece per frame. Outside that flight at once
 const flightWork = [];
-const inFlight = () => !!(nav.on && glide.intro);
+const inFlight = () => !!(nav.on && nav.follow && (glide.intro || glide.blend < 1));
 function whenLanded(fn) { if (inFlight()) flightWork.push(fn); else fn(); }
 function afterFlight() {
-  const next = () => { const fn = flightWork.shift(); if (!fn) return; try { fn(); } catch (err) { console.warn(err); } if (flightWork.length) requestAnimationFrame(next); };
+  if (afterFlight.on) return;
+  afterFlight.on = true;
+  const next = () => {
+    const fn = flightWork.shift();
+    if (fn) try { fn(); } catch (err) { console.warn(err); }
+    if (flightWork.length) requestAnimationFrame(next); else afterFlight.on = false;
+  };
   requestAnimationFrame(next);
 }
 const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
@@ -9602,7 +9608,7 @@ function navFrame(ts) {
       const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
         hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
         dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
-      I.t += dt;
+      I.t += Math.min(dt, 0.034);
       I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
       const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
       glide.zoom = I.z + (zoomTo - I.z) * e;
@@ -9612,7 +9618,7 @@ function navFrame(ts) {
       // zooming out, as to the whole route, the way shrinks on the screen by itself)
       const left = zoomTo < I.z ? 1 - e : Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
       c = [to[0] + (I.c[0] - to[0]) * left, to[1] + (I.c[1] - to[1]) * left];
-      if (u >= 1) { glide.intro = null; afterFlight(); }
+      if (u >= 1) glide.intro = null;
     } else {
       glide.blend = 1; glide.intro = null;
       glide.zoom += (zoomTo - glide.zoom) * k(1.2);
@@ -9640,6 +9646,8 @@ function navFrame(ts) {
   if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
   if (drew || held) map.redraw();
   navTexts(false);
+  // (landed, or a hand took the map: what waited for it, see whenLanded)
+  if (flightWork.length && !inFlight()) afterFlight();
 }
 // the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
 // level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
@@ -9815,7 +9823,9 @@ async function startNav() {
   document.body.classList.add("navigating");
   navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
-  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;
+  whenLanded(() => { if (nav.on) applyFilters(); });
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
   hashQuiet(true);
   navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
@@ -9824,9 +9834,10 @@ async function startNav() {
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
   navAfter = navAfterFromLink();
-  voiceCommands().then(() => wakeWord(true)).catch((err) => console.warn("voice commands", err));
+  // (the microphone's button joins the bar after the flight in: its module and the bar laid out again)
+  whenLanded(() => { if (nav.on) voiceCommands().then(() => wakeWord(true)).catch((err) => console.warn("voice commands", err)); });
   $("navCharge").hidden = nav.profile !== "car" || WORLD;
-  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {});
+  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) whenLanded(() => { if (nav.on) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {}); });
   navTopState("search");
   navWatch();
   // where this page already knows your position (the button, the GPS getting ready): the route at once from there
@@ -9838,6 +9849,8 @@ async function startNav() {
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
+  // (what waited for the flight in to land is done now, or dropped where it belonged to the navigation)
+  if (flightWork.length) afterFlight();
   // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
   // arrival sentence just queued is still said. In the app the app's queue the same: appNavStop)
   if (!arrived) stopVoice();
