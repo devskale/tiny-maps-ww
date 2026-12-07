@@ -107,6 +107,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // (the ground and facades module, see "ground and facades close up" below: declared here, before any code that the
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
+let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
@@ -200,6 +201,43 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (n) => n.toLocaleString(LOCALE);
 const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`);
 
+/* ---------- where /api/ is asked (docs/api-relay.md): online first api.nenaj.at, my own server running the same
+   worker.js (relay/api.mjs), so the Worker's daily limit is left to the pages; the Worker's own /api/ when api.nenaj.at
+   cannot be reached (then for three minutes), or is slow or fails at one interface (then that one for three
+   minutes); and api.nenaj.at again when the Worker answers with its limit. In the apps the page names its way there
+   (data-api, through the app's /__up/) and the app's own /api/ is the fallback; on your own computer the program
+   answers /api/ itself unless API= names a server. A declaration keeping its state on itself: safe at any moment of
+   the start ---------- */
+async function apiFetch(path) {
+  const API_ONLINE = "https://api.nenaj.at";
+  const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""), down: 0, off: {} });
+  if (!s.base || !path.startsWith("/api/")) return fetch(path);
+  const name = path.slice(5).split("?")[0], now = Date.now();
+  // (an answer comes only when the server is done: a route with turns may take its time upstream)
+  const relay = () => fetch(s.base + path, { signal: AbortSignal.timeout?.(/^(route|trip)$/.test(name) ? 12000 : 4000) });
+  if (now >= s.down && !(s.off[name] > now)) {
+    try {
+      const r = await relay();
+      // a refusal of this visitor (429, 400) is passed on; a server error, a refusal of the page or an interface it
+      // does not know yet sends this one question to the Worker
+      if (r.status < 500 && r.status !== 403 && r.status !== 404) return r;
+      s.off[name] = now + 180000;
+    } catch (e) {
+      // (slow: one service behind this interface is, not the server; no connection at all: the server)
+      if (e?.name === "TimeoutError") s.off[name] = now + 180000; else s.down = now + 180000;
+    }
+    return fetch(path);
+  }
+  const r = await fetch(path).catch(() => null);
+  // the Worker's limit (Cloudflare's 429 or 503: error 1027 for the day, 1015 for a rule of the zone) or no answer
+  if (r && r.status !== 429 && r.status !== 503) return r;
+  const again = await relay().catch(() => null);
+  if (again && again.status < 500 && again.status !== 403) { s.down = 0; delete s.off[name]; return again; }
+  if (r) return r;
+  throw new TypeError("no answer");
+}
+if (new URLSearchParams(location.search).has("test")) window.__apiFetch = apiFetch;
+
 /* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
 const apiMemo = new Map();
 async function api(path, ttl = 120000, quiet = false) {
@@ -207,7 +245,7 @@ async function api(path, ttl = 120000, quiet = false) {
   if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
   // the day's limit is reached (see dayLimit below): what the map would ask by itself waits until it is lifted
   if (quiet && dayLimited()) return new Response(null, { status: 429 });
-  const r = await fetch(path);
+  const r = await apiFetch(path);
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
   if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
   else if ((r.status === 429 || r.status === 503) && !quiet) busy();
@@ -4023,7 +4061,9 @@ async function ubahnFromTracks(T) {
     }
     // (all of them one feature: they carry nothing of their own, and the map tiles one feature for less than hundreds)
     map.getSource("bim")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rails } });
-    bimRails = rails.length > 0; boden?.trams();
+    bimRails = rails.length > 0; boden?.trams(); nearRails?.then((r) => r?.refresh());
+    // (a ride that went into the cab before the tracks were there, from a shared link: its rails now)
+    if (riding?.ego || riding?.side) railsNear(true);
   }
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
@@ -4275,11 +4315,23 @@ function startFollow(what) {
   if (riding || flying) return false;
   const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null };
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
   followPad = null;
+  // (when the map draws: the vehicles are moved on then, see followAhead; and how long after a step its camera is drawn,
+  // at every frame and at 30 a second, where the gate draws it a frame later)
+  const f = following;
+  f.drawn = () => {
+    const t = performance.now();
+    if (f.stepT) { const k = f.stepGated ? 1 : 0, d = t - f.stepT; if (d >= 0 && d < 120) f.lag[k] = f.lag[k] == null ? d : f.lag[k] + (d - f.lag[k]) * 0.25; f.stepT = 0; }
+    f.drawnAt = t;
+  };
+  map.on("render", f.drawn);
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  // (the camera's own rule, the roof clamp, put back when following ends: set to none, it was gone for good after the
+  // first follow and a tilted camera went down between the houses again)
+  following.camWas = map._camera?.transformCameraUpdate ?? null;
   map.setTransformCameraUpdate?.(followHold);
   followGate(true);
   followButton();
@@ -4332,8 +4384,22 @@ function followSight(lng, lat, h, pitch, bearing) {
 function followHold(s) {
   const w = following?.want;
   if (!w) return {};
-  const [lng, lat] = followSight(w.lng, w.lat, w.h, s?.pitch ?? map.getPitch(), s?.bearing ?? map.getBearing());
-  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] } };
+  const pitch = s?.pitch ?? map.getPitch(), [lng, lat] = followSight(w.lng, w.lat, w.h, pitch, s?.bearing ?? map.getBearing());
+  // (a wheel, a pinch or the + key stops at the aircraft's closest zoom, see followZoomMax)
+  const zMax = followZoomMax(w, pitch);
+  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] }, ...(s?.zoom > zMax ? { zoom: zMax } : {}) };
+}
+// the closest zoom for an aircraft followed up high. The camera stands 1.5 screen heights from the map's middle along
+// the line of sight, the aircraft h/cos(tilt) up the same line: zoomed in past it (a cruising aircraft at a tilt of 45
+// degrees from about 13.2) the aircraft swelled over the screen and was gone, at the camera or behind it. At least three
+// of its lengths stay between them, and half its way up the line: zoomed out it is drawn many times its size (seen from
+// three of its own lengths a cruising aircraft's tail filled the screen), so it grows to three times the size it has
+// from far away at most. As it climbs the camera eases back (a vehicle on the ground: no limit)
+function followZoomMax(w, pitch) {
+  if (!(w?.h > 0.5)) return Infinity;
+  const s = w.h / Math.cos((Math.min(85, pitch) * Math.PI) / 180), m = Math.max(3 * (w.L || 40), s / 2);
+  const C = (40075016.686 * Math.cos((w.lat * Math.PI) / 180)) / 512;
+  return Math.log2((1.5 * map.getCanvasContainer().clientHeight * C) / (s + m));
 }
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
@@ -4343,7 +4409,7 @@ function followAt(f, now) {
     if (!a || a.age > 45000) return null;
     air.step?.(now);
     const P = air.poseNow?.(f.hex, now);
-    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0) } : null;
+    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0), L: P.L } : null;
   }
   // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
   // has opened, the trip is drawn then)
@@ -4351,7 +4417,17 @@ function followAt(f, now) {
   if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = followName(shownVehicle) || f.name; followButton(); } }
   // (its next trip not drawn yet: where the timetable has that one, as before)
   const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
-  return at ? { lng: at[0], lat: at[1], h: 0 } : null;
+  return at ? followAhead(f, at) : null;
+}
+// (a vehicle where its layer will draw it in the frame this camera is drawn in. Its layer moves it on as it draws, and
+// where() has it as drawn the frame before: the camera was a frame behind, 16 ms at 60 a second and 33 at 30, and as
+// following went from one to the other around a zoom step the vehicle moved by the difference, 1 to 2 px for a train
+// at 15 m/s at zoom 18. On along its way at the pace of its last two frames, to when the step's camera is drawn)
+function followAhead(f, at) {
+  if (f.drawnAt !== f.seenAt) { f.seenAt = f.drawnAt; f.p0 = f.p1; f.p1 = [at[0], at[1], f.drawnAt]; }
+  const a = f.p0, b = f.p1, dt = a && b ? b[2] - a[2] : 0, ahead = performance.now() + (f.lag[f.gated ? 1 : 0] ?? 0) - (b?.[2] ?? 0);
+  if (!(dt > 4 && dt < 150) || !(ahead > 0 && ahead < 100) || b[0] !== at[0] || b[1] !== at[1]) return { lng: at[0], lat: at[1], h: 0 };
+  return { lng: at[0] + ((b[0] - a[0]) * ahead) / dt, lat: at[1] + ((b[1] - a[1]) * ahead) / dt, h: 0 };
 }
 function followStep(ts) {
   const f = following;
@@ -4362,7 +4438,10 @@ function followStep(ts) {
   // (at the frame rate chosen in the settings; every frame while a hand or an ease moves the map)
   const fps = localStorage.getItem("tv-fps"), moving = map.isMoving();
   if (moving) f.handAt = now;
+  // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
+  const was = f.every > 0;
   f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
   f.stepAt = now;
@@ -4385,7 +4464,8 @@ function followStep(ts) {
   // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
-  f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
+  f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
+  f.stepT = performance.now(); f.stepGated = f.gated;
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
   // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
   // its last change: the camera stood still that long while the vehicle went on, then jumped to it as the zoom ended
@@ -4394,10 +4474,14 @@ function followStep(ts) {
   // and the vehicle a step on in one frame)
   if (moving) { try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
+  // (an aircraft closer than its closest zoom, as it climbs or as following began: eased out to it in a quarter second)
+  const zMax = followZoomMax(f.want, pitch), z = map.getZoom();
+  let zoom = null;
+  if (z > zMax + 1e-4) { zoom = z - (z - zMax) * Math.min(1, dt * 4); if (zoom - zMax < 0.002) zoom = zMax; }
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (!(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
+  if (zoom != null || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
     f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}) }); } catch {}
   }
   if (followGate.held) followPaint();
 }
@@ -4405,9 +4489,10 @@ function stopFollow(note = "") {
   const f = following;
   if (!f) return;
   cancelAnimationFrame(f.raf);
+  map.off("render", f.drawn);
   following = null;
   followGate(false);
-  map.setTransformCameraUpdate?.(null);
+  map.setTransformCameraUpdate?.(f.camWas ?? null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   // (the card still open: the picture stays as it is, the padding from before goes back when the card closes)
   if (!$("card").hidden) followPad = f.pad;
@@ -4447,7 +4532,7 @@ function toggleFollow() {
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
-if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every };
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every, lag: following.lag };
 // (?test: a key that is drawn nowhere, as a trip that has left the map)
 if (new URLSearchParams(location.search).has("test")) window.__followLose = () => { if (following && !following.hex) following.key = -1; };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
@@ -4810,6 +4895,13 @@ function egoSharp(on) {
   if (!egoRatio) egoRatio = base;
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
+// the trams' rails from the cab and beside the vehicle (site/cab-rails.mjs): at their real size and smoothed per pixel,
+// in place of the map's rail lines, which crawled and flickered toward the horizon. Loaded the first time, in Wien
+async function railsNear(on) {
+  if (on && !nearRails && bimRails) nearRails = import(`./cab-rails.mjs?v=${V}`).then((m) => m.startRails(map, maplibregl)).catch((e) => { console.warn("rails", e); return null; });
+  (await nearRails)?.show(on);
+}
+if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
@@ -4842,6 +4934,7 @@ function setView(view) {
   if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
+  railsNear(low);
   rideCab(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
@@ -8142,7 +8235,7 @@ const modeName = () => modeLabel(tripMode);
 const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
-  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length || !nav.on) return false;
   nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
