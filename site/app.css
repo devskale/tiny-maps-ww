@@ -1538,31 +1538,53 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .fly-vals dt { font: 600 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #C9D3DF; }
 .fly-vals dd { margin: 4px 0 0; font: 700 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 /* (above the footer's links, which must stay readable: the map's credits) */
-.fly-ctl { position: absolute; left: 50%; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: stretch; }
-.fly-row { display: flex; gap: 8px; }
-.fly-views { display: flex; background: rgba(10, 14, 20, 0.92); }
-.fly-views button, .fly-route { padding: 14px 16px; border: 0; background: transparent; color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+/* (one bar, 2026-12-07, Bogen "Flugzeuge": every part 44 px high, 8 px apart, each label on one line; as wide as its
+   content and never wider than the room between the radar's column on both sides, else its parts wrap, centred. Its
+   width is set: at left 50% the bar shrank to fit half the screen, and at 740 px "Aussteigen" and "Ansicht
+   zurücksetzen" broke onto two lines. Ansicht zurücksetzen, which comes only after a look round, floats above it) */
+.fly-ctl { position: absolute; left: 50%; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); transform: translateX(-50%); z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: stretch;
+  width: max-content; max-width: calc(100% - 2 * (var(--edge-l) + var(--radar-w) + 12px)); }
+.fly-ctl button { white-space: nowrap; }
+.fly-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fly-views { display: flex; background: rgba(10, 14, 20, 0.92); border: 1px solid rgb(255 255 255 / .25); }
+.fly-views button, .fly-route { padding: 0 16px; min-height: 42px; border: 0; background: transparent; color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
 .fly-views button[aria-pressed="true"] { background: #F5F8FC; color: rgb(9 15 26); }
 .fly-route { display: flex; align-items: center; gap: 8px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); }
 .fly-route[aria-pressed="false"] { color: #C9D3DF; }
 .fly-route[aria-pressed="false"] .fly-dot { opacity: .35; }
 .fly-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
-.fly-out { padding: 0 24px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.fly-back { padding: 12px 16px; border: 0; background: rgba(10, 14, 20, 0.92); color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.fly-out { min-height: 44px; padding: 0 20px; border: 0; background: var(--route); color: #fff; font: 700 15px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.fly-back { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); min-height: 44px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); color: #fff; font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
 .fly-back[hidden] { display: none; }
 /* flying along: the map's own buttons make room for the strip (it has its own), and the place's name stands above the
-   strip's buttons, a little smaller */
-.flying .controls { display: none; }
+   strip's buttons, a little smaller. The legend's box goes too: the strip names the flight, the place's name stands
+   bottom right, and at the top the strip ran over the box. The footer keeps only the map's sources (OpenStreetMap and
+   those of the look shown), small, as in Nur Aussicht; the rest is a tap away after getting off */
+.flying .controls, .flying .legend { display: none; }
+.flying .foot > :not(:first-child):not([id^="miniCredit"]) { display: none; }
+.flying .foot { opacity: .75; }
+/* (the sources' panel too, if it was open: its button is gone) */
+body.flying .credit { display: none; }
+/* (Ansicht zurücksetzen floats above the bar: the place's name above it then, where they would meet on a narrow screen) */
+@media (min-width: 641px) { .flying:has(.fly-back:not([hidden])) .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 60px); } }
+/* (the radar shows the map round the aircraft, see app.js syncRadar; where the bar needs its room, up to 1120 px, and in
+   the cockpit, where it is hidden, the bar may use the whole width) */
+@media (max-width: 1120px) and (min-width: 641px) { .flying .radar { display: none; } .flying .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); } .flying .foot { left: var(--edge-l); } }
+/* (just over a phone's width, the cockpit's row with its 3D/2D switch: the buttons' sides a little narrower) */
+@media (max-width: 720px) and (min-width: 641px) { .fly-views button, .fly-route { padding: 0 12px; } }
+body.in-cockpit .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
 .flying .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 8px); }
 .flying .bezirk { font-size: 34px; -webkit-text-stroke-width: 4px; }
 .flying .sign { font-size: 15px; }
 @media (max-width: 640px) {
   /* on the phone: the strip under the top bar, the controls in two rows at the bottom, as wide as the screen */
-  .fly-strip { top: calc(env(safe-area-inset-top, 0px) + 58px); left: 12px; right: 12px; width: auto; transform: none; padding: 10px 12px 12px; }
+  /* (at the top: the legend's box above it is gone while flying along) */
+  .fly-strip { top: max(12px, calc(env(safe-area-inset-top, 0px) + 4px)); left: 12px; right: 12px; width: auto; transform: none; padding: 10px 12px 12px; }
   .fly-cs { font-size: 19px; padding: 6px 8px; }
   .fly-text b { font-size: 22px; }
-  .fly-ctl { left: 12px; right: 12px; transform: none; flex-direction: column; }
-  .fly-row { width: 100%; }
+  .fly-ctl { left: 12px; right: 12px; width: auto; max-width: none; transform: none; flex-direction: column; flex-wrap: nowrap; }
+  .fly-back { position: static; transform: none; }
+  .fly-row { width: 100%; flex-wrap: nowrap; }
   .fly-views { flex: 1; }
   .fly-views button { flex: 1; padding: 12px 0; }
   .fly-out { padding: 16px 12px; }
@@ -1602,7 +1624,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .air-sq.is-sos { background: #E0242B; color: #fff; }
 .air-sq.is-late { background: #FFC24A; color: #0A121E; }
 /* flying along: the sound's own switch (nothing at all while the map's sound is off) */
-.fly-sound { display: flex; align-items: center; justify-content: center; width: 48px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); color: #fff; cursor: pointer; }
+.fly-sound { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; min-height: 44px; border: 1px solid rgb(255 255 255 / .25); background: rgba(10, 14, 20, 0.92); color: #fff; cursor: pointer; }
 .fly-sound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .fly-sound[aria-pressed="false"] { color: #C9D3DF; }
 .fly-sound[aria-pressed="false"] .w { display: none; }
@@ -1645,6 +1667,16 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
   .fly-views button { padding: 14px 9px; font-size: 13px; letter-spacing: .02em; }
   .fly-deck button { padding: 0 7px; font-size: 13px; }
   .fly-row { gap: 6px; }
+  /* (in the cockpit the row ran past both edges of the screen: there the route button is its dot alone, and anything
+     still too wide goes onto a second line instead of off the screen) */
+  .fly-row:has(.fly-deck:not([hidden])) .fly-word { display: none; }
+  .fly-row:has(.fly-deck:not([hidden])) .fly-route { padding: 0 12px; }
+  .fly-row { flex-wrap: wrap; justify-content: center; }
+}
+/* (and at 360 px a little tighter still, so the cockpit's row keeps the sound switch on its line) */
+@media (max-width: 380px) {
+  .fly-views button { padding: 14px 6px; }
+  .fly-deck button { padding: 0 5px; }
 }
 
 /* riding along: the card's fold chevron (only then), and the folded card: its head and the ride buttons, no stops */
