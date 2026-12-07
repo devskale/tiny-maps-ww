@@ -14,9 +14,9 @@
 // - Per visitor at most OG_PER_MIN pictures a minute (counted under a keyed hash of the address, the key only in
 //   memory). Logs: the start and failures, never an address or what a picture shows.
 //
-//   deno run --allow-net=tiles.openfreemap.org,127.0.0.1:8797 --allow-read=/opt/api --allow-write=/var/cache/og-relay
+//   deno run --allow-net=tiles.openfreemap.org,127.0.0.1:8799 --allow-read=/opt/api --allow-write=/var/cache/og-relay
 //     --allow-env relay/og.mjs
-//   OG_PORT=8797, OG_HOST=127.0.0.1, OG_CACHE_DIR=/var/cache/og-relay, OG_DISK_MB=300, OG_PER_MIN=30,
+//   OG_PORT=8799, OG_HOST=127.0.0.1, OG_CACHE_DIR=/var/cache/og-relay, OG_DISK_MB=300, OG_PER_MIN=30,
 //   OG_TILES_PER_MIN=60, OG_TRUST_PROXY=1 (behind the tunnel: the visitor from CF-Connecting-IP), OG_TILES=off (never
 //   ask for tiles: the plain backdrop)
 
@@ -697,7 +697,7 @@ export function createOgRelay(opts = {}) {
 }
 
 if (import.meta.main) {
-  const port = num("OG_PORT", 8797), hostname = env("OG_HOST", "127.0.0.1");
+  const port = num("OG_PORT", 8799), hostname = env("OG_HOST", "127.0.0.1");
   const relay = createOgRelay();
   await loadAssets();
   const server = Deno.serve({ port, hostname, onListen: () => console.error(`og relay on http://${hostname}:${port}`),

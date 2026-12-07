@@ -12,7 +12,7 @@ Wants=network-online.target
 User=api
 Group=api
 WorkingDirectory=/opt/api
-Environment=OG_PORT=8797
+Environment=OG_PORT=8799
 Environment=OG_HOST=127.0.0.1
 Environment=OG_TRUST_PROXY=1
 Environment=OG_PER_MIN=30
@@ -23,7 +23,7 @@ Environment=DENO_NO_UPDATE_CHECK=1
 Environment=DENO_DIR=/var/cache/og-relay/deno
 CacheDirectory=og-relay
 CacheDirectoryMode=0700
-ExecStart=/opt/api/deno run --no-prompt --allow-net=tiles.openfreemap.org,127.0.0.1:8797 --allow-env=OG_PORT,OG_HOST,OG_TRUST_PROXY,OG_PER_MIN,OG_TILES_PER_MIN,OG_CACHE_DIR,OG_DISK_MB,OG_TILES --allow-read=/opt/api,/var/cache/og-relay --allow-write=/var/cache/og-relay /opt/api/relay/og.mjs
+ExecStart=/opt/api/deno run --no-prompt --allow-net=tiles.openfreemap.org,127.0.0.1:8799 --allow-env=OG_PORT,OG_HOST,OG_TRUST_PROXY,OG_PER_MIN,OG_TILES_PER_MIN,OG_CACHE_DIR,OG_DISK_MB,OG_TILES --allow-read=/opt/api,/var/cache/og-relay --allow-write=/var/cache/og-relay /opt/api/relay/og.mjs
 Restart=always
 RestartSec=5
 # (a picture is drawn in memory: about 3 MB of pixels, the tiles under it a few MB each)

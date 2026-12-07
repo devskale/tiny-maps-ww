@@ -19,7 +19,7 @@ vienna", page "Link-Vorschau").
    the head names the picture:  https://maps.nenaj.at/og/1/place.png?s=place&pg=wien&hl=de&n=...&c=...&p=...
      worker.js ogImage: caches.default -> OG_RELAY (api.nenaj.at/og/..., 6 s) -> else the page's static og-<page>.jpg
                                                 |
-                                                v  tunnel "maps-planes" -> 127.0.0.1:8797 relay/og.mjs (Deno)
+                                                v  tunnel "maps-planes" -> 127.0.0.1:8799 relay/og.mjs (Deno)
                                      checks the address, reads OpenFreeMap's vector tiles (at most 6, disk-cached),
                                      draws SVG, resvg (WebAssembly) -> 256-colour PNG, kept on disk, max-age a year
 ```
@@ -128,8 +128,8 @@ DENO_DIR=/tmp/deno deno run --allow-read --allow-env --allow-write=/tmp --allow-
 `scripts/test_link_previews.mjs` checks the addresses the relay refuses, draws every kind (plain backdrop, no network)
 at 1200x630 under 300 KB with markup in the name, the relay's limits, and with the built pages the Worker's answers
 to seven crawlers' user agents, to a visitor (the redirect), to a broken link and with the relay away. To see the
-pictures on real tiles, run the relay (`OG_PORT=8797 OG_CACHE_DIR=... deno run -A relay/og.mjs`) and the local
-server with `OG_RELAY=http://127.0.0.1:8797` and ask as a crawler:
+pictures on real tiles, run the relay (`OG_PORT=8799 OG_CACHE_DIR=... deno run -A relay/og.mjs`) and the local
+server with `OG_RELAY=http://127.0.0.1:8799` and ask as a crawler:
 
 ```
 curl -A "WhatsApp/2" "http://localhost:8787/s/wien?s=place&n=Stephansdom&p=16.37307,48.20849&hl=de"
@@ -138,10 +138,10 @@ curl -A "WhatsApp/2" "http://localhost:8787/s/wien?s=place&n=Stephansdom&p=16.37
 ## Rolling it out
 
 1. On the VPS (vps-xxl), beside the API relay: copy `relay/og.mjs` and `relay/og-assets/` to `/opt/api/relay/`, install
-   `relay/og-relay.service` (`127.0.0.1:8797`, user `api`, cache in `/var/cache/og-relay`), `systemctl enable --now
-   og-relay`, check `curl -s 127.0.0.1:8797/health`.
+   `relay/og-relay.service` (`127.0.0.1:8799`, user `api`, cache in `/var/cache/og-relay`), `systemctl enable --now
+   og-relay`, check `curl -s 127.0.0.1:8799/health`.
 2. The tunnel "maps-planes": an ingress rule before the API relay's, `hostname: api.nenaj.at`, `path: ^/og/`,
-   `service: http://127.0.0.1:8797`. Then `curl -sI "https://api.nenaj.at/og/1/place.png?s=place&p=16.37307,48.20849&n=Stephansdom"`.
+   `service: http://127.0.0.1:8799`. Then `curl -sI "https://api.nenaj.at/og/1/place.png?s=place&p=16.37307,48.20849&n=Stephansdom"`.
 3. Cloudflare: the `.png` answers are cached by default (a year's max-age, the query is part of the key). If a cache
    rule for api.nenaj.at bypasses the cache for everything, exempt `/og/`. A rate-limiting rule on api.nenaj.at's
    `/api/` does not touch `/og/`; one for `/og/` is optional (the relay limits itself).
