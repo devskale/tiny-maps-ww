@@ -226,7 +226,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .city-name { padding: 2px 4px 3px; font-size: 10px; letter-spacing: .05em; }
   .city-mark { width: 11px; height: 11px; }
 }
-@media (max-width: 640px) { .wanted { right: auto; left: 50%; transform: translateX(-50%); top: 64px; } .wanted span { width: 26px; height: 26px; } .cheat { right: auto; left: 50%; transform: translateX(-50%); top: 100px; } }
+@media (max-width: 640px) { .wanted { right: auto; left: 50%; transform: translateX(-50%); top: 64px; } .wanted span { width: 26px; height: 26px; } .cheat { right: auto; left: 50%; transform: translateX(-50%); top: 100px; width: max-content; max-width: calc(100% - 112px); line-height: 1.15; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .wanted .new, .wanted.fading .on, html.hunted .radar { animation: none; } .wanted.fading .on { opacity: .6; } }
 
 /* legend groups */
