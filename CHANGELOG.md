@@ -87,6 +87,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   single one on the others), landing, taxi and turn-off lights as crews switch them, and the lit fin at night. Brighter
   at dusk and night where the aircraft is, seen from far out as small blinking dots and close up from the chase view
   and the cockpit. Never more than three flashes a second; with reduced motion they glow steadily
+- The aircraft card says what the aircraft does in the same words as flying along: on the runway with a transponder
+  that already says "in the air" it shows the take-off roll or the landing roll, not cruising
+- An aircraft rolling for take-off at the airport its flight starts from is drawn taking off, with the take-off's
+  flaps and sounds, even when its transponder already says "in the air"; before it could be drawn braking as after a
+  landing
+- Flying along, the open strip names the aircraft data and its licence (adsb.fi, adsb.lol, ODbL), while the footer's
+  sources step aside
 - Flying along, the strip says what the aircraft really does: taxiing, lining up, the take-off roll, climbing,
   cruising, descending, on approach and the landing roll. An aircraft whose transponder already says "in the air" on
   the runway no longer shows as cruising

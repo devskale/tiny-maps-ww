@@ -353,6 +353,11 @@ function assoc(p, b, apts, nowMs) {
   const up = b.air && was?.air && b.acc > -0.5 && (b.vr > 1.5 || b.h > was.h + 8 || (b.acc > 0.3 && b.vr > -1));
   if (p.spec.kind === "heli") { if (p.rw) p.rw.target = 0; return; }
   let best = null, bs = Infinity, bm = null;
+  // (the route the relay worked out, "LOWW-LFPO": at its start an aircraft rolling on a runway at the field's height,
+  // not climbing yet, takes off, whatever its transponder says. Some switch to "in the air" as the take-off roll
+  // begins, and it was taken for a landing: drawn braking as on a roll-out, the cabin's landing sounds, the strip's
+  // "Landing roll". Its end, or no route, leaves the readings to decide as before)
+  const [rtFrom, rtTo] = p.rt && p.rt !== "-" ? p.rt.split("-") : [];
   for (const ap of apts) {
     if (Math.abs(ap.lat - b.lat) > 0.2 || Math.abs(ap.lon - b.lon) > 0.3) continue;
     const e = (b.lon - ap.lon) * ap.kx, n = (b.lat - ap.lat) * ap.ky;
@@ -362,7 +367,9 @@ function assoc(p, b, apts, nowMs) {
       let mode = null;
       if (b.air) {
         const wasGround = same && (cur.mode === "to" || cur.mode === "climb");
-        if (!wasGround && s > -16000 * k && s < r.L - 200 && off < 22 * k && x < (r.w / 2 + 40 + 0.09 * before) * k &&
+        if (rtFrom === ap.icao && rtTo !== ap.icao && b.h < 15 && b.vr < 3 && b.gs > 5 && off < 25 * k && x < (r.w / 2 + 20) * k && s > -150 - r.pre && s < r.L + 150 + r.post)
+          mode = same && cur.mode === "climb" ? "climb" : "to";
+        else if (!wasGround && s > -16000 * k && s < r.L - 200 && off < 22 * k && x < (r.w / 2 + 40 + 0.09 * before) * k &&
           b.h < (TCH + GS * before + 180 + 0.03 * before) * k && (b.vr < 2.5 || (same && b.vr < 3.5 && s < -4000) || (same && !up && before < 2000)) && (b.gs > 25 || p.spec.kind === "single") &&
           !(up && before < 4000) && !(b.acc > 0.5 && s > 0)) mode = "app";
         // (first seen in the air over the runway, or taken for an approach: gaining speed past the threshold is a
@@ -1823,7 +1830,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // (another airline flying the airframe: a wet lease, whose aircraft it is)
       operator: p.owner && /^[A-Z]{3}\d/.test(p.cs || "") && p.cs.slice(0, 3) !== p.owner ? alInfo.get(p.owner) || p.owner : null, prop: p.spec.eng === "prop" || p.spec.kind !== "jet",
       dep: p.dep ? { t: p.dep, est: !!p.depEst } : null, eta: p.eta || null, usual: p.usual || null, relayOffset: offset ?? 0,
-      goAround: performance.now() - (p.goAround ?? -1e9) < 90000 };
+      goAround: performance.now() - (p.goAround ?? -1e9) < 90000,
+      // (the runway logic's verdict while it holds the aircraft: "app" landing, "out" rolling out, "to" taking off, "climb")
+      rwMode: p.rw?.target ? p.rw.mode : null };
   }
   // (?test: every aircraft, and where those drawn are on screen)
   if (TEST) window.__aircraft = () => {
