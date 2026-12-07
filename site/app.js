@@ -7022,7 +7022,7 @@ makeSheet($("trip"), {
   set: (st) => $("trip").classList.toggle("expanded", st === "full"),
 });
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
-makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, esc: false, back: false });
+makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, outside: true, drag: true, opener: () => $("settingsBtn") });
 // while riding along the next stop's sign hangs under the top bar: the card's full height ends under it (app.css
 // --ride-top), however tall the sign is
 { let seen = null;
@@ -9736,8 +9736,7 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
-  addEventListener("pointerdown", (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
+  // (Esc, the back step, a tap outside and a swipe down close it: one of the sheets, site/sheet.mjs)
   $("rowVoice").hidden = $("rowChime").hidden = $("noteVoice").hidden = !HAS_VOICE;
   $("setVoice").checked = voice.on;
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));

@@ -380,7 +380,8 @@ function track(s, on) {
 // Esc (registered before the page's own key handlers: a sheet on top keeps the key to itself; a field's own Esc, a
 // list of suggestions closing, stops the key before it gets here)
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
+  // (a question asked in the browser's own dialog has the key to itself)
+  if (e.key !== "Escape" || e.defaultPrevented || e.target?.closest?.("dialog[open]")) return;
   const s = topOf((x) => x.opts.esc !== false);
   if (!s) return;
   if (s.kind === "top") e.stopImmediatePropagation();

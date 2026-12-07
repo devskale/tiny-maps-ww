@@ -797,7 +797,6 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 @media (max-width: 640px) {
   .card, .trip { transition: display .5s allow-discrete; }
   /* (each sheet and the buttons on its bottom edge a layer of their own: the finger moves them without repainting) */
-  .settings { will-change: transform; }
   .card[hidden], .trip[hidden] { opacity: 1; translate: none; scale: 1; pointer-events: none; }
   @starting-style { .card, .trip { opacity: 1; translate: none; scale: 1; } }
 }
