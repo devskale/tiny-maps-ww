@@ -54,7 +54,7 @@ Clean, as synthesised: 18 of 18 held-out wake words wake it at 0.9; 8 of 170 hel
 With what a car adds (speed, reverb, a phone's tilt, low gain and noise at the given level; 108 trials each), and
 false wake-ups per hour of sound that is not the word:
 
-| threshold | heard at 30 dB | at 15 dB | at 5 dB | real speech, 7.5 min | noise, 5.7 min | music-like, 3.8 min | all, 18 min |
+| threshold | heard at 30 dB | at 15 dB | at 5 dB | other speech, 7.5 min | noise, 5.7 min | music-like, 3.8 min | all, 18 min |
 |---|---|---|---|---|---|---|---|
 | 0.7 | 87 % | 89 % | 80 % | 72 / h | 10 / h | 0 | 39 / h |
 | 0.8 | 78 % | 79 % | 72 % | 56 / h | 10 / h | 0 | 26 / h |
@@ -63,8 +63,9 @@ false wake-ups per hour of sound that is not the word:
 | 0.95 | 51 % | 54 % | 41 % | 8 / h | 0 | 0 | 3 / h |
 | 0.98 | 29 % | 32 % | 22 % | 0 | 0 | 0 | 0 |
 
-"Real speech" is people talking without a pause (held-out phone recordings): 8 an hour there is one false wake-up in
-7.5 minutes. The minutes are few, so the hourly figures are coarse: one event more or less moves them by 8.
+"Other speech" is talk without a pause, held out from training: about 4.5 minutes of real phone recordings
+(MInDS-14) and 3 minutes of the bench's synthetic clips, not told apart in the count; 8 an hour there is one false
+wake-up in 7.5 minutes. The minutes are few, so the hourly figures are coarse: one event more or less moves them by 8.
 
 Cost: a minute of sound at 48 kHz takes 0.42 s on this desktop, 0.7 % of one core, with no wake-ups of the page (the
 audio thread posts a message only when it heard the word; the page checks every 120 ms whether to mute). Not

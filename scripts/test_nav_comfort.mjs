@@ -243,6 +243,27 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   await ctx.close();
 }
 
+/* with the voice on: the question is said first, the microphone opens only when the map has stopped speaking */
+{
+  const { ctx, page, errors } = await open("de", navLink, { "tv-voice": "on" });
+  await drive(page);
+  await page.waitForFunction(() => window.__tv.voice.ready, null, { timeout: 120000 });
+  await page.waitForFunction(() => !window.__tv.voice.playing, null, { timeout: 30000 });
+  const before = await page.evaluate(() => window.__tv.voice.spoken);
+  await say(page, "Stopp Supermarkt");
+  await page.waitForSelector("#vc .vc-row", { timeout: 15000 });
+  await page.waitForSelector('#vc[data-state="listening"]', { timeout: 60000 });
+  const v = await page.evaluate(() => window.__tv.voice);
+  check("voice on: the choice was said before the microphone opened, and the map is silent while it listens", v.spoken > before && !v.playing, JSON.stringify({ before, ...v }));
+  await page.waitForTimeout(1500);
+  check("voice on: nothing is said into the open microphone", !(await page.evaluate(() => window.__tv.voice.playing)) && (await page.getAttribute("#vc", "data-state")) === "listening");
+  await page.evaluate(() => window.__vcHeard.push("eins"));
+  const s = await said(page);
+  check("voice on: the stop is set", /^Stopp: /.test(s), s);
+  check("no page errors (voice on)", !errors.length, errors.join(" | "));
+  await ctx.close();
+}
+
 /* "Hey Maps": asked once; switched on, the word wakes the microphone (a recording as the page's microphone) */
 if (process.env.KWS) {
   const K = process.env.KWS, list = JSON.parse(fs.readFileSync(`${K}/synth/list.json`, "utf8")), clip = list.find((e) => e.kind === "pos" && e.voice === "de1-s1.12-p0");

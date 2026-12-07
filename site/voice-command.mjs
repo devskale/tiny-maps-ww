@@ -126,6 +126,9 @@ export function setup(o) {
   async function hear(opt, head, hint) {
     const mine = run;
     o.hold(true);
+    // (a sentence the voice is in the middle of is heard out first: the microphone never opens into the map's own voice)
+    await o.quiet?.();
+    if (mine !== run) return null;
     const bars = meter(), row = el("div", "vc-ear");
     row.append(bars, el("strong", "", T.listening));
     open(head, pending ? panel.querySelector(".vc-rows") : null, row, hint ? el("p", "vc-hint", hint) : null);

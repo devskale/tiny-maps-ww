@@ -658,7 +658,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, get voice() { return { playing: !!voice.playing, spoken: voice.spoken || 0, ready: !!voice.engine }; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; } };
 // (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
@@ -2853,7 +2853,8 @@ function stopsAlong(kind) {
 // what comes after, or null when no route to the stop was found (the drive goes on as before)
 async function navAddStop(pos, name) {
   if (!nav.on || !waypoint) return null;
-  const final = navAfter || { pos: waypoint.pos.slice(), name: waypoint.name || $("goalInput").value.trim() };
+  // (one stop at a time: a new one replaces the stop before it, a charger stop too, whose kept destination comes after)
+  const final = navAfter || afterFromLink() || { pos: waypoint.pos.slice(), name: waypoint.name || $("goalInput").value.trim() };
   if (!(await navNewGoal(pos.slice(), name))) return null;
   navSetAfter(final);
   navUpdate();
@@ -2926,10 +2927,12 @@ function voiceCommands() {
       asr: hears ? () => voiceSearch().then(({ api }) => api) : null,
       say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
       unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
-      onOpen: () => navMenu(false), onStyle: () => { if (nav.on) navFit(true); },
+      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for a command)
+      onOpen: () => { navMenu(false); if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod?.stop(); }, quiet: voiceQuiet, onStyle: () => { if (nav.on) navFit(true); },
       onClose: () => { if (nav.on && localStorage.getItem("tv-wake") === "on" && wakeMod && !wakeMod.on) wakeWord(true); },
       nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
-        share: () => { if (nav.on && waypoint) share("nav", $("navShare")); },
+        // (the share button may be folded into "Mehr": the menu then opens at the microphone)
+        share: () => { if (nav.on && waypoint) share("nav", $("navShare").offsetParent ? $("navShare") : $("navMic")); },
         mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, stops: async (kind) => stopsAlong(kind), showStops,
         addStop: (it) => navAddStop(it.pos, it.name),
         kinds: () => STOP_KINDS.filter((k) => CATS.some((c) => c.key === k) && (nav.profile === "car" || (k !== "tanke" && k !== "laden"))),
@@ -9781,7 +9784,7 @@ function navSave() {
   try { sessionStorage.setItem("tv-nav-here", goal); localStorage.setItem("tv-nav", JSON.stringify({ tab: TAB, goal, name: goalName(), at: Date.now() })); } catch {}
 }
 function navForget() {
-  const p = hashParams(); if (p.has("navi")) { p.delete("navi"); writeHash(p); }
+  const p = hashParams(); if (p.has("navi") || p.has("nach")) { p.delete("navi"); p.delete("nach"); p.delete("nn"); writeHash(p); }
   try {
     sessionStorage.removeItem("tv-nav-here");
     if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav");
@@ -10242,7 +10245,7 @@ function voiceEngine(url) {
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
-function speak(text, force, cue = false) {
+function speak(text, force, cue = false, done = null) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
@@ -10250,7 +10253,8 @@ function speak(text, force, cue = false) {
   // the sentence with its voice when it has it, else the phone speaks the text; see playQueue)
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
-  voice.queue.push({ text, t: Date.now(), chime: cue });
+  // (done: told when the sentence is over, or was dropped; set here, as the queue may take the sentence at once)
+  voice.queue.push({ text, t: Date.now(), chime: cue, done });
   if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
   playQueue();
 }
@@ -10258,13 +10262,14 @@ function speak(text, force, cue = false) {
 // the voice is off or the sentence was dropped
 function speakThen(text, cue = false) {
   if (!voice.on || !HAS_VOICE || !text) return Promise.resolve(false);
-  return new Promise((res) => {
-    speak(text, true, cue);
-    const it = voice.queue[voice.queue.length - 1];
-    if (it?.text === text) it.done = res; else res(false);
-    setTimeout(() => res(false), 20000);
-  });
+  return new Promise((res) => { speak(text, true, cue, res); setTimeout(() => res(false), 20000); });
 }
+// resolves once the voice is not speaking (a sentence that was playing when a command began is not cut off, and the
+// microphone does not open into it); at most 8 s
+function voiceQuiet() {
+  return new Promise((res) => { const t0 = Date.now(), tick = () => (!voiceSounding() || Date.now() - t0 > 8000 ? res() : setTimeout(tick, 80)); tick(); });
+}
+const voiceSounding = () => !!voice.playing || Date.now() < (voice.until || 0);
 // (how loud the voice is: three steps, kept in this browser; the samples are scaled, so the app's player follows)
 const VOLS = [0.3, 0.6, 1];
 voice.vol = VOLS.includes(Number(localStorage.getItem("tv-vol"))) ? Number(localStorage.getItem("tv-vol")) : 1;
@@ -10278,7 +10283,7 @@ const quieted = (audio) => (voice.vol < 1 ? Float32Array.from(audio, (x) => x * 
 // (while the microphone of a voice command is open the voice waits: what it has to say comes right after)
 function voiceHold(on) { voice.hold = !!on; if (!on) playQueue(); }
 // (the map's own voice is speaking, or the app is saying a sentence: the wake word does not listen to it)
-const voiceTalking = () => voice.busy && !voice.hold || Date.now() < (voice.until || 0);
+const voiceTalking = () => (voice.busy && !voice.hold) || voiceSounding();
 // the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
 // fading fast; made once per audio context as a plain buffer
 let chimeBuf = null;
@@ -10334,7 +10339,8 @@ async function playQueue() {
         }
         const src = voice.src = voice.ctx.createBufferSource();
         src.buffer = buf; src.connect(voice.ctx.destination);
-        await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); });
+        voice.playing = true; voice.spoken = (voice.spoken || 0) + 1;
+        await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); }).finally(() => { voice.playing = false; });
         item.done?.(true);
       } catch (err) { console.warn("voice", err); item.done?.(false); }
     }

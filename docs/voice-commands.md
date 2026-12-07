@@ -58,7 +58,8 @@ With the voice switched off the answers are shown only and the choice is still h
 ## A stop on the way
 
 `stopsAlong(kind)` in `site/app.js`: the places of that kind this page has loaded (the map's own data, nothing is
-asked of a server), within reach of the rest of the route (1.5 km by car, 600 m by bike, 300 m on foot), not behind
+asked of a server; on a long drive across Austria or on the world map that is what lies in the parts of the map seen
+so far, so a stop far ahead may be missing and "Keine Tankstelle am Weg gefunden" can be wrong there), within reach of the rest of the route (1.5 km by car, 600 m by bike, 300 m on foot), not behind
 you. For each: how far ahead, how far off the route, and about how long the detour takes: there and back at a side
 street's pace (30 km/h by car), by car 45 s more for stopping and starting. The three with the smallest detour, the
 one that comes sooner first among equals; two of one name within 150 m are one row. The minutes are an estimate,
@@ -66,9 +67,10 @@ shown as "+3 min"; the real route is planned once for the stop that is chosen.
 
 The chosen stop becomes the navigation's destination and the destination it had is kept behind it: in the address
 too (`nach`, `nn`), so a reload on the way to the stop keeps both. At the stop the navigation ends ("Du hast den
-Stopp erreicht"), the kept destination is the planner's goal, one tap on "Los" goes on. Another stop replaces the
-first one; a charger stop keeps its own destination as before (docs/charging.md), so a charger after a stop, or a
-stop before a charger, chain.
+Stopp erreicht"), the kept destination is the planner's goal, one tap on "Los" goes on. One stop at a time: another stop
+replaces the one before it, and a stop chosen on the way to a charger stop replaces the charger (the destination
+kept behind the charger comes after the new stop). A charger chosen on the way to a stop is not chained either: the
+destination comes right after the charger.
 
 ## Without the voice
 
