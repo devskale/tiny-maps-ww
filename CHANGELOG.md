@@ -49,6 +49,8 @@ v1.0.46 on.
   transponder address)
 - A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
 - Flying along no longer ends with "out of range" after the page stood still for a moment
+- Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
+  trains' timetable) no longer runs on every frame, and no church models load mid-flight
 
 **Maps**
 - Speed cameras on the map can be switched off in the settings (the warning while driving has its own switch)
