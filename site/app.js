@@ -658,7 +658,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; } };
 // (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
@@ -2738,6 +2738,158 @@ async function navNewGoal(pos, name) {
   use(); voice.said.clear(); navUpdate();
   return true;
 }
+/* ---------- comfort while navigating (site/voice-command.mjs; Bogen "tiny vienna", page "Komfort"): a stop on the way
+   (fuel, a supermarket, a pharmacy, a toilet, a cash machine) from the places this page has loaded, the ones with the
+   smallest detour first; the destination is kept behind the stop (in the address too: nach, nn) and comes next when
+   the stop is reached. And what the voice commands ask of the navigation: how long, where am I, the next move again,
+   another way to travel, home and work ---------- */
+let navAfter = null, voiceCmd = null, voiceCmdLoad = null;
+const navAfterFromLink = () => { const h = hashParams(), p = lonLat(h.get("nach")); return p ? { pos: p, name: h.get("nn") || "" } : null; };
+function navSetAfter(a) {
+  navAfter = a;
+  linkParam("nach", a ? fmtCoord(a.pos) : null); linkParam("nn", a?.name || null);
+}
+function navTakeAfter() { const a = navAfter; if (a) navSetAfter(null); return a; }
+const STOP_KINDS = ["tanke", "laden", "supermarkt", "apotheke", "wc", "bankomat"];
+// the places of a kind along the rest of the route: how far ahead, how far off it, and about how long the detour
+// takes (there and back at a side street's pace, by car a little for stopping and starting). At most three
+function stopsAlong(kind) {
+  if (!nav.on || !nav.route || !player.pos) return [];
+  const L = nav.route.line, C = nav.cum, done = nav.done || 0, total = C[C.length - 1];
+  const car = nav.profile === "car", pace = nav.profile === "foot" ? 1.3 : nav.profile === "bike" ? 4.2 : 8.3;
+  const reach = car ? 1500 : nav.profile === "bike" ? 600 : 300, c = CATS.findIndex((k) => k.key === kind);
+  if (c < 0) return [];
+  // (the rest of the route as a box, for a first cut)
+  let i0 = 0; while (i0 < C.length - 2 && C[i0 + 1] < done) i0++;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = i0; i < L.length; i++) { x0 = Math.min(x0, L[i][0]); x1 = Math.max(x1, L[i][0]); y0 = Math.min(y0, L[i][1]); y1 = Math.max(y1, L[i][1]); }
+  const mx = reach / KX, my = reach / KY, out = [], goal = waypoint?.pos;
+  for (const f of FEATS) {
+    if (f.properties.c !== c) continue;
+    const p = f.geometry.coordinates;
+    if (p[0] < x0 - mx || p[0] > x1 + mx || p[1] < y0 - my || p[1] > y1 + my) continue;
+    if (goal && dist(p[0], p[1], goal[0], goal[1]) < 40) continue;
+    let off = Infinity, at = 0;
+    for (let i = i0; i < L.length - 1; i++) {
+      const ax = (L[i][0] - p[0]) * KX, ay = (L[i][1] - p[1]) * KY, dx = (L[i + 1][0] - L[i][0]) * KX, dy = (L[i + 1][1] - L[i][1]) * KY, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
+      if (d < off) { off = d; at = C[i] + (C[i + 1] - C[i]) * t; }
+    }
+    const ahead = at - done;
+    // (behind you, or so close ahead by car that the turn is already missed)
+    if (off > reach || ahead < (car ? 120 : -20)) continue;
+    const secs = (2 * off * 1.35) / pace + (car ? 45 : 0);
+    out.push({ name: f.properties.name || catLabel(CATS[c].key, CATS[c].label), pos: p.slice(), off, ahead: Math.max(0, ahead), secs, min: Math.max(1, Math.round(secs / 60)), f });
+  }
+  // (the smallest detour first; of two alike the one that comes sooner)
+  const speed = total > 0 && nav.route.seconds ? total / nav.route.seconds : pace;
+  out.sort((a, b) => a.secs + (0.1 * a.ahead) / speed - (b.secs + (0.1 * b.ahead) / speed));
+  // (one chain's two pumps side by side are one row)
+  const pick = [];
+  for (const it of out) { if (!pick.some((q) => q.name === it.name && dist(q.pos[0], q.pos[1], it.pos[0], it.pos[1]) < 150)) pick.push(it); if (pick.length === 3) break; }
+  return pick;
+}
+// this place as a stop: the navigation goes there first, the destination it had comes after it. Resolves the name of
+// what comes after, or null when no route to the stop was found (the drive goes on as before)
+async function navAddStop(pos, name) {
+  if (!nav.on || !waypoint) return null;
+  const final = navAfter || { pos: waypoint.pos.slice(), name: waypoint.name || $("goalInput").value.trim() };
+  if (!(await navNewGoal(pos.slice(), name))) return null;
+  navSetAfter(final);
+  navUpdate();
+  return final.name || tr("Ziel");
+}
+async function navSkipStop() {
+  if (!nav.on || !navAfter) return null;
+  const a = navAfter;
+  if (!(await navNewGoal(a.pos, a.name))) return null;
+  navSetAfter(null); navUpdate();
+  return a.name || tr("Ziel");
+}
+let stopPins = [];
+function showStops(items) {
+  for (const m of stopPins) m.remove();
+  stopPins = (items || []).map((it, i) => new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "vc-pin", textContent: String(i + 1) }) }).setLngLat(it.pos).addTo(map));
+}
+function navEta() {
+  if (!nav.route || nav.reroute || nav.done == null) return null;
+  const total = nav.cum[nav.cum.length - 1], left = Math.max(0, total - nav.done), secs = nav.route.seconds * (left / Math.max(1, total));
+  const eta = new Date(nowMs() + secs * 1000), h = eta.getHours(), m = eta.getMinutes();
+  return { time: fmtTime(secs), timeSay: sayTime(secs), at: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, h: String(h),
+    m: LANG === "de" ? (m ? String(m) : "") : m === 0 ? "o'clock" : m < 10 ? `oh ${m}` : String(m) };
+}
+// the street you are on: the address register's nearest house where the page has it, else the street of the route
+async function navWhere() {
+  const p = glide.pos || player.pos;
+  if (!p) return null;
+  const a = map.getZoom() >= ADDR_ZOOM ? await addressAt(map.project(p), { lng: p[0], lat: p[1] }).catch(() => null) : null;
+  if (a?.line1) return [a.line1, a.line2].filter(Boolean).join(", ");
+  if (!nav.route) return null;
+  let name = "";
+  for (const st of nav.steps) { if (st.name && nearestOnRoute(st.loc).at <= (nav.done || 0) + 5) name = st.name; }
+  return name || null;
+}
+function navRepeat() {
+  const next = nav.next;
+  if (!nav.route || nav.reroute) return null;
+  const en = LANG !== "de", st = next?.st || { type: "arrive" }, m = next ? next.metres : Math.max(0, nav.cum[nav.cum.length - 1] - (nav.done || 0));
+  const move = en ? sayEn(st) : say(st), low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const what = st.type === "arrive" ? (en ? `${sayEn(st)}: ${goalName()}` : `Ziel: ${goalName()}`) : st.name ? (en ? vt("{what} onto {street}", { what: move, street: st.name }) : `${move} in ${st.name}`) : move;
+  return { shown: `${fmtDist(m)}: ${st.type === "arrive" ? goalName() : sayShown(st) + (st.name ? " " + tr("in") + " " + st.name : "")}`,
+    said: en ? `In ${sayDist(m)}, ${low(what)}.` : `In ${sayDist(m)} ${st.type === "arrive" ? what : low(what)}.` };
+}
+// another way to travel from here on: the same destination, planned anew
+async function navSwitchMode(m) {
+  const b = modeBox.querySelector(`[data-mode="${CSS.escape(m)}"]:not([hidden])`), was = tripMode;
+  if (!b || m === "oeffi" || !nav.on || !waypoint) return false;
+  if (was === m) return true;
+  b.click(); nav.profile = navProfile();
+  if (!(await navNewGoal(waypoint.pos, waypoint.name))) { modeBox.querySelector(`[data-mode="${CSS.escape(was)}"]`)?.click(); nav.profile = navProfile(); return false; }
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  $("navCharge").hidden = nav.profile !== "car" || WORLD;
+  navSave();
+  return true;
+}
+// home or work as the new destination: null when none is saved, false when no route was found
+async function navToSaved(kind) {
+  const x = savedList().find((q) => q.kind === kind);
+  if (!x) return null;
+  if (!(await navNewGoal(x.pos.slice(), tr(SAVE_KINDS[kind])))) return false;
+  navSetAfter(null); navUpdate();
+  return true;
+}
+function voiceCommands() {
+  return voiceCmdLoad ??= import(new URL("./voice-command.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => {
+    // (the microphone only where the map has both a speech model and a voice for the language: German and English)
+    const hears = (LANG === "de" || LANG === "en") && HAS_VOICE && !!asrModel();
+    voiceCmd = m.setup({ lang: LANG, bar: $("navBottom"), before: $("navVoice"), fmtDist, test: new URLSearchParams(location.search).has("test"),
+      asr: hears ? () => voiceSearch().then(({ api }) => api) : null,
+      say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
+      unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
+      onOpen: () => navMenu(false),
+      nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
+        share: () => { if (nav.on && waypoint) share("nav", $("navShare")); },
+        mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, stops: async (kind) => stopsAlong(kind), showStops,
+        addStop: (it) => navAddStop(it.pos, it.name),
+        kinds: () => STOP_KINDS.filter((k) => CATS.some((c) => c.key === k) && (nav.profile === "car" || (k !== "tanke" && k !== "laden"))),
+        // (by car where the live charger list answers: that list, with what is free, instead of plain places)
+        chargers: () => { if (nav.profile !== "car" || !chargeBase() || WORLD) return false; charging().then((c) => c.openList("route")).catch(() => {}); return true; } } });
+    const b = $("navStop");
+    b.setAttribute("aria-label", voiceCmd.text.kinds); b.title = voiceCmd.text.kinds; b.querySelector(".nav-label").textContent = voiceCmd.text.kinds;
+    b.hidden = false;
+    return voiceCmd;
+  }).catch((err) => { voiceCmdLoad = null; throw err; });
+}
+{
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "navStop"; b.className = "nav-charge nav-stop"; b.hidden = true;
+  b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s5.5-5.2 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 6v5M7.5 8.5h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  b.append(Object.assign(document.createElement("span"), { className: "nav-label" }));
+  b.addEventListener("click", () => voiceCommands().then((v) => v.kinds()).catch(() => {}));
+  $("navExtra").append(b);
+}
+// ("Hey Maps": see the wake word below; until it is there nothing listens by itself)
+function wakeWord() {}
 function chargeBlips() {
   if (!chargeBase() || WORLD) return;
   const on = !!shown?.has("laden");
@@ -8947,8 +9099,10 @@ function navUpdate() {
   if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
   if (left < 25 && d < 60) {
-    const next = chargeMod?.arrived();
-    if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    // (a stop on the way: the destination kept behind it comes next; a charger stop keeps its own, see charging.mjs)
+    const mine = navTakeAfter(), next = mine || chargeMod?.arrived();
+    if (mine) { speak(LANG === "de" ? "Du hast den Stopp erreicht." : LANG === "en" ? "You have reached your stop." : vt("You have arrived."), true, true); flash(tr("Stopp erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    else if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
     else { if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
     stopNav(true);
     if (next) setWaypoint(next.pos, next.name);
@@ -8976,7 +9130,8 @@ function navUpdate() {
   setText("navStreet", st.type === "arrive" ? goalName() : (st.name || ""));
   const af = after?.st;
   setText("navThen", af && af.type !== "arrive"
-    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "");
+    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") })
+    : navAfter ? tr("danach weiter nach {goal}", { goal: navAfter.name || tr("Ziel") }) : "");
   const secs = nav.route.seconds * (left / Math.max(1, total));
   setText("navTime", fmtTime(secs));
   const eta = new Date(nowMs() + secs * 1000);
@@ -9288,6 +9443,8 @@ async function startNav() {
   // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
+  navAfter = navAfterFromLink();
+  voiceCommands().then(() => wakeWord(true)).catch((err) => console.warn("voice commands", err));
   $("navCharge").hidden = nav.profile !== "car" || WORLD;
   if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {});
   navTopState("search");
@@ -9304,6 +9461,9 @@ function stopNav(arrived = false, fromApp = false) {
   // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
   // arrival sentence just queued is still said. In the app the app's queue the same: appNavStop)
   if (!arrived) stopVoice();
+  // (ended by hand: a destination kept behind a stop goes too, from the link as well)
+  if (!arrived) navSetAfter(null);
+  voiceCmd?.close(); wakeWord(false);
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
@@ -9810,6 +9970,31 @@ function speak(text, force, cue = false) {
   if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
   playQueue();
 }
+// a sentence said, and a promise for when it has been (the voice commands open the microphone only then); false when
+// the voice is off or the sentence was dropped
+function speakThen(text, cue = false) {
+  if (!voice.on || !HAS_VOICE || !text) return Promise.resolve(false);
+  return new Promise((res) => {
+    speak(text, true, cue);
+    const it = voice.queue[voice.queue.length - 1];
+    if (it?.text === text) it.done = res; else res(false);
+    setTimeout(() => res(false), 20000);
+  });
+}
+// (how loud the voice is: three steps, kept in this browser; the samples are scaled, so the app's player follows)
+const VOLS = [0.3, 0.6, 1];
+voice.vol = VOLS.includes(Number(localStorage.getItem("tv-vol"))) ? Number(localStorage.getItem("tv-vol")) : 1;
+function voiceVolume(step) {
+  const i = VOLS.indexOf(voice.vol), k = Math.max(0, Math.min(VOLS.length - 1, i + step));
+  voice.vol = VOLS[k];
+  try { localStorage.setItem("tv-vol", String(voice.vol)); } catch {}
+  return k !== i;
+}
+const quieted = (audio) => (voice.vol < 1 ? Float32Array.from(audio, (x) => x * voice.vol) : audio);
+// (while the microphone of a voice command is open the voice waits: what it has to say comes right after)
+function voiceHold(on) { voice.hold = !!on; if (!on) playQueue(); }
+// (the map's own voice is speaking, or the app is saying a sentence: the wake word does not listen to it)
+const voiceTalking = () => voice.busy && !voice.hold || Date.now() < (voice.until || 0);
 // the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
 // fading fast; made once per audio context as a plain buffer
 let chimeBuf = null;
@@ -9826,28 +10011,31 @@ function chime(ctx) {
   chimeBuf = ctx.createBuffer(1, len, rate); chimeBuf.copyToChannel(d, 0);
   return chimeBuf;
 }
-function stopVoice() { voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
+function stopVoice() { for (const it of voice.queue) it.done?.(false); voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
   // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
   // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
   // (Apple's voice, chosen in the settings: the text goes to the app as it is, nothing is rendered here. Else the
   // page's voice is the voice: while it loads the sentences wait, and when it did not load nothing is said)
+  if (voice.hold) return;
+  // (the app does not say when a sentence is over: its length is estimated, for the microphone that opens after it)
+  const appSaid = (item, ms) => { voice.until = Math.max(Date.now(), voice.until || 0) + ms; setTimeout(() => item.done?.(true), voice.until - Date.now()); };
   if (APP && appSystemVoice()) {
-    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+    for (const item of voice.queue.splice(0)) { APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 600 + item.text.length * 70); }
     return;
   }
-  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); voice.queue = []; return; }
+  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); for (const it of voice.queue) it.done?.(false); voice.queue = []; return; }
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
-    while (voice.queue.length) {
+    while (voice.queue.length && !voice.hold) {
       const item = voice.queue.shift(), gen = voice.gen || 0;
-      if (Date.now() - item.t > 20000 && voice.queue.length) continue;
+      if (Date.now() - item.t > 20000 && voice.queue.length) { item.done?.(false); continue; }
       try {
-        const { audio, rate } = await voice.engine.synthesize(item.text, 0);
+        const made = await voice.engine.synthesize(item.text, 0), audio = quieted(made.audio), rate = made.rate;
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
-        if (!voice.on || (voice.gen || 0) !== gen) break;
-        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
+        if (!voice.on || (voice.gen || 0) !== gen) { item.done?.(false); break; }
+        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 400 + (1000 * audio.length) / rate + (item.chime && voice.chime ? 420 : 0)); continue; }
         // (a context iOS still holds "interrupted" after the lock screen can leave resume() unsettled for good, and the
         // queue stayed busy with it: no sentence was ever said again. Given a second, then on; the next touch resumes it)
         if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
@@ -9863,7 +10051,8 @@ async function playQueue() {
         const src = voice.src = voice.ctx.createBufferSource();
         src.buffer = buf; src.connect(voice.ctx.destination);
         await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); });
-      } catch (err) { console.warn("voice", err); }
+        item.done?.(true);
+      } catch (err) { console.warn("voice", err); item.done?.(false); }
     }
   } finally { voice.busy = false; }
 }

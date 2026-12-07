@@ -528,7 +528,8 @@ export function setup(o) {
   o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);
   o.input.addEventListener("input", () => { if (talking) endTalk("cancel"); if (!rec) quiet(); });
 
-  return { turn, engine, recognize, missing, listen, get last() { return lastAudio; }, t };
+  // (ask, nativeOk and native: for the navigation's voice commands, site/voice-command.mjs)
+  return { turn, engine, recognize, missing, listen, ask, nativeOk, native, get last() { return lastAudio; }, t };
 }
 
 // ---------------------------------------------------------------- ?asrtest: measuring on the phone
