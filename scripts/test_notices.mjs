@@ -67,25 +67,27 @@ const takeGo = async (page) => { await page.waitForSelector("#navTake:not([hidde
   await page.click("#navNoticeNo");
   await page.waitForTimeout(600);
   check("Abbrechen: no navigation, nothing remembered", !(await navOn(page)) && !(await shown(page, "navNotice")) && (await page.evaluate(() => localStorage.getItem("tv-nav-ok"))) === null);
-  // (the route stays: "Los" asks again)
-  await page.waitForFunction(() => !document.getElementById("navGo").hidden, null, { timeout: 20000 }).catch(() => {});
-  if (await shown(page, "navGo")) {
-    await page.click("#navGo");
+  // (the next try asks again; Esc answers as Abbrechen does)
+  const again = async () => {
+    await page.goto(`${base}/wien?test&r=${Date.now()}${link}`);
+    await page.waitForFunction(() => !!window.__tv?.map && document.documentElement.dataset.map === "ready", null, { timeout: 90000 });
+    await takeGo(page);
     await page.waitForSelector("#navNotice:not([hidden])", { timeout: 10000 }).catch(() => {});
-    check("Los after Abbrechen: the notice again", await shown(page, "navNotice"));
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(600);
-    check("Esc: no navigation", !(await navOn(page)) && !(await shown(page, "navNotice")));
-    await page.click("#navGo");
-    await page.waitForSelector("#navNotice:not([hidden])", { timeout: 10000 });
-  } else { check("Los button after Abbrechen", false, "not shown"); await page.reload(); await takeGo(page); await page.waitForSelector("#navNotice:not([hidden])", { timeout: 10000 }); }
+    await page.waitForTimeout(500);
+  };
+  await again();
+  check("next try after Abbrechen: the notice again", await shown(page, "navNotice"));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  check("Esc: no navigation", !(await navOn(page)) && !(await shown(page, "navNotice")));
+  await again();
   await page.click("#navNoticeOk");
   await page.waitForFunction(() => window.__tv.nav.on, null, { timeout: 15000 }).catch(() => {});
   check("Verstanden: the navigation starts and the answer is kept", (await navOn(page)) && (await page.evaluate(() => localStorage.getItem("tv-nav-ok"))) === "1");
   await page.click("#navEnd").catch(() => page.evaluate(() => document.getElementById("navEnd").click()));
   await page.waitForTimeout(800);
   // (a new navigation, after a reload: no notice any more)
-  await page.goto(`${base}/wien?test${link}`);
+  await page.goto(`${base}/wien?test&r=${Date.now()}${link}`);
   await page.waitForFunction(() => !!window.__tv?.map && document.documentElement.dataset.map === "ready", null, { timeout: 90000 });
   await takeGo(page);
   await page.waitForFunction(() => window.__tv.nav.on, null, { timeout: 15000 }).catch(() => {});

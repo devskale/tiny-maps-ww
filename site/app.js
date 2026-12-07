@@ -3521,7 +3521,9 @@ function camAllowedHere() {
 function blitzerLayer() {
   if (!map.getLayer("blitzer")) return;
   const show = radarShown() && !(nav.on && nav.profile === "car" && !camAllowedHere());
-  for (const l of map.getStyle().layers) if (/^blitzer/.test(l.id) && map.getLayoutProperty(l.id, "visibility") !== (show ? "visible" : "none")) map.setLayoutProperty(l.id, "visibility", show ? "visible" : "none");
+  // (one custom layer, site/signals.mjs: getStyle() does not list custom layers, so it is named here)
+  const vis = show ? "visible" : "none";
+  if ((map.getLayoutProperty("blitzer", "visibility") || "visible") !== vis) map.setLayoutProperty("blitzer", "visibility", vis);
 }
 function warnCams(done) {
   // only by car, only if switched on and confirmed, and only while you are in Austria, away from the border
