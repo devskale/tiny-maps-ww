@@ -499,13 +499,14 @@ FAMILIES.cityjet = {
 // ledge across under the windscreen, the instrument panel under it with two dials (the traction force in kN left, the
 // speed right), the distance bar between them and two rows of coloured lamp buttons; the large display turned
 // toward the driver on the right, the brake's levers on the left of the desk, the drive's on the right. Fitted to "FST
-// Taurus" (S. Terfloth, CC BY-SA 2.0 de, Wikimedia Commons: a 1116's cab, Canon EOS 350D at 18 mm, f 811 px on 1000):
+// Taurus" (S. Terfloth, CC BY-SA 2.0 de, Wikimedia Commons: an ÖBB Taurus's cab, 1016 or 1116 (the file does not say), Canon EOS 350D at 18 mm, f 811 px on 1000):
 // the camera's turn from the rails' vanishing point (faint, overexposed) and the two dials as a symmetric pair, the
 // display's place and turn from its glass's corners (2.6 px rms) taken as a 10.4 inch 4:3 panel (the Cityjet's
 // assumption, ERA's usual size); then the middle panel through the display housing's corner, facing the camera (its
-// dials look round), the desk top through its foot, the ledge through its top, the levers' plates on the desk top. Check:
-// the dials' faces then come out 90 mm across, a usual 100 mm instrument's, and the camera 0.50 m over the desk top,
-// a seated eye's height (the eye is the camera's place). What that gives (from the eye): the middle panel 0.73 m ahead,
+// dials look round), the desk top through its foot, the ledge through its top, the levers' plates on the desk top. A
+// plausibility check, not an independent one (both scale with the assumed panel): the dials' faces come out 90 mm
+// across, a usual 100 mm instrument's, and the camera 0.50 m over the desk top, a seated eye's height (the eye is the
+// camera's place). What that gives (from the eye): the middle panel 0.73 m ahead,
 // 0.48 m wide, leaning back 30 degrees, the desk top 0.50 m under the eye, the ledge 0.35 m under it and the
 // windscreen's foot 0.95 m ahead, the display 0.69 m ahead and 0.37 m right, turned 10 degrees toward the driver.
 // Estimated: the eye's height over the rail (2.80 m: the glass's foot at the exterior model's 2.42 m; the rails' spread
@@ -619,7 +620,9 @@ FAMILIES.railjet = { ...FAMILIES.taurus, name: "Railjet cab car (80-90.7)",
 // Taurus's assumption). The two scales are not checked against each other by the photo (each fits exactly); the
 // display then stands 0.47 m behind the windscreen's foot and 0.05 m under it, as it does in the photo. The photographer
 // stood: the desk's near edge 1.04 m ahead of the camera, the camera 0.67 m right of the cab's middle (the driver's side:
-// the drive's levers and the display are there) and 0.63 m over the desk top. Estimated: the seated driver's eye 0.70 m
+// the drive's levers and the display are there; the least sure figure: it rests on the picks of the windscreen's foot at
+// the pillars, and the seat's edge at the photo's right border says the driver may sit further right) and 0.63 m over
+// the desk top. Estimated: the seated driver's eye 0.70 m
 // ahead of and 0.13 m under the camera, its height over the rail (2.15 m; the glass's foot then 1.78 m, the exterior
 // model has 1.32 m), the windscreen's top and rake, walls, ceiling, the seat, the second display's housing
 FAMILIES.talent = {

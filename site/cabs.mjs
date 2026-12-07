@@ -506,7 +506,8 @@ function paintPage(name, g, w, h, s) {
     g.fillStyle = DMI.bg; g.fillRect(0, 0, 640, 480);
     g.strokeStyle = DMI.shadow; g.lineWidth = 2;
     for (const [x, y, ww, hh] of [[0, 15, 54, 300], [54, 15, 280, 300], [334, 15, 246, 300], [54, 315, 280, 50], [0, 365, 334, 100], [334, 315, 246, 150], [580, 15, 60, 450]]) g.strokeRect(x + 1, y + 1, ww - 2, hh - 2);
-    // (the dial to 180 km/h, or ERA's to 250 for a faster train, numbered every 50 then)
+    // (the dial to 180 km/h, or for a faster train a linear one to 250, numbered every 50 (ERA's own 250 km/h dial not
+    // checked))
     const V = s.dialMax || 180, step = V > 200 ? 50 : 20, cx = 194, cy = 165, R0 = 125, ang = (v) => ((-144 + (288 * clamp(v, 0, V)) / V) - 90) * (Math.PI / 180);
     const kmh = Math.max(0, s.kmh || 0), vp = s.vperm ?? 160, tsm = s.tsm && s.toStop != null, over = kmh > vp + 0.5;
     // (the rim: the permitted speed's band, yellow from the target in target speed monitoring; the hook at it)
@@ -1075,7 +1076,8 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
           const kx = 111320 * Math.cos(at.lat * R), d = Math.hypot((at.lng - st.last.lng) * kx, (at.lat - st.last.lat) * 110540), k0 = st.kmh;
           st.kmh += (Math.min(260, (d / dt) * 3.6) - st.kmh) * Math.min(1, dt * 2.5);
           // (the acceleration, eased: for a locomotive's traction force)
-          st.acc += ((st.kmh - k0) / 3.6 / dt - st.acc) * Math.min(1, dt * 1.5);
+          // (held at zero for 3 s after the cab comes on, while the eased speed climbs from nothing to the train's)
+          st.acc = now - (st.onAt || 0) < 3000 ? 0 : st.acc + ((st.kmh - k0) / 3.6 / dt - st.acc) * Math.min(1, dt * 1.5);
           st.still = st.kmh < 0.8 ? st.still + dt : 0;
           const want = at.stop < 4 && st.still > 1.2 ? 1 : 0;
           st.doors += Math.max(-dt / 1.2, Math.min(dt / 1.6, want - st.doors));
@@ -1127,7 +1129,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
   function turn(on) {
     st.on = on;
     const veh = vehicles(), key = ride()?.key;
-    if (on) { st.hiddenKey = key; veh?.hide?.(key); st.fov0 = map.getVerticalFieldOfView(); st.last = null; }
+    if (on) { st.hiddenKey = key; veh?.hide?.(key); st.fov0 = map.getVerticalFieldOfView(); st.last = null; st.onAt = performance.now(); st.acc = 0; }
     else {
       if (st.hiddenKey != null) veh?.hide?.(null);
       st.hiddenKey = null;
