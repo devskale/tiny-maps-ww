@@ -152,6 +152,21 @@
   // a page that is hidden loses its wake locks, as in browsers; app.js asks again when it is shown
   document.addEventListener("visibilitychange", () => { if (document.hidden) for (const s of [...locks]) s.release(); });
 
+  // the page's warnings and errors into the phone's log (Console, or pymobiledevice3 syslog), as "tiny maps page: ..."
+  {
+    let sent = 0;
+    const log = (level, args) => {
+      if (++sent > 200) return;
+      try { post({ op: "log", level, text: args.map((a) => (a instanceof Error ? `${a.name}: ${a.message}` : typeof a === "string" ? a : JSON.stringify(a))).join(" ").slice(0, 600) }); } catch {}
+    };
+    for (const level of ["error", "warn", "info"]) {
+      const was = console[level].bind(console);
+      console[level] = (...args) => { log(level, args); was(...args); };
+    }
+    addEventListener("error", (e) => log("error", [e.message, `${e.filename}:${e.lineno}`]));
+    addEventListener("unhandledrejection", (e) => log("error", ["unhandled", e.reason?.message || String(e.reason)]));
+  }
+
   const install = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true, enumerable: true });
   install("geolocation", geolocation);
   install("share", share);
@@ -199,7 +214,7 @@
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
-  const RIDE = /^(ride|nav|mic|speech)\.[a-z]+$|^favs$|^app\.sheet$/;
+  const RIDE = /^(ride|nav|mic|speech)\.[a-z]+$|^favs$|^app\.sheet$|^log$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
     post: (m) => { if (m && RIDE.test(m.op)) post(m); },

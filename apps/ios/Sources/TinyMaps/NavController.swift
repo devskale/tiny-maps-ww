@@ -64,8 +64,10 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             askClips()
         case "nav.clip": clip(m)
         case "nav.say":
-            // the page's own words while navigating (a speed camera, the bike pushed): said as they come
-            guard active, let text = m["text"] as? String, !text.isEmpty else { return }
+            // the page's words (all of them in the app, also outside a navigation: a ride's stops, a speed camera,
+            // the bike pushed), with the page's voice when it sent a clip, else the phone's speech
+            guard let text = m["text"] as? String, !text.isEmpty else { return }
+            if !active, let l = m["lang"] as? String { lang = l }
             say(text, url: store(m["wav"] as? String, text: text), cue: (m["cue"] as? Bool) ?? false)
         case "nav.stop": stop(nil)
         case "nav.voice":
@@ -83,7 +85,12 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     private func start(_ m: [String: Any]) {
         guard let r = Self.decode(NavRoute.self, m["route"]), let phrases = Self.decode(NavPhrases.self, m["phrases"]),
-              let profile = NavEngine.Profile(rawValue: m["profile"] as? String ?? "") else { return }
+              let profile = NavEngine.Profile(rawValue: m["profile"] as? String ?? "") else {
+            // (the page then announces itself: it waits for nav.started)
+            NSLog("tiny maps: nav.start not readable (route %@, phrases %@)", String(describing: Self.decode(NavRoute.self, m["route"]) != nil),
+                  String(describing: Self.decode(NavPhrases.self, m["phrases"]) != nil))
+            return
+        }
         stopAudio()
         clips.removeAll()
         try? FileManager.default.removeItem(at: clipDir)
@@ -95,6 +102,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         muted = false
         location.activityType = profile == .car ? .automotiveNavigation : profile == .bike ? .fitness : .otherNavigation
         startLocation()
+        toPage?(["kind": "nav.started"])
         askClips()
     }
 

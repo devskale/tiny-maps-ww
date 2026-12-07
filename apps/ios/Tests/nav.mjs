@@ -21,6 +21,7 @@ const app = () => {
   const answer = (m) => window.__tinymaps.answer(m);
   window.webkit = { messageHandlers: { tinymaps: { postMessage(m) {
     state.sent.push(JSON.parse(JSON.stringify(m)));
+    if (m.op === "nav.start") setTimeout(() => answer({ kind: "nav.started" }));
     if (m.op === "geo.start") setTimeout(() => {
       answer({ kind: "geo.granted", ids: [m.id] });
       setTimeout(() => answer({ kind: "geo.position", position: { latitude: 48.2005, longitude: 16.3700, accuracy: 8, altitude: null,
@@ -60,6 +61,9 @@ check(start && start.route.line.length > 1 && start.route.steps.length > 0 && st
 check(start?.phrases?.ahead === "In {d} {what}{then}." && start.phrases.moves["turn|right"] === "Rechts abbiegen" && start.phrases.dist["200"] === "200 Metern",
   `the page's words: "${start?.phrases?.ahead}", "${start?.phrases?.moves["turn|right"]}", "${start?.phrases?.dist["200"]}"`);
 
+// the app took it: the page leaves the moves to it (no nav.say for a move from the page after 4 s)
+await page.waitForTimeout(4000);
+check(!(await sent("nav.say")).some((m) => /abbiegen/.test(m.text)), "the moves are the app's once it took the navigation");
 // the app asks for sentences: with the voice the page renders them (a WAV each), without it nothing breaks
 await page.evaluate(() => window.__tinymaps.answer({ kind: "nav.need", texts: ["Jetzt rechts abbiegen."] }));
 await waitFor(() => window.__app.sent.some((m) => m.op === "nav.clip"), 90000, "nav.clip");

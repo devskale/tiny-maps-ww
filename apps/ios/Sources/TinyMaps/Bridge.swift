@@ -48,6 +48,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
             UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
         case "app.sheet":
             if let which = AppSheet(rawValue: body["which"] as? String ?? "") { onSheet?(which) }
+        case "log":
+            NSLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
         case "favs":
             // the saved places of the map, for Siri (Intents.swift)
             Places.update(body["list"])
