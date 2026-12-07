@@ -74,6 +74,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Flying along, the strip says what the aircraft really does: taxiing, lining up, the take-off roll, climbing,
+  cruising, descending, on approach and the landing roll. An aircraft whose transponder already says "in the air" on
+  the runway no longer shows as cruising
+- Flying along, the screen is calmer: the city box at the top and the footer's links step aside (the map's sources
+  stay, small), the buttons are one even row that never breaks a word and stays clear of the radar, and the radar
+  shows the map around the aircraft, the whole airport on the ground and the country from cruise height
+- The flown part of the route lies on the runway and ends behind the tail, instead of floating over the wing and
+  starting in the middle of the aircraft
 - A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
   phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
   another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.

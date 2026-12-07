@@ -723,7 +723,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "As text: the “Nearby” list, key {key}.",
   "Zur Liste „In der Nähe“": "Go to the “Nearby” list",
   "Die Liste kennt bisher nur Orte in Österreich.": "So far the list only knows places in Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Clean shapes like in a video game. Light on data."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Clean shapes like in a video game. Light on data.",
+  "Startlauf": "Take-off roll",
+  "Ausrollen": "Landing roll",
+  "Rollt auf die Startbahn": "Lining up"
  },
  "cats": {
   "sehenswert": "Sights",

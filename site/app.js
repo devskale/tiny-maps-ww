@@ -2521,7 +2521,7 @@ if (matchMedia("(min-width: 641px) and (pointer: fine)").matches) map.once("idle
     setupRadarBlips();
   } catch { radar = null; }
 });
-const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), RW = 232, RH = 150;
+const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), radarBox = radarN.parentNode, RW = 232, RH = 150;
 function pinToFrame(dx, dy, pad) {
   const rx = RW / 2 - pad, ry = RH / 2 - pad;
   const k = Math.min(1, rx / Math.abs(dx || 1e-6), ry / Math.abs(dy || 1e-6));
@@ -2531,8 +2531,21 @@ function pinToFrame(dx, dy, pad) {
 function syncRadar() {
   if (!radar || document.body.classList.contains("navigating")) return;
   const bearing = map.getBearing();
-  const here = player.pos || [map.getCenter().lng, map.getCenter().lat];
-  radar.jumpTo({ center: here, zoom: Math.max(12, Math.min(18, map.getZoom() + 0.6)), bearing });
+  // (flying along: round the aircraft, as far out as its height asks, the airport whole on the ground (zoom 13), the
+  // country at cruise; its mark the aircraft's heading. The map's own zoom is the camera's, close up behind the
+  // aircraft: the radar showed a few metres of runway, a grey box)
+  const fp = flying ? air?.poseNow?.(flying.hex, performance.now()) : null;
+  const here = fp ? [fp.lon, fp.lat] : player.pos || [map.getCenter().lng, map.getCenter().lat];
+  const zoom = fp ? Math.max(7, Math.min(13, 13 - Math.log2(Math.max(1, (fp.h || 0) / 150)))) : Math.max(12, Math.min(18, map.getZoom() + 0.6));
+  radar.jumpTo({ center: here, zoom, bearing });
+  if (fp) {
+    radarMe.style.display = ""; radarMe.classList.remove("is-edge");
+    radarMe.style.transform = `translate(0px, 0px) rotate(${fp.hdg - bearing}deg)`;
+    const a = (-bearing * Math.PI) / 180, [nx, ny] = pinToFrame(Math.sin(a) * 999, -Math.cos(a) * 999, 12);
+    radarN.style.transform = `translate(${nx}px, ${ny}px)`;
+    radarWp.hidden = true;
+    return;
+  }
   const c = radar.project(here);
   const mark = (el, pos, pad) => {
     const p = radar.project(pos);
@@ -2550,7 +2563,12 @@ function syncRadar() {
 }
 // the radar is a second map: it follows every frame the map draws while it moves (at most once a frame), and exactly at the end
 let radarRaf = 0;
-map.on("move", () => { if (introMoving || radarRaf) return; radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar(); }); });
+// (flying along the camera moves every frame: the radar five times a second is enough, and not at all where it is hidden)
+map.on("move", () => {
+  if (introMoving || radarRaf) return;
+  if (flying && (!radarBox.offsetParent || document.body.classList.contains("in-cockpit") || performance.now() - (syncRadar.at || 0) < 200)) return;
+  radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar.at = performance.now(); syncRadar(); });
+});
 map.on("moveend", syncRadar);
 syncRadar();
 
@@ -6679,13 +6697,42 @@ function typeName(desc, code, model) {
   if (t && /^(b74f|b48f)$/.test(model || "") && !/F$|freighter/i.test(t)) t += "F";
   return t;
 }
-function flyStrip(a) {
+// what the aircraft flown along with does now, for the strip: from its ground flag, speed (kt), height over the ground
+// as drawn (h, m), climb (ft/min), the relay's state at an airport, the ground logic's take-off roll and lining up, and
+// which end of its route is near. A transponder that says "in the air" on the runway (some switch over as the take-off
+// roll begins), at the field's height and level, is on the runway: it rolls, it does not cruise. Which roll: one that
+// flew or comes in at its destination lands, else it takes off. Level and low it keeps what it did before (a climb or
+// a descent levelling off for a while); cruising only from 6 km up or with nothing before. Pure: tested in node
+// (scripts/test_fly_phase.mjs)
+const PHASE_TEXT = { parked: "Parkt", taxi: "Rollt", lineup: "Rollt auf die Startbahn", takeoff: "Startlauf", rollout: "Ausrollen", climb: "Steigflug",
+  cruise: "Reiseflug", descent: "Sinkflug", approach: "Landeanflug", goaround: "Durchstarten" };
+function airPhase(s) {
+  const gs = s.gs ?? 0, vr = s.vr ?? 0, h = s.h, low = h != null && h < 15;
+  if (s.ground || (low && Math.abs(vr) < 600 && !(s.st === "L" && vr < -150))) {
+    if (s.roll) return "takeoff";
+    if (gs > 40) return s.wasAir || s.st === "L" || (s.nearTo && !s.nearFrom) ? "rollout" : "takeoff";
+    if (s.lined) return "lineup";
+    return gs < 3 ? "parked" : "taxi";
+  }
+  if (s.st === "G" || s.goAround) return "goaround";
+  if (s.st === "L") return "approach";
+  if (vr > 500) return "climb";
+  if (vr < -500) return s.nearTo && h != null && h < 3000 ? "approach" : "descent";
+  if (h != null && h > 6000) return "cruise";
+  return ["climb", "descent", "approach"].includes(s.prev) ? s.prev : "cruise";
+}
+function flyStrip(a, P) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
   const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
   const type = typeName(j.desc, a.t, a.model);
-  f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
-    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
+  // (flew: drawn clear of the ground once while flown along with; the transponder's own "in the air" is not enough)
+  if ((P?.h ?? 0) > 15) f.flew = true;
+  const g = air.groundOf?.(f.hex), near = (q) => !!(q && Number.isFinite(q.lat) && gcm(a, q) < 8000);
+  const ph = f.stripPh = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st, goAround: a.goAround, roll: g?.roll, lined: g?.lined, wasAir: f.flew,
+    nearFrom: near(r?.from), nearTo: near(r?.to), prev: f.stripPh });
+  const onGround = ["parked", "taxi", "lineup", "takeoff", "rollout"].includes(ph);
+  f.phase.textContent = tr("Mitfliegen") + " · " + tr(PHASE_TEXT[ph]) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
   // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
   const airline = j.airline?.name || j.airline || a.airline;
@@ -6713,7 +6760,7 @@ function flyStrip(a) {
   if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
   // (as pilots read them: feet and knots, the metres and km/h small under them)
   const two = (big, small) => [document.createTextNode(big), el("small", "fly-sub", small)];
-  if (a.ground) f.vh.replaceChildren(tr("Am Boden"));
+  if (a.ground || onGround) f.vh.replaceChildren(tr("Am Boden"));
   else if (a.alt != null) f.vh.replaceChildren(...two(fmt(Math.round(a.alt / 10) * 10) + " ft", fmt(Math.round(a.alt * 0.3048)) + " m"));
   else f.vh.replaceChildren("–");
   // (in cruise, as the crew flies it: the Mach number the aircraft reports, from about FL 250 up; the ground speed small)
@@ -6899,7 +6946,7 @@ function flyStep(ts) {
     f.sndAt = now;
     f.cabin.listen({ view: f.view, ear: f.ear, hdg: P.hdg, bearing: (f.cam?.bearing ?? f.bear) + f.lookB, pitch: Math.max(0, Math.min(89, (f.cam?.pitch ?? 70) + f.lookP)), v: P.v, size: P.L });
   }
-  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a, P); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;

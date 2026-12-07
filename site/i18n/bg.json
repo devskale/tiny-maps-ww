@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Като текст: списъкът „Наблизо“, клавиш {key}.",
   "Zur Liste „In der Nähe“": "Към списъка „Наблизо“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Засега списъкът познава само места в Австрия.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Ясни форми като във видеоигра. Зарежда малко данни."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Ясни форми като във видеоигра. Зарежда малко данни.",
+  "Startlauf": "Засилване за излитане",
+  "Ausrollen": "Пробег след кацане",
+  "Rollt auf die Startbahn": "Излиза на пистата"
  },
  "cats": {
   "sehenswert": "Забележителности",
