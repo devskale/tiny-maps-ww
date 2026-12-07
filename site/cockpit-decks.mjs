@@ -231,6 +231,11 @@ function hullOf(spec) {
   return {
     corner: side[0],
     footAt: (y) => along(feet, Math.abs(y)),
+    // (the side windows' sill at an x: aft of the corner post along the posts' feet)
+    sillAtX(x) {
+      for (let i = 0; i + 1 < side.length; i++) if (x >= side[i + 1][0]) return lerp3(side[i], side[i + 1], clamp((side[i][0] - x) / (side[i][0] - side[i + 1][0] || 1), 0, 1));
+      return last;
+    },
     pane: (() => {
       const a = feet[0], b = feet[1], n = norm(cross(sub(b, a), sub(tops[1], a))), inn = n[0] > 0 ? mul(n, -1) : n, up = norm(cross(inn, sub(b, a)));
       return { up: up[2] < 0 ? mul(up, -1) : up, inn };
@@ -257,11 +262,11 @@ export function build(spec, o = {}) {
   const n = ring.length;
   const inward = (p) => norm(sub(centre, p));
   // a bar between two points, w wide on the glass's side and set d into the cabin, its face toward the cabin; run on
-  // by e past both ends, so where bars meet at a post (a sill and the next, a post and its sill) they overlap and leave
-  // no wedge open between them
-  const bar = (P0, Q0, w, d, c, occ = 1, e = 0) => {
+  // by e past its ends ([at P, at Q]), so where bars meet at a post (a sill and the next, a post and its sill) they
+  // overlap and leave no wedge open between them
+  const bar = (P0, Q0, w, d, c, occ = 1, e = [0, 0]) => {
     const mid = lerp3(P0, Q0, 0.5), inn = inward(mid), a = norm(cross(sub(Q0, P0), inn)), dir = norm(sub(Q0, P0));
-    const P = sub(P0, mul(dir, e)), Q = add(Q0, mul(dir, e));
+    const P = sub(P0, mul(dir, e[0])), Q = add(Q0, mul(dir, e[1]));
     const o1 = mul(a, w / 2), o2 = mul(a, w * 0.34), dd = mul(inn, d);
     const P1 = add(P, o1), P2 = sub(P, o1), Q1 = add(Q, o1), Q2 = sub(Q, o1);
     const p1 = add(add(P, o2), dd), p2 = add(sub(P, o2), dd), q1 = add(add(Q, o2), dd), q2 = add(sub(Q, o2), dd);
@@ -272,14 +277,16 @@ export function build(spec, o = {}) {
   };
   const lining = C("lining"), frameC = C("frame");
   // the posts
-  for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9, 0.03);
+  for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9, [0.03, 0.03]);
   // the windows' glass (faint, tinted; at night it carries the dark outside) and their top and bottom frames
   for (let i = 0; i + 1 < n; i++) {
     const [b0, t0] = ring[i], [b1, t1] = ring[i + 1];
     m.face([b0, b1, t1, t0], [0.5, 0.6, 0.7], { m: 3, n: mul(inward(lerp3(b0, t1, 0.5)), -1) });
-    bar(t0, t1, 0.07, 0.05, frameC, 0.85, 0.02);
+    bar(t0, t1, 0.07, 0.05, frameC, 0.85, [0.02, 0.02]);
     // (the side windows' sills; the windscreen's lower edge is the glareshield's)
-    if (Math.abs(b0[1]) > 0.3 || Math.abs(b1[1]) > 0.3) if (!(Math.abs(b0[1]) < 0.01 || Math.abs(b1[1]) < 0.01)) bar(b0, b1, 0.06, 0.07, frameC, 0.85, 0.02);
+    // (run on past the posts between two side windows, not past the corner posts into the windscreen's corner)
+    const corner = (p) => Math.abs(Math.abs(p[1]) - Math.abs(L[1][0][1])) < 1e-6 ? 0 : 0.02;
+    if (Math.abs(b0[1]) > 0.3 || Math.abs(b1[1]) > 0.3) if (!(Math.abs(b0[1]) < 0.01 || Math.abs(b1[1]) < 0.01)) bar(b0, b1, 0.06, 0.07, frameC, 0.85, [corner(b0), corner(b1)]);
   }
   /* the roof: from the windows' top edge up and in to the ceiling's edge, then the ceiling back to the rear wall */
   const rz = spec.roof.z, rk = spec.roof.k, rear = spec.rear, fl = spec.floor;
@@ -393,25 +400,29 @@ function glareshield(m, spec, S, C, tile, hull) {
   const lipL = g.lip.slice(), k = lipL.findIndex(([y]) => y > cY + 0.01);
   if (k > 0 && cY - lipL[k - 1][0] > 0.01) { const [y0, x0, z0] = lipL[k - 1], [y1, x1, z1] = lipL[k], f = (cY - y0) / (y1 - y0); lipL.splice(k, 0, [cY, mix(x0, x1, f), mix(z0, z1, f)]); }
   // (a column on the middle too: the windscreen's foot has its corner there, at the middle post)
-  const lip = [...lipL.slice(1).reverse().map(([y, x, z]) => [x, y, z]), ...lipL.map(([y, x, z]) => [x, y ? -y : 0, z])];
+  const lip = [...lipL.slice(1).reverse().map(([y, x, z]) => [x, y, z]), ...lipL.map(([y, x, z]) => [x, y ? -y : 0, z])], r = 0.03, round = [];
   // (its front edge along the windows' lower edge at the lip's y: tucked behind the windscreen's glass and a little
   // over its foot, so no slit opens between the glass and the glareshield from the eye above; outboard of the corner
-  // posts (the 737's ears) under the side windows' sills)
-  const frontAt = (y) => {
+  // posts (the ears) under the side windows' sills, never behind the lip (the top folded over itself there))
+  const footOf = (xl, y) => {
     const e = hull.footAt(y);
+    if (Math.abs(y) <= cY) return e;
+    return hull.sillAtX(Math.max(e[0], xl + r + 0.02));
+  };
+  const frontAt = (xl, y) => {
+    const e = footOf(xl, y);
     if (Math.abs(y) > cY) return [e[0], Math.sign(y) * (e[1] - 0.01), e[2] - 0.012];
     const { up, inn } = hull.pane;
     const o = add(mul(up, 0.012), mul(inn, 0.006));
     return [e[0] + o[0], y + (y ? Math.sign(y) * o[1] : 0), e[2] + o[2]];
   };
-  const r = 0.03, round = [];
   for (let k = 0; k <= 4; k++) { const a = (90 + k * 22.5) * R; round.push(lip.map(([x, y, z]) => [x + r + Math.cos(a) * r, y, z - r + Math.sin(a) * r])); }
   // (each surface run on at both ends to the side wall and a little into it, at the same height: the glareshield
   // meets the wall and the corner post instead of ending in the air beside them)
   const toWall = (row) => row.map((p, j) => (j === 0 || j === row.length - 1 ? [p[0], Math.sign(p[1]) * Math.max(Math.abs(p[1]), hull.wallY(p[0]) + 0.015), p[2]] : p));
   const ends = (rows) => rows.map((row) => toWall([row[0], ...row, row[row.length - 1]]));
-  const top = ends([lip.map(([, y]) => frontAt(y)),
-    lip.map(([x, y, z]) => { const e = hull.footAt(y); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
+  const top = ends([lip.map(([x, y]) => frontAt(x, y)),
+    lip.map(([x, y, z]) => { const e = footOf(x, y); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
     ...round]);
   m.grid(top, C("glare"), { occ: 0.72 });
   // (the lip's face and the hood's underside down to the panel's top)
