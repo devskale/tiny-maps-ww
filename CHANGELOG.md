@@ -110,6 +110,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
+  straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
+  turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
 - Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
   restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
