@@ -5658,6 +5658,8 @@ function rideBlips(on) {
 }
 function stopRide() {
   if (!riding) return;
+  // (getting off ends what the ride was saying, the next stop or the line's notes; a navigation's voice stays)
+  if (!nav.on) stopVoice();
   setView("top");
   $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
   $("cardRide").parentElement.classList.remove("snug", "wrap");
@@ -5936,6 +5938,8 @@ function hashQuiet(on) {
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
+  // (a sentence still being said goes with the flight, unless a navigation runs: its voice is its own)
+  if (!nav.on) stopVoice();
   cancelAnimationFrame(f.raf);
   // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
   let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
