@@ -327,6 +327,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .opt-lines { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .opt-lines .line { min-width: 0; padding: 3px 5px; font-size: 13px; }
 .opt-dur { margin-left: auto; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the chosen connection's legs, opened under it in the list */
+.options .trip-legs { max-height: none; overflow: visible; border-top: 0; margin: -2px 0 4px; padding: 6px 10px 6px; background: rgb(166 77 240 / .08); }
 .opt-more { justify-self: start; padding: 6px 2px; border: 0; background: none; color: #FF9CC8; font: 700 14px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
 .go { margin: 0 10px 10px; padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 18px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
 /* "Freie Ladestation in der Nähe" (site/charging.mjs, its own charging.css for the rest): in the planner (car) and in the navigation's bottom bar */
@@ -679,6 +681,10 @@ noscript .notice { z-index: 9; }
   .trip-modes { order: 5; flex-basis: 100%; }
   .trip-modes button { flex: 1; padding: 11px 8px; font-size: 15px; }
   .trip-legs { max-height: none; flex: 1; padding: 8px 16px 14px; }
+  /* one column that scrolls as a whole: the connections and the chosen one's legs, no box scrolling inside another */
+  .trip { overflow-y: auto; overscroll-behavior: contain; }
+  .options { max-height: none; overflow: visible; }
+  .options .trip-legs { flex: none; padding: 6px 10px; }
   .leg { font-size: 16px; padding: 5px 0; }
   .card-open .where, .card-open .credit, .card-open .trip, .card-open .foot,
   .trip-open .where, .trip-open .credit, .trip-open .foot { display: none; }

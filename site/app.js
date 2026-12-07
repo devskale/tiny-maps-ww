@@ -6636,6 +6636,8 @@ let chosen = 0;
 function renderOptions(select = 0) {
   const box = $("tripOptions");
   chosen = select;
+  // (the legs live under the chosen connection: back in their own place before the list is made anew)
+  if ($("tripLegs").parentNode === box) box.after($("tripLegs"));
   box.replaceChildren(...tripList.map((t, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt"; b.setAttribute("aria-pressed", String(i === chosen));
@@ -6675,6 +6677,9 @@ function drawTrip(t, first = false) {
     return el;
   }));
   legs.hidden = false;
+  // one column: the chosen connection's legs open right under it in the list, not as a second panel below the list
+  const opts = $("tripOptions"), at = opts.hidden ? null : opts.querySelectorAll(".opt")[chosen];
+  if (at) { if (at.nextSibling !== legs) at.after(legs); } else if (legs.parentNode === opts) opts.after(legs);
   noteTripDisruptions(t, legs);
   const features = t.legs.filter((l) => l.path.length > 1).map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.path },
     properties: { walk: l.walk, colour: l.walk ? "#FFFFFF" : (l.colour || lineColour(l.line)) } }));
