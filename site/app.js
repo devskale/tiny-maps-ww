@@ -8306,7 +8306,8 @@ function snapFix(f) {
 function navGlyph(d, filled) {
   $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
-const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16, true); else if (id === "navTime" || id === "navRest") navFit(); return true; };
+// (the bar is laid out anew only when the time or the arrival line changes its length: not for every 10 m)
+const setText = (id, text) => { const el = $(id), was = el.textContent; if (was === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16, true); else if ((id === "navTime" || id === "navRest") && was.length !== text.length) navFit(); return true; };
 // a long name (a street, a goal): smaller until its longest word fits the line, a word is never split
 function fitWords(el, min = 15, rows = false) {
   el.style.fontSize = "";
@@ -8338,7 +8339,11 @@ function navMenu(open) {
 $("navMore").addEventListener("click", () => navMenu(!$("navBottom").classList.contains("more-open")));
 $("navExtra").addEventListener("click", () => { if ($("navBottom").dataset.fit !== "wide") navMenu(false); });
 addEventListener("pointerdown", (e) => { if ($("navBottom").classList.contains("more-open") && !$("navBottom").contains(e.target)) navMenu(false); }, true);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && $("navBottom").classList.contains("more-open")) navMenu(false); });
+// (Escape closes only the menu: without it Escape clears the goal, which ends the navigation)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$("navBottom").classList.contains("more-open")) return;
+  e.stopImmediatePropagation(); navMenu(false); $("navMore").focus();
+}, true);
 addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
