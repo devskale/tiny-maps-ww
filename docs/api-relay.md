@@ -17,19 +17,22 @@ ask it first:
 - `relay/api.mjs` (Deno) imports `worker.js` unchanged and gives it what Cloudflare gives it: `caches.default`,
   `ctx.waitUntil`, `env` (only `LIVE_EVERY` and `LIVE_FRESH`: `worker.js` has no keys or other bindings for `/api/`;
   `wrangler.jsonc` has `ASSETS` and these two vars, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
-  used by `/api/`), and a request as from the map itself.
+  used by `/api/`), and a request as from the map itself (`maps.localhost`: `worker.js`'s own origin checks pass. Not
+  `world.localhost` for world.nenaj.at, which `worker.js` would scope to the world by its host: one address must be one
+  answer whichever page asks, since Cloudflare's cache keeps one copy; the world's pages say `scope=world` themselves).
 - `site/app.js` `apiFetch()` chooses where each question goes. Every `/api/` call of the page goes through it.
 - The Worker's `/api/` stays exactly as it is and is the fallback. Nothing changes for the pages and files.
 
 ## Where a question goes (site/app.js apiFetch)
 
 - **Online** (any `*.nenaj.at` page): `https://api.nenaj.at` first.
+  - No connection at all (the server or the tunnel down, a CORS failure): the Worker answers, and for **three
+    minutes** every question goes to the Worker first.
   - No answer within 4 seconds (12 for `route` and `trip`, which may wait for the routing servers' one-a-second
-    turn), or no connection at all: the Worker answers, and for **three minutes** every question goes to the Worker
-    first.
-  - A server error (5xx), a refusal of the page (403) or an interface the relay does not know (404): the Worker
-    answers this question, and for three minutes **that interface** goes to the Worker first (one service blocking
-    the server's address does not move the other interfaces).
+    turn), a server error (5xx), a refusal of the page (403) or an interface the relay does not know (404): the
+    Worker answers this question, and for three minutes **that interface** goes to the Worker first. A slow or
+    failing service (or one blocking the server's address) moves only its own interfaces, not the rest: the Worker's
+    quota is what this is for.
   - A refusal of this visitor (429 `{"error":"busy"}`, 400 bad input) is passed on as it is: the Worker would give
     the same answer, and asking it again would only get round the limit.
   - While the Worker comes first: when it answers 429 or 503 (Cloudflare's daily limit, error 1027, or a rate
@@ -60,7 +63,7 @@ The state lives in the page (per tab) and is gone with a reload.
 | Cache | `caches.default` in memory: every answer for as long as its `Cache-Control: max-age` says (the TTLs `worker.js` sets, table below), least recently used first out beyond `API_CACHE_MB` (128). With `API_CACHE_DIR` the answers of ten minutes and more (routes, searches, addresses at a point, roadworks) also on disk, so a restart does not ask the services again (`API_DISK_MB`, 256); off in the unit |
 | Pace | `LIVE_EVERY`/`LIVE_FRESH` (120/25, as `wrangler.jsonc`): the live readings' pace told to every open map with each `/api/live2` answer. Not bound to the Worker's limit, the relay could allow a faster pace (60/20 is "Normal"); that doubles the Wiener Linien requests |
 | Answers | as `worker.js` gives them, plus the CORS headers, `X-Api: relay`, `X-Content-Type-Options: nosniff`; an answer without `Cache-Control` and every error gets `Cache-Control: no-store`, so Cloudflare's cache never keeps a refusal, an empty route or a failure |
-| Logs | the start, a service failing (its host and status, at most one line a minute per service and status) and errors in `worker.js` without URLs. Never a request, an address, a search text or coordinates (checked by the test: Deno's own fetch errors name the whole URL, so they never reach the log) |
+| Logs | the start, a service failing (its host and status, at most one line a minute per service and status; `worker.js`'s own line for a failed live layer once a minute per interface, without its stop numbers) and errors in `worker.js` without URLs. Never a request, an address, a search text or coordinates (checked by the test: Deno's own fetch errors name the whole URL, so they never reach the log) |
 | Memory | 45 MB at the start; under the load test 140 to 180 MB RSS, heap about 30 MB. `MemoryMax=400M` |
 
 | Interface | Cache (`max-age`, relay and Cloudflare) | Service |
@@ -74,6 +77,12 @@ The state lives in the page (per tab) and is gone with a reload.
 `/health`: `{ok, uptime, requests, answered: {2xx, 4xx, 5xx}, refused: {origin, rate, method, path}, errors, paths:
 {interface: count}, cache: {entries, bytes, hits, misses, puts, evicted, disk...}, upstream: {host: {asked, shared,
 failed, refused, waiting}}, memory: {rssMB, heapMB}}`.
+
+What one process for everyone means: routes that are not cached go out about one a second for all visitors
+together (`worker.js`'s `slot()`; on the Worker each isolate had its own second), and when the queue for a service is
+longer than five seconds the question is answered `busy` (429) at once. The page shows "busy" then and does not ask
+the Worker instead (a 429 is never passed on). Should that happen often (`/health`: `refused` under the routing
+hosts, `answered.4xx`), the answer is more cache, not a faster pace towards the FOSSGIS servers.
 
 Note on `worker.js`'s per-address counts (`tooMany`): they are pruned only once more than 5,000 address-and-interface
 pairs are held, and then every request walks them all. On the Worker each isolate sees few visitors; the relay sees
@@ -90,10 +99,11 @@ node scripts/test_api_failover.mjs <playwright-core index.mjs> <local server sta
 
 Results of 2026-12-07 (this PC, Deno 2.9.8):
 
-- `test_api_relay.mjs`: all 31 checks pass. The relay starts with the unit's exact permissions; 403 without or with
+- `test_api_relay.mjs`: all 35 checks pass. The relay starts with the unit's exact permissions; 403 without or with
   a foreign `Origin` (`no-store`); preflight 204; every interface answers with CORS and its `max-age`; `live2`'s pace
   readable cross-origin; one user agent for every service; the same twelve questions again: nothing asked;
-  world.nenaj.at's tabs search the world and maps.nenaj.at Austria; three Nominatim searches at once went out 1,102
+  `scope=world` searches the world and without it Austria, from any page; a failing service: 502 and one line in the
+  log without the stops; three Nominatim searches at once went out 1,102
   and 1,100 ms apart; five visitors with the same live times at once: one request; 15 requests in a second from one
   address: 5 refused with `busy`; nothing of the visitors in the log.
 - Load, cached answers only (made-up services, nothing asked during the run), 64 at once, from a pool of 4,000
@@ -107,8 +117,8 @@ Results of 2026-12-07 (this PC, Deno 2.9.8):
   (the local program 30, the relay 120).
 - `test_api_failover.mjs` in the sandboxed browser: relay up: only the relay asked; relay stopped: the Worker answers,
   and the next search goes straight to the Worker; relay back and the Worker at its limit (429, error 1027): the relay
-  answers, no note, and comes first again; relay down and Worker at its limit: the note; relay held back 6 s: the
-  Worker answers after 4.2 s; relay 502 for the search: the Worker answers and the next search goes to the Worker
+  answers, no note, and comes first again; relay down and Worker at its limit: the note; relay held back 6 s at the search: the
+  Worker answers after 4.2 s, and another interface still goes to the relay; relay 502 for the search: the Worker answers and the next search goes to the Worker
   directly; no page errors. `scripts/smoke_start.mjs`: the map starts on all nine pages.
 
 ## Going live (on the VPS, beside the aircraft, charging and train relays)
@@ -206,8 +216,16 @@ and `AppServer.kt`). The relay fits that as it is:
 - `scripts/app_bundle.py`: `RELAYS = {"air": ..., "rail": ..., "charge": ..., "api": "api.nenaj.at"}`. The bundle then
   marks every page `data-api="/__up/api.nenaj.at"`, puts `api.nenaj.at` into `upstream.hosts` and
   `upstream.origins` (`https://maps.nenaj.at`), and leaves it out when `site/app.js` says `const API_ONLINE = ""`.
-  No Swift or Kotlin change: the origins map is generic. (`worker.js` names `https://api.nenaj.at` only in its
-  `connect-src` line, which the bundle's host check skips.)
+  No change to the app code itself: the origins map is generic. (`worker.js` names `https://api.nenaj.at` only in
+  its `connect-src` line, which the bundle's host check skips.) The tests need it:
+  - `apps/ios/Tests/AppCoreTests/BundleTests.swift` `testEveryRouteAndEveryFile`: the expected `upstream.hosts` gain
+    `api.nenaj.at` (beside the relays the bundle already adds).
+  - `local/phone/test.mjs`: it waits for `window.__phone.answered` (the layer's own `/api/` answers) for live2,
+    departures, geocode, route and trip. With the relay first those go to `/__up/api.nenaj.at/api/...` and the layer
+    answers nothing. Either let the test block `/__up/api.nenaj.at/` (`context.route`, abort) so it checks the
+    fallback as before, and add one check that a page with the relay reachable gets its search through
+    `/__up/api.nenaj.at` (status 200); or count `/__up/api.nenaj.at/api/<x>` requests as answered.
+  - `local/phone/serve.mjs` (the desktop stand-in) needs nothing: it reads `upstream.origins` already.
 - What the page does then: `apiFetch` asks `/__up/api.nenaj.at/api/...`; when that fails (no network to it, 5xx, 403,
   404, 4 s), the page's own `/api/` (the layer's `worker.js`, asking the services through `/__up/` as now). `/__up/`
   passes only `Content-Type`, so in the apps `X-Live-Every` does not arrive and the page keeps the pace it has (the
@@ -265,7 +283,8 @@ Neuer Abschnitt danach, Überschrift **Mein Server**:
 > Was dabei zu meinem Server geht: bei der Suche der Suchtext und der Kartenausschnitt, bei Routen die Koordinaten
 > von Start und Ziel, bei einem Klick auf die Karte außerhalb Österreichs die Koordinaten dieses Punkts, bei
 > Abfahrten und Live-Daten die Nummern der Haltestellen; für die Flugzeuge, die Züge und die Ladestationen der
-> Kartenausschnitt, den du ansiehst, oder die Nummer des Flugzeugs, des Zugs oder der Ladestation, die du antippst.
+> Kartenausschnitt, den du ansiehst, oder die Nummer des Flugzeugs, des Zugs oder der Ladestation, die du antippst,
+> und bei der Flugzeugsuche der Suchtext (Rufzeichen, Kennzeichen, Flughafen).
 > Dazu kommen technisch deine IP-Adresse (von Cloudflare weitergereicht) und der Zeitpunkt.
 >
 > Was der Server davon behält: Die Antworten liegen nur im Arbeitsspeicher, nicht mit dir verbunden, für die Zeiten,
@@ -292,15 +311,20 @@ Neue Punkte in derselben Liste:
 
 > Flugzeuge: Mein Server (air.nenaj.at) holt die Flugzeugpositionen für alle gemeinsam bei adsb.fi (bei einem
 > Ausfall bei adsb.lol), höchstens alle zwei Sekunden, für die Gebiete, die gerade jemand ansieht; die Flugrouten
-> kommen aus offenen Daten. Von dir geht dabei nichts dorthin. Beim Mitfliegen holt er den Luftdruck der Flughäfen
-> bei aviationweather.gov (NOAA, USA).
+> kommen aus offenen Daten. Von dir geht dabei nichts dorthin. Suchst du ein Flugzeug, das er gerade nicht kennt
+> (nach Rufzeichen oder Kennzeichen), oder öffnest du den Tagesverlauf eines Flugzeugs, fragt er adsb.lol nach genau
+> diesem Flugzeug; bei einem Flughafen in Norwegen holt er dessen Ankünfte bei Avinor; beim Mitfliegen den Luftdruck
+> der Flughäfen bei aviationweather.gov (NOAA, USA). Dorthin geht nur dieses Flugzeug oder dieser Flughafen, nie
+> deine IP-Adresse.
 >
 > Züge in Echtzeit: Mein Server (rail.nenaj.at) holt die Echtzeitdaten der Bahnen (etwa Digitraffic in Finnland,
 > Entur in Norwegen, SNCF in Frankreich, Eurostar) für alle gemeinsam, nur solange jemand ihre Züge ansieht. Von dir
 > geht dabei nichts dorthin.
 >
 > Ladestationen: Mein Server (charge.nenaj.at) holt den Status der öffentlichen Ladepunkte für alle gemeinsam beim
-> Ladestellenverzeichnis der E-Control. Von dir geht dabei nichts dorthin.
+> Ladestellenverzeichnis der E-Control, Feld für Feld über ganz Österreich. Öffnest du eine Ladestation, deren Feld
+> er noch nicht kennt, liest er dieses Feld (etwa 11 mal 11 km) als Nächstes: Dorthin geht dann der Mittelpunkt des
+> Feldes, nicht deine Position und nie deine IP-Adresse.
 
 ### English
 
@@ -326,7 +350,8 @@ New section after it, heading **My server**:
 > What reaches my server: for a search the search text and the part of the map in view, for a route the start and
 > destination coordinates, for a click on the map outside Austria the coordinates of that point, for departures and
 > live data the stop numbers; for the aircraft, the trains and the charging stations the part of the map you look at,
-> or the number of the aircraft, train or charging station you tap. Technically your IP address (passed on by
+> or the number of the aircraft, train or charging station you tap, and for the aircraft search the search text
+> (callsign, registration, airport). Technically your IP address (passed on by
 > Cloudflare) and the time come with it.
 >
 > What the server keeps: the answers stay in memory only, not linked to you, for the times given with the services
@@ -352,15 +377,19 @@ New items in the same list:
 
 > Aircraft: my server (air.nenaj.at) fetches the aircraft positions for everyone together from adsb.fi (adsb.lol when
 > it fails), at most every two seconds, for the areas someone is looking at; the flight routes come from open data.
-> Nothing about you goes there. While you fly along it fetches the airports' air pressure from aviationweather.gov
-> (NOAA, USA).
+> Nothing about you goes there. When you search for an aircraft it does not know at the moment (by callsign or
+> registration) or open an aircraft's day, it asks adsb.lol about exactly that aircraft; for an airport in Norway it
+> fetches its arrivals from Avinor; while you fly along, the airports' air pressure from aviationweather.gov (NOAA,
+> USA). Only that aircraft or airport goes there, never your IP address.
 >
 > Trains in real time: my server (rail.nenaj.at) fetches the railways' real-time data (such as Digitraffic in
 > Finland, Entur in Norway, SNCF in France, Eurostar) for everyone together, only while someone looks at their
 > trains. Nothing about you goes there.
 >
 > Charging stations: my server (charge.nenaj.at) fetches the status of the public charge points for everyone
-> together from E-Control's Ladestellenverzeichnis. Nothing about you goes there.
+> together from E-Control's Ladestellenverzeichnis, cell by cell across Austria. When you open a charging station
+> whose cell it has not read yet, it reads that cell (about 11 by 11 km) next: the cell's centre goes there, not your
+> position, and never your IP address.
 
 Before pasting, check against the live state: whether the charging status is live yet (charge.nenaj.at waits for
 the go-live mail, docs/charging.md) and the date line ("Stand ...").
