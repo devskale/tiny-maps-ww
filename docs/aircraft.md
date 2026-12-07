@@ -1235,7 +1235,7 @@ folder, not in the repository.
   strut and one riding on it, a door on each main strut, a wide body's wheel-well doors near the keel, the body
   gear's. Closed they are the belly's own skin and are not drawn. Every jet leg's folded wheels lie inside the belly.
 - Nothing of the gear through the wing (2026-12-07): the wing legs were hinged high enough for their wheels to fold
-  into the round belly (the models have no belly fairing), and on every low-wing jet that put the hinge 0.3 to 1.7 m
+  into the round belly (the models have no belly fairing; since 2026-12-07 the A380 has one), and on every low-wing jet that put the hinge 0.3 to 1.7 m
   above the wing's upper skin: with the gear down the leg's top and its light grey strut door stood out of the wing
   by the fuselage, stowed the folded leg and door lay on top of the wing root (A320 family 0.27 m, A330 1 m, 777 and
   A380 0.8 m and more). Now the hinge lies in the wing box: under the upper skin over the strut door's width and,
@@ -1390,6 +1390,74 @@ The 737 family's fin top is now pinned to the printed height like the measured f
 The ground placement is not the cause: on the ground the model stands with its wheels at the drawn height 0 (the
 reading's height minus the airport's, `drawnHeight(0)` is 0, and the per-aircraft lift that keeps two planes apart is
 off below 5 m), and the model's own ground is its wheels' bottom.
+
+### The A380 outside (2026-12-07)
+
+A user saw the A380's wings cover part of the lower window row. Measured against Airbus's "A380 Aircraft
+Characteristics, Airport and Maintenance Planning" (rev 21, December 2026): 2-2-0 (side, front and plan views, page 34
+and 35, rendered at 600 to 2400 dpi, 42.34 px a metre at 600), 2-3-0 (ground clearances), 2-7-0 (door locations). Heights
+are over the fuselage's centre line, midway between the printed crown and keel (8.41 m apart); the side view's frame
+sits 0.075 m lower (its crown drawn 4.28 m over its middle). Expected (document) against the model before:
+
+| item | document | before | now |
+| --- | --- | --- | --- |
+| main deck window row, middle | -0.41 m (drawn), 1.05 m over the sill | -1.18 m (behind the wing's root) | -0.41 m |
+| upper deck window row, middle | +2.36 m (drawn), 1.07 m over the sill | +1.98 m | +2.36 m |
+| window spacing | 0.634 to 0.66 m (drawn) | 0.533 m | 0.64 m |
+| main row, first and last pane | 7.94 and 52.05 m from the nose | 7.36 (half pane) to 48.2 m | 7.94 to 52.1 m |
+| upper row | 13.0 to 53.3 m | 9.45 to 54.8 m | 13.02 to 53.32 m |
+| doors M1 to M5 | 6.32, 16.5, 32.68, 44.74, 53.63 m, sill 5.10 to 5.42 m over the ground | U1 to U3 drawn on the main deck too; sills 1.2 m low | as printed, sill 5.17 m |
+| doors U1 to U3 | 20.94, 40.3, 49.19 m, sill 7.87 to 8.15 m | at 14.5, 37.8, 59.6 m (one on the tail cone), 1.54 m tall | as printed, sill 7.91 m, full size |
+| fuselage | 7.14 by 8.41 m, an ellipse within 0.07 m on the front view | 6.78 m wide (a waist shaping) | 7.14 by 8.41 m |
+| keel over the ground | MRW 2.34 to 2.38 m, 300 t 2.45 to 2.59 m (F1) | 2.29 m | 2.44 m (a usual weight, as the engines' `eg`) |
+| belly fairing | 15.65 to 46.9 m (side view), BF1 1.66 m over the ground at about 28.7 m, 8.5 m wide (front view), not wider than the fuselage in the plan view ahead of the wing, 4.23 to 3.75 m half width behind it (38 to 42 m) | none | as drawn (`bf`): bottom 0.63 m under the keel at 28.7 m, its edge on the fuselage 1.55 m under the centre line by door M3 (its sill 1.48 m) |
+| wing's upper skin at the fuselage | -1.52 m (front view) | -1.06 m | -1.52 m |
+| wing's outline per span (front view) | top -1.04, -0.58, +0.22, +0.71 m at 8, 11.9, 20, 28 m; bottom -2.75, -1.80, -0.67, +0.05 m (drawn, unloaded) | 4.5 degrees throughout, 20 to 35 % too thick mid-span | as drawn inboard, bent down outboard to the standing heights: top +0.14, +0.42 m at 20 and 28 m (`wf`) |
+| wing tip fence | W1 7.55 to 8.27 m, W2 5.27 to 5.97 m over the ground (2-3-0); 2.28 m tall, aft point 52.07 m | a sheet of no thickness from 6.0 to 8.5 m, in the plane of the wing's end | a plate 0.2 m thick from 5.60 to 7.90 m, aft point 52.03 m |
+
+Notes:
+- The drawn front view is the unloaded wing: its tip is 0.9 m higher than the printed standing heights (the A330's
+  drawing does the same). The model takes the drawn outline inboard and bends it down outboard by 1.04 m x
+  ((y - 3.6) / 36.1)^3.2 (0.89 m the drawing's unloaded tip, 0.15 m the keel standing that much higher than drawn),
+  so the tip's fence stands at W1/W2 (the middle of MRW and 300 t); at the outer engine the bend is 0.2 m, as its
+  printed height asks. One shape for the ground and the air: in cruise the real wing bends up, the model's outer
+  wing stays level (a choice to revisit).
+- The flaps, slats and spoilers are straight panels between the wing's measured stations, each turning about its own
+  hinge (one panel bent across a station turned off its hinge, and a flap track fairing showed through the flaps half
+  set); the flap track fairings are 0.34 of the wing's thickness there (0.4 elsewhere).
+- The rows and doors are painted by height (`rowH`, `doorM`, the 747's way): by angle they sagged where the nose's
+  sections still grow (M1 0.3 m low). Both rows' first and last panes are whole (`W3.z` 3), the windows keep 0.75 m
+  clear of the doors' sides as drawn.
+- The side view hides the main row behind the outer wing from about 29 to 46 m: in the model as on the drawing; the
+  row runs on behind it.
+- Engines (`eg` 1.18 and 2.08 m), gear, fin, tailplane, tail cone and the nose were already on the drawn lines and
+  stayed; the gear's bays and doors now lie in the fairing's underside (`bellyZ`). The pierce page shows nothing of the
+  A380's gear through the wing or the body from above or behind any more (before: the open body gear doors beside
+  the flaps); from ahead 5 pixels of an open door against the fairing.
+- Unchanged: the in-flight wing bend, the A380's 2-3-0 slat and flap heights. The fence's outline is an estimate: an
+  arrowhead from the leading edge to a 0.8 m tip chord top and bottom, its height from 2-3-0 and its aft point from
+  the plan view; the side view's drawn fence agrees roughly.
+- The other wide bodies' main rows clear their wing's upper skin at the fuselage by 0.84 m (747-400, -8) to 1.27 m
+  (787-9), the A380's now by 0.93 m (it overlapped by 0.29 m): none had the A380's defect.
+
+Wing tips of every type (same date): the devices (sharklets, blended and canted winglets, the A350's curved tip, the
+737 MAX's split tip, the A320's and A380's fences) flickered where the wing ends. The wing's end was a flat cap; the
+fences were drawn as sheets of no thickness in the plane of that cap (z-fighting: the A380 fence's red and the wing's
+grey alternated, the A320's fence was crossed by the wing's end), and every winglet's root was thinner than the cap,
+which showed round it as a light step (no flicker seen on the 737 MAX in the chase view before or after). Now a device starts on the
+wing's end section itself (the same corners), the wing's end has no cap, each winglet section keeps its thickness
+across the device's own span as it turns up (it thinned to millimetres), and a fence is a vertical plate round the
+wing's end (the wing ends in its middle plane). Every model with a device changed by those parts only (20 fewer
+vertices, the fences 16 more); the B747-8, 777 and 787 (raked tips) did not change. Checked on the map with the local
+replay of 2026-12-05 (UAE62T, an A380 at FL400): far out, in the chase and the side view, before and after.
+
+Mesh size: the A380's detail model 6218 to 6781 vertices (the fairing 255, the wing's two new stations 36, the moving
+parts split at the stations 160, the fence and the open wing end the rest), the far model 283 to 293 (one station).
+Every other model with a tip device lost 20 vertices (the caps), the A320ceo family gained 16 (the fence).
+
+The hangar page takes a free camera (`eye=x,y,z&tgt=x,y,z&fov=`, model metres) and `tip=distance,azimuth,elevation`
+(a look at the right wing's tip); `at=` and `atz=` move the side and front views. Measuring scripts and renders are in
+the session's scratch folder (`a380fix`), not in the repository.
 
 ## Weak points
 
