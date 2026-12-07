@@ -1573,7 +1573,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // one step of the drawing's clock without a frame: the rounds and the gliding at time t (as testNow), for the
     // spacing test (scripts/test_spacing.mjs)
     HOOK.__vehStep = (t) => { window.__vehFreezeAt = t; live = glide(t); return live.length; };
-    HOOK.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s }; };
+    HOOK.__vehPattern = (pi) => { const p = P[pi]; return { line: p.line, kind: p.kind, at: p.at, o: p.o, total: p.cum[p.cum.length - 1], starts: p.starts, t: p.t, s: p.s, under: p.under }; };
     HOOK.__vehShape = (pi, d) => shapeAt(P[pi], d);
     // how far a point is from a course as drawn, in metres
     HOOK.__vehOff = (pi, x, y) => {

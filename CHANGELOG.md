@@ -37,6 +37,11 @@ v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
+  traction dials, the ETCS display and the distance to the next stop live; the Railjet's passenger room car by car
+  (Economy, restaurant, First)
+- The Talent's cab, the live dials and displays
+- In a tunnel the cab steps aside for the view from outside and comes back at the portal
 - The U-Bahn's V and X trains above ground: the driver's view from inside the cab in 3D, the speedometer and the
   displays live, and a switch to a passenger seat in the second car
 - Wien's Citaro buses, the articulated one too: the cab with its live dials, the small display and the stop request
@@ -45,6 +50,8 @@ v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
+  are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
@@ -60,6 +67,8 @@ v1.0.46 on.
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
+- Looking down from the 3D cockpit at cruising height no longer freezes the page (the map loaded some 10,000 tiles
+  at full detail; now its detail follows the real distance to the ground)
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the

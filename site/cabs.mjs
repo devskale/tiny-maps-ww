@@ -249,6 +249,47 @@ const PAINT = {
     g.fillStyle = "#1D1F23"; rr(g, w * 0.08, h * 0.08, w * 0.8, h * 0.84, 6); g.fill();
     g.fillStyle = "#C9CDD1"; for (let i = 0; i < 8; i++) g.fillRect(w * (0.16 + i * 0.075), h * 0.8, 10, 8);
   },
+  // the Taurus's instrument panel (0.48 x 0.175 m; u across from its middle, v up): anthracite, the brake gauge's
+  // small white dial far left, the two rows of round lamp buttons under the dials (pale white, grey, yellow, blue,
+  // cyan, pink, green and red caps as in the photo), the brake's and the drive's symbols as light bars at the rows' ends
+  taurusMid(g, w, h) {
+    const X = (u) => (u / 0.48 + 0.5) * w, Y = (v) => (0.5 - v / 0.175) * h;
+    g.fillStyle = "#2B2D31"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#E9E7E0"; g.beginPath(); g.arc(X(-0.172), Y(0.03), 20, 0, 7); g.fill(); g.strokeStyle = "#1A1B1D"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(-0.172), Y(0.03)); g.lineTo(X(-0.172) + 9, Y(0.03) - 13); g.stroke();
+    const caps = ["#E9EBEC", "#9DA3A9", "#E9EBEC", "#9DA3A9", "#E8D84A", "#9DA3A9", "#8FB9E8", "#B9DDF0", "#9FD7E6", "#E9C1D9", "#C9E6B9", "#E9EBEC", "#E9C1D9", "#8FB9E8", "#8FB9E8"];
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 15; i++) { g.fillStyle = "#151618"; g.beginPath(); g.arc(X(-0.105 + i * 0.015), Y(-0.046 - r * 0.017), 8, 0, 7); g.fill(); g.fillStyle = r && i % 4 === 1 ? "#D0563C" : caps[(i + r * 5) % 15]; g.beginPath(); g.arc(X(-0.105 + i * 0.015), Y(-0.046 - r * 0.017), 6, 0, 7); g.fill(); }
+    g.fillStyle = "#C9CDD1"; for (const u of [-0.15, 0.15]) { g.fillRect(X(u) - 5, Y(-0.035), 10, 18); g.beginPath(); g.arc(X(u), Y(-0.03), 9, 0, 7); g.fill(); }
+    for (const u of [0.05, 0.065, 0.08]) { g.fillStyle = "#151618"; g.beginPath(); g.arc(X(u), Y(-0.08), 7, 0, 7); g.fill(); }
+  },
+  // the large display's housing (0.30 x 0.24 m): dark, a row of keys over and under the screen, a column each side
+  taurusDisp(g, w, h) {
+    g.fillStyle = "#1E2023"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#3A3D42"; for (let i = 0; i < 9; i++) { g.fillRect(w * (0.12 + i * 0.09), h * 0.04, 22, 14); g.fillRect(w * (0.12 + i * 0.09), h * 0.9, 22, 14); }
+    for (let i = 0; i < 6; i++) { g.fillRect(w * 0.025, h * (0.18 + i * 0.11), 14, 20); g.fillRect(w * 0.93, h * (0.18 + i * 0.11), 14, 20); }
+  },
+  // the levers' plates and the switches' strip: black, white scale marks
+  taurusLev(g, w, h) {
+    g.fillStyle = "#141517"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#D8DBDE"; for (let i = 0; i < 9; i++) g.fillRect(w * 0.08, h * (0.1 + i * 0.09), w * (i % 2 ? 0.08 : 0.14), 3);
+    for (let i = 0; i < 9; i++) g.fillRect(w * 0.84, h * (0.1 + i * 0.09), w * (i % 2 ? 0.06 : 0.1), 3);
+  },
+  // the Talent's instrument band (0.74 x 0.24 m, turned and tilted as its display): dark, the gauges' black rings,
+  // the row of coloured lamp buttons under them (red, orange, yellow, blue, white and green caps as in the photo), the
+  // keys' grey plates at its foot
+  talentBand(g, w, h) {
+    const X = (u) => (u / 0.74 + 0.5) * w, Y = (v) => (0.5 - v / 0.24) * h;
+    g.fillStyle = "#2A2C30"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#16171A"; for (const [u, v, r] of [[-0.051, 0.047, 30], [0.085, 0.062, 26], [0.188, 0.067, 26]]) { g.beginPath(); g.arc(X(u), Y(v), r, 0, 7); g.fill(); }
+    const caps = ["#D7262B", "#F08A1E", "#E8C21C", "#2F66C9", "#E9EBEC", "#3FA45A", "#D7262B", "#E9EBEC", "#F08A1E", "#2F66C9", "#E8C21C", "#E9EBEC", "#D7262B", "#3FA45A", "#E9EBEC", "#F08A1E"];
+    caps.forEach((c, i) => { const x = X(-0.29 + i * 0.034); g.fillStyle = "#101113"; g.fillRect(x - 9, Y(-0.07) - 7, 18, 14); g.fillStyle = c; g.fillRect(x - 7, Y(-0.07) - 5, 14, 10); });
+    g.fillStyle = "#4A4E54"; g.fillRect(X(-0.33), Y(0.06), X(-0.12) - X(-0.33), Y(-0.02) - Y(0.06));
+    g.fillStyle = "#9DA3A9"; for (let i = 0; i < 6; i++) g.fillRect(X(-0.32 + i * 0.033), Y(0.04), 12, 9);
+  },
+  // the grey console's face on the left: grey, the two buttons' dark rings, a legend bar under each
+  talentLeft(g, w, h) {
+    g.fillStyle = "#8E959C"; g.fillRect(0, 0, w, h);
+    legend(g, w * 0.22, h * 0.8, w * 0.2, 9); legend(g, w * 0.62, h * 0.8, w * 0.2, 9);
+  },
   // the X's panel right of the screens' hood: dark, a row of keys under its display
   xPanel(g, w, h) {
     g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
@@ -275,7 +316,8 @@ function atlas(tiles, size) {
    when what it shows changes ---------- */
 const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250],
   dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250], busSpeed: [256, 256, 100], busRev: [256, 256, 150], busMid: [256, 192, 250], busPax: [512, 128, 250],
-  etcs: [480, 360, 100], cjTrain: [320, 200, 200], gsmr: [192, 96, 1000], cjInfo: [320, 152, 500], cjGauge: [128, 128, 250], cjPax: [512, 128, 250] };
+  etcs: [480, 360, 100], cjTrain: [320, 200, 200], gsmr: [192, 96, 1000], cjInfo: [320, 152, 500], cjGauge: [128, 128, 250], cjPax: [512, 128, 250],
+  tSpeed: [256, 256, 100], tForce: [256, 256, 150], tLzb: [64, 288, 250], tDiag: [480, 360, 250], rjPax: [512, 128, 250] };
 // the ETCS DMI's colours (ERA's: dark blue ground, grey, medium and dark grey, yellow, orange, red)
 const DMI = { bg: "#031122", grey: "#C3C3C3", mid: "#969696", dark: "#555555", yellow: "#DFDF00", orange: "#EA9100", red: "#BF0002", white: "#FFFFFF", shadow: "#08182F" };
 // the planning area's distance scale (metres): straight to 100, then halving up to 4000, as ERA's
@@ -464,7 +506,9 @@ function paintPage(name, g, w, h, s) {
     g.fillStyle = DMI.bg; g.fillRect(0, 0, 640, 480);
     g.strokeStyle = DMI.shadow; g.lineWidth = 2;
     for (const [x, y, ww, hh] of [[0, 15, 54, 300], [54, 15, 280, 300], [334, 15, 246, 300], [54, 315, 280, 50], [0, 365, 334, 100], [334, 315, 246, 150], [580, 15, 60, 450]]) g.strokeRect(x + 1, y + 1, ww - 2, hh - 2);
-    const V = 180, cx = 194, cy = 165, R0 = 125, ang = (v) => ((-144 + (288 * clamp(v, 0, V)) / V) - 90) * (Math.PI / 180);
+    // (the dial to 180 km/h, or for a faster train a linear one to 250, numbered every 50 (ERA's own 250 km/h dial not
+    // checked))
+    const V = s.dialMax || 180, step = V > 200 ? 50 : 20, cx = 194, cy = 165, R0 = 125, ang = (v) => ((-144 + (288 * clamp(v, 0, V)) / V) - 90) * (Math.PI / 180);
     const kmh = Math.max(0, s.kmh || 0), vp = s.vperm ?? 160, tsm = s.tsm && s.toStop != null, over = kmh > vp + 0.5;
     // (the rim: the permitted speed's band, yellow from the target in target speed monitoring; the hook at it)
     g.lineWidth = 10;
@@ -475,9 +519,9 @@ function paintPage(name, g, w, h, s) {
     // (the ticks: every 10 km/h, longer and numbered every 20)
     g.strokeStyle = DMI.white; g.fillStyle = DMI.white; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 17px ${FONT}`;
     for (let v = 0; v <= V; v += 10) {
-      const a = ang(v), c = Math.cos(a), sn = Math.sin(a), L2 = v % 20 ? 10 : 18;
-      g.lineWidth = v % 20 ? 1.5 : 2.5; g.beginPath(); g.moveTo(cx + c * (R0 - 12), cy + sn * (R0 - 12)); g.lineTo(cx + c * (R0 - 12 - L2), cy + sn * (R0 - 12 - L2)); g.stroke();
-      if (v % 20 === 0) g.fillText(String(v), cx + c * (R0 - 46), cy + sn * (R0 - 46));
+      const a = ang(v), c = Math.cos(a), sn = Math.sin(a), L2 = v % step ? 10 : 18;
+      g.lineWidth = v % step ? 1.5 : 2.5; g.beginPath(); g.moveTo(cx + c * (R0 - 12), cy + sn * (R0 - 12)); g.lineTo(cx + c * (R0 - 12 - L2), cy + sn * (R0 - 12 - L2)); g.stroke();
+      if (v % step === 0) g.fillText(String(v), cx + c * (R0 - 46), cy + sn * (R0 - 46));
     }
     // (the needle and its hub with the speed)
     const nc = over ? DMI.orange : tsm && kmh > (s.vtarget || 0) + 1 ? DMI.yellow : DMI.grey, a = ang(kmh);
@@ -577,6 +621,64 @@ function paintPage(name, g, w, h, s) {
     g.fillRect(16, 68, 2, 38);
     return;
   }
+  if (name === "tSpeed" || name === "tForce") {
+    // (the Taurus's dials: white faces, black ticks and figures. The speed 0 to 240 km/h, from the train's top speed
+    // up marked red; the traction force -150 to 300 kN (braking under zero), from the train's mass (about 440 t) times
+    // its acceleration and the running resistance)
+    const speed = name === "tSpeed", lo = speed ? 0 : -150, hi = speed ? s.gaugeTop || 240 : 300, val = speed ? clamp(s.kmh || 0, 0, hi) : clamp(s.kn || 0, -150, 300);
+    const cx = w / 2, cy = h / 2, r = w * 0.46, a = (v) => (135 + ((v - lo) / (hi - lo)) * 270) * (Math.PI / 180);
+    g.fillStyle = "#151618"; g.fillRect(0, 0, w, h);
+    g.fillStyle = night ? "#C9C6B8" : "#F2F0E8"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = "#1A1B1D"; g.fillStyle = "#1A1B1D"; g.textAlign = "center"; g.textBaseline = "middle";
+    const minor = speed ? 10 : 25, major = speed ? 40 : 50;
+    for (let v = lo; v <= hi; v += minor) {
+      const c = Math.cos(a(v)), sn = Math.sin(a(v)), big = v % major === 0;
+      g.lineWidth = big ? 3 : 1.5; g.beginPath(); g.moveTo(cx + c * r * 0.93, cy + sn * r * 0.93); g.lineTo(cx + c * r * (big ? 0.8 : 0.86), cy + sn * r * (big ? 0.8 : 0.86)); g.stroke();
+      if (big && (speed ? hi > 200 || v % 40 === 0 : v % 100 === 0)) { g.font = `600 22px ${FONT}`; g.fillText(String(v), cx + c * r * 0.64, cy + sn * r * 0.64); }
+    }
+    if (speed && s.vmax) { g.strokeStyle = "#D2262B"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r * 0.9, a(s.vmax), a(hi)); g.stroke(); }
+    g.font = `600 15px ${FONT}`; g.fillStyle = "#3A3C40"; g.fillText(speed ? "km/h" : "kN", cx, cy + r * 0.4);
+    const va = a(val); g.strokeStyle = "#1A1B1D"; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(va) * r * 0.82, cy + Math.sin(va) * r * 0.82); g.stroke();
+    g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
+    return;
+  }
+  if (name === "tLzb") {
+    // (the distance bar between the dials: its scale to 4,000 m, the distance to the next stop lit from the foot)
+    g.fillStyle = "#1A1B1D"; g.fillRect(0, 0, w, h);
+    const y = (d) => h - 10 - (Math.log10(1 + Math.max(0, d) / 50) / Math.log10(81)) * (h - 20);
+    g.fillStyle = "#9DA3A9"; for (const d of [0, 250, 500, 750, 1000, 1500, 2000, 3000, 4000]) g.fillRect(4, y(d), d % 1000 ? 8 : 14, 2);
+    if (s.toStop != null) { const d = Math.min(4000, s.toStop); g.fillStyle = "#E8D84A"; g.fillRect(26, y(d), w - 32, h - 10 - y(d)); }
+    return;
+  }
+  if (name === "tDiag") {
+    // (the large display: pale, the four traction motors' force as bars, the time, the train's number, the speed and
+    // the force in the right column, a row of soft keys' fields at the foot)
+    g.fillStyle = night ? "#8E9AA0" : "#CFD9DE"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#2F4F7A"; g.fillRect(0, 0, w, 26);
+    g.fillStyle = "#FFFFFF"; g.font = `700 18px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(fit(g, `${s.line || ""} ${s.dest || ""}`, w - 20, 18), 8, 14);
+    const kn = s.kn || 0, bw = 46;
+    for (let i = 0; i < 4; i++) {
+      const x = 16 + i * 66, y0 = 40, y1 = 250;
+      g.fillStyle = "#EEF2F4"; g.fillRect(x, y0, bw, y1 - y0);
+      g.fillStyle = "#5C6B78"; for (let t = 0; t <= 10; t++) g.fillRect(x - 6, y0 + ((y1 - y0) * t) / 10, 5, 1.5);
+      const f = clamp(Math.abs(kn) / 4 / 80, 0, 1); g.fillStyle = kn < 0 ? "#D9A21E" : "#3E8FD8"; g.fillRect(x + 8, y1 - (y1 - y0) * f, bw - 16, (y1 - y0) * f);
+    }
+    g.fillStyle = "#1C2A36"; g.textAlign = "right"; g.font = `700 34px ${FONT}`; g.fillText(hhmm(s.now), w - 12, 70);
+    g.font = `600 20px ${FONT}`; g.fillText(String(s.run ?? ""), w - 12, 110); g.fillText(`${Math.round(s.kmh || 0)} km/h`, w - 12, 140); g.fillText(`${Math.round(kn)} kN`, w - 12, 170);
+    g.fillStyle = "#2F4F7A"; for (let i = 0; i < 7; i++) g.fillRect(8 + i * 67, h - 44, 60, 36);
+    return;
+  }
+  if (name === "rjPax") {
+    // (the Railjet's display over the car's end door: blue, the train and its destination on top, the next stop and
+    // the ones after it, the time)
+    g.fillStyle = "#1C4FA8"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#0E2F6E"; g.fillRect(0, 0, w, 34);
+    g.fillStyle = "#FFFFFF"; g.textBaseline = "middle"; g.textAlign = "left"; g.font = `700 22px ${FONT}`; g.fillText(fit(g, `${s.line || ""}  ${s.dest || ""}`, w - 90, 22), 10, 18);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 10, 18);
+    g.textAlign = "left"; g.font = `700 26px ${FONT}`; g.fillText(fit(g, s.next || "", w - 24, 26), 12, 56);
+    g.font = `600 17px ${FONT}`; g.fillStyle = "#DDE6F6"; (s.ahead || []).slice(1, 3).forEach((x, i) => g.fillText(fit(g, x, w - 24, 17, 600), 12, 86 + i * 22));
+    return;
+  }
   if (name === "mirror") {
     // (the camera monitor: the side of the tram and the street behind, as a soft picture)
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, night ? "#141820" : "#8FA4B8"); gr.addColorStop(0.55, night ? "#1C1F24" : "#7D8186"); gr.addColorStop(1, night ? "#0D0F12" : "#55595E");
@@ -665,6 +767,10 @@ export function createCab(gl, { family, small = false } = {}) {
     if (name === "cjInfo") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3), s.night > 0.5].join();
     if (name === "cjGauge") return [(s.kmh || 0) < 1, s.night > 0.5].join();
     if (name === "cjPax") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3)].join();
+    if (name === "tSpeed") return [Math.round((s.kmh || 0) * 2) / 2, s.night > 0.5].join();
+    if (name === "tForce") return [Math.round((s.kn || 0) / 2), s.night > 0.5].join();
+    if (name === "tLzb") return [Math.round((s.toStop ?? -1) / 10)].join();
+    if (name === "tDiag") return [s.line, s.dest, s.run, m, Math.round(s.kmh || 0), Math.round((s.kn || 0) / 2), s.night > 0.5].join();
     return String(s.night > 0.5);
   };
   function paint(now, force) {
@@ -900,7 +1006,7 @@ export function createRoom(gl, { family, parts }) {
       const tv = Math.tan(fovy / 2), th0 = tv * aspect, kv = Math.hypot(1, tv), kh = Math.hypot(1, th0);
       let drawn = 0;
       parts.forEach((p, i) => {
-        if (!ranges[i]) return;
+        if (!ranges[i]?.[1]) return;
         const tx = p.x * sh + p.y * ch, ty = -p.x * ch + p.y * sh, q = [tx - eye[0], ty - eye[1], z + 1.1 - eye[2]], rad = p.len / 2 + 1.8;
         const fw = dot(d, q), rt = dot(r, q), up = dot(u, q);
         if (fw < -rad || Math.abs(rt) - fw * th0 > rad * kh || Math.abs(up) - fw * tv > rad * kv) { stats.culled = (stats.culled || 0) + 1; return; }
@@ -933,7 +1039,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
   let fam = famOf(probe);
   if (!fam) return null;
   const small = Math.min(innerWidth, innerHeight) < 600;
-  const st = { cab: null, dead: false, on: false, at: null, fov0: map.getVerticalFieldOfView(), zoom: 1, sunAt: 0, last: null, kmh: 0, still: 0, doors: 0, hiddenKey: null };
+  const st = { cab: null, dead: false, on: false, at: null, fov0: map.getVerticalFieldOfView(), zoom: 1, sunAt: 0, last: null, kmh: 0, acc: 0, still: 0, doors: 0, hiddenKey: null };
   const ctl = {
     mode: "cab",
     get family() { return fam; },
@@ -967,8 +1073,11 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       if (st.last) {
         const dt = (now - st.last.t) / 1000;
         if (dt > 0.02) {
-          const kx = 111320 * Math.cos(at.lat * R), d = Math.hypot((at.lng - st.last.lng) * kx, (at.lat - st.last.lat) * 110540);
+          const kx = 111320 * Math.cos(at.lat * R), d = Math.hypot((at.lng - st.last.lng) * kx, (at.lat - st.last.lat) * 110540), k0 = st.kmh;
           st.kmh += (Math.min(260, (d / dt) * 3.6) - st.kmh) * Math.min(1, dt * 2.5);
+          // (the acceleration, eased: for a locomotive's traction force)
+          // (held at zero for 3 s after the cab comes on, while the eased speed climbs from nothing to the train's)
+          st.acc = now - (st.onAt || 0) < 3000 ? 0 : st.acc + ((st.kmh - k0) / 3.6 / dt - st.acc) * Math.min(1, dt * 1.5);
           st.still = st.kmh < 0.8 ? st.still + dt : 0;
           const want = at.stop < 4 && st.still > 1.2 ? 1 : 0;
           st.doors += Math.max(-dt / 1.2, Math.min(dt / 1.6, want - st.doors));
@@ -988,7 +1097,10 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const toStop = at.ahead != null && at.ahead > -5 ? Math.max(0, at.ahead) : null;
       let vperm = sp.vmax || 120, tsm = false;
       if (sp.vmax && toStop != null) { const curve = Math.sqrt(2 * 0.6 * toStop) * 3.6; tsm = curve < vperm + 20; vperm = Math.min(vperm, Math.round(curve / 5) * 5); }
-      st.vals = { kmh: st.kmh, toStop, vperm, vtarget: 0, tsm, cars: at.parts?.length || 3, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
+      // (a locomotive's traction force: about 440 t (a Taurus and seven Railjet cars) times the acceleration, and the
+      // running resistance while it moves; under zero braking)
+      const kn = st.kmh > 0.5 ? 440 * st.acc + 2 + 0.0045 * st.kmh * st.kmh : 0;
+      st.vals = { kmh: st.kmh, kn, vmax: sp.vmax, gaugeTop: sp.gauge, dialMax: (sp.vmax || 0) > 180 ? 250 : 180, toStop, vperm, vtarget: 0, tsm, cars: at.parts?.length || 3, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
         doorCount: FAMILIES[fam].doorCount || 6, t: { dir: tr("Richtung"), next: tr("Nächste Haltestelle"), open: tr("Türen frei"), closed: tr("Türen zu") } };
       // (the sun where the vehicle is, every five seconds; the cab takes it only when it has moved enough to be seen)
       if (now - st.sunAt > 5000) { st.sunAt = now; const s = sunAt(at.lat, at.lng, new Date(Date.now() + (globalThis.__cabSun || 0))); st.sun = [s.el, s.az - (r.bear ?? at.bearing)]; }
@@ -1017,7 +1129,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
   function turn(on) {
     st.on = on;
     const veh = vehicles(), key = ride()?.key;
-    if (on) { st.hiddenKey = key; veh?.hide?.(key); st.fov0 = map.getVerticalFieldOfView(); st.last = null; }
+    if (on) { st.hiddenKey = key; veh?.hide?.(key); st.fov0 = map.getVerticalFieldOfView(); st.last = null; st.onAt = performance.now(); st.acc = 0; }
     else {
       if (st.hiddenKey != null) veh?.hide?.(null);
       st.hiddenKey = null;

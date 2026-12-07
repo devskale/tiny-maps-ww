@@ -3,7 +3,7 @@
      painted sky and street (the map shows there in the app), with sample ride values on the screens. Serve the
      repository's root (python3 -m http.server) and open /scripts/cabs.html. Options: ?f=flexity some families; &sun=30
      the sun's height (degrees; -15 night, 2 dusk); &az=40 its bearing from the nose; &yaw=0&pitch=-8 where the driver
-     looks; &fov=60 the vertical field of view; &w=800&h=450 the size; &eye=x,y,z a free eye (metres from the driver's,
+     looks; &fov=60 the vertical field of view; &w=800&h=450 the size; &hide=seat parts left out; &eye=x,y,z a free eye (metres from the driver's,
      x forward, y left, z up) to lay a render over a photo taken from there; &alpha no backdrop (transparent, to lay
      over a photo); &cols=2; &bench=200 frames timed -->
 <html lang="en">
@@ -77,6 +77,8 @@ if (q.has("room")) {
   throw new Error("room only");
 }
 for (const id of fams) {
+  // (&hide=seat,wiper: parts left out, for an overlay from a viewpoint behind them)
+  if (q.get("hide")) FAMILIES[id].parts = FAMILIES[id].parts.filter(([k]) => !q.get("hide").split(",").includes(k));
   const cab = createCab(gl, { family: id, small: q.has("small") });
   cab.sun(sun, az); cab.values(vals);
   gl.viewport(0, 0, gc.width, gc.height);
