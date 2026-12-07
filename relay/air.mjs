@@ -1868,6 +1868,8 @@ export function createRelay(opts = {}) {
     const kind = r.kind === "callsign" || r.kind === "flight" ? "callsign" : r.kind;
     if (!["callsign", "reg", "hex"].includes(kind) || (kind === "callsign" && !/^[A-Z]{3}[A-Z0-9]{1,5}$/.test(qc))) return false;
     if (kind === "flight") return false;
+    // (a registration goes into the address asked upstream: letters, digits, "-" and "+" only, no "/", "?" or "..")
+    if (kind === "reg" && !/^[A-Z0-9+-]{2,12}$/i.test(r.q.replace(/\s/g, ""))) return false;
     const day = new Date(clock()).toISOString().slice(0, 10);
     if (day !== lookupDay) { lookupDay = day; lookupN = 0; }
     const key = kind + ":" + qc;
