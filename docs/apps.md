@@ -46,7 +46,7 @@ The bundle directory is the root of the app's address: the file `<bundle>/app.js
 
 | Path | What it is |
 | --- | --- |
-| `c/<slug>.html` | the map pages (Austria, nine cities, the world), marked `data-app="phone"`, the layer their first script |
+| `c/<slug>.html`, `<land>.html` | the map pages (the world, the nine cities and the capitals with live transit from `c/`, every country and capital as `scripts/pages.py` writes them), marked `data-app="phone"`, the layer their first script |
 | `404.html` | the not-found page |
 | `phone/app.json` | what the native side reads: the route table, the services for `/__up/`, the content types |
 | `phone/layer.mjs`, `phone/worker.mjs` | the layer, and `worker.js` with the layer's `fetch` and `caches` |
@@ -54,9 +54,10 @@ The bundle directory is the root of the app's address: the file `<bundle>/app.js
 
 Fields of `phone/app.json`:
 
-- `routes`: request path to file, for the pages: `/` and `/index.html` are Austria (`c/oesterreich.html`), `/wien`
-  and `/wien/` are Wien, the same for the other cities, `/welt` and `/welt/` the world, `/pixel/` the pixel map;
-  the legal pages (`/impressum` ...) when the build had them.
+- `routes`: request path to file, for the pages: `/`, `/index.html` and `/welt` are the world (`c/welt.html`), `/wien`
+  and `/wien/` are Wien, the same for the other cities, `/oesterreich` Austria as an island, `/deutschland`,
+  `/rom` ... the countries and capitals, the website's short addresses (`/germany`) the same page, `/pixel/` the
+  pixel map; the legal pages (`/impressum` ...) when the build had them.
 - `notFound`: the page for every path that is no file (`404.html`).
 - `types`: file extension to `Content-Type`. Every file in the bundle has one of these extensions, and every path is
   plain ASCII (`A-Z a-z 0-9 . _ - /`): nothing to decode.
@@ -72,9 +73,10 @@ Everything comes from one origin: the pages, every file and `/__up/`.
   never a real site). Intercept every request to it, in `shouldInterceptRequest` or with a `PathHandler` for `/`.
 - iOS: a scheme of the app's own through `WKURLSchemeHandler`, `tinymaps://app`.
 
-Open `<origin>/` for Austria, `<origin>/wien` for Wien, `<origin>/welt` for the world. The pages move between each
-other by themselves (to `/welt/`, to `/graz` ...), and the Austria page changes its path with
-`history.replaceState` when it flies into a city, so a reload asks `/graz`: the route table has it.
+Open `<origin>/` for the world, `<origin>/wien` for Wien, `<origin>/oesterreich` for Austria. The pages move between
+each other by themselves, and a page changes its path with `history.replaceState` when it flies into a city, so a
+reload asks `/graz`: the route table has it. The iOS app opens the world over the phone's own country (a script at
+document start sets `data-country` from the phone's region, as the Worker does online from the visitor's).
 
 ## Answering a request
 
@@ -425,6 +427,94 @@ Check on a phone set to another language that the page follows it.
 - Nothing of the iOS app has run yet: the virtual iPhone did not start on 2026-12-04 (its guest tools did not install),
   and installing on a phone waits for the owner. The Swift code compiles for iOS (xtool, iOS 26 SDK) and AppCore's
   tests, the ride engine's included, pass on Linux.
+
+## Siri, other apps and navigation with the screen locked (iOS)
+
+Design: Bogen file "tiny vienna", page "iOS App" (every screen and a written spec).
+
+### Opening the map from outside
+
+`Router.swift` (`AppRouter`) is the one way in for Siri, the Shortcuts app and other apps. It loads the map page open
+now (the world when none is) anew, with `?go=<n>` (so the web view really loads it) and a fragment the page reads at
+its start:
+
+| Fragment | What the page does |
+| --- | --- |
+| `#ziel=<lon,lat>&zn=<name>&navi&los` | the route there and the start sheet, which starts the navigation by itself after three seconds (`los`, only in the apps); the start button fills up as it counts, the other button stops it |
+| `#suche=<words>&navi&los` | the words searched as if typed: a saved place of that name, else the only place of the map with exactly that name, else the address search's answer when it gives one, is taken at once; more than one: the planner's list, the nearest first, and a tap goes on the same way |
+| `#ort=<lon,lat>&name=<name>` | the place's card, as a shared link opens it |
+| `#suche=<words>` | the same search without a navigation |
+
+The page sends the saved places (home, work, favourites) to the app on every change (`favs`), for Siri.
+
+### Siri
+
+`Intents.swift`: App Intents and App Shortcuts, German in the source (`CFBundleDevelopmentRegion` is `de`), English in
+`Localized/en.lproj/AppShortcuts.strings` and `Localizable.strings`. A sentence for Siri can hold no free words, only
+a value Siri knows beforehand (an entity or an enum), so:
+
+- "Navigiere mit tiny maps" / "Navigate with tiny maps": Siri asks "Wohin?" and takes any words (`#suche=`).
+- "Navigiere mit tiny maps nach Hause", "... zur Arbeit", "... zu <saved place>", "Zeig <saved place> in tiny maps".
+- "Beende die Navigation in tiny maps": ends a navigation without opening the app.
+- In the Shortcuts app every action takes free words.
+
+`INAlternativeAppNames` lets Siri hear "Tiny Maps" and "Tinymaps" as the app's name.
+
+Siri reads `Metadata.appintents` in the app, which Xcode makes after linking. On Linux the toolkit Tomacco installs
+(omarchy-apple-dev, `tools/appintentsmeta.py`) makes the same files from the `.swiftconstvalues` that the build already
+writes, and trains the sentences for the development language with Xcode's SiriSSUKitModel resources. Those come out
+of an Xcode `.xip` without unpacking it (the resources folder of `SiriSSUKitModel.framework`). Run it after every
+build, before signing:
+
+```sh
+python3 -I <toolkit>/tools/appintentsmeta.py --module-name TinyMaps --bundle-identifier at.nenaj.tinymaps \
+  --output xtool/TinyMaps.app --binary-file xtool/TinyMaps.app/TinyMaps --sdk-root <iPhoneOS.sdk> \
+  --xcode-version 27B52 --ssu-resources <SiriSSUKitModel resources> \
+  --const-values .build/out/Intermediates.noindex/TinyMaps.build/Debug-iphoneos/TinyMaps-t.build/Objects-normal/arm64/*.swiftconstvalues
+```
+
+### Navigation with the screen locked
+
+WebKit stops the page's scripts when the iPhone is locked. So once a navigation starts in the app, the app says every
+move itself, also while the page is in front, each only once (`NavEngine` in AppCore, tested with `swift test`, and
+`NavController`). The rules are the page's (`navUpdate`, `announce` in `site/app.js`): the position projected onto the
+route, one announcement per distance band (a car 500, 200 and 50 m ahead, a bike 200, 60 and 15, on foot 80 and 15),
+two moves close together as one sentence, the destination once ahead (car and bike) and on arrival, off the route
+twice in a row means a new route. A move that first comes up nearer than its band is said with its distance in steps
+of 50 m.
+
+Messages (`window.__tinymaps.post`, and `tinymaps` events back):
+
+- `nav.start` (the route's line and steps, the profile, the destination, the voice's language and the page's words:
+  the moves by type and direction, the sentence patterns, the distances as said), `nav.route` after the page planned
+  again, `nav.stop` when it ends, `nav.voice` for the announcements switch, `nav.hello` when the page comes back.
+- `nav.need` asks the page for the sentences of the route, nearest first; the page renders them with its own voice
+  and answers each with `nav.clip` (text and WAV). A sentence without its clip is said by the phone's speech engine.
+- The page's other words while navigating (a speed camera, the bike pushed) go to the app as `nav.say`.
+- Off the route while the page sleeps, the app asks FOSSGIS OSRM itself (`routing.openstreetmap.de`, the app's user
+  agent) and hands the route to the page as `nav.rerouted` when it is back; the page in front plans again itself.
+- `nav.ended` (arrived, or Siri ended it).
+
+Core Location runs in the background for it (`allowsBackgroundLocationUpdates`, no automatic pause, the blue
+indicator, "While Using" is enough); each announcement sets the audio session to `.playback`, mode `.voicePrompt`,
+with `.duckOthers` and `.interruptSpokenAudioAndMixWithOthers`, and deactivates it after with
+`.notifyOthersOnDeactivation`, so the music comes back up. Only with a voice for the page's language and the
+announcements on.
+
+### The default navigation app (EU)
+
+In the EU, from iOS 18.4, Settings > Apps > Default Apps > Navigation may name tiny maps. Apple's requirements: the
+entitlement `com.apple.developer.navigation-app` (in `TinyMaps.entitlements`; the App ID needs the capability "Default
+Navigation", which the App Store Connect API cannot switch on: tick it in the developer portal), the URL scheme
+`geo-navigation` (Info.plist), and the background mode `location`. Other apps then hand routes and places over as
+`geo-navigation:///directions?destination=...` (with `source` and `waypoint`) and
+`geo-navigation:///place?coordinate=<lat,lng>` or `?address=...` (`GeoNavigation` in AppCore, tested). A coordinate
+becomes `#ziel=`, words become `#suche=`; the route always starts where the phone is, and stops on the way are not
+taken yet. No travel mode comes along: the one picked last in the map applies.
+
+xtool's development signing cannot carry this entitlement (it uses an App ID of its own). A development build for
+`at.nenaj.tinymaps` is signed with a development certificate and profile from the App Store Connect API
+(omarchy-apple-dev `tools/provision-dev.py` and `tools/sign-dev.sh`).
 
 ## Links that open the app
 
