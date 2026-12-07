@@ -59,6 +59,53 @@ the minibuses of the B lines as 12 m Citaros. Drawn after photos and model sheet
 bus livery and door counts, the TW 500's and TW 400's doors and colours, the E2's livery, the V and Silberpfeil
 fronts. The colours below are eyeballed.
 
+## Articulation (December 2026)
+
+How the articulated vehicles are carried, and so how they bend (site/vehicles.mjs, `articulate`; each part's `run`
+and `sup`, its supports in metres from its back):
+
+| Type | What carries each part | In the model |
+|---|---|---|
+| ULF A / B | Modules hung on portals between them; each portal carries one pair of independent wheels and is steered radially; the bow and stern portals are pivoted, the end modules are carried at their portal only ("Je ein Modul ist an einem Portal aufgehängt, das nächste an diesem aufgesattelt", de.wikipedia "Ultra Low Floor") | Middle modules on the two portals at their ends (`two`, both supports at the joints); the portal turned by half the bend (radial on a steady curve), a rigid 0.36 m frame with a 0.27 m bellows to each module; end modules (`end`) turned from their portal as far as their neighbour on the other side is |
+| Flexity Wien (D) | Five modules, bogies under 1, 3 and 5, 2 and 4 hung between them (drawing [13]); the bogies turn at most 2.5 degrees against their bodies (de.wikipedia "Straßenbahn Wien Type D (2017)"), so a bogie module points along the track at its bogie | 1, 3, 5 `one` (bogie at 3.2, 2.35 and 4.1 m from the module's back: estimated), 2 and 4 `hung` between the joints of their neighbours |
+| E2 + c5 | Six-axle articulated car after the Duewag type: front bogie, a shared (Jakobs) bogie under the joint, rear bogie (de.wikipedia "Straßenbahn Wien Type E"); the c5 a trailer on two bogies, coupled | A on its front bogie and the joint, B on the joint and its rear bogie; the c5 on its own two bogies, found from the coupler |
+| TW 500 (Flexity 2) | Bo'2'Bo', bogies under modules 1, 3, 5 [20] | As the Flexity Wien; two units coupled |
+| TW 400, U6 T1 | Unverified (three sections; the T1 has bogies under its middle section in the model) | Simplified: each end section on its outer bogie and the joint, the middle section on both joints |
+| Citaro G | Front (steered) and middle axle under the front section, the rear section on one driven axle pushing at the turntable behind the middle axle | Front section on its two axles; rear section pulled at the turntable as a trailer (its axle rolls towards it), the joint stopping at 50 degrees |
+| U-Bahn V, X, U11 | Cars on two bogies each (bogie centres 3.125 m from the car ends [1]), coupled | Each car on its two bogies, the next one found from the coupler behind |
+| Trains (site/trains.mjs) | Cars on two bogies, or on shared bogies | As before: each car on two axles of its own by distance along its track (wide curves; their shared-bogie cars are drawn with the bogies at their ends, which a chain from the joints would swing out of line); only their gangways now bend |
+
+Supports are put on the course by straight distance (chord) from the front, so neighbours always meet in their joint's
+middle and a rigid part never stretches in a bend. A city's vehicles drive on a smoothed course (rail: averaged over
+1.5 m, buses 2.5 m as before); where the drawn course turns tighter than the vehicle can (a track under 14 m, a bus
+course under 6 m, measured over 4 m: corners cut short in the timetable's shapes), it is eased until it does not. Of
+Wien's 1,873 km of tram courses 0.04 % move more than 25 cm, at seven corners more than a metre (line 10 at 16.2984,
+48.1864 3.9 m; line 9 at 16.3275, 48.2188 and 16.3316, 48.2261 2.1 m; lines 11, 18, 12, 62 1.1 to 1.4 m); of the bus
+courses 0.7 % more than 25 cm (most of it the smoothing as before). A course turning back on itself (a stub or a
+hairpin at a terminus, as line 18's at 16.3390, 48.1964) is left as it is: a vehicle on it folds as before.
+
+The joints: 0.5 m between the Flexity's, the E2's and the Badner Bahn's modules (the modules shortened to keep their
+lengths), the ends there rounded in plan so that two modules clear each other up to the bend they must take (36 to 38
+degrees on a 14 m course), the bellows 1.48 m wide inside them (the Flexity's gangway opening is 1.44 m); the ULF's
+ends rounded for its portal; the articulated bus 0.8 m with its ends rounded for 50 degrees. Every joint's bellows
+is drawn bent (CAR_VS): stretched on the outside of the bend, folded on the inside. Between coupled cars (the
+U-Bahn's gangways) the two ends do not meet in one point, as a coupler has a pivot at each car: the gangway is bent
+about the gap's middle and stands up to 0.36 m out of line with the car behind on the U-Bahn's tightest drawn curve
+(about 43 m; not fixed: the instance has no room for the offset). Bodies lean a little out of a bend
+(at most 1.7 degrees, by speed and curvature). Wheels: the Flexity's and the TW 500's bogies show under their skirts
+close up, the E2's shared bogie sits under its joint (drawn with B: its wheels and a short frame only, which stay
+under A's rounded end in a bend).
+
+Checked by `node scripts/test_articulation.mjs [old vehicles.mjs]`: every type through the tightest curves of its own
+lines (and drawn arcs of 18 and 15 m, a bus's of 10 and 8 m, six train types on arcs of 150 and 300 m), every 10 cm:
+no two parts' outlines (from their built shapes) overlap, neighbours meet in their joint, no bellows folds inside out,
+no part turns more than 1.5 degrees per 5 cm, nothing NaN past the courses' ends; and every metre of every tram and
+bus course against the drawn one. Before (December 2026, the old placement on the old shapes): the Flexity's modules
+overlapped in 12,190 of 23,623 frames (up to 0.61 m deep) and its joints came up to 0.75 m apart, the E2's 4,745 of
+15,767 (0.43 m), the TW 500's and TW 400's about 6,300 each, the Citaro G's 4,059 of 17,311 (1.18 m, its joint bent to
+99 degrees), the ULF's joints up to 0.59 m apart; after: none (the Citaro G's joint stops at 50).
+`scripts/articulation_shots.mjs` draws frame strips of the same curves (scripts/articulation.html).
+
 ## Colours
 
 No published Wiener Linien vehicle paint code was found. Anchors: City of Vienna red #FF0000, RAL 3028 [28] (city
