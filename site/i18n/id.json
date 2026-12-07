@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Tampilkan semua lagi",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Hanya pemandangan. Ketuk tampilan untuk menampilkan semuanya lagi.",
   "Hitzeschutz": "Perlindungan panas",
-  "Automatisch": "Otomatis",
   "Nach 30 Min.": "Setelah 30 menit",
   "Aus": "Mati",
   "In der Nähe": "Di sekitar",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: yang terdekat {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sebagai teks: daftar “Di sekitar”, tombol {key}.",
   "Zur Liste „In der Nähe“": "Ke daftar “Di sekitar”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Untuk saat ini daftar hanya mengenal tempat di Austria."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Untuk saat ini daftar hanya mengenal tempat di Austria.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Bentuk yang bersih seperti di gim video. Memuat sedikit data."
  },
  "cats": {
   "sehenswert": "Tempat wisata",

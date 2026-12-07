@@ -5,7 +5,7 @@
   "An": "Koma",
   "Mehr": "Meira",
   "Ansicht": "Sýn",
-  "Automatisch": "Sjálfvirk",
+  "Automatisch": "Sjálfvirkt",
   "3D folgen": "3D eftirfylgni",
   "Nah": "Nærmynd",
   "2D in Fahrtrichtung": "2D í akstursstefnu",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Sýna allt aftur",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Aðeins útsýnið. Ýttu á myndina til að sýna allt aftur.",
   "Hitzeschutz": "Hitavörn",
-  "Automatisch": "Sjálfvirkt",
   "Nach 30 Min.": "Eftir 30 mín.",
   "Aus": "Slökkt",
   "In der Nähe": "Í grennd",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: næst er {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sem texti: listinn „Í grennd“, lykill {key}.",
   "Zur Liste „In der Nähe“": "Á listann „Í grennd“",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Enn sem komið er þekkir listinn aðeins staði í Austurríki."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Enn sem komið er þekkir listinn aðeins staði í Austurríki.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "להציג הכול שוב",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "רק הנוף. הקש על התצוגה כדי להציג הכול שוב.",
   "Hitzeschutz": "הגנה מפני התחממות",
-  "Automatisch": "אוטומטי",
   "Nach 30 Min.": "אחרי 30 דק׳",
   "Aus": "כבוי",
   "In der Nähe": "בקרבת מקום",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: הקרוב ביותר הוא {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "כטקסט: הרשימה „בקרבת מקום“, מקש {key}.",
   "Zur Liste „In der Nähe“": "לרשימה „בקרבת מקום“",
-  "Die Liste kennt bisher nur Orte in Österreich.": "בינתיים הרשימה מכירה רק מקומות באוסטריה."
+  "Die Liste kennt bisher nur Orte in Österreich.": "בינתיים הרשימה מכירה רק מקומות באוסטריה.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "צורות נקיות כמו במשחק וידאו. טוען מעט נתונים."
  },
  "cats": {
   "sehenswert": "אתרים",

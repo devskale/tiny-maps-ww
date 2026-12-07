@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Näytä kaikki taas",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vain näkymä. Napauta näkymää, niin kaikki näkyy taas.",
   "Hitzeschutz": "Lämpösuojaus",
-  "Automatisch": "Automaattinen",
   "Nach 30 Min.": "30 min kuluttua",
   "Aus": "Pois",
   "In der Nähe": "Lähellä",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: lähimpänä {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstinä: luettelo ”Lähellä”, näppäin {key}.",
   "Zur Liste „In der Nähe“": "Luetteloon ”Lähellä”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Luettelo tuntee toistaiseksi vain Itävallan paikat."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Luettelo tuntee toistaiseksi vain Itävallan paikat.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selkeät muodot kuin videopelissä. Lataa vähän dataa."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Прикажи све поново",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Само поглед. Додирни поглед да поново прикажеш све.",
   "Hitzeschutz": "Заштита од прегревања",
-  "Automatisch": "Аутоматски",
   "Nach 30 Min.": "После 30 мин",
   "Aus": "Искључено",
   "In der Nähe": "У близини",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: најближе је {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Као текст: листа „У близини”, тастер {key}.",
   "Zur Liste „In der Nähe“": "На листу „У близини”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Листа засад познаје само места у Аустрији."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Листа засад познаје само места у Аустрији.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Јасни облици као у видео-игри. Учитава мало података."
  },
  "cats": {
   "sehenswert": "Знаменитости",

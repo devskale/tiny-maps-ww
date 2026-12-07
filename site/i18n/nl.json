@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Alles weer tonen",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Alleen het uitzicht. Tik op het beeld om alles weer te tonen.",
   "Hitzeschutz": "Hittebescherming",
-  "Automatisch": "Automatisch",
   "Nach 30 Min.": "Na 30 min",
   "Aus": "Uit",
   "In der Nähe": "In de buurt",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: het dichtstbij is {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Als tekst: de lijst ‘In de buurt’, toets {key}.",
   "Zur Liste „In der Nähe“": "Naar de lijst ‘In de buurt’",
-  "Die Liste kennt bisher nur Orte in Österreich.": "De lijst kent voorlopig alleen plaatsen in Oostenrijk."
+  "Die Liste kennt bisher nur Orte in Österreich.": "De lijst kent voorlopig alleen plaatsen in Oostenrijk.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Strakke vormen zoals in een videogame. Laadt weinig gegevens."
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

@@ -5,7 +5,7 @@
   "An": "Ankomst",
   "Mehr": "Mer",
   "Ansicht": "Vy",
-  "Automatisch": "Automatisk",
+  "Automatisch": "Automatiskt",
   "3D folgen": "3D-följ",
   "Nah": "Nära",
   "2D in Fahrtrichtung": "2D i färdriktningen",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Visa allt igen",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bara utsikten. Tryck på bilden för att visa allt igen.",
   "Hitzeschutz": "Värmeskydd",
-  "Automatisch": "Automatiskt",
   "Nach 30 Min.": "Efter 30 min",
   "Aus": "Av",
   "In der Nähe": "I närheten",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: närmast är {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som text: listan ”I närheten”, tangent {key}.",
   "Zur Liste „In der Nähe“": "Till listan ”I närheten”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Än så länge känner listan bara till platser i Österrike."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Än så länge känner listan bara till platser i Österrike.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rena former som i ett tv-spel. Laddar lite data."
  },
  "cats": {
   "sehenswert": "Sevärdheter",

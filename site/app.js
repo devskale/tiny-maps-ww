@@ -11284,15 +11284,20 @@ $("photoBtn")?.addEventListener("click", async () => {
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
+// (under the two pictures only the chosen style's words: the other's would describe what is not on screen)
+function lookNotes() {
+  const m = lookMini();
+  $("noteLookSpiel").hidden = m; $("noteLook").hidden = !m; $("noteLookWorld").hidden = !(m && WORLD);
+}
 for (const r of document.querySelectorAll('input[name="look"]')) {
   r.checked = r.value === (lookMini() ? "mini" : "spiel");
-  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); });
 }
 applyLook();
+lookNotes();
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {
-  $("noteLookWorld").hidden = false;
   map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
 }
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "모두 다시 표시",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "풍경만 보입니다. 화면을 탭하면 모두 다시 표시됩니다.",
   "Hitzeschutz": "발열 보호",
-  "Automatisch": "자동",
   "Nach 30 Min.": "30분 후",
   "Aus": "끔",
   "In der Nähe": "주변",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: 가장 가까운 곳은 {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "텍스트로: ‘주변’ 목록, {key} 키.",
   "Zur Liste „In der Nähe“": "‘주변’ 목록으로",
-  "Die Liste kennt bisher nur Orte in Österreich.": "이 목록은 아직 오스트리아의 장소만 알고 있습니다."
+  "Die Liste kennt bisher nur Orte in Österreich.": "이 목록은 아직 오스트리아의 장소만 알고 있습니다.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다."
  },
  "cats": {
   "sehenswert": "명소",
