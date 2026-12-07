@@ -74,6 +74,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
+  phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
+  another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
+  Following keeps it in that same free part
 - Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
@@ -118,9 +122,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Würstelstände have a new blip: a hot dog in its bun with both ends of the sausage showing, in place of the lone
+  sausage with a line across it; on the map, the radar, the legend, the cards and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- No more lag just before the navigation's flight in lands: the map's tiles come in the middle of the move, not at
+  its end, and the trains (not shown while navigating) no longer load their regions then
 - Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
 - Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
@@ -209,6 +217,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
+  others they count requests under a pseudonym with a key that changes every day, and every server drops a minute's
+  counts within seconds of the minute's end (the aircraft search's hourly share after its hour)
+- Navigating to a far destination, the map asks for your start's town only with your position rounded to about a
+  kilometre
+- The parking spot kept after a drive by car is deleted from the browser once it is a day old
+- A shared link never carries your own position: a view around you, or framed on a route from where you are, goes in
+  rounded to about a kilometre, and a place or route shared from it looks at the place or the goal instead (a parking
+  spot you share yourself still names where you parked)
 - "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
   the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
   rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
@@ -233,6 +250,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - "Stimmt etwas nicht?" stands on the keyboard and keeps the text field and the send button in view
 - On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
+- Settings: under the map styles only the chosen style is described, the game look now with its own words.
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
 - On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
 - A tram in the colours of one of my projects no longer adds a line about it to its card.

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "نمایش دوبارهٔ همه",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "فقط منظره. برای نمایش دوبارهٔ همه، روی تصویر بزنید.",
   "Hitzeschutz": "محافظت در برابر گرما",
-  "Automatisch": "خودکار",
   "Nach 30 Min.": "پس از ۳۰ دقیقه",
   "Aus": "خاموش",
   "In der Nähe": "نزدیک",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: نزدیک‌ترین {name}، {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "به صورت متن: فهرست «نزدیک»، کلید {key}.",
   "Zur Liste „In der Nähe“": "به فهرست «نزدیک»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "این فهرست فعلاً فقط مکان‌های اتریش را می‌شناسد."
+  "Die Liste kennt bisher nur Orte in Österreich.": "این فهرست فعلاً فقط مکان‌های اتریش را می‌شناسد.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

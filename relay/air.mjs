@@ -36,6 +36,20 @@ import WORLD_AIRPORTS from "./world-airports.json" with { type: "json" };
 
 const R = Math.PI / 180, NM = 1852, FT = 0.3048, KT = NM / 3600;
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
+// The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
+// is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
+// counts under the pseudonym, and those are dropped as soon as they have run out
+export function pseudonyms(clock = Date.now) {
+  let key = null, day = NaN;
+  return async (ip) => {
+    ip = String(ip || "?");
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    const d = Math.floor(clock() / 86400000);
+    if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
+    return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+}
 
 // the regions the relay reads: a middle and a radius (at most 250 nautical miles, the sources' limit) and how often
 // while someone looks at them. Vienna's airport often, all Austria and its neighbours every few seconds, the other
@@ -1608,6 +1622,8 @@ export function createRelay(opts = {}) {
   // What one address may take of the two budgets everyone shares (adsb.lol's day's tracks and its search, see
   // traceOf and lookup): 40 new tracks and 30 searches an hour. Without it one caller asking for one made-up
   // aircraft after the other had the day's 400 tracks and 150 searches used up within a minute, for everyone
+  // (counted under the visitor's pseudonym, see pseudonyms, never the address; an hour's count dropped once the hour is
+  // over, see prune)
   const spent = new Map();
   function spend(ip, what, max) {
     const k = what + ip, now = clock();
@@ -1618,6 +1634,16 @@ export function createRelay(opts = {}) {
     if (spent.size > 5000) spent.delete(spent.keys().next().value);
     return c.n <= max;
   }
+  // the counts that have run out dropped every ten seconds: a second's count of questions within seconds, an hour's
+  // share of the tracks and searches once its hour is over
+  const pseudonym = pseudonyms(clock);
+  function prune() {
+    const now = clock(), sec = Math.floor(now / 1000);
+    for (const [k, c] of perIp) if (c.sec !== sec) perIp.delete(k);
+    for (const [k, c] of spent) if (now - c.at > 3600000) spent.delete(k);
+  }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   async function reply(req, body, maxAge, status = 200) {
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff",
@@ -1932,12 +1958,12 @@ export function createRelay(opts = {}) {
     // (behind a Cloudflare Tunnel every request comes from 127.0.0.1: AIR_TRUST_PROXY=1 takes the visitor's address
     // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
     const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
-    let ip = proxied || info?.remoteAddr?.hostname || "?";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
+    // Worker does)
+    const ip = await pseudonym(proxied || info?.remoteAddr?.hostname || "?");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
-    if (perIp.size > 10000) perIp.clear();
+    if (perIp.size > 10000) prune();
     const key = path + url.search, kept = answers.get(key);
     if (kept && clock() - kept.at < 1000 && path === "/") return reply(req, kept.body, 1);
     if (path === "/" || path === "") {
@@ -2049,7 +2075,7 @@ export function createRelay(opts = {}) {
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _farShown: farShown, _boards: boards, _tick: tick, _track: track,
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); clearInterval(pruneLoop); }, _perIp: perIp, _spent: spent, _prune: prune, _store: store, _farShown: farShown, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
     _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _learntOf: learntOf, _loadLearnt: loadLearnt, _saveCallsigns: saveCallsigns,
     _metarTick: metarTick, _metars: metars, _metarWanted: metarWanted };

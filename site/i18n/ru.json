@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Показать всё снова",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Только вид. Коснитесь вида, чтобы снова всё показать.",
   "Hitzeschutz": "Защита от перегрева",
-  "Automatisch": "Автоматически",
   "Nach 30 Min.": "Через 30 мин",
   "Aus": "Выкл.",
   "In der Nähe": "Рядом",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: ближе всего {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Текстом: список «Рядом», клавиша {key}.",
   "Zur Liste „In der Nähe“": "К списку «Рядом»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Пока список знает только места в Австрии."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Пока список знает только места в Австрии.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чёткие формы, как в видеоигре. Загружает мало данных."
  },
  "cats": {
   "sehenswert": "Достопримечательности",

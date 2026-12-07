@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Εμφάνιση όλων ξανά",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Μόνο η θέα. Πάτησε τη θέα για να εμφανιστούν ξανά όλα.",
   "Hitzeschutz": "Προστασία από υπερθέρμανση",
-  "Automatisch": "Αυτόματα",
   "Nach 30 Min.": "Μετά από 30 λεπτά",
   "Aus": "Ανενεργό",
   "In der Nähe": "Κοντά",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: πιο κοντά είναι το {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ως κείμενο: η λίστα «Κοντά», πλήκτρο {key}.",
   "Zur Liste „In der Nähe“": "Στη λίστα «Κοντά»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Προς το παρόν η λίστα γνωρίζει μόνο μέρη στην Αυστρία."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Προς το παρόν η λίστα γνωρίζει μόνο μέρη στην Αυστρία.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Καθαρά σχήματα όπως σε βιντεοπαιχνίδι. Φορτώνει λίγα δεδομένα."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

@@ -29,6 +29,20 @@
 // read while the map asks for its trains).
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
+// The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
+// is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
+// counts under the pseudonym, and those are dropped as soon as they have run out
+export function pseudonyms(clock = Date.now) {
+  let key = null, day = NaN;
+  return async (ip) => {
+    ip = String(ip || "?");
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    const d = Math.floor(clock() / 86400000);
+    if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
+    return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+}
 
 /* ---------- GTFS-Realtime, enough of it: TripUpdates and VehiclePositions ---------- */
 function* fields(b, i = 0, end = b.length) {
@@ -276,7 +290,7 @@ export function createRailRelay(opts = {}) {
     // TFL.perIp a minute caused by one address (made-up stops cannot use up everyone's minute)
     const minute = Math.floor(now / 60000), mine = ipReads.get(ip)?.m === minute ? ipReads.get(ip) : { m: minute, n: 0 };
     ipReads.set(ip, mine);
-    if (ipReads.size > 10000) ipReads.clear();
+    if (ipReads.size > 10000) prune();
     const due = list.filter(([, S]) => !S.pending && now - S.at >= TFL.every && now - S.tried >= Math.min(600000, TFL.every * 2 ** Math.min(S.fails, 5)) && !(S.gone && now - S.gone < 3600000))
       .sort((a, b) => a[1].at - b[1].at);
     for (const [id, S] of due) { if (mine.n >= TFL.perIp || !room()) break; mine.n++; readStop(id, S); }
@@ -331,7 +345,16 @@ export function createRailRelay(opts = {}) {
     }
     return new Response(data, { status, headers });
   }
-  const perIp = new Map();
+  // (counted under the visitor's pseudonym, see pseudonyms, never the address; the counts that have run out, a second's
+  // and a minute's, dropped every ten seconds)
+  const perIp = new Map(), pseudonym = pseudonyms(clock);
+  function prune() {
+    const now = clock(), sec = Math.floor(now / 1000), minute = Math.floor(now / 60000);
+    for (const [k, c] of perIp) if (c.sec !== sec) perIp.delete(k);
+    for (const [k, c] of ipReads) if (c.m !== minute) ipReads.delete(k);
+  }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) || "/" : url.pathname;
@@ -339,12 +362,12 @@ export function createRailRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     // (at most 5 questions a second from one address)
     const proxied = env("RAIL_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
-    let ip = proxied || info?.remoteAddr?.hostname || "?";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
+    // Worker does)
+    const ip = await pseudonym(proxied || info?.remoteAddr?.hostname || "?");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
-    if (perIp.size > 10000) perIp.clear();
+    if (perIp.size > 10000) prune();
     if (path === "/health") return reply(req, { ok: true, ...stats, london: tflOn ? { stops: stops.size, fresh: [...stops.values()].filter((S) => S.at && clock() - S.at <= TFL.keep).length, lastMinute: (room(), spent.length), perMin: tflLimit(), paused: Math.max(0, Math.round((tflPause - clock()) / 1000)) } : null, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
     if (path.startsWith("/raw/")) {
       const id = path.slice(5), S = raws[id];
@@ -387,7 +410,7 @@ export function createRailRelay(opts = {}) {
     }
     return reply(req, { now: Math.round(now / 1000), src, t }, 5);
   }
-  return { handle, close() { clearInterval(loop); }, _state: state, _read: read, _raws: raws, _stops: stops };
+  return { handle, close() { clearInterval(loop); clearInterval(pruneLoop); }, _perIp: perIp, _ipReads: ipReads, _prune: prune, _state: state, _read: read, _raws: raws, _stops: stops };
 }
 
 if (import.meta.main) {

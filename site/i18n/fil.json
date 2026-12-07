@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Ipakita ulit ang lahat",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tanawin lang. I-tap ang tanawin para ipakita ulit ang lahat.",
   "Hitzeschutz": "Proteksiyon sa init",
-  "Automatisch": "Awtomatiko",
   "Nach 30 Min.": "Pagkalipas ng 30 min",
   "Aus": "Naka-off",
   "In der Nähe": "Malapit",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: pinakamalapit ang {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Bilang text: ang listahang “Malapit”, key {key}.",
   "Zur Liste „In der Nähe“": "Pumunta sa listahang “Malapit”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Sa ngayon, mga lugar lang sa Austria ang alam ng listahan."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Sa ngayon, mga lugar lang sa Austria ang alam ng listahan.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Malinis na hugis gaya sa video game. Kaunting data lang."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",
