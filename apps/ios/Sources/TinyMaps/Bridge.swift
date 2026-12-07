@@ -51,7 +51,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "voice.kind":
             VoiceChoice.system = (body["kind"] as? String) == "system"
         case "log":
-            NSLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
+            tmLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
         case "page.ready":
             // the map is up (an update on trial is confirmed by this)
             UpdateManager.shared.pageReady()

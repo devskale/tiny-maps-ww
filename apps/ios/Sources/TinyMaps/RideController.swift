@@ -342,7 +342,7 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         }
         // (no clip: Apple's speech only when the person chose it in the settings, else nothing is said)
         guard VoiceChoice.system else {
-            NSLog("tiny maps voice: silent (no clip, ride): %@", item.text)
+            tmLog("tiny maps voice: silent (no clip, ride): %@", item.text)
             after()
             return
         }
