@@ -51,6 +51,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "favs":
             // the saved places of the map, for Siri (Intents.swift)
             Places.update(body["list"])
+        case let m where m.hasPrefix("mic."):
+            // the voice search's microphone (MicController)
+            MicController.shared.fromPage(body)
         case let nav where nav.hasPrefix("nav."):
             // navigation that goes on with the screen locked (NavController)
             NavController.shared.fromPage(body)
@@ -64,6 +67,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
 
     /// A new page took the web view's place (or its process ended): whatever the old one asked for ends with it
     func pageGone() {
+        MicController.shared.stop()
         wanted.removeAll()
         location.stopUpdatingLocation()
         UIApplication.shared.isIdleTimerDisabled = false

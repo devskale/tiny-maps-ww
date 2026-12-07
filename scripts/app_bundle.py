@@ -116,7 +116,9 @@ def main():
     # pages.py writes c/, m/ and p/ anew; hidden files and tool folders stay behind
     def leave(d, names):
         top = os.path.normpath(d) == os.path.normpath(SITE)
-        return [n for n in names if n.startswith(".") or n in ("pois.json", "details.json") or (top and n in ("c", "m", "p"))]
+        # (the voice search's speech models, site/asr, about 245 MB for nine languages, stay out: the app fetches the
+        # page's language on first use from the website, manifest "remote", see docs/apps.md)
+        return [n for n in names if n.startswith(".") or n in ("pois.json", "details.json") or (top and n in ("c", "m", "p", "asr"))]
     shutil.copytree(SITE, www, ignore=leave)
     # the data that is not in the repository: from --data when this checkout has none of it
     have = {}
@@ -228,6 +230,7 @@ def main():
     stamp = re.search(r'const V = "([0-9a-z]+)"', open(os.path.join(www, "app.js")).read()).group(1)
     app = {"_about": "Read by the Android and iOS apps and by local/phone/serve.mjs; what each field means is in docs/apps.md.",
            "format": 1, "stamp": stamp, "notFound": "404.html", "routes": routes,
+           "remote": {"prefix": "/asr/", "base": "https://maps.nenaj.at"},
            "upstream": {"path": "/__up/", "hosts": sorted([*UPSTREAM, *used.values()]), "userAgent": USER_AGENT, "timeoutSeconds": 20,
                         "maxRedirects": 3, "origins": {host: RELAY_ORIGIN for host in used.values()}},
            "types": TYPES}

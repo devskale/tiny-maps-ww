@@ -98,6 +98,9 @@
 	<!-- asked when the location button or navigation is first pressed; the German text is in Localized/de.lproj -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>I show on the map where you are, start routes and navigation there, and announce the stops while you ride along, also with the app closed. Your location stays on your iPhone.</string>
+	<!-- asked at the first tap on the microphone in the search field (the voice search records in the app, MicController) -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>tiny maps recognises your speech for the search right on the iPhone. The recording does not leave the device.</string>
 	<!-- asked once, after the first ride along with announcements ended at its stop (RideController): with Always, iOS
 	     can wake the app at the stop should it have ended the app meanwhile -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

@@ -524,6 +524,20 @@ xtool's development signing cannot carry this entitlement (it uses an App ID of 
 `at.nenaj.tinymaps` is signed with a development certificate and profile from the App Store Connect API
 (omarchy-apple-dev `tools/provision-dev.py` and `tools/sign-dev.sh`).
 
+### Voice search in the app
+
+The page on `tinymaps://app` is no secure context, so WebKit gives it no `getUserMedia` (and no AudioWorklet or
+Cache Storage). The app records instead (`MicController`: `AVAudioEngine`, converted to 16 kHz mono Float32, a block
+about every 64 ms) between `mic.start` and `mic.stop`, and bridge.js hands the blocks to the voice search
+(`window.__tinymaps.mic`; `site/voice-search.mjs` listen takes them as it takes the microphone's on the website).
+`NSMicrophoneUsageDescription` (German in `de.lproj`, English in `en.lproj`) is what iOS shows at the first tap.
+
+The speech models (`site/asr`, about 30 MB per language, nine languages) stay out of the bundle. `phone/app.json`
+names them as `remote` (`/asr/` from `https://maps.nenaj.at`): the page asks for `/asr/...` as for any file of the
+app, after its own question with the size; the app fetches the file from the website the first time (static files,
+no Worker request), checks it against the SHA-256 in `asr/manifest.json`, keeps it in Application Support (not in
+the backup) and serves it from there afterwards, also offline. ONNX Runtime comes with the voice in the bundle.
+
 ## Links that open the app
 
 A link to a map page of the website (maps.nenaj.at/, /wien, /graz ... and world.nenaj.at/) opens the same view in the

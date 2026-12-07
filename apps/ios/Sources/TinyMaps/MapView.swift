@@ -105,6 +105,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         RideController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         // navigating: the app's announcements and its new routes to this page (the navigation outlives the page)
         NavController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+        MicController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         NavController.shared.userAgent = manifest.upstream.userAgent
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }

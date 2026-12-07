@@ -7,6 +7,8 @@ public enum Answer: Equatable, Sendable {
     case file(path: String, status: Int)
     /// /__up/: a GET to this https address, for the page
     case upstream(URL)
+    /// not in the bundle, fetched once from the website and kept (manifest.remote): the path, and where it comes from
+    case remote(path: String, url: URL)
     /// refused before anything is read or asked: 403 (a host off the list), 405 (a method the app does not answer)
     case refused(status: Int, reason: String)
 }
@@ -48,6 +50,10 @@ public struct Router: Sendable {
         let decoded = path.removingPercentEncoding ?? ""
         let name = manifest.routes[decoded] ?? String(decoded.dropFirst())
         if Router.plain(name), isFile(name) { return .file(path: name, status: 200) }
+        if let r = manifest.remote, decoded.hasPrefix(r.prefix), Router.plain(name), manifest.routes[decoded] == nil,
+           let url = URL(string: r.base + "/" + name + (query.map { "?\($0)" } ?? "")) {
+            return .remote(path: name, url: url)
+        }
         return .file(path: manifest.notFound, status: 404)
     }
 

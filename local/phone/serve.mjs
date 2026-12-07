@@ -60,6 +60,7 @@ async function upstream(request, url) {
     }
   }
 }
+const REMOTE = {};
 const plain = (status, text) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 // one line per upstream request: what the test checks (every host on the list, none of nenaj.at)
 const log = (status, target, t0, note = "") => console.log(`up ${status} ${new URL(target).host} ${new URL(target).pathname} ${Date.now() - t0}ms ${note}`.trim());
@@ -76,5 +77,12 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1", onListen() { console.log(`app bu
   const name = APP.routes[path] || path.slice(1);
   const body = name && (await file(name));
   if (body) return new Response(request.method === "HEAD" ? null : body, { headers: { "Content-Type": types(name) } });
+  // files the bundle leaves out (the speech models): from the website, as the apps fetch and keep them (here in memory)
+  if (APP.remote && path.startsWith(APP.remote.prefix)) {
+    const got = (REMOTE[name + url.search] ??= fetch(APP.remote.base + "/" + name + url.search, { headers: { "User-Agent": APP.upstream.userAgent } })
+      .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
+    const data = await got;
+    if (data) return new Response(request.method === "HEAD" ? null : data, { headers: { "Content-Type": types(name), "Content-Length": String(data.byteLength) } });
+  }
   return new Response(request.method === "HEAD" ? null : await file(APP.notFound), { status: 404, headers: { "Content-Type": types(APP.notFound) } });
 });

@@ -5,7 +5,7 @@ import XCTest
 /// A manifest as scripts/app_bundle.py writes it, cut down to what the tests ask
 let testManifest: AppManifest = {
     let json = """
-    {"format": 1, "stamp": "test", "notFound": "404.html",
+    {"format": 1, "stamp": "test", "notFound": "404.html", "remote": {"prefix": "/asr/", "base": "https://maps.nenaj.at"},
      "routes": {"/": "c/oesterreich.html", "/index.html": "c/oesterreich.html", "/wien": "c/wien.html", "/wien/": "c/wien.html",
                 "/welt": "c/welt.html", "/welt/": "c/welt.html", "/pixel/": "pixel/index.html"},
      "upstream": {"path": "/__up/", "hosts": ["photon.komoot.io", "routing.openstreetmap.de", "valhalla1.openstreetmap.de", "www.wienerlinien.at"],
@@ -21,6 +21,15 @@ let router = Router(manifest: testManifest) { testFiles.contains($0) }
 
 final class RouterTests: XCTestCase {
     func get(_ path: String) -> Answer { router.answer(method: "GET", url: "tinymaps://app" + path) }
+
+    /// the speech models are not in the bundle: fetched from the website by their own path, with the query
+    func testFilesFromTheWebsite() {
+        XCTAssertEqual(get("/asr/de/encoder.onnx?v=abc"), .remote(path: "asr/de/encoder.onnx", url: URL(string: "https://maps.nenaj.at/asr/de/encoder.onnx?v=abc")!))
+        XCTAssertEqual(get("/asr/manifest.json"), .remote(path: "asr/manifest.json", url: URL(string: "https://maps.nenaj.at/asr/manifest.json")!))
+        // nothing that is not a plain path, and nothing outside the prefix
+        XCTAssertEqual(get("/asr/../app.js"), .file(path: "404.html", status: 404))
+        XCTAssertEqual(get("/other/x.onnx"), .file(path: "404.html", status: 404))
+    }
 
     func testPagesByTheRouteTable() {
         XCTAssertEqual(get("/"), .file(path: "c/oesterreich.html", status: 200))

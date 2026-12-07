@@ -14,6 +14,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     private let root: URL
     private let router: Router
     private let upstream: UpstreamClient
+    private let userAgent: String
     // the requests still being answered, by task: a task WebKit has stopped gets nothing more (WebKit would raise an
     // exception), and its request to a service is called off
     private var running: [ObjectIdentifier: Task<Void, Never>] = [:]
@@ -26,6 +27,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             return FileManager.default.fileExists(atPath: base.appendingPathComponent(path).path, isDirectory: &folder) && !folder.boolValue
         }
         self.upstream = UpstreamClient(manifest: manifest, transport: URLSessionTransport())
+        self.userAgent = manifest.upstream.userAgent
     }
 
     nonisolated static func isApp(_ url: URL) -> Bool {
@@ -42,7 +44,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         let answer = router.answer(method: method, url: url.absoluteString)
         let range = request.value(forHTTPHeaderField: "Range")
         let type = answer.filePath.map { router.manifest.contentType(of: $0) } ?? ""
-        let (root, upstream) = (self.root, self.upstream)
+        let (root, upstream, agent) = (self.root, self.upstream, self.userAgent)
         let key = ObjectIdentifier(task)
         running[key] = Task {
             let reply: Reply?
@@ -52,6 +54,13 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             case .upstream(let target):
                 reply = await upstream.ask(target).map { up in
                     Reply(status: up.status, headers: up.contentType.map { ["Content-Type": $0] } ?? [:], body: up.body)
+                }
+            case .remote(let path, let source):
+                // fetched from the website the first time, then kept (RemoteFiles); not to be had: 404, as online
+                if let file = await RemoteFiles.shared.file(path, from: source, userAgent: agent) {
+                    reply = await Self.read(file, status: 200, type: type, range: range, head: method == "HEAD")
+                } else {
+                    reply = .plain(404, "not on this device and not to be had now")
                 }
             case .file(let path, let status):
                 reply = await Self.read(root.appendingPathComponent(path), status: status, type: type, range: range, head: method == "HEAD")
@@ -106,6 +115,7 @@ struct Reply: Sendable {
 private extension Answer {
     var filePath: String? {
         if case .file(let path, _) = self { return path }
+        if case .remote(let path, _) = self { return path }
         return nil
     }
 }

@@ -158,13 +158,30 @@
   install("canShare", canShare);
   install("clipboard", clipboard);
   install("wakeLock", wakeLock);
+  /* ---------- the microphone for the voice search, recorded by the app (no getUserMedia on the app's address) ---------- */
+  // start(onSamples) resolves once the app records, or rejects with NotAllowedError when the microphone is not allowed;
+  // the samples come at 16 kHz, mono, as Float32Array blocks; stop() ends it
+  let micTake = null, micWait = null;
+  const decode = (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Float32Array(u.buffer); };
+  answers["mic.started"] = () => { micWait?.ok(); micWait = null; };
+  answers["mic.error"] = (m) => { micWait?.fail(new DOMException(m.message || "microphone", m.code === 1 ? "NotAllowedError" : "NotReadableError")); micWait = null; micTake = null; };
+  answers["mic.data"] = (m) => { if (micTake && m.pcm) call(micTake, decode(m.pcm)); };
+  const mic = Object.freeze({
+    start(onSamples) {
+      micTake = onSamples;
+      return new Promise((ok, fail) => { micWait = { ok, fail }; post({ op: "mic.start" }); });
+    },
+    stop() { micTake = null; post({ op: "mic.stop" }); },
+  });
+
   // the app's other messages (riding along: an announcement made, the ride over) reach the page as a "tinymaps" event;
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
-  const RIDE = /^(ride|nav)\.[a-z]+$|^favs$|^app\.sheet$/;
+  const RIDE = /^(ride|nav|mic)\.[a-z]+$|^favs$|^app\.sheet$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
     post: (m) => { if (m && RIDE.test(m.op)) post(m); },
+    mic,
   }) });
 })();

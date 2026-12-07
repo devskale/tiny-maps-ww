@@ -14,6 +14,14 @@ public struct AppManifest: Decodable, Sendable {
         public let origins: [String: String]?
     }
 
+    /// files the bundle leaves out and the app fetches on first use from the website, then keeps (the voice search's
+    /// speech models, 30 MB a language: site/asr). Older bundles have none
+    public struct Remote: Decodable, Sendable {
+        public let prefix: String
+        public let base: String
+    }
+
+    public let remote: Remote?
     public let format: Int
     public let stamp: String
     public let notFound: String
