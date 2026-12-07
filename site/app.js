@@ -4342,7 +4342,7 @@ function followZoomMax(w, pitch) {
    clear also where the vehicle will be in 1.5 and 3 s (a bus along a lane otherwise pumped the camera down and up eight
    to seventeen times a minute). A hand on the map makes its view the chosen one. Zooming in cannot help: the line from
    the camera rises at cot(tilt) at any zoom ---------- */
-const SIGHT = { every: 200, most: 20, turn: 10, hold: 3000, ahead: [1500, 3000], margin: 2, eye: 1.5, refresh: 3000, moved: 15, quiet: 1500 };
+const SIGHT = { every: 200, most: 20, floor: 10, turn: 10, hold: 3000, ahead: [1500, 3000], margin: 2, eye: 1.5, refresh: 3000, moved: 15, quiet: 1500 };
 // (the candidates, least change first: tilting less in steps of 5 degrees, then a turn of 5 or 10 degrees alone)
 const SIGHT_TRY = [...Array.from({ length: SIGHT.most / 5 + 1 }, (_, i) => [i * 5, 0]), [0, 5], [0, -5], [0, 10], [0, -10]];
 // the houses near the vehicle as drawn, in metres from a point beside it: those it can stand behind for a tilt 20
@@ -4399,7 +4399,8 @@ function sightBlocked(H, vx, vy, zoom, pitch, bearing, margin) {
 // the least change of the chosen view that clears the line at every one of the vehicle's places, or null
 function sightSolve(H, at, zoom, view, margin) {
   for (const [dp, db] of SIGHT_TRY) {
-    if (view.pitch - dp < 0) break;
+    // (never under 10 degrees: from 8 the houses are not drawn at all, see setBuildings)
+    if (dp && view.pitch - dp < SIGHT.floor) continue;
     if (at.every(([x, y]) => !sightBlocked(H, x, y, zoom, view.pitch - dp, view.bearing + db, margin))) return { dp, db };
   }
   return null;
@@ -4410,9 +4411,13 @@ function sightStep(f, T, now, dt, moving) {
   const pitch = map.getPitch(), bearing = map.getBearing();
   // (a hand, a key or an ease on the map: its tilt and turn are the chosen ones from then on, nothing changed meanwhile)
   if (moving) { S.quiet = now + SIGHT.quiet; return null; }
-  if (!S.view || (S.sent && (Math.abs(pitch - S.sent[0]) > 0.01 || Math.abs(((bearing - S.sent[1] + 540) % 360) - 180) > 0.01))) {
-    if (S.view) S.quiet = now + SIGHT.quiet;
-    S.view = { pitch, bearing }; S.cor = { dp: 0, db: 0 }; S.target = { dp: 0, db: 0 }; S.sent = [pitch, bearing];
+  // (each on its own: a turn by hand while the tilt is eased keeps the person's tilt, and the other way round)
+  if (!S.view) { S.view = { pitch, bearing }; S.sent = [pitch, bearing]; }
+  else if (S.sent) {
+    const tilted = Math.abs(pitch - S.sent[0]) > 0.01, turned = Math.abs(((bearing - S.sent[1] + 540) % 360) - 180) > 0.01;
+    if (tilted) { S.view.pitch = pitch; S.cor.dp = S.target.dp = 0; }
+    if (turned) { S.view.bearing = bearing; S.cor.db = S.target.db = 0; }
+    if (tilted || turned) { S.quiet = now + SIGHT.quiet; S.sent = [pitch, bearing]; }
   }
   const cost = (c) => c.dp + 2 * Math.abs(c.db), cur = S.cor, zoom = map.getZoom();
   // (only on the ground and above it (not an aircraft aloft, not a U-Bahn in its tunnel), close enough for the houses,

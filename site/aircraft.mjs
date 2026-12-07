@@ -874,7 +874,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // (selHex: the aircraft whose card is open: kept at every zoom, also further out than the others are shown, never
   // thinned out, and asked of the relay by name like the one flown along with)
   let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null, selHex = null;
-  // (the aircraft followed, see xray(); its model and its number among that model's in this frame)
+  // (the aircraft followed, see xray(); its model and its place in this frame's instances)
   let xrayHex = null, xrayMi = -1, xrayI = 0;
   const km = (la1, lo1, la2, lo2) => {
     const a = Math.sin(((la2 - la1) * R) / 2) ** 2 + Math.cos(la1 * R) * Math.cos(la2 * R) * Math.sin(((lo2 - lo1) * R) / 2) ** 2;
@@ -1311,7 +1311,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
           // house, at 60 %, as a followed vehicle's x-ray (vehicles.mjs)
           if (xrayMi >= 0 && !sep) {
             gl.depthFunc(gl.GREATER); gl.blendColor(0, 0, 0, 0.6); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-            drawMesh(xrayMi, starts[xrayMi] + xrayI, 1);
+            drawMesh(xrayMi, xrayI, 1);
             gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           }
           for (let mi = 0; mi < SHADOW; mi++) drawMesh(mi, starts[mi], counts[mi]);
