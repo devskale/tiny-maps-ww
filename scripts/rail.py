@@ -695,28 +695,46 @@ def merge(feeds, stops):
             continue
         numbered = next((T for T in G if conf[T["feed"]]["numbers"] == "trip" and T["num"]), None)
         attr = numbered or prim
-        # (a station where the chosen feed's trip starts or ends while the train goes on: its other time from another)
-        full = []
-        for rep, u in kept:
-            par, sk, arr, dep = rep[0]["full"][rep[1]]
-            others = [T["full"][k] for T, k in u["m"].values()]
-            if rep[1] == len(rep[0]["full"]) - 1:
-                dep = max([dep] + [o[3] for o in others])
-            if rep[1] == 0:
-                arr = min([arr] + [o[2] for o in others])
-            full.append((par, sk, arr, dep))
-        hops = []
-        for (ra, ua), (rb, ub) in zip(kept, kept[1:]):
-            src = next(((T, ua["m"][id(T)][1], ub["m"][id(T)][1]) for T in [ra[0], rb[0]] + G if id(T) in ua["m"] and id(T) in ub["m"]
-                        and ua["m"][id(T)][1] < ub["m"][id(T)][1]), None)
-            hops.append(src)
         # (the check: times that never run back, no stretch without a course from either feed, no stretch faster than
         # 350 km/h; a train failing it stays as its feeds list it, and the rule below cuts the leftovers back)
         speed = lambda a, b: math.hypot((xy(a[1])[0] - xy(b[1])[0]) * kxb(xy(a[1])[1]), (xy(a[1])[1] - xy(b[1])[1]) * KY) / max(1, b[2] - a[3]) * 3.6
         dist = lambda a, b: math.hypot((xy(a[1])[0] - xy(b[1])[0]) * kxb(xy(a[1])[1]), (xy(a[1])[1] - xy(b[1])[1]) * KY)
-        # (a stretch no trip lists both ends of: only a short one, at a border, drawn straight)
-        if (any(b[2] < a[3] - 60 or b[3] < b[2] for a, b in zip(full, full[1:])) or any(h is None and dist(a, b) > 15000 for h, a, b in zip(hops, full, full[1:]))
-                or any(speed(a, b) > 350 for a, b in zip(full, full[1:]))):
+
+        def build(kept):
+            # (a station where the chosen feed's trip starts or ends while the train goes on: its other time from
+            # another)
+            full = []
+            for rep, u in kept:
+                par, sk, arr, dep = rep[0]["full"][rep[1]]
+                others = [T["full"][k] for T, k in u["m"].values()]
+                if rep[1] == len(rep[0]["full"]) - 1:
+                    dep = max([dep] + [o[3] for o in others])
+                if rep[1] == 0:
+                    arr = min([arr] + [o[2] for o in others])
+                full.append((par, sk, arr, dep))
+            hops = []
+            for (ra, ua), (rb, ub) in zip(kept, kept[1:]):
+                src = next(((T, ua["m"][id(T)][1], ub["m"][id(T)][1]) for T in [ra[0], rb[0]] + G if id(T) in ua["m"] and id(T) in ub["m"]
+                            and ua["m"][id(T)][1] < ub["m"][id(T)][1]), None)
+                hops.append(src)
+            # (a stretch no trip lists both ends of: only a short one, at a border, drawn straight)
+            ok = not (any(b[2] < a[3] - 60 or b[3] < b[2] for a, b in zip(full, full[1:])) or any(h is None and dist(a, b) > 15000 for h, a, b in zip(hops, full, full[1:]))
+                      or any(speed(a, b) > 350 for a, b in zip(full, full[1:])))
+            return full, hops, ok
+        full, hops, ok = build(kept)
+        if not ok:
+            # (once more without the stations a feed lists on another feed's ground that that feed's trip does not:
+            # ÖBB's night train listed to Freilassing, one stop past the border, where gtfs.de's goes on from Salzburg
+            # without it)
+            own_kept = [(rep, u) for rep, u in kept if owner_of.get(where(*xy(rep[0]["full"][rep[1]][1]))) in (None, rep[0]["feed"])
+                        or owner_of.get(where(*xy(rep[0]["full"][rep[1]][1]))) not in feeds_in]
+            if 2 <= len(own_kept) < len(kept):
+                full2, hops2, ok = build(own_kept)
+                if ok:
+                    kept, full, hops = own_kept, full2, hops2
+        if not ok:
+            if os.environ.get("RAIL_DEBUG"):
+                print("  left apart:", [(T["feed"], T["lab"], T["num"]) for T in G], [(nice(stops[sk][0]), arr // 60, dep // 60, h is not None) for (par, sk, arr, dep), h in zip(full, hops + [None])], flush=True)
             res.extend(G)
             failed += 1
             continue
@@ -728,20 +746,36 @@ def merge(feeds, stops):
     # same time (one portion of a night train: the other runs merged with the owner's trip) is cut back to the first
     # station on that ground: the owner's train goes on from there
     ev = set()
+    # (a train merged from several feeds counts for each of them)
     for t in res:
-        if t["feed"] in owner_of.values():
-            for par, sk, arr, dep in t["full"]:
-                x, y = xy(sk)
-                ev.add((t["feed"], longc(t), round(x * 50), round(y * 50), dep // 60))
+        for f in t.get("feeds") or [t["feed"]]:
+            if f in owner_of.values():
+                for par, sk, arr, dep in t["full"]:
+                    x, y = xy(sk)
+                    ev.add((f, longc(t), round(x * 50), round(y * 50), dep // 60))
     seen = lambda f, lc, x, y, m: any((f, lc, round(x * 50) + a, round(y * 50) + b, m + c) in ev for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-2, -1, 0, 1, 2))
+    # (and the merged trains' stations: the other portion of a night train runs with a merged one through its own
+    # feed's ground, as ÖBB's EN 414 with the NJ 236 from Jesenice to Salzburg; counted only where it stands with it at
+    # two stations one after the other)
+    # (not where it stands at the same stop point: there the two are found coupled and drawn one behind the other)
+    evm = {}
+    for t in res:
+        if t.get("hops"):
+            for f in t["feeds"]:
+                for par, sk, arr, dep in t["full"]:
+                    x, y = xy(sk)
+                    evm.setdefault((f, longc(t), round(x * 50), round(y * 50), dep // 60), set()).add(sk)
+    seen_m = lambda f, lc, sk, m: any(evm.get((f, lc, round(xy(sk)[0] * 50) + a, round(xy(sk)[1] * 50) + b, m + c), {sk}) - {sk} for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-2, -1, 0, 1, 2))
     cut = 0
     for t in res:
-        if t.get("hops") or t["a"] != 0 or len(t["part"]) != len(t["full"]):
+        if t.get("hops"):
             continue
         cover = []
         for q, sk, arr, dep, sd in t["part"]:
             own = owner_of.get(where(*xy(sk)))
             cover.append(bool(own and own != t["feed"] and seen(own, longc(t), *xy(sk), dep // 60)))
+        mc = [seen_m(t["feed"], longc(t), sk, dep // 60) for q, sk, arr, dep, sd in t["part"]]
+        cover = [c or (mc[i] and ((i > 0 and mc[i - 1]) or (i + 1 < len(mc) and mc[i + 1]))) for i, c in enumerate(cover)]
         if not any(cover):
             continue
         # (the longest run of stations not covered, with one covered station at each end)
@@ -760,9 +794,34 @@ def merge(feeds, stops):
             t["part"] = []
             continue
         i0, i1 = max(0, best[0] - 1), min(len(cover) - 1, best[1] + 1)
+        # (the covered station at either end only where the owner has no train of its kind at the run's station
+        # beside it at the same time: where it has, its own train runs that stretch, as gtfs.de's from Salzburg to
+        # Freilassing where ÖBB's ends one stop past the border)
+        hop = lambda i, j: (lambda own: bool(own) and seen(own, longc(t), *xy(t["part"][j][1]), t["part"][j][3] // 60))(owner_of.get(where(*xy(t["part"][i][1]))))
+        if i0 < best[0] and hop(i0, best[0]):
+            i0 = best[0]
+        if i1 > best[1] and hop(i1, best[1]):
+            i1 = best[1]
         t["beyond"] = t["beyond"] or i1 < len(cover) - 1
-        t["part"], t["full"], t["a"] = t["part"][i0: i1 + 1], t["full"][i0: i1 + 1], 0
+        a0 = t["a"]
+        t["part"], t["full"], t["a"] = t["part"][i0: i1 + 1], t["full"][a0 + i0: a0 + i1 + 1], 0
         cut += 1
+    # A trip's first or last station on another feed's ground (ÖBB's one stop past the border, Freilassing) where that
+    # feed has a train of its kind at the station beside it at the same time (in Salzburg: its own, which goes on
+    # through Freilassing without stopping there, or one that stops there too): that stretch is the owner's train's
+    for t in res:
+        if t.get("hops") or len(t["part"]) < 3:
+            continue
+        for end, inner in ((len(t["part"]) - 1, len(t["part"]) - 2), (0, 1)):
+            own = owner_of.get(where(*xy(t["part"][end][1])))
+            if own and own != t["feed"] and seen(own, longc(t), *xy(t["part"][inner][1]), t["part"][inner][3] // 60):
+                a0 = t["a"]
+                if end:
+                    t["part"], t["full"] = t["part"][:-1], t["full"][: a0 + len(t["part"])]
+                    t["beyond"] = True
+                else:
+                    t["part"], t["full"], t["a"] = t["part"][1:], t["full"][a0 + 1:], 0
+                cut += 1
     res = [t for t in res if len(t["part"]) >= 2]
     print(len(trips), "trips of", len(feeds), "feeds:", pairs, "pairs the same train,", merged - failed, "trains merged from several feeds,", failed, "left apart (their merge did not hold),", cut, "cut back where the owner draws them,", len(res), "trips", flush=True)
     return res

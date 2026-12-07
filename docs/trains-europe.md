@@ -37,8 +37,16 @@ first, never two trips of one feed in one train. Each station comes from the fee
 Austria, gtfs.de in Germany), elsewhere from the trip that runs furthest. Number and category from a feed with
 train numbers (ÖBB), the destination where the train ends in any of them, the courses stretch by stretch from a trip
 that lists both stations. A trip left over on another feed's ground where that feed has a train of its kind at the
-same station and minute (one portion of a night train) is cut back to the first station there. Test build of
-2026-12-07: 112 trains merged, 100 cut back, one pair left drawn twice between Salzburg and Freilassing (IC 417).
+same station and minute (one portion of a night train) is cut back to the first station there; so is the station
+at either end of what is left where that feed's train stands at the station beside it at the same time (ÖBB's stop one
+past the border, Freilassing, where gtfs.de's train runs on from Salzburg). A trip ending or starting one station on
+another feed's ground loses that station on the same rule. A failed merge is tried once more without the stations a
+feed lists only on another feed's ground. A trip running with a merged train of its own feed at two stations in a row
+at different stop points (the other portion of a night train, ÖBB's EN 414 beside the merged NJ 236) is cut back the
+same way; at the same stop points the two are drawn coupled. Test build (Austria 30 Nov, gtfs.de 7 Dec): 108 trains
+merged, 182 cut back; long-distance trips of different sources leaving one station for the same next one in the same
+minute 44 pairs before, 26 after (none Linz-Salzburg-Freilassing of the ICE 1212/1214 and EC 1213 any more, nor the
+EN 414; the rest night train portions, most abroad: Břeclav, Bohumín, Gliwice, Salzburg-Freilassing).
 
 ## Measured
 
@@ -48,9 +56,14 @@ same station and minute (one portion of a night train) is cut back to the first 
 - Austria and Germany's long-distance trains: 4875 patterns, 201 files, 7.8 MB (1.7 MB gzipped), largest file
   444 KB. The deploy had 11,160 files before (limit 20,000).
 - Platforms: gtfs.de gives one stop point per station for most stations (platform codes on 80 of 1,273 long-distance
-  stops). In the big termini (Frankfurt Hbf, Köln Hbf, Leipzig Hbf) trains that meet are put on a track of their own
-  beside the station (514 of 1260 moves). OSM's tracks beside a stop (`rail_osm.offsets`, `--osm-tracks`) help in
-  Austria (217 to 151) but not yet in the termini: the next step there.
+  stops). OpenStreetMap's numbered tracks beside a platform (`rail_osm.py stations`: 49,451 in Europe) give the big
+  stations (six such tracks and more) their tracks: `rail_osm.py assign`, after pfaedle, gives each train one of its
+  own while it stands there (gtfs.de's platform where named; one it can reach from its course 900 m before and leave
+  for its course 900 m after; through ahead of turning back; coupled portions together), and `rail.py` takes its
+  course along OSM's tracks into it (`rail_osm.Throats`). pfaedle itself could not be steered there: stop points on
+  the tracks left its courses a median 7 to 60 m beside them. Test build: trains on a track of their own beside the
+  station 514 to 282, none in Frankfurt, Köln, Leipzig, München, Hamburg and Berlin Hbf; 350 stops without a way into
+  their track keep the course as matched. Frankfurt's OSM track numbers are the operational ones (101 to 531).
 
 ## Licences
 
