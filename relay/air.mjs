@@ -1740,6 +1740,16 @@ export function createRelay(opts = {}) {
         // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf; 1.5 s at most)
         if (!depOf(a) && traces.has(a.hex)) await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(r, 1500))]);
         gs = await guess(a, { prio: 2 });
+        // (no destination from the network: a return flight. The trace's last finished leg today ended where this flight
+        // took off (e.g. Leipzig to Porto, now taking off at Porto) and the aircraft heads back towards that leg's start:
+        // that start is the likely destination, said as a guess like the others)
+        if (!gs?.to && traces.has(a.hex)) {
+          const tr = await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(() => r(null), 1500))]);
+          const d = depOf(a), last = (tr?.legs || []).filter((l) => l.on && l.to && l.from).at(-1);
+          const back = last && d && last.to.icao === d.icao && last.from.icao !== d.icao && clock() / 1000 - last.on < 20 * 3600 ? placeOf(last.from.icao) : null;
+          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 35)
+            gs = { ...(gs || {}), to: back, p: 0.8, why: "back" };
+        }
       }
       // (path=1: the way before the relay's trail, from the flight's trace, when its trail begins far from the start
       // (over 50 km) or high (over 5,000 ft): the trace the card asked for (/trace), waited for 2 s at most; path=2 (a
