@@ -22,6 +22,7 @@
 .near-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 12px; }
 .near-group { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 0 0; font: 600 18px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; }
 .near-group:first-child { margin-top: 8px; }
+.near-group h3 { margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; }
 .near-all { flex: none; min-height: 24px; padding: 2px 0 2px 8px; border: 0; background: none; color: var(--near-note); font: 400 13px/1.2 var(--font-read); cursor: pointer; }
 .near-all:hover { color: var(--fg); }
 .near-list { list-style: none; margin: 0; padding: 0; }

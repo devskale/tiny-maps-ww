@@ -215,7 +215,8 @@ function render(groups) {
   const seq = ++st.seq, many = st.group === "all", kids = [], live = [];
   for (const { g, rows } of groups) {
     if (many) {
-      const h = el("h3", "near-group"), name = el("span", "", groupName(g));
+      // (the heading alone, the button "Alle n" beside it: inside it, it became part of the heading's name)
+      const h = el("div", "near-group"), name = el("h3", "", groupName(g));
       h.append(name);
       if (rows.length > EACH) {
         const all = el("button", "near-all", C.tr("Alle {n}", { n: rows.length.toLocaleString(C.locale) })); all.type = "button";
