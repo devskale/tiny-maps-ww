@@ -38,13 +38,16 @@ let ui = null;       // the sheet's elements, built once
 let cur = null;      // the page shown: its name
 let seq = 0;         // the newest request (a slower answer to an older one is dropped)
 const cache = new Map();
+let styled = null;   // the stylesheet loaded (the sheet shows only then: unstyled it would measure as tall as its text)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export function setup(ctx) {
   if (C) { Object.assign(C, ctx); return; }
   C = ctx;
-  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
+  const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css });
+  styled = new Promise((done) => { link.onload = link.onerror = () => done(); });
+  document.head.append(link);
 }
 
 function build() {
@@ -84,7 +87,8 @@ export const close = () => { if (isOpen()) ui.sheet.dismiss("x"); };
 // the page's <main>, built again from what KEEP and ATTRS allow, its ids made the sheet's own (lg-...)
 function rebuild(src, into) {
   for (const n of src.childNodes) {
-    if (n.nodeType === 3) { into.append(n.data); continue; }
+    // (a word with a hyphen, Open-Source-Projekte, never splits at the end of a line: the hyphen does not break)
+    if (n.nodeType === 3) { into.append(n.data.replace(/(?<=\p{L})-(?=\p{L})/gu, "\u2011")); continue; }
     if (n.nodeType !== 1) continue;
     const tag = n.tagName.toUpperCase();
     if (DROP.has(tag) || n.classList.contains("back")) continue;
@@ -135,7 +139,7 @@ export async function open(name, { anchor = null, opener = null } = {}) {
   if (opener) ui.opener = opener;
   if (was) ui.sheet.loading(true);
   let page;
-  try { page = await fetchPage(name); } catch {
+  try { [page] = await Promise.all([fetchPage(name), styled]); } catch {
     if (my !== seq) return true;
     if (was) ui.sheet.loading(false);
     return false;

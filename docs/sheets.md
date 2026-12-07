@@ -72,9 +72,18 @@ const s = makeSheet(el, {
   drag: false,                        // a computer: moved by its head
   fixed: false,                       // the surface animates its own height changes (the settings' folds)
   esc: true, back: true, scrim: true,
+  address: () => "/impressum",        // a path of its own for the address while it is open (or null)
 });
 s.go("full"); s.loading(true); s.change(() => { /* content that gets shorter */ }); s.dismiss("x"); s.forget();
+s.readdress();                        // its address changed while open (another page in it): the same step, new path
 ```
+
+**A sheet with an address.** While a sheet with `address` is open, the address bar shows its path in place of the
+map's (`/impressum#map=...`): the ?query and the #part stay the map's, as the page keeps reading and writing them. Its
+step in the history carries that path, so back closes the sheet and the bar shows the map's address again; forward to
+that step later shows the map's address, not the sheet's. What the page writes with `history.replaceState` while it is
+open goes to the map's address (`/wien` stays `/wien` underneath); `sheets.mapPath()` is the map's path for whatever
+builds a link from it (sharing, the favourites' link).
 
 `sheets.top()`, `sheets.open`, `sheets.all` and the `sheetchange` event on `document` say what is open. Modules that
 are loaded later (report, charging, voice search, "In der Nähe") get `makeSheet` from app.js in their setup: importing
@@ -95,6 +104,7 @@ are loaded later (report, charging, voice search, "In der Nähe") get `makeSheet
 | Charging lists (`#chargeSheet`, `#chargeOnly`, charging.mjs) | base, rank 2 | one | swipe, X, Esc, back | |
 | In der Nähe (`#near`, near.mjs) | base | half, full | swipe, X, Esc, back | the map as a list; on a phone out of the way while a card opened from it lies over it, the buttons it would cover hidden; on a computer beside the buttons where the settings sit, moved by its head; Esc on the card returns the focus to the row |
 | Voice search download question (`.vs-sheet`, voice-search.mjs) | top, its own scrim | one | swipe, Esc, back (= no), its buttons | built for one question, `forget()` after |
+| Impressum, Datenschutz, Legal notice, Privacy (`#legal`, legal-sheet.mjs) | top | one | swipe, X, Esc, back, tap outside | the page fetched and rebuilt; the address shows its path on the website (`address`), not in the apps; its pages switch in the same step |
 
 Not sheets, and why:
 

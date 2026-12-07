@@ -10339,13 +10339,17 @@ for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, ()
   if (document.hidden) return;
   for (const c of allAudio()) if (c.state !== "running") c.resume()?.catch?.(() => {});
 }, { capture: true, passive: true });
-addEventListener("pagehide", () => {
-  try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
+// (e.persisted: the page goes into the browser's back/forward cache and may come back as it is, with back: the cabin's
+// sound is only put to sleep then, as by visibilitychange, and wakes with the first touch)
+addEventListener("pagehide", (e) => {
+  try { flying?.dep?.stop(); if (!e.persisted) flying?.cabin?.close(); } catch {}
   for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
   try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
 });
-// (a closed window: no other one asks about it; a reload brings it back from the address)
+// (a closed window: no other one asks about it; a reload brings it back from the address. Back from the back/forward
+// cache with its navigation still on, it says so again)
 addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
+addEventListener("pageshow", (e) => { if (e.persisted && nav.on && waypoint) try { navSave(); } catch {} });
 
 /* ---------- start and goal from the map: a button, and right click or a long press ---------- */
 $("startPick").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });

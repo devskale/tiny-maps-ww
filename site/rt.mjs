@@ -256,8 +256,13 @@ function hfpFeed(F, idx, trips) {
     }
     return unmatched(asked, out, last.size > 50) ? null : out;
   };
+  // (the page put away, into the browser's back/forward cache or for good: the socket closes, as an open one kept the
+  // page out of that cache in older browsers and is dead after a while there anyway; the first reading after the page
+  // is back opens it again)
+  const away = () => { client?.close(); client = null; clearInterval(idle); idle = 0; clearTimeout(off); };
+  addEventListener("pagehide", away);
   // (the map moved on to another city: the socket closes now, not two minutes later, and never opens again)
-  feed.close = () => { closed = true; client?.close(); client = null; clearInterval(idle); idle = 0; clearTimeout(off); last.clear(); };
+  feed.close = () => { closed = true; removeEventListener("pagehide", away); away(); last.clear(); };
   return feed;
 }
 
