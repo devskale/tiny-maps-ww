@@ -2629,7 +2629,8 @@ function body(G, o) {
   const mid = L.length - 1, NP = 2 * mid + 1;
   const prof = [...L, ...L.slice(0, -1).reverse().map(([s, z]) => [-s, z])];
   const PM = [...LM, ...LM.slice().reverse()];
-  const fN = o.front, bN = o.back;
+  // (an end rounded at a joint (a nose with its own face, see jointEnd): further out square, the joint covers it)
+  const fN = LOD && o.front?.face != null ? null : o.front, bN = LOD && o.back?.face != null ? null : o.back;
   // its shadow on the ground (or the deck): a soft dark patch a little larger than the part (close up only)
   if (o.shadow !== false && !LOD) {
     const sw = hw + 0.3, n = [0, 0, 1];
