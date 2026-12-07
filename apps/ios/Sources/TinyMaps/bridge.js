@@ -166,6 +166,27 @@
   answers["mic.started"] = () => { micWait?.ok(); micWait = null; };
   answers["mic.error"] = (m) => { micWait?.fail(new DOMException(m.message || "microphone", m.code === 1 ? "NotAllowedError" : "NotReadableError")); micWait = null; micTake = null; };
   answers["mic.data"] = (m) => { if (micTake && m.pcm) call(micTake, decode(m.pcm)); };
+  /* ---------- Apple's speech recognition on the iPhone, for the voice search (SpeechController) ---------- */
+  // check(lang) -> { ok }: Apple has this language on the device (or can fetch it); prepare() -> true once its model
+  // is there (the app may ask first); begin(lang) before listening; the samples go to it while the microphone runs;
+  // finish() -> { nbest, conf } as the page's own model answers; cancel() ends without readings
+  const speechWait = {};
+  const speechAsk = (op, kind, extra = {}) => new Promise((ok, fail) => {
+    speechWait[kind]?.fail(new Error("replaced"));
+    speechWait[kind] = { ok, fail };
+    post({ op, ...extra });
+  });
+  for (const kind of ["speech.status", "speech.ready", "speech.result"]) {
+    answers[kind] = (m) => { const w = speechWait[kind]; delete speechWait[kind]; if (!w) return; if (m.error) w.fail(new Error(m.error)); else w.ok(m); };
+  }
+  const speech = Object.freeze({
+    check: (lang) => speechAsk("speech.check", "speech.status", { lang }),
+    prepare: () => speechAsk("speech.prepare", "speech.ready").then((m) => !!m.ok),
+    begin: (lang) => post({ op: "speech.begin", lang }),
+    finish: () => speechAsk("speech.finish", "speech.result").then((m) => ({ nbest: m.nbest || [], conf: m.conf || [] })),
+    cancel: () => post({ op: "speech.cancel" }),
+  });
+
   const mic = Object.freeze({
     start(onSamples) {
       micTake = onSamples;
@@ -178,10 +199,11 @@
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
-  const RIDE = /^(ride|nav|mic)\.[a-z]+$|^favs$|^app\.sheet$/;
+  const RIDE = /^(ride|nav|mic|speech)\.[a-z]+$|^favs$|^app\.sheet$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
     post: (m) => { if (m && RIDE.test(m.op)) post(m); },
     mic,
+    speech,
   }) });
 })();

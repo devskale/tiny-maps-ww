@@ -1,4 +1,5 @@
-// The voice search in the iOS app, in a browser: the page on the app's address has no getUserMedia (no secure context),
+// The voice search in the iOS app, in a browser (with --apple: Apple's speech recognition stands in, answering
+// "Stephansplatz", and no model is downloaded): the page on the app's address has no getUserMedia (no secure context),
 // so the app records (bridge.js window.__tinymaps.mic) and the speech models come from the website through the app on
 // first use (manifest "remote"). A stand-in for the app answers mic.start and plays a recording (a 16-bit WAV) as
 // 16 kHz samples, then silence. Checks: the microphone shows; the question with the size, the download through the
@@ -8,7 +9,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { launch } from "../../../scripts/browser.mjs";
 
-const [pw, base, wavPath] = process.argv.slice(2);
+const [pw, base, wavPath, mode] = process.argv.slice(2);
+const APPLE = mode === "--apple";
 const { chromium } = await import(pathToFileURL(pw.endsWith(".mjs") ? pw : pw + "/index.mjs").href);
 const bridge = readFileSync(new URL("../Sources/TinyMaps/bridge.js", import.meta.url), "utf8");
 const failed = [];
@@ -21,7 +23,7 @@ const out = new Float32Array(Math.floor((src.length * 16000) / rate));
 for (let i = 0; i < out.length; i++) out[i] = src[Math.min(src.length - 1, Math.round((i * rate) / 16000))] / 32768;
 const speech = Buffer.from(out.buffer).toString("base64");
 
-const app = (speech) => {
+const app = ([speech, apple]) => {
   const state = (window.__app = { sent: [] });
   const answer = (m) => window.__tinymaps.answer(m);
   let timer = 0;
@@ -40,6 +42,9 @@ const app = (speech) => {
       }, 64);
     });
     if (m.op === "mic.stop") clearInterval(timer);
+    if (m.op === "speech.check") setTimeout(() => answer({ kind: "speech.status", ok: apple }));
+    if (apple && m.op === "speech.prepare") setTimeout(() => answer({ kind: "speech.ready", ok: true }));
+    if (apple && m.op === "speech.finish") setTimeout(() => answer({ kind: "speech.result", nbest: ["Stephansplatz", "Stefansplatz"], conf: [-0.1] }), 200);
   } } } };
 };
 
@@ -51,7 +56,7 @@ await ctx.addInitScript(() => {
   Object.defineProperty(Navigator.prototype, "mediaDevices", { configurable: true, get: () => undefined });
   try { delete Window.prototype.caches; delete window.caches; } catch {}
 });
-await ctx.addInitScript(app, speech);
+await ctx.addInitScript(app, [speech, APPLE]);
 await ctx.addInitScript(bridge);
 const page = await ctx.newPage();
 const errors = [];
@@ -64,15 +69,23 @@ await page.goto(`${base}/wien?test=1#map=15/48.20850/16.37250/0/0`, { waitUntil:
 await waitFor(() => window.__tv?.map?.loaded(), 60000, "the map");
 await page.click("#findBtn");
 check(await page.isVisible("#findMic"), "the microphone shows in the search without getUserMedia");
+if (APPLE) {
+  // Apple's recogniser: no question, no download, the readings from the app
+  await page.click("#findMic");
+  await waitFor(() => window.__app.sent.includes("mic.stop"), 30000, "the end of listening");
+  const ops = await page.evaluate(() => window.__app.sent.join());
+  check(!fetched.length && /speech\.check.*speech\.prepare.*speech\.begin.*mic\.start.*speech\.finish/.test(ops), `Apple's recogniser, no model fetched: ${ops}`);
+} else {
 await page.click("#findMic");
-const asked = await waitFor(() => document.querySelector(".vs-sheet .go"), 15000, "the question");
-const size = asked ? await page.textContent(".vs-sheet .go") : "";
-check(asked && /\d/.test(size), `the question before the download: "${size}"`);
-await page.click(".vs-sheet .go");
-await waitFor(() => !document.querySelector(".vs-sheet"), 180000, "the download");
-check(fetched.some((x) => /^200 \/asr\/de\/.+\.onnx$/.test(x)), `the model through the app's address: ${fetched.slice(0, 6).join(", ")}`);
-await page.click("#findMic");
-await waitFor(() => window.__app.sent.includes("mic.stop"), 30000, "the end of listening");
+  const asked = await waitFor(() => document.querySelector(".vs-sheet .go"), 15000, "the question");
+  const size = asked ? await page.textContent(".vs-sheet .go") : "";
+  check(asked && /\d/.test(size), `the question before the download: "${size}"`);
+  await page.click(".vs-sheet .go");
+  await waitFor(() => !document.querySelector(".vs-sheet"), 180000, "the download");
+  check(fetched.some((x) => /^200 \/asr\/de\/.+\.onnx$/.test(x)), `the model through the app's address: ${fetched.slice(0, 6).join(", ")}`);
+}
+if (!APPLE) await page.click("#findMic");
+if (!APPLE) await waitFor(() => window.__app.sent.includes("mic.stop"), 30000, "the end of listening");
 check((await page.evaluate(() => window.__app.sent.filter((o) => o.startsWith("mic.")).join())).startsWith("mic.start"), "the app records between mic.start and mic.stop");
 await waitFor(() => !document.getElementById("findList").hidden || document.getElementById("findInput").value, 30000, "a result");
 const heard = await page.evaluate(() => ({ list: [...document.querySelectorAll("#findList li")].map((li) => li.textContent.trim()).slice(0, 3), field: document.getElementById("findInput").value }));

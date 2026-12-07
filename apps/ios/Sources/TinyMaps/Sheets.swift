@@ -7,7 +7,7 @@ import UIKit
 /// "iPhone" (bridge op app.sheet): Siri's sentences, and tiny maps as the default navigation app (EU only). Native
 /// iOS sheets in the dark, the route's pink as the tint.
 enum AppSheet: String, Identifiable {
-    case siri, navigation
+    case siri, navigation, speechModel
     var id: String { rawValue }
 }
 
@@ -27,6 +27,7 @@ struct SheetView: View {
                 switch sheet {
                 case .siri: SiriSheet()
                 case .navigation: NavigationAppSheet()
+                case .speechModel: if #available(iOS 26, *) { SpeechModelSheet() }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -160,6 +161,36 @@ struct NavigationAppSheet: View {
             }
             .padding(.horizontal, 16).padding(.bottom, 16)
         }
+    }
+}
+
+/// Before iOS fetches Apple's speech recognition for a language: what it is, one button, then the download
+@available(iOS 26, *)
+struct SpeechModelSheet: View {
+    private var speech: SpeechController { SpeechController.shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Spracherkennung für \(speech.languageName)").font(.title2.bold())
+            Text("Die Suche per Sprache nutzt die Spracherkennung von Apple. iOS lädt sie einmal auf dein iPhone, danach geht sie ohne Netz. Die Aufnahme verlässt das Gerät nicht.")
+                .foregroundStyle(.secondary)
+            if let p = speech.progress {
+                ProgressView(value: p).tint(.routePink)
+            }
+            if speech.failed { Text("Das Laden hat nicht geklappt. Versuch es später noch einmal.").foregroundStyle(.red) }
+            Spacer(minLength: 0)
+            if speech.progress == nil {
+                Button { speech.decide(true) } label: {
+                    Text("Laden").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent).foregroundStyle(Color.hudSheet)
+                Button("Abbrechen") { speech.decide(false) }.frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .padding(16)
+        .presentationDetents([.medium])
+        .interactiveDismissDisabled(speech.progress != nil)
+        .onDisappear { speech.decide(false) }
     }
 }
 

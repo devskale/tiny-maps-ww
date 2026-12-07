@@ -101,6 +101,9 @@
 	<!-- asked at the first tap on the microphone in the search field (the voice search records in the app, MicController) -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>tiny maps recognises your speech for the search right on the iPhone. The recording does not leave the device.</string>
+	<!-- Apple's speech recognition on the iPhone for the voice search (SpeechController; on the device only) -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>tiny maps recognises your speech for the search right on the iPhone. The recording does not leave the device.</string>
 	<!-- asked once, after the first ride along with announcements ended at its stop (RideController): with Always, iOS
 	     can wake the app at the stop should it have ended the app meanwhile -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

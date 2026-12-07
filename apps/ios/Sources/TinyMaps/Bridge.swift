@@ -51,6 +51,11 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "favs":
             // the saved places of the map, for Siri (Intents.swift)
             Places.update(body["list"])
+        case let m where m.hasPrefix("speech."):
+            // Apple's speech recognition for the voice search (SpeechController)
+            if #available(iOS 26, *) { SpeechController.shared.fromPage(body) } else if op == "speech.check" {
+                answer(["kind": "speech.status", "ok": false])
+            }
         case let m where m.hasPrefix("mic."):
             // the voice search's microphone (MicController)
             MicController.shared.fromPage(body)

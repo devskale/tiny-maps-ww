@@ -532,6 +532,16 @@ about every 64 ms) between `mic.start` and `mic.stop`, and bridge.js hands the b
 (`window.__tinymaps.mic`; `site/voice-search.mjs` listen takes them as it takes the microphone's on the website).
 `NSMicrophoneUsageDescription` (German in `de.lproj`, English in `en.lproj`) is what iOS shows at the first tap.
 
+On iOS 26 and newer the words come from Apple's own speech recognition on the iPhone (`SpeechController`:
+SpeechAnalyzer with SpeechTranscriber, on the device only, alternatives and confidence asked for), not from the
+page's model: the voice search asks a "native recogniser" for each listening turn (`window.__tinymaps.speech`:
+`check(lang)` once, `prepare()`, `begin()` as listening starts, `finish()` for the readings `{ nbest, conf }` as the
+page's model gives them, `cancel()`), and the recording above goes to it as well, so the page's meter, its end of
+speech, the matching (`match.mjs`) and the list stay as they are. No download question then: when iOS does not have
+the language yet, the app asks once in a sheet of its own and iOS fetches it (AssetInventory).
+`NSSpeechRecognitionUsageDescription` beside the microphone's text. Languages: de (de-AT, de-DE), en, es-MX, ja,
+zh-CN, zh-TW, vi, ar, fil, each where Apple has it on the device; otherwise, and before iOS 26, the page's own model:
+
 The speech models (`site/asr`, about 30 MB per language, nine languages) stay out of the bundle. `phone/app.json`
 names them as `remote` (`/asr/` from `https://maps.nenaj.at`): the page asks for `/asr/...` as for any file of the
 app, after its own question with the size; the app fetches the file from the website the first time (static files,

@@ -11,6 +11,8 @@ import Foundation
 final class MicController {
     static let shared = MicController()
     var toPage: (([String: Any]) -> Void)?
+    /// the recording's blocks in the microphone's own format, for Apple's speech recognition (SpeechController)
+    var onBuffer: ((AVAudioPCMBuffer) -> Void)?
 
     private var engine: AVAudioEngine?
     private static let rate = 16_000.0
@@ -53,6 +55,8 @@ final class MicController {
             Task { @MainActor in self?.toPage?(["kind": "mic.data", "pcm": data.base64EncodedString()]) }
         }
         input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(from.sampleRate * 0.064), format: from) { buffer, _ in
+            nonisolated(unsafe) let raw = buffer
+            Task { @MainActor in MicController.shared.onBuffer?(raw) }
             let frames = AVAudioFrameCount(Double(buffer.frameLength) * Self.rate / from.sampleRate) + 16
             guard let out = AVAudioPCMBuffer(pcmFormat: to, frameCapacity: frames) else { return }
             nonisolated(unsafe) var given = false

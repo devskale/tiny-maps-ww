@@ -106,6 +106,10 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         // navigating: the app's announcements and its new routes to this page (the navigation outlives the page)
         NavController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         MicController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+        if #available(iOS 26, *) {
+            SpeechController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+            SpeechController.shared.showSheet = { [weak page] in page?.sheet = $0 }
+        }
         NavController.shared.userAgent = manifest.upstream.userAgent
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }

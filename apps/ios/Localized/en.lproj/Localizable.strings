@@ -45,3 +45,8 @@
 "Einstellungen öffnen" = "Open Settings";
 "Nur in der EU, ab iOS 18.4." = "Only in the EU, from iOS 18.4.";
 "In der Kurzbefehle-App öffnen" = "Open in the Shortcuts app";
+"Spracherkennung für %@" = "Speech recognition for %@";
+"Die Suche per Sprache nutzt die Spracherkennung von Apple. iOS lädt sie einmal auf dein iPhone, danach geht sie ohne Netz. Die Aufnahme verlässt das Gerät nicht." = "Voice search uses Apple's speech recognition. iOS loads it onto your iPhone once, then it works without a network. The recording does not leave the device.";
+"Das Laden hat nicht geklappt. Versuch es später noch einmal." = "Loading did not work. Try again later.";
+"Laden" = "Load";
+"Abbrechen" = "Cancel";
