@@ -326,11 +326,19 @@ if (["air", "airfollow", "chase", "cockpit"].some(want)) {
 /* ---------- navigation: a short route through the city, the position walking along it ---------- */
 if (want("nav")) {
   const S = await open({ "tv-air": "off", "tv-voice": "off" }, () => { window.__vehPlanOnly = true; window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; });
-  const started = await (S.page.evaluate(() => window.__navTest?.()).catch(() => false));
+  // (as a visitor does: the own position, a goal 4 km away, the route shown, then "Los")
+  const { page } = S;
+  const ready = () => page.waitForFunction(() => { const m = window.__tv?.map; return document.documentElement.dataset.map === "ready" && m && !m.isMoving() && m.getPixelRatio() >= 2 && m.loaded(); }, null, { timeout: 60000 });
+  await page.evaluate(() => { location.hash = location.hash + "&ziel=16.3476,48.1967"; });
+  await page.reload({ waitUntil: "load" });
+  await ready();
+  await page.click("#locate").catch(() => {});
+  const started = await page.waitForFunction(() => !document.getElementById("navGo").hidden && document.getElementById("navGo").offsetParent, null, { timeout: 30000 })
+    .then(() => page.click("#navGo")).then(() => page.evaluate(hookMap)).then(() => true).catch(() => false);
   if (started) {
     // (the position moves on every second, as a phone's does)
     let k = 0;
-    const walk = setInterval(() => { k++; S.ctx.setGeolocation({ latitude: 48.2082 + k * 0.00009, longitude: 16.3738 + k * 0.00003, accuracy: 5 }).catch(() => {}); }, 1000);
+    const walk = setInterval(() => { k++; S.ctx.setGeolocation({ latitude: 48.2082 - k * 0.00004, longitude: 16.3738 + k * 0.00011, accuracy: 5 }).catch(() => {}); }, 1000);
     await settle(S.page, 6000);
     await measure(S, "nav");
     await hidden(S, "nav-hidden");
