@@ -1680,7 +1680,9 @@ const CITY_LAND_Z = 14.1;
 // (held as the navigation's flight in holds them, see navTiles)
 // (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
 // (a wide screen lands half a step closer: it still shows several kilometres, and half the tiles to work through)
-const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0), pitch: 45, ms: 3200 };
+// (a phone lands a fifth of a step closer than before: in Paris, the densest map, a sixth fewer bytes for about as many
+// blips. The flight takes 1.6 to 2.4 s by how far it zooms, not 3.2 s always)
+const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0.2), pitch: 45, ms: 2400 };
 function warmCity(at) {
   try {
     if (!bg.tpl || saveData()) return;
@@ -1705,11 +1707,11 @@ function holdLandTiles(on) {
   if (!!landHold === on) return;
   clearTimeout(landHold); landHold = 0;
   try { for (const m of Object.values(map.style?.tileManagers || {})) on ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
-  if (on) landHold = setTimeout(() => holdLandTiles(false), LAND.ms);
+  if (on) landHold = setTimeout(() => holdLandTiles(false), 3000);
 }
 function flyToCity(at) {
   warmCity(at);
-  const ms = reduceMotion ? 0 : LAND.ms;
+  const ms = reduceMotion ? 0 : Math.round(Math.max(1600, Math.min(LAND.ms, 1000 + 160 * Math.abs(LAND.z - map.getZoom()))));
   map.flyTo({ center: at, zoom: LAND.z, pitch: LAND.pitch, bearing: -20, duration: ms, curve: 1.5, essential: true });
   if (!ms) return;
   // from a tenth of the way to two thirds: then the map loads the tiles of where it lands (or as soon as the flight
