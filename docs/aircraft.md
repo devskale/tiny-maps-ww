@@ -878,10 +878,16 @@ played to the end, the coast from 110 kt 17.7 s after the last reading, reverser
 (11 kt in its bends), stopped 106 m from the centreline 58 s later. Cut 8 s before touchdown, after two ground
 readings, and RYR73TJ, QTR3M (B788): the same way (B5 or B6, 106 to 114 m from the centreline). Largest step change
 from one frame to the next during the coasts 0.04 m, heading at most 22 deg/s, speed change over a second at most
-3.6 m/s2. Without the network (`--no-net`): braked to a stop on the centreline. Readings back after 24 s: the coast
-gives way where it is drawn, without a step; what follows is the network's catch-up after a gap, the same as without
-this change (in that test it started afresh once, "anchor", slowing hard for a moment). `test_air_real.mjs`,
-`test_air_motion.mjs` and `test_air_ground.mjs`: unchanged.
+3.6 m/s2. Without the network (`--no-net`): braked to a stop on the centreline. Readings back (cut from 208 to 236 s,
+or 216 to 240 s): the coast gives way where it is drawn, without a step; what follows is the network's usual catch-up
+after a gap, not smooth: about 16 s behind, it speeds up to 77 kt to the readings and, at their turn-off, starts
+afresh once ("anchor"), slowing hard for a moment (29.8 m/s2 over a second; without the ride 16.8, where the network
+also started afresh). Better catch-up after a gap is open. Against the code before, on the same recording:
+`test_air_real.mjs` the same but for the roll-outs' exits (p50 13.1 to 12.1 m) and the ribbon's points (22,253 to
+22,280); `test_air_motion.mjs` ok; `test_air_ground.mjs` the same but "behind the truth" max 183 to 176 m (EDDF 25C, a
+reading every 2 s) and 182 to 171 m (LOWW 29). In the browser (local replay, phone viewport, chase and cockpit): the
+drawn roll-out, B6, the stop 106 m off the centreline, the arrival's sounds and the note after them, 438 s after the
+start; 45 to 65 frames a second.
 
 ### Cockpits in 3D (2026-12-06)
 
