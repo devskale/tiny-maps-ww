@@ -56,7 +56,7 @@ import Testing
 
     @Test func departureFromThePage() throws {
         let at = 1_800_000_000_000.0
-        let d = try #require(LiveState.Departure(page: ["line": "U1", "colour": "#E3000F", "kind": "ubahn", "towards": "Oberlaa",
+        let d = try #require(LiveState.Departure(page: ["line": "U1", "colour": "#E3000F", "kind": "departure", "vehicle": "rail", "towards": "Oberlaa",
                                                         "station": "Stephansplatz", "at": at, "live": true, "late": 3,
                                                         "later": [at + 240_000, at + 480_000, at + 720_000]]))
         #expect(d.at == Date(timeIntervalSince1970: at / 1000))

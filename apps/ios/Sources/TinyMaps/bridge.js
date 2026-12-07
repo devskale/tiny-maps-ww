@@ -229,6 +229,8 @@
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
     post: (m) => { if (m && RIDE.test(m.op)) post(m); },
+    // the app has Live Activities (the Dynamic Island): the page offers its pin and tells about an aircraft followed
+    live: true,
     mic,
     speech,
   }) });

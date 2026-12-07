@@ -183,11 +183,11 @@ public struct LiveState: Codable, Hashable, Sendable {
             return d
         }
 
-        /// From the page's message: `at` and `later` in milliseconds since 1970
+        /// From the page's message: `at` and `later` in milliseconds since 1970, `vehicle` "tram", "bus" or "rail"
         public init?(page o: [String: Any]) {
             guard let line = o["line"] as? String, !line.isEmpty, let at = LiveState.number(o["at"]) else { return nil }
             self.init(line: String(line.prefix(8)), colour: LiveState.hex(o["colour"] as? String ?? ""),
-                      round: ["tram", "bus"].contains(o["kind"] as? String ?? ""), towards: String((o["towards"] as? String ?? "").prefix(60)),
+                      round: ["tram", "bus"].contains(o["vehicle"] as? String ?? ""), towards: String((o["towards"] as? String ?? "").prefix(60)),
                       station: String((o["station"] as? String ?? "").prefix(60)), at: Date(timeIntervalSince1970: at / 1000),
                       live: o["live"] as? Bool ?? false, late: max(0, min(999, Int(LiveState.number(o["late"]) ?? 0))),
                       later: (o["later"] as? [Any] ?? []).compactMap { LiveState.number($0) }.prefix(2).map { Date(timeIntervalSince1970: $0 / 1000) })

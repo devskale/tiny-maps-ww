@@ -2820,6 +2820,8 @@ async function showDepartures(diva, place, tapped) {
           // part of them)
           if (x.late >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: x.late }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: x.late }); }
           row.append(badge(x.line), to, t);
+          // (the iOS app: this departure counted down in the Dynamic Island, see liveApp)
+          if (liveApp() && x.mins.some((m) => m > 0)) row.append(livePinButton(diva, place.name, x));
           // in Wien a row leads to its next vehicle: the map goes there and its card opens
           if (vehicles?.nextAt && inWien(place.pos) && vehicles.hasLine?.(x.line)) {
             row.classList.add("is-link"); row.tabIndex = 0; row.setAttribute("role", "button");
@@ -2832,6 +2834,7 @@ async function showDepartures(diva, place, tapped) {
       }
       box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
       box.hidden = false;
+      livePinPaint(); livePinSeen(diva, place.name, data.lines || []);
       noteDisruptions(box, data.lines || [], place);
     } catch {
       box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: dayLimited() ? dayLimitText() : tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
@@ -4477,6 +4480,7 @@ function startFollow(what) {
   followGate(true);
   followButton();
   following.raf = requestAnimationFrame(followStep);
+  if (f.hex) liveFlightSend(f.hex);
   return true;
 }
 // At 30 a second (or Sparsam) the map's other frames (the vehicles' and the aircraft's own, tiles coming in) are held for
@@ -4709,6 +4713,7 @@ function followStep(ts) {
   f.stepAt = now;
   const T = followAt(f, now);
   if (following !== f) return;
+  if (f.hex && liveFlight.hex) liveFlightSend(f.hex);
   if (!T) {
     // (gone from the map, its trip ended or out of range: out after three seconds, with a note)
     f.lostAt ||= now;
@@ -4759,6 +4764,7 @@ function stopFollow(note = "") {
   cancelAnimationFrame(f.raf);
   map.off("render", f.drawn);
   if (f.key != null) vehOf(f.key)?.xray?.(null); else if (f.hex) air?.xray?.(null);
+  if (f.hex) liveFlightEnd();
   if (f.capped) camLimits();
   following = null;
   followGate(false);
@@ -6558,6 +6564,90 @@ addEventListener("tinymaps", (e) => {
 $("cardClose").addEventListener("click", () => { if (appRide.key != null && shownVehicle?.key === appRide.key) appRideEnd(); });
 // the app's words while the page was asleep: the announcements made are its, the page goes on from there
 document.addEventListener("visibilitychange", () => { if (!document.hidden && appRide.key != null) { appRide.sentAt = 0; APP.post({ op: "ride.hello" }); } });
+
+/* ---------- the iPhone's Dynamic Island and lock screen (the iOS app only; docs/apps.md, "Dynamic Island and Live
+   Activities"). A navigation and a ride along are shown there by the app itself. The page adds two more: a departure
+   pinned on a station's board, whose countdown then runs on the phone by itself, and an aircraft followed. In a
+   browser and in the Android app liveApp() is null and none of this runs. ---------- */
+function liveApp() { return PHONE_APP && window.__tinymaps?.live ? window.__tinymaps : null; }
+const livePin = { key: null };
+const liveKey = (diva, x) => `${diva}|${x.line}|${x.towards}`;
+function liveDeparture(op, diva, station, x) {
+  const now = Date.now(), at = x.mins.filter((m) => m > 0).map((m) => now + m * 60000);
+  if (!at.length) return false;
+  const k = kindOf(x.kind);
+  liveApp()?.post({ op, kind: "departure", line: x.line, colour: lineColour(x.line), vehicle: k === "Straßenbahn" ? "tram" : k === "Bus" ? "bus" : "rail",
+    towards: x.towards, station: station || "", at: at[0], later: at.slice(1, 3), live: !!x.live, late: Math.max(0, x.late || 0) });
+  return true;
+}
+function livePinPaint() {
+  for (const b of document.querySelectorAll(".dep-pin")) {
+    const on = b.dataset.key === livePin.key;
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? tr("Aus der Dynamic Island lösen") : tr("In der Dynamic Island mitzählen");
+    b.setAttribute("aria-label", b.title);
+  }
+}
+function livePinButton(diva, station, x) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "dep-pin"; b.dataset.key = liveKey(diva, x);
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+  b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (livePin.key === b.dataset.key) { livePin.key = null; liveApp()?.post({ op: "live.end", kind: "departure" }); }
+    else if (liveDeparture("live.start", diva, station, x)) livePin.key = b.dataset.key;
+    livePinPaint();
+  });
+  b.addEventListener("keydown", (e) => e.stopPropagation());
+  return b;
+}
+// the board loaded again: the pinned departure gets its new times
+function livePinSeen(diva, station, lines) {
+  if (!liveApp() || livePin.key == null) return;
+  const x = lines.find((l) => liveKey(diva, l) === livePin.key);
+  if (x) liveDeparture("live.update", diva, station, x);
+}
+// an aircraft followed: who it is, where from and to, how far, how high and fast, every ten seconds while the page runs.
+// The island's bar runs from a take-off time that fits the share flown to the landing as estimated now
+const liveFlight = { hex: null, sentAt: 0, wasAir: false };
+function liveFlightSend(hex, now = Date.now()) {
+  const app = liveApp(), a = air?.get(hex);
+  if (!app || !a) return;
+  const first = liveFlight.hex !== hex;
+  if (first) { liveFlight.hex = hex; liveFlight.wasAir = false; liveFlight.sentAt = 0; }
+  if (now - liveFlight.sentAt < 10000) return;
+  liveFlight.sentAt = now;
+  const gs = a.gs ?? 0, ft = a.alt ?? 0, vr = a.vr ?? 0, r = a.route;
+  const phase = a.ground ? (liveFlight.wasAir ? "landed" : gs > 40 ? "takeoff" : "taxi")
+    : vr > 500 ? (ft < 3000 ? "takeoff" : "climb") : vr < -500 ? (ft < 8000 ? "approach" : "descent") : "cruise";
+  if (!a.ground) liveFlight.wasAir = true;
+  const code = (p) => p?.iata || p?.icao || "", city = (p) => (p ? placeName(p.city || p.name || p.icao || "") : "");
+  let progress = 0, lands = null, departed = null;
+  if (r?.from && r?.to) {
+    const done = gcm(r.from, a), left = gcm(a, r.to);
+    progress = done + left > 0 ? done / (done + left) : 0;
+    if (!a.ground && gs > 60) {
+      const leftS = (left * 1.25) / (gs * KN);
+      lands = now + leftS * 1000;
+      if (progress > 0.02 && progress < 0.98) departed = now - (progress / (1 - progress)) * leftS * 1000;
+    }
+  }
+  app.post({ op: first ? "live.start" : "live.update", kind: "flight", callsign: a.cs || a.label || "", type: a.t || "", from: code(r?.from), to: code(r?.to),
+    fromCity: city(r?.from), toCity: city(r?.to), departed, lands, phase, altitude: ft * 0.3048, speed: gs * 1.852, progress });
+}
+function liveFlightEnd() {
+  if (liveFlight.hex == null) return;
+  liveFlight.hex = null;
+  liveApp()?.post({ op: "live.end", kind: "flight" });
+}
+// what the app says back: an activity ended by its button in the island, and, when the page comes to the front again,
+// which ones still run
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  const ended = m.kind === "live.ended" ? [m.which] : m.kind === "live.state" ? m.ended || [] : [];
+  if (ended.includes("departure") || (m.kind === "live.state" && !(m.running || []).includes("departure"))) { livePin.key = null; livePinPaint(); }
+  if (ended.includes("flight") && following?.hex) { liveFlight.hex = null; stopFollow(); }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (livePin.key != null || liveFlight.hex != null)) liveApp()?.post({ op: "live.hello" }); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
@@ -10153,7 +10243,7 @@ function appNavRoute(r) {
   if (!APP || !HAS_VOICE || !nav.on) return;
   if (!appNav.on) {
     appNav.on = true; appNav.gen++; appNav.sent.clear();
-    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: appVoiceLang(), phrases: appNavPhrases() });
+    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, name: waypoint?.name || "", lang: appVoiceLang(), phrases: appNavPhrases() });
     // (the app says that it took the navigation; without that within 3 s the page announces the moves itself)
     const gen = appNav.gen;
     appNav.acked = false;
@@ -10184,6 +10274,8 @@ async function appNavClips(texts) {
 addEventListener("tinymaps", (e) => {
   const m = e.detail || {};
   if (m.kind === "nav.started") appNav.acked = true;
+  // (the island's button switched the announcements: the page's switch follows)
+  if (m.kind === "nav.voice" && voice.on !== !!m.on) setVoice(!!m.on);
   if (m.kind === "nav.need" && appNav.on) appNavClips(m.texts || []);
   if (m.kind === "nav.ended" && appNav.on) {
     appNav.on = false; appNav.gen++;

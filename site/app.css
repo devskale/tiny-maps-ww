@@ -1125,6 +1125,10 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .set-keys .set-gb > .set-note { padding-bottom: 8px; }
 @media (pointer: coarse), (max-width: 640px) { .set-keys { display: none; } }
 .dep-min.is-live { color: #7CE6A2; }
+/* the iOS app: a departure pinned to the Dynamic Island (app.js livePinButton) */
+.dep-pin { flex: none; width: 32px; height: 32px; margin: -4px -6px -4px 0; padding: 0; border: 0; background: none; color: var(--dim); display: grid; place-items: center; cursor: pointer; }
+.dep-pin[aria-pressed="true"] { color: var(--hot, #FF3F9B); }
+.dep-pin[aria-pressed="true"] svg { fill: currentColor; }
 .dep-late { color: #FF9A9A; }
 .dep-to .dep-late { display: block; font: 600 12px/1.25 var(--font-ui); letter-spacing: .02em; }
 .chip { padding: 4px 8px; background: rgb(255 255 255 / .1); color: var(--fg); font: 600 14px/1 var(--font-ui); }
