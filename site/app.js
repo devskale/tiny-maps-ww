@@ -7577,20 +7577,34 @@ async function roughPlace(denied) {
   if (!p && !box) return false;
   const city = typeof w.city === "string" ? w.city.slice(0, 60) : "";
   const place = (p && city) || (land ? landName(land) : "") || city;
-  const text = tr(denied ? "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}." : "Ungefährer Standort über deine Internetverbindung: {place}.", { place });
+  // (a city: close enough that a city with its own page (/linz) opens as if flown into, see enterCity and worldPlace;
+  // the rounding is up to about 7 km, so no closer. A country: fitted as the world page fits the visitor's country)
+  const zoom = innerWidth < 640 ? 10 : 11, pad = innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 };
+  const bounds = box && [[box[0], box[1]], [box[2], box[3]]];
+  // outside Austria from one of Austria's pages, or off the island of a country's page (/oesterreich, /deutschland):
+  // on the world map as a whole, which says the same there (see roughNote below)
   const at = p || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
-  // all Austria as an island (/oesterreich) ends at its sea: a place beyond it is on the world map
-  if (BOUNDS && !inside(at)) {
-    flash(text, cityUrl(CITIES.welt, p ? `#map=10/${lat.toFixed(1)}/${lon.toFixed(1)}` : ""), tr("Dorthin"));
+  const away = WORLD ? ISLAND.size > 0 && !(ISLAND_RINGS && onIsland(at)) : cc ? cc !== "AT" : !!BOUNDS && !inside(at);
+  const cam = away && (p ? { center: { lng: lon, lat }, zoom } : map.cameraForBounds(bounds, { maxZoom: 7.5, padding: pad }));
+  if (cam) {
+    const c = cam.center, cl = Array.isArray(c) ? { lng: c[0], lat: c[1] } : c, world = cityUrl(CITIES.welt), same = location.pathname === world;
+    location.assign(world + location.search + `#map=${(+cam.zoom).toFixed(2)}/${(+cl.lat).toFixed(4)}/${(+cl.lng).toFixed(4)}&ungefaehr=${denied ? 2 : 1}:${encodeURIComponent(place)}`);
+    // (the world's own address with an island picked: only the part after # changes, so the page loads anew)
+    if (same) location.reload();
     return true;
   }
   const dur = reduceMotion ? 0 : 2400;
-  // (a city: close enough that a city with its own page (/linz) opens as if flown into, see enterCity and worldPlace;
-  // the rounding is up to about 7 km, so no closer)
-  if (p) map.flyTo({ center: p, zoom: innerWidth < 640 ? 10 : 11, pitch: 0, bearing: 0, duration: dur, essential: true });
-  else map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { maxZoom: 7.5, padding: innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 }, pitch: 0, bearing: 0, duration: dur });
-  flash(text);
+  if (p) map.flyTo({ center: p, zoom, pitch: 0, bearing: 0, duration: dur, essential: true });
+  else map.fitBounds(bounds, { maxZoom: 7.5, padding: pad, pitch: 0, bearing: 0, duration: dur });
+  roughNote(denied, place);
   return true;
+}
+const roughNote = (denied, place) => flash(tr(denied ? "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}." : "Ungefährer Standort über deine Internetverbindung: {place}.", { place }));
+// arrived on the world map from one of Austria's pages (above): the note there, and the part goes from the address
+{
+  const r = WORLD ? /^([12]):(.*)$/.exec(new URLSearchParams(hashAtStart.slice(1)).get("ungefaehr") || "") : null;
+  if (new URLSearchParams(location.hash.slice(1)).has("ungefaehr")) linkParam("ungefaehr");
+  if (r) map.once("idle", () => roughNote(r[1] === "2", r[2].replace(/[\u0000-\u001f]/g, "").slice(0, 60)));
 }
 locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
