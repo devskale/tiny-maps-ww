@@ -669,6 +669,8 @@
   "Jede Haltestelle ansagen": "Announce every stop",
   "Aus: nur die Haltestelle vor deiner": "Off: only the stop before yours",
   "Fahrt beenden": "End the ride",
+  "In der Dynamic Island mitzählen": "Count down in the Dynamic Island",
+  "Aus der Dynamic Island lösen": "Remove from the Dynamic Island",
   "Nächste Haltestelle: aussteigen": "Next stop: get off",
   "Du fährst mit der {line} Richtung {to}": "You are riding the {line} towards {to}",
   "Du fährst mit dem {line} Richtung {to}": "You are riding the {line} towards {to}",

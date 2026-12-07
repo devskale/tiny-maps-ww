@@ -10,3 +10,13 @@ resources:
   - Web
   - Localized/de.lproj
   - Localized/en.lproj
+# the widget extension with the Live Activities (Dynamic Island, lock screen): PlugIns/TinyMapsLive.appex, bundle id
+# at.nenaj.tinymaps.LiveActivity (LiveActivity/Info.plist); it carries the map's typeface and its English words
+extensions:
+  - product: TinyMapsLive
+    infoPath: LiveActivity/Info.plist
+    resources:
+      - LiveActivity/Fonts/BarlowCondensed-SemiBold.ttf
+      - LiveActivity/Fonts/BarlowCondensed-Bold.ttf
+      - LiveActivity/de.lproj
+      - LiveActivity/en.lproj
