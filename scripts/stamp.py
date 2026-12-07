@@ -29,9 +29,9 @@ voice_stamp = v.hexdigest()[:12]
 # file's SHA-256, so it stands for all of them ("0" where the site has none)
 _am = os.path.join(ROOT, "asr", "manifest.json")
 asr_stamp = hashlib.sha1(open(_am, "rb").read()).hexdigest()[:12] if os.path.exists(_am) else "0"
-for name, pats in (("index.html", [r'((?:app|boot|old)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+', r'(const VOICE_VERSION = ")[0-9a-z]+', r'(const ASR_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
+for name, pats in (("index.html", [r'((?:app|boot|old|sheet)\.(?:js|css)\?v=)[0-9a-z]+']), ("boot.js", [r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']), ("sw.js", [r'(const VERSION = ")[0-9a-z]+', r'(const DATA_VERSION = ")[0-9a-z]+', r'(const VOICE_VERSION = ")[0-9a-z]+', r'(const ASR_VERSION = ")[0-9a-z]+']), ("pixel/index.html", [r'(pixel\.(?:js|css)\?v=)[0-9a-z]+']),
                    ("move.html", [r'(move\.(?:js|css)\?v=)[0-9a-z]+']), ("move.js", [r'(favpack\.mjs\?v=)[0-9a-z]+']),
-                   ("app.js", [r'((?:icons|i18n)\.js\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
+                   ("app.js", [r'((?:icons\.js|i18n\.js|sheet\.mjs)\?v=)[0-9a-z]+', r'(maplibre-gl\.mjs\?v=)[0-9a-z]+', r'(const V = ")[0-9a-z]+', r'(const DV = ")[0-9a-z]+']),):
     path = os.path.join(ROOT, name)
     s = open(path).read()
     for p in pats:

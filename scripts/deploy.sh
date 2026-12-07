@@ -23,6 +23,9 @@ python3 -I scripts/build.py "${LUCIDE:-$TMPDIR/lucide/package}" "$@"
 # the names of each city for the search's matching (site/match.mjs), from this deploy's data and addresses
 python3 -I scripts/names.py
 python3 -I scripts/charging.py
+# the pages' own link-preview pictures, drawn as the relay draws shared links (docs/link-previews.md); a file changes
+# only when its picture does, and without the renderer or the map tiles they stay as they are
+python3 -I scripts/og_pages.py || echo "link-preview pictures of the pages not redrawn" >&2
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
 # the list of packages for this deploy's data (after stamp.py: it names the data version)

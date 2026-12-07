@@ -113,14 +113,14 @@ FAMILIES.flexity = {
     floor: 0.215, height: 2.3, wall: 1.1, win: [0.78, 2.02], aisle: 0.38,
     modules: [
       { doors: [5.0], seatsL: [[0.4, 4.3]], seatsR: [[0.4, 4.1]], front: 5.7, screen: 4.6 },
-      { doors: [1.4, 5.2], seatsL: [[0.3, 6.3]], seatsR: [[2.2, 4.4]], screen: 3.3 },
-      { doors: [], seatsL: [[0.3, 4.6]], seatsR: [[0.3, 4.6]] },
-      { doors: [1.4, 5.2], seatsL: [[0.3, 6.3]], seatsR: [[2.2, 4.4]], screen: 3.3 },
+      { doors: [1.4, 5.0], seatsL: [[0.3, 6.0]], seatsR: [[2.2, 4.3]], screen: 3.2 },
+      { doors: [], seatsL: [[0.3, 4.4]], seatsR: [[0.3, 4.4]] },
+      { doors: [1.4, 5.0], seatsL: [[0.3, 6.0]], seatsR: [[2.2, 4.3]], screen: 3.2 },
       { doors: [1.5], seatsL: [[0.4, 6.8]], seatsR: [[2.3, 6.8]], screen: 4.5 },
     ],
     // (the joints' gangway through the portals' openings, 1.44 m wide and 2.05 m high, the grey bellows round it)
     gangway: { half: 0.72, h: 2.05, wall: "#55595E", ceil: "#55595E" },
-    sample: { lengths: [7.3, 6.6, 4.9, 6.6, 7.3], gap: 0.3 },
+    sample: { lengths: [7.3, 6.3, 4.7, 6.3, 7.3], gap: 0.5 },
     c: { wall: "#D3D6D8", ceil: "#E6E8E8", floor: "#5A5E63", seat: "#B5121B", shell: "#8C9196", pole: "#F2C21A", door: "#C9CCCF", portal: "#9A9FA4", strap: "#C3202A" },
   },
 };
@@ -406,7 +406,7 @@ FAMILIES.citaro = {
     // (the joint: a turntable on the floor and the black bellows, half of it with each section, so that a sharp bend
     // leaves no gap)
     gangway: { half: 1.12, h: 2.25, wall: "#26282B", ceil: "#2E3034", halves: true, turntable: "#6C7075" },
-    sample: { lengths: [10.7, 6.8], gap: 0.62 },
+    sample: { lengths: [10.6, 6.72], gap: 0.8 },
     c: { wall: "#D3D6D8", upper: "#B3202A", ceil: "#E3E5E6", floor: "#4F555D", seat: "#625E68", shell: "#C1262E", pole: "#F2C21A", door: "#C9CCCF", portal: "#C9CCCF", strap: "#C3202A" },
   },
 };
@@ -800,7 +800,7 @@ FAMILIES.e2 = {
       : k === 1 ? { doors: [2.0, 8.2], seatsL: [[0.4, 9.2]], seatsR: [[2.7, 7.5]], back: 0 }
       : { doors: [1.6, 7.3, 13.0], seatsL: [[0.4, 14.2]], seatsR: [[2.3, 6.6], [8.0, 12.3]], front: L, validators: true },
     gangway: { half: 0.82, h: 2.0, wall: "#3B3A37", ceil: "#3B3A37" },
-    sample: { lengths: [9.9, 9.6, 14.6], gap: 0.3 },
+    sample: { lengths: [9.9, 9.4, 14.6], gap: 0.5 },
     c: { wall: "#DDB043", upper: "#E8E1CB", winPost: "#E2DAC2", ceil: "#ECE6D3", floor: "#6B6D6E", seat: "#7A4426", shell: "#B07644", pole: "#AEB3B6", door: "#CFC8B2", portal: "#E4DCC4", strap: "#E5571F" },
   },
 };
@@ -1265,7 +1265,7 @@ export function buildRoom(F, parts, { uvOf }) {
       box(x - 0.04, x + 0.04, fh, W, 0, Hc, C("portal"), { occ: 0.5 }); box(x - 0.04, x + 0.04, -W, -fh, 0, Hc, C("portal"), { occ: 0.5 });
       box(x - 0.04, x + 0.04, -fh, fh, fz, Hc, C("portal"), { occ: 0.5 });
     }
-    // (the gangway behind it to the next module, over the gap the exterior model leaves (Flexity 0.3 m, the ULF's
+    // (the gangway behind it to the next module, over the gap the exterior model leaves (Flexity 0.5 m, the ULF's
     // portal 0.9 m): floor, walls and ceiling across it, so the street does not show through the joint. A ULF's
     // portal is a block the full width: its opening narrow over the wheel housings at the foot, wide at the
     // shoulders, rounded into the lintel (profile: [z, half width] from the floor up), its end faces out to the walls

@@ -46,6 +46,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   timetable ends on 12 December and the 2027 one is not published yet
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
+**Trams and buses in bends**
+- Articulated trams and buses bend as the real ones do: the ULF's modules hang between its portals, which turn
+  halfway with the bend; the Flexity's modules 1, 3 and 5 ride on their bogies with 2 and 4 hung between them; the E2's
+  halves share a bogie under the joint; the articulated bus's rear section is pushed round its turntable. Neighbours
+  always meet in their joint, their ends are rounded, and the bellows stretch on the outside of a bend and fold on the
+  inside, so no module runs into the next one any more. Trams also run on a smoothed track (no jolts at the points of
+  the course), lean a little in fast bends, and show their wheels close up
+
 **Driver's cabs**
 - Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
   free; "Von oben" opens it again as it was
@@ -74,6 +82,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
+  phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
+  another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
+  Following keeps it in that same free part
 - Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
@@ -118,6 +130,40 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
+  halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
+  radar, the legend, the cards and in link previews
+- The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
+  roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
+  camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- No more lag just before the navigation's flight in lands: the map's tiles come in the middle of the move, not at
+  its end, and the trains (not shown while navigating) no longer load their regions then
+- Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
+- Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
+  straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
+  turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
+- Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
+  restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet.
+  The landing view's map is fetched as you tap, so the first blips show within a fraction of a second of arriving,
+  also when you tap a world city from a city page such as Vienna's
+- Voice commands while navigating, in German and English: tap the microphone in the navigation's bar and say what you
+  need. "Stopp Tankstelle" (or supermarket, pharmacy, toilet, cash machine, charger) offers up to three places on the
+  way with their detour in minutes, read out once and chosen with "eins", "zwei", "drei" or a tap; the destination
+  comes after the stop. Also: "Wie lange noch", "Wo bin ich", "Nochmal", "Zu Fuß weiter", "Nach Hause", "Zur Arbeit",
+  "Teile meine Ankunftszeit", "Stimme aus", "Leiser", "Stopp überspringen" and "Navigation beenden" (asked back
+  once). Recognised on the device, nothing is sent
+- "Hey Maps", an experiment in the settings (off unless you switch it on): the two words wake the microphone without
+  a tap. The microphone is then open only while a navigation runs, a small model on the device waits for the words,
+  nothing is recorded or sent. It sometimes misses the words and may react to conversation
+- A stop on the way without the voice: "Stopp am Weg" under "Mehr" in the navigation's bar, or a long press on the
+  map and "Als Stopp hinzufügen". A reload on the way to the stop keeps the stop and the destination
+- The empty search offers kinds of place to tap (fuel, chargers, supermarkets, pharmacies, cash machines, toilets:
+  the nearest five), the places chosen last and, after a drive, where the car was parked; both are kept only on the
+  device and can be forgotten with one tap
+- The search in Austria is our own now and answers in a few milliseconds while you type: every address of the
+  address register with its house numbers, streets, places and named places from OpenStreetMap, typos and spellings
+  forgiven ("Stefansplatz", "Schoenbrunn", "Mariahilferstraße", "Daliastraße"), the street of the city you look at
+  first; a town searched by its name is no longer put behind nearer places
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
@@ -180,7 +226,46 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
+  others they count requests under a pseudonym with a key that changes every day, and every server drops a minute's
+  counts within seconds of the minute's end (the aircraft search's hourly share after its hour)
+- Navigating to a far destination, the map asks for your start's town only with your position rounded to about a
+  kilometre
+- The parking spot kept after a drive by car is deleted from the browser once it is a day old
+- A shared link never carries your own position: a view around you, or framed on a route from where you are, goes in
+  rounded to about a kilometre, and a place or route shared from it looks at the place or the goal instead (a parking
+  spot you share yourself still names where you parked)
+- "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
+  the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
+  rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
+  two nearest stops show their next departures, chargers whether they are free, places whether they are open and
+  whether a wheelchair gets in. A row opens the place's card. Filters by kind; the list follows the map and says
+  quietly, at most every ten seconds, what is nearest now. Open it with the list button under the search, the key I or
+  the first Tab stop of the page; the map tells screen readers where to find it. In all 53 languages
+- London's live buses come through our own server: TfL is asked once for every map together and within its limits,
+  so the buses keep their live times when many people look at London at once
+- Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
+  between its heights (title, half, full), goes one step with a flick, gives a little when pulled past its top and
+  closes when you swipe it down. That now includes "Stimmt etwas nicht?", the share menu, "Mitnehmen und sichern",
+  the question before a navigation and the charging lists, which could not be swiped before
+- Esc and the browser's back button (the back gesture on a phone) close the card or dialog on top first, then the
+  one under it, and stay on the page
+- A dialog opened from a card ("Stimmt etwas nicht?", share) dims the map behind it on a phone; a tap on the dimmed
+  map closes the dialog and nothing else
+- The route planner asks again in place: switching between Jetzt, Ab and An, another way to go, barrier-free or the
+  half-minute refresh no longer closes the sheet and opens it again. The list stays, dimmed, a small spinner turns,
+  and the sheet moves once when the answer is there
+- In a card only the middle part scrolls: "Route hierher" and the ride buttons stay under it as a row of their own
+- "Stimmt etwas nicht?" stands on the keyboard and keeps the text field and the send button in view
+- On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
+- Settings: under the map styles only the chosen style is described, the game look now with its own words.
+- Settings: the iPhone group shows only in the iOS app again, not in the browser.
+- Kebab shops that also sell sausages are kebab shops on the map, not Würstelstände (the name decides, else the main cuisine).
+- A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
+- On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
+- A tram in the colours of one of my projects no longer adds a line about it to its card.
+- Getting off a flight or a ride stops a sentence that was still being said.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
   OpenStreetMap records it.
 - For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys
@@ -194,6 +279,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
   a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
   a picture of it on the real streets in the map's look, with the name in the lettering of the district names
+- A city, a country or the world shared as it is gets the same kind of picture: its city map in the map's colours and
+  its name in the middle, with "Stadtplan" or "Karte" above it
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
@@ -222,8 +309,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Riding along no longer ends a few seconds after leaving a stop where the vehicle waited: when the live times
+  say it is still standing at its first stop, it stays on the map there and the ride goes on
 - Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
 - "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
+- A tap beside "Stimmt etwas nicht?" on a phone closed it and went on to the map under it as well
+- Nothing flashes under "Route hierher" any more while a card scrolls
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
   where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
   (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)

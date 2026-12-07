@@ -93,6 +93,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .settings:focus, .card:focus { outline: none; }
 /* text for screen readers only (what a list or a notice says, where the sighted see it anyway) */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* the first stop of the keyboard: straight to the list "In der Nähe" (site/near.mjs), seen only while it has the focus */
+.skip { position: absolute; left: var(--edge-l); top: var(--top); z-index: 30; padding: 12px 16px; background: var(--fg); color: var(--ink); font: 600 15px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-decoration: none; translate: 0 calc(-100% - 80px); }
+.skip:focus { translate: none; }
 .maplibregl-marker { position: absolute; left: 0; top: 0; will-change: transform; }
 .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
 .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
@@ -246,7 +249,16 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .group { padding: 10px 12px 3px; font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 
 /* info card for a place, right side under the camera buttons */
-.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); overflow-y: auto; overflow-x: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.card[hidden] { display: none; }
+/* head, body, foot (the sheet system, sheet.css): only the body scrolls, over the card's side padding (its scroll bar
+   at the card's edge, a focus ring not cut off); the route button and the ride row are a row of their own under it,
+   so nothing can pass or flash below them */
+.card-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; margin: 0 -14px; padding: 0 14px; }
+.card-foot { flex: none; display: flow-root; }
+.card-foot:not(:has(> #cardRoute:not([hidden]), #cardRide:not([hidden]), #cardReport:not([hidden])))) { display: none; }
+/* ("Stimmt etwas nicht?" under the route button, small and centred on it: the action first, the report after it) */
+.card-foot > .card-report { margin-top: 6px; min-height: 32px; }
 .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
 /* the name keeps room for a word: with large text on a narrow phone the buttons move under it together,
    right-aligned, instead of the name breaking inside a word */
@@ -296,7 +308,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-report:hover, .card-report[aria-expanded="true"] { color: var(--fg); }
 .card-report svg { width: 16px; height: 16px; flex: none; }
 /* (on a phone the route button stays at the bottom while the card scrolls; under it this keeps clear of the home bar) */
-@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; } .card-foot > .card-report { min-height: 40px; margin-top: 2px; } }
 
 /* the trip to the waypoint, top centre */
 .trip { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); display: flex; flex-direction: column; width: min(480px, calc(100% - 140px)); background: var(--hud-solid); z-index: 4; }
@@ -319,6 +331,11 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .suggest .dot-s { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--route); transform: scale(.45); box-shadow: 0 0 0 3px #fff; }
 .s-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-sub { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+/* the empty search: quick choices and "forget the last places" (app.js findEmpty) */
+.s-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+.suggest .s-chip { width: auto; min-height: 44px; padding: 0 12px; border: 0; background: rgb(255 255 255 / .12); color: var(--fg); font: 700 15px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.suggest .s-chip:hover { background: rgb(255 255 255 / .2); }
+.suggest .s-clear { width: auto; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--dim); font: 600 14px/1 var(--font-ui); letter-spacing: .04em; text-decoration: underline; }
 .s-note { padding: 7px 12px; color: var(--dim); font: 500 14px/1.2 var(--font-ui); letter-spacing: .04em; }
 .trip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 2px 10px 10px; }
 .trip-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 10px 10px; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
@@ -385,7 +402,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom.more-open .nav-more { background: var(--fg); color: var(--ink); }
 /* (while the menu is open a clear catcher lies over the whole screen under the bar's content: a tap beside the menu
    closes it and nothing else, see app.js navMenu) */
-.nav-bottom.more-open::after { content: ""; position: absolute; left: -100vw; right: -100vw; top: -100vh; bottom: -100vh; z-index: -1; }
+.nav-bottom.more-open::after, .nav-bottom.views-open::after { content: ""; position: absolute; left: -100vw; right: -100vw; top: -100vh; bottom: -100vh; z-index: -1; }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra { position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 2; width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; padding: 4px 0; background: rgb(9 15 26); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) { width: 100%; height: auto; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: none; color: var(--fg); font: 700 16px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-align: start; }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) ~ button:not([hidden]) { border-top: 1px solid var(--hud-line); }
@@ -408,6 +425,28 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom > .nav-gps { position: absolute; right: 12px; bottom: calc(100% + var(--above)); margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .nav-bottom > .nav-recenter { bottom: calc(100% + var(--above) + 72px); white-space: nowrap; }
 .nav-speed[hidden], .nav-gps[hidden] { display: none; }
+/* the camera's view (app.js "the camera's views"): a square over the bar's right end, as tall as the speed signs on its
+   left; its list above it, the chosen one inverted; the chosen view's name beside it for a moment. "GPS schwach" and
+   the voice's note move left of it */
+.nav-bottom > .nav-view { position: absolute; right: 12px; bottom: calc(100% + var(--above)); width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; background: var(--hud-solid); color: var(--fg); box-shadow: 0 3px 10px rgb(10 18 30 / .35); }
+.nav-bottom > .nav-view svg { width: 30px; height: 30px; }
+.nav-bottom > .nav-view[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
+.nav-bottom > .nav-views { position: absolute; right: 12px; bottom: calc(100% + var(--above) + 64px); z-index: 3; width: min(260px, calc(100% - 24px)); display: flex; flex-direction: column; padding: 4px 0; background: rgb(9 15 26); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.nav-bottom > .nav-views[hidden] { display: none; }
+.nav-bottom > .nav-views { overflow-y: auto; overscroll-behavior: contain; }
+/* (a phone turned sideways: the list in two columns, so it fits over the button) */
+@media (max-height: 500px) and (min-width: 600px) {
+  .nav-bottom > .nav-views { width: min(520px, calc(100% - 24px)); display: grid; grid-template-columns: 1fr 1fr; }
+  .nav-views-head { grid-column: 1 / -1; }
+}
+.nav-views-head { padding: 8px 16px 4px; font: 600 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.nav-views > button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--fg); font: 700 19px/1.1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; }
+.nav-views > button svg { flex: none; width: 26px; height: 26px; }
+.nav-views > button[aria-checked="true"] { background: var(--fg); color: var(--ink); }
+.nav-bottom > .nav-view-name { position: absolute; right: 76px; bottom: calc(100% + var(--above) + 12px); height: 32px; display: flex; align-items: center; padding: 0 12px; background: var(--hud-solid); color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 3px 10px rgb(10 18 30 / .35); pointer-events: none; }
+.nav-bottom > .nav-view-name[hidden] { display: none; }
+.nav-bottom > .nav-gps { right: 76px; }
+.nav-bottom[data-fit="narrow"] .nav-voice::after { right: 76px; }
 .nav-limit { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #C8102E, 0 3px 10px rgb(10 18 30 / .35); color: #0A121E; font: 700 24px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .nav-limit.section { box-shadow: inset 0 0 0 6px #C8102E, 0 0 0 3px #FFC233, 0 3px 10px rgb(10 18 30 / .35); }
 .nav-kmh { width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--hud-solid); color: var(--fg); box-shadow: 0 3px 10px rgb(10 18 30 / .35); }
@@ -670,11 +709,11 @@ noscript .notice { z-index: 9; }
   .card:has(#cardRoute[hidden]) .card-deps { padding-left: 4px; padding-right: 4px; }
   /* a normal-height button inside the sheet; the home bar gets the sheet's own colour below it (the border), so the
      label sits in the middle of the purple and not above a padding for the home bar */
-  .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
-    border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box;
-    /* (and a band of the sheet's colour below it too: while the sheet scrolls with momentum or bounces at its end, iOS
-       moves the sticky button a frame behind the content, and what lies under it flashed through below the button) */
-    box-shadow: 0 -10px 0 rgb(9 15 26), 0 120px 0 rgb(9 15 26); }
+  .card-route { margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
+    border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box; }
+  /* (the foot: in the sheet's own colour over the card's full width, it covers the body's end while a finger moves the
+     sheet between half and full) */
+  .card-foot { margin: 0 -14px; padding: 0 14px; background: rgb(9 15 26); }
   /* (with the keyboard up the planner sits on top of it: --kb is the keyboard's height, from visualViewport in app.js) */
   .trip { z-index: 4; max-height: min(60%, calc(100% - var(--kb, 0px) - 64px)); padding-bottom: env(safe-area-inset-bottom, 0px); bottom: var(--kb, 0px); }
   body.kb-up .trip { padding-bottom: 0; }
@@ -787,7 +826,6 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 @media (max-width: 640px) {
   .card, .trip { transition: display .5s allow-discrete; }
   /* (each sheet and the buttons on its bottom edge a layer of their own: the finger moves them without repainting) */
-  .card, .trip, .settings, .card-route, .card-ride-row { will-change: transform; }
   .card[hidden], .trip[hidden] { opacity: 1; translate: none; scale: 1; pointer-events: none; }
   @starting-style { .card, .trip { opacity: 1; translate: none; scale: 1; } }
 }
@@ -909,6 +947,7 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 .settings .switch:checked { background-color: var(--route); }
 .settings .switch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 #settingsBtn[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
+#nearBtn[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 /* offline maps (site/offline.mjs; Bogen "tiny vienna", page "Offline"): the storage on top, then the packages in
    three lists, each a row with its area, size and one round button; pink only for a download under way, green for
    a package on the device */
@@ -984,7 +1023,7 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
   .off-n { font-size: 16px; }
 }
 @media (max-width: 640px) {
-  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); font-size: 16px; }
+  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: var(--sheet-full); z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); font-size: 16px; }
   .settings::before { content: ""; display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .settings-head { min-height: 44px; margin-top: -4px; padding-inline-start: 0; }
   .settings-head h2 { font-size: 26px; }
@@ -1189,12 +1228,12 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-ride-row .card-follow[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
 .card-ride-row { margin-top: 12px; }
 /* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */
-.card-ride-row { position: sticky; bottom: -14px; z-index: 1; padding-bottom: 14px; background: var(--hud-solid); box-shadow: 0 -10px 0 var(--hud-solid); }
+/* (the card's foot, a row of its own under the scrolling body: see .card-foot) */
 .card-ride-row .card-ride { margin-top: 0; }
 .card-ride-row:has(> .card-ride[hidden]) { display: none; }
 @media (max-width: 640px) {
   /* on the phone the row sits at the bottom of the sheet, as the route button does */
-  .card-ride-row { position: sticky; bottom: 0; align-items: stretch; background: rgb(9 15 26); box-shadow: 0 -10px 0 rgb(9 15 26); }
+  .card-ride-row { align-items: stretch; }
   .card-ride-row .card-ride { position: static; box-shadow: none; }
   .card-ego { border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); }
 }
@@ -1206,8 +1245,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   /* the row of buttons covers the stop list below it completely */
   /* the buttons at their normal height, inside the sheet's side margins (clear of the display's round corners), and
      only just above the home indicator: no tall empty strip under them */
-  .card-ride-row { z-index: 3; margin: 12px 0 0; padding: 0 calc(env(safe-area-inset-bottom, 0px) * .12) max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); gap: 8px;
-    box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
+  .card-ride-row { margin: 12px 0 0; padding: 0 calc(env(safe-area-inset-bottom, 0px) * .12) max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); gap: 8px; }
   .card-ride-row .card-ride { border: 0; margin: 0; }
   .card-ride-row .card-ego { border: 1px solid rgba(255, 255, 255, 0.25); margin: 0; }
   /* the row carries the space for the home indicator itself: the card adds none below it (it was counted twice) */
@@ -1246,7 +1284,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* a note while riding along sits under the next stop's sign (its top set in app.js) */
 .notice.under-sign { transform: translateX(-50%); max-width: min(calc(100% - 24px), 620px); }
 @media (max-width: 640px) {
-  .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 0 0 100vmax rgb(10 18 30 / .35); }
+  .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
   .share-menu::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .share-head h2 { font-size: 22px; padding-top: 8px; }
   .share-head button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--dim); }
@@ -1362,7 +1400,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .gi-small { margin: 0; font: 500 13px/1.3 var(--font-ui); color: var(--dim); text-align: center; }
 /* on a phone the sheet from below, as wide as the screen (the share menu's sheet) */
 @media (max-width: 640px) {
-  .fav-take, .fav-take.is-qr, .fav-take.is-google { width: auto; max-height: calc(100dvh - 24px); }
+  .fav-take, .fav-take.is-qr, .fav-take.is-google { width: auto; max-height: var(--sheet-full); }
   .fav-take::before { flex: none; }
   .take-head h2 { font-size: 22px; }
 }
@@ -1618,7 +1656,7 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
    to its own place at the end of the list */
 .riding #cardRoute, .riding #cardReport { display: none !important; }
 /* the ride buttons' band across the whole card, over its side padding (it stopped 14 px short of either edge) */
-.card-ride-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+@media (max-width: 640px) { .card-ride-row { margin-left: 0; margin-right: 0; } }
 
 /* the fly strip's second unit, small under the first (metres under feet, km/h under knots) */
 .fly-vals dd .fly-sub { display: block; margin-top: 2px; font: 600 12px/1 var(--font-ui); color: #C9D3DF; letter-spacing: .02em; }
@@ -1627,7 +1665,8 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .flying, .flying * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .flying input, .flying textarea { -webkit-user-select: text; user-select: text; }
 /* riding along in the apps: why the location is asked for, the stop to get off at, every stop or only that one */
-.ride-explain { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px max(24px, env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26); color: #fff; box-shadow: 0 0 0 100vmax rgb(10 18 30 / .45); }
+.ride-explain { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px max(24px, env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26); color: #fff; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+@media (min-width: 641px) { .ride-explain { box-shadow: 0 0 0 100vmax rgb(10 18 30 / .45); } }
 .ride-explain[hidden] { display: none; }
 .ride-explain h2 { margin: 0; font: 700 36px/1 var(--font-ui); }
 .ride-explain p { margin: 0; font: 600 18px/1.35 var(--font-ui); }

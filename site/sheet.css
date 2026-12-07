@@ -1,0 +1,41 @@
+/* The sheet system: what every card, planner, list and dialog shares (site/sheet.mjs moves them; docs/sheets.md;
+   Bogen "tiny vienna", page "Karten-System"). A surface is a .sheet with up to three parts: .sheet-head (with the
+   grip above it the handle), .sheet-body (the only part that scrolls) and .sheet-foot (its action, a row of its own
+   under the body: nothing scrolls past below it). Each surface's look stays in its own stylesheet */
+
+/* the full stop: every sheet ends there at its tallest, under the title bar */
+:root { --sheet-full: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
+/* a sheet on top of the others (a question, the report, the share menu): on a phone a scrim lies right under it */
+.sheet-scrim { display: none; }
+/* a computer: a panel moved by its head follows the pointer at once */
+.sheet-dragging { transition: none !important; user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.sheet-dragging * { cursor: grabbing !important; }
+
+/* new content on its way: what is shown stays, dimmed, and a small spinner turns by the title. The height is kept by
+   sheet.mjs (loading) */
+.sheet [data-dims] { transition: opacity .15s ease; }
+.sheet.is-loading [data-dims] { opacity: .45; pointer-events: none; }
+.sheet-spin { display: none; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid rgb(255 255 255 / .25); border-top-color: #fff; border-radius: 50%; animation: sheet-spin .8s linear infinite; }
+.sheet.is-loading .sheet-spin { display: inline-block; }
+@keyframes sheet-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .sheet-spin { animation-duration: 2.4s; } .sheet [data-dims] { transition: none; } }
+
+@media (max-width: 640px) {
+  /* from below: sheet.mjs slides it in and out, the display flip waits for the slide out, and a sheet on its way out
+     takes no taps. It stands on the keyboard (--kb: its height, from the iOS app or from visualViewport in app.js) */
+  .sheet { bottom: var(--kb, 0px); transition: display .5s allow-discrete; overscroll-behavior: contain; }
+  .sheet[hidden] { pointer-events: none; }
+  /* (with the keyboard up the home bar is under it: no room kept for it) */
+  body.kb-up .sheet { padding-bottom: 0; }
+  body.kb-up .sheet .sheet-foot { padding-bottom: 8px; border-bottom-width: 0; }
+  /* the grip, for a sheet that draws none of its own */
+  .sheet-grip::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: -8px auto -4px; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  /* the head is the handle: a finger on it moves the sheet, never the page or the content */
+  .sheet-head { touch-action: none; }
+  .sheet-body { overscroll-behavior: contain; }
+  /* (a layer of its own only while it moves under a finger) */
+  .sheet-moving, .sheet-moving .sheet-foot { will-change: translate; }
+  .sheet-scrim { display: block; position: fixed; inset: 0; background: rgb(10 18 30 / .35); opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .3s; }
+  .sheet-scrim.is-on { opacity: 1; visibility: visible; transition: opacity .2s ease; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) { .sheet { transition: none; } .sheet-scrim { transition: none; } }

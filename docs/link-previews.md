@@ -52,8 +52,13 @@ What this changes for privacy: before, everything after `#` stayed in the browse
 route its line also reach the server when the link is opened, as they reach every messenger the link is pasted into.
 They are not logged (the Worker keeps nothing, the relay logs only failures, without addresses or contents), and a
 route's line, length and time go into a link only when its start was chosen on the map, never from the sender's own
-position. (A view or a place shared while the map follows you still names where the map looks, as the hash always
-did.) The privacy pages (not in this repository) should say that shared links carry their place in the address.
+position. Nor does a view that tells where you are: when the middle of the map is within a kilometre of your own
+position (the map following you, or brought there by the location button), or the view is framed on a route from your
+own position with you in it, the link's view (`#map=` and `p`, `z`) goes in rounded to two decimals, about a
+kilometre, and from no closer than zoom 14; a place or a route shared from such a view looks at the place or the goal
+instead (site/app.js `viewAwayFromMe`). The one exception is a place you share yourself: "Mein Parkplatz" from the
+empty search is shared, like any place, to the metre. The privacy pages (not in this repository) should say that
+shared links carry their place in the address.
 
 ## The Worker (worker.js)
 
@@ -117,6 +122,23 @@ did.) The privacy pages (not in this repository) should say that shared links ca
   changes what the page does or what it keeps (the kept page's key has no query).
 - The apps open `/s/<page>` links as the page they name (`apps/links/apple-app-site-association`, the Android
   manifest's `pathPrefix="/s/"`, `MainActivity.siteUrl`, `WebCoordinator.sharedPage`).
+
+## A page as a whole (the "city" kind)
+
+A page shared as it is (maps.nenaj.at/wien, a country, the world) and a shared view of a whole city get the same look
+(Bogen "Link-Vorschau", artboards "Stadt", "Land", "Welt"): the city's streets around its centre at zoom 14 (a
+country fitted into the middle, the world at zoom 2), no marker, the plate "STADTPLAN" (cities, capitals) or "KARTE"
+(countries, the world), the name centred in the district lettering, the address and the credit. `s=city` with
+`t=stadt|land|welt`; a `view` whose name is the city's own is drawn the same way.
+
+- The cities, Austria, the world and the capitals with live public transport keep a static picture, `site/og-<page>.jpg`,
+  drawn by the same renderer at build time: `scripts/og_pages.py` (what each shows: `scripts/og_views.py`; drawing:
+  `scripts/og_render.mjs`; run by `scripts/deploy.sh` before `stamp.py`). A file is rewritten only when its picture
+  changed, so its `?v=` stays. These pages name their file as before: no Worker, no relay, also at the daily limit.
+- The other 241 countries and 192 capitals name the relay's picture through the Worker
+  (`/og/1/city.png?s=city&pg=<page>&...`, `scripts/pages.py` `og_drawn`); with the relay away the Worker answers with
+  the world's static picture.
+- (`scripts/og.mjs`, the earlier 3D screenshots, is no longer used for these files.)
 
 ## Checks
 

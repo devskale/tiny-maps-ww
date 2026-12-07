@@ -14,12 +14,35 @@
 // GET /raw/<feed> (RAW below): a city's whole real-time feed as the operator gives it, for the maps that decode it
 // themselves (Oslo: site/rt.mjs), read once per its interval for everyone while someone asks.
 //
+// GET /tfl?s=<stop>,<stop>,... (TFL below): London's buses, TfL's arrival predictions at those stops (at most 12), each
+// stop read at most every 30 s for every map together and all of them within TfL's limit a minute. Answer:
+// { now, credit, s: {stop: [seconds since 1970 of the reading, [[line, vehicle, expected arrival in seconds since 1970]]]} }
+// (only stops with a reading under three minutes old; none: 503 "no reading")
+//   TFL_APP_KEY=... or TFL_KEY_FILE=...  a TfL app key (else tfl.key under systemd's $CREDENTIALS_DIRECTORY, from the
+//                                       unit's LoadCredential=); without one the anonymous limit. Never printed
+//   TFL_PER_MIN=40                     requests a minute to TfL (default 40 without a key, 400 with one)
+//   RAIL_TFL=off                       no London
+//
 // The answer to GET /?b=west,south,east,north&n=fi:12.45,no:601 (the trains' numbers in view per feed, the map asks
 // for them): { now, src: {id: {credit, licence, url, at}}, t: [[feed, number, seconds late or null, lon or null, lat or
 // null, seconds since 1970 of the reading]] }: the trains asked for by number (a feed is only
 // read while the map asks for its trains).
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
+// The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
+// is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
+// counts under the pseudonym, and those are dropped as soon as they have run out
+export function pseudonyms(clock = Date.now) {
+  let key = null, day = NaN;
+  return async (ip) => {
+    ip = String(ip || "?");
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    const d = Math.floor(clock() / 86400000);
+    if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
+    return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+}
 
 /* ---------- GTFS-Realtime, enough of it: TripUpdates and VehiclePositions ---------- */
 function* fields(b, i = 0, end = b.length) {
@@ -159,8 +182,26 @@ export const RAW = {
   "no-rut": { credit: "Entur", licence: "NLOD 2.0", every: 30000,
     url: "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT", headers: { "ET-Client-Name": ENTUR_CLIENT } },
 };
+// London's buses (site/data/feeds.json "london", site/rt.mjs tflFeed): TfL's arrival predictions at one stop a request
+// (Unified API, StopPoint/{id}/Arrivals, about 6 KB, every bus on its way there in the next half hour; TfL keeps each
+// answer 30 s, and takes one stop a request only: "a,b" is a 404). Every open London map asked TfL itself, without a
+// key, 8 stops every 45 s each: N maps, N times that from N addresses. Here a stop is read only when a map asks for it,
+// at most every `every` ms for every map together, and all readings together keep to `perMin` a minute: TfL allows 50
+// a minute without a key and 500 with a free app key (api-portal.tfl.gov.uk; registering is the owner's decision). A
+// map asks here first and TfL directly only when the relay cannot be reached
+export const TFL = { url: "https://api.tfl.gov.uk/StopPoint/{id}/Arrivals", every: 30000, keep: 180000, wait: 8000, most: 12,
+  perMin: 40, perMinKey: 400, perIp: 24, credit: "Powered by TfL Open Data" };
+// the TfL app key, if there is one: TFL_APP_KEY, the file TFL_KEY_FILE names, or tfl.key among systemd's credentials
+// (LoadCredential=tfl.key:/etc/rail/tfl.key in the unit). Only ever put into TfL's address, never logged or handed out
+export async function tflKey() {
+  const k = env("TFL_APP_KEY").trim();
+  if (k) return k;
+  const file = env("TFL_KEY_FILE") || (env("CREDENTIALS_DIRECTORY") ? env("CREDENTIALS_DIRECTORY") + "/tfl.key" : "");
+  if (!file) return "";
+  try { return (await Deno.readTextFile(file)).trim(); } catch { return ""; }
+}
 // the hosts the relay reads, for the unit's --allow-net
-export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com"];
+export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk"];
 
 export function createRailRelay(opts = {}) {
   const O = {
@@ -171,7 +212,8 @@ export function createRailRelay(opts = {}) {
   const clock = opts.clock || (() => Date.now());
   // per feed: its trains by number, when read, whether busy, when someone last wanted it
   const state = Object.fromEntries(O.sources.map((id) => [id, { trains: new Map(), at: 0, tried: 0, busy: false, wanted: -1e15, fails: 0 }]));
-  const stats = { reads: 0, fails: 0, raw: 0 };
+  const stats = { reads: 0, fails: 0, raw: 0, tfl: 0 };
+  const log = opts.log || ((...a) => { if (!opts.quiet) console.error(...a); });
   // per whole feed: its last reading (as it came and gzipped), when, whether a read is under way, when last asked for
   const raws = Object.fromEntries(Object.keys(RAW).filter(() => (opts.raw ?? env("RAIL_RAW", "on")) !== "off").map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0 }]));
   function readRaw(id) {
@@ -191,6 +233,74 @@ export function createRailRelay(opts = {}) {
       } finally { S.pending = null; }
     })();
     return S.pending;
+  }
+  // London (TFL): per stop its last reading ([line, vehicle, expected arrival] rows), when, a read under way, when a map
+  // last asked for it, failures, and when TfL said it is no stop; the requests of the last minute; a pause TfL asked for
+  const tflOn = (opts.tfl ?? env("RAIL_TFL", "on")) !== "off";
+  let key = opts.tflKey ?? null;
+  const keyReady = key != null ? Promise.resolve() : tflKey().then((k) => { key = k; });
+  const stops = new Map(), spent = [], ipReads = new Map();
+  let tflPause = 0;
+  const tflLimit = () => {
+    const want = Number(opts.tflPerMin ?? env("TFL_PER_MIN", "")), cap = key ? 450 : 45;
+    return Math.max(1, Math.min(cap, want > 0 ? want : key ? TFL.perMinKey : TFL.perMin));
+  };
+  // (the key never in a log line: an error can carry the address it was in)
+  const scrub = (x) => { let t = String(x?.message || x); if (key) t = t.split(key).join("..."); return t.replace(/app_key=[^&\s"]*/gi, "app_key=..."); };
+  const room = () => { const now = clock(); while (spent.length && now - spent[0] >= 60000) spent.shift(); return now >= tflPause && spent.length < tflLimit(); };
+  function readStop(id, S) {
+    S.tried = clock(); spent.push(S.tried);
+    S.pending = (async () => {
+      try {
+        const url = TFL.url.replace("{id}", encodeURIComponent(id)) + (key ? "?app_key=" + encodeURIComponent(key) : "");
+        const r = await O.fetch(url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+        // (TfL refusing: nobody asks it again for as long as it says, 10 s to 10 minutes, a minute when it does not say)
+        if (r.status === 429 || (r.status === 503 && r.headers.get("Retry-After"))) {
+          const s = Number(r.headers.get("Retry-After"));
+          tflPause = clock() + Math.max(10000, Math.min(600000, s > 0 ? s * 1000 : 60000));
+          await r.body?.cancel();
+          throw new Error("tfl " + r.status + ", paused");
+        }
+        if (r.status === 404) { S.gone = clock(); await r.body?.cancel(); throw new Error("tfl 404 " + id); }
+        if (!r.ok) { await r.body?.cancel(); throw new Error("tfl " + r.status); }
+        const list = await r.json();
+        S.rows = (Array.isArray(list) ? list : []).map((x) => [String(x?.lineName ?? ""), String(x?.vehicleId ?? ""), Math.round(Date.parse(x?.expectedArrival) / 1000)])
+          .filter(([l, v, t]) => l && v && Number.isFinite(t)).slice(0, 300);
+        S.at = clock(); S.fails = 0; stats.tfl++;
+      } catch (e) {
+        S.fails++; stats.fails++;
+        log("rail relay: tfl", scrub(e));
+      } finally { S.pending = null; }
+    })();
+    return S.pending;
+  }
+  async function tflAnswer(req, url, ip) {
+    // (a stop's id as TfL writes it, NaPTAN: capitals and digits; at most TFL.most a question)
+    const ids = [...new Set((url.searchParams.get("s") || "").split(",").map((x) => x.trim()).filter((x) => /^[0-9A-Z]{6,14}$/.test(x)))].slice(0, TFL.most);
+    if (!ids.length) return reply(req, { error: "s=stop,stop" }, 60, 400);
+    await keyReady;
+    const now = clock(), list = ids.map((id) => {
+      let S = stops.get(id);
+      if (!S) stops.set(id, (S = { rows: [], at: 0, tried: -1e15, pending: null, wanted: 0, fails: 0, gone: 0 }));
+      S.wanted = now;
+      return [id, S];
+    });
+    // the stops read now: those without a reading under `every` old (never read first, then the oldest), not after a
+    // failure before its wait, not one TfL said is none (for an hour), while the minute's requests allow, and at most
+    // TFL.perIp a minute caused by one address (made-up stops cannot use up everyone's minute)
+    const minute = Math.floor(now / 60000), mine = ipReads.get(ip)?.m === minute ? ipReads.get(ip) : { m: minute, n: 0 };
+    ipReads.set(ip, mine);
+    if (ipReads.size > 10000) prune();
+    const due = list.filter(([, S]) => !S.pending && now - S.at >= TFL.every && now - S.tried >= Math.min(600000, TFL.every * 2 ** Math.min(S.fails, 5)) && !(S.gone && now - S.gone < 3600000))
+      .sort((a, b) => a[1].at - b[1].at);
+    for (const [id, S] of due) { if (mine.n >= TFL.perIp || !room()) break; mine.n++; readStop(id, S); }
+    // (the readings under way for these stops waited for, 8 s at most)
+    const waiting = list.map(([, S]) => S.pending).filter(Boolean);
+    if (waiting.length) { let t = 0; await Promise.race([Promise.allSettled(waiting), new Promise((r) => { t = setTimeout(r, TFL.wait); })]); clearTimeout(t); }
+    const s = {};
+    for (const [id, S] of list) if (S.at && clock() - S.at <= TFL.keep) s[id] = [Math.round(S.at / 1000), S.rows];
+    if (!Object.keys(s).length) return reply(req, { error: "no reading" }, 5, 503);
+    return reply(req, { now: Math.round(clock() / 1000), credit: TFL.credit, s }, 10);
   }
   async function read(id) {
     const F = FEEDS[id], S = state[id];
@@ -221,6 +331,8 @@ export function createRailRelay(opts = {}) {
       const wait = Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5));
       if (!S.pending && now - S.wanted < 90000 && now - S.tried >= wait) readRaw(id);
     }
+    // (London's stops nobody asked for in ten minutes forgotten)
+    if (stops.size > 3000) for (const [id, S] of stops) if (!S.pending && now - S.wanted > 600000) stops.delete(id);
   }, opts.tick ?? 1000);
   const cors = (req) => { const o = req.headers.get("Origin"); return o && O.origins.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" }; };
   async function reply(req, body, maxAge, status = 200) {
@@ -233,7 +345,16 @@ export function createRailRelay(opts = {}) {
     }
     return new Response(data, { status, headers });
   }
-  const perIp = new Map();
+  // (counted under the visitor's pseudonym, see pseudonyms, never the address; the counts that have run out, a second's
+  // and a minute's, dropped every ten seconds)
+  const perIp = new Map(), pseudonym = pseudonyms(clock);
+  function prune() {
+    const now = clock(), sec = Math.floor(now / 1000), minute = Math.floor(now / 60000);
+    for (const [k, c] of perIp) if (c.sec !== sec) perIp.delete(k);
+    for (const [k, c] of ipReads) if (c.m !== minute) ipReads.delete(k);
+  }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) || "/" : url.pathname;
@@ -241,13 +362,13 @@ export function createRailRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     // (at most 5 questions a second from one address)
     const proxied = env("RAIL_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
-    let ip = proxied || info?.remoteAddr?.hostname || "?";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
+    // Worker does)
+    const ip = await pseudonym(proxied || info?.remoteAddr?.hostname || "?");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
-    if (perIp.size > 10000) perIp.clear();
-    if (path === "/health") return reply(req, { ok: true, ...stats, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
+    if (perIp.size > 10000) prune();
+    if (path === "/health") return reply(req, { ok: true, ...stats, london: tflOn ? { stops: stops.size, fresh: [...stops.values()].filter((S) => S.at && clock() - S.at <= TFL.keep).length, lastMinute: (room(), spent.length), perMin: tflLimit(), paused: Math.max(0, Math.round((tflPause - clock()) / 1000)) } : null, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
     if (path.startsWith("/raw/")) {
       const id = path.slice(5), S = raws[id];
       if (!S) return reply(req, { error: "not here" }, 60, 404);
@@ -263,6 +384,7 @@ export function createRailRelay(opts = {}) {
         "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", "X-Reading-At": String(Math.round(S.at / 1000)),
         ...(gz ? { "Content-Encoding": "gzip" } : {}), ...cors(req), Vary: "Origin, Accept-Encoding" } });
     }
+    if (path === "/tfl" && tflOn) return tflAnswer(req, url, ip);
     if (path !== "/") return reply(req, { error: "not here" }, 60, 404);
     const b = (url.searchParams.get("b") || "").split(",").map(Number);
     if (b.length !== 4 || !b.every(Number.isFinite)) return reply(req, { error: "b=west,south,east,north" }, 60, 400);
@@ -288,7 +410,7 @@ export function createRailRelay(opts = {}) {
     }
     return reply(req, { now: Math.round(now / 1000), src, t }, 5);
   }
-  return { handle, close() { clearInterval(loop); }, _state: state, _read: read, _raws: raws };
+  return { handle, close() { clearInterval(loop); clearInterval(pruneLoop); }, _perIp: perIp, _ipReads: ipReads, _prune: prune, _state: state, _read: read, _raws: raws, _stops: stops };
 }
 
 if (import.meta.main) {

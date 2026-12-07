@@ -158,8 +158,10 @@ export function setup(o) {
       sheet.querySelector(".vs-cell span").textContent = t(6, { n: mb(bytes) });
       const no = sheet.querySelector(".no"), go = sheet.querySelector(".go"), bar = sheet.querySelector(".vs-bar"), fill = bar.firstElementChild;
       no.textContent = t(7); go.textContent = t(8, { n: mb(bytes) });
-      const close = (v) => { sheet.remove(); removeEventListener("keydown", esc, true); done(v); };
-      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(false); } };
+      // one of the page's sheets while it is there (site/sheet.mjs): Esc, the back step and a swipe down say no
+      let own = null;
+      const close = (v) => { own?.forget(); sheet.remove(); removeEventListener("keydown", esc, true); done(v); };
+      const esc = (e) => { if (e.key === "Escape" && !own) { e.stopPropagation(); close(false); } };
       addEventListener("keydown", esc, true);
       no.addEventListener("click", () => { worker?.terminate(); worker = null; ready = null; close(false); });
       sheet.addEventListener("click", (e) => { if (e.target === sheet && go.hidden === false) close(false); });
@@ -168,7 +170,9 @@ export function setup(o) {
         engine((loaded, total) => { fill.style.width = `${Math.min(100, (100 * loaded) / total)}%`; sub.textContent = t(10, { a: mb(loaded), b: mb(total) }); }, runtime)
           .then(() => close(true), () => { close(false); say("error", t(19)); });
       });
-      document.body.append(sheet); go.focus();
+      document.body.append(sheet);
+      own = o.makeSheet?.(sheet.firstElementChild, { kind: "top", scrim: false, head: ".vs-head", close: () => { if (go.hidden === false) close(false); } }) || null;
+      go.focus();
     });
   }
 
@@ -561,7 +565,8 @@ export function setup(o) {
   o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);
   o.input.addEventListener("input", () => { if (talking) endTalk("cancel"); if (!rec) quiet(); });
 
-  return { turn, engine, recognize, missing, listen, get last() { return lastAudio; }, t };
+  // (ask, nativeOk and native: for the navigation's voice commands, site/voice-command.mjs)
+  return { turn, engine, recognize, missing, listen, ask, nativeOk, native, get last() { return lastAudio; }, t };
 }
 
 // ---------------------------------------------------------------- ?asrtest: measuring on the phone

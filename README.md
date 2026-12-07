@@ -27,6 +27,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website, and whether you get in with a
   wheelchair where OpenStreetMap records it. Stations list every line.
+- **The map as a list ("In der Nähe").** What is around, grouped by kind and nearest first, each with its distance
+  and compass direction and an arrow pointing there: the next departures at the nearest stops, free chargers, open
+  or closed, step-free or not. Made for screen readers and the keyboard (key I, or the first Tab stop), useful for
+  anyone; a row opens the place's card, and the list follows the map (see [docs/accessibility-plan.md](docs/accessibility-plan.md)).
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
 - **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
@@ -35,6 +39,11 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
+- **Voice commands while navigating** (German and English): tap the microphone, or say "Hey Maps" once you have
+  switched that on, then "Stopp Tankstelle", "Wie lange noch", "Wo bin ich", "Zu Fuß weiter", "Nach Hause" or
+  "Navigation beenden". A stop on the way is a choice of up to three places with their detour, answered by voice or a
+  tap, and the destination comes after it. All of it is recognised on the device
+  (see [docs/voice-commands.md](docs/voice-commands.md) and [docs/wake-word.md](docs/wake-word.md)).
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 - **Miniatur, the photo look (settings):** the map painted as a model world, in the browser's own shaders. Austria from
@@ -269,9 +278,13 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text. A shared link carries the shared place (its name and point,
+or stored, and what was heard goes into the search like typed text. "Hey Maps" is off until you switch it on; then the
+microphone is open only while a navigation runs, a small model in the browser waits for the two words, and nothing is
+recorded, stored or sent. The places you chose last in the search and where you parked are kept only in the browser.
+A shared link carries the shared place (its name and point,
 for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
-carries your own position ([docs/link-previews.md](docs/link-previews.md)).
+carries your own position: a view around you goes in rounded to about a kilometre (only a parking spot you share
+yourself names where you parked) ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 
@@ -344,7 +357,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   coasts drawn by the services themselves. All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
-- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search in Austria: our own service
+  (`relay/geocoder`, [docs/geocoder.md](docs/geocoder.md)) over the BEV's address register (above) and OpenStreetMap
+  (© OpenStreetMap contributors, ODbL) as exported by GraphHopper for [Photon](https://github.com/komoot/photon)
+  (Apache-2.0); no Photon code runs, its answers' format is kept. Search outside Austria, and addresses there: Photon
   (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0), based on
   [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0), with its phonemizer dizione (Apache-2.0),
@@ -352,6 +368,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in
   [`site/licenses/piper-voices-NOTICE.txt`](site/licenses/piper-voices-NOTICE.txt) and [docs/voices.md](docs/voices.md).
+- Wake word ("Hey Maps"): a small model of my own, trained on speech from the map's own voices; the speech it must not
+  react to includes [MInDS-14](https://huggingface.co/datasets/PolyAI/minds14) recordings by PolyAI (CC BY 4.0)
 - Voice search: [Moonshine Streaming](https://huggingface.co/moonshine-ai) tiny by Moonshine AI (MIT), one model per
   language, in the ONNX export by Masterx (MIT), checked against the official weights and made smaller by
   [`scripts/asr_models.py`](scripts/asr_models.py) ([docs/voice-search.md](docs/voice-search.md)).

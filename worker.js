@@ -24,9 +24,16 @@ function legacyTarget(slug, url) {
 // Per-address limits for the interfaces, per minute. Kept in this isolate's memory, so they are a guard against
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
-// address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+// address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
+// 150 ms after a key, answered by our own search, relay/geocoder).
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+// (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
+// the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
+// is already its pseudonym, relay/api.mjs)
 const seen = new Map();
+let seenPruned = 0;
+function sweepSeen(now = Date.now()) { seenPruned = now; for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k); }
+globalThis[Symbol.for("tiny-maps.sweepSeen")] = sweepSeen;
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
   // one IPv6 subscriber holds a whole /64: count it as one
@@ -37,7 +44,7 @@ function tooMany(request, path) {
   if (!e || now - e.t > 60000) e = { t: now, n: 0 };
   e.n++;
   seen.set(key, e);
-  if (seen.size > 5000) for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k);
+  if (seen.size > 5000 || now - seenPruned > 10000) sweepSeen(now);
   return e.n > max;
 }
 // a request without Sec-Fetch-Site: from this site when its Origin or Referer names it, or made on this computer
@@ -66,8 +73,9 @@ const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status:
 // iMessage asks as "... facebookexternalhit/1.1 Facebot Twitterbot/1.0", Signal as "WhatsApp/2"
 const PREVIEW_BOTS = /WhatsApp|TelegramBot|Twitterbot|facebookexternalhit|meta-externalagent|Facebot|LinkedInBot|Slackbot|Discordbot|Applebot|SkypeUriPreview|Iframely|Embedly|Pinterestbot|redditbot|Mastodon|Cardyb|Synapse/i;
 const isPreviewBot = (request) => PREVIEW_BOTS.test(request.headers.get("User-Agent") || "");
-const PV_KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view"];
-const PV_KEYS = ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "r"];
+// (city: a page as a whole, a city, a country or the world: the pages of the countries and capitals name it as their picture)
+const PV_KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view", "city"];
+const PV_KEYS = ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "t", "r"];
 function pvText(v, max) {
   if (typeof v !== "string") return "";
   const s = v.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿￰-￿]/g, " ")
@@ -95,6 +103,7 @@ function previewOf(q) {
   if (q.has("m")) { if (!["auto", "rad", "fuss", "oeffi"].includes(q.get("m"))) return null; o.m = q.get("m"); }
   if (q.has("hl")) { if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(q.get("hl"))) return null; o.hl = q.get("hl"); }
   if (q.has("pg")) { if (!/^[a-z0-9-]{1,40}$/.test(q.get("pg"))) return null; o.pg = q.get("pg"); }
+  if (q.has("t")) { if (!["stadt", "land", "welt"].includes(q.get("t"))) return null; o.t = q.get("t"); }
   // (the line as the page simplified it, an encoded polyline: only its characters and length here, the relay reads it)
   if (q.has("r")) { if (!/^[\x3f-\x7e]{2,400}$/.test(q.get("r"))) return null; o.r = q.get("r"); }
   if (!o.p || ((s === "veh" || s === "ride" || s === "flight") && !o.l)) return null;
@@ -130,7 +139,7 @@ async function previewMeta(o, html, url, env, shared) {
   const num = (v) => (hl === "de" ? String(v).replace(".", ",") : String(v));
   const facts = [mode, o.km ? `${num(o.km)} km` : "", o.min ? (o.min >= 60 ? `${Math.floor(o.min / 60)} h ${String(o.min % 60).padStart(2, "0")} min` : `${o.min} min`) : ""].filter(Boolean);
   let title, desc;
-  if (o.s === "place" || o.s === "view") {
+  if (o.s === "place" || o.s === "view" || o.s === "city") {
     const name = o.n || city || own;
     title = o.n && city && o.n !== city ? `${o.n}, ${city}` : name;
     desc = tr("{place} auf der Karte", { place: name });
@@ -727,9 +736,14 @@ async function photon(q, box, world, lang) {
   const want = q.match(/\d+[a-z]?/i)?.[0]?.toLowerCase();
   const low = (t) => (t || "").toLowerCase();
   const seen = new Set(), list = [];
-  for (const f of (await up.json().catch(() => ({}))).features || []) {
+  const feats = (await up.json().catch(() => ({}))).features || [];
+  const placeOf = (p) => [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
+  // the words of the search that name a town: those in the place of one of the answers ("Linz" of "Hauptplatz 1 Linz");
+  // a misspelt word ("Stefansplatz") or one written apart ("Mariahilferstraße") names none
+  const towns = low(q).split(/[\s,]+/).filter((x) => x.length > 2 && !/\d/.test(x) && feats.some((f) => low(placeOf(f.properties || {})).includes(x)));
+  for (const f of feats) {
     const p = f.properties || {}, street = [p.street, p.housenumber].filter(Boolean).join(" ");
-    const place = [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
+    const place = placeOf(p);
     const name = p.name || street || place;
     if (!name) continue;
     const k = [name, street, place].join("|");
@@ -737,12 +751,14 @@ async function photon(q, box, world, lang) {
     seen.add(k);
     // a typed house number: the address itself first, then what is at it, then the rest
     // a word of the search that is not in the name or street names the town ("Hauptplatz 1 Linz"): that town first
-    const words = low(q).split(/[\s,]+/).filter((w) => w.length > 2 && !/\d/.test(w) && !low(name + " " + street).includes(w));
-    const town = words.length && !words.every((w) => low(place).includes(w)) ? 10 : 0;
-    // the city you are looking at first: a hit more than 20 km from the middle of the view goes behind (a town
-    // named in the search still wins, see above)
+    const words = towns.filter((x) => !low(name + " " + street).includes(x));
+    const named = words.length > 0 && words.every((x) => low(place).includes(x));
+    const town = words.length && !named ? 10 : 0;
+    // the city you are looking at first: a hit more than 20 km from the middle of the view goes behind (not when the
+    // search names its town, see above; a city, town or village searched by its name is never far)
     const [lon, lat] = f.geometry.coordinates;
-    const far = box && !world && Math.hypot((lon - (w + e) / 2) * 74, (lat - (s + n) / 2) * 111) > 20 ? 5 : 0;
+    const isTown = p.osm_key === "place" && ["city", "town", "village"].includes(p.osm_value);
+    const far = box && !world && !isTown && !named && Math.hypot((lon - (w + e) / 2) * 74, (lat - (s + n) / 2) * 111) > 20 ? 5 : 0;
     const rank = town + far + (want ? (p.housenumber?.toLowerCase() === want ? (p.name ? 1 : 0) : 2) : 0);
     list.push({ rank, name, sub: [p.name && street ? street : "", place, world ? p.country : ""].filter(Boolean).join(", "), pos: f.geometry.coordinates.map((v) => +(+v).toFixed(5)) });
   }

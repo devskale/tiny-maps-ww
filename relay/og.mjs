@@ -27,7 +27,9 @@ const ASSETS = new URL("./og-assets/", import.meta.url);
 const USER_AGENT = "nenaj-maps-og/1.0 (+https://github.com/marselnenaj/tiny-maps; link previews of maps.nenaj.at)";
 
 /* ---------- the address: what a picture may show, checked ---------- */
-export const KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view"];
+// (city: a page as a whole, a city, a country or the world, as the pages' own preview and their plain shares)
+export const KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view", "city"];
+const SCOPES = ["stadt", "land", "welt"];
 const MODES = ["auto", "rad", "fuss", "oeffi"];
 // (a language code as the page names it: de, en, pt-BR, sr-Latn ...; only German and English change the words here)
 export const LANG_CODE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
@@ -94,8 +96,9 @@ export function ogParams(q, kindFromPath) {
   if (q.has("r")) { const v = decodeLine(q.get("r")); if (!v) return null; o.r = v; }
   if (q.has("hl")) { if (!LANG_CODE.test(q.get("hl"))) return null; o.hl = q.get("hl"); }
   if (q.has("pg")) { if (!/^[a-z0-9-]{1,40}$/.test(q.get("pg"))) return null; o.pg = q.get("pg"); }
+  if (q.has("t")) { if (!SCOPES.includes(q.get("t"))) return null; o.t = q.get("t"); }
   // what each kind needs to be drawn at all
-  if (s === "place" || s === "nav" || s === "veh" || s === "ride" || s === "flight" || s === "view") { if (!o.p) return null; }
+  if (s === "place" || s === "nav" || s === "veh" || s === "ride" || s === "flight" || s === "view" || s === "city") { if (!o.p) return null; }
   if (s === "route" && !o.p) return null;
   if ((s === "veh" || s === "ride" || s === "flight") && !o.l) return null;
   return o;
@@ -103,7 +106,7 @@ export function ogParams(q, kindFromPath) {
 // the canonical query of a picture: fixed key order, rounded values (one picture per meaning)
 export function ogQuery(o) {
   const q = new URLSearchParams();
-  for (const k of ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "r"]) {
+  for (const k of ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "t", "r"]) {
     if (o[k] === undefined) continue;
     const v = o[k];
     q.set(k, k === "r" ? encodeLine(v) : Array.isArray(v) ? v.map((x) => x.toFixed(5).replace(/\.?0+$/, "")).join(",") : String(v));
@@ -113,9 +116,9 @@ export function ogQuery(o) {
 
 /* ---------- words in the picture: German and English (other languages get the English ones) ---------- */
 const WORDS = {
-  de: { place: "Ort", route: "Route", nav: "Navigation", veh: "Live", ride: "Mitfahren", flight: "Mitfliegen", view: "Karte",
+  de: { place: "Ort", route: "Route", nav: "Navigation", veh: "Live", ride: "Mitfahren", flight: "Mitfliegen", view: "Karte", stadt: "Stadtplan", land: "Karte", welt: "Karte",
     auto: "Auto", rad: "Rad", fuss: "Zu Fuß", oeffi: "Öffis", towards: "Richtung", from: "ab", to: "nach", start: "Start" },
-  en: { place: "Place", route: "Route", nav: "Navigation", veh: "Live", ride: "Ride along", flight: "Fly along", view: "Map",
+  en: { place: "Place", route: "Route", nav: "Navigation", veh: "Live", ride: "Ride along", flight: "Fly along", view: "Map", stadt: "City map", land: "Map", welt: "Map",
     auto: "Car", rad: "Bike", fuss: "Walk", oeffi: "Transit", towards: "towards", from: "from", to: "to", start: "Start" },
 };
 const CITY = { wien: "Wien", graz: "Graz", linz: "Linz", salzburg: "Salzburg", innsbruck: "Innsbruck", klagenfurt: "Klagenfurt",
@@ -332,7 +335,7 @@ export function backdrop(v, got) {
       for (const f of layer.features) {
         if (lname === "water") { if (f.type === 3) fills.water += pathOf(f.rings, map, true, 6); else waterLine += pathOf(f.rings, map, false); }
         else if (lname === "boundary") { if (f.admin === 2 && !f.sea && v.z < 11) border += pathOf(f.rings, map, false); }
-        else if (lname === "park" && f.type === 3) fills.park += pathOf(f.rings, map, true, 20);
+        else if (lname === "park" && f.type === 3 && v.z >= 9) fills.park += pathOf(f.rings, map, true, 20);
         else if (lname === "landcover" && f.type === 3 && ["grass", "wood", "farmland", "wetland"].includes(f.cls)) {
           if (v.z >= 9) fills[f.cls === "wood" ? "wood" : "park"] += pathOf(f.rings, map, true, 20);
         } else if (lname === "building" && f.type === 3 && v.z >= 14.5) fills.block += pathOf(f.rings, map, true, 4);
@@ -354,7 +357,9 @@ export function backdrop(v, got) {
   if (waterLine) parts.push(`<path d="${waterLine}" fill="none" stroke="${C.water}" stroke-width="${Math.max(1, 4 * scale)}" stroke-linecap="round"/>`);
   if (fills.block) parts.push(`<path d="${fills.block}" fill="${C.block}" stroke="#97A6BB" stroke-width="1"/>`);
   if (rail) parts.push(`<path d="${rail}" fill="none" stroke="${C.rail}" stroke-opacity=".7" stroke-width="${Math.max(1, Math.min(2.5, 1.4 * scale))}" stroke-dasharray="${Math.max(3, Math.min(10, 6 * scale))} ${Math.max(2, Math.min(7, 4 * scale))}"/>`);
-  if (border) parts.push(`<path d="${border}" fill="none" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round"/>`);
+  // (the borders stronger the further out, where a country is the subject)
+  const bw = v.z < 7 ? 3 : 2;
+  if (border) parts.push(`<path d="${border}" fill="none" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="${bw}" stroke-dasharray="${bw * 3.5} ${bw * 2.5}" stroke-linejoin="round"/>`);
   for (const [cls, w, col] of ROADS) {
     if (!lines[cls]) continue;
     const width = Math.max(cls === "path" || cls === "track" ? 0.8 : 1.2, w * scale);
@@ -468,12 +473,15 @@ const near = (q, p) => (q ? [q[0] + 360 * Math.round((p[0] - q[0]) / 360), q[1]]
 export function viewOf(o) {
   if (o.s === "route" && (o.r || o.fp)) return fitView([...(o.r || []), o.p, ...(o.fp ? [o.fp] : [])], BOX, 16);
   if (o.s === "flight") return fitView([o.p, ...(o.dp ? [near(o.dp, o.p)] : []), ...(o.fp ? [near(o.fp, o.p)] : [])], BOX, 8, 2);
-  const z = o.s === "view" ? Math.min(o.z || 14, 17) : 16;
-  return fitView([o.p], { x: 600, y: 215, w: 0, h: 0 }, z, z);
+  const z = o.s === "view" ? Math.min(o.z || 14, 17) : o.s === "city" ? Math.min(o.z || 13.5, 17) : 16;
+  // (a page as a whole: its middle a little above the picture's, where the name leaves the map free)
+  return fitView([o.p], { x: 600, y: o.s === "city" ? 250 : 215, w: 0, h: 0 }, z, z);
 }
 
 // The whole picture as SVG. got: the tiles (or null for the plain backdrop)
 export function ogSvg(o, v, got) {
+  // a view of a whole city (its own name, no district) looks as the city's own preview
+  if (o.s === "view" && (!o.n || o.n === CITY[o.pg] || o.n === CITY_EN[o.pg])) o = { ...o, s: "city", t: o.pg === "welt" ? "welt" : "stadt", n: o.n || CITY[o.pg] || "" };
   const hl = o.hl === "de" ? "de" : o.hl ? "en" : "de";
   const w = WORDS[hl], parts = [backdrop(v, got)];
   // (no darkening gradient under the text as on the pages' own previews: in 256 colours it would show as bands; the
@@ -520,11 +528,14 @@ export function ogSvg(o, v, got) {
     kick.push(w.flight);
     if (o.f && o.d) kick.push(`${o.f} – ${o.d}`); else if (o.d) kick.push(`${w.to} ${o.d}`);
     name = o.l;
+  } else if (o.s === "city") {
+    kick.push(w[o.t || "stadt"]);
   } else {
     kick.push(w.view);
   }
-  // top left: the map's own plate (the city, the kind of page), top right: the address
-  const city = o.pg && CITY[o.pg] ? (hl === "en" && CITY_EN[o.pg]) || CITY[o.pg] : "";
+  // top left: the map's own plate (the city, the kind of page; not over a city's own picture, which names it large),
+  // top right: the address
+  const city = o.s !== "city" && o.pg && CITY[o.pg] ? (hl === "en" && CITY_EN[o.pg]) || CITY[o.pg] : "";
   if (city) parts.push(plate(34, 30, city.toUpperCase(), { size: 32, anchor: "start", weight: 700 }).svg);
   parts.push(plate(W - 34, 30, "maps.nenaj.at", { size: 26, anchor: "end" }).svg);
   // the kicker over the name, both in the centre square
@@ -629,9 +640,13 @@ export function createOgRelay(opts = {}) {
     let e = perIp.get(k);
     if (!e || e.m !== m) e = { m, n: 0 };
     e.n++; perIp.set(k, e);
-    if (perIp.size > 20000) for (const [kk, vv] of perIp) if (vv.m !== m) perIp.delete(kk);
+    if (perIp.size > 20000) prune();
     return e.n > perMin;
   }
+  // (a minute's count dropped once its minute is over, checked every ten seconds)
+  function prune() { const m = Math.floor(Date.now() / 60000); for (const [k, e] of perIp) if (e.m !== m) perIp.delete(k); }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   const fileOf = async (key) => {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)));
     return `${dir}/img/${[...h].map((b) => b.toString(16).padStart(2, "0")).join("")}.png`;
@@ -693,7 +708,7 @@ export function createOgRelay(opts = {}) {
       return plain(500, "error");
     } finally { waiting--; }
   }
-  return { handle, stats, close: () => clearInterval(timer), sweep };
+  return { handle, stats, close: () => { clearInterval(timer); clearInterval(pruneLoop); }, sweep, _perIp: perIp, _prune: prune };
 }
 
 if (import.meta.main) {

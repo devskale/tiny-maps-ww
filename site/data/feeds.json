@@ -145,6 +145,7 @@
    "kind": "tfl",
    "via": "direct",
    "url": "https://api.tfl.gov.uk/StopPoint/{ids}/Arrivals",
+   "relay": "/tfl",
    "every": 45,
    "fresh": 20,
    "perCall": 8

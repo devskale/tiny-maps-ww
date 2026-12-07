@@ -140,9 +140,17 @@ def category(t):
         return "ubahn" if t.get("station") == "subway" or t.get("subway") == "yes" else "bahnhof"
     if "heuriger" in cuisine or t.get("heuriger") not in (None, "no"):
         return "heuriger"
-    if amen == "fast_food" and "sausage" in cuisine:
+    # a kebab shop that also sells sausages is a kebab shop, a Würstelstand that also sells döner a Würstelstand: the
+    # name decides when it says so, else whichever cuisine OpenStreetMap lists first (the main one, by convention)
+    cs = [c.strip() for c in re.split(r"[;,]", cuisine) if c.strip()]
+    name = (t.get("name") or "").lower()
+    kebab_name = re.search(r"keba[bp]|d[öo]ner|d[üu]r[üu]m", name)
+    wurst_name = re.search(r"w[üu]e?rstel|wurst|k[äa]sekrainer", name)
+    if amen == "fast_food" and "sausage" in cs:
+        if not wurst_name and (kebab_name or ("kebab" in cs and cs.index("kebab") < cs.index("sausage"))):
+            return "kebab"
         return "wuerstel"
-    if amen in ("fast_food", "restaurant") and "kebab" in cuisine:
+    if amen in ("fast_food", "restaurant") and ("kebab" in cs or (amen == "fast_food" and kebab_name)):
         return "kebab"
     if amen in ("fast_food", "restaurant") and "pizza" in cuisine:
         return "pizza"
@@ -679,9 +687,21 @@ def ubahn():
     print("ubahn", [(f["properties"]["ref"], len(f["geometry"]["coordinates"])) for f in feats])
 
 
-# Own pictogram in the Lucide manner (24 grid, 2px stroke): a Burenwurst with a line of mustard.
-WURST = ('<path d="M5.5 17.5c-1.6-1.6-1.4-4 .4-5.8l5.8-5.8c1.8-1.8 4.2-2 5.8-.4s1.4 4-.4 5.8l-5.8 5.8'
-         'c-1.8 1.8-4.2 2-5.8.4z"/><path d="M8.5 14.5c1-.2 1.2-1.2 2.2-1.4s1.2-1.2 2.2-1.4 1.2-1.2 2.2-1.4"/>')
+# Own pictogram in the Lucide manner (24 grid, 2px stroke): a hot dog lying at 15 degrees, the sausage longer than the
+# bun with round ends, both halves of the bun flat above and below it. WURST is the whole shape, outlined in ink and
+# drawn in the kind's colour as every blip is; WURST_TINTS are drawn over it in order, each [markup, colour (None: the
+# kind's colour, also as currentColor for a fill), stroke width (None: 2.4)]: the bun filled, the sausage reddish brown
+# (the skin of the wanted level's Würstel), the mustard zigzag on top (Bogen: page Würstelstand-Blip)
+_HOTDOG = '<g transform="translate(0 -.4) rotate(-15 12 12)">{}</g>'
+_BUN_TOP = "M5.4 9.8c0-1.4 1.2-2.4 2.8-2.4h7.6c1.6 0 2.8 1 2.8 2.4"
+_BUN_LOW = "M5 13v.6a3.6 3.6 0 0 0 3.6 3.6h6.8a3.6 3.6 0 0 0 3.6-3.6V13"
+_SAUSAGE = '<path d="M3.3 9.2h17.4a1.8 1.8 0 0 1 0 3.6H3.3a1.8 1.8 0 0 1 0-3.6z"/><path d="M3.3 11h17.4"/>'
+WURST = _HOTDOG.format(f'<path d="{_BUN_TOP}"/><path d="{_BUN_LOW}"/>' + _SAUSAGE)
+WURST_TINTS = [
+    [_HOTDOG.format(f'<path d="{_BUN_TOP}z" fill="currentColor"/><path d="{_BUN_LOW}z" fill="currentColor"/>'), None, None],
+    [_HOTDOG.format(_SAUSAGE), "#DB6E40", None],
+    [_HOTDOG.format('<path d="M7 11.9l2-1.8 2 1.8 2-1.8 2 1.8 2-1.8 2 1.8"/>'), None, 2.2],
+]
 
 
 INK = "#0A121E"
@@ -714,7 +734,8 @@ def icons():
     js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except wurst which is drawn for this map. Written by scripts/build.py.\n"
           "export const ICONS = " + json.dumps(out, indent=1) + ";\n"
           "export const BADGES = " + json.dumps(badges, indent=1) + ";\n"
-          "export const CAT_ICON = " + json.dumps({k: i for k, _, i, _ in CATS}) + ";\n")
+          "export const CAT_ICON = " + json.dumps({k: i for k, _, i, _ in CATS}) + ";\n"
+          "export const TINTS = " + json.dumps({"wurst": WURST_TINTS}) + ";\n")
     open(os.path.join(ROOT, "site", "icons.js"), "w").write(js)
     print("icons", len(out), "badges", len(badges))
 

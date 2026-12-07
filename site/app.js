@@ -2,7 +2,8 @@
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
 import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
 import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206190311";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261206190311";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet } from "./sheet.mjs?v=20261206190311";
 const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
@@ -117,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -330,10 +331,12 @@ function iconSvg(cat) {
   if (BADGES[icon]) body = BADGES[icon];
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
-    const g = (stroke, width, extra = "") => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${ICONS[icon]}</g>`;
+    const g = (stroke, width, extra = "", inner = ICONS[icon]) => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${inner}</g>`;
+    // (a pictogram with colour layers, the Würstelstand's hot dog: each drawn over the rest in its own colour, the
+    // kind's colour where it has none; a fill in it takes that colour as currentColor)
     body = icon === "star"
       ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
-      : g(C.ink, 6.4) + g(col, 2.4);
+      : g(C.ink, 6.4) + g(col, 2.4) + (TINTS[icon] || []).map(([m, c, w]) => g(c || col, w || 2.4, ` color="${c || col}"`, m)).join("");
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${body}</svg>`;
 }
@@ -658,8 +661,10 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
-  get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; } };
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+  get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
+  // (riding along: the trip ridden and since when its vehicle is not found, see startRide)
+  get ride() { return riding ? { key: riding.key, lostAt: riding.lostAt || 0, k: riding.k } : null; } };
 // (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
 function showNotice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; $("poster")?.remove(); }
 
@@ -680,11 +685,23 @@ const FROM = {
 };
 // thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
 const BUS_FROM = 15;
+// the same tiers for the map tiles' points (the world outside Austria): 0 sights, 1 stations, museums, viewpoints,
+// 2 cafés, restaurants, bars, 3 everyday shops. A "college" in the tiles is mostly a school (a French collège), not a university
+const WORLD_TIER = (() => {
+  const keys = [...new Set(WORLD_KIND.slice(2).filter((_, i) => i % 2 === 1))].filter(Boolean), by = [[], [], [], []];
+  for (const k of keys) by[{ 0: 0, 12.4: 1, 15: 2 }[FROM[k]] ?? 3].push(k);
+  return ["case", ["==", ["get", "subclass"], "college"], 2, ["match", WORLD_KIND, by[0], 0, by[1], 1, by[2], 2, 3]];
+})();
+// at zoom 14, where a tapped city lands, the first three tiers as Austria shows them there; the everyday shops from 15
+// (the tiles' own "rank", 1 the most important point in a small square of the tile, orders them within a tier)
+const WORLD_RANK = ["coalesce", ["get", "rank"], 99];
+const WORLD_THIN = ["any", [">=", ["zoom"], 15], ["<=", WORLD_TIER, 2]];
 // landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
 // the world adds one more: the map tiles' own points, for everywhere outside Austria
-const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w", "flughafen-w"] : []);
+// (a city page lies in the world as well: a world city tapped there gets them too, see "pois-w")
+const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
 const NONE = ["==", ["get", "i"], -2];
 let shown = null; // null: all kinds; else a Set of kind keys
@@ -984,7 +1001,7 @@ let introMoving = false;
 // box: [west, south, east, north] to load an area other than the screen (the landing spot of the start flight)
 async function loadCells(box) {
   // (none while flying along: the camera crosses a cell every few seconds, and the blips are hidden then anyway)
-  if (flying) return;
+  if (flying || inFlight()) return;
   if (introMoving && !box) return;
   if (!META || (!box && map.getZoom() < LEVELS[1] - 0.6)) return;
   const bb = map.getBounds();
@@ -1015,7 +1032,7 @@ async function loadCells(box) {
 
 // Austria's border for the world page: the tiles' own points only outside it, so nothing shows twice
 let AT_AREA = null;
-if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
+if (!ISLE) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
   const ring = fc.features[0].geometry.coordinates[0].filter((_, i) => i % 4 === 0);
   ring.push(ring[0]);
   AT_AREA = { type: "Polygon", coordinates: [ring] };
@@ -1041,7 +1058,7 @@ function poiFilter(i) {
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
     // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
-    return ["all", kinds, notPrivatePool, ["!", ["within", AT_AREA]]];
+    return ["all", kinds, notPrivatePool, ...(shown ? [] : [WORLD_THIN]), ["!", ["within", AT_AREA]]];
   }
   if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
@@ -1115,7 +1132,7 @@ map.on("load", async () => {
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
              "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
-  if (WORLD) {
+  if (!ISLE) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
     // airports come in with the other far-view blips (as in Austria), not across a whole continent
     map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: LEVELS[0], filter: NONE,
@@ -1124,7 +1141,22 @@ map.on("load", async () => {
       paint: { "text-color": "#F5F8FC", "text-halo-color": C.ink, "text-halo-width": 1.4 } });
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
-                "symbol-sort-key": ["coalesce", ["get", "rank"], 99], "icon-padding": 2, "icon-allow-overlap": false } });
+                // (where blips collide the rarer tier keeps the spot, as with Austria's own: sights, then stations and museums)
+                "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], // (a wide screen at zoom 14 keeps more room round each: some 300 blips instead of 700, about as many as
+                // a phone's 150 to 200 for its size; closer in the room shrinks as usual)
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, innerWidth > 900 ? 10 : 2, 15.5, 2], "icon-allow-overlap": false } });
+  }
+  // (on a city page only while the middle of the view lies outside Austria: Vienna's own blips never wait for the
+  // tiles' points to be sorted out, inside Austria they are never shown anyway)
+  if (!WORLD && !ISLE) {
+    let was = null;
+    const sync = () => {
+      const c = map.getCenter(), out = c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1];
+      if (out === was) return;
+      was = out;
+      for (const id of ["pois-w", "flughafen-w"]) map.setLayoutProperty(id, "visibility", out ? "visible" : "none");
+    };
+    sync(); map.on("moveend", sync);
   }
   for (let i = LEVELS.length - 1; i >= 0; i--) {
     map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
@@ -1155,7 +1187,9 @@ map.on("load", async () => {
   setBuildings();
   updateWhere();
   loadCells();
-  map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name }));
+  // (and where the same is said in words: the list "In der Nähe", site/near.mjs)
+  map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name })
+    + " " + tr("Als Text: die Liste „In der Nähe“, Taste {key}.", { key: keyName(keyBinds().near || "i") }));
   // the loading screen steps aside once the live map has drawn its first full frame
   map.once("idle", () => {
     const poster = $("poster");
@@ -1511,6 +1545,7 @@ function clearWaypoint() {
   $("tripDist").textContent = "";   // (or the last route's time and length waits for the next planner)
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
+  tripBusy(false);
   clearTransit();
   $("tripLegs").hidden = true;
   wpMarker.remove();
@@ -1565,9 +1600,13 @@ function setRoute(r) {
     ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: rounded(w) }, properties: { mode: "fuss" } })),
   ] } : empty;
   map.getSource("route")?.setData(fc);
-  radar?.getSource("route")?.setData(fc);
-  showRoadworks(r && mode === "auto" ? r.line : null);
+  // (the minimap is hidden while navigating: its copy of the route after the flight in, not a second map drawn in it)
+  whenLanded(() => radar?.getSource("route")?.setData(fc));
+  // (the roadworks: some tens of milliseconds on a phone for a long route, after the flight in)
+  const line = r && mode === "auto" ? r.line : null;
+  worksReady = new Promise((done) => whenLanded(() => showRoadworks(line).catch(() => {}).then(done)));
 }
+let worksReady = Promise.resolve();   // (the roadworks on the route on screen are looked up)
 // Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
 // far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
 let carSeq = 0;
@@ -1578,10 +1617,14 @@ async function osrmRoute(from, to, profile = "car") {
   return d.line?.length > 1 ? { line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], profile } : null;
 }
 const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+// the planner asks again (another time, mode, start or goal, the half-minute refresh): what it shows stays where it
+// is, dimmed, and the sheet keeps its height until the answer is in; then the new content stands at once and the
+// sheet moves once (site/sheet.mjs loading). Never hidden first and shown again: that was the sheet closing and opening
+function tripBusy(on) { if (!on || (waypoint && !nav.on)) $("trip")._sheet?.loading(on); }
 async function updateRoute() {
   if (!waypoint || nav.on) return;
-  clearTransit();
-  $("tripLegs").hidden = true;
+  tripBusy(true);
+  clearTransit(true);
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   $("tripCharge").hidden = WORLD || tripMode !== "auto";
@@ -1597,9 +1640,6 @@ async function updateRoute() {
     syncWhen();
   }
   if (tripMode === "oeffi") { transitRoute(); return; }
-  // leaving Öffis: its connection list and time choice go away
-  $("tripOptions").hidden = true;
-  tripList = [];
   const seq = ++carSeq, wp = waypoint;
   const label = wpEl.querySelector(".wp-label");
   await graphReady().catch(() => {});
@@ -1614,8 +1654,13 @@ async function updateRoute() {
     r = await osrmRoute(from, wp.pos, profile).catch(() => null);
   }
   if (seq !== carSeq || waypoint !== wp) return;
-  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); return; }
-  setRoute(r);
+  setRoute(r || null);
+  // (the line about roadworks on the way comes with the route when it is quick: the sheet moves once, not twice)
+  if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp) return; }
+  // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
+  $("tripOptions").hidden = true; $("tripLegs").hidden = true;
+  tripList = [];
+  if (!r) { label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
   $("navGo").hidden = !!startPick || !player.pos;
   if (!$("navGo").hidden) gpsWarm(true);
   label.textContent = fmtDist(r.metres);
@@ -1629,10 +1674,60 @@ async function updateRoute() {
       { padding: phone ? { top: 70, bottom: 240, left: 30, right: 60 } : { top: 90, bottom: 80, left: 280, right: 80 }, duration: reduceMotion ? 0 : 1000, maxZoom: 16 });
   }
   syncRadar();
+  tripBusy(false);
 }
 // a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
 // the world: a click on a city tag flies down into that city, like a game map zooming in
 const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
+// where a tapped city lands: the map tiles carry their sights, cafés and shops only from zoom 14 (below it only the
+// stations), so the flight ends just past it, with the blips already there (see "pois-w")
+const CITY_LAND_Z = 14.1;
+// the flight there: the landing view's tiles are asked for with the tap (in the browser's cache by the time the
+// camera arrives), and through the middle of the flight the map asks for no tiles of the levels it only passes
+// (held as the navigation's flight in holds them, see navTiles)
+// (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
+// (a wide screen lands half a step closer: it still shows several kilometres, and half the tiles to work through)
+// (the flight takes 1.6 to 2.4 s by how far it zooms, not 3.2 s always: the map settles 0.5 to 1.3 s sooner, in Paris
+// on a phone about as soon as before, as its tiles are the largest. A phone landing closer, at 14.3, loaded as many
+// bytes there and showed fewer blips: it stays at 14.1)
+const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0), pitch: 45, ms: 2400 };
+function warmCity(at) {
+  try {
+    if (!bg.tpl || saveData()) return;
+    // what the landing view shows, all asked for now so it is in by the time the camera arrives (the flight takes
+    // 3.2 s): zoom 14 under the middle, one tile behind and two ahead (north, tilted), one to each side (two on a wide
+    // screen); the far part of the tilted view comes from zoom 13, two rows of three ahead
+    const wide = innerWidth > 900;
+    for (const [z, x0, x1, y0, y1] of [[14, wide ? -2 : -1, wide ? 2 : 1, -2, 1], [13, -1, 1, -1, 0]]) {
+      const [cx, cy] = lonLatToTile(z, at[0], at[1]);
+      for (let dx = x0; dx <= x1; dx++) for (let dy = y0; dy <= y1; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
+let landHold = 0;
+function holdLandTiles(on) {
+  if (!!landHold === on) return;
+  clearTimeout(landHold); landHold = 0;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) on ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+  if (on) landHold = setTimeout(() => holdLandTiles(false), 3000);
+}
+function flyToCity(at) {
+  warmCity(at);
+  const ms = reduceMotion ? 0 : Math.round(Math.max(1600, Math.min(LAND.ms, 1000 + 160 * Math.abs(LAND.z - map.getZoom()))));
+  map.flyTo({ center: at, zoom: LAND.z, pitch: LAND.pitch, bearing: -20, duration: ms, curve: 1.5, essential: true });
+  if (!ms) return;
+  // from a tenth of the way to two thirds: then the map loads the tiles of where it lands (or as soon as the flight
+  // ends or a hand takes the map)
+  const t = setTimeout(() => holdLandTiles(true), ms * 0.1);
+  setTimeout(() => holdLandTiles(false), ms * 0.68);
+  map.once("moveend", () => { clearTimeout(t); holdLandTiles(false); });
+}
 function cityTagAt(point) {
   if (!WORLD) return null;
   const layers = CITY_TAGS.filter((id) => map.getLayer(id));
@@ -1653,20 +1748,21 @@ map.on("click", (e) => {
   if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
-    map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    flyToCity(town.geometry.coordinates);
     return;
   }
   const f = blipAt(e.point, lastPointer === "touch");
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
-  if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) return;
+  // (each: the map eases it into the part the card leaves free, see cardTapCam)
+  if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) { cardTapCam(); return; }
   // (an aircraft too, over the blips: it may fly right over an airport)
-  if (air?.hit(e.point)) return;
+  if (air?.hit(e.point)) { cardTapCam(); return; }
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
-  if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); }
+  if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
   // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
@@ -1695,9 +1791,11 @@ function nearCity(pt) {
   }
   return best;
 }
+// (Esc closes the card, then the planner: the sheets' own key, site/sheet.mjs. Left here: a route whose planner is
+// not on screen, as while navigating: Esc ends it, as before)
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if (!$("card").hidden) closeCard(); else if (waypoint || !$("trip").hidden) clearWaypoint();
+  if (e.key !== "Escape" || e.sheetHandled) return;
+  if (waypoint) clearWaypoint();
 });
 // the x closes the planner in one tap, route and all (a field empties with its own clear button or the keyboard)
 $("tripClear").addEventListener("click", clearWaypoint);
@@ -1957,8 +2055,8 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=11/${y}/${x}/-20/55`; return; }
-      map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=${CITY_LAND_Z}/${y}/${x}/-20/${LAND.pitch}`; return; }
+      flyToCity(c.at);
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
@@ -2090,6 +2188,18 @@ function shareKind() {
   if (waypoint) return "route";
   return "view";
 }
+// your own position never goes into a link. A view that tells it: its middle within a kilometre of where you are (the
+// map following you, or just brought there by the location button), or framed on a route from your own position
+// with you in it (its edges and the goal would give the start away). Such a view goes in rounded to two decimals
+// (about a kilometre) and from no closer than zoom 14 (viewAwayFromMe: null for any other view); a place or a route
+// shared from it looks at the place or the goal instead
+function nearMe(lon, lat) { return !!player.pos && Number.isFinite(lon) && Number.isFinite(lat) && dist(lon, lat, player.pos[0], player.pos[1]) < 1000; }
+function viewAwayFromMe() {
+  const c = map.getCenter();
+  const routeFromMe = !!(waypoint && !startPick && player.pos && map.getBounds().contains(player.pos));
+  if (!nearMe(c.lng, c.lat) && !routeFromMe) return null;
+  return `${Math.min(14, map.getZoom()).toFixed(1)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`;
+}
 function shareLink(kind) {
   // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
   const own = location.pathname.replace(/\/index\.html$/, "/");
@@ -2099,15 +2209,17 @@ function shareLink(kind) {
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
   const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
-  if (now.get("map")) p.set("map", now.get("map"));
+  const mine = viewAwayFromMe();
+  if (now.get("map")) p.set("map", mine || now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
   if (kind === "place") {
     const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
     p.set("ort", `${r5(x)},${r5(y)}`);
     if (name) p.set("name", name);
-    // (a card can stay open while the map moves on: the link then looks at the place)
-    if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
+    // (a card can stay open while the map moves on: the link then looks at the place; so it does when the view is
+    // around you, see viewAwayFromMe: the place is what is shared, not where you stand)
+    if (mine || !map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
     pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
     if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
@@ -2118,6 +2230,8 @@ function shareLink(kind) {
     if (tripMode !== "auto") p.set("mit", tripMode);
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
+    // (a view around you or framed on the route from you: the link looks at the goal, as a navigation's does)
+    if (mine) p.set("map", `15/${r5(waypoint.pos[1])}/${r5(waypoint.pos[0])}/0/0`);
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
     pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
     // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
@@ -2179,7 +2293,10 @@ function shareLink(kind) {
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
     const c = map.getCenter();
-    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
+    // (a view that tells where you are: its middle rounded, as in the address above)
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60));
+    pv.set("p", mine ? `${c.lng.toFixed(2)},${c.lat.toFixed(2)}` : `${r5(c.lng)},${r5(c.lat)}`);
+    pv.set("z", (mine ? Math.min(14, map.getZoom()) : map.getZoom()).toFixed(1));
   }
   // (empty values out; the language the link was shared in, for the preview's words)
   for (const [k, v] of [...pv]) if (!v) pv.delete(k);
@@ -2275,14 +2392,7 @@ $("shareMore").addEventListener("click", () => {
   closeShare();
 });
 $("shareClose").addEventListener("click", closeShare);
-document.addEventListener("pointerdown", (e) => {
-  if ($("shareMenu").hidden || e.target.closest("#shareMenu") || (shareFor?.btn && shareFor.btn.contains(e.target))) return;
-  closeShare();
-}, true);
-addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("shareMenu").hidden) return;
-  e.stopImmediatePropagation(); const btn = shareFor?.btn; closeShare(); btn?.focus();
-}, true);
+// (a tap outside, Esc, the back step and a swipe down close it: one of the sheets, on top of the others, site/sheet.mjs)
 $("share").addEventListener("click", () => share(shareKind(), $("share")));
 $("cardShare").addEventListener("click", () => share(riding ? "ride" : $("card").dataset.kind === "fahrzeug" ? "vehicle" : "place", $("cardShare")));
 $("tripShare").addEventListener("click", () => { if (waypoint) share("route", $("tripShare")); });
@@ -2648,7 +2758,9 @@ function closeCard() {
   }
   $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead();
-  if (followPad) { restorePadding(followPad); followPad = null; }   // (kept since following ended, see stopFollow)
+  // (kept since following ended, see stopFollow, or since a tap eased the map to the card's free part, see cardTapCam)
+  cardTapCam.on = false;
+  if (followPad) { restorePadding(followPad); followPad = null; }
   vehicles?.follow(null); trains?.veh.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
@@ -2721,7 +2833,7 @@ $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(card
 /* ---------- "Stimmt etwas nicht?": an anonymous note to OpenStreetMap about the place (site/report.mjs) ---------- */
 function report() {
   return import(`./report.mjs?v=${V}`).then((m) => {
-    m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
+    m.setup({ makeSheet, tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
       host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
     reportMod = m;
     return m;
@@ -2766,7 +2878,7 @@ function chargeBase() {
 let chargeMod = null;
 function charging() {
   return import(`./charging.mjs?v=${V}`).then((m) => {
-    m.setup({ map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
+    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, live: chargeBase(), css: `/charging.css?v=${V}`, data: `/data/at/laden.json?v=${DV}`,
       cardPlace: () => cardPlace, here: () => player.pos || origin(), center: () => map.getCenter().toArray(), goal: () => waypoint,
       route: () => (nav.on ? (nav.route ? { line: nav.route.line, done: nav.done || 0 } : null) : routeLine ? { line: routeLine, done: 0 } : null),
       navOn: () => nav.on, setGoal: (pos, name) => setWaypoint(pos, name), navGoal: navNewGoal,
@@ -2778,6 +2890,36 @@ function charging() {
     return m;
   });
 }
+/* ---------- "In der Nähe": the map as a list, for screen readers, the keyboard and anyone who wants it (site/near.mjs,
+   docs/accessibility-plan.md item 1). The button beside the search, the key I and the skip link open it ---------- */
+let nearMod = null;
+function nearLoad() {
+  return import(`./near.mjs?v=${V}`).then((m) => {
+    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, badge, css: `/near.css?v=${V}`,
+      cats: () => CATS, feats: () => FEATS, here: () => player.pos, world: WORLD,
+      // (Austria roughly, as loadCells reads it)
+      austria: (p) => p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1, phone: () => innerWidth <= 640, button: () => $("nearBtn"),
+      busy: () => nav.on || !!riding || !!following || !!flying,
+      loadAround: (box) => loadCells(box), loading: () => [...CELLS.values()].includes("loading"),
+      details: async (f) => {
+        const d = f.properties.d;
+        if (d < 0) return null;
+        if (!DET.has(d) && DREF.has(d)) { const [cell, row] = DREF.get(d), det = (await cellDetails(cell))?.[row]; if (det) DET.set(d, det); }
+        return DET.get(d) || null;
+      },
+      // (the card takes the focus from the row at once: the row stays on screen beside it on a computer)
+      open: (f) => { openCard(f); $("card").focus({ preventScroll: true }); },
+      departures: (diva) => api(`/api/departures?diva=${diva}`, 45000, true).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      nowWord: () => (LANG === "de" ? "jetzt" : navText("now")),
+      chargers: (items) => (chargeBase() && !WORLD ? charging().then((m) => m.statusAt(items)) : Promise.resolve(null)),
+      chargeSource: (at) => chargeMod?.sourceLine(at) || null });
+    nearMod = m;
+    return m;
+  });
+}
+const toggleNear = () => nearLoad().then((m) => m.toggle()).catch((e) => console.warn("near", e));
+$("nearBtn").addEventListener("click", toggleNear);
+$("nearSkip").addEventListener("click", (e) => { e.preventDefault(); nearLoad().then((m) => m.open()).catch(() => {}); });
 // a destination kept behind a charger stop, from the link (a reload on the way to the charger)
 const afterFromLink = () => { const h = hashParams(), p = lonLat(h.get("weiter")); return p ? { pos: p, name: h.get("wn") || "" } : null; };
 // navigating: another destination (a charger). The goal changes only once there is a route to it: without one (no
@@ -2799,6 +2941,196 @@ async function navNewGoal(pos, name) {
   use(); voice.said.clear(); navUpdate();
   return true;
 }
+/* ---------- comfort while navigating (site/voice-command.mjs; Bogen "tiny vienna", page "Komfort"): a stop on the way
+   (fuel, a supermarket, a pharmacy, a toilet, a cash machine) from the places this page has loaded, the ones with the
+   smallest detour first; the destination is kept behind the stop (in the address too: nach, nn) and comes next when
+   the stop is reached. And what the voice commands ask of the navigation: how long, where am I, the next move again,
+   another way to travel, home and work ---------- */
+let navAfter = null, voiceCmd = null, voiceCmdLoad = null;
+const navAfterFromLink = () => { const h = hashParams(), p = lonLat(h.get("nach")); return p ? { pos: p, name: h.get("nn") || "" } : null; };
+function navSetAfter(a) {
+  navAfter = a;
+  linkParam("nach", a ? fmtCoord(a.pos) : null); linkParam("nn", a?.name || null);
+}
+function navTakeAfter() { const a = navAfter; if (a) navSetAfter(null); return a; }
+const STOP_KINDS = ["tanke", "laden", "supermarkt", "apotheke", "wc", "bankomat"];
+// the places of a kind along the rest of the route: how far ahead, how far off it, and about how long the detour
+// takes (there and back at a side street's pace, by car a little for stopping and starting). At most three
+function stopsAlong(kind) {
+  if (!nav.on || !nav.route || !player.pos) return [];
+  const L = nav.route.line, C = nav.cum, done = nav.done || 0, total = C[C.length - 1];
+  const car = nav.profile === "car", pace = nav.profile === "foot" ? 1.3 : nav.profile === "bike" ? 4.2 : 8.3;
+  const reach = car ? 1500 : nav.profile === "bike" ? 600 : 300, c = CATS.findIndex((k) => k.key === kind);
+  if (c < 0) return [];
+  // (the rest of the route as a box, for a first cut)
+  let i0 = 0; while (i0 < C.length - 2 && C[i0 + 1] < done) i0++;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = i0; i < L.length; i++) { x0 = Math.min(x0, L[i][0]); x1 = Math.max(x1, L[i][0]); y0 = Math.min(y0, L[i][1]); y1 = Math.max(y1, L[i][1]); }
+  const mx = reach / KX, my = reach / KY, out = [], goal = waypoint?.pos;
+  for (const f of FEATS) {
+    if (f.properties.c !== c) continue;
+    const p = f.geometry.coordinates;
+    if (p[0] < x0 - mx || p[0] > x1 + mx || p[1] < y0 - my || p[1] > y1 + my) continue;
+    if (goal && dist(p[0], p[1], goal[0], goal[1]) < 40) continue;
+    let off = Infinity, at = 0;
+    for (let i = i0; i < L.length - 1; i++) {
+      const ax = (L[i][0] - p[0]) * KX, ay = (L[i][1] - p[1]) * KY, dx = (L[i + 1][0] - L[i][0]) * KX, dy = (L[i + 1][1] - L[i][1]) * KY, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
+      if (d < off) { off = d; at = C[i] + (C[i + 1] - C[i]) * t; }
+    }
+    const ahead = at - done;
+    // (behind you, or so close ahead by car that the turn is already missed)
+    if (off > reach || ahead < (car ? 120 : -20)) continue;
+    const secs = (2 * off * 1.35) / pace + (car ? 45 : 0);
+    out.push({ name: f.properties.name || catLabel(CATS[c].key, CATS[c].label), pos: p.slice(), off, ahead: Math.max(0, ahead), secs, min: Math.max(1, Math.round(secs / 60)), f });
+  }
+  // (the smallest detour first; of two alike the one that comes sooner)
+  const speed = total > 0 && nav.route.seconds ? total / nav.route.seconds : pace;
+  out.sort((a, b) => a.secs + (0.1 * a.ahead) / speed - (b.secs + (0.1 * b.ahead) / speed));
+  // (one chain's two pumps side by side are one row)
+  const pick = [];
+  for (const it of out) { if (!pick.some((q) => q.name === it.name && dist(q.pos[0], q.pos[1], it.pos[0], it.pos[1]) < 150)) pick.push(it); if (pick.length === 3) break; }
+  return pick;
+}
+// this place as a stop: the navigation goes there first, the destination it had comes after it. Resolves the name of
+// what comes after, or null when no route to the stop was found (the drive goes on as before)
+async function navAddStop(pos, name) {
+  if (!nav.on || !waypoint) return null;
+  // (one stop at a time: a new one replaces the stop before it, a charger stop too, whose kept destination comes after)
+  const final = navAfter || afterFromLink() || { pos: waypoint.pos.slice(), name: waypoint.name || $("goalInput").value.trim() };
+  if (!(await navNewGoal(pos.slice(), name))) return null;
+  navSetAfter(final);
+  navUpdate();
+  return final.name || tr("Ziel");
+}
+async function navSkipStop() {
+  if (!nav.on || !navAfter) return null;
+  const a = navAfter;
+  if (!(await navNewGoal(a.pos, a.name))) return null;
+  navSetAfter(null); navUpdate();
+  return a.name || tr("Ziel");
+}
+let stopPins = [];
+function showStops(items) {
+  for (const m of stopPins) m.remove();
+  stopPins = (items || []).map((it, i) => new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "vc-pin", textContent: String(i + 1) }) }).setLngLat(it.pos).addTo(map));
+}
+function navEta() {
+  if (!nav.route || nav.reroute || nav.done == null) return null;
+  const total = nav.cum[nav.cum.length - 1], left = Math.max(0, total - nav.done), secs = nav.route.seconds * (left / Math.max(1, total));
+  const eta = new Date(nowMs() + secs * 1000), h = eta.getHours(), m = eta.getMinutes();
+  return { time: fmtTime(secs), timeSay: sayTime(secs), at: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, h: String(h),
+    m: LANG === "de" ? (m ? String(m) : "") : m === 0 ? "o'clock" : m < 10 ? `oh ${m}` : String(m) };
+}
+// the street you are on: the address register's nearest house where the page has it, else the street of the route
+async function navWhere() {
+  const p = glide.pos || player.pos;
+  if (!p) return null;
+  const a = map.getZoom() >= ADDR_ZOOM ? await addressAt(map.project(p), { lng: p[0], lat: p[1] }).catch(() => null) : null;
+  if (a?.line1) return [a.line1, a.line2].filter(Boolean).join(", ");
+  if (!nav.route) return null;
+  let name = "";
+  for (const st of nav.steps) { if (st.name && nearestOnRoute(st.loc).at <= (nav.done || 0) + 5) name = st.name; }
+  return name || null;
+}
+function navRepeat() {
+  const next = nav.next;
+  if (!nav.route || nav.reroute) return null;
+  const en = LANG !== "de", st = next?.st || { type: "arrive" }, m = next ? next.metres : Math.max(0, nav.cum[nav.cum.length - 1] - (nav.done || 0));
+  const move = en ? sayEn(st) : say(st), low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const what = st.type === "arrive" ? (en ? `${sayEn(st)}: ${goalName()}` : `Ziel: ${goalName()}`) : st.name ? (en ? vt("{what} onto {street}", { what: move, street: st.name }) : `${move} in ${st.name}`) : move;
+  return { shown: `${fmtDist(m)}: ${st.type === "arrive" ? goalName() : sayShown(st) + (st.name ? " " + tr("in") + " " + st.name : "")}`,
+    said: en ? `In ${sayDist(m)}, ${low(what)}.` : `In ${sayDist(m)} ${st.type === "arrive" ? what : low(what)}.` };
+}
+// another way to travel from here on: the same destination, planned anew
+async function navSwitchMode(m) {
+  const b = modeBox.querySelector(`[data-mode="${CSS.escape(m)}"]:not([hidden])`), was = tripMode;
+  if (!b || m === "oeffi" || !nav.on || !waypoint) return false;
+  if (was === m) return true;
+  b.click(); nav.profile = navProfile();
+  if (!(await navNewGoal(waypoint.pos, waypoint.name))) { modeBox.querySelector(`[data-mode="${CSS.escape(was)}"]`)?.click(); nav.profile = navProfile(); return false; }
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  $("navCharge").hidden = nav.profile !== "car" || WORLD;
+  navSave();
+  return true;
+}
+// home or work as the new destination: null when none is saved, false when no route was found
+async function navToSaved(kind) {
+  const x = savedList().find((q) => q.kind === kind);
+  if (!x) return null;
+  if (!(await navNewGoal(x.pos.slice(), tr(SAVE_KINDS[kind])))) return false;
+  navSetAfter(null); navUpdate();
+  return true;
+}
+function voiceCommands() {
+  return voiceCmdLoad ??= import(new URL("./voice-command.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => {
+    // (the microphone only where the map has both a speech model and a voice for the language: German and English)
+    const hears = (LANG === "de" || LANG === "en") && HAS_VOICE && !!asrModel();
+    voiceCmd = m.setup({ lang: LANG, bar: $("navBottom"), before: $("navVoice"), fmtDist, test: new URLSearchParams(location.search).has("test"),
+      asr: hears ? () => voiceSearch().then(({ api }) => api) : null,
+      say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
+      unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
+      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for a command)
+      onOpen: () => { navMenu(false); if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod?.stop(); }, quiet: voiceQuiet, onStyle: () => { if (nav.on) navFit(true); },
+      onClose: () => { if (nav.on && localStorage.getItem("tv-wake") === "on" && wakeMod && !wakeMod.on) wakeWord(true); },
+      nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
+        // (the share button may be folded into "Mehr": the menu then opens at the microphone)
+        share: () => { if (nav.on && waypoint) share("nav", $("navShare").offsetParent ? $("navShare") : $("navMic")); },
+        mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, // (none at first may mean the page is still loading its places, after a new route or a change of filters: asked again for up to 4 s)
+        stops: async (kind) => { let l = stopsAlong(kind); for (let i = 0; !l.length && i < 8 && nav.on; i++) { await new Promise((r) => setTimeout(r, 500)); l = stopsAlong(kind); } return l; }, showStops,
+        addStop: (it) => navAddStop(it.pos, it.name),
+        kinds: () => STOP_KINDS.filter((k) => CATS.some((c) => c.key === k) && (nav.profile === "car" || (k !== "tanke" && k !== "laden"))),
+        // (by car where the live charger list answers: that list, with what is free, instead of plain places)
+        chargers: () => { if (nav.profile !== "car" || !chargeBase() || WORLD) return false; charging().then((c) => c.openList("route")).catch(() => {}); return true; } } });
+    const b = $("navStop");
+    b.setAttribute("aria-label", voiceCmd.text.kinds); b.title = voiceCmd.text.kinds; b.querySelector(".nav-label").textContent = voiceCmd.text.kinds;
+    b.hidden = false;
+    if (nav.on) navFit(true);
+    return voiceCmd;
+  }).catch((err) => { voiceCmdLoad = null; throw err; });
+}
+{
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "navStop"; b.className = "nav-charge nav-stop"; b.hidden = true;
+  b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s5.5-5.2 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 6v5M7.5 8.5h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  b.append(Object.assign(document.createElement("span"), { className: "nav-label" }));
+  b.addEventListener("click", () => voiceCommands().then((v) => v.kinds()).catch(() => {}));
+  $("navExtra").append(b);
+}
+/* ---------- "Hey Maps" (site/wake-word.mjs, docs/wake-word.md): an experiment, off until switched on in the
+   settings. On: the microphone is open only while a
+   navigation runs and the page is in front; a tiny model on the audio thread waits for the word, nothing is recorded
+   or sent. Heard: a short tone, then one command as after a tap on the microphone ---------- */
+let wakeMod = null, wakeLoad = null;
+function wakeSetup() {
+  return wakeLoad ??= import(new URL("./wake-word.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => (wakeMod = m.setup({
+    model: `/kws/hey-maps.json?v=${DV}`, threshold: Number(localStorage.getItem("tv-wake-thr")) || undefined,
+    // (not while the map speaks, a command is being heard, or the page is in the background)
+    muted: () => voiceTalking() || !!voiceCmd?.open || document.hidden,
+    onState: (on) => { voiceCmd?.micOpen(on); document.body.classList.toggle("wake-open", on); },
+    onHit: (score) => {
+      if (!nav.on || !voiceCmd || voiceCmd.open) return;
+      document.body.dataset.wakeHits = String(Number(document.body.dataset.wakeHits || 0) + 1);
+      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for the command)
+      if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod.stop();
+      try { const c = voice.ctx; if (c && c.state === "running") { const d = c.createBufferSource(); d.buffer = chime(c); d.connect(c.destination); d.start(); } } catch {}
+      voiceCmd.wake(true);
+    } }))).catch((err) => { wakeLoad = null; throw err; });
+}
+async function wakeWord(on) {
+  if (!on) { wakeMod?.stop(); return; }
+  if (!nav.on || !voiceCmd?.hears || document.hidden) return;
+  // (only when switched on in the settings: the map never offers it by itself)
+  if (localStorage.getItem("tv-wake") !== "on") return;
+  const w = await wakeSetup().catch(() => null);
+  if (!w || w.on || !(await w.available())) return;
+  w.start().catch((err) => {
+    console.warn("wake word", err);
+    if (err?.name === "NotAllowedError" || err?.name === "SecurityError") flash(tr("Das Mikrofon ist für diese Seite gesperrt."));
+  });
+}
+// (in the background the microphone is shut; back in front it opens again)
+document.addEventListener("visibilitychange", () => { if (document.hidden) wakeMod?.stop(); else if (nav.on && localStorage.getItem("tv-wake") === "on") wakeWord(true); });
 function chargeBlips() {
   if (!chargeBase() || WORLD) return;
   const on = !!shown?.has("laden");
@@ -3152,7 +3484,7 @@ async function routeCams() {
 function warnCams(done) {
   // only by car, only if switched on, and only while you are in Austria (never across the border)
   nav.section = null;
-  if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || !inRing(player.pos, AT_RING)) return;
+  if (nav.profile !== "car" || !blitzerWarn() || !AT_RING || leavesAustria([[player.pos]])) return;
   if (nav.camsFor !== nav.route) { nav.camsFor = nav.route; nav.cams = []; routeCams().then((c) => { if (nav.camsFor === nav.route) nav.cams = c; }); return; }
   const en = LANG !== "de";
   for (const c of nav.cams || []) {
@@ -3366,7 +3698,9 @@ async function maybeTrains() {
   const start = (base) => rail.startRail(map, maplibregl, {
     vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR, rt: RAIL_RT || null,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, nowMs, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
+    // (hold: no train files loaded or worked through while flying along or navigating: the trains are not drawn then,
+    // and their regions' courses came in just before the end of the navigation's flight in, 60 to 80 ms frames there)
+    now: viennaClock, nowMs, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying || nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null);
   // (Europe's trains where the deploy has them, site/data/rail-eu; else Austria's alone, from the repository)
@@ -4313,7 +4647,9 @@ let shownVehicle = null;   // the vehicle whose card is open (riding along takes
 // in a piece that does not wrap)
 function adLine(ad) {
   let el = $("cardAd");
-  if (!ad) { if (el) el.hidden = true; return; }
+  // (no line on the card any more: the livery itself says what it is, and the legal notice names it as my own
+  // advertising for my own projects; kept here in case a campaign ever needs its words)
+  if (!ad || !adLine.show) { if (el) el.hidden = true; return; }
   if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
   const text = document.createElement("span");
   for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
@@ -4523,6 +4859,96 @@ function deskPad() {
   if (r.left > box.left + box.width / 2 + 40 || r.right < box.left + box.width / 2) return 0;
   return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
 }
+// the part of the map an open card leaves free, as the camera's padding on all four sides: on a phone above the card
+// (cardPad; rest: where the sheet comes to rest, not where its glide in is now), on a computer beside it (on its side
+// with more room, wherever it was put), and off the bar at the top and the buttons down the side (a column taller than 40 % of the free
+// height is a side, anything else near the top a band). Never so much that less than 140 px stay free either way.
+// bare: only the bar and the buttons, without the card
+function cardRoom(rest = false, bare = false) {
+  const room = { top: 0, bottom: 0, left: 0, right: 0 }, card = $("card");
+  if (card.hidden || document.body.classList.contains("view-only")) return room;
+  const box = map.getContainer().getBoundingClientRect(), W = box.width, H = box.height;
+  const seen = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width > 0 && r.height > 0 ? r : null; };
+  const r = bare ? null : seen(card);
+  if (innerWidth <= 640 && !bare) {
+    if (rest && r && card._sheetTop == null) {
+      const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(card).translate || ""), k = r.height / (card.offsetHeight || 1) || 1;
+      room.bottom = Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - (r.top - (m ? +m[1] : 0) * k))));
+    } else room.bottom = cardPad();
+  }
+  const top = box.top, bottom = box.bottom - room.bottom;
+  for (const el of [$("legend"), document.querySelector(".controls"), $("wanted")]) {
+    const q = seen(el);
+    if (!q) continue;
+    if (Math.min(q.bottom, bottom) - Math.max(q.top, top) > 0.4 * (bottom - top)) {
+      if (q.left + q.width / 2 < box.left + W / 2) room.left = Math.max(room.left, q.right - box.left + 8); else room.right = Math.max(room.right, box.right - q.left + 8);
+    } else if (q.top - top < 80) room.top = Math.max(room.top, q.bottom - top + 8);
+  }
+  // (on a computer the free part on the side of the card with more room: a place's card stands in the middle)
+  if (innerWidth > 640 && r) {
+    if (r.left - box.left - room.left >= box.right - room.right - r.right) room.right = Math.max(room.right, box.right - r.left + 16);
+    else room.left = Math.max(room.left, r.right - box.left + 16);
+  }
+  for (const [a, b, size] of [["left", "right", W], ["top", "bottom", H]]) {
+    const over = room[a] + room[b] - Math.max(0, size - 140);
+    if (over > 0) { const s = Math.max(0, 1 - over / (room[a] + room[b])); room[a] *= s; room[b] *= s; }
+    room[a] = Math.round(room[a]); room[b] = Math.round(room[b]);
+  }
+  return room;
+}
+// a tap on the map that opened a card (see the map's click): the thing tapped eases to the middle of what the card
+// leaves free, in one move, zoom, tilt and turn as they are. An aircraft (where it is drawn, the line of sight to its
+// height as following has it, and where it will be when the move ends) or a vehicle always; a place only when the card
+// or the buttons hide it. The padding stays while the card is open (Folgen goes on from it, see followStep) and follows
+// the card once when it comes to rest at another height (cardCamCheck); closing the card puts back the one from before
+// (followPad). Nothing while following, riding along, flying along or navigating. Its state on the function itself
+// (on: the padding is the card's), closeCard may run before this line
+function cardTapCam() {
+  const card = $("card");
+  if (card.hidden || following || riding || flying || nav.on) return;
+  const kind = card.dataset.kind, ms = reduceMotion ? 0 : 500;
+  let at = null, h = 0;
+  if (kind === "flugzeug") {
+    const P = air?.poseNow?.($("cardFollow").dataset.hex, performance.now());
+    if (P && Number.isFinite(P.lat)) {
+      const R = Math.PI / 180, d = (P.v || 0) * (ms / 1000);
+      at = [P.lon + (Math.sin(P.hdg * R) * d) / (111320 * Math.cos(P.lat * R)), P.lat + (Math.cos(P.hdg * R) * d) / 111320]; h = Math.max(0, P.drawnH || 0);
+    } else at = cardPlace?.pos;
+  } else if (kind === "fahrzeug") at = (shownVehicle && vehOf(shownVehicle.key)?.where(shownVehicle.key)) || shownVehicle?.pos;
+  else at = cardPlace?.pos;
+  if (!at) return;
+  const room = cardRoom(true);
+  // (a place: when the bar or the buttons hide it, or the card does or will once its details are in: on a phone below
+  // the top 40 % of the map, the most the card takes, on a computer in the card's column)
+  if (kind !== "flugzeug" && kind !== "fahrzeug") {
+    const p = map.project(at), c = map.getContainer(), b = c.getBoundingClientRect(), cr = card.getBoundingClientRect(), free = cardRoom(true, true), m = 24;
+    const seen = p.x > free.left + m && p.x < c.clientWidth - free.right - m && p.y > free.top + m && p.y < c.clientHeight - free.bottom - m;
+    const under = innerWidth <= 640 ? p.y > c.clientHeight * 0.4 - m : p.x > cr.left - b.left - m && p.x < cr.right - b.left + m;
+    // (the card before it eased the map: its padding goes back, the picture stays, nothing follows this card)
+    if (seen && !under) { cardTapCam.on = false; if (followPad) { restorePadding(followPad); followPad = null; } return; }
+  }
+  followPad ??= map.getPadding();
+  cardTapCam.on = true;
+  map.easeTo({ center: followSight(at[0], at[1], h, map.getPitch(), map.getBearing()), padding: room, duration: ms });
+}
+// the card come to rest at another height (another snap, content that changed its size, a card put elsewhere on a
+// computer, the window resized): the padding eases to the new room once, keeping the middle where it is, when a side
+// changed by more than 24 px. Not after the map was moved by hand (cardTapCam.on is cleared then)
+let cardCamT = 0;
+function cardCamCheck() {
+  clearTimeout(cardCamT);
+  if (!cardTapCam.on) return;
+  cardCamT = setTimeout(() => {
+    const card = $("card"), s = card._sheet;
+    if (!cardTapCam.on || card.hidden || following || riding || flying || nav.on) return;
+    if (map.isMoving() || (s && (s.busy || s.dragging || s.frozen || s.anims.length))) { cardCamCheck(); return; }
+    const room = cardRoom(true), cur = map.getPadding();
+    if (Object.keys(room).some((k) => Math.abs(room[k] - (cur[k] || 0)) > 24)) map.easeTo({ padding: room, duration: reduceMotion ? 0 : 450 });
+  }, 150);
+}
+new MutationObserver(cardCamCheck).observe($("card"), { attributes: true, attributeFilter: ["class", "style"] });
+new ResizeObserver(cardCamCheck).observe($("card"));
+addEventListener("resize", cardCamCheck);
 /* ---------- following ("Folgen"): a vehicle or an aircraft stays in the middle of the map, drawn where the layers draw
    it, while the zoom, the tilt and the turn stay the person's own. Started from its card's button (or the key, or a
    departure's vehicle, see goToVehicle); ended by the button, a drag or the moving keys ("Folgen beendet"), the card
@@ -4534,7 +4960,7 @@ function startFollow(what) {
   if (riding || flying) return false;
   const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, padT: cur.top || 0, padL: cur.left || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
   followPad = null;
   // (when the map draws: the vehicles are moved on then, see followAhead; and how long after a step its camera is drawn,
   // at every frame and at 30 a second, where the gate draws it a frame later)
@@ -4806,10 +5232,11 @@ function followStep(ts) {
   if (!f.from) { const c = map.getCenter(); f.from = [c.lng - G[0], c.lat - G[1]]; }
   const u = reduceMotion ? 1 : Math.min(1, (now - f.t0) / 600), k = 1 - u * u * (3 - 2 * u), off = [f.from[0] * k, f.from[1] * k];
   const center = [G[0] + off[0], G[1] + off[1]];
-  // (on a phone in the middle of the map above the card, wherever it is pulled; on a computer left of a card that
-  // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
-  const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
-  f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
+  // (in the middle of the part of the map the card leaves free, see cardRoom: on a phone above the card, wherever it is
+  // pulled; on a computer beside it; off the bar and the buttons. Eased over a quarter second, as riding does: the card
+  // grows as its lines change)
+  const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8)), room = cardRoom();
+  f.padB = ease(f.padB, room.bottom); f.padR = ease(f.padR, room.right); f.padT = ease(f.padT, room.top); f.padL = ease(f.padL, room.left);
   f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
   f.stepT = performance.now(); f.stepGated = f.gated;
   // (the closest zoom as the map's own limit too, never under the zoom it has: a wheel or a pinch past it kept turning
@@ -4830,9 +5257,9 @@ function followStep(ts) {
   const sight = sightStep(f, T, now, dt, false);
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (zoom != null || sight || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
-    f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}), ...(sight ? { pitch: sight[0], bearing: sight[1] } : {}) }); } catch {}
+  if (zoom != null || sight || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05 && Math.abs(last[4] - f.padT) < 0.05 && Math.abs(last[5] - f.padL) < 0.05)) {
+    f.sent = [center[0], center[1], f.padB, f.padR, f.padT, f.padL];
+    try { map.jumpTo({ center, padding: { top: f.padT, left: f.padL, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}), ...(sight ? { pitch: sight[0], bearing: sight[1] } : {}) }); } catch {}
     if (f.sight) f.sight.sent = [map.getPitch(), map.getBearing()];
   }
   if (followGate.held) followPaint();
@@ -4902,7 +5329,7 @@ function restorePadding(pad) {
 let touchN = 0, twoAt = -1e9;
 for (const ev of ["touchstart", "touchend", "touchcancel"]) map.getCanvasContainer().addEventListener(ev, (e) => { touchN = e.touches.length; if (touchN >= 2) twoAt = performance.now(); }, { capture: true, passive: true });
 map.on("dragstart", (e) => {
-  if (e.originalEvent) goSeq++;
+  if (e.originalEvent) { goSeq++; cardTapCam.on = false; }
   if (!following || !e.originalEvent) return;
   const f = following;
   if (!(typeof TouchEvent !== "undefined" && e.originalEvent instanceof TouchEvent)) { stopFollow(tr("Folgen beendet")); return; }
@@ -5461,6 +5888,8 @@ function rideBlips(on) {
 }
 function stopRide() {
   if (!riding) return;
+  // (getting off ends what the ride was saying, the next stop or the line's notes; a navigation's voice stays)
+  if (!nav.on) stopVoice();
   setView("top");
   $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
   $("cardRide").parentElement.classList.remove("snug", "wrap");
@@ -5739,6 +6168,8 @@ function hashQuiet(on) {
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
+  // (a sentence still being said goes with the flight, unless a navigation runs: its voice is its own)
+  if (!nav.on) stopVoice();
   cancelAnimationFrame(f.raf);
   // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
   let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
@@ -6302,13 +6733,22 @@ function flyStrip(a) {
    - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
      cool: true }; the apps can send it from the system's thermal state), or
    - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
-   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+   "60 fps" chosen in the settings is the visitor's word and stays, and so is the setting "Hitzeschutz" (tv-cool):
+   Automatisch as above, "Nach 30 Min." the same with half an hour instead of ten minutes, Aus never. docs/performance.md */
 function cool() {
-  const now = performance.now();
+  const now = performance.now(), when = localStorage.getItem("tv-cool") || "auto";
   // (asked with every step of such a camera: more than five seconds without one starts the count again)
   if (now - (cool.seen || 0) > 5000) cool.since = now;
   cool.seen = now;
-  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+  if (when === "off") return false;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > (when === "late" ? 1800000 : 600000)));
+}
+{
+  const sel = $("setCool");
+  if (sel) {
+    sel.value = ["auto", "late", "off"].includes(localStorage.getItem("tv-cool")) ? localStorage.getItem("tv-cool") : "auto";
+    sel.addEventListener("change", () => { if (sel.value === "auto") localStorage.removeItem("tv-cool"); else localStorage.setItem("tv-cool", sel.value); });
+  }
 }
 try {
   navigator.getBattery?.().then((b) => {
@@ -6693,6 +7133,7 @@ function appRideAsk(v) {
   if (localStorage.getItem("tv-ride-asked")) { appRideStart(v); return; }
   const box = $("rideExplain");
   const done = (allow) => {
+    box._later = null;
     box.hidden = true;
     localStorage.setItem("tv-ride-asked", allow ? "yes" : "no");
     if (allow) APP.post({ op: "ride.permission" });
@@ -6700,6 +7141,8 @@ function appRideAsk(v) {
   };
   $("rideAllow").onclick = () => done(true);
   $("rideNoLocation").onclick = () => done(false);
+  // (put away unanswered, by a swipe, Esc or the back step: this ride goes on without the location, asked again next time)
+  box._later = () => { box._later = null; box.hidden = true; appRideStart(v); };
   box.hidden = false;
   $("rideAllow").focus({ preventScroll: true });
 }
@@ -6919,9 +7362,10 @@ function syncAccess() {
   $("access").hidden = !(tripMode === "fuss" || (tripMode === "oeffi" && !OWN_PLANNER));
   $("access").setAttribute("aria-pressed", String(access));
 }
-$("access").addEventListener("click", () => { access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
+$("access").addEventListener("click", () => { tripBusy(true); access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
 const accessQuery = (profile) => (access && profile === "foot" ? "&rollstuhl=1" : "");
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
+  if (waypoint) tripBusy(true);   // (before the row of buttons changes: the sheet moves once, with the answer)
   tripMode = b.dataset.mode;
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
@@ -6935,9 +7379,10 @@ const OWN_PLANNER = CITY.transit && (CITY.slug !== "wien" || new URLSearchParams
 let tripList = [];
 async function transitRoute(later) {
   const seq = ++transitSeq;
-  if (!later) { tripList = []; $("tripOptions").hidden = true; }
+  tripBusy(true);
+  // (the list on screen and the chosen connection's legs stay, dimmed, until the new ones are in)
+  if (!later) tripList = []; else $("tripLegs").hidden = true;
   $("tripDist").textContent = tr("suche...");
-  $("tripLegs").hidden = true;
   setRoute(null);
   let found = [];
   try {
@@ -6963,9 +7408,10 @@ async function transitRoute(later) {
   // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
   if (whenMode === "now") found = found.filter((t) => !begun(t));
   tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
-  if (!tripList.length) { $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); return; }
+  if (!tripList.length) { $("tripOptions").hidden = true; $("tripLegs").hidden = true; $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); tripBusy(false); return; }
   renderOptions(later ? tripList.length - found.length : 0);
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
+  tripBusy(false);
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
 // an open list for "now" drops what can no longer be reached: once a trip has begun, ask again (not while the day's
@@ -7286,272 +7732,27 @@ if (window.visualViewport) {
   };
   vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
 }
-/* ---------- phone sheets: they glide like a phone's own sheets (Bogen "tiny vienna", page "Sheets motion") ----------
-   The place, vehicle and aircraft card (peek, half, full), the route planner (half, full) and the settings (open) are
-   sheets at the bottom of a phone. They only ever move with translate, on the graphics card: a change of state sets
-   the taller of the two heights once, slides the sheet, and takes the final height in the frame it arrives (growing:
-   at once, the sheet starting that much lower). The finger moves the sheet over all its states, with some resistance
-   past the tallest; letting go glides on at the finger's speed to the nearest state, or after a flick to the next one
-   in its direction. Content that arrives while it is open (a flight, departures, a route's legs) slides it up instead
-   of making it jump. Opening slides it in from below, closing out (the display flip waits for that, app.css). The
-   sticky buttons at a card's bottom edge stay on the screen's bottom edge between half and full. Reduced motion: every
-   state at once, the finger still moves the sheet while it is down */
-const SHEET_EASE = "cubic-bezier(.32, .72, 0, 1)";
-const sheetPhone = matchMedia("(max-width: 640px)"), sheetStill = matchMedia("(prefers-reduced-motion: reduce)");
-// by distance: 260 ms for a short way, 500 ms for most of the screen
-const sheetMs = (d) => Math.round(Math.min(500, Math.max(260, 240 + 0.45 * Math.abs(d))));
-// after a flick: the curve starts at 2.25 times its mean speed, so this duration starts the glide at the finger's speed
-const flickMs = (d, v) => Math.round(Math.min(500, Math.max(180, (2.25 * Math.abs(d)) / Math.max(0.05, Math.abs(v)))));
-const rubber = (x, h) => (1 - 1 / ((x * 0.55) / Math.max(1, h) + 1)) * h;
-const sheetY = (el) => { const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(el).translate || ""); return m ? +m[1] : 0; };
-function makeSheet(el, { states, close, get, set }) {
-  const s = { el, states, close, get, set, anims: [], busy: false, lastH: 0, shown: !el.hidden, v: 0, visibleH: null };
-  // the buttons stuck to a card's bottom edge (the route, the ride row), as they are drawn now
-  s.docks = () => [...el.querySelectorAll(".card-ride-row, #cardRoute")].filter((d) => d.offsetParent && getComputedStyle(d).position === "sticky");
-  s.k = () => el.getBoundingClientRect().height / (el.offsetHeight || 1) || 1;   // (the text size zooms the sheet)
-  s.below = () => [...el.children].filter((x) => x.offsetParent && !x.matches(".card-head, .card-ride-row, #cardRoute"));
-  s.scrolls = () => [el, ...el.querySelectorAll(".trip-legs")].some((x) => x.scrollHeight > x.clientHeight + 4);
-  // about to close (before its content is cleared): the height it shows now is kept for the slide out
-  s.leaving = () => { if (!el.hidden && s.visibleH == null && el.offsetHeight) s.visibleH = el.offsetHeight - (s.anims.length ? sheetY(el) : parseFloat(el.style.translate?.split(" ")[1]) || 0); };
-  el._sheet = s;
-  // where it is now, also half-way through a glide: the glide stops there, the sheet stays put
-  s.grab = () => {
-    let off = s.anims.length ? sheetY(el) : parseFloat(el.style.translate?.split(" ")[1]) || 0;
-    const docks = s.docks().map((d) => [d, s.anims.length ? sheetY(d) : parseFloat(d.style.translate?.split(" ")[1]) || 0]);
-    for (const a of s.anims) a.cancel();
-    s.anims = []; el._sheetTop = null;
-    // (caught in the glide of a shorter content: its own height again, as far down as it looked)
-    if (s.frozen) { const seen = el.offsetHeight - off; el.style.height = el.style.maxHeight = ""; s.frozen = false; s.busy = false; off = Math.max(0, el.offsetHeight - seen); for (const d of docks) d[1] = 0; }
-    el.style.translate = off ? `0 ${off}px` : "";
-    for (const [d, c] of docks) d.style.translate = c ? `0 ${c}px` : "";
-    return off;
-  };
-  // each state's height, and how far each bottom button sits above the sheet's bottom edge in it (layouts, once)
-  s.measure = () => {
-    const was = s.get(), out = {}, base = el.getBoundingClientRect(), k = s.k();
-    const docks = s.docks(), dc = docks.map((d) => d.style.translate);
-    for (const d of docks) d.style.translate = "";
-    for (const st of s.states) {
-      s.set(st);
-      const r = el.getBoundingClientRect();
-      out[st] = { h: el.offsetHeight, d: docks.map((d) => (r.bottom - d.getBoundingClientRect().bottom) / k) };
-    }
-    docks.forEach((d, i) => { d.style.translate = dc[i]; });
-    s.set(was);
-    return { H: out, docks, bottom: base.bottom, k };
-  };
-  // ready to move: the tallest state's height, the sheet as far down as it looks now. Offsets per state from there
-  s.begin = () => {
-    s.busy = true;
-    const from = s.get(), off = s.grab();
-    el._sheetTop = el.getBoundingClientRect().top;   // (the map below keeps its padding while the finger moves the sheet)
-    const m = s.measure(), L = s.states[0], hL = m.H[L].h;
-    const docksNow = m.docks.map((d) => parseFloat(d.style.translate?.split(" ")[1]) || 0);
-    const visible = m.H[from].h - off;
-    const snaps = {};
-    for (const st of s.states) snaps[st] = hL - m.H[st].h;
-    snaps.closed = hL + 16;
-    s.set(L);
-    const g = { m, L, hL, snaps, from, bottom: m.bottom - off * m.k, off: hL - visible };
-    // the bottom buttons: on the screen's bottom edge between half and full (as they are in either), below half
-    // they go down with the sheet. y: how far above the screen's bottom edge, c: their own shift for that
-    const half = s.states.includes("half") ? "half" : null;
-    g.dockC = (i, o) => {
-      if (!half) return 0;
-      const yF = m.H[L].d[i], yH = m.H[half].d[i], sh = snaps[half];
-      const y = o <= sh ? yF + (yH - yF) * (sh > 0 ? Math.max(0, o) / sh : 1) : yH - (o - sh);
-      return yF - o - y;
-    };
-    // (from peek the buttons were hidden: they come with the sheet. Otherwise from where they are on screen now)
-    g.dock0 = m.docks.map((d, i) => (from === "peek" ? g.dockC(i, g.off) : m.H[L].d[i] - g.off - (m.H[from].d[i] - off - docksNow[i])));
-    s.place(g, g.off, g.dock0);
-    // (out of its title only: what was hidden under it fades in rather than appearing in one frame)
-    if (from === "peek" && !sheetStill.matches && el.animate) for (const x of s.below()) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
-    return g;
-  };
-  s.place = (g, o, dk) => {
-    el.style.translate = `0 ${o}px`;
-    g.m.docks.forEach((d, i) => { const c = dk ? dk[i] : g.dockC(i, o); d.style.translate = c ? `0 ${c}px` : ""; });
-  };
-  // glide from offset o (in the tallest state's height) to a state, at the finger's speed v (px/ms, + is down)
-  s.settle = (g, o, target, v = 0) => {
-    if (target === "closed") { s.v = v; s.busy = false; s.leaving(); s.close(); return; }
-    const end = g.snaps[target], d = end - o;
-    const done = () => {
-      for (const a of s.anims) a.cancel();
-      s.anims = [];
-      s.set(target); el.style.translate = "";
-      for (const dd of g.m.docks) dd.style.translate = "";
-      s.busy = false; s.lastH = el.offsetHeight;
-    };
-    el._sheetTop = null;
-    if (sheetStill.matches || !el.animate || Math.abs(d) < 0.5) { done(); return; }
-    const ms = v && Math.sign(v) === Math.sign(d) && Math.abs(v) > 0.05 ? flickMs(d, v) : sheetMs(d);
-    const opt = { duration: ms, easing: SHEET_EASE, fill: "forwards" };
-    s.anims = [el.animate([{ translate: `0 ${o}px` }, { translate: `0 ${end}px` }], opt)];
-    g.m.docks.forEach((dd, i) => {
-      const c0 = parseFloat(dd.style.translate?.split(" ")[1]) || 0, c1 = g.dockC(i, end);
-      if (Math.abs(c1 - c0) > 0.5) s.anims.push(dd.animate([{ translate: `0 ${c0}px` }, { translate: `0 ${c1}px` }], opt));
-    });
-    // (folding to its title: what goes under it fades out on the way, the last frame hides nothing that still shows)
-    if (target === "peek") for (const x of s.below()) s.anims.push(x.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], opt));
-    const a = s.anims[0];
-    a.onfinish = () => { if (s.anims[0] === a) done(); };
-  };
-  // shorter content (departures that left, the line card's stops folded away while riding): the sheet keeps its
-  // height h0 for a glide down by what went, the bottom buttons on the screen's bottom edge, and takes the new height
-  // in the frame it arrives
-  s.shrink = (off, h0, d) => {
-    el.style.maxHeight = "none"; el.style.height = h0 + "px"; s.frozen = true; s.busy = true;
-    const docks = s.get() === "peek" ? [] : s.docks(), opt = { duration: sheetMs(d), easing: SHEET_EASE, fill: "forwards" };
-    s.anims = [el.animate([{ translate: `0 ${off}px` }, { translate: `0 ${off + d}px` }], opt), ...docks.map((x) => x.animate([{ translate: "0 0" }, { translate: `0 ${-d}px` }], opt))];
-    const a = s.anims[0];
-    a.onfinish = () => {
-      if (s.anims[0] !== a) return;
-      for (const x of s.anims) x.cancel();
-      s.anims = []; el.style.height = el.style.maxHeight = ""; el.style.translate = off ? `0 ${off}px` : ""; s.frozen = false;
-      s.busy = false; s.lastH = el.offsetHeight;
-    };
-  };
-  // its content changed by code: taller, it slides up (the ResizeObserver below), shorter as above
-  s.change = (fn) => {
-    if (!sheetPhone.matches || sheetStill.matches || el.hidden || !el.animate) { fn(); return; }
-    const off = s.grab(), h0 = el.offsetHeight;
-    s.busy = true; fn();
-    const d = h0 - el.offsetHeight;
-    s.busy = false;
-    if (d <= 2) { s.lastH = h0; return; }
-    s.shrink(off, h0, d);
-  };
-  // a change of state from code or a tap
-  s.go = (target) => {
-    if (target === "closed") { s.leaving(); s.close(); return; }
-    if (!sheetPhone.matches || el.hidden || sheetStill.matches) { s.grab(); s.set(target); return; }
-    const g = s.begin();
-    s.settle(g, g.off, target);
-  };
-  // opened and closed (the hidden attribute, set by whatever opens or closes it): slides in from below, out down
-  new MutationObserver(() => {
-    const shown = !el.hidden, keep = s.visibleH;
-    s.visibleH = null;
-    if (shown === s.shown) return;
-    s.shown = shown;
-    if (shown) {
-      for (const a of s.anims) a.cancel();
-      s.anims = []; s.busy = false; el.style.translate = el.style.height = el.style.maxHeight = ""; el._sheetTop = null; s.frozen = false;
-      for (const d of s.docks()) d.style.translate = "";
-      s.lastH = el.offsetHeight;
-      if (!sheetPhone.matches || sheetStill.matches || !el.animate) return;
-      const h = s.lastH + 16;
-      const a = el.animate([{ translate: `0 ${h}px` }, { translate: "0 0" }], { duration: sheetMs(h), easing: SHEET_EASE });
-      s.anims = [a];
-      a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
-      return;
-    }
-    // (still drawn for the glide out: app.css keeps it until the display flip half a second later)
-    let off = s.grab();
-    const v = s.v;
-    s.v = 0; el._sheetTop = null; s.busy = false; s.dragging = false;
-    for (const d of s.docks()) d.style.translate = "";
-    if (!sheetPhone.matches || sheetStill.matches || !el.animate || getComputedStyle(el).display === "none") { el.style.translate = ""; return; }
-    // (its content was cleared as it closed: it keeps the height it showed, and slides down from where it was)
-    if (keep > 0) { el.style.maxHeight = "none"; el.style.height = keep + "px"; off = 0; el.style.translate = ""; }
-    const end = el.offsetHeight + 16, d = end - off;
-    if (d <= 0) return;
-    const a = el.animate([{ translate: `0 ${off}px` }, { translate: `0 ${end}px` }], { duration: v > 0.05 ? flickMs(d, v) : sheetMs(d), easing: SHEET_EASE, fill: "forwards" });
-    s.anims = [a];
-    a.onfinish = () => { if (s.anims[0] === a) { el.style.translate = `0 ${end}px`; a.cancel(); s.anims = []; } };
-  }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
-  // content that came in while open: the sheet slides up by what was added (and the buttons stay on the bottom edge);
-  // content that went: it glides down by that (s.shrink)
-  new ResizeObserver(() => {
-    const h = el.offsetHeight, dh = h - s.lastH;
-    if (s.fixed || el.hidden || !h || s.busy || s.dragging || !sheetPhone.matches || sheetStill.matches || !el.animate || Math.abs(dh) <= 2 || !s.lastH) { if (!s.busy && !s.dragging) s.lastH = h; return; }
-    if (dh < 0) { const h0 = s.lastH, off = s.grab(); s.shrink(off, h0, -dh); return; }
-    s.lastH = h;
-    const off = s.grab() + dh, docks = s.get() === "peek" ? [] : s.docks();
-    const opt = { duration: sheetMs(dh), easing: SHEET_EASE };
-    s.anims = [el.animate([{ translate: `0 ${off}px` }, { translate: "0 0" }], opt), ...docks.map((d) => d.animate([{ translate: `0 ${-dh}px` }, { translate: "0 0" }], opt))];
-    el.style.translate = "";
-    for (const d of docks) d.style.translate = "";
-    const a = s.anims[0];
-    a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
-  }).observe(el);
-  // the finger: from anywhere but a text field, once the content is at its top
-  let y0 = null, x0 = 0, g = null, samples = [], mine = false;
-  el.addEventListener("touchstart", (e) => {
-    const inner = e.target.closest?.(".trip-legs, .card-body");
-    g = null;
-    if (!sheetPhone.matches || e.touches.length > 1 || e.target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return; }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; samples = []; mine = false;
-  }, { passive: true });
-  el.addEventListener("touchmove", (e) => {
-    if (y0 === null) return;
-    const y = e.touches[0].clientY, d = y - y0;
-    if (!g) {
-      const dx = Math.abs(e.touches[0].clientX - x0);
-      if (dx > Math.abs(d) && dx > 4) { y0 = null; return; }
-      // decided on the first move up or down (Safari lets a page keep its content from scrolling only then): a finger
-      // going up grows the sheet while it has a taller state (its content does not scroll away under the finger); at
-      // its tallest the content scrolls as usual, or the sheet stretches a little. Down it is the sheet's anyway
-      if (d < 0 && !mine) {
-        const st = s.get(), scrolls = s.scrolls(), grows = st !== s.states[0] && (st === "peek" || scrolls);
-        if (!grows && scrolls) { y0 = null; return; }
-      }
-      if (d) mine = true;
-      e.preventDefault();
-      if (Math.abs(d) < 8) return;
-      s.dragging = true;
-      g = s.begin(); g.y0 = y0; g.base = g.off;   // (from where the finger went down: the sheet stays under it)
-    }
-    e.preventDefault();
-    // (pulled past its tallest state it gives a little, at most 28 px, as a phone's own sheets do: before it could follow
-    // the finger by up to its own height and come loose from the bottom of the screen)
-    const raw = g.base + (y - g.y0) / g.m.k, o = raw < 0 ? -rubber(-raw, Math.min(g.hL, 28)) : raw;
-    g.o = o;
-    s.place(g, o);
-    const t = e.timeStamp || performance.now();   // (when the finger was there, not when the page got to it)
-    samples.push([t, o]);
-    while (samples.length > 2 && t - samples[0][0] > 100) samples.shift();
-  }, { passive: false });
-  const end = () => {
-    if (y0 === null) return;
-    y0 = null;
-    if (!g) return;
-    const gg = g; g = null; s.dragging = false;
-    const o = gg.o ?? gg.off, [ta, oa] = samples[0] || [0, o], [tb, ob] = samples.at(-1) || [0, o];
-    const v = tb - ta > 8 ? (ob - oa) / (tb - ta) : 0;
-    // a flick (faster than 0.45 px/ms on the screen): the next state in its direction; otherwise the nearest
-    // (two states of the same height, a short card's half and full: the smaller one)
-    const order = [...s.states, "closed"].filter((st, i, a) => !a.slice(i + 1).some((b) => Math.abs(gg.snaps[b] - gg.snaps[st]) < 1)).sort((a, b) => gg.snaps[a] - gg.snaps[b]);
-    // (where it would come to rest on its own, 100 ms of the finger's speed further, as a phone's sheet projects it)
-    const p = o + v * 100, near = (list) => list.reduce((a, b) => (Math.abs(gg.snaps[b] - p) < Math.abs(gg.snaps[a] - p) ? b : a));
-    let target = near(order);
-    if (Math.abs(v * gg.m.k) > 0.45) {
-      // a flick: the next state from where the finger began; carried more than 24 px past that one already, the
-      // nearest to its projection beyond it (never back against the flick)
-      const at = gg.snaps[gg.from], ahead = order.filter((st) => (v > 0 ? gg.snaps[st] > at + 1 : gg.snaps[st] < at - 1));
-      const next = v > 0 ? ahead[0] : ahead.at(-1);
-      target = !next ? (v > 0 ? order.at(-1) : order[0]) : (v > 0 ? o - gg.snaps[next] > 24 : gg.snaps[next] - o > 24) ? near(ahead) : next;
-    }
-    if (window.__tv) window.__sheetLast = { v, k: gg.m.k, o, target, snaps: gg.snaps };   // (?test: what the last release did)
-    s.settle(gg, o, target, v);
-  };
-  el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
-  return s;
-}
+/* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
-  states: ["full", "half", "peek"], close: () => closeCard(),
+  states: ["full", "half", "peek"], close: () => closeCard(), rank: 1,
   get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
 makeSheet($("trip"), {
-  states: ["full", "half"], close: () => clearWaypoint(),
+  states: ["full", "half"], close: () => clearWaypoint(), scrollers: ".trip-legs",
   get: () => ($("trip").classList.contains("expanded") ? "full" : "half"),
   set: (st) => $("trip").classList.toggle("expanded", st === "full"),
 });
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
-makeSheet($("settings"), { states: ["open"], close: () => $("settingsClose").click(), get: () => "open", set: () => {} }).fixed = true;
+makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, outside: true, drag: true, opener: () => $("settingsBtn") });
+// the sheets on top of the others: a tap outside, Esc, the back step and a swipe down close them (site/sheet.mjs)
+makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.btn, close: () => closeShare() });
+makeSheet($("favTake"), { kind: "top", outside: true, head: ".take-head", scrollers: ".gi-list", opener: () => ftk.btn, close: () => closeFavTake() });
+// (the question before a navigation starts: Esc, the back step and a swipe down answer it as its second button does)
+makeSheet($("navTake"), { kind: "top", close: () => $("navTakeClose").click() });
+// (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered: the
+// ride goes on without the location and it is asked again next time, see appRideAsk)
+makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = $("rideExplain"); if (b._later) b._later(); else b.hidden = true; } });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
@@ -7603,13 +7804,13 @@ function dimForTrip(on) {
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
   if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
-function clearTransit() {
+function clearTransit(keepLegs) {
   map.getSource("transit")?.setData(empty);
   map.getSource("transit-stops")?.setData(empty);
   for (const m of badges) m.remove();
   badges = [];
   dimForTrip(false);
-  $("tripLegs").hidden = true;
+  if (!keepLegs) $("tripLegs").hidden = true;   // (kept while the planner asks again: they stay, dimmed, until the answer)
 }
 
 /* ---------- own Öffi planner (RAPTOR) over the city's timetable from the Mobilitätsverbünde / Wiener Linien GTFS ---------- */
@@ -7790,6 +7991,8 @@ function useMyPosition() {
 }
 function askStart() {
   $("trip").hidden = false;
+  $("tripLegs").hidden = true;
+  tripBusy(false);
   $("tripAsk").hidden = false;
   $("tripDist").textContent = "";
   setRoute(null);
@@ -8200,7 +8403,7 @@ function takeWay(icon, title, hint, fn, primary) {
   return b;
 }
 function takeHead(title, back) {
-  const head = el("header", "take-head");
+  const head = el("header", "take-head sheet-head");
   if (back) {
     const b = el("button", "take-icon-btn"); b.type = "button"; b.setAttribute("aria-label", tr("Zurück")); b.title = tr("Zurück");
     // (back to the main view, or to the one named: from the Google list back to how to get the files)
@@ -8209,6 +8412,7 @@ function takeHead(title, back) {
   }
   const h = el("h2", "", title); h.id = "favTakeTitle"; h.dir = "auto";
   const x = el("button", "take-icon-btn take-close"); x.type = "button"; x.setAttribute("aria-label", tr("Schließen")); x.title = tr("Schließen");
+  x.dataset.sheetX = "";
   x.append(svgIcon("close")); x.addEventListener("click", () => { const btn = ftk.btn; closeFavTake(); btn?.focus(); });
   head.append(h, x);
   return head;
@@ -8496,14 +8700,7 @@ async function giSearch() {
   gi.run = null;
   renderGoogleList();
 }
-document.addEventListener("pointerdown", (e) => {
-  if ($("favTake").hidden || e.target.closest("#favTake") || ftk.btn?.contains(e.target)) return;
-  closeFavTake();
-}, true);
-addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("favTake").hidden) return;
-  e.stopImmediatePropagation(); const btn = ftk.btn; closeFavTake(); btn?.focus();
-}, true);
+// (a tap outside, Esc, the back step and a swipe down close it: one of the sheets, on top of the others, site/sheet.mjs)
 
 /* ---------- favourites coming in (a QR code, a link, a file): first a question with what is new, then added.
    Nothing is replaced: a place already saved stays as it is, home and work only where this device has none ---------- */
@@ -8750,7 +8947,65 @@ async function airFind(q) {
 }
 // while typing: the places this page has at once, addresses from the search after a short pause below them
 let typeTimer = 0, typeSeq = 0;
+/* ---------- the empty search (Bogen "tiny vienna", page "Komfort"): kinds of place as quick choices (the nearest
+   five of a kind), the parking spot kept when a drive ended, the saved places and the five places chosen last. The
+   last places and the parking spot are kept only in this browser ("tv-recent", "tv-parked") ---------- */
+const QUICK = ["tanke", "laden", "supermarkt", "apotheke", "bankomat", "wc"];
+function recentList() {
+  try { const l = JSON.parse(localStorage.getItem("tv-recent") || "[]"); return Array.isArray(l) ? l.filter((x) => x && typeof x.name === "string" && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite)).slice(0, 5) : []; } catch { return []; }
+}
+function recentAdd(it) {
+  if (!it?.pos || !it.name || it.plane || it.day || it.city || it.saved || it.parked) return;
+  const x = { name: String(it.real || it.name).slice(0, 120), pos: it.pos.map((v) => +(+v).toFixed(6)) };
+  if (it.cat?.key) x.k = it.cat.key;
+  try { localStorage.setItem("tv-recent", JSON.stringify([x, ...recentList().filter((q) => !(q.name === x.name && samePlace(q.pos, x.pos)))].slice(0, 5))); } catch {}
+}
+// (offered for a day; after that, or when it cannot be read, it is deleted, not only left unused, also as the map opens)
+function parkedSpot() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("tv-parked") || "null"); } catch {}
+  if (p && Array.isArray(p.pos) && p.pos.length === 2 && p.pos.every(Number.isFinite) && Number.isFinite(p.at) && Date.now() - p.at < 24 * 3600000) return p;
+  try { localStorage.removeItem("tv-parked"); } catch {}
+  return null;
+}
+// (and in a tab left open, at the end of its day)
+function parkedExpire() { const p = parkedSpot(); if (p) { clearTimeout(parkedExpire.t); parkedExpire.t = setTimeout(parkedExpire, Math.max(1000, p.at + 24 * 3600000 - Date.now() + 1000)); } }
+parkedExpire();
+function findEmpty() {
+  const ref = searchRef(), last = recentList().map((x) => {
+    const cat = CATS.find((c) => c.key === x.k), f = cat ? FEATS.find((q) => q.properties.name === x.name && samePlace(q.geometry.coordinates, x.pos)) : null;
+    return { name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), tr("zuletzt")].join(", "), pos: x.pos, cat, f };
+  });
+  showSuggest("find", [...savedMatches(""), ...last], "");
+  const ul = $("findList"), li = document.createElement("li"), chip = (text, go) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "s-chip", textContent: text });
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", go);
+    li.append(b);
+  };
+  li.className = "s-chips"; li.setAttribute("role", "presentation");
+  const parked = parkedSpot();
+  if (parked) chip(tr("Parkplatz von {t}", { t: new Date(parked.at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) }),
+    () => { hideSuggest(); found({ name: tr("Mein Parkplatz"), pos: parked.pos, parked: true }); });
+  for (const k of QUICK) {
+    const c = CATS.findIndex((x) => x.key === k);
+    if (c < 0 || !FEATS.some((f) => f.properties.c === c)) continue;
+    chip(catLabel(k, CATS[c].label), () => {
+      const near = FEATS.filter((f) => f.properties.c === c).map((f) => [f, dist(ref[0], ref[1], ...f.geometry.coordinates)]).sort((a, b) => a[1] - b[1]).slice(0, 5);
+      showSuggest("find", near.map(([f, d]) => ({ name: f.properties.name || catLabel(k, CATS[c].label), sub: [fmtDist(d), catLabel(k, CATS[c].label)].join(", "), pos: f.geometry.coordinates, cat: CATS[c], f })), near.length ? "" : tr("Nichts gefunden."));
+    });
+  }
+  if (li.firstChild) { ul.prepend(li); ul.hidden = false; }
+  if (last.length) {
+    const end = document.createElement("li"), b = Object.assign(document.createElement("button"), { type: "button", className: "s-clear", textContent: tr("Zuletzt gewählte Orte löschen") });
+    end.setAttribute("role", "presentation");
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => { try { localStorage.removeItem("tv-recent"); } catch {} findEmpty(); });
+    end.append(b); ul.append(end);
+  }
+}
 function suggestWhileTyping(el, field) {
+  if (field === "find" && !el.value.trim()) { clearTimeout(typeTimer); typeSeq++; findEmpty(); return; }
   const q = el.value.trim(), mine = savedMatches(q), local = [...mine, ...localMatches(el.value)].slice(0, 8);
   clearTimeout(typeTimer);
   const seq = ++typeSeq;
@@ -8771,7 +9026,9 @@ function suggestWhileTyping(el, field) {
     const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
-  }, 350);
+    // (Austria's addresses come from our own search, answered in a few milliseconds: a short pause after a key is
+    // enough; the world's still come from komoot's Photon, asked more sparingly, docs/geocoder.md)
+  }, SCOPE ? 350 : 150);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);
@@ -8779,7 +9036,7 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
   el.addEventListener("focus", () => {
     if (field === "start" && el.value === "Mein Standort") el.select();
     // an empty field offers the saved places (home, work, marked) at once
-    if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
+    if (!el.value.trim()) { if (field === "find") findEmpty(); else { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); } }
   });
   // leaving a field closes its own list only, not the one the other field just opened
   el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
@@ -8944,6 +9201,7 @@ function voiceSearch() {
         map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
       },
       modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
+    o.makeSheet = makeSheet;
     const api = m.setup(o);
     vsLoaded = true;
     return { m, o, api };
@@ -8962,6 +9220,7 @@ if (asrModel()) {
    the buttons have a key each ("/" searches, as on many sites), set anew in the settings ---------- */
 const KEY_ACTIONS = [
   ["search", "/", "Suchen", () => openFind()],
+  ["near", "i", "In der Nähe", () => toggleNear()],
   ["plan", "p", "Route planen", () => $("plan").click()],
   ["locate", "l", "Meinen Standort verwenden", () => $("locate").click()],
   ["north", "n", "Nach Norden drehen", () => $("north").click()],
@@ -9051,6 +9310,7 @@ function found(it) {
   }
   // the world is a page of its own (/), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
+  recentAdd(it);
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
   // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
@@ -9083,6 +9343,7 @@ function syncWhen() {
   $("whenInput").hidden = whenMode === "now";
 }
 for (const b of $("tripWhen").querySelectorAll("[data-when]")) b.addEventListener("click", () => {
+  if (waypoint) tripBusy(true);   // (before the time field comes or goes: the sheet moves once, with the answer)
   whenMode = b.dataset.when;
   for (const x of $("tripWhen").querySelectorAll("[data-when]")) x.setAttribute("aria-pressed", String(x === b));
   if (whenMode !== "now" && !$("whenInput").value) {
@@ -9152,7 +9413,7 @@ const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "f
 const modeLabel = (m) => tr(m === "rad" ? "Rad" : m === "fuss" ? "Zu Fuß" : "Auto");
 const modeName = () => modeLabel(tripMode);
 // how close the camera is while you go: further out the faster you drive
-const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
+const navZoom = () => (navView.v === "route" ? routeFit()?.z ?? 15 : (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6) + viewAim().dz);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
   const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -9235,6 +9496,7 @@ function navFit(fresh) {
 }
 // "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
 function navMenu(open) {
+  if (open) navViews(false);
   $("navBottom").classList.toggle("more-open", open);
   $("navMore").setAttribute("aria-expanded", String(open));
 }
@@ -9298,9 +9560,17 @@ function navUpdate() {
   if (nav.reroute) return;
   // arrived: at the end of the route (the pin itself may lie off the street, in a park or a courtyard)
   if (left < 25 && d < 60) {
-    const next = chargeMod?.arrived();
-    if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
-    else { if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    // (a stop on the way: the destination kept behind it comes next; a charger stop keeps its own, see charging.mjs)
+    const mine = navTakeAfter(), next = mine || chargeMod?.arrived();
+    if (mine) { speak(LANG === "de" ? "Du hast den Stopp erreicht." : LANG === "en" ? "You have reached your stop." : vt("You have arrived."), true, true); flash(tr("Stopp erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    else if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
+    else {
+      if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true);
+      // (by car: where it stands is kept on this device for a day, the search offers it as "Parkplatz von ...")
+      const car = nav.profile === "car";
+      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); parkedExpire(); } catch {}
+      flash(tr(car ? "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche." : "Ziel erreicht."));
+    }
     stopNav(true);
     if (next) setWaypoint(next.pos, next.name);
     return;
@@ -9327,7 +9597,8 @@ function navUpdate() {
   setText("navStreet", st.type === "arrive" ? goalName() : (st.name || ""));
   const af = after?.st;
   setText("navThen", af && af.type !== "arrive"
-    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "");
+    ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") })
+    : navAfter ? tr("danach weiter nach {goal}", { goal: navAfter.name || tr("Ziel") }) : "");
   const secs = nav.route.seconds * (left / Math.max(1, total));
   setText("navTime", fmtTime(secs));
   const eta = new Date(nowMs() + secs * 1000);
@@ -9347,6 +9618,21 @@ function navUpdate() {
    A new fix corrects it by speeding up or slowing down, never by a step and never backwards; only a big difference
    (the first precise fix after a rough one, a new route) is a jump. Away from the route it eases towards the fix,
    a little ahead in the direction of travel. The camera follows it in the same frame (see navFrame) */
+// work that would cost frames in the middle of the flight in as a navigation starts (the roadworks along a new route,
+// ...): kept until it has landed, then done one piece per frame. Outside that flight at once
+const flightWork = [];
+const inFlight = () => !!(nav.on && nav.follow && (glide.intro || glide.blend < 1));
+function whenLanded(fn) { if (inFlight()) flightWork.push(fn); else fn(); }
+function afterFlight() {
+  if (afterFlight.on) return;
+  afterFlight.on = true;
+  const next = () => {
+    const fn = flightWork.shift();
+    if (fn) try { fn(); } catch (err) { console.warn(err); }
+    if (flightWork.length) requestAnimationFrame(next); else afterFlight.on = false;
+  };
+  setTimeout(() => requestAnimationFrame(next), 400);
+}
 const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
   zoom: null, pitch: null, camH: null, blend: 1, from: null, cam: null, px: 0, hidden: true };
 const A1 = 1.1, A2 = 2.6;
@@ -9425,7 +9711,7 @@ function navTexts(now) {
     const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [r.p, ...nav.route.line.slice(r.i + 1)] }, properties: { mode } },
       ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
     map.getSource("route")?.setData(fc);
-    radar?.getSource("route")?.setData(fc);
+    // (not the minimap's: it is hidden while navigating, and each copy is a second map's work)
   }
 }
 function navFrame(ts) {
@@ -9452,20 +9738,28 @@ function navFrame(ts) {
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
   // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
-  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
+  if (hand) { glide.hand = true; glide.handReal ||= hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
-    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
+    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed). Only
+    // a real hand's: the map still easing from the route's overview as the navigation starts is no choice of zoom
+    // (it latched up to four steps, in every view)
     glide.hand = false;
     const z = map.getZoom();
-    if (glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    if (glide.handReal && glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    glide.handReal = false;
     glide.zoom = z; glide.camH = map.getBearing(); glide.pitch = map.getPitch(); glide.cam = null;
   }
   if (nav.follow && !hand) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    const zoomTo = Math.max(13, Math.min(20, auto + nav.zoomOff));
-    let c = p;
+    // (the view chosen with the button over the bar sets the targets: see "the camera's views")
+    const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null, headTo = aim.north ? 0 : glide.h, to = fit ? fit.c : p;
+    const zoomTo = Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff));
+    // (from the padding the map has: after a navigation it eased back to none)
+    glide.padTop ??= map.getPadding().top;
+    glide.padTop += (navPad().top + aim.lift - glide.padTop) * k(0.6);
+    let c = to;
     if (glide.blend < 1 && !reduceMotion) {
       // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
       // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
@@ -9474,34 +9768,41 @@ function navFrame(ts) {
       // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
       // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
       // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
-      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
-        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(p),
-        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
-      I.t += dt;
-      I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
+      // (the same move takes the camera to another view, and to the next frame of the whole route)
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
+      I.t += Math.min(dt, 0.034);
+      I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
       const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
       glide.zoom = I.z + (zoomTo - I.z) * e;
-      glide.pitch = I.p + (58 - I.p) * e;
+      glide.pitch = I.p + (aim.pitch - I.p) * e;
       glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
-      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows)
-      const left = Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
-      c = [p[0] + (I.c[0] - p[0]) * left, p[1] + (I.c[1] - p[1]) * left];
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows;
+      // zooming out, as to the whole route, the way shrinks on the screen by itself)
+      const left = zoomTo < I.z ? 1 - e : Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [to[0] + (I.c[0] - to[0]) * left, to[1] + (I.c[1] - to[1]) * left];
       if (u >= 1) glide.intro = null;
     } else {
       glide.blend = 1; glide.intro = null;
       glide.zoom += (zoomTo - glide.zoom) * k(1.2);
-      glide.pitch += (58 - glide.pitch) * k(0.5);
-      glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+      glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, headTo) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
-    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
-      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch];
-      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: navPad() });
+    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01 || Math.abs(o[5] - glide.padTop) > 0.5) {
+      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch, glide.padTop];
+      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: { ...navPad(), top: Math.round(glide.padTop) } });
       drew = true;
     }
   }
   // (through the middle of the flight in the map asks for no new tiles: see navTiles)
-  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
+  // (held to the landing now, with short pulses from 40 to 65 % of the way: the tiles near the landing come in while
+  // the move is in its middle, spread over a few frames, and its last third has nothing new to work through. Released
+  // at 68 %, they all came in its slowest part, and with them the closer-than-the-tiles-go copies of every tile as the
+  // zoom passed 15: frames of 100 ms and more just before the end on a phone. The landing view's own come at rest)
+  const I = glide.intro, pulse = !!I && glide.blend > 0.4 && glide.blend < 0.65 && Math.floor(I.t / 0.12) % 2 === 0;
+  navTiles(!!I?.hold && I.t > 0.05 && !pulse);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
@@ -9514,6 +9815,8 @@ function navFrame(ts) {
   if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
   if (drew || held) map.redraw();
   navTexts(false);
+  // (landed, or a hand took the map: what waited for it, see whenLanded)
+  if (flightWork.length && !inFlight()) afterFlight();
 }
 // the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
 // level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
@@ -9560,15 +9863,16 @@ function onFix(pos) {
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
 // fixes follow
-// the town of a far destination when it is not the town you start in, or null (two cached address lookups)
+// the town of a far destination when it is not the town you start in, or null (two cached address lookups). The start
+// is your own position: it is asked only rounded to two decimals (about a kilometre), which names the town as well
 async function destTown(from, to) {
   if (!from || !to || dist(from[0], from[1], to[0], to[1]) < 8000) return null;
-  const town = async (at) => {
-    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
+  const town = async (at, d) => {
+    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(d)}&lat=${at[1].toFixed(d)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
     const a = r?.ok ? await r.json().catch(() => ({})) : {};
     return (a.place || "").trim() || null;
   };
-  const [here, there] = await Promise.all([town(from), town(to)]);
+  const [here, there] = await Promise.all([town(from, 2), town(to, 5)]);
   return there && there !== here ? there : null;
 }
 async function navOrigin(p, acc) {
@@ -9663,6 +9967,7 @@ function navWarmTiles() {
   } catch { /* the map is still starting */ }
 }
 function gpsWarm(on) {
+  if (on && voice.on && HAS_VOICE) try { voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); } catch {}
   if (on && !warm && player.pos && !nav.on) {
     navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
@@ -9689,7 +9994,9 @@ async function startNav() {
   document.body.classList.add("navigating");
   navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
-  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;
+  whenLanded(() => { if (nav.on) applyFilters(); });
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
   hashQuiet(true);
   navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
@@ -9697,8 +10004,11 @@ async function startNav() {
   // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
+  navAfter = navAfterFromLink();
+  // (the microphone's button joins the bar after the flight in: its module and the bar laid out again)
+  whenLanded(() => { if (nav.on) voiceCommands().then(() => wakeWord(true)).catch((err) => console.warn("voice commands", err)); });
   $("navCharge").hidden = nav.profile !== "car" || WORLD;
-  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {});
+  if (nav.profile === "car" && (chargeBase() || hashParams().has("weiter") || chargeMod)) whenLanded(() => { if (nav.on) charging().then((m) => m.navStarted(waypoint, afterFromLink())).catch(() => {}); });
   navTopState("search");
   navWatch();
   // where this page already knows your position (the button, the GPS getting ready): the route at once from there
@@ -9710,20 +10020,25 @@ async function startNav() {
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
+  // (what waited for the flight in to land is done now, or dropped where it belonged to the navigation)
+  if (flightWork.length) afterFlight();
   // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
   // arrival sentence just queued is still said. In the app the app's queue the same: appNavStop)
   if (!arrived) stopVoice();
+  // (ended by hand: a destination kept behind a stop goes too, from the link as well)
+  if (!arrived) navSetAfter(null);
+  voiceCmd?.close(); wakeWord(false);
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
+  navKinds = null; applyFilters(); navMenu(false); navViews(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
   nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true;
+  puck.remove(); glide.hidden = true; glide.padTop = null;
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
@@ -9756,7 +10071,7 @@ function navSave() {
   try { sessionStorage.setItem("tv-nav-here", goal); localStorage.setItem("tv-nav", JSON.stringify({ tab: TAB, goal, name: goalName(), at: Date.now() })); } catch {}
 }
 function navForget() {
-  const p = hashParams(); if (p.has("navi")) { p.delete("navi"); writeHash(p); }
+  const p = hashParams(); if (p.has("navi") || p.has("nach")) { p.delete("navi"); p.delete("nach"); p.delete("nn"); writeHash(p); }
   try {
     sessionStorage.removeItem("tv-nav-here");
     if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav");
@@ -9871,6 +10186,119 @@ $("navRecenter").addEventListener("click", () => {
   nav.follow = true; $("navRecenter").hidden = true;
   Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
 });
+/* ---------- the camera's views while navigating (Bogen "tiny vienna", page Navigation, "Ansichten"): 3D behind you as
+   before, closer and steeper, from above turned the way you go or with north up, the whole way still to go, or
+   automatic (further out on a long straight, closer before the next turn). A view only sets the targets the camera
+   already glides to in every frame (navFrame): no flight of its own, the same jumpTo as always. Kept in this browser ---------- */
+const NAV_VIEWS = [
+  ["auto", "Automatisch", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.2 16l2.8-7 2.8 7M10.2 13.6h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["3d", "3D folgen", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5l3 6.5-3-1.6-3 1.6z" fill="currentColor"/>'],
+  ["nah", "Nah", '<path d="M9.5 4h5L22 20H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9l4 9-4-2.2L8 18z" fill="currentColor"/>'],
+  ["2d", "2D in Fahrtrichtung", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7l4 10-4-2.2L8 17z" fill="currentColor"/>'],
+  ["nord", "2D Norden oben", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10.5V5.5l4 5v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 12.6l1.6 6.2-3.3-1.4-2.8 2.2z" fill="currentColor"/>'],
+  ["route", "Ganze Route", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18v-5h6V8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/>'],
+];
+const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitOf: null, fitS: 0, fitAt: 0, t: 0 };
+// what a view asks of the camera: zoom steps from the one for this speed (dz), tilt, north up, and how much lower on
+// the screen the dot sits (lift: px more padding at the top)
+const navLift = () => (navLift.v ??= Math.max(0, Math.min(innerWidth <= 640 ? 220 : 160, innerHeight - navPad().top - navPad().bottom - 200)));
+addEventListener("resize", () => { navLift.v = null; });
+function viewAim() {
+  const v = navView.v;
+  if (v === "nah") return { dz: 1, pitch: 62, north: false, lift: navLift() };
+  if (v === "2d") return { dz: -0.5, pitch: 0, north: false, lift: 0 };
+  if (v === "nord" || v === "route") return { dz: -0.5, pitch: 0, north: true, lift: 0 };
+  if (v === "auto") {
+    // the way to the next turn: far (a long straight) up to 1.2 steps further out and flatter, near it 0.6 closer and
+    // steeper; smoothly in between, so the zoom never swings a whole step back and forth (and the tiles with it)
+    const s = glide.mode === "route" ? glide.s : nav.done ?? 0, d = (nav.next ? nav.next.at : nav.cum?.[nav.cum.length - 1] ?? 1e9) - s;
+    const [near, far] = nav.profile === "car" ? [180, 1000] : nav.profile === "bike" ? [70, 400] : [35, 200];
+    const t = Math.max(0, Math.min(1, (d - near) / (far - near)));
+    return { dz: 0.6 - 1.8 * t, pitch: 60 - 15 * t, north: false, lift: 0 };
+  }
+  return { dz: 0, pitch: 58, north: false, lift: 0 };
+}
+// the whole way still to go, between the bars: worked out again every 200 m of it (at most every 2 s), not in every
+// frame; the camera glides to a new frame (the centre over 0.9 s, the zoom as always)
+function routeFit() {
+  if (!nav.route || !glide.pos || nav.cum?.length !== nav.route.line.length) return navView.fitOf === nav.route ? navView.fit : null;
+  if (navView.fitOf !== nav.route) navView.fit = null;
+  const s = glide.mode === "route" ? glide.s : nav.done ?? 0, now = performance.now();
+  if (navView.fit && (Math.abs(s - navView.fitS) < 200 || now - navView.fitAt < 2000)) return navView.fit;
+  const L = nav.route.line, from = routeAt(s, glide.i).i + 1, rad = Math.PI / 180;
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (let i = from - 1; i < L.length; i++) {
+    const q = i < from ? glide.pos : L[i], x = (q[0] + 180) / 360, y = 0.5 - Math.log(Math.tan(Math.PI / 4 + (q[1] * rad) / 2)) / (2 * Math.PI);
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cv = map.getCanvas(), pad = navPad(), m = 36;
+  const w = Math.max(80, cv.clientWidth - 2 * m), h = Math.max(80, cv.clientHeight - pad.top - pad.bottom - 2 * m);
+  const z = Math.log2(Math.min(w / Math.max(1e-9, (x1 - x0) * 512), h / Math.max(1e-9, (y1 - y0) * 512)));
+  const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+  const had = navView.fit;
+  navView.fit = { c: [xm * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * ym))) / rad], z: Math.max(3, Math.min(17.5, z)) };
+  navView.fitS = s; navView.fitAt = now; navView.fitOf = nav.route;
+  // (a pinch in this view holds until the next frame of the route)
+  if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, intro: null }); }
+  return navView.fit;
+}
+// the button over the bar's right end (the speed is on its left), its list above it, and the chosen view's name
+// beside it for a moment
+const navViewBtn = document.createElement("button"), navViewMenu = document.createElement("div"), navViewName = document.createElement("span");
+navViewBtn.type = "button"; navViewBtn.className = "nav-view"; navViewBtn.setAttribute("aria-haspopup", "menu"); navViewBtn.setAttribute("aria-expanded", "false");
+navViewMenu.className = "nav-views"; navViewMenu.setAttribute("role", "menu"); navViewMenu.hidden = true;
+navViewMenu.innerHTML = `<span class="nav-views-head"></span>` + NAV_VIEWS.map(([k, , icon]) => `<button type="button" role="menuitemradio" data-view="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span></span></button>`).join("");
+navViewMenu.querySelector(".nav-views-head").textContent = tr("Ansicht");
+navViewMenu.setAttribute("aria-label", tr("Ansicht"));
+for (const b of navViewMenu.querySelectorAll("[data-view]")) b.querySelector("span").textContent = tr(NAV_VIEWS.find(([k]) => k === b.dataset.view)[1]);
+navViewName.className = "nav-view-name"; navViewName.setAttribute("role", "status"); navViewName.hidden = true;
+$("navBottom").append(navViewBtn, navViewMenu, navViewName);
+function showNavView() {
+  const [, name, icon] = NAV_VIEWS.find(([k]) => k === navView.v);
+  navViewBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  navViewBtn.setAttribute("aria-label", `${tr("Ansicht")}: ${tr(name)}`); navViewBtn.title = tr(name);
+  for (const b of navViewMenu.querySelectorAll("[data-view]")) b.setAttribute("aria-checked", String(b.dataset.view === navView.v));
+}
+function navViews(open) {
+  navViewMenu.hidden = !open; navViewBtn.setAttribute("aria-expanded", String(open));
+  $("navBottom").classList.toggle("views-open", open);
+  if (!open) return;
+  navMenu(false);
+  // (as tall as the screen has room for over the button, the rest scrolls: a phone turned sideways, large text)
+  navViewMenu.style.maxHeight = "";
+  const r = navViewMenu.getBoundingClientRect(), scale = r.height / (navViewMenu.offsetHeight || 1) || 1;
+  if (r.top < 8) navViewMenu.style.maxHeight = Math.floor((r.bottom - 8) / scale) + "px";
+  const cur = navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button");
+  cur?.focus({ preventScroll: true }); cur?.scrollIntoView({ block: "nearest" });
+}
+function setNavView(v) {
+  navView.v = v; navView.fit = null;
+  try { localStorage.setItem("tv-navview", v); } catch {}
+  showNavView();
+  // a pinch's own zoom belonged to the old view; the camera glides on from where it is (and back onto you, if you
+  // had been looking around)
+  nav.zoomOff = 0;
+  if (nav.on) {
+    nav.follow = true; $("navRecenter").hidden = true;
+    Object.assign(glide, { blend: 0, intro: null, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
+  }
+  navViewName.textContent = tr(NAV_VIEWS.find(([k]) => k === v)[1]); navViewName.hidden = false;
+  clearTimeout(navView.t); navView.t = setTimeout(() => { navViewName.hidden = true; }, 1500);
+}
+showNavView();
+navViewBtn.addEventListener("click", () => navViews(navViewMenu.hidden));
+navViewMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (!b) return; navViews(false); setNavView(b.dataset.view); navViewBtn.focus({ preventScroll: true }); });
+// (it closes with a tap beside it or Escape, as "Mehr" does; the arrow keys walk the list. A tap beside it lands on the
+// bar's catcher, app.css .nav-bottom.views-open::after, and never reaches the map)
+addEventListener("pointerdown", (e) => { if (!navViewMenu.hidden && !$("navBottom").contains(e.target)) navViews(false); }, true);
+$("navBottom").addEventListener("click", (e) => { if (!navViewMenu.hidden && !navViewMenu.contains(e.target) && !navViewBtn.contains(e.target)) navViews(false); });
+addEventListener("keydown", (e) => {
+  if (navViewMenu.hidden) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); navViews(false); navViewBtn.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const list = [...navViewMenu.querySelectorAll("[data-view]")], i = list.indexOf(document.activeElement);
+  e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+}, true);
 document.addEventListener("visibilitychange", async () => {
   if (!nav.on || document.hidden) return;
   navLoop();
@@ -9911,6 +10339,8 @@ function openCtx(point, lngLat) {
   ctxFound = null;
   ctxLookup = withAddress ? addressAt(point, lngLat).catch(() => null) : null;
   m.classList.toggle("with-addr", withAddress);
+  // (while navigating: the spot as a stop on the way; a start makes no sense then)
+  $("ctxStop").hidden = !nav.on; $("ctxStart").hidden = nav.on;
   $("ctxAddr").hidden = !withAddress;
   showCtxAddress(undefined);
   ctxLookup?.then((a) => { if (seq !== ctxSeq) return; ctxFound = a; showCtxAddress(a); });
@@ -9964,6 +10394,12 @@ $("ctxStart").addEventListener("click", () => {
   const at = ctxAt, found = ctxFound;
   setStart(at, found?.name || tr("Punkt auf der Karte"));
   if (!found) ctxLookup?.then((a) => { if (a && startPick?.pos === at) { startPick.name = a.name; setStartField(a.name); startToLink(); } });
+});
+$("ctxStop").addEventListener("click", async () => {
+  closeCtx();
+  const at = ctxAt, found = ctxFound || (await ctxLookup?.catch(() => null)), name = found?.name || tr("Punkt auf der Karte");
+  const goal = await navAddStop(at, name);
+  if (goal) flash(tr("Stopp: {name}. Danach weiter nach {goal}.", { name, goal }));
 });
 $("ctxGoal").addEventListener("click", () => {
   closeCtx();
@@ -10209,7 +10645,7 @@ function voiceEngine(url) {
 }
 // announcements are said one after another: a new one waits for the sentence before it to finish, so "Route gestartet"
 // is not cut off by the first turn. One that waited too long is skipped, unless it is the last one there is.
-function speak(text, force, cue = false) {
+function speak(text, force, cue = false, done = null) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
@@ -10217,10 +10653,37 @@ function speak(text, force, cue = false) {
   // the sentence with its voice when it has it, else the phone speaks the text; see playQueue)
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
-  voice.queue.push({ text, t: Date.now(), chime: cue });
+  // (done: told when the sentence is over, or was dropped; set here, as the queue may take the sentence at once)
+  voice.queue.push({ text, t: Date.now(), chime: cue, done });
   if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
   playQueue();
 }
+// a sentence said, and a promise for when it has been (the voice commands open the microphone only then); false when
+// the voice is off or the sentence was dropped
+function speakThen(text, cue = false) {
+  if (!voice.on || !HAS_VOICE || !text) return Promise.resolve(false);
+  return new Promise((res) => { speak(text, true, cue, res); setTimeout(() => res(false), 20000); });
+}
+// resolves once the voice is not speaking (a sentence that was playing when a command began is not cut off, and the
+// microphone does not open into it); at most 8 s
+function voiceQuiet() {
+  return new Promise((res) => { const t0 = Date.now(), tick = () => (!voiceSounding() || Date.now() - t0 > 8000 ? res() : setTimeout(tick, 80)); tick(); });
+}
+const voiceSounding = () => !!voice.playing || Date.now() < (voice.until || 0);
+// (how loud the voice is: three steps, kept in this browser; the samples are scaled, so the app's player follows)
+const VOLS = [0.3, 0.6, 1];
+voice.vol = VOLS.includes(Number(localStorage.getItem("tv-vol"))) ? Number(localStorage.getItem("tv-vol")) : 1;
+function voiceVolume(step) {
+  const i = VOLS.indexOf(voice.vol), k = Math.max(0, Math.min(VOLS.length - 1, i + step));
+  voice.vol = VOLS[k];
+  try { localStorage.setItem("tv-vol", String(voice.vol)); } catch {}
+  return k !== i;
+}
+const quieted = (audio) => (voice.vol < 1 ? Float32Array.from(audio, (x) => x * voice.vol) : audio);
+// (while the microphone of a voice command is open the voice waits: what it has to say comes right after)
+function voiceHold(on) { voice.hold = !!on; if (!on) playQueue(); }
+// (the map's own voice is speaking, or the app is saying a sentence: the wake word does not listen to it)
+const voiceTalking = () => (voice.busy && !voice.hold) || voiceSounding();
 // the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
 // fading fast; made once per audio context as a plain buffer
 let chimeBuf = null;
@@ -10237,28 +10700,31 @@ function chime(ctx) {
   chimeBuf = ctx.createBuffer(1, len, rate); chimeBuf.copyToChannel(d, 0);
   return chimeBuf;
 }
-function stopVoice() { voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
+function stopVoice() { for (const it of voice.queue) it.done?.(false); voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
   // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
   // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
   // (Apple's voice, chosen in the settings: the text goes to the app as it is, nothing is rendered here. Else the
   // page's voice is the voice: while it loads the sentences wait, and when it did not load nothing is said)
+  if (voice.hold) return;
+  // (the app does not say when a sentence is over: its length is estimated, for the microphone that opens after it)
+  const appSaid = (item, ms) => { voice.until = Math.max(Date.now(), voice.until || 0) + ms; setTimeout(() => item.done?.(true), voice.until - Date.now()); };
   if (APP && appSystemVoice()) {
-    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+    for (const item of voice.queue.splice(0)) { APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 600 + item.text.length * 70); }
     return;
   }
-  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); voice.queue = []; return; }
+  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); for (const it of voice.queue) it.done?.(false); voice.queue = []; return; }
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
-    while (voice.queue.length) {
+    while (voice.queue.length && !voice.hold) {
       const item = voice.queue.shift(), gen = voice.gen || 0;
-      if (Date.now() - item.t > 20000 && voice.queue.length) continue;
+      if (Date.now() - item.t > 20000 && voice.queue.length) { item.done?.(false); continue; }
       try {
-        const { audio, rate } = await voice.engine.synthesize(item.text, 0);
+        const made = await voice.engine.synthesize(item.text, 0), audio = quieted(made.audio), rate = made.rate;
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
-        if (!voice.on || (voice.gen || 0) !== gen) break;
-        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
+        if (!voice.on || (voice.gen || 0) !== gen) { item.done?.(false); break; }
+        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 400 + (1000 * audio.length) / rate + (item.chime && voice.chime ? 420 : 0)); continue; }
         // (a context iOS still holds "interrupted" after the lock screen can leave resume() unsettled for good, and the
         // queue stayed busy with it: no sentence was ever said again. Given a second, then on; the next touch resumes it)
         if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
@@ -10273,8 +10739,10 @@ async function playQueue() {
         }
         const src = voice.src = voice.ctx.createBufferSource();
         src.buffer = buf; src.connect(voice.ctx.destination);
-        await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); });
-      } catch (err) { console.warn("voice", err); }
+        voice.playing = true; voice.spoken = (voice.spoken || 0) + 1;
+        await new Promise((done) => { src.onended = done; src.start(at); setTimeout(done, (at - voice.ctx.currentTime + buf.duration) * 1000 + 500); }).finally(() => { voice.playing = false; });
+        item.done?.(true);
+      } catch (err) { console.warn("voice", err); item.done?.(false); }
     }
   } finally { voice.busy = false; }
 }
@@ -10314,11 +10782,17 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
-  addEventListener("pointerdown", (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
+  // (Esc, the back step, a tap outside and a swipe down close it: one of the sheets, site/sheet.mjs)
   $("rowVoice").hidden = $("rowChime").hidden = $("noteVoice").hidden = !HAS_VOICE;
   $("setVoice").checked = voice.on;
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
+  // "Hey Maps": only where the map can hear commands (German and English with a speech model and a voice)
+  if ((LANG === "de" || LANG === "en") && HAS_VOICE && asrModel()) { $("rowWake").hidden = false; $("noteWake").hidden = false; }
+  $("setWake").checked = localStorage.getItem("tv-wake") === "on";
+  $("setWake").addEventListener("change", (e) => {
+    try { localStorage.setItem("tv-wake", e.target.checked ? "on" : "off"); } catch {}
+    if (e.target.checked) wakeWord(true); else wakeWord(false);
+  });
   $("setChime").checked = voice.chime;
   $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
   // larger text for the panels (legend, cards, planner, settings, footer); the map's own labels keep their size
@@ -10389,7 +10863,8 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
     for (const g of panel.querySelectorAll(".set-grp:not(.set-keys):not(#grpOffline)")) {
       const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
-      g.hidden = !rows.length;
+      // (the group "iPhone" belongs to the iOS app only: in a browser it stays away whatever rows it has)
+      g.hidden = !rows.length || (g.id === "grpPhone" && !(PHONE_APP && window.webkit?.messageHandlers?.tinymaps));
       g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
     }
   };
@@ -10840,15 +11315,20 @@ $("photoBtn")?.addEventListener("click", async () => {
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
+// (under the two pictures only the chosen style's words: the other's would describe what is not on screen)
+function lookNotes() {
+  const m = lookMini();
+  $("noteLookSpiel").hidden = m; $("noteLook").hidden = !m; $("noteLookWorld").hidden = !(m && WORLD);
+}
 for (const r of document.querySelectorAll('input[name="look"]')) {
   r.checked = r.value === (lookMini() ? "mini" : "spiel");
-  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); });
 }
 applyLook();
+lookNotes();
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {
-  $("noteLookWorld").hidden = false;
   map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
 }
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
@@ -10999,9 +11479,10 @@ if (UNDERLAY_MODE) map.once("idle", () => {
    first, every further tap one more; driving over 140 km/h in navigation earns one too. Two quiet minutes and they
    blink and are gone. ---------- */
 const WANTED_MAX = 5;
-// a Wiener Würstel with mustard, lying at a slant like the Würstelstand blip: round-capped strokes on one arc (the
-// dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it stays round at 22 px. app.css colours
-// the parts: an earned one in colour, the others a grey silhouette (Bogen: page Fahndungsstufe)
+// a Wiener Würstel with mustard, lying at a slant like the hot dog of the Würstelstand blip, but bare and steeper:
+// round-capped strokes on one arc (the dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it
+// stays round at 22 px. app.css colours the parts: an earned one in colour, the others a grey silhouette (Bogen: page
+// Fahndungsstufe)
 const WURST = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
   + '<path class="w-end" d="M3.7 18.6l-.9.3m15.8-15.2l.3-.9" stroke-width="1.9"/>'
   + '<path class="w-rim" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="7.2"/><path class="w-skin" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="5.4"/>'
@@ -11084,7 +11565,16 @@ function showAbroad(on) {
 }
 function leavesAustria(lines) {
   if (!AT_RING) return false;
-  for (const line of lines) for (let i = 0; i < line.length; i += 4) if (!inRing(line[i], AT_RING)) return true;
+  // (only for the land beyond the border on the map: Austria's outline at every sixth corner, its box first, and some
+  // 300 points of the route. All of both took 90 ms on a phone for a route of 200 km)
+  const ring = (leavesAustria.ring ??= AT_RING.filter((_, i) => i % 6 === 0)), box = (leavesAustria.box ??= ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]));
+  for (const line of lines) {
+    const step = Math.max(4, Math.ceil(line.length / 300));
+    for (let i = 0; i < line.length; i += step) {
+      const [x, y] = line[i];
+      if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || !inRing(line[i], ring)) return true;
+    }
+  }
   return false;
 }
 
@@ -11734,7 +12224,7 @@ if (WORLD) {
     el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
     el.querySelector(".city-name").textContent = c.name;
     el.title = c.name;
-    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); flyToCity(c.at); });
     // not on the map yet: place() puts each pin on only when it can be seen
     marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
   };

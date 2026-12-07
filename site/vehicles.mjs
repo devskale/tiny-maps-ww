@@ -421,8 +421,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
             }
             continue;
           }
-          // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above)
-          if (run - late < 0 && !(wanted.has(key) && run - late >= -LAYOVER)) continue;
+          // not left yet: drawn only from its departure on (or as the vehicle that arrived and turns, see above).
+          // One already on its way that a reading makes later than the time it has been on its way (it still waits at
+          // its first stop: the first reading of a trip drawn by the timetable, of the trip a vehicle turned into at its
+          // terminus, or one five minutes off) stays on the map, standing at its first stop until then: taken off,
+          // a ride along on it ended 3 s later as its vehicle was gone (and the card with it)
+          if (run - late < 0 && !(wanted.has(key) && run - late >= -LAYOVER) && !onItsWay(key)) continue;
           const el = Math.max(0, run - late);
           let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= el) k++;
           // a vehicle held (see the readings) stands at the stop it last reached, not in the street before the next
@@ -1037,6 +1041,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // same pace before, during and after, never ahead of the clock. Its box reaches a quarter of the view further out
   // on every side, so zooming out stays inside it
   const ROUND = 250, MOVING_ROUND = 1000, lastDrawn = new Map();   // (per vehicle where it was drawn last)
+  // (a trip drawn in the last minute: on the map, out on its way or standing at its first stop, see vehicles())
+  const onItsWay = (key) => { const w = lastDrawn.get(key); return !!w && testNow() - w.t < 60000; };
   let fromAt = 0, lastFrame = 0, fastest = 0;
   let round = [], roundAt = -1e9, roundLen = ROUND, targetAt = -1e9, roundBox = [0, 0, 0, 0];
   function glide(t) {
@@ -1391,14 +1397,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // by), which way it points (ux, uy) and the distance along at its middle (for the heights on a ramp). Kept from call
   // to call, nothing made new in a frame
   const poses = [];
-  // A bus's course is its street's axis from OpenStreetMap: a corner there is a few points 2 to 5 m apart, each a
-  // kink of 10 to 30 degrees, and on a straight stretch the points zigzag a little. Followed as it is, a model turns
-  // in small jolts at every kink. Its models follow the course smoothed instead: every metre along it the course's
-  // point there, averaged with its neighbours up to 6 m ahead and behind (weighted as a bell, 2.5 m wide; at the ends
-  // over fewer, so a terminus stays where it is). Each smoothed point belongs to the same distance along the course
-  // as before, so a bus still stands at its stop (in a corner the smoothed line runs up to half a metre inside the
-  // drawn one). In metres from the course's first point, made when a model first needs it
-  const SM_K = 6, SM_W = Array.from({ length: SM_K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * 2.5 * 2.5)));
+  // A bus's course is its street's axis from OpenStreetMap, a tram's its track: a corner there is a few points 2 to
+  // 5 m apart, each a kink of 10 to 30 degrees, and on a straight stretch the points zigzag a little. Followed as it
+  // is, a model turns in small jolts at every kink. A city's models follow the course smoothed instead (see
+  // smoothCourse: a bus's over 6 m each way, a track's over 4 m, and eased where it turns tighter than the vehicle
+  // can); each smoothed point belongs to the same distance along the course as before, so a vehicle still stands at
+  // its stop. In metres from the course's first point, made when a model first needs it
   // Where a bus course has another one running the other way on the same street axis (within 2.6 m, a bus's width:
   // most courses are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
   // way (London: to the left), eased in and out over 15 m. A grid of every bus course's pieces in 20 m cells, made
@@ -1452,13 +1456,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const a = p.g[seg - 1], b = p.g[seg], u = (d - p.cum[seg - 1]) / Math.max(1e-6, p.cum[seg] - p.cum[seg - 1]);
       rx[i] = (a[0] + (b[0] - a[0]) * u - x0) * kx; ry[i] = (a[1] + (b[1] - a[1]) * u - y0) * ky;
     }
-    const x = new Float32Array(n), y = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const k = Math.min(SM_K, i, n - 1 - i);
-      let sx = rx[i] * SM_W[0], sy = ry[i] * SM_W[0], sw = SM_W[0];
-      for (let j = 1; j <= k; j++) { sx += (rx[i - j] + rx[i + j]) * SM_W[j]; sy += (ry[i - j] + ry[i + j]) * SM_W[j]; sw += 2 * SM_W[j]; }
-      x[i] = sx / sw; y[i] = sy / sw;
-    }
+    const { x, y } = smoothCourse(rx, ry, p.kind === "bus" ? "bus" : "rail");
     // its own lane where a course runs the other way on the same axis: looked at every 2 m, then how far each metre
     // is from such a stretch (both ways), eased over 15 m
     let ox = null, oy = null;
@@ -1499,7 +1497,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // own lane (see smoothOf), else the track (straight on past the ends, as trackAt). For the driver's view, the taps
   // and what is out of sight, so they all go by the course the models stand on
   function courseAt(p, d, mid) {
-    if (p.kind !== "bus") return trackAt(p, d, mid);
+    if (trains) return trackAt(p, d, mid);
     const S = smoothOf(p), total = p.cum[p.cum.length - 1], c = Math.max(0, Math.min(total, d));
     smoothAt(S, c, A_); smoothAt(S, Math.min(total, c + 1), B_);
     let hx = B_[0] - A_[0], hy = B_[1] - A_[1];
@@ -1507,72 +1505,25 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const l = Math.hypot(hx, hy) || 1, over = d - c;
     return [S.x0 + (A_[0] + (hx / l) * over) / kx, S.y0 + (A_[1] + (hy / l) * over) / ky, hx / l, hy / l];
   }
-  // (side: metres to the left of its way, a bus pulled out to pass one that stands, see space())
+  // where a vehicle's parts stand (see articulate): on the smoothed course a city's models drive on (see smoothOf),
+  // a train's on its track as it is (its curves are wide; trackAt turns it at a terminus and moves it to another
+  // platform). Per part bx, by (its back on the map), ux, uy, mid, bend, flags
+  // (side: metres to the left of its way, a bus pulled out to pass one that stands, a train passing another, see space())
+  const TA = { p: null, along: 0, x0: 0, y0: 0, k: 0 };
+  const trainAt = (d, out) => { const h = trackAt(TA.p, d, TA.along); out[0] = (h[0] - TA.x0) * TA.k; out[1] = (h[1] - TA.y0) * ky; return out; };
+  let SA = null;
+  const cityAt = (d, out) => smoothAt(SA, d, out);
   function placeParts(p, V, along, side = 0) {
-    if (p.kind === "bus") return placeBus(p, V, along, side);
-    // a vehicle's place is its middle (it stands centred at its stop): its parts reach half its length ahead
-    let front = along + V.total / 2;
-    for (let k = 0; k < V.parts.length; k++) {
-      const part = V.parts[k], l = part.len, mid = front - l / 2;
-      // each part runs on two axles (bogies) on the track, part.axle of its length in from its ends (a bus: its
-      // wheels); its body hangs between them, so in a bend it stays on the line and swings out ahead and behind
-      // alike, as a real one does
-      const axle = l * (0.5 - part.axle);
-      const [fx, fy] = trackAt(p, mid + axle + part.shift, along), [ax, ay] = trackAt(p, mid - axle + part.shift, along), kx = kxAt(fy);
-      const dx = (fx - ax) * kx, dy = (fy - ay) * ky, chord = Math.hypot(dx, dy) || 1;
-      const ux = dx / chord, uy = dy / chord;
-      // the body its full length, centred between the axles and turned with them
-      const cx = (fx + ax) / 2 - (ux * part.shift) / kx, cy = (fy + ay) / 2 - (uy * part.shift) / ky;
-      const o = poses[k] ||= {};
-      o.bx = cx - (ux * l / 2) / kx; o.by = cy - (uy * l / 2) / ky; o.ux = ux; o.uy = uy; o.mid = mid; o.bend = 0;
-      // (a train passing another on one line: moved to its left, see passing)
-      if (side) { o.bx -= (uy * side) / kx; o.by += (ux * side) / ky; }
-      front -= l + part.gap;
+    let x0, y0, k;
+    if (trains) {
+      const h = trackAt(p, along, along);
+      TA.p = p; TA.along = along; TA.x0 = x0 = h[0]; TA.y0 = y0 = h[1]; TA.k = k = kxAt(h[1]);
+      articulate(V, trainAt, along, poses);
+    } else {
+      SA = smoothOf(p); x0 = SA.x0; y0 = SA.y0; k = kx;
+      articulate(V, cityAt, along, poses);
     }
-    return poses;
-  }
-  // A bus, on its smoothed course. A part on two axles of its own (a 12 m bus, the front section of the articulated
-  // one) as any part: its front axle (steered) and its rear axle on the course. The articulated bus's rear section has
-  // one axle and is pulled at the turntable, which sits in the bellows' middle, fixed to the front section behind its
-  // middle axle: its axle rolls towards wherever the turntable is, as a trailer's does. So in a bend the turntable
-  // swings out with the front section's tail and the rear section follows a little inside the curve, never across
-  // it; the bellows bends between the two (see CAR_VS). Where the axle is depends on the way it came: worked out
-  // afresh every frame from 24 m back, in steps of half a metre, starting straight behind the front section (the
-  // start is forgotten after a few metres: nothing to keep from frame to frame, a bus new in view or set to another
-  // place stands right at once). In metres from the course's first point until the end (X, Y: the part's back)
-  const R_ = [], TRAIL_BACK = 24, TRAIL_STEP = 0.5;
-  function busParts(S, V, along, start) {
-    let front = along + V.total / 2;
-    for (let k = 0; k < V.parts.length; k++) {
-      const part = V.parts[k], l = part.len, o = poses[k] ||= {};
-      o.mid = front - l / 2; o.bend = 0;
-      if (k && part.trail != null) {
-        const prev = poses[k - 1], h = V.parts[k - 1].gap / 2, reach = h + part.trail, R = R_[k] ||= [0, 0];
-        const jx = prev.X - prev.ux * h, jy = prev.Y - prev.uy * h;
-        if (start) { R[0] = jx - prev.ux * reach; R[1] = jy - prev.uy * reach; }
-        const d = Math.hypot(jx - R[0], jy - R[1]) || 1, ux = (jx - R[0]) / d, uy = (jy - R[1]) / d;
-        R[0] = jx - ux * reach; R[1] = jy - uy * reach;
-        o.ux = ux; o.uy = uy; o.X = jx - ux * (h + l); o.Y = jy - uy * (h + l);
-        // (the bend at the joint, in the frame of the part in front: drawn with that part)
-        prev.bend = Math.atan2(prev.ux * uy - prev.uy * ux, prev.ux * ux + prev.uy * uy);
-      } else {
-        const axle = l * (0.5 - part.axle);
-        const [fx, fy] = smoothAt(S, o.mid + axle + part.shift, A_), [ax, ay] = smoothAt(S, o.mid - axle + part.shift, B_);
-        const chord = Math.hypot(fx - ax, fy - ay) || 1, ux = (fx - ax) / chord, uy = (fy - ay) / chord;
-        o.ux = ux; o.uy = uy; o.X = (fx + ax) / 2 - ux * (part.shift + l / 2); o.Y = (fy + ay) / 2 - uy * (part.shift + l / 2);
-      }
-      front -= l + part.gap;
-    }
-  }
-  function placeBus(p, V, along, side = 0) {
-    const S = smoothOf(p);
-    if (V.trails) {
-      let s = Math.floor((along - TRAIL_BACK) / TRAIL_STEP) * TRAIL_STEP;
-      busParts(S, V, s, true);
-      for (s += TRAIL_STEP; s < along; s += TRAIL_STEP) busParts(S, V, s, false);
-    }
-    busParts(S, V, along, !V.trails);
-    for (let k = 0; k < V.parts.length; k++) { const o = poses[k]; o.bx = S.x0 + (o.X - o.uy * side) / kx; o.by = S.y0 + (o.Y + o.ux * side) / ky; }
+    for (let i = 0; i < V.parts.length; i++) { const o = poses[i]; o.bx = x0 + (o.X - o.uy * side) / k; o.by = y0 + (o.Y + o.ux * side) / ky; }
     return poses;
   }
   // (?test: the parts of a trip's vehicle at a distance along its course, for the browser tests)
@@ -1603,6 +1554,28 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     HOOK.__vehCourse = (pi, d) => courseAt(P[pi], d);
     HOOK.__vehSpaced = (key) => spaced.get(key);
   }
+  // A body leans out of a bend on its springs, the more the faster it goes: its roll (radians, to the left of its way)
+  // -ROLL times its speed squared times the course's curvature at its middle (metres, see smoothOf), at most ROLL_MAX:
+  // a tram at 18 km/h in a curve of 20 m about 0.9 degrees, a bus at its fastest through a corner 1.7. Its speed:
+  // how far it went since the last frame, eased over half a second (per trip, forgotten after 2,000)
+  const ROLL = 0.012, ROLL_MAX = 0.03, speeds = new Map(), RL_A = [0, 0], RL_B = [0, 0], RL_C = [0, 0];
+  function speedOf(q) {
+    const t = performance.now(), o = speeds.get(q.key);
+    if (!o) { if (speeds.size > 2000) speeds.clear(); speeds.set(q.key, { a: q.along, t, v: 0 }); return 0; }
+    const dt = (t - o.t) / 1000, da = q.along - o.a;
+    if (dt <= 0) return o.v;
+    if (dt > 2 || Math.abs(da) > 60) o.v = 0;
+    else o.v += (Math.abs(da) / dt - o.v) * Math.min(1, dt / 0.5);
+    o.a = q.along; o.t = t;
+    return o.v;
+  }
+  // (the course's curvature at mid: its turn from 3 m before to 3 m after, on the course placeParts just used)
+  function rollOf(mid, v) {
+    cityAt(mid - 3, RL_A); cityAt(mid, RL_B); cityAt(mid + 3, RL_C);
+    const ax = RL_B[0] - RL_A[0], ay = RL_B[1] - RL_A[1], bx = RL_C[0] - RL_B[0], by = RL_C[1] - RL_B[1];
+    const k = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / 3;
+    return Math.max(-ROLL_MAX, Math.min(ROLL_MAX, -ROLL * v * v * k));
+  }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
     xrayAt.length = 0;
@@ -1627,9 +1600,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const under = q.under, outline = [0, 0, 0], ad = under ? -1 : adOf(q.pi, q.key);
       if (ad >= 0) adWanted(ad);
       placeParts(p, V, q.along, q.side);
+      const speed = trains || under ? 0 : speedOf(q);
       xrayOn = q.key === xrayKey && !under;
       for (let k = 0; k < V.parts.length; k++) {
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
+        // (its body leaning out of a bend: the roll in the length of its way, see CAR_VS; turned round, the other way)
+        const roll = speed > 0.5 ? rollOf(mid, speed) : 0, rx = ux * (1 + roll), ry = uy * (1 + roll), qx = -ux * (1 - roll), qy = -uy * (1 - roll);
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
         // at its front (level parts at their own heights would show steps)
         const liftB = under ? 0 : liftAt(p, mid - l / 2), liftF = under ? 0 : liftAt(p, mid + l / 2);
@@ -1647,22 +1623,22 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (V.kind === "metro" || V.train) anyMetro = true;
         const slope = (liftF - liftB) / l, sign = part.sign ? signFor(p) : -1;
         // (the joint to the part behind: in this part's own frame, behind its back)
-        if (part.ji != null) put(part.ji, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+        // (a bellows bent: its angle and the gap, as one number; a portal's flags: see CAR_VS)
+        const bend = part.joint && poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
+        if (part.ji != null) put(part.ji, ox, oy, rx, ry, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
         // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
         // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
         if (part.rev) {
-          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
-          if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
+          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, qx, qy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
+          if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, qx, qy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
         } else {
-          // (a bellows bent: its angle and the gap, as one number, see CAR_VS)
-          const bend = poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
-          put(detail ? part.mi : part.li, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.inner ? 2 : 0, sign, V, p, bend);
-          if (detail && part.di != null) put(part.di, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+          put(detail ? part.mi : part.li, ox, oy, rx, ry, sx, sy, sz, liftB, slope, (part.inner ? 2 : 0) + (part.ji == null ? part.jflags : 0), sign, V, p, part.ji == null ? bend : 0);
+          if (detail && part.di != null) put(part.di, ox, oy, rx, ry, sx, sy, sz, liftB, slope, 0, -1, V, p);
         }
         if (ad >= 0) {
           // its ads (see ADS): the band on a long middle module; the panel over the joint behind this part (the k-th
           // from the front) at the gap's middle, along the mean of this part's heading and the next one's
-          if (part.mesh === FLX_2) put(geo.ad.band[ad], ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+          if (part.mesh === FLX_2) put(geo.ad.band[ad], ox, oy, rx, ry, sx, sy, sz, liftB, slope, 0, -1, V, p);
           const nx = poses[k + 1];
           if (part.joint && nx && k + 1 < V.parts.length) {
             const h = part.gap / 2, mx = ux + nx.ux, my = uy + nx.uy, ml = Math.hypot(mx, my) || 1;
@@ -2208,8 +2184,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
     if (!p || j >= p.starts.length) return null;
     const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key), late = L ? L.eff ?? L.sec ?? 0 : 0;
-    const run = t - p.starts[j] - late;
-    if (run < 0 || run > p.span) return null;
+    // (later than the time it has been on its way, once on the map: standing at its first stop, as vehicles() draws it)
+    let run = t - p.starts[j] - late;
+    if (run > p.span || (run < 0 && !onItsWay(key))) return null;
+    run = Math.max(0, run);
     const along = alongAt(p, run);
     let k = 0; while (k < p.o.length - 2 && p.o[k + 1] <= run) k++;
     return { pi, along, k, under: underAt(p, along), t0: p.starts[j] - (t - sec) + late, late, live: !!L && !L.plan, rt: !!L && !L.plan, wl: L?.wl };
@@ -2282,14 +2260,14 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const q = live.find((x) => x.key === key);
       // (a bus where it is drawn: in its lane on its smoothed course, 1.6 m beside its line (q.x, q.y), or pulled out
       // to pass one that stands; followed, its middle there stays in the middle of the screen as the map zooms)
-      if (q && P[q.pi].kind === "bus") { const [x, y, hx, hy] = courseAt(P[q.pi], q.along), s = q.side || 0; return [x - (hy * s) / kxAt(y), y + (hx * s) / ky]; }
+      if (q && !trains) { const [x, y, hx, hy] = courseAt(P[q.pi], q.along), s = q.side || 0; return [x - (hy * s) / kxAt(y), y + (hx * s) / ky]; }
       if (q) return [q.x, q.y];
       const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
       if (!p || j >= p.starts.length) return null;
       const { day, sec } = clock(), t = d === day ? sec : sec + 86400, L = lateness.get(key);
       const run = t - p.starts[j] - (L ? L.eff ?? L.sec ?? 0 : 0);
-      if (run < 0 || run > p.span) return null;
-      const [x, y] = shapeAt(p, alongAt(p, run));
+      if (run > p.span || (run < 0 && !onItsWay(key))) return null;
+      const [x, y] = shapeAt(p, alongAt(p, Math.max(0, run)));
       return [x, y];
     },
     // a trip asked for from a station's departures: drawn even before its real time is known (for ten minutes)
@@ -2391,9 +2369,12 @@ void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 // direction east and north; i_s: metres to those coordinates, east, north and up, and its height at the back;
 // i_t: its rise per metre, flags (1: turned round, the lamps red), its display's slot; i_c1-3: its colours, i_c4: its
 // line's colour; i_t.w: a bellows behind the part bent, see below)
-// A bent bellows (the articulated bus's): i_t.w is its angle in radians plus 8 times its gap in centimetres (0: not
-// bent). Its corners behind the part's back turn about the turntable in the gap's middle, each by as much more of
-// the angle as it lies further back, so it fans from the front section's tail to the rear section's nose
+// A bent joint (every joint behind a part, see articulate): i_t.w is the bend in radians plus 8 times the gap in
+// centimetres (0: not bent). Its corners behind the part's back turn about the joint's middle (the gap's middle), each
+// by as much more of the bend as it lies further back, so a bellows fans from the front part's end to the next one's:
+// stretched on the outside of the bend, its folds closed up on the inside. A portal (the ULF's) in the gap: the flags
+// carry 4 times its bellows' length in centimetres (i_t.y, under 1000); the bellows ahead of it fan from none to half
+// the bend, the portal between turns by half (radial, as its wheels steer it), the bellows behind from half to all
 const CAR_VS = `#version 300 es
 uniform mat4 u_matrix; uniform vec3 u_eye;
 in vec3 a_p; in vec3 a_n; in vec3 a_m;
@@ -2404,19 +2385,28 @@ void main() {
   float a = a_p.x, s = a_p.y;
   vec3 n = a_n;
   if (i_t.w != 0.0 && a < 0.0) {
-    float cm = floor((i_t.w + 4.0) / 8.0), gap = cm / 100.0, f = clamp(-a / gap, 0.0, 1.0) * (i_t.w - 8.0 * cm);
+    float cm = floor((i_t.w + 4.0) / 8.0), gap = cm / 100.0, e = i_t.y < 1000.0 ? floor(i_t.y / 4.0) / 100.0 : 0.0, t = -a;
+    if (e <= 0.0) e = gap * 0.5;
+    float f = (0.5 * clamp(t / e, 0.0, 1.0) + 0.5 * clamp((t - gap + e) / e, 0.0, 1.0)) * (i_t.w - 8.0 * cm);
     float c = cos(f), sn = sin(f), da = a + gap / 2.0;
     a = c * da - sn * s - gap / 2.0; s = sn * da + c * s;
     n = vec3(c * n.x - sn * n.y, sn * n.x + c * n.y, n.z);
   }
   // (an ad panel over a joint, in a curve: out from the side by the centimetres in its flags, see the panels' put)
   if (i_t.y >= 1000.0) s += sign(s) * (i_t.y - 1000.0) / 100.0;
-  vec2 xy = i_o.xy + vec2((i_o.z * a - i_o.w * s) * i_s.x, (i_o.w * a + i_o.z * s) * i_s.y);
-  float z = (a_p.z + i_s.w + i_t.x * a) * i_s.z;
+  // (its way's length is 1 plus its roll: the body leaning out of a bend about a line half a metre up, its wheels
+  // and bogies below that not, see rollOf)
+  float ul = length(i_o.zw), roll = (ul - 1.0) * smoothstep(0.3, 0.8, a_p.z);
+  vec2 u = i_o.zw / ul;
+  float pz = a_p.z - s * roll;
+  s += (a_p.z - 0.5) * roll;
+  n = vec3(n.x, n.y + n.z * roll, n.z - n.y * roll);
+  vec2 xy = i_o.xy + vec2((u.x * a - u.y * s) * i_s.x, (u.y * a + u.x * s) * i_s.y);
+  float z = (pz + i_s.w + i_t.x * a) * i_s.z;
   gl_Position = u_matrix * vec4(xy, z, 1.0);
   v_p = a_p; v_uv = a_m.yz; v_m = a_m.x; v_t = i_t.yz;
   v_c1 = i_c1; v_c2 = i_c2; v_c3 = i_c3; v_c4 = i_c4;
-  v_wn = vec3(i_o.z * n.x - i_o.w * n.y, i_o.w * n.x + i_o.z * n.y, n.z);
+  v_wn = vec3(u.x * n.x - u.y * n.y, u.x * n.y + u.y * n.x, n.z);
   vec3 d = u_eye - vec3(xy, z);
   v_view = vec3(d.x, -d.y, d.z);
 }`;
@@ -2670,7 +2660,8 @@ function body(G, o) {
   const mid = L.length - 1, NP = 2 * mid + 1;
   const prof = [...L, ...L.slice(0, -1).reverse().map(([s, z]) => [-s, z])];
   const PM = [...LM, ...LM.slice().reverse()];
-  const fN = o.front, bN = o.back;
+  // (an end rounded at a joint (a nose with its own face, see jointEnd): further out square, the joint covers it)
+  const fN = LOD && o.front?.face != null ? null : o.front, bN = LOD && o.back?.face != null ? null : o.back;
   // its shadow on the ground (or the deck): a soft dark patch a little larger than the part (close up only)
   if (o.shadow !== false && !LOD) {
     const sw = hw + 0.3, n = [0, 0, 1];
@@ -2732,7 +2723,7 @@ function body(G, o) {
     const R = grid[i], inside = [end > 0 ? R[mid][0] - 1 : R[mid][0] + 1, 0, zc];
     if (!nose && LOD) continue;   // (a flat end, between two parts: further out not drawn, the joint covers it)
     for (let j = 0; j < mid; j++) {
-      let m = nose ? (nose.cap?.[PM[j]] ?? nose.mats?.[PM[j]] ?? PM[j]) : (o.endMat ?? MT.DARK);
+      let m = nose ? (nose.face ?? nose.cap?.[PM[j]] ?? nose.mats?.[PM[j]] ?? PM[j]) : (o.endMat ?? MT.DARK);
       if (m === MT.WIN || m === MT.WINS) m = MT.GLASS;
       quad(G, [R[j], R[j + 1], R[NP - 2 - j], R[NP - 1 - j]], m, null, inside);
     }
@@ -2816,12 +2807,29 @@ function tank(G, a0, a1, s, z, r, m = MT.METAL, n = 10) {
 // it (or a portal, full size, as the ULF's)
 // (cover: the plate over it at roof height, bridging the two roofs, as on Wien's trams: its top, its width)
 function joint(G, gap, w, z0, z1, m = MT.BELLOWS, cover = null) {
-  const hw = w / 2, a0 = -gap - 0.06, a1 = 0.06, r = 0.25, c = [(a0 + a1) / 2, 0, (z0 + z1) / 2];
+  const a0 = -gap - 0.06, a1 = 0.06;
+  // (the cover on the roof: a plate over the gap, as the Flexity's)
   if (cover) box(G, a0 - 0.12, a1 + 0.12, -cover[1] / 2, cover[1] / 2, z1 - 0.04, cover[0], m);
+  bellows(G, a0, a1, w / 2, z0, z1, m);
+}
+// a bellows from a0 to a1 (6 cm into the bodies at each end), hw from the middle, its top corners rounded; drawn
+// bent with the part behind (see CAR_VS): on the outside of a bend it stretches, on the inside its folds close up.
+// Its floor: a dark plate at z0 (close up only)
+function bellows(G, a0, a1, hw, z0, z1, m = MT.BELLOWS) {
+  const r = 0.25, c = [(a0 + a1) / 2, 0, (z0 + z1) / 2];
   for (const side of [1, -1]) quad(G, [[a0, side * hw, z0], [a1, side * hw, z0], [a1, side * hw, z1 - r], [a0, side * hw, z1 - r]], m, null, c);
   for (const side of [1, -1]) quad(G, [[a0, side * hw, z1 - r], [a1, side * hw, z1 - r], [a1, side * (hw - r), z1], [a0, side * (hw - r), z1]], m, null, c);
   quad(G, [[a0, hw - r, z1], [a1, hw - r, z1], [a1, -(hw - r), z1], [a0, -(hw - r), z1]], m, null, c);
+  if (!LOD) quad(G, [[a0, hw, z0], [a1, hw, z0], [a1, -hw, z0], [a0, -hw, z0]], MT.DARK, null, [c[0], 0, z0 + 1]);
 }
+// A part's end at a joint, rounded in plan (body()'s nose with only its plan): two parts meeting at a joint turn
+// about its middle, and their inner corners must not meet. A body hw from its middle, its end g / 2 from the joint's
+// middle, clears its neighbour's in a bend of up to deg degrees when the end is at most (g / 2) / tan(deg / 2) wide
+// each side there: rounded to that (and 3 % less) over len metres; the bellows fits inside
+const jointEnd = (hw, g, deg, len = 0.3) => {
+  const we = Math.min(hw, (0.97 * g) / 2 / Math.tan((deg * R) / 2));
+  return { len, plan: 1 - we / hw, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {}, we };
+};
 // what build() adds, moved by da along the part (a joint built from its own back, set into the gap behind a part)
 function shifted(G, da, build) {
   const v0 = G.v.length;
@@ -2910,22 +2918,27 @@ const FLEX_NOSE = { len: 1.45, plan: 0.2, drop: 0.12, rake: 0.75, zw: 1.0, pow: 
 const TAIL_NOSE = (H, zw = 1.0) => ({ len: 0.55, plan: 0.12, drop: 0.06, rake: 0.25, zw,
   mats: { [MT.PAINT3]: MT.PAINT3 }, cap: {}, items: [[0.82, 1.08, 0.75, 1.05, MT.TAIL, 0.02]] });
 const trDoor = (a) => ({ a, w: 1.3, z0: 0.22, z1: 2.55, side: -1, m: MT.DOORL });
+// the joints: 0.5 m between the modules (the bend's middle in the gap's), their ends rounded for 36 degrees (a
+// Flexity's hung module on a course of 14 m), the bellows 1.48 m wide inside them (the gangway's 1.44 m opening)
+const TR_GAP = 0.5, TR_END = jointEnd(TR.w / 2, TR_GAP, 36), TR_BELLOWS = Math.min(0.74, TR_END.we - 0.01);
+// a bogie under a low-floor module: its wheels show below the skirt (close up only)
+const trBogie = (G, a) => { if (!LOD) bogie(G, a, 1.8, 0.3, 0.45, 2.0); };
 const flexBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: flexStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map(trDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
-const FLX_2 = both("flex2", (G) => { flexBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
-const FLX_3 = both("flex3", (G) => { flexBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
-const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
+const FLX_1 = both("flex1", (G) => { flexBody(7.3, { doors: [5.0], front: FLEX_NOSE, back: TR_END })(G); trBogie(G, 3.2); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
+const FLX_2 = both("flex2", (G) => { flexBody(6.3, { doors: [1.4, 5.0], back: TR_END, front: TR_END })(G); tank(G, 2.3, 4.0, 0, TR.H + 0.05, 0.42, MT.METAL); });
+const FLX_3 = both("flex3", (G) => { flexBody(4.7, { doors: [], back: TR_END, front: TR_END })(G); box(G, 0.8, 3.9, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); trBogie(G, 2.35); });
+const FLX_5 = both("flex5", (G) => { flexBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H), front: TR_END })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); trBogie(G, 4.1); });
 // (Wien's trams: the joints grey bellows, recessed, a grey plate over them bridging the roofs)
-const TR_JOINT = shape("trJoint", (G) => joint(G, 0.3, 2.15, 0.25, 3.1, MT.BELLOWG, [TR.H - 0.04, 1.7]));
+const TR_JOINT = shape("trJoint", (G) => joint(G, TR_GAP, 2 * TR_BELLOWS, 0.25, 3.1, MT.BELLOWG, [TR.H - 0.04, 1.2]));
 /* the capitals' low-floor trams (LIVERY): a Flexity's shape painted in the body colour up to the windows (1.22 m) and
    in the third above them, as the Artic, the Variotram and the Urbos SL18 are, their joints dark bellows */
 const capStrips = [[1.22, MT.PAINT], [2.62, MT.WIN], [TR.H - TR.r, MT.PAINT3]];
 const flexPBody = (len, o) => (G) => body(G, { len, ...TR, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: capStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map(trDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const FLXP_1 = both("flexP1", (G) => { flexPBody(7.3, { doors: [5.0], front: FLEX_NOSE })(G); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
-const FLXP_2 = both("flexP2", (G) => { flexPBody(6.6, { doors: [1.4, 5.2] })(G); tank(G, 2.4, 4.2, 0, TR.H + 0.05, 0.42, MT.METAL); });
-const FLXP_3 = both("flexP3", (G) => { flexPBody(4.9, { doors: [] })(G); box(G, 0.8, 4.1, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); });
-const FLXP_5 = both("flexP5", (G) => { flexPBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H) })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); });
-const TRP_JOINT = shape("trJointP", (G) => joint(G, 0.3, 2.15, 0.25, 3.1));
+const FLXP_1 = both("flexP1", (G) => { flexPBody(7.3, { doors: [5.0], front: FLEX_NOSE, back: TR_END })(G); trBogie(G, 3.2); sideSign(G, 2.4, 4.1, 2.67, 2.93, TR.w / 2); box(G, 1.4, 4.0, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); }, (G) => pantograph(G, 4.6, TR.H + 0.3, 1.9));
+const FLXP_2 = both("flexP2", (G) => { flexPBody(6.3, { doors: [1.4, 5.0], back: TR_END, front: TR_END })(G); tank(G, 2.3, 4.0, 0, TR.H + 0.05, 0.42, MT.METAL); });
+const FLXP_3 = both("flexP3", (G) => { flexPBody(4.7, { doors: [], back: TR_END, front: TR_END })(G); box(G, 0.8, 3.9, -0.85, 0.85, TR.H, TR.H + 0.34, MT.METAL); trBogie(G, 2.35); });
+const FLXP_5 = both("flexP5", (G) => { flexPBody(7.3, { doors: [1.5], back: TAIL_NOSE(TR.H), front: TR_END })(G); box(G, 2.6, 5.4, -0.8, 0.8, TR.H, TR.H + 0.3, MT.METAL); trBogie(G, 4.1); });
+const TRP_JOINT = shape("trJointP", (G) => joint(G, TR_GAP, 2 * TR_BELLOWS, 0.25, 3.1));
 /* the ads on some of Wien's Flexity trams (an easter egg: the maker's own free open-source projects, see ADS), as the
    real ones are wrapped: a panel over each joint and a band above the windows of the two long middle modules, on both
    sides. Their pictures: one per campaign, site/ads/<name>.png (scripts/ads_atlas.py), 1280 x 1152 px at 300 px a metre:
@@ -2946,10 +2959,10 @@ const AD_PANEL = shape("adPanel", (G) => {
     for (const z of [z0, z1]) quad(G, [[a0, si, z], [a1, si, z], [a1, s, z], [a0, s, z]], MT.METAL, null, c);
   }
 });
-// the band: 5.9 x 0.43 m over the white above the windows (2.62 to 3.05 m) of a 6.6 m module, between the panels, 4 cm
+// the band: 5.6 x 0.43 m over the white above the windows (2.62 to 3.05 m) of a 6.3 m module, between its rounded ends, 4 cm
 // proud; drawn in its two halves, their places in the picture written into the corners (u, v there)
 const AD_BAND = shape("adBand", (G) => {
-  const a0 = 0.35, a1 = 6.25, am = (a0 + a1) / 2, z0 = 2.62, z1 = 3.05, hw = TR.w / 2;
+  const a0 = 0.35, a1 = 5.95, am = (a0 + a1) / 2, z0 = 2.62, z1 = 3.05, hw = TR.w / 2;
   const U = (x) => (21 + x * 885) / AD_W, Vt = (h) => (832 + h * 160 + 15) / AD_H, Vb = (h) => (832 + h * 160 + 15 + 129) / AD_H;
   for (const side of [1, -1]) {
     const s = side * (hw + 0.04), si = side * (hw + 0.005), c = [am, side * hw, (z0 + z1) / 2];
@@ -2969,15 +2982,29 @@ const ULF_NOSE = { len: 1.7, plan: 0.24, drop: 0.2, rake: 0.85, zw: 0.95, pow: 1
   mats: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK }, cap: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK },
   items: [[-0.9, 0.9, 1.0, 2.75, MT.GLASS, 0.012], [-0.78, 0.78, 2.5, 2.72, MT.SIGN, 0.03], [0.55, 0.92, 0.62, 0.74, MT.LAMP, 0.02], [-0.95, 0.95, 0.16, 0.3, MT.REDL, 0.02]] };
 const ulfBody = (len, o) => (G) => body(G, { len, ...ULF, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: ulfStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map((a) => ({ ...trDoor(a), z0: 0.14 })), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE })(G); sideSign(G, 0.45, 2.15, 2.67, 2.93, ULF.w / 2); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
-const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93] })(G); box(G, 0.5, 3.35, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
-const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1] })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
-const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H) })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
-// the portal between two modules: full height, light grey, its wheel hidden behind a skirt; the motor on its roof
-const ULF_PORTAL = shape("ulfPortal", (G) => shifted(G, -0.9, () => {
-  body(G, { len: 0.9, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], endMat: MT.PAINT2, shadow: false });
-  box(G, 0.12, 0.78, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
-}));
+const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE, back: ULF_END })(G); sideSign(G, 0.45, 2.15, 2.67, 2.93, ULF.w / 2); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
+const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93], back: ULF_END, front: ULF_END })(G); box(G, 0.5, 3.35, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
+const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1], back: ULF_END, front: ULF_END })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
+const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H), front: ULF_END })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
+// the portal between two modules: full height, light grey, its wheel pair hidden behind a skirt, the motor on its
+// roof; a rigid frame 0.36 m long in the 0.9 m between the modules, turned radially (half the bend, see CAR_VS),
+// joined to each module by a bellows 0.27 m long. The modules' ends rounded for a portal turned 14 degrees against
+// them (a ULF B's middle modules on a course of 14 m: 27 degrees between two modules)
+const ULF_P = 0.18, ULF_BEL = 0.45 - ULF_P;
+const ULF_END = (() => {
+  const t = Math.tan(14 * R), c = Math.cos(14 * R), we = Math.min(ULF.w / 2, (0.45 * c - ULF_P - 0.03) / t);
+  return { len: 0.25, plan: 1 - we / (ULF.w / 2), drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {}, we };
+})();
+const ULF_PORTAL = shape("ulfPortal", (G) => {
+  shifted(G, -0.45 - ULF_P, () => {
+    const pn = { len: 0.06, plan: 0.04, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.PAINT2, mats: {} };
+    body(G, { len: 2 * ULF_P, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], front: pn, back: pn, endMat: MT.PAINT2, shadow: false });
+    box(G, 0.02, 2 * ULF_P - 0.02, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
+  });
+  const hb = Math.min(1.0, ULF_END.we - 0.02);
+  bellows(G, -ULF_BEL - 0.04, 0.06, hb, 0.2, 2.95);
+  bellows(G, -0.9 - 0.06, -0.9 + ULF_BEL + 0.04, hb, 0.2, 2.95);
+}, { half: ULF_BEL });
 
 /* the high-floor E2 with its trailer c5 (red, a white band under the windows, grey roof; folding doors on the right) */
 const E2 = { w: 2.2, H: 3.35, zb: 0.62, r: 0.28 };
@@ -2987,9 +3014,20 @@ const E2_NOSE = { len: 0.75, plan: 0.3, drop: 0.08, rake: 0.25, zw: 1.3,
   items: [[-0.75, 0.75, 2.62, 2.84, MT.SIGN, 0.03], [0.55, 0.78, 0.95, 1.15, MT.LAMP, 0.02], [-0.9, 0.9, 0.62, 0.74, MT.DARK, 0.06]] };
 const e2Door = (a) => ({ a, w: 1.25, z0: 0.35, z1: 2.6, side: -1, m: MT.DOOR });
 const e2Body = (len, o) => (G) => body(G, { len, ...E2, camber: 0.05, roof: MT.METAL, shoulder: MT.PAINT, strips: e2Strips, pitch: 1.2, overDoor: MT.PAINT, doors: o.doors.map(e2Door), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const E2_A = both("e2a", (G) => { e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE })(G); sideSign(G, 5.2, 6.8, 2.6, 2.86, E2.w / 2); }, (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
-const E2_B = both("e2b", e2Body(9.6, { doors: [2.0, 8.2] }), (G) => { bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 0.0, 1.8, 0.34, E2.zb, 2.0); });
-const C5 = both("c5", e2Body(14.6, { doors: [1.6, 7.3, 13.0], back: TAIL_NOSE(E2.H, 1.3) }), (G) => { bogie(G, 3.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 11.6, 1.8, 0.34, E2.zb, 2.0); });
+// (between A and B a joint on a shared bogie: the ends rounded for 38 degrees on a course of 14 m)
+const E2_GAP = 0.5, E2_END = jointEnd(E2.w / 2, E2_GAP, 38), E2_JOINT = shape("e2Joint", (G) => joint(G, E2_GAP, 2 * (E2_END.we - 0.02), 0.6, 3.05, MT.BELLOWS));
+const E2_A = both("e2a", (G) => { e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE, back: E2_END })(G); sideSign(G, 5.2, 6.8, 2.6, 2.86, E2.w / 2); }, (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
+// (the coupled ends of the E2 and the c5 narrowed, as the "Wiener Heck")
+const E2_COUPLED = { len: 0.45, plan: 0.14, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {} };
+// (the shared bogie under the joint: drawn with B, which turns against A by the whole bend, so only its wheels and a
+// short frame, which stay under A's rounded end)
+const E2_B = both("e2b", e2Body(9.4, { doors: [2.0, 8.2], front: E2_END, back: E2_COUPLED }), (G) => {
+  bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0);
+  const a = 9.4 + E2_GAP / 2;
+  for (const side of [1, -1]) for (const d of [-0.9, 0.9]) wheel(G, a + d, 0.34, side * 0.6, side * 0.74, 0.34, 10);
+  box(G, a - 0.5, a + 0.5, -0.7, 0.7, 0.3, E2.zb, MT.DARK, "b");
+});
+const C5 = both("c5", e2Body(14.6, { doors: [1.6, 7.3, 13.0], back: TAIL_NOSE(E2.H, 1.3), front: E2_COUPLED }), (G) => { bogie(G, 3.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 11.6, 1.8, 0.34, E2.zb, 2.0); });
 
 /* the Badner Bahn: TW 500 (Flexity 2, 27.8 m, five sections, three bogies, cabs at both ends, run as two coupled) and
    TW 400 (26.9 m, three sections after the U6's type T, two doors a side); the blue of the Wiener Lokalbahnen */
@@ -3000,12 +3038,14 @@ const BB_NOSE = { len: 1.3, plan: 0.16, drop: 0.12, rake: 0.7, zw: 1.0, pow: 2, 
   items: [[-1.0, 1.0, 1.08, 2.98, MT.GLASS, 0.012], [-0.85, 0.85, 2.7, 2.92, MT.SIGN, 0.03], [0.65, 1.05, 0.72, 0.84, MT.LAMP, 0.02], [-0.35, 0.35, 0.3, 0.62, MT.PAINT3, 0.12]] };
 const bbDoor = (a) => ({ a, w: 1.3, z0: 0.26, z1: 2.55, m: MT.DOORL });
 const bbBody = (len, o) => (G) => body(G, { len, ...BB, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: bbStrips, pitch: 1.55, overDoor: MT.PAINT3, doors: o.doors.map(bbDoor), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const BB5_1 = both("bb5a", (G) => { bbBody(5.8, { doors: [4.4], front: BB_NOSE })(G); box(G, 0.6, 3.2, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); });
-const BB5_2 = both("bb5b", (G) => { bbBody(5.1, { doors: [2.55] })(G); tank(G, 1.6, 3.6, 0, BB.H + 0.05, 0.42, MT.METAL); });
-const BB5_3 = both("bb5c", (G) => { bbBody(4.5, { doors: [] })(G); box(G, 0.5, 4.0, -0.85, 0.85, BB.H, BB.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, BB.H + 0.32, 1.9));
-const BB4_E = both("bb4a", (G) => { bbBody(9.6, { doors: [5.6], front: BB_NOSE })(G); box(G, 1.2, 4.4, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); }, (G) => bogie(G, 7.7, 1.8, 0.33, BB.zb, 2.1));
-const BB4_M = both("bb4b", (G) => { bbBody(7.1, { doors: [] })(G); }, (G) => { pantograph(G, 3.6, BB.H, 1.9); });
-const BB_JOINT = shape("bbJoint", (G) => joint(G, 0.3, 2.25, 0.3, 3.15));
+// (the joints as the Flexity's: 0.5 m, the ends rounded for 38 degrees, a TW 400's long sections on a course of 14 m)
+const BB_GAP = 0.5, BB_END = jointEnd(BB.w / 2, BB_GAP, 38);
+const BB5_1 = both("bb5a", (G) => { bbBody(5.8, { doors: [4.4], front: BB_NOSE, back: BB_END })(G); box(G, 0.6, 3.2, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); if (!LOD) bogie(G, 2.6, 1.8, 0.3, 0.5, 2.1); });
+const BB5_2 = both("bb5b", (G) => { bbBody(4.85, { doors: [2.425], back: BB_END, front: BB_END })(G); tank(G, 1.45, 3.4, 0, BB.H + 0.05, 0.42, MT.METAL); });
+const BB5_3 = both("bb5c", (G) => { bbBody(4.2, { doors: [], back: BB_END, front: BB_END })(G); box(G, 0.5, 3.7, -0.85, 0.85, BB.H, BB.H + 0.32, MT.METAL); if (!LOD) bogie(G, 2.1, 1.8, 0.3, 0.5, 2.1); }, (G) => pantograph(G, 1.9, BB.H + 0.32, 1.9));
+const BB4_E = both("bb4a", (G) => { bbBody(9.6, { doors: [5.6], front: BB_NOSE, back: BB_END })(G); box(G, 1.2, 4.4, -0.85, 0.85, BB.H, BB.H + 0.3, MT.METAL); }, (G) => bogie(G, 7.7, 1.8, 0.33, BB.zb, 2.1));
+const BB4_M = both("bb4b", (G) => { bbBody(6.7, { doors: [], back: BB_END, front: BB_END })(G); }, (G) => { pantograph(G, 3.4, BB.H, 1.9); });
+const BB_JOINT = shape("bbJoint", (G) => joint(G, BB_GAP, 2 * (BB_END.we - 0.02), 0.3, 3.15));
 
 /* the buses (Mercedes-Benz Citaro, Wiener Linien red with black glazing and a light grey roof): the 12 m bus with three
    doors, the 18 m articulated one with four, the eCitaro with its batteries on the roof, and the 8 m Rampini on the
@@ -3027,7 +3067,7 @@ function busBody(G, len, o) {
     strips: o.strips ?? (o.paint ? [[1.05, MT.PAINT], [2.5, MT.WIN], [H - BUS.r, MT.PAINT3]] : [[0.95, MT.PAINT], [1.05, MT.MASK], [2.5, MT.WIN], [H - BUS.r, MT.MASK]]),
     overDoor: o.paint || o.strips ? MT.PAINT3 : MT.MASK,
     doors: o.doors.map((a) => ({ a, w: 1.25, z0: 0.32, z1: door.z1, side: door.side, m: MT.DOORL, depth: 0.06 })),
-    front: o.front ? (o.nose ?? busFront)(w) : null, back: o.back ? busBack(w) : null, endMat: MT.DARK,
+    front: o.front ? (o.nose ?? busFront)(w) : o.jfront ? BUSG_END : null, back: o.back ? busBack(w) : o.jback ? BUSG_END : null, endMat: MT.DARK,
   });
   // the display on the sides behind the front door (o.sign: from, to along the part, bottom and top)
   if (o.sign) sideSign(G, ...o.sign, hw);
@@ -3057,25 +3097,28 @@ const EBUS = shape("ebus12", (G) => {
   box(G, 6.6, 8.6, -0.85, 0.85, BUS.H, BUS.H + 0.26, MT.METAL);
   for (const s of [0.45, -0.45]) box(G, 9.2, 11.0, s - 0.05, s + 0.05, BUS.H + 0.05, BUS.H + 0.2, MT.METAL);
 });
+// the articulated bus: 18 m, its sections joined by a turntable under a bellows 0.8 m long; their ends there rounded
+// for the joint's 50 degrees (its stop, see articulate), the bellows inside them
+const BUSG_GAP = 0.8, BUSG_L = [10.6, 6.72], BUSG_END = jointEnd(BUS.w / 2, BUSG_GAP, 50, 0.5);
 const BUSG_F = shape("busG1", (G) => {
-  busBody(G, 10.7, { front: true, back: false, sign: [7.1, 8.75, 2.55, 2.79], doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  busBody(G, BUSG_L[0], { front: true, back: false, jback: true, sign: [7.0, 8.65, 2.55, 2.79], doors: fromFront(BUSG_L[0], [1.15, 6.0]), wheels: fromFront(BUSG_L[0], [2.75, 8.7]) });
   box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSG_R = shape("busG2", (G) => {
-  busBody(G, 6.8, { front: false, back: true, doors: fromFront(6.8, [1.2, 5.85]), wheels: fromFront(6.8, [3.55]) });
+  busBody(G, BUSG_L[1], { front: false, back: true, jfront: true, doors: fromFront(BUSG_L[1], [1.25, 5.8]), wheels: fromFront(BUSG_L[1], [3.55]) });
 });
-const BUS_JOINT = shape("busJoint", (G) => joint(G, 0.62, 2.35, 0.45, 2.9));
+const BUS_JOINT = shape("busJoint", (G) => joint(G, BUSG_GAP, 2 * (BUSG_END.we - 0.02), 0.45, 2.9));
 // the same two, painted (o.paint): the capitals' buses (see LIVERY)
 const BUS12P = shape("bus12p", (G) => {
   busBody(G, 12.1, { paint: true, front: true, back: true, sign: [8.5, 10.15, 2.55, 2.79], doors: fromFront(12.1, [1.15, 6.0, 10.85]), wheels: fromFront(12.1, [2.75, 8.65]) });
   box(G, 4.6, 7.9, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSGP_F = shape("busG1p", (G) => {
-  busBody(G, 10.7, { paint: true, front: true, back: false, sign: [7.1, 8.75, 2.55, 2.79], doors: fromFront(10.7, [1.15, 6.0]), wheels: fromFront(10.7, [2.75, 8.7]) });
+  busBody(G, BUSG_L[0], { paint: true, front: true, back: false, jback: true, sign: [7.0, 8.65, 2.55, 2.79], doors: fromFront(BUSG_L[0], [1.15, 6.0]), wheels: fromFront(BUSG_L[0], [2.75, 8.7]) });
   box(G, 3.8, 7.0, -0.85, 0.85, BUS.H, BUS.H + 0.22, MT.METAL);
 });
 const BUSGP_R = shape("busG2p", (G) => {
-  busBody(G, 6.8, { paint: true, front: false, back: true, doors: fromFront(6.8, [1.2, 5.85]), wheels: fromFront(6.8, [3.55]) });
+  busBody(G, BUSG_L[1], { paint: true, front: false, back: true, jfront: true, doors: fromFront(BUSG_L[1], [1.25, 5.8]), wheels: fromFront(BUSG_L[1], [3.55]) });
 });
 /* London's double-decker (after the Enviro400 and the New Routemaster: 10.6 m, 4.3 m high, painted all over, two
    bands of windows, the destination display between the decks above the tall windscreen; two doors on the left, the
@@ -3100,14 +3143,23 @@ const MIDI = shape("midi8", (G) => {
 // per type: its parts from the front ([shape, length, the gap behind it, where its axles are (a share of its length
 // in from its ends), its axles' middle moved forward (shift), turned round (rev), showing the display (sign), a cab
 // coupled to the next unit (inner: its lamps off), the joint in the gap behind it, a section pulled at that joint on
-// one axle this far from its front (trail, see placeBus)]), width and height, its colours (c1 body, c2 second colour and roof, c3 third: doors, bands)
+// one axle this far from its front (trail; its joint's stop in degrees), what carries it (run and sup, see articulate)]),
+// width and height, its colours (c1 body, c2 second colour and roof, c3 third: doors, bands)
 const part = (mesh, len, o = {}) => ({ mesh, len, gap: o.gap ?? 0, axle: o.axle ?? 0.17, shift: o.shift ?? 0, rev: !!o.rev, sign: !!o.sign && !o.inner, inner: !!o.inner,
-  joint: o.joint ?? null, trail: o.trail ?? null, detail: SHAPES.has(mesh + ".d") ? mesh + ".d" : null });
+  joint: o.joint ?? null, trail: o.trail ?? null, detail: SHAPES.has(mesh + ".d") ? mesh + ".d" : null,
+  run: o.run ?? (o.trail != null ? "trail" : "two"), sup: o.sup ?? null, stop: o.stop ?? null });
 const ubTrain = (end, mid, endLen, midLen) => [part(end, endLen, { sign: true, gap: 0.5 }), ...[0, 1, 2, 3].map(() => part(mid, midLen, { gap: 0.5, joint: UB_JOINT })), part(end, endLen, { rev: true, sign: true, joint: UB_JOINT })];
-const t1Unit = (first, last) => [part(T1_END, 9.55, { sign: true, inner: !first, gap: 0.3, axle: 0.2 }), part(T1_MID, 7.0, { gap: 0.3, joint: T1_JOINT }), part(T1_END, 9.55, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.95, joint: T1_JOINT, axle: 0.2 })];
-const ulf = (n, mid, ml) => [part(ULF_1, 4.6, { sign: true, gap: 0.9 }), ...Array.from({ length: n - 2 }, () => part(mid, ml, { gap: 0.9, joint: ULF_PORTAL })), part(ULF_E, 4.3, { joint: ULF_PORTAL })];
-const bb5 = (last) => [part(BB5_1, 5.8, { sign: true, inner: last, gap: 0.3 }), part(BB5_2, 5.1, { gap: 0.3, joint: BB_JOINT }), part(BB5_3, 4.5, { gap: 0.3, joint: BB_JOINT }), part(BB5_2, 5.1, { gap: 0.3, joint: BB_JOINT }), part(BB5_1, 5.8, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT })];
-const bb4 = (last) => [part(BB4_E, 9.6, { sign: true, inner: last, gap: 0.3, axle: 0.2 }), part(BB4_M, 7.1, { gap: 0.3, joint: BB_JOINT }), part(BB4_E, 9.6, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT, axle: 0.2 })];
+const t1Unit = (first, last) => [part(T1_END, 9.55, { sign: true, inner: !first, gap: 0.3, axle: 0.2, sup: [7.64, "J-"] }), part(T1_MID, 7.0, { gap: 0.3, joint: T1_JOINT, sup: ["J+", "J-"] }),
+  part(T1_END, 9.55, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.95, joint: T1_JOINT, axle: 0.2, sup: ["J+", 1.91] })];
+const ulf = (n, mid, ml) => [part(ULF_1, 4.6, { sign: true, gap: 0.9, run: "end", sup: ["J-"] }), ...Array.from({ length: n - 2 }, () => part(mid, ml, { gap: 0.9, joint: ULF_PORTAL, sup: ["J+", "J-"] })),
+  part(ULF_E, 4.3, { joint: ULF_PORTAL, run: "end", sup: ["J+"] })];
+const bb5 = (last) => [part(BB5_1, 5.8, { sign: true, inner: last, gap: BB_GAP, run: "one", sup: [2.6] }), part(BB5_2, 4.85, { gap: BB_GAP, joint: BB_JOINT, run: "hung" }), part(BB5_3, 4.2, { gap: BB_GAP, joint: BB_JOINT, run: "one", sup: [2.1] }),
+  part(BB5_2, 4.85, { gap: BB_GAP, joint: BB_JOINT, run: "hung" }), part(BB5_1, 5.8, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT, run: "one", sup: [3.2] })];
+const bb4 = (last) => [part(BB4_E, 9.6, { sign: true, inner: last, gap: BB_GAP, axle: 0.2, sup: [7.7, "J-"] }), part(BB4_M, 6.7, { gap: BB_GAP, joint: BB_JOINT, sup: ["J+", "J-"] }),
+  part(BB4_E, 9.6, { rev: true, sign: true, inner: !last, gap: last ? 0 : 1.0, joint: BB_JOINT, axle: 0.2, sup: ["J+", 1.9] })];
+// (the Flexity: bogies under modules 1, 3 and 5, turning with them; 2 and 4 hung between them)
+const flexParts = (m1, m2, m3, m5, J) => [part(m1, 7.3, { sign: true, gap: TR_GAP, run: "one", sup: [3.2] }), part(m2, 6.3, { gap: TR_GAP, joint: J, run: "hung" }),
+  part(m3, 4.7, { gap: TR_GAP, joint: J, run: "one", sup: [2.35] }), part(m2, 6.3, { gap: TR_GAP, joint: J, run: "hung" }), part(m5, 7.3, { joint: J, run: "one", sup: [4.1] })];
 const red = { c1: COL.red, c2: COL.white, c3: COL.graphite };
 const TYPES = {
   X: { kind: "metro", label: "U-Bahn type X", w: UB.w, h: UB.H + 0.3, parts: ubTrain(X_END, X_MID, 18.7, 17.85), c1: COL.silver, c2: COL.roof, c3: COL.silver },
@@ -3117,22 +3169,22 @@ const TYPES = {
     c1: COL.silver, c2: COL.roof, c3: COL.silver },
   T1: { kind: "metro", label: "U6 type T1", w: T1.w, h: T1.H + 2, parts: [0, 1, 2, 3].flatMap((i) => t1Unit(i === 0, i === 3)), c1: COL.t1grey, c2: COL.roof, c3: COL.red },
   FLEX: { kind: "tram", label: "Flexity (type D)", w: TR.w, h: TR.H + 2.3, ...red,
-    parts: [part(FLX_1, 7.3, { sign: true, gap: 0.3 }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_3, 4.9, { gap: 0.3, joint: TR_JOINT }), part(FLX_2, 6.6, { gap: 0.3, joint: TR_JOINT }), part(FLX_5, 7.3, { joint: TR_JOINT })] },
+    parts: flexParts(FLX_1, FLX_2, FLX_3, FLX_5, TR_JOINT) },
   FLEXP: { kind: "tram", label: "Low-floor tram", w: TR.w, h: TR.H + 2.3, ...red,
-    parts: [part(FLXP_1, 7.3, { sign: true, gap: 0.3 }), part(FLXP_2, 6.6, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_3, 4.9, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_2, 6.6, { gap: 0.3, joint: TRP_JOINT }), part(FLXP_5, 7.3, { joint: TRP_JOINT })] },
+    parts: flexParts(FLXP_1, FLXP_2, FLXP_3, FLXP_5, TRP_JOINT) },
   ULFA: { kind: "tram", label: "ULF A", w: ULF.w, h: ULF.H + 2.4, parts: ulf(5, ULF_MA, 3.85), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
   ULFB: { kind: "tram", label: "ULF B", w: ULF.w, h: ULF.H + 2.4, parts: ulf(7, ULF_MB, 4.2), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
   E2C5: { kind: "tram", label: "E2 with c5", w: E2.w, h: E2.H + 2.2, c1: COL.red, c2: COL.white, c3: COL.red,
-    parts: [part(E2_A, 9.9, { sign: true, gap: 0.3 }), part(E2_B, 9.6, { gap: 0.9, joint: TR_JOINT }), part(C5, 14.6, { axle: 0.2 })] },
+    parts: [part(E2_A, 9.9, { sign: true, gap: E2_GAP, sup: [7.6, "J-"] }), part(E2_B, 9.4, { gap: 0.9, joint: E2_JOINT, sup: ["J+", 2.0] }), part(C5, 14.6, { axle: 0.2, sup: [11.6, 3.0] })] },
   TW500: { kind: "tram", label: "Badner Bahn TW 500", w: BB.w, h: BB.H + 2.3, parts: [...bb5(false), ...bb5(true)], c1: COL.wlbBlue, c2: COL.white, c3: COL.wlbDark },
   TW400: { kind: "tram", label: "Badner Bahn TW 400", w: BB.w, h: BB.H + 2.3, parts: [...bb4(false), ...bb4(true)], c1: COL.wlbBlue, c2: COL.cream, c3: COL.wlbDark },
   BUS12: { kind: "bus", label: "Citaro 12 m", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
   EBUS: { kind: "bus", label: "eCitaro", w: BUS.w, h: BUS.H + 0.3, parts: [part(EBUS, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
   BUSG: { kind: "bus", label: "Citaro G", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.graphite,
-    parts: [part(BUSG_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSG_R, 6.8, { joint: BUS_JOINT, trail: 3.55 })] },
+    parts: [part(BUSG_F, BUSG_L[0], { sign: true, gap: BUSG_GAP, axle: 0.22, shift: -0.38, sup: [BUSG_L[0] - 2.75, BUSG_L[0] - 8.7] }), part(BUSG_R, BUSG_L[1], { joint: BUS_JOINT, trail: 3.55, stop: 50 })] },
   BUS12P: { kind: "bus", label: "12 m bus", w: BUS.w, h: BUS.H + 0.3, parts: [part(BUS12P, 12.1, { sign: true, axle: 0.256, shift: 0.35 })], c1: COL.red, c2: COL.busRoof, c3: COL.red },
   BUSGP: { kind: "bus", label: "Articulated bus", w: BUS.w, h: BUS.H + 0.3, c1: COL.red, c2: COL.busRoof, c3: COL.red,
-    parts: [part(BUSGP_F, 10.7, { sign: true, gap: 0.62, axle: 0.22, shift: -0.38 }), part(BUSGP_R, 6.8, { joint: BUS_JOINT, trail: 3.55 })] },
+    parts: [part(BUSGP_F, BUSG_L[0], { sign: true, gap: BUSG_GAP, axle: 0.22, shift: -0.38, sup: [BUSG_L[0] - 2.75, BUSG_L[0] - 8.7] }), part(BUSGP_R, BUSG_L[1], { joint: BUS_JOINT, trail: 3.55, stop: 50 })] },
   DD: { kind: "bus", label: "Double-decker", w: BUS.w, h: DDK.H + 0.4, parts: [part(DD, 10.6, { sign: true, axle: 0.2264 })], c1: COL.red, c2: COL.red, c3: COL.red },
   MIDI: { kind: "bus", label: "Rampini Hydron", w: 2.2, h: 3.6, parts: [part(MIDI, 7.95, { sign: true, axle: 0.245, shift: 0.0 })], c1: COL.red, c2: COL.busRoof, c3: COL.graphite },
 };
@@ -3150,6 +3202,240 @@ for (const [name, T] of Object.entries(TYPES)) {
   T.parts = T.parts.map((p, k) => ({ ...p, joint: js[k + 1] ?? null }));
   T.name = name; T.trails = T.parts.some((p) => p.trail != null);
   T.total = T.parts.reduce((s, p, i) => s + p.len + (i < T.parts.length - 1 ? p.gap : 0), 0);
+  // what carries each part (see articulate): its supports in metres from its back, the joint's middle ahead ("J+")
+  // or behind it ("J-") as numbers; the joint behind it: a portal's bellows (flags for CAR_VS)
+  T.parts.forEach((p, k) => {
+    const gp = k ? T.parts[k - 1].gap : 0;
+    p.gp = gp;
+    p.sup = (p.sup ?? [p.len * (1 - p.axle) + p.shift, p.len * p.axle + p.shift]).map((a) => (a === "J+" ? p.len + gp / 2 : a === "J-" ? -p.gap / 2 : a));
+    const J = p.joint && SHAPES.get(p.joint);
+    p.jflags = J?.half ? 4 * Math.round(J.half * 100) : 0;
+  });
+}
+/* ---------- how an articulated vehicle stands on its course (docs/vehicles.md, "Articulation") ----------
+   Every part is a rigid body. Its place and way come from what carries it, as on the real vehicle:
+   - "two": two supports of its own on the course (bogies, axles, or the shared bogie or portal under a joint, which
+     then carries both parts on one point of the course): the part lies along the chord between them;
+   - "one": one bogie, fixed to the body (the Flexity's modules 1, 3 and 5): the part along the course's way there;
+   - "hung": no wheels (the Flexity's modules 2 and 4): hung between the joints of its neighbours;
+   - "end": the ULF's end modules, carried only by the portal at their joint: the portal stands radial (its wheel
+     pair steered along the course), the end module turned from it as far as its neighbour on the other side is;
+   - "trail": the articulated bus's rear section, one axle pulled at the turntable (see below).
+   Supports are found on the course by chord length (the straight distance between two points of a rigid body), from
+   the front: the first part's front support at its place along the course, every part after it from the joint
+   (or coupler) in front of it. So neighbours always meet in their joint's middle, in any bend, and nothing slides
+   along the course as it would by distances along it. at(s, out): the course's point s metres along, in metres;
+   out: per part X, Y (its back), ux, uy (its way), mid (metres along at its middle, as placed straight), bend (to the
+   part behind it, radians, see CAR_VS), flags (a portal joint's, see CAR_VS). Nothing made new in a call */
+const ART_A = [0, 0], ART_B = [0, 0], ART_T = [0, 0], ART_R = [], R_DEG = Math.PI / 180;
+// the point of the course behind (qx, qy) at a straight distance D from it, starting from s: its metres along (into out)
+function chordBack(at, s, qx, qy, D, out) {
+  for (let i = 0; i < 6; i++) { at(s, out); s += Math.max(-3, Math.min(3, Math.hypot(out[0] - qx, out[1] - qy) - D)); }
+  at(s, out);
+  return s;
+}
+// the course's way at s (over a bogie's wheelbase), into out
+function wayAt(at, s, out) {
+  at(s + 0.9, ART_T); const x = ART_T[0], y = ART_T[1];
+  at(s - 0.9, ART_T); const dx = x - ART_T[0], dy = y - ART_T[1], l = Math.hypot(dx, dy) || 1;
+  out[0] = dx / l; out[1] = dy / l;
+  return out;
+}
+// a part carried by its own supports, its first support s metres along; returns that support's s
+function anchor(at, part, o, s) {
+  if (part.run === "one") {
+    const b = part.sup[0];
+    at(s, ART_A); wayAt(at, s, ART_B);
+    o.ux = ART_B[0]; o.uy = ART_B[1]; o.X = ART_A[0] - o.ux * b; o.Y = ART_A[1] - o.uy * b; o.s2 = s;
+    return s;
+  }
+  const a1 = part.sup[0], a2 = part.sup[1];
+  at(s, ART_A);
+  const s2 = chordBack(at, s - (a1 - a2), ART_A[0], ART_A[1], a1 - a2, ART_B);
+  const dx = ART_A[0] - ART_B[0], dy = ART_A[1] - ART_B[1], l = Math.hypot(dx, dy) || 1;
+  o.ux = dx / l; o.uy = dy / l; o.X = ART_B[0] - o.ux * a2; o.Y = ART_B[1] - o.uy * a2; o.s2 = s2;
+  return s;
+}
+// the first support's s of a part coupled at (jx, jy) in front of it (js: about where that is along). A support
+// within a metre of the joint (a train's cars on shared bogies, drawn with their bogies at their ends): the joint may
+// lie off the course by more than that (the car in front's end swung out in a bend), so from the course's point
+// nearest the joint
+function fromJoint(at, part, jx, jy, js) {
+  const d = part.len + part.gp / 2 - part.sup[0];
+  if (d < 1e-6) return js;
+  if (d > 1) return chordBack(at, js - d, jx, jy, d, ART_A);
+  let s = js;
+  for (let i = 0; i < 4; i++) { at(s, ART_A); wayAt(at, s, ART_B); s += (jx - ART_A[0]) * ART_B[0] + (jy - ART_A[1]) * ART_B[1]; }
+  at(s, ART_A);
+  const off = Math.hypot(jx - ART_A[0], jy - ART_A[1]);
+  return s - Math.sqrt(Math.max(0, d * d - off * off));
+}
+function placeAll(V, at, along, out, start) {
+  const P = V.parts, n = P.length;
+  let front = along + V.total / 2, jx = 0, jy = 0, js = 0, joined = false, deferred = -1;
+  for (let k = 0; k < n; k++) {
+    const part = P[k], l = part.len, o = out[k] ||= { X: 0, Y: 0, ux: 1, uy: 0, mid: 0, bend: 0, flags: 0, s2: 0 };
+    o.mid = front - l / 2; o.bend = 0; o.flags = part.jflags;
+    const run = part.run;
+    if (o.done) o.done = false;
+    else if (run === "trail" && k) {
+      // the articulated bus's rear section: its axle rolls towards the turntable (in the bellows' middle, fixed to the
+      // front section), as a trailer's does; where it is depends on the way it came (see articulate)
+      const prev = out[k - 1], h = P[k - 1].gap / 2, reach = h + part.trail, R = ART_R[k] ||= [0, 0];
+      if (start) { R[0] = jx - prev.ux * reach; R[1] = jy - prev.uy * reach; }
+      const d = Math.hypot(jx - R[0], jy - R[1]) || 1;
+      let ux = (jx - R[0]) / d, uy = (jy - R[1]) / d;
+      // (no further than the joint's stop: where the course turns tighter than the bus can follow, its rear axle is
+      // pushed sideways instead)
+      const bend = Math.atan2(prev.ux * uy - prev.uy * ux, prev.ux * ux + prev.uy * uy), stop = (part.stop ?? 180) * R_DEG;
+      if (Math.abs(bend) > stop) { const a = Math.sign(bend) * stop, c = Math.cos(a), sn = Math.sin(a); ux = prev.ux * c - prev.uy * sn; uy = prev.ux * sn + prev.uy * c; }
+      R[0] = jx - ux * reach; R[1] = jy - uy * reach;
+      o.ux = ux; o.uy = uy; o.X = jx - ux * (h + l); o.Y = jy - uy * (h + l); o.s2 = js - reach;
+    } else if (run === "end") {
+      if (part.sup[0] > l && joined) {
+        // the rear end module: the portal ahead of it radial, so it turns from the portal as the module in front does
+        wayAt(at, js, ART_B);
+        const pv = out[k - 1], t = 2 * (ART_B[0] * pv.ux + ART_B[1] * pv.uy);
+        o.ux = t * ART_B[0] - pv.ux; o.uy = t * ART_B[1] - pv.uy;
+        o.X = jx - o.ux * (l + part.gp / 2); o.Y = jy - o.uy * (l + part.gp / 2); o.s2 = js;
+      } else {
+        // the front end module: its portal on the course, its way once the module behind is placed
+        const sp = front - l - part.gap / 2;
+        at(sp, ART_A);
+        o.ux = 1; o.uy = 0; o.X = ART_A[0]; o.Y = ART_A[1]; o.s2 = sp;
+        deferred = k;
+      }
+    } else if (run === "hung") {
+      // hung between the joint in front and the next part's: that part placed first, its first support moved along
+      // until its front joint is as far from this one's as the hung part holds them apart
+      const nx = P[k + 1], no = out[k + 1] ||= { X: 0, Y: 0, ux: 1, uy: 0, mid: 0, bend: 0, flags: 0, s2: 0 };
+      const D = part.gp / 2 + l + part.gap / 2, reach = nx.len + part.gap / 2;
+      let s = js - D - (reach - nx.sup[0]);
+      for (let i = 0; i < 6; i++) {
+        anchor(at, nx, no, s);
+        const fx = no.X + no.ux * reach, fy = no.Y + no.uy * reach;
+        s += Math.max(-3, Math.min(3, Math.hypot(fx - jx, fy - jy) - D));
+      }
+      anchor(at, nx, no, s);
+      no.done = true;
+      const fx = no.X + no.ux * reach, fy = no.Y + no.uy * reach, dx = jx - fx, dy = jy - fy, dl = Math.hypot(dx, dy) || 1;
+      o.ux = dx / dl; o.uy = dy / dl; o.X = fx + o.ux * part.gap / 2; o.Y = fy + o.uy * part.gap / 2; o.s2 = s + reach;
+    } else {
+      anchor(at, part, o, joined ? fromJoint(at, part, jx, jy, js) : front - l + part.sup[0]);
+    }
+    if (deferred >= 0 && k === deferred + 1) {
+      // (the front end module, as the mirror of this one about its portal's way)
+      const f = out[deferred], fl = P[deferred];
+      wayAt(at, f.s2, ART_B);
+      const t = 2 * (ART_B[0] * o.ux + ART_B[1] * o.uy), ux = t * ART_B[0] - o.ux, uy = t * ART_B[1] - o.uy;
+      const px = f.X, py = f.Y;
+      f.ux = ux; f.uy = uy; f.X = px + ux * fl.gap / 2; f.Y = py + uy * fl.gap / 2;
+      deferred = -1;
+    }
+    if (deferred !== k) {
+      // the joint (or coupler) behind it: its middle, and about where that is along the course
+      jx = o.X - o.ux * part.gap / 2; jy = o.Y - o.uy * part.gap / 2;
+      const last = run === "one" ? part.sup[0] : part.sup[part.sup.length - 1];
+      js = o.s2 - (last + part.gap / 2);
+      if (last + part.gap / 2 < 1e-6) js = o.s2;
+    } else { jx = o.X; jy = o.Y; js = o.s2; }
+    joined = true;
+    front -= l + part.gap;
+  }
+  for (let k = 0; k < n - 1; k++) {
+    const a = out[k], b = out[k + 1];
+    a.bend = Math.atan2(a.ux * b.uy - a.uy * b.ux, a.ux * b.ux + a.uy * b.uy);
+  }
+  return out;
+}
+// The articulated bus's rear section depends on the way it came: worked out afresh on every call from 24 m back, in
+// steps of half a metre, starting straight behind the front section (the start is forgotten after a few metres:
+// nothing kept from frame to frame, a bus new in view or set to another place stands right at once)
+const TRAIL_BACK = 24, TRAIL_STEP = 0.5;
+// A train (site/trains.mjs): each car on two axles of its own, part.axle of its length in from its ends, placed by
+// distance along its track as before December 2026: its curves are wide, and its cars on shared bogies are drawn with
+// their bogies at their ends, where a chain from the joints would swing them out of line; its gangways bend as any
+// joint (the bend between neighbours)
+function placeTrain(V, at, along, out) {
+  let front = along + V.total / 2;
+  for (let k = 0; k < V.parts.length; k++) {
+    const part = V.parts[k], l = part.len, mid = front - l / 2, axle = l * (0.5 - part.axle), o = out[k] ||= { X: 0, Y: 0, ux: 1, uy: 0, mid: 0, bend: 0, flags: 0, s2: 0 };
+    at(mid + axle + part.shift, ART_A); at(mid - axle + part.shift, ART_B);
+    const dx = ART_A[0] - ART_B[0], dy = ART_A[1] - ART_B[1], c = Math.hypot(dx, dy) || 1;
+    o.ux = dx / c; o.uy = dy / c; o.mid = mid; o.flags = part.jflags; o.s2 = mid - axle + part.shift;
+    o.X = (ART_A[0] + ART_B[0]) / 2 - o.ux * (part.shift + l / 2); o.Y = (ART_A[1] + ART_B[1]) / 2 - o.uy * (part.shift + l / 2);
+    front -= l + part.gap;
+  }
+  for (let k = 0; k < V.parts.length - 1; k++) { const a = out[k], b = out[k + 1]; a.bend = Math.atan2(a.ux * b.uy - a.uy * b.ux, a.ux * b.ux + a.uy * b.uy); }
+  return out;
+}
+function articulate(V, at, along, out = []) {
+  if (V.train) return placeTrain(V, at, along, out);
+  if (V.trails) {
+    let s = Math.floor((along - TRAIL_BACK) / TRAIL_STEP) * TRAIL_STEP;
+    placeAll(V, at, s, out, true);
+    for (s += TRAIL_STEP; s < along; s += TRAIL_STEP) placeAll(V, at, s, out, false);
+    return placeAll(V, at, along, out, false);
+  }
+  return placeAll(V, at, along, out, true);
+}
+/* A course for the models, every metre along the drawn one (rx, ry: metres; from OpenStreetMap or the timetable's
+   shapes): a corner there is a few points 2 to 5 m apart, each a kink of 10 to 30 degrees, and on a straight stretch
+   the points zigzag a little. Each metre averaged with its neighbours (a bell, a bus's 2.5 m wide over 6 m each way,
+   a track's 1.5 m over 4 m: in a curve of 18 m 6 cm inside the drawn one), the ends kept. Then where it still turns
+   tighter than a vehicle can (a bus's course 6 m, a track's 14 m, measured over 4 m: a corner cut short in the
+   data), eased there round by round (each point averaged with its neighbours, within 30 m of such a place only), until
+   it does not or for at most 400 rounds: a 90 degree corner cut to 7 m comes out about 14 m, 2 to 3 m inside the drawn
+   one. Where the drawn course turns back on itself (more than 150 degrees over 4 m, or 115 over 12 m: a stub or a hairpin
+   at a terminus) the stretch round it is left as it is. Each point keeps its metres along the drawn course, so a vehicle still stands at its stop */
+const SMOOTH = { bus: { K: 6, s: 2.5, r: 6 }, rail: { K: 4, s: 1.5, r: 14 } };
+function smoothCourse(rx, ry, kind = "rail") {
+  const o = SMOOTH[kind] || SMOOTH.rail, n = rx.length, W = Array.from({ length: o.K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * o.s * o.s)));
+  const x = new Float32Array(n), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = Math.min(o.K, i, n - 1 - i);
+    let sx = rx[i] * W[0], sy = ry[i] * W[0], sw = W[0];
+    for (let j = 1; j <= k; j++) { sx += (rx[i - j] + rx[i + j]) * W[j]; sy += (ry[i - j] + ry[i + j]) * W[j]; sw += 2 * W[j]; }
+    x[i] = sx / sw; y[i] = sy / sw;
+  }
+  if (n < 9) return { x, y, n };
+  // (the turn over 4 m: the way from 2 m before to here and from here to 2 m after; tighter than r where it is more
+  // than 2 / r radians: the two ways are 2 m apart, at their middles)
+  const lim = 2 / o.r, turn = (i) => {
+    const ax = x[i] - x[i - 2], ay = y[i] - y[i - 2], bx = x[i + 2] - x[i], by = y[i + 2] - y[i];
+    return Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+  };
+  // the stretches to ease: 30 m round each place too tight, merged
+  const spans = [];
+  for (let i = 2; i < n - 2; i++) {
+    const t = turn(i);
+    if (t <= lim || t > 2.6) continue;
+    const a = Math.max(3, i - 30), b = Math.min(n - 4, i + 30), last = spans[spans.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else spans.push([a, b]);
+  }
+  // (a stretch with a turn back in it is left alone as a whole: eased, the points round a stub would be pulled
+  // metres off the drawn course)
+  for (let k = spans.length - 1; k >= 0; k--) {
+    const [a, b] = spans[k];
+    for (let i = Math.max(6, a - 4); i <= Math.min(n - 7, b + 4); i++) {
+      const ax = x[i] - x[i - 6], ay = y[i] - y[i - 6], bx = x[i + 6] - x[i], by = y[i + 6] - y[i];
+      if (Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) > 2.0) { spans.splice(k, 1); break; }
+    }
+  }
+  if (!spans.length) return { x, y, n };
+  const tx = new Float32Array(n), ty = new Float32Array(n), hot = new Uint8Array(n);
+  for (const [a, b] of spans) for (let round = 0; round < 400; round++) {
+    let any = false;
+    for (let i = a; i <= b; i++) hot[i] = 0;
+    for (let i = a; i <= b; i++) { const t = turn(i); if (t > lim && t <= 2.6) { for (let j = Math.max(a, i - 3); j <= Math.min(b, i + 3); j++) hot[j] = 1; any = true; } }
+    if (!any) break;
+    for (let i = a - 2; i <= b + 2; i++) { tx[i] = x[i]; ty[i] = y[i]; }
+    for (let i = a; i <= b; i++) if (hot[i]) {
+      x[i] = (tx[i - 2] + 4 * tx[i - 1] + 6 * tx[i] + 4 * tx[i + 1] + tx[i + 2]) / 16;
+      y[i] = (ty[i - 2] + 4 * ty[i - 1] + 6 * ty[i] + 4 * ty[i + 1] + ty[i + 2]) / 16;
+    }
+  }
+  return { x, y, n };
 }
 // which type each line runs, with a share each where it runs several (docs/vehicles.md, "Line assignment")
 const LINE_TYPES = {
@@ -3279,7 +3565,7 @@ function geometry(trains = false) {
 }
 
 // (for scripts/trains_depot.mjs: every type and its shapes without the map, to lay a model's side over its drawing)
-export const DEPOT = { TYPES, geometry, MT, VS };
+export const DEPOT = { TYPES, geometry, MT, VS, SHAPES, articulate, smoothCourse };
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };

@@ -34,9 +34,11 @@
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css?v=20261206015553">
+<link rel="stylesheet" href="/sheet.css?v=20261206015553">
 </head>
 <body>
 <div id="app">
+  <a class="skip" id="nearSkip" href="#near">Zur Liste „In der Nähe“</a>
   <div id="map" role="application" aria-label="Karte von Wien"></div>
   <div class="poster" id="poster">
     <div class="intro" aria-hidden="true">
@@ -70,6 +72,9 @@
     </button>
     <button id="findBtn" type="button" aria-label="Suchen" title="Suchen" aria-controls="find" aria-expanded="false">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="nearBtn" type="button" aria-label="In der Nähe" title="In der Nähe" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5h9M7.5 10h9M7.5 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 3.2 5.6 6.8 4 6 2.4 6.8z" fill="currentColor"/><circle cx="4" cy="10" r="1.4" fill="currentColor"/><circle cx="4" cy="15" r="1.4" fill="currentColor"/></svg>
     </button>
     <button id="plan" type="button" aria-label="Route planen" title="Route planen">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="5" r="2.4" fill="currentColor"/><path d="M7 14h4.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -111,26 +116,27 @@
     <p class="sr-only" id="findStatus" role="status"></p>
   </div>
 
-  <section class="ride-explain" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
+  <section class="ride-explain sheet sheet-grip" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
     <h2 id="rideExplainTitle">Ansagen, während du Musik hörst</h2>
     <p>Schließ die App ruhig. Vor jeder Haltestelle wird deine Musik kurz leiser, und du hörst die Ansage. Vor deiner Haltestelle kommt eine eigene Ansage, und das Handy vibriert.</p>
     <p class="ride-explain-note">Dafür braucht tiny maps deinen Standort, auch wenn die App geschlossen ist, bis du aussteigst. Er bleibt auf deinem Handy.</p>
     <button class="card-route" id="rideAllow" type="button">Standort erlauben</button>
     <button class="ride-explain-other" id="rideNoLocation" type="button">Ohne Standort, nur bei offener App</button>
   </section>
-  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle" tabindex="-1">
-    <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
+  <section class="settings sheet" id="settings" hidden aria-labelledby="settingsTitle" tabindex="-1">
+    <header class="settings-head sheet-head"><h2 id="settingsTitle">Einstellungen</h2>
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
     <details class="set-grp" name="setGroup" id="grpMap" open>
       <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.1 5.55a2 2 0 0 0 1.8 0l3.65-1.83A1 1 0 0 1 21 4.62v12.76a1 1 0 0 1-.55.9l-4.55 2.27a2 2 0 0 1-1.8 0l-4.2-2.1a2 2 0 0 0-1.8 0l-3.65 1.83A1 1 0 0 1 3 19.38V6.62a1 1 0 0 1 .55-.9L8.1 3.45a2 2 0 0 1 1.8 0z"/><path d="M15 5.76v15M9 3.24v15"/></svg></span><span class="set-gt"><span class="set-gn">Karte</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
-        <fieldset class="set-look" id="rowLook" aria-describedby="noteLook noteLookWorld">
+        <fieldset class="set-look" id="rowLook" aria-describedby="noteLookSpiel noteLook noteLookWorld">
           <legend>Kartenstil</legend>
           <div class="look-pick">
             <label><input type="radio" name="look" value="spiel"><img src="/icons/look-spiel.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Spiel</span></label>
             <label><input type="radio" name="look" value="mini"><img src="/icons/look-mini.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Miniatur</span></label>
           </div>
+          <p class="set-note" id="noteLookSpiel">Klare Formen wie im Videospiel. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLook">Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.</p>
           <p class="set-note" id="noteLookWorld" hidden>Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.</p>
         </fieldset>
@@ -159,6 +165,7 @@
         <label class="set-row" id="rowTrains"><span>Züge auf der Karte</span><input type="checkbox" id="setTrains" class="switch"></label>
         <label class="set-row" id="rowAircraft" hidden><span>Flugzeuge auf der Karte</span><input type="checkbox" id="setAircraft" class="switch"></label>
         <div class="set-row set-seg" id="rowFps"><span id="lblFps">Bewegung der Öffis</span><select id="setFps" aria-labelledby="lblFps"><option value="eco">Sparsam</option><option value="30">Flüssig</option><option value="60">60 fps</option></select></div>
+        <div class="set-row set-seg" id="rowCool"><span id="lblCool">Hitzeschutz</span><select id="setCool" aria-labelledby="lblCool"><option value="auto">Automatisch</option><option value="late">Nach 30 Min.</option><option value="off">Aus</option></select></div>
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpNav">
@@ -167,6 +174,8 @@
         <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
         <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
         <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
+        <label class="set-row" id="rowWake" hidden><span>Auf „Hey Maps“ hören (Experiment)</span><input type="checkbox" id="setWake" class="switch" aria-describedby="noteWake"></label>
+        <p class="set-note" id="noteWake" hidden>Ein Experiment: Sag während der Navigation „Hey Maps“ und dann, was du brauchst. Es überhört das manchmal und kann auch auf Gespräche oder das Radio reagieren. Das Mikrofon ist nur offen, solange die Navigation läuft. Alles wird auf deinem Gerät erkannt, nichts wird aufgenommen oder gesendet.</p>
         <label class="set-row" id="rowAccess"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
         <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
         <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
@@ -206,31 +215,36 @@
     <span class="radar-n" id="radarN">N</span>
   </div>
 
-  <section class="card" id="card" hidden aria-labelledby="cardName" tabindex="-1">
-    <header class="card-head">
+  <section class="card sheet" id="card" hidden aria-labelledby="cardName" tabindex="-1">
+    <header class="card-head sheet-head">
       <img id="cardIcon" alt="">
       <div class="card-title"><h2 id="cardName"></h2><p id="cardKind"></p></div>
       <div class="card-acts"><button id="cardFav" class="card-fav" type="button" hidden aria-pressed="false" aria-label="Favorit" title="Als Favorit speichern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <button id="cardShare" class="card-share" type="button" aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="cardClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button></div>
     </header>
-    <div class="card-lines" id="cardLines" hidden></div>
-    <p class="card-status" id="cardStatus" hidden></p>
-    <div class="card-deps" id="cardDeps" hidden></div>
-    <div class="card-air" id="cardAir" hidden></div>
-    <div class="card-hours" id="cardHours" hidden></div>
-    <p class="card-row" id="cardCuisine" hidden></p>
-    <p class="card-row" id="cardAccess" hidden></p>
-    <p class="card-row" id="cardAddr" hidden></p>
-    <a class="card-row card-link" id="cardWeb" hidden target="_blank" rel="noopener"></a>
-    <a class="card-row card-link" id="cardPhone" hidden></a>
-    <div class="card-save" id="cardSave" hidden></div>
-    <div class="card-ride-row"><button class="card-route card-ride" id="cardRide" type="button" hidden>Mitfahren</button><button class="card-ego" id="cardEgo" type="button" hidden>Fahrersicht</button><button class="card-ego card-side card-room" id="cardRoom" type="button" hidden aria-pressed="false" aria-label="Fahrgastraum" title="Fahrgastraum"><svg viewBox="0 0 22 18" aria-hidden="true"><path d="M5 2.5 6.5 10.5h9.5M4 1.5h2.5M11 10.5v5M7.5 15.5h7"/></svg></button><button class="card-ego card-side" id="cardSide" type="button" hidden aria-pressed="false" aria-label="Seitenansicht" title="Seitenansicht"><svg viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="2" width="20" height="9.5" rx="2"/><path d="M4 5h3M9.5 5h3M15 5h3"/><circle cx="6" cy="13.5" r="1.4"/><circle cx="16" cy="13.5" r="1.4"/></svg></button><button class="card-ego card-follow" id="cardFollow" type="button" hidden aria-pressed="false" aria-label="Folgen" title="Folgen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg><span>Folgen</span></button></div>
-    <button class="card-route" id="cardRoute" type="button">Route hierher</button>
-    <button class="card-report" id="cardReport" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4h11l-2 4 2 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stimmt etwas nicht?</button>
+    <!-- head, body, foot (docs/sheets.md): only the body scrolls, the route button and the ride row stay under it -->
+    <div class="card-body sheet-body">
+      <div class="card-lines" id="cardLines" hidden></div>
+      <p class="card-status" id="cardStatus" hidden></p>
+      <div class="card-deps" id="cardDeps" hidden></div>
+      <div class="card-air" id="cardAir" hidden></div>
+      <div class="card-hours" id="cardHours" hidden></div>
+      <p class="card-row" id="cardCuisine" hidden></p>
+      <p class="card-row" id="cardAccess" hidden></p>
+      <p class="card-row" id="cardAddr" hidden></p>
+      <a class="card-row card-link" id="cardWeb" hidden target="_blank" rel="noopener"></a>
+      <a class="card-row card-link" id="cardPhone" hidden></a>
+      <div class="card-save" id="cardSave" hidden></div>
+    </div>
+    <div class="card-foot sheet-foot">
+      <div class="card-ride-row"><button class="card-route card-ride" id="cardRide" type="button" hidden>Mitfahren</button><button class="card-ego" id="cardEgo" type="button" hidden>Fahrersicht</button><button class="card-ego card-side card-room" id="cardRoom" type="button" hidden aria-pressed="false" aria-label="Fahrgastraum" title="Fahrgastraum"><svg viewBox="0 0 22 18" aria-hidden="true"><path d="M5 2.5 6.5 10.5h9.5M4 1.5h2.5M11 10.5v5M7.5 15.5h7"/></svg></button><button class="card-ego card-side" id="cardSide" type="button" hidden aria-pressed="false" aria-label="Seitenansicht" title="Seitenansicht"><svg viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="2" width="20" height="9.5" rx="2"/><path d="M4 5h3M9.5 5h3M15 5h3"/><circle cx="6" cy="13.5" r="1.4"/><circle cx="16" cy="13.5" r="1.4"/></svg></button><button class="card-ego card-follow" id="cardFollow" type="button" hidden aria-pressed="false" aria-label="Folgen" title="Folgen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg><span>Folgen</span></button></div>
+      <button class="card-route" id="cardRoute" type="button">Route hierher</button>
+      <button class="card-report" id="cardReport" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4h11l-2 4 2 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stimmt etwas nicht?</button>
+    </div>
   </section>
 
-  <div class="trip" id="trip" hidden>
+  <div class="trip sheet" id="trip" hidden>
     <button id="tripClose" class="trip-close" type="button" aria-label="Routenplaner schließen" title="Routenplaner schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     <div class="ends">
       <div class="end"><span class="end-dot is-start" aria-hidden="true"></span>
@@ -251,7 +265,7 @@
         <button type="button" data-mode="auto" aria-pressed="true">Auto</button><button type="button" data-mode="rad" aria-pressed="false">Rad</button><button type="button" data-mode="fuss" aria-pressed="false">Zu Fuß</button><button type="button" data-mode="oeffi" aria-pressed="false">Öffis</button>
       </span>
       <button id="access" class="trip-access" type="button" aria-pressed="false" hidden aria-label="Barrierefrei" title="Barrierefrei: ohne Stufen, Aufzüge statt Treppen, Niederflur-Fahrzeuge"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="11" cy="3.2" r="1.7" fill="currentColor"/><path d="M10.5 6.5v5h4.2l2 4.5M10.5 9h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 9.4a4.6 4.6 0 1 0 6.3 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>Barrierefrei</span></button>
-      <span class="trip-dist" id="tripDist"></span>
+      <span class="sheet-spin" aria-hidden="true"></span><span class="trip-dist" id="tripDist"></span>
     </div>
     <div class="trip-ask" id="tripAsk" hidden>
       <span>Woher?</span>
@@ -263,8 +277,8 @@
       </span>
       <input id="whenInput" type="datetime-local" aria-label="Datum und Uhrzeit" hidden>
     </div>
-    <div class="options" id="tripOptions" hidden></div>
-    <div class="trip-legs" id="tripLegs" hidden></div>
+    <div class="options" id="tripOptions" data-dims hidden></div>
+    <div class="trip-legs" id="tripLegs" data-dims hidden></div>
     <button class="go" id="navGo" type="button" hidden>Los</button>
   </div>
 
@@ -274,12 +288,12 @@
       <svg class="ctx-copy" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4.6V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       <span class="ctx-done" aria-hidden="true">Kopiert</span>
     </button>
-    <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button>
+    <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button><button type="button" role="menuitem" id="ctxStop" hidden>Als Stopp hinzufügen</button>
   </div>
 
-  <section class="share-menu" id="shareMenu" hidden role="dialog" aria-labelledby="shareTitle">
-    <header class="share-head"><h2 id="shareTitle" dir="auto"></h2>
-      <button id="shareClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+  <section class="share-menu sheet" id="shareMenu" hidden role="dialog" aria-labelledby="shareTitle">
+    <header class="share-head sheet-head"><h2 id="shareTitle" dir="auto"></h2>
+      <button id="shareClose" type="button" data-sheet-x aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
     <input id="shareUrl" class="share-url" type="text" readonly dir="ltr" aria-labelledby="shareTitle">
     <button id="shareCopy" class="share-copy" type="button"><svg class="i-link" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-done" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span aria-live="polite">Link kopieren</span></button>
@@ -287,7 +301,7 @@
     <button id="shareMore" class="share-more" type="button" hidden>Andere Apps</button>
   </section>
 
-  <section class="share-menu fav-take" id="favTake" hidden role="dialog" aria-labelledby="favTakeTitle"></section>
+  <section class="share-menu fav-take sheet" id="favTake" hidden role="dialog" aria-labelledby="favTakeTitle"></section>
   <input type="file" id="favFile" hidden accept=".json,application/json,text/plain,application/octet-stream">
   <input type="file" id="gFile" hidden multiple accept=".json,.csv,.geojson,application/json,application/geo+json,text/csv,text/plain">
 
@@ -299,8 +313,8 @@
     <h2 id="navNoteTitle"></h2><p id="navNoteText"></p>
     <button id="navNoteRetry" type="button">Nochmal versuchen</button>
   </section>
-  <section class="nav-take" id="navTake" hidden role="dialog" aria-labelledby="navTakeTitle">
-    <header class="nav-take-head"><span class="nav-take-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" fill="#fff"/></svg></span>
+  <section class="nav-take sheet sheet-grip" id="navTake" hidden role="dialog" aria-labelledby="navTakeTitle">
+    <header class="nav-take-head sheet-head"><span class="nav-take-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" fill="#fff"/></svg></span>
       <div><span class="nav-take-label" id="navTakeLabel"></span><h2 id="navTakeTitle" dir="auto"></h2></div></header>
     <div class="nav-take-how" id="navTakeHow"></div>
     <p class="nav-take-text" id="navTakeText"></p>

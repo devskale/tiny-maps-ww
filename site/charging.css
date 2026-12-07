@@ -133,7 +133,7 @@
 .charge-warn .charge-acts { padding: 0; }
 
 @media (max-width: 640px) {
-  .charge-sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
+  .charge-sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
   .charge-filter-name { width: auto; min-width: 48px; }
   .navigating .charge-sheet { top: auto; max-height: calc(100% - var(--top) - 120px); }
 }

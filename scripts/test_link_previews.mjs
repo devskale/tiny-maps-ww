@@ -21,6 +21,7 @@ ok(ogParams(Q({ s: "route", p: "16.37,48.2", r: "not a line!" })) === null, "a b
 ok(ogParams(Q({ s: "place", p: "16.37,48.2", km: "-1" })) === null, "a negative distance is refused");
 ok(ogParams(Q({ s: "place", p: "16.37,48.2", hl: "../x" })) === null, "a made-up language is refused");
 ok(ogParams(Q({ s: "place", p: "1,1" }), "route") === null, "the kind in the path must match");
+ok(ogParams(Q({ s: "city", p: "1,1", t: "dorf" })) === null, "a page's picture of an unknown scope is refused");
 const long = ogParams(Q({ s: "place", p: "16.37,48.2", n: "x".repeat(500) }));
 ok([...long.n].length === 60, "a name is capped at 60 characters");
 const ctl = ogParams(Q({ s: "place", p: "16.37,48.2", n: "a‮b\u0000c​d<e>" }));
@@ -39,6 +40,8 @@ const kinds = {
   ride: { s: "ride", pg: "wien", hl: "fr", l: "D", d: "Nußdorf", n: "Schottentor", p: "16.36181,48.21507" },
   flight: { s: "flight", pg: "welt", hl: "de", l: "OS 455", f: "Wien", d: "London", fp: "16.5697,48.1103", dp: "-0.4543,51.47", p: "8.5,50.2", h: "290" },
   view: { s: "view", pg: "wien", n: "東京タワー", p: "16.3491,48.2014", z: "15.2" },
+  city: { s: "city", pg: "wien", hl: "de", n: "Wien", p: "16.37245,48.2085", z: "14", t: "stadt" },
+  land: { s: "city", pg: "deutschland", hl: "de", n: "Deutschland", p: "10.4375,51.169", z: "4.1", t: "land" },
 };
 for (const [k, q] of Object.entries(kinds)) {
   const o = ogParams(Q(q));
@@ -97,6 +100,12 @@ else {
   const img = await get("/og/1/place.png?" + Q({ s: "place", pg: "wien", p: "16.35,48.2" }));
   ok(img.status === 200 && img.headers.get("Content-Type") === "image/jpeg", "worker: with the relay away, the page's own picture");
   ok((await get("/og/1/place.png?s=nope&p=1,1")).status === 404, "worker: a picture it cannot read is not here");
+  // a country's page names the relay's picture of it; with the relay away, the world's
+  const land = await Deno.readTextFile(new URL("deutschland.html", SITE)).catch(() => "");
+  const src = (/<meta property="og:image" content="([^"]+)"/.exec(land)?.[1] || "").replace(/&amp;/g, "&");
+  ok(src.startsWith("https://maps.nenaj.at/og/1/city.png?s=city&pg=deutschland"), "pages: a country's page names its drawn picture");
+  const landImg = await get(src.replace("https://maps.nenaj.at", ""));
+  ok(landImg.status === 200 && landImg.headers.get("Content-Type") === "image/jpeg", "worker: a country's picture falls back to the world's");
 }
 console.log(failed ? `${failed} failed` : "all passed");
 if (failed) Deno.exit(1);
