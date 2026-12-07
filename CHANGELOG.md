@@ -162,6 +162,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   a large site shows 12 and "Alle 24 anzeigen", and tapping a tile shows its full ID to copy. Prices come as a tidy
   table per kWh, per minute, start and blocking fee
 
+**Sound**
+- I gave the English announcements a new voice: tiny-voca-english by oddadmix, built on tiny-voca. In my tests it
+  was understood more often than the old one, and its makers rate it more natural; it speaks at the same pace and
+  loudness, and like before it is an AI voice that runs right on your device. The flight deck's English callouts use its male
+  voice at the pitch and length they had before
+
 **Everywhere**
 - A small GitHub mark in the footer links to the source code.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
@@ -174,6 +180,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - On a phone the place list and the search bar no longer lie on top of each other: opening one closes the other.
 - On a phone the card no longer flashes its content below the "Route hierher" button while it scrolls.
 - Route planner on a phone: the chosen connection's steps open right under it, and the planner scrolls as one column instead of a second panel lying over the list.
+- A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
+  a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
+  a picture of it on the real streets in the map's look, with the name in the lettering of the district names
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached

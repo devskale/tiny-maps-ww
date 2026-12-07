@@ -56,6 +56,159 @@ function fromHere(request, url) {
 const worldScope = (url) => url.searchParams.get("scope") === "world" || url.hostname.startsWith("world.");
 const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } });
 
+/* ---------- link previews (docs/link-previews.md) ----------
+   A shared link carries what its preview needs in its query (site/app.js shareLink): ?s=place&n=<name>&p=<lon,lat>
+   and so on, beside the hash that opens it. The cities' pages are files that never reach the Worker, so a shared link
+   names its page as /s/<page> (on "/", the world, the Worker runs anyway: "/?s=..."). Link-preview crawlers (by user
+   agent) get the page with its head rewritten: its own title, description and a picture of it (/og/1/<kind>.png,
+   drawn by the relay relay/og.mjs); everyone else is sent on to the plain page, the hash going along, so the page
+   opens exactly as before. Every value is checked and capped here and escaped where it is written. */
+// iMessage asks as "... facebookexternalhit/1.1 Facebot Twitterbot/1.0", Signal as "WhatsApp/2"
+const PREVIEW_BOTS = /WhatsApp|TelegramBot|Twitterbot|facebookexternalhit|meta-externalagent|Facebot|LinkedInBot|Slackbot|Discordbot|Applebot|SkypeUriPreview|Iframely|Embedly|Pinterestbot|redditbot|Mastodon|Cardyb|Synapse/i;
+const isPreviewBot = (request) => PREVIEW_BOTS.test(request.headers.get("User-Agent") || "");
+const PV_KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view"];
+const PV_KEYS = ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "r"];
+function pvText(v, max) {
+  if (typeof v !== "string") return "";
+  const s = v.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿￰-￿]/g, " ")
+    .replace(/[<>]/g, " ").replace(/\s+/g, " ").trim();
+  const chars = [...s];
+  return chars.length > max ? chars.slice(0, max - 1).join("").trimEnd() + "…" : s;
+}
+function pvPoint(v) {
+  const m = /^(-?\d{1,3}(?:\.\d{1,6})?),(-?\d{1,2}(?:\.\d{1,6})?)$/.exec(v || "");
+  return m && Math.abs(+m[1]) <= 180 && Math.abs(+m[2]) <= 85 ? [+(+m[1]).toFixed(5), +(+m[2]).toFixed(5)] : null;
+}
+// what a link's query says, checked (the relay checks it again, relay/og.mjs ogParams); null when anything is off
+function previewOf(q) {
+  const s = q.get("s");
+  if (!PV_KINDS.includes(s)) return null;
+  const o = { s };
+  for (const [k, max] of [["n", 60], ["f", 60], ["d", 60], ["l", 12]]) { const v = pvText(q.get(k), max); if (v) o[k] = v; }
+  for (const k of ["p", "fp", "dp"]) if (q.has(k)) { const v = pvPoint(q.get(k)); if (!v) return null; o[k] = v; }
+  const num = (k, ok) => { if (!q.has(k)) return true; const v = Number(q.get(k)); if (!ok(v)) return false; o[k] = v; return true; };
+  if (!num("km", (v) => v > 0 && v < 25000) || !num("min", (v) => Number.isInteger(v) && v > 0 && v < 10000)
+    || !num("h", (v) => Number.isInteger(v) && v >= 0 && v < 360) || !num("z", (v) => v >= 1 && v <= 19)) return null;
+  if (o.km) o.km = Math.round(o.km * 10) / 10;
+  if (o.z) o.z = Math.round(o.z * 10) / 10;
+  if (q.has("c")) { if (!/^[a-z]{2,20}$/.test(q.get("c"))) return null; o.c = q.get("c"); }
+  if (q.has("m")) { if (!["auto", "rad", "fuss", "oeffi"].includes(q.get("m"))) return null; o.m = q.get("m"); }
+  if (q.has("hl")) { if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(q.get("hl"))) return null; o.hl = q.get("hl"); }
+  if (q.has("pg")) { if (!/^[a-z0-9-]{1,40}$/.test(q.get("pg"))) return null; o.pg = q.get("pg"); }
+  // (the line as the page simplified it, an encoded polyline: only its characters and length here, the relay reads it)
+  if (q.has("r")) { if (!/^[\x3f-\x7e]{2,400}$/.test(q.get("r"))) return null; o.r = q.get("r"); }
+  if (!o.p || ((s === "veh" || s === "ride" || s === "flight") && !o.l)) return null;
+  return o;
+}
+function pvQuery(o) {
+  const q = new URLSearchParams();
+  for (const k of PV_KEYS) if (o[k] !== undefined) q.set(k, Array.isArray(o[k]) ? o[k].map((x) => x.toFixed(5).replace(/\.?0+$/, "")).join(",") : String(o[k]));
+  return q.toString();
+}
+// the words of a preview in the link's language: German as written, English here, the other languages from the page's
+// own translations (site/i18n/<code>.json); what is missing stays English
+const PV_EN = { "{place} auf der Karte": "{place} on the map", "Route nach {goal}": "Route to {goal}", "Navigation nach {goal}": "Navigation to {goal}",
+  "Mitfliegen: {cs} nach {to}": "Fly along: {cs} to {to}", "Mitfliegen: {cs}": "Fly along: {cs}", "Richtung {to}": "towards {to}",
+  "Mitfahren: {line} Richtung {to}, ab {stop}": "Ride along: {line} towards {to}, from {stop}", "Punkt auf der Karte": "Point on the map",
+  "Auto": "Car", "Rad": "Bike", "Zu Fuß": "Walk", "Öffis": "Transit", "Wien": "Vienna", "Österreich": "Austria", "Welt": "World" };
+async function pvWords(hl, env, url) {
+  if (hl === "de") return { ui: {}, places: {} };
+  if (hl && hl !== "en") {
+    const res = await env.ASSETS.fetch(new Request(new URL(`/i18n/${hl}.json`, url))).catch(() => null);
+    if (res?.ok) { try { const j = await res.json(); return { ui: { ...PV_EN, ...(j.ui || {}) }, places: j.places || {} }; } catch {} }
+  }
+  return { ui: PV_EN, places: PV_EN };
+}
+// title, description and picture of a shared link (o from previewOf), for the page html (its own title names the city)
+async function previewMeta(o, html, url, env, shared) {
+  const hl = o.hl || (/data-focus="/.test(html) ? "en" : "de");
+  const words = await pvWords(hl, env, url);
+  const tr = (k, vars = {}) => (hl === "de" ? k : words.ui[k] || PV_EN[k] || k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
+  const own = (/<title>([^<,]*), [^<]*<\/title>/.exec(html)?.[1] || "").trim();
+  const city = o.pg === "welt" || !own ? "" : (hl === "de" ? own : words.places[own] || own);
+  const mode = o.m ? tr({ auto: "Auto", rad: "Rad", fuss: "Zu Fuß", oeffi: "Öffis" }[o.m]) : "";
+  const num = (v) => (hl === "de" ? String(v).replace(".", ",") : String(v));
+  const facts = [mode, o.km ? `${num(o.km)} km` : "", o.min ? (o.min >= 60 ? `${Math.floor(o.min / 60)} h ${String(o.min % 60).padStart(2, "0")} min` : `${o.min} min`) : ""].filter(Boolean);
+  let title, desc;
+  if (o.s === "place" || o.s === "view") {
+    const name = o.n || city || own;
+    title = o.n && city && o.n !== city ? `${o.n}, ${city}` : name;
+    desc = tr("{place} auf der Karte", { place: name });
+  } else if (o.s === "route" || o.s === "nav") {
+    title = tr(o.s === "route" ? "Route nach {goal}" : "Navigation nach {goal}", { goal: o.n || tr("Punkt auf der Karte") });
+    desc = [title, ...facts].join(" · ");
+  } else if (o.s === "veh") {
+    title = o.d ? `${o.l} ${tr("Richtung {to}", { to: o.d })}` : o.l;
+    desc = tr("{place} auf der Karte", { place: title });
+  } else if (o.s === "ride") {
+    title = o.d && o.n ? tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: o.l, to: o.d, stop: o.n }) : o.l;
+    desc = title;
+  } else {
+    title = o.f && o.d ? `${o.l} ${o.f} → ${o.d}` : o.d ? tr("Mitfliegen: {cs} nach {to}", { cs: o.l, to: o.d }) : tr("Mitfliegen: {cs}", { cs: o.l });
+    desc = o.d ? tr("Mitfliegen: {cs} nach {to}", { cs: o.l, to: o.d }) : tr("Mitfliegen: {cs}", { cs: o.l });
+  }
+  const cap = (s, n) => ([...s].length > n ? [...s].slice(0, n - 1).join("") + "…" : s);
+  return { title: cap(title, 110), desc: cap(desc, 200), url: shared, image: new URL(`/og/1/${o.s}.png?${pvQuery({ ...o, hl })}`, url).href, lang: hl };
+}
+const attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// The page's head with the preview's tags: through HTMLRewriter on Cloudflare, by replacing the same tags where it does
+// not exist (Deno: the portable app, the API relay), both from the one set of values
+const PV_TAGS = (m) => ({ 'meta[property="og:title"]': m.title, 'meta[name="twitter:title"]': m.title, 'meta[property="og:description"]': m.desc,
+  'meta[property="og:url"]': m.url, 'meta[property="og:image"]': m.image, 'meta[name="twitter:image"]': m.image,
+  'meta[property="og:image:alt"]': m.title, 'meta[name="twitter:image:alt"]': m.title, 'meta[property="og:image:width"]': "1200", 'meta[property="og:image:height"]': "630" });
+const pvExtra = (m) => `<meta property="og:image:type" content="image/png">\n<meta name="twitter:description" content="${attr(m.desc)}">\n<meta name="robots" content="noindex">\n`;
+function withPreview(html, m, init) {
+  if (typeof HTMLRewriter === "function") {
+    let rw = new HTMLRewriter().on("head > title", { element(e) { e.setInnerContent(m.title); } })
+      .on("head", { element(e) { e.append(pvExtra(m), { html: true }); } });
+    for (const [sel, v] of Object.entries(PV_TAGS(m))) rw = rw.on(sel, { element(e) { e.setAttribute("content", v); } });
+    return rw.transform(new Response(html, init));
+  }
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${attr(m.title)}</title>`);
+  for (const [sel, v] of Object.entries(PV_TAGS(m))) {
+    const [, k, name] = /^meta\[(\w+)="([^"]+)"\]$/.exec(sel);
+    html = html.replace(new RegExp(`(<meta ${k}="${name.replace(/[.:]/g, "\\$&")}" content=")[^"]*(")`), (_, a, b) => a + attr(v) + b);
+  }
+  return new Response(html.replace("</head>", () => pvExtra(m) + "</head>"), init);
+}
+// a shared link /s/<page>?s=...: the crawler's page, or on to the plain page (the hash goes along by itself)
+async function sharedLink(request, url, env, slug) {
+  const keep = new URLSearchParams();
+  for (const k of ["city", "planner"]) if (url.searchParams.has(k)) keep.set(k, url.searchParams.get(k));
+  const target = (slug === "welt" ? "/" : `/${slug}`) + (keep.toString() ? "?" + keep : "");
+  const away = () => new Response(null, { status: 302, headers: { Location: new URL(target, url).href, "Cache-Control": "no-store" } });
+  const o = previewOf(url.searchParams);
+  if (!o || !isPreviewBot(request)) return away();
+  const page = await env.ASSETS.fetch(new Request(new URL(slug === "welt" || CITY_PATHS.includes(slug) ? `/c/${slug}` : `/${slug}`, url)));
+  if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) return away();
+  const html = await page.text();
+  const m = await previewMeta({ ...o, pg: slug }, html, url, env, url.href);
+  return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "Content-Security-Policy": await pageCsp(html) } });
+}
+// a preview's picture: from the relay (OG_RELAY, relay/og.mjs), kept in Cloudflare's cache under its canonical address;
+// the page's own static picture when the relay does not answer in time
+async function ogImage(url, env, ctx) {
+  const m = /^\/og\/1\/([a-z]+)\.png$/.exec(url.pathname), o = m && url.search.length <= 1200 ? previewOf(url.searchParams) : null;
+  if (!o || o.s !== m[1]) return new Response("not here", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const path = `/og/1/${o.s}.png?${pvQuery(o)}`, key = new Request(new URL(path, url).href);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const relay = String(env.OG_RELAY || "https://api.nenaj.at").replace(/\/+$/, "");
+  const up = /^https?:\/\/[a-z0-9.:-]+$/i.test(relay) ? await fetch(relay + path, { signal: AbortSignal.timeout(6000) }).catch(() => null) : null;
+  if (up?.ok && up.headers.get("Content-Type") === "image/png" && Number(up.headers.get("Content-Length") || 0) <= 2 << 20) {
+    const res = new Response(up.body, { headers: { "Content-Type": "image/png", "Cache-Control": up.headers.get("Cache-Control") || "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+    ctx.waitUntil(caches.default.put(key, res.clone()).catch(() => {}));
+    return res;
+  }
+  // the page's own picture (the world's for a country), for five minutes, so the next crawler may get the drawn one
+  for (const f of [o.pg ? `/og-${o.pg}.jpg` : "", "/og-welt.jpg"]) {
+    if (!f) continue;
+    const res = await env.ASSETS.fetch(new Request(new URL(f, url))).catch(() => null);
+    if (res?.ok) return new Response(res.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" } });
+  }
+  return new Response("not here", { status: 404, headers: { "Cache-Control": "no-store" } });
+}
+
 // Former city sites, now towns on maps.nenaj.at (only the Landeshauptstädte keep a site of their own)
 const MOVED = { wels: { town: "wels", at: "13/48.1570/14.0260/0/0" }, villach: { town: "villach", at: "13/46.6140/13.8470/0/0" } };
 
@@ -99,6 +252,10 @@ export default {
         if (relayed) return url.pathname === "/api/live" || url.pathname === "/api/live2" ? paced(relayed, env) : relayed;
       }
     }
+    // a link preview's picture, and a shared link of a page that is a file (docs/link-previews.md)
+    if (url.pathname.startsWith("/og/")) return ogImage(url, env, ctx);
+    const sharedAt = url.searchParams.has("s") && !url.hostname.startsWith("world.") ? /^\/s\/([a-z0-9-]{1,40})$/.exec(url.pathname) : null;
+    if (sharedAt) return sharedLink(request, url, env, sharedAt[1]);
     // world.nenaj.at, the world's former address: everything but the interfaces (tabs still open there use them)
     // hands over to maps.nenaj.at. The page itself carries this browser's favourites and settings along (site/move.js);
     // sitemap, robots and llms.txt move for good. (The capitals' pages, /helsinki ..., are files that never reach
@@ -179,6 +336,13 @@ export default {
         // Only the country, never anything finer, and only in this one answer: nothing about the visitor is kept
         const cc = String(request.cf?.country || "");
         if (slug === "welt" && /^[A-Z]{2}$/.test(cc) && cc !== "XX" && cc !== "T1") html = html.replace(/<html\b/, `<html data-country="${cc}"`);
+        // a shared link opened by a link-preview crawler: its own title, description and picture (everyone else gets
+        // the page as it is)
+        const shared = url.searchParams.has("s") && isPreviewBot(request) ? previewOf(url.searchParams) : null;
+        if (shared) {
+          const m = await previewMeta({ ...shared, pg: slug }, html, url, env, url.href);
+          return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "Content-Security-Policy": await pageCsp(html) } });
+        }
         const res = new Response(html, page);
         res.headers.set("Cache-Control", "no-cache");
         res.headers.set("Content-Security-Policy", await pageCsp(html));
