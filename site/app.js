@@ -2800,7 +2800,8 @@ function nearLoad() {
         if (!DET.has(d) && DREF.has(d)) { const [cell, row] = DREF.get(d), det = (await cellDetails(cell))?.[row]; if (det) DET.set(d, det); }
         return DET.get(d) || null;
       },
-      open: (f) => { openCard(f); focusCardSoon(); },
+      // (the card takes the focus from the row at once: the row stays on screen beside it on a computer)
+      open: (f) => { openCard(f); $("card").focus({ preventScroll: true }); },
       departures: (diva) => api(`/api/departures?diva=${diva}`, 45000, true).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       nowWord: () => (LANG === "de" ? "jetzt" : navText("now")),
       chargers: (items) => (chargeBase() && !WORLD ? charging().then((m) => m.statusAt(items)) : Promise.resolve(null)),

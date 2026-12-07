@@ -32,13 +32,27 @@ const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M1
 const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 15.5 17 10 13.8 4.5 17z" fill="currentColor"/></svg>';
 
 let C = null, sheet = null, body = null, status = null, where = null;
-const st = { group: "all", rows: [], key: "", ref: null, pending: false, timer: 0, said: "", saidAt: 0, sayT: 0, seq: 0, back: null, charge: { key: "", at: 0, got: null } };
+const st = { css: null, group: "all", rows: [], key: "", ref: null, pending: false, timer: 0, said: "", saidAt: 0, sayT: 0, seq: 0, back: null, charge: { key: "", at: 0, got: null } };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// (the parts of a row's name for a screen reader: the languages with their own comma get it)
+const sep = () => (/^(ar|fa|ur)/.test(C.locale) ? "، " : ", ");
+// a line's badge keeps its colour; where white letters on it are too faint (U3's orange: 2.8 to 1), they turn dark
+function ink(b) {
+  const m = /rgb\((\d+), (\d+), (\d+)/.exec(b.style.backgroundColor || "");
+  if (!m) return b;
+  const v = m.slice(1, 4).map((x) => +x / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2], white = 1.05 / (L + 0.05), dark = (L + 0.05) / 0.0567;
+  if (white < 4.5 && dark > white) b.style.color = "#0A121E";
+  return b;
+}
 
 export function setup(ctx) {
   if (C) { Object.assign(C, ctx); return; }
   C = ctx;
-  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
+  // (the panel is built once its look is there: drawn before, the sheet measured itself without it)
+  const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css });
+  st.css = new Promise((done) => { css.onload = css.onerror = done; });
+  document.head.append(css);
   C.map.on("moveend", () => { if (isOpen()) soon(); });
   // (the map turned: the arrows follow at once, nothing else changes)
   C.map.on("rotate", () => { if (isOpen()) turnArrows(); });
@@ -55,8 +69,8 @@ export function setup(ctx) {
 }
 export const isOpen = () => !!sheet && !sheet.hidden;
 export function toggle() { if (isOpen()) close(); else open(); }
-export function open() {
-  if (!sheet) build();
+export async function open() {
+  if (!sheet) { await st.css; if (!sheet) build(); }
   if (!C.phone() && !document.getElementById("settings")?.hidden) document.getElementById("settingsClose")?.click();
   sheet.classList.remove("expanded");
   sheet.hidden = false;
@@ -70,7 +84,7 @@ export function close() {
   sheet._sheet?.leaving();
   const back = sheet.contains(document.activeElement) || document.activeElement === document.body;
   sheet.hidden = true;
-  document.body.classList.remove("near-open");
+  document.body.classList.remove("near-open", "near-full");
   clearTimeout(st.timer); clearTimeout(st.sayT); st.seq++;
   if (back) C.button()?.focus({ preventScroll: true });
 }
@@ -103,7 +117,7 @@ function build() {
   C.makeSheet(sheet, {
     states: ["full", "half"], head: ".near-head", scrollers: ".near-body", drag: true, opener: () => C.button(),
     get: () => (sheet.classList.contains("expanded") ? "full" : "half"),
-    set: (s) => sheet.classList.toggle("expanded", s === "full"),
+    set: (s) => { sheet.classList.toggle("expanded", s === "full"); document.body.classList.toggle("near-full", s === "full"); },
     close: () => close(),
   });
 }
@@ -218,7 +232,7 @@ function render(groups) {
   kids.push(src);
   body.replaceChildren(...kids);
   // what only the details or a live reading know, row by row as it comes
-  let stops = 0;
+  const divas = new Set();
   for (const [r, li] of live) {
     C.details(r.f).then((det) => {
       if (seq !== st.seq || !det) return;
@@ -230,7 +244,8 @@ function render(groups) {
       const names = [lines, buses].filter(Boolean).join(" ").split(" ").filter(Boolean);
       if (names.length) bits.unshift([[...new Set(names)].join(", "), ""]);
       addBits(r, li, bits);
-      if (diva && r.g === "stops" && stops < LIVE_STOPS) { stops++; departures(r, li, diva, seq); }
+      // (one station's U-Bahn and bus blips share their departures: shown once, at the nearer)
+      if (diva && r.g === "stops" && !divas.has(diva) && divas.size < LIVE_STOPS) { divas.add(diva); departures(r, li, diva, seq); }
     }).catch(() => {});
   }
   const chargers = live.filter(([r]) => r.cat.key === "laden");
@@ -252,7 +267,7 @@ function row(r) {
   dist.setAttribute("aria-hidden", "true");
   b.append(dir, main, dist);
   r.label = [r.name || r.cat.label, r.name ? r.cat.label : "", phrase].filter(Boolean);
-  b.setAttribute("aria-label", r.label.join(", "));
+  b.setAttribute("aria-label", r.label.join(sep()));
   b.addEventListener("click", () => { st.back = keyOf(r); C.open(r.f); });
   li.append(b);
   return li;
@@ -261,7 +276,7 @@ function addBits(r, li, bits) {
   const sub = li.querySelector(".near-sub");
   for (const [text, cls] of bits) sub.append(el("span", cls, text));
   r.label.push(...bits.map(([text]) => text));
-  li.firstChild.setAttribute("aria-label", r.label.join(", "));
+  li.firstChild.setAttribute("aria-label", r.label.join(sep()));
 }
 // a stop's next departures (Wiener Linien, through the page's own api with its memory and its day's limit)
 async function departures(r, li, diva, seq) {
@@ -273,13 +288,13 @@ async function departures(r, li, diva, seq) {
   for (const l of next) {
     const m = l.mins[0], when = m <= 0 ? C.nowWord() : C.tr("in {n} min", { n: m });
     const d = el("span", "near-dep");
-    d.append(C.badge(l.line), el("span", "", l.towards), el("span", l.live ? "near-min is-live" : "near-min", when));
+    d.append(ink(C.badge(l.line)), el("span", "", l.towards), el("span", l.live ? "near-min is-live" : "near-min", when));
     box.append(d);
     words.push(`${l.line} ${l.towards} ${when}`);
   }
   li.querySelector(".near-main").append(box);
   r.label.push(...words);
-  li.firstChild.setAttribute("aria-label", r.label.join(", "));
+  li.firstChild.setAttribute("aria-label", r.label.join(sep()));
 }
 // chargers: free, occupied or out of order from E-Control's live reading, asked at most once a minute for one set
 async function chargeStatus(list, seq, src) {
