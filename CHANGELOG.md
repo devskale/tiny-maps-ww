@@ -145,6 +145,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Voice search no longer fills the search with sentences nobody said: the microphone is now converted for the speech
+  model on the page itself, the same in every browser (iPhones were the likely cause), and words that name no place
+  and read like a sentence bring "Nicht verstanden" instead of going into the field
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
   away and back as it passed over the roofs below, in the side, chase and cockpit views)
 - Twice today an update left the map unable to start: once in the night and once in the morning (the start-up code
