@@ -494,9 +494,9 @@ export function define(K) {
   const inStrips = [[0.85, MT.DARK], [1.7, MT.PAINT], [2.5, MT.WIN], [IN.H - IN.r, MT.PAINT]];
   const IN_NOSE = redFront({ len: 4.8, plan: 0.32, drop: 0.42, rake: 2.6, zw: 1.2, chin: 0.28, curve: 1.0, items: [[-0.98, 0.98, 1.85, 2.9, MT.GLASS, 0.012], [0.58, 0.98, 1.1, 1.25, MT.LAMP, 0.02]] });
   const inDoor = (len, d) => door(len - d, 1.0, 1.15, 3.1, MT.DOOR);
-  const IN_E = car("rlInE", { ...IN, len: 26.75, strips: inStrips, front: IN_NOSE, doors: [inDoor(26.75, 6.5), inDoor(26.75, 25.95 - 0.3)], roof: [[3.0, 8.0, 0.85, 0.22]],
+  const IN_E = car("rlInE", { ...IN, len: 26.75, strips: inStrips, front: IN_NOSE, doors: [inDoor(26.75, 6.5), inDoor(26.75, 26.1 - 0.3)], roof: [[3.0, 8.0, 0.85, 0.22]],
     bogies: [26.75 / 2 - 9.5, 26.75 / 2 + 9.5], base: 2.6, wr: 0.45, sign: [26.75 - 8.3, 26.75 - 6.8, 2.62, 2.82] });
-  const inMid = (name, panto) => car(name, { ...IN, len: 26.31, strips: inStrips, doors: [inDoor(26.31, 0.9 - 0.3), inDoor(26.31, 25.95 - 0.3)], roof: [[2.0, 5.0, 0.85, 0.2]],
+  const inMid = (name, panto) => car(name, { ...IN, len: 26.31, strips: inStrips, doors: [inDoor(26.31, 0.9 - 0.3), inDoor(26.31, 26.1 - 0.3)], roof: [[2.0, 5.0, 0.85, 0.2]],
     bogies: [26.31 / 2 - 9.5, 26.31 / 2 + 9.5], base: 2.6, wr: 0.45, panto: panto ? [4.0] : [] });
   const IN_M = inMid("rlInM", false), IN_P = inMid("rlInP", true);
   T.ICN = { kind: "rail", label: "ICN (SBB RABDe 500)", short: "ICN", w: IN.w, h: IN.H + 0.6, ...SBBR,
@@ -584,8 +584,9 @@ export function define(K) {
   T.PBA = { ...T.PBKA, label: "Eurostar red set (ex Thalys PBA)", short: "Eurostar PBA" };
   T.PBKAx2 = { ...T.PBKA, label: "Eurostar red sets, two coupled", parts: [...thalys(true, false), ...thalys(false, true)] };
 
-  /* the Eurostar e320 (Siemens Velaro, class 374): 16 cars, the end cars 25.7 m, the others 24.2 m (390.2 m), 2.95 m
-     wide, 3.89 m high, floor about 1.25 m; a door a side per car; pantographs on four cars; white, a navy band below */
+  /* the Eurostar e320 (Siemens Velaro, class 374): 16 cars, 400 m (Siemens' sheet; en.wikipedia's 25.7 m end cars
+     and 24.2 m others add up to 390.2 m only: the end cars kept, the others 24.9 m from the total), 2.95 m wide,
+     3.89 m high, floor about 1.25 m; a door a side per car; pantographs on four cars; white, a navy band below */
   const VE = { w: 2.95, H: 3.89, zb: 0.9, r: 0.62 };
   const veStrips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [1.95, MT.PAINT], [2.75, MT.WIN], [VE.H - VE.r, MT.PAINT]];
   const VE_NOSE = nose({ len: 6.0, plan: 0.36, drop: 0.5, rake: 3.6, zw: 1.25, chin: 0.3, curve: 0.85, pow: 1.6, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
@@ -593,11 +594,11 @@ export function define(K) {
   const veDoor = (a) => door(a, 0.9, 1.25, 3.2, MT.PAINT3);
   const VE_E = car("rlVeE", { ...VE, len: 25.1, strips: veStrips, front: VE_NOSE, doors: [veDoor(25.1 - 8.5)], roof: [[2.5, 8.0, 0.85, 0.22]], bogies: [25.1 / 2 - 8.69, 25.1 / 2 + 8.69], base: 2.5, wr: 0.46,
     sign: [25.1 - 12.2, 25.1 - 10.7, 2.8, 3.0], under: [6.5, 16.0, 0.55] });
-  const veMid = (name, panto) => car(name, { ...VE, len: 23.6, strips: veStrips, doors: [veDoor(1.1)], roof: [[2.2, 5.0, 0.85, 0.2]], bogies: [23.6 / 2 - 8.69, 23.6 / 2 + 8.69], base: 2.5, wr: 0.46,
+  const veMid = (name, panto) => car(name, { ...VE, len: 24.3, strips: veStrips, doors: [veDoor(1.1)], roof: [[2.2, 5.0, 0.85, 0.2]], bogies: [24.3 / 2 - 8.69, 24.3 / 2 + 8.69], base: 2.5, wr: 0.46,
     panto: panto ? [3.6] : [], under: [5.5, 18.1, 0.55] });
   const VE_M = veMid("rlVeM", false), VE_P = veMid("rlVeP", true);
   T.E320 = { kind: "rail", label: "Eurostar e320 (Velaro, 16 cars)", short: "Eurostar e320", w: VE.w, h: VE.H + 0.6, c1: L("#E8EBEE"), c2: L("#C5CACF"), c3: L("#1B2F5E"),
-    parts: train([[VE_E, 25.1, { axle: 0.16 }], ...Array.from({ length: 14 }, (_, i) => [[2, 5, 8, 11].includes(i) ? VE_P : VE_M, 23.6, { rev: i >= 7 }]), [VE_E, 25.1, { rev: true, sign: true, axle: 0.16 }]]) };
+    parts: train([[VE_E, 25.1, { axle: 0.16 }], ...Array.from({ length: 14 }, (_, i) => [[2, 5, 8, 11].includes(i) ? VE_P : VE_M, 24.3, { rev: i >= 7 }]), [VE_E, 25.1, { rev: true, sign: true, axle: 0.16 }]]) };
 
   /* Intercités: a BB 26000 (Sybic, about 17.7 m) and Corail coaches (26.40 m, 2.825 m wide, 4.05 m high, doors at
      both ends); light grey over the Intercités blue; the night trains' couchettes the same; OUIGO Train Classique
@@ -612,19 +613,19 @@ export function define(K) {
   T.ICNC = { kind: "rail", label: "Intercités de nuit (BB 26000 and couchettes)", short: "Corail", w: CO.w, h: CO.H + 0.5, parts: corail(9), c1: L("#DADDE1"), c2: L("#C3C8CC"), c3: L("#16264A") };
   T.OUGC = { kind: "rail", label: "OUIGO Train Classique (Corail coaches)", short: "OUIGO Classique", w: CO.w, h: CO.H + 0.5, parts: corail(8), ...OUIGO };
   /* the Coradia Liner (Alstom Régiolis B 85000, Intercités Bordeaux to Marseille, Nantes to Bordeaux and Lyon, Paris
-     to Troyes and Mulhouse): six cars on shared bogies, about 110 m (estimates: end cars 19.6 m, middle 17.4 m), 2.90
-     m wide, about 3.97 m high, floor 0.6 m; a door a side per car */
-  const RG = { w: 2.9, H: 3.97, zb: 0.4, r: 0.55 };
+     to Troyes and Mulhouse): six cars on shared bogies, 109.98 m, 2.85 m wide, 4.295 m high (fr.wikipedia; the split
+     into end cars of 20.0 m and middle cars of 17.5 m estimated), floor 0.6 m; a door a side per car */
+  const RG = { w: 2.85, H: 4.29, zb: 0.4, r: 0.55 };
   const rgStrips = [[0.62, MT.DARK], [1.3, MT.PAINT3], [2.3, MT.WIN], [RG.H - RG.r, MT.PAINT]];
   const RG_NOSE = nose({ len: 2.8, plan: 0.26, drop: 0.3, rake: 1.5, zw: 1.25, chin: 0.15, curve: 1.05, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-1.02, 1.02, 1.45, 3.0, MT.GLASS, 0.012], [-0.75, 0.75, 2.82, 3.0, MT.SIGN, 0.03], [0.72, 1.1, 0.95, 1.1, MT.LAMP, 0.02]] });
   const rgDoor = (a) => door(a, 1.3, 0.62, 2.62, MT.PAINT3);
-  const RG_E = car("rlRgE", { ...RG, len: 19.6, strips: rgStrips, front: RG_NOSE, doors: [rgDoor(6.5)], roof: [[19.6 - 4.4, 19.6 - 1.4, 0.9, 0.26], [8.0, 12.0, 0.85, 0.3]], bogies: [19.6 - 3.0, 0], base: 2.5, wr: 0.42,
-    sign: [19.3 - 5.4, 19.3 - 3.9, 2.4, 2.62] });
-  const rgMid = (name, panto) => car(name, { ...RG, len: 17.1, strips: rgStrips, doors: [rgDoor(8.55)], roof: [[3.0, 7.0, 0.9, 0.3]], bogies: [0, 17.1], base: 2.5, wr: 0.42, panto: panto ? [12.0] : [] });
+  const RG_E = car("rlRgE", { ...RG, len: 19.7, strips: rgStrips, front: RG_NOSE, doors: [rgDoor(6.5)], roof: [[19.7 - 4.4, 19.7 - 1.4, 0.9, 0.26], [8.0, 12.0, 0.85, 0.3]], bogies: [19.7 - 3.0, 0], base: 2.5, wr: 0.42,
+    sign: [19.4 - 5.4, 19.4 - 3.9, 2.4, 2.62] });
+  const rgMid = (name, panto) => car(name, { ...RG, len: 17.195, strips: rgStrips, doors: [rgDoor(8.6)], roof: [[3.0, 7.0, 0.9, 0.3]], bogies: [0, 17.195], base: 2.5, wr: 0.42, panto: panto ? [12.0] : [] });
   const RG_M = rgMid("rlRgM", false), RG_P = rgMid("rlRgP", true);
   T.CORL = { kind: "rail", label: "Intercités Coradia Liner (Régiolis B 85000)", short: "Coradia Liner", w: RG.w, h: RG.H + 0.5, ...ICL,
-    parts: unit([[RG_E, 19.6, { axle: 0.08, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_P, 17.1, { axle: 0, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3, rev: true }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_E, 19.6, { axle: 0.08 }]], true, true, 0) };
+    parts: unit([[RG_E, 19.7, { axle: 0.08, gap: 0.3 }], [RG_M, 17.195, { axle: 0, gap: 0.3 }], [RG_P, 17.195, { axle: 0, gap: 0.3 }], [RG_M, 17.195, { axle: 0, gap: 0.3, rev: true }], [RG_M, 17.195, { axle: 0, gap: 0.3 }], [RG_E, 19.7, { axle: 0.08 }]], true, true, 0) };
 
   /* ---------- Finland's trains (docs/vehicles.md, "Finland's trains"; Bogen page "Züge Europa", section Finland), on
      the 1,524 mm gauge, 3.2 m wide. VR's white with its green below; HSL's commuter trains purple below ---------- */
@@ -660,8 +661,8 @@ export function define(K) {
   T.SM5 = { kind: "rail", label: "FLIRT (HSL Sm5)", short: "Sm5", w: S5.w, h: S5.H + 0.6, parts: sm5(), ...HSLL };
   T.SM5x2 = { ...T.SM5, label: "FLIRT, two units (HSL Sm5)", parts: [...sm5(true, false, 1.0), ...sm5(false, true, 0)] };
   /* the Sm4 (CAF, two cars of 26.45 m, 3.24 m wide, 4.4 m high, floor 0.58 m, four doors a side) and the Sm2 (Valmet,
-     motor car and driving trailer of 26.625 m, 53.25 m; width, height and doors estimated: as the Sm4, its floor
-     higher, about 1.1 m) */
+     motor car and driving trailer of 26.625 m, 53.25 m, 3.2 m wide, 3.9 m high; doors estimated, its floor higher
+     than the Sm4's, about 1.1 m) */
   const S4 = { w: 3.24, H: 4.1, zb: 0.4, r: 0.6 };
   const s4Strips = [[0.62, MT.DARK], [1.3, MT.PAINT3], [2.35, MT.WIN], [S4.H - S4.r, MT.PAINT]];
   const S4_NOSE = nose({ len: 2.2, plan: 0.22, drop: 0.22, rake: 1.1, zw: 1.3, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
@@ -669,7 +670,7 @@ export function define(K) {
   const S4_E = car("rlSm4", { ...S4, len: 26.15, strips: s4Strips, front: S4_NOSE, doors: [door(26.15 - 7.5, 1.3, 0.6, 2.6, MT.PAINT3), door(5.0, 1.3, 0.6, 2.6, MT.PAINT3)],
     roof: [[3.0, 8.0, 0.9, 0.3]], bogies: [26.15 - 3.4, 3.4], base: 2.5, wr: 0.42, panto: [10.0], sign: [26.15 - 5.0, 26.15 - 3.5, 2.45, 2.67] });
   T.SM4 = { kind: "rail", label: "Sm4 (CAF, two cars)", short: "Sm4", w: S4.w, h: S4.H + 0.6, parts: unit([[S4_E, 26.15, { axle: 0.1 }], [S4_E, 26.15, { axle: 0.1 }]], true, true, 0), ...VRL };
-  const S2 = { w: 3.2, H: 4.0, zb: 0.9, r: 0.55 };
+  const S2 = { w: 3.2, H: 3.9, zb: 0.9, r: 0.55 };
   const s2Strips = [[1.1, MT.DARK], [1.7, MT.PAINT3], [2.75, MT.WIN], [S2.H - S2.r, MT.PAINT]];
   const S2_E = car("rlSm2", { ...S2, len: 26.33, strips: s2Strips, front: LOKF(0.8), doors: [door(26.33 - 6.5, 1.3, 1.1, 3.1, MT.PAINT3), door(6.5, 1.3, 1.1, 3.1, MT.PAINT3)],
     bogies: [26.33 / 2 - 9.5, 26.33 / 2 + 9.5], base: 2.5, wr: 0.45, sign: [26.33 - 3.6, 26.33 - 2.1, 2.9, 3.12] });
@@ -702,47 +703,53 @@ export function define(K) {
   const GOAL = { c1: L("#F1F2F4"), c2: L("#C5C9CE"), c3: L("#16407A") };
   const SJNL = { c1: L("#3A3E45"), c2: L("#9DA2A8"), c3: L("#24272C") };
   const FLYL = { c1: L("#BCC1C5"), c2: L("#A9AEB2"), c3: L("#3B3F45") };
-  /* the Class 73 (Adtranz "Signatur", tilting): four cars, 108.48 m (cars about 27.1 m: estimate), about 3.07 m wide,
-     4.1 m high, floor about 1.2 m (estimates); a door a side near each end of the end cars, one in the middle cars */
-  const N73 = { w: 3.07, H: 3.95, zb: 0.95, r: 0.6 };
+  /* the Class 73 (Adtranz "Signatur", tilting): four cars, 108.48 m (en.wikipedia; no.wikipedia's end cars 27.9 m
+     and middle cars 26.32 m, 108.44 m), 3.7 m high (no.wikipedia); about 3.07 m wide, floor about 1.2 m (estimates);
+     a door a side near each end of the end cars, one in the middle cars */
+  const N73 = { w: 3.07, H: 3.7, zb: 0.95, r: 0.6 };
   const n73Strips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [1.9, MT.PAINT], [2.75, MT.WIN], [N73.H - N73.r, MT.PAINT]];
   const N73_NOSE = nose({ len: 3.4, plan: 0.34, drop: 0.42, rake: 1.9, zw: 1.25, chin: 0.25, curve: 1.0, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-1.0, 1.0, 1.95, 3.0, MT.GLASS, 0.012], [0.62, 1.02, 1.25, 1.4, MT.LAMP, 0.02]] });
   const n73Door = (a) => door(a, 0.9, 1.2, 3.15, MT.PAINT3);
-  const N73_E = car("rlN73E", { ...N73, len: 26.67, strips: n73Strips, front: N73_NOSE, doors: [n73Door(26.67 - 7.5), n73Door(1.6)], roof: [[3.0, 9.0, 0.9, 0.25]], bogies: [26.67 / 2 - 9.5, 26.67 / 2 + 9.5],
-    base: 2.7, wr: 0.45, sign: [26.67 - 9.6, 26.67 - 8.1, 2.8, 3.0] });
-  const N73_M = car("rlN73M", { ...N73, len: 26.67, strips: n73Strips, doors: [n73Door(1.6)], roof: [[3.0, 6.0, 0.85, 0.22]], bogies: [26.67 / 2 - 9.5, 26.67 / 2 + 9.5], base: 2.7, wr: 0.45, panto: [13.4] });
-  const n73 = (first = true, last = true, gapAfter = 0) => unit([[N73_E, 26.67, { axle: 0.15 }], [N73_M, 26.67], [N73_M, 26.67, { rev: true }], [N73_E, 26.67, { axle: 0.15 }]], first, last, gapAfter);
+  const N73_E = car("rlN73E", { ...N73, len: 27.45, strips: n73Strips, front: N73_NOSE, doors: [n73Door(27.45 - 7.5), n73Door(1.6)], roof: [[3.0, 9.0, 0.9, 0.25]], bogies: [27.45 / 2 - 9.5, 27.45 / 2 + 9.5],
+    base: 2.7, wr: 0.45, sign: [27.45 - 9.6, 27.45 - 8.1, 2.8, 3.0] });
+  const N73_M = car("rlN73M", { ...N73, len: 25.87, strips: n73Strips, doors: [n73Door(1.6)], roof: [[3.0, 6.0, 0.85, 0.22]], bogies: [25.87 / 2 - 9.5, 25.87 / 2 + 9.5], base: 2.7, wr: 0.45, panto: [12.9] });
+  const n73 = (first = true, last = true, gapAfter = 0) => unit([[N73_E, 27.45, { axle: 0.15 }], [N73_M, 25.87], [N73_M, 25.87, { rev: true }], [N73_E, 27.45, { axle: 0.15 }]], first, last, gapAfter);
   T.N73 = { kind: "rail", label: "Class 73 (Vy)", short: "Type 73", w: N73.w, h: N73.H + 0.6, parts: n73(), ...VYL };
   T.N73x2 = { ...T.N73, label: "Class 73, two units (Vy)", parts: [...n73(true, false, 1.0), ...n73(false, true, 0)] };
   T.N73G = { ...T.N73, label: "Class 73 (Go-Ahead Norge)", ...GOAL };
   T.N73S = { ...T.N73, label: "Class 73 (SJ Nord)", ...SJNL };
-  /* the Class 74 / 75 (Stadler FLIRT, Vy): five cars on shared bogies, about 105.6 m (end cars about 23.2 m, middle
-     19.73 m: estimates), 3.2 m wide, about 4.2 m high, floor 0.8 m; doors per car as the FLIRT's. The Class 76 the
-     same with a power car for diesel running (SJ Nord, Trønderbanen; estimate: 4.0 m short car) */
-  const N74 = { w: 3.2, H: 4.15, zb: 0.5, r: 0.6 };
+  /* the Class 74 / 75 (Stadler FLIRT, Vy): five cars on shared bogies, 105.5 m, 3.2 m wide, 4.38 m high, floor 0.8 m
+     (no.wikipedia and de.wikipedia; Stadler's sheet of the same FLIRT Nordic for MTR Express gives the same; the split
+     into end cars of 23.2 m and middle cars of 19.7 m estimated); doors per car as the FLIRT's. The Class 76 the same
+     with a power car for diesel running (SJ Nord, Trønderbanen; estimate: 4.0 m short car) */
+  const N74 = { w: 3.2, H: 4.38, zb: 0.5, r: 0.6 };
   const n74Strips = [[0.75, MT.DARK], [1.45, MT.PAINT3], [2.5, MT.WIN], [N74.H - N74.r, MT.PAINT]];
   const N74_NOSE = nose({ len: 2.6, plan: 0.24, drop: 0.24, rake: 1.25, zw: 1.35, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-1.1, 1.1, 1.55, 3.15, MT.GLASS, 0.012], [-0.8, 0.8, 2.95, 3.13, MT.SIGN, 0.03], [0.76, 1.16, 1.05, 1.2, MT.LAMP, 0.02]] });
   const n74Door = (a) => door(a, 1.3, 0.8, 2.8, MT.PAINT3);
   const N74_E = car("rlN74E", { ...N74, len: 22.9, strips: n74Strips, front: N74_NOSE, doors: [n74Door(11.5)], roof: [[22.9 - 4.4, 22.9 - 1.4, 0.9, 0.26], [4.0, 9.0, 0.85, 0.3]], bogies: [22.9 - 3.0, 0], base: 2.5, wr: 0.42,
     sign: [22.9 - 5.4, 22.9 - 3.9, 2.6, 2.82] });
-  const n74Mid = (name, panto) => car(name, { ...N74, len: 19.43, strips: n74Strips, doors: [n74Door(5.0), n74Door(14.4)], roof: [[6.0, 13.0, 0.9, 0.3]], bogies: [0, 19.43], base: 2.5, wr: 0.42, panto: panto ? [9.7] : [] });
+  const n74Mid = (name, panto) => car(name, { ...N74, len: 19.4, strips: n74Strips, doors: [n74Door(5.0), n74Door(14.4)], roof: [[6.0, 13.0, 0.9, 0.3]], bogies: [0, 19.4], base: 2.5, wr: 0.42, panto: panto ? [9.7] : [] });
   const N74_M = n74Mid("rlN74M", false), N74_P = n74Mid("rlN74P", true);
   const N76_D = car("rlN76D", { ...N74, len: 3.7, strips: [[0.75, MT.DARK], [N74.H - N74.r, MT.PAINT3]], roof: [[0.6, 3.1, 1.2, 0.35]], bogies: [0, 3.7], base: 2.5, wr: 0.42 });
-  const n74 = (first = true, last = true, gapAfter = 0, diesel = false) => unit([[N74_E, 22.9, { axle: 0.08, gap: 0.3 }], [N74_M, 19.43, { axle: 0, gap: 0.3 }], ...(diesel ? [[N76_D, 3.7, { axle: 0, gap: 0.3 }]] : []),
-    [N74_P, 19.43, { axle: 0, gap: 0.3 }], [N74_M, 19.43, { axle: 0, gap: 0.3 }], [N74_E, 22.9, { axle: 0.08 }]], first, last, gapAfter);
+  const n74 = (first = true, last = true, gapAfter = 0, diesel = false) => unit([[N74_E, 22.9, { axle: 0.08, gap: 0.3 }], [N74_M, 19.4, { axle: 0, gap: 0.3 }], ...(diesel ? [[N76_D, 3.7, { axle: 0, gap: 0.3 }]] : []),
+    [N74_P, 19.4, { axle: 0, gap: 0.3 }], [N74_M, 19.4, { axle: 0, gap: 0.3 }], [N74_E, 22.9, { axle: 0.08 }]], first, last, gapAfter);
   T.N74 = { kind: "rail", label: "Class 74 / 75 (Stadler FLIRT, Vy)", short: "Type 74/75", w: N74.w, h: N74.H + 0.6, parts: n74(), ...VYL };
   T.N74x2 = { ...T.N74, label: "Class 74 / 75, two units (Vy)", parts: [...n74(true, false, 1.0), ...n74(false, true, 0)] };
   T.N74G = { ...T.N74, label: "FLIRT (Go-Ahead Norge, Class 75)", ...GOAL };
   T.N76 = { ...T.N74, label: "Class 76 (Stadler FLIRT with a power car, SJ Nord)", short: "Type 76", parts: n74(true, true, 0, true), ...SJNL };
-  /* Flytoget's Class 78 (CAF Oaris): four cars, about 107 m (cars about 26.75 m: estimates), 3.2 m wide, 4.2 m high,
-     floor about 0.8 m; two doors a side per car */
-  const F78_E = car("rlF78E", { ...N74, len: 26.3, strips: n74Strips, front: N74_NOSE, doors: [n74Door(26.3 - 8.5), n74Door(5.5)], roof: [[4.0, 10.0, 0.9, 0.3]], bogies: [26.3 - 3.4, 3.4], base: 2.6, wr: 0.42,
-    sign: [26.3 - 5.6, 26.3 - 4.1, 2.6, 2.82] });
-  const F78_M = car("rlF78M", { ...N74, len: 26.3, strips: n74Strips, doors: [n74Door(6.0), n74Door(20.45)], roof: [[9.0, 17.0, 0.9, 0.3]], bogies: [3.4, 26.3 - 3.4], base: 2.6, wr: 0.42, panto: [13.2] });
-  T.FLY78 = { kind: "rail", label: "Flytoget Class 78 (CAF Oaris)", short: "Type 78", w: N74.w, h: N74.H + 0.6, ...FLYL,
-    parts: unit([[F78_E, 26.3, { axle: 0.12 }], [F78_M, 26.3], [F78_M, 26.3, { rev: true }], [F78_E, 26.3, { axle: 0.12 }]], true, true, 0) };
+  /* Flytoget's Class 78 (CAF Oaris): four cars, 102.25 m (CAF's project page; the cab cars 26.55 m and the middle
+     cars 24.575 m scaled from the Oaris brochure's 26.7 and 24.7 m), 2.954 m wide, 3.89 m high (the Oaris
+     brochure), floor 1.26 m (de.wikipedia); two doors a side per car (estimate) */
+  const F78 = { w: 2.954, H: 3.89, zb: 0.95, r: 0.6 };
+  const f78Strips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [2.0, MT.PAINT], [2.85, MT.WIN], [F78.H - F78.r, MT.PAINT]];
+  const f78Door = (a) => door(a, 1.3, 1.26, 3.26, MT.PAINT3);
+  const F78_E = car("rlF78E", { ...F78, len: 26.1, strips: f78Strips, front: N73_NOSE, doors: [f78Door(26.1 - 8.5), f78Door(5.5)], roof: [[4.0, 10.0, 0.9, 0.3]], bogies: [26.1 - 3.4, 3.4], base: 2.6, wr: 0.45,
+    sign: [26.1 - 5.6, 26.1 - 4.1, 2.9, 3.1] });
+  const F78_M = car("rlF78M", { ...F78, len: 24.125, strips: f78Strips, doors: [f78Door(5.5), f78Door(18.5)], roof: [[8.0, 16.0, 0.9, 0.3]], bogies: [3.4, 24.125 - 3.4], base: 2.6, wr: 0.45, panto: [12.0] });
+  T.FLY78 = { kind: "rail", label: "Flytoget Class 78 (CAF Oaris)", short: "Type 78", w: F78.w, h: F78.H + 0.6, ...FLYL,
+    parts: unit([[F78_E, 26.1, { axle: 0.12 }], [F78_M, 24.125], [F78_M, 24.125, { rev: true }], [F78_E, 26.1, { axle: 0.12 }]], true, true, 0) };
   /* the long-distance trains on the Bergen, Dovre and Sørland lines: an El 18 (SLM, about 18.5 m, as the Re 460) and
      seven coaches (B7 and the like, about 26.5 m: estimates); on the Nordland and Rauma lines a Di 4 (diesel, about
      20.8 m: estimate) */
@@ -759,18 +766,20 @@ export function define(K) {
   const AVEL = { c1: L("#EEF0F2"), c2: L("#C6CACE"), c3: L("#6D2177") };
   const AVLOL = { c1: L("#6E2C8E"), c2: L("#B9A8C8"), c3: L("#E9E3F0") };
   const ALVL = { c1: L("#EEF0F2"), c2: L("#C6CACE"), c3: L("#5B5F66") };
-  /* the S-103 (Siemens Velaro E): 8 cars, 200.32 m (end cars 25.835 m, the others 24.775 m: as the ICE 3), 2.95 m
-     wide, 3.89 m high; on the e320's Velaro body (doors and pantographs as there) */
+  /* the S-103 (Siemens Velaro E): 8 cars, 200 m (Renfe's sheet: end cars 25.675 m, the others 24.775 m), 2.95 m wide,
+     3.89 m high; on the e320's Velaro body (doors and pantographs as there) */
   const VEs = (name, len, end, panto) => car(name, { ...VE, len, strips: veStrips, front: end ? VE_NOSE : null, doors: [veDoor(end ? len - 8.5 : 1.1)], roof: [[2.5, 6.0, 0.85, 0.22]],
     bogies: [len / 2 - 8.69, len / 2 + 8.69], base: 2.5, wr: 0.46, panto: panto ? [3.6] : [], sign: end ? [len - 12.2, len - 10.7, 2.8, 3.0] : undefined, under: [6.0, len - 6.0, 0.55] });
-  const S103_E = VEs("rlS103E", 25.535, true), S103_M = VEs("rlS103M", 24.175, false), S103_P = VEs("rlS103P", 24.175, false, true);
+  const S103_E = VEs("rlS103E", 25.375, true), S103_M = VEs("rlS103M", 24.175, false), S103_P = VEs("rlS103P", 24.175, false, true);
   T.S103 = { kind: "rail", label: "AVE S-103 (Siemens Velaro E)", short: "S-103", w: VE.w, h: VE.H + 0.6, ...AVEL,
-    parts: train([[S103_E, 25.535, { axle: 0.16 }], [S103_P, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175, { rev: true }], [S103_P, 24.175, { rev: true }], [S103_E, 25.535, { rev: true, sign: true, axle: 0.16 }]]) };
+    parts: train([[S103_E, 25.375, { axle: 0.16 }], [S103_P, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175], [S103_M, 24.175, { rev: true }], [S103_P, 24.175, { rev: true }], [S103_E, 25.375, { rev: true, sign: true, axle: 0.16 }]]) };
   /* the S-100 (Alstom, the TGV Atlantique's kin): 2 power cars and 8 trailers, 200.15 m: on the TGV Réseau meshes */
   T.S100 = { kind: "rail", label: "AVE S-100 (Alstom)", short: "S-100", w: RS.w, h: TGV_PC.H + 0.5, parts: thalys(true, true), ...AVEL };
-  /* the Talgos: the S-112 (Talgo 350.2: 2 power cars of 20.0 m and 12 cars of 13.14 m, about 197.7 m; 2.96 m wide,
-     cars 3.36 m high), the Alvia 130 / 730 (2 power cars and 11 cars, about 184.5 m), the S-106 Avlo (Talgo Avril:
-     12 wide cars, 3.2 m, about 200 m: estimates) */
+  /* the Talgos, by Renfe's sheets: the S-112 (Talgo 350: 2 power cars, 10 cars of 13.14 m and 2 end cars of 13.89 m,
+     200 m (the power cars 20.41 m from the total; the sheet rounds them to 20 m); power cars 2.96 m wide and 4.0 m
+     high, the cars 2.942 m and 3.365 m, floor 0.756 m), the Alvia S-130 (power cars 20.749 m, 9 cars of 13.14 m and
+     2 end cars of 12.20 m, 184.158 m), the S-106 Avlo (Talgo Avril: 12 wide cars, 3.2 m (Railway Gazette), 201.8 m
+     (en.wikipedia; the split estimated)) */
   const RTG = { w: 2.96, H: 3.36, zb: 0.3, r: 0.55 };
   const rtgStrips = [[0.6, MT.DARK], [1.25, MT.PAINT3], [2.4, MT.WIN], [RTG.H - RTG.r, MT.PAINT]];
   const RTG_M = car("rlRtgM", { ...RTG, len: 12.84, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
@@ -778,18 +787,29 @@ export function define(K) {
     doors: [door(len - 7.5, 0.7, 1.3, 3.1, MT.PAINT3)], roof: [[2.0, 9.0, 0.9, 0.25]], bogies: [3.2, len - 3.2], base: 2.8, wr: 0.5, panto: [len - 3.6], pantoZ: 0.2, under: [5.0, len - 5.0, 0.55] });
   const PATO = nose({ len: 7.5, plan: 0.42, drop: 1.0, rake: 4.6, zw: 0.95, chin: 0.3, curve: 0.8, pow: 1.5, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-0.9, 0.9, 1.7, 2.6, MT.GLASS, 0.012], [0.45, 0.9, 1.0, 1.12, MT.LAMP, 0.02]] });
-  const S112_P = TPC("rlS112Pc", 19.7, PATO), ALV_P = TPC("rlAlviaPc", 19.7, nose({ len: 4.0, plan: 0.34, drop: 0.5, rake: 2.4, zw: 1.2, chin: 0.25, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+  const RTG_E112 = car("rlRtgE112", { ...RTG, len: 13.59, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
+  const RTG_E130 = car("rlRtgE130", { ...RTG, len: 11.9, strips: rtgStrips, doors: [], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 8.0, 0.8, 0.14]] });
+  const S112_P = TPC("rlS112Pc", 20.11, PATO), ALV_P = TPC("rlAlviaPc", 20.449, nose({ len: 4.0, plan: 0.34, drop: 0.5, rake: 2.4, zw: 1.2, chin: 0.25, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-0.95, 0.95, 2.0, 2.95, MT.GLASS, 0.012], [0.55, 0.95, 1.2, 1.34, MT.LAMP, 0.02]] }));
-  const talgoSet = (pc, n, M = RTG_M, ml = 12.84) => [part(pc, 19.7, { gap: 0.6, axle: 0.18, sign: true }), ...Array.from({ length: n }, () => part(M, ml, { gap: 0.3, axle: 0, joint: GANG_LOW })),
-    part(pc, 19.7, { gap: 0, axle: 0.18, rev: true, sign: true, joint: GANG_LOW })];
-  T.S112 = { kind: "rail", label: "AVE S-112 (Talgo 350.2)", short: "S-112", w: RTG.w, h: 4.5, parts: talgoSet(S112_P, 12), ...AVEL };
-  T.ALVIA = { kind: "rail", label: "Alvia (Talgo S-130 / S-730)", short: "Alvia", w: RTG.w, h: 4.5, parts: talgoSet(ALV_P, 11), ...ALVL };
-  const AVR_M = car("rlAvrilM", { ...RTG, w: 3.2, H: 3.5, len: 13.3, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
+  // (pl: the power car's part, its length less 0.3 m; E, el: the end cars beside the power cars, where they differ)
+  const talgoSet = (pc, n, M = RTG_M, ml = 12.84, pl = 19.7, E = M, el = ml) => [part(pc, pl, { gap: 0.6, axle: 0.18, sign: true }),
+    ...Array.from({ length: n }, (_, i) => (i === 0 || i === n - 1 ? part(E, el, { gap: 0.3, axle: 0, joint: GANG_LOW }) : part(M, ml, { gap: 0.3, axle: 0, joint: GANG_LOW }))),
+    part(pc, pl, { gap: 0, axle: 0.18, rev: true, sign: true, joint: GANG_LOW })];
+  T.S112 = { kind: "rail", label: "AVE S-112 (Talgo 350.2)", short: "S-112", w: RTG.w, h: 4.5, parts: talgoSet(S112_P, 12, RTG_M, 12.84, 20.11, RTG_E112, 13.59), ...AVEL };
+  T.ALVIA = { kind: "rail", label: "Alvia (Talgo S-130 / S-730)", short: "Alvia", w: RTG.w, h: 4.5, parts: talgoSet(ALV_P, 11, RTG_M, 12.84, 20.449, RTG_E130, 11.9), ...ALVL };
+  const AVR_M = car("rlAvrilM", { ...RTG, w: 3.2, H: 3.5, len: 13.183, strips: rtgStrips, doors: [door(1.2, 0.9, 0.76, 2.76, MT.PAINT3)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
   const AVR_P = TPC("rlAvrilPc", 19.7, nose({ len: 6.0, plan: 0.4, drop: 0.8, rake: 3.6, zw: 1.0, chin: 0.3, pow: 1.6, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
     items: [[-0.95, 0.95, 1.8, 2.75, MT.GLASS, 0.012], [0.5, 0.95, 1.05, 1.18, MT.LAMP, 0.02]] }));
-  T.S106 = { kind: "rail", label: "Avlo S-106 (Talgo Avril)", short: "S-106", w: 3.2, h: 4.5, parts: talgoSet(AVR_P, 12, AVR_M, 13.3), ...AVLOL };
-  /* Avant: the S-104 / S-114 (Alstom, four cars, about 107 m: on the Class 73's meshes, estimate) */
-  T.S104 = { ...T.N73, label: "Avant S-104 / S-114 (Alstom)", short: "S-104", ...AVEL };
+  T.S106 = { kind: "rail", label: "Avlo S-106 (Talgo Avril)", short: "S-106", w: 3.2, h: 4.5, parts: talgoSet(AVR_P, 12, AVR_M, 13.183), ...AVLOL };
+  /* Avant: the S-104 / S-114 (Alstom Pendolino, four cars: end cars 27.6 m, middle cars 25.9 m, 107.1 m, 2.92 m wide,
+     4.123 m high, floor 1.25 m: Renfe's sheet), on the Class 73's nose and doors */
+  const A104 = { w: 2.92, H: 4.12, zb: 0.95, r: 0.6 };
+  const a104Door = (a) => door(a, 0.9, 1.25, 3.2, MT.PAINT3);
+  const A104_E = car("rlS104E", { ...A104, len: 27.15, strips: n73Strips, front: N73_NOSE, doors: [a104Door(27.15 - 7.5), a104Door(1.6)], roof: [[3.0, 9.0, 0.9, 0.25]], bogies: [27.15 / 2 - 9.5, 27.15 / 2 + 9.5],
+    base: 2.7, wr: 0.45, sign: [27.15 - 9.6, 27.15 - 8.1, 2.8, 3.0] });
+  const A104_M = car("rlS104M", { ...A104, len: 25.45, strips: n73Strips, doors: [a104Door(1.6)], roof: [[3.0, 6.0, 0.85, 0.22]], bogies: [25.45 / 2 - 9.5, 25.45 / 2 + 9.5], base: 2.7, wr: 0.45, panto: [12.7] });
+  T.S104 = { kind: "rail", label: "Avant S-104 / S-114 (Alstom)", short: "S-104", w: A104.w, h: A104.H + 0.6, ...AVEL,
+    parts: unit([[A104_E, 27.15, { axle: 0.15 }], [A104_M, 25.45], [A104_M, 25.45, { rev: true }], [A104_E, 27.15, { axle: 0.15 }]], true, true, 0) };
 
   /* a multiple unit from a few numbers, for the countries whose trains are known by their totals only: n cars, the end
      cars o.end and the others o.mid metres over couplers, o.w wide, o.H high, the floor o.fl; doors o.dw wide at
@@ -814,24 +834,26 @@ export function define(K) {
   const two = (f) => [...f(true, false, 1.0), ...f(false, true, 0)];
 
   /* ---------- Ireland's trains (docs/vehicles.md, "Ireland's trains"; Bogen page "Züge Europa", section Ireland):
-     the 22000 InterCity railcars (CAF), the DART (8100 / 8500), the 29000 commuter railcars (CAF) and the Enterprise
-     (a 201 with De Dietrich coaches); sizes estimated from the classes' totals. Irish Rail green and silver, the DART
+     the 22000 InterCity railcars (Hyundai Rotem: cars of 23.2 m at the ends, 22.4 m between, 2.84 m wide, 3.985 m
+     high), the DART (8100: cars of 20.49 m, 2.9 m wide), the 29000 commuter railcars (CAF: 4 cars, 81.46 m, 2.9 m wide,
+     3.985 m high) and the Enterprise (a 201, 20.955 m, with De Dietrich coaches, about 23.2 m: estimate); en.wikipedia,
+     the 22000's and 8100's with references. Irish Rail green and silver, the DART
      its green ---------- */
   const IRL = { c1: L("#D9DDDF"), c2: L("#BFC4C7"), c3: L("#00754A") };
-  const icr = emu("rlIcr", { n: 3, end: 23.6, mid: 23.1, w: 2.84, H: 3.84, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
+  const icr = emu("rlIcr", { n: 3, end: 23.2, mid: 22.4, w: 2.84, H: 3.985, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
   T.ICR3 = { kind: "rail", label: "InterCity railcar 22000 (3 cars)", short: "22000", w: 2.84, h: 4.4, parts: icr(), ...IRL };
-  const icr5 = emu("rlIcr5", { n: 5, end: 23.6, mid: 23.1, w: 2.84, H: 3.84, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
+  const icr5 = emu("rlIcr5", { n: 5, end: 23.2, mid: 22.4, w: 2.84, H: 3.985, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
   T.ICR5 = { ...T.ICR3, label: "InterCity railcar 22000 (5 cars)", parts: icr5() };
   T.ICR6 = { ...T.ICR3, label: "InterCity railcar 22000, two 3-car sets", parts: two(icr) };
-  const dart = emu("rlDart", { n: 2, end: 20.7, mid: 20.7, w: 2.9, H: 3.75, fl: 1.0, de: [5.5, 14.0], dm: [], dw: 1.2 });
+  const dart = emu("rlDart", { n: 2, end: 20.49, mid: 20.49, w: 2.9, H: 3.75, fl: 1.0, de: [5.5, 14.0], dm: [], dw: 1.2 });
   T.DART4 = { kind: "rail", label: "DART (8100, two 2-car units)", short: "DART", w: 2.9, h: 4.4, parts: two(dart), c1: L("#E4E7E4"), c2: L("#C3C8C5"), c3: L("#5DAA2E") };
   T.DART8 = { ...T.DART4, label: "DART (8100, four 2-car units)", parts: [...dart(true, false, 1.0), ...dart(false, false, 1.0), ...dart(false, false, 1.0), ...dart(false, true, 0)] };
-  const c29 = emu("rlC29", { n: 4, end: 20.3, mid: 20.3, w: 2.84, H: 3.84, fl: 1.1, de: [5.0, 15.0], dm: [5.0, 15.0], dw: 1.2, diesel: true });
-  T.C29 = { kind: "rail", label: "Commuter railcar 29000 (4 cars)", short: "29000", w: 2.84, h: 4.4, parts: c29(), ...IRL };
+  const c29 = emu("rlC29", { n: 4, end: 20.365, mid: 20.365, w: 2.9, H: 3.985, fl: 1.1, de: [5.0, 15.0], dm: [5.0, 15.0], dw: 1.2, diesel: true });
+  T.C29 = { kind: "rail", label: "Commuter railcar 29000 (4 cars)", short: "29000", w: 2.9, h: 4.4, parts: c29(), ...IRL };
   const ENT_CO = car("rlEntCo", { ...CO, w: 2.84, H: 3.9, len: 22.6, strips: coStrips, doors: [door(0.8, 0.8, 1.2, 3.15), door(21.8, 0.8, 1.2, 3.15)], bogies: [22.6 / 2 - 8.0, 22.6 / 2 + 8.0], base: 2.5, under: [6.0, 16.6, 0.6] });
-  const L201 = car("rl201", { ...LOK, w: 2.84, len: 20.4, strips: [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], front: LOKF(1.2), back: LOKF(1.2), doors: [door(20.4 - 2.4, 0.7, 1.3, 3.2), door(2.4, 0.7, 1.3, 3.2)],
-    roof: [[4.0, 16.4, 0.85, 0.2]], tanks: [[9.7, 10.7, 0.5, LOK.H + 0.15, 0.14]], bogies: [10.2 - 6.0, 10.2 + 6.0], base: 2.6, wr: 0.55, under: [6.0, 14.4, 0.6] });
-  T.ENT = { kind: "rail", label: "Enterprise (201 and De Dietrich coaches)", short: "Enterprise", w: 2.84, h: 4.4, parts: lokFirst(L201, 20.4, Array.from({ length: 7 }, () => [ENT_CO, 22.6])),
+  const L201 = car("rl201", { ...LOK, w: 2.64, len: 20.355, strips: [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], front: LOKF(1.2), back: LOKF(1.2), doors: [door(20.355 - 2.4, 0.7, 1.3, 3.2), door(2.4, 0.7, 1.3, 3.2)],
+    roof: [[4.0, 16.355, 0.85, 0.2]], tanks: [[9.7, 10.7, 0.5, LOK.H + 0.15, 0.14]], bogies: [10.18 - 6.0, 10.18 + 6.0], base: 2.6, wr: 0.55, under: [6.0, 14.355, 0.6] });
+  T.ENT = { kind: "rail", label: "Enterprise (201 and De Dietrich coaches)", short: "Enterprise", w: 2.84, h: 4.4, parts: lokFirst(L201, 20.355, Array.from({ length: 7 }, () => [ENT_CO, 22.6])),
     c1: L("#D5D8DB"), c2: L("#BCC1C4"), c3: L("#2E3A5C") };
   T.NDI4 = { kind: "rail", label: "Di 4 and coaches (SJ Nord, diesel)", short: "Di 4", w: 3.0, h: CO.H + 0.5, parts: lokFirst(DI4, 20.2, Array.from({ length: 5 }, () => [N_CO, 25.9])), ...SJNL };
   // the name on a train's card, beside its number: the type's own name, the same in every language

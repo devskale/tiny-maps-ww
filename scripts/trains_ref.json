@@ -3076,7 +3076,7 @@
   ]
  },
  "rlE320": {
-  "title": "Eurostar e320 (class 374): 16 cars",
+  "title": "Eurostar e320 (class 374): 16 cars, 400 m (Siemens; end cars 25.7 m from en.wikipedia, the others from the total)",
   "H": 3.89,
   "floor": 1.25,
   "cars": [
@@ -3089,100 +3089,100 @@
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     22.8
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
     "label": "car",
-    "len": 24.2,
+    "len": 24.9,
     "doors": [
-     1.4
+     23.5
     ]
    },
    {
@@ -3263,48 +3263,48 @@
   ]
  },
  "rlCORL": {
-  "title": "Coradia Liner B 85000, 6 cars (estimates)",
-  "H": 3.97,
+  "title": "Coradia Liner B 85000, 6 cars, 109.98 m, 4.295 m high (fr.wikipedia; car split estimated)",
+  "H": 4.29,
   "floor": 0.6,
   "cars": [
    {
     "label": "end car",
-    "len": 19.9,
+    "len": 20.0,
     "doors": [
      13.25
     ]
    },
    {
     "label": "car",
-    "len": 17.4,
+    "len": 17.495,
     "doors": [
-     8.7
+     8.75
     ]
    },
    {
     "label": "car",
-    "len": 17.4,
+    "len": 17.495,
     "doors": [
-     8.7
+     8.75
     ]
    },
    {
     "label": "car",
-    "len": 17.4,
+    "len": 17.495,
     "doors": [
-     8.7
+     8.75
     ]
    },
    {
     "label": "car",
-    "len": 17.4,
+    "len": 17.495,
     "doors": [
-     8.7
+     8.75
     ]
    },
    {
     "label": "end car",
-    "len": 19.9,
+    "len": 20.0,
     "doors": [
      6.65
     ]
@@ -3422,7 +3422,7 @@
  },
  "rlSM2": {
   "title": "Sm2 (Valmet): 2 cars of 26.625 m, 53.25 m",
-  "H": 4.0,
+  "H": 3.9,
   "floor": 1.1,
   "cars": [
    {
@@ -3512,45 +3512,45 @@
   ]
  },
  "rlN73": {
-  "title": "Class 73: 4 cars, 108.48 m (car lengths, width, height estimated)",
-  "H": 4.1,
+  "title": "Class 73: 4 cars, end cars 27.9 m, middle 26.32 m (no.wikipedia), 3.7 m high; width estimated",
+  "H": 3.7,
   "floor": 1.2,
   "cars": [
    {
     "label": "end car",
-    "len": 27.12,
+    "len": 27.9,
     "doors": [
      7.8,
-     25.5
+     26.3
     ]
    },
    {
     "label": "car",
-    "len": 27.12,
+    "len": 26.32,
     "doors": [
-     25.5
+     24.7
     ]
    },
    {
     "label": "car",
-    "len": 27.12,
+    "len": 26.32,
     "doors": [
      1.6
     ]
    },
    {
     "label": "end car",
-    "len": 27.12,
+    "len": 27.9,
     "doors": [
      1.6,
-     19.3
+     20.1
     ]
    }
   ]
  },
  "rlN74": {
-  "title": "Class 74 / 75 (FLIRT): 5 cars, about 105.6 m (estimates)",
-  "H": 4.2,
+  "title": "Class 74 / 75 (FLIRT): 5 cars, 105.5 m, 4.38 m high (no/de.wikipedia, Stadler's FLIRT Nordic sheet; car split estimated)",
+  "H": 4.38,
   "floor": 0.8,
   "cars": [
    {
@@ -3562,7 +3562,7 @@
    },
    {
     "label": "middle",
-    "len": 19.73,
+    "len": 19.7,
     "doors": [
      5.15,
      14.55
@@ -3570,7 +3570,7 @@
    },
    {
     "label": "middle",
-    "len": 19.73,
+    "len": 19.7,
     "doors": [
      5.15,
      14.55
@@ -3578,7 +3578,7 @@
    },
    {
     "label": "middle",
-    "len": 19.73,
+    "len": 19.7,
     "doors": [
      5.15,
      14.55
@@ -3594,40 +3594,40 @@
   ]
  },
  "rlFLY78": {
-  "title": "Flytoget Class 78 (CAF Oaris): 4 cars, about 107 m (estimates)",
-  "H": 4.2,
-  "floor": 0.8,
+  "title": "Flytoget Class 78 (CAF Oaris): 4 cars, 102.25 m (CAF), 3.89 m high, floor 1.26 m; car split scaled from the Oaris brochure",
+  "H": 3.89,
+  "floor": 1.26,
   "cars": [
    {
     "label": "end car",
-    "len": 26.75,
+    "len": 26.55,
     "doors": [
-     8.65,
-     21.1
+     8.5,
+     20.9
     ]
    },
    {
     "label": "car",
-    "len": 26.75,
+    "len": 24.575,
     "doors": [
-     6.15,
-     20.6
+     5.75,
+     18.75
     ]
    },
    {
     "label": "car",
-    "len": 26.75,
+    "len": 24.575,
     "doors": [
-     6.15,
-     20.6
+     5.75,
+     18.75
     ]
    },
    {
     "label": "end car",
-    "len": 26.75,
+    "len": 26.55,
     "doors": [
      5.65,
-     18.1
+     18.05
     ]
    }
   ]
@@ -3701,13 +3701,13 @@
   ]
  },
  "rlS103": {
-  "title": "AVE S-103 (Velaro E): 8 cars, 200.32 m (as the ICE 3)",
+  "title": "AVE S-103 (Velaro E): 8 cars, 200 m (Renfe: end cars 25.675 m, the others 24.775 m)",
   "H": 3.89,
   "floor": 1.25,
   "cars": [
    {
     "label": "end car",
-    "len": 25.835,
+    "len": 25.675,
     "doors": [
      8.8
     ]
@@ -3756,7 +3756,7 @@
    },
    {
     "label": "end car",
-    "len": 25.835,
+    "len": 25.675,
     "doors": [
      17.0
     ]
@@ -3764,22 +3764,22 @@
   ]
  },
  "rlS112": {
-  "title": "AVE S-112 (Talgo 350.2): 2 power cars of 20.0 m, 12 cars of 13.14 m (estimates)",
+  "title": "AVE S-112 (Talgo 350): 2 power cars, 2 end cars of 13.89 m, 10 cars of 13.14 m, 200 m (Renfe; power cars from the total)",
   "H": 4.0,
   "floor": 0.76,
   "cars": [
    {
     "label": "power car",
-    "len": 20.0,
+    "len": 20.41,
     "doors": [
      7.8
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Talgo end car",
+    "len": 13.89,
     "doors": [
-     11.8
+     12.55
     ]
    },
    {
@@ -3853,23 +3853,117 @@
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Talgo end car",
+    "len": 13.89,
     "doors": [
-     11.8
+     12.55
     ]
    },
    {
     "label": "power car",
-    "len": 20.0,
+    "len": 20.41,
     "doors": [
-     12.2
+     7.8
     ]
    }
   ]
  },
  "rlALVIA": {
-  "title": "Alvia S-130 / S-730: 2 power cars of 20.0 m, 11 Talgo cars of 13.14 m (estimates)",
+  "title": "Alvia S-130: power cars 20.749 m, 9 cars of 13.14 m, 2 end cars of 12.20 m, 184.158 m (Renfe)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.749,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Talgo end car",
+    "len": 12.2,
+    "doors": []
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo end car",
+    "len": 12.2,
+    "doors": []
+   },
+   {
+    "label": "power car",
+    "len": 20.749,
+    "doors": [
+     7.8
+    ]
+   }
+  ]
+ },
+ "rlS106": {
+  "title": "Avlo S-106 (Talgo Avril): 2 power heads and 12 wide cars, 201.8 m (en.wikipedia; car split estimated)",
   "H": 4.0,
   "floor": 0.76,
   "cars": [
@@ -3881,80 +3975,87 @@
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
     ]
    },
    {
-    "label": "Talgo car",
-    "len": 13.14,
+    "label": "Avril car",
+    "len": 13.483,
     "doors": [
-     11.8
+     12.13
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.483,
+    "doors": [
+     12.13
     ]
    },
    {
@@ -3966,107 +4067,39 @@
    }
   ]
  },
- "rlS106": {
-  "title": "Avlo S-106 (Talgo Avril): 2 power heads and 12 wide cars, about 200 m (estimates)",
-  "H": 4.0,
-  "floor": 0.76,
+ "rlS104": {
+  "title": "Avant S-104 (Alstom): 4 cars, end cars 27.6 m, middle 25.9 m, 107.0 m, 4.123 m high, floor 1.25 m (Renfe)",
+  "H": 4.12,
+  "floor": 1.25,
   "cars": [
    {
-    "label": "power car",
-    "len": 20.0,
+    "label": "end car",
+    "len": 27.6,
     "doors": [
-     7.8
+     7.95,
+     26.0
     ]
    },
    {
-    "label": "Avril car",
-    "len": 13.6,
+    "label": "car",
+    "len": 25.9,
     "doors": [
-     12.25
+     24.3
     ]
    },
    {
-    "label": "Avril car",
-    "len": 13.6,
+    "label": "car",
+    "len": 25.9,
     "doors": [
-     12.25
+     1.6
     ]
    },
    {
-    "label": "Avril car",
-    "len": 13.6,
+    "label": "end car",
+    "len": 27.6,
     "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "Avril car",
-    "len": 13.6,
-    "doors": [
-     12.25
-    ]
-   },
-   {
-    "label": "power car",
-    "len": 20.0,
-    "doors": [
-     12.2
+     1.6,
+     19.65
     ]
    }
   ]

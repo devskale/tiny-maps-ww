@@ -545,12 +545,12 @@ the route. Sizes [F1] to [F5]; "estimate" where no source gave the number.
 
 | Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
 |---|---|---|---|---|
-| TGV Duplex / Euroduplex (2N2) [F1] | 2 power cars 22.15 m, end trailers 21.845 m, 6 trailers 18.70 m on shared bogies: 200.19 m | 2.904 m, 4.318 m; lower deck about 0.6 m, upper 2.55 m (estimate) | one a side per trailer at one end (estimate) | inOui, OUIGO and Lyria the same sets; two coupled 400 m |
+| TGV Duplex / Euroduplex (2N2) [F1] [F6] | 2 power cars 22.15 m, end trailers 21.845 m, 6 trailers 18.70 m on shared bogies: 200.19 m (SNCF's Euroduplex brochure: "200 mètres") | trailers 2.904 m, power cars 2.814 m; trailers 4.318 m (en.wikipedia, referenced: 4.303 m), power cars 4.10 m; lower deck about 0.6 m (estimate) | one a side per trailer, at its stairs' end (SNCF's seat plans) | inOui, OUIGO and Lyria the same sets; two coupled 400 m |
 | TGV M (Avelia Horizon) [F2] | 2 power cars about 18.15 m, 7 double-deck trailers about 24.0 and 23.53 m: about 202 m (car lengths estimates) | 2.90 m, 4.32 m, entrance 430 to 617 mm | one wide door a side per trailer on the lower deck (estimate) | in service Paris to Marseille since November 2026, 13 sets by its end |
 | Eurostar red sets (ex Thalys PBKA, PBA) [F3] | the TGV Réseau: power cars and trailers as the Duplex, single deck, 200.19 m | 2.904 m, about 3.42 m, floor about 1.1 m (estimate) | one a side per trailer | PBKA to Köln and Dortmund (15 kV), PBA with them to Brussels and Amsterdam |
-| Eurostar e320 (Velaro, class 374) [F4] | 16 cars, end cars 25.7 m, the others 24.2 m: 390.2 m | 2.95 m, 3.89 m, 1.25 m (Velaro, estimate) | one a side per car | four pantographs; the e300 (class 373) not drawn |
-| Intercités: BB 26000 and Corail [F5] | about 17.7 m and 7 coaches of 26.40 m (estimate) | 2.825 m, 4.05 m | at both ends of a coach | the night trains 9 couchettes; OUIGO Train Classique the same coaches |
-| Coradia Liner B 85000 [F5] | 6 cars on shared bogies, about 109.4 m (estimate) | 2.90 m, 3.97 m, 0.6 m | one a side per car | Intercités Bordeaux to Marseille, Nantes to Bordeaux and Lyon, Paris to Troyes and Mulhouse |
+| Eurostar e320 (Velaro, class 374) [F4] [F7] | 16 cars, 400 m (Siemens' sheet); end cars 25.7 m (en.wikipedia), the others 24.9 m from the total (en.wikipedia's 24.2 m add up to 390.2 m only) | 2.95 m, 3.89 m, 1.25 m (Velaro, estimate) | one a side per car | four pantographs; the e300 (class 373) not drawn |
+| Intercités: BB 26000 and Corail [F5] | 17.71 m over buffers (en.wikipedia, referenced) and 7 coaches of 26.40 m (fr.wikipedia) | 2.825 m, 4.05 m | at both ends of a coach | the night trains 9 couchettes; OUIGO Train Classique the same coaches |
+| Coradia Liner B 85000 [F5] | 6 cars on shared bogies, 109.98 m (fr.wikipedia, Régiolis; the split into 20.0 m end and 17.5 m middle cars estimated) | 2.85 m, 4.295 m, 0.6 m | one a side per car | Intercités Bordeaux to Marseille, Nantes to Bordeaux and Lyon, Paris to Troyes and Mulhouse |
 
 Liveries as colour zones, no logos (estimates by eye): inOui (SNCF's Carmillon) pearl grey over a dark grey lower band;
 OUIGO sky blue over pink; Lyria white over red; the red sets burgundy with a silver roof and a grey band; the e320 white
@@ -571,7 +571,9 @@ F1. fr.wikipedia, TGV 2N2 (length, width, height, fleet): https://fr.wikipedia.o
 F2. en.wikipedia, Avelia Horizon: https://en.wikipedia.org/wiki/Avelia_Horizon ; Euronews 6 Nov 2026, the TGV M's first service: https://fr.euronews.com/2026/11/06/sncf-le-tgv-m-nouveau-train-a-grande-vitesse-enfin-sur-les-rails
 F3. en.wikipedia, Thalys PBKA (formation, 200 m, PBA): https://en.wikipedia.org/wiki/Thalys_PBKA
 F4. en.wikipedia, British Rail Class 374 (16 cars, 25.7 and 24.2 m): https://en.wikipedia.org/wiki/British_Rail_Class_374
-F5. estimates from the classes' usual figures (Corail 26.40 m, Coradia Liner about 110 m), not confirmed
+F5. en.wikipedia, SNCF BB 26000 (17.71 m, 3.026 m, 4.270 m, referenced); fr.wikipedia, Voiture Corail (26.40 m), Régiolis (109.98 m, 2.850 m, 4.295 m)
+F6. SNCF, TGV Euroduplex brochure and seat plans: https://www.seat61.com/reference/trainseatplans/TGV-duplex-seat-plan.pdf
+F7. Siemens Mobility, Velaro e320 sheet (16 cars, 400 m): https://assets.new.siemens.com/siemens/assets/api/uuid:530a948e-46a5-4dec-865f-7d861f468cee/velaro-e320-en.pdf
 
 # Finland's trains (December 2026)
 
@@ -580,10 +582,10 @@ Finland. On the 1,524 mm gauge, the cars 3.2 m wide. Sizes [N1] to [N5]; "estima
 
 | Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
 |---|---|---|---|---|
-| Pendolino (VR Sm3) [N1] | 6 cars, 158.90 m (end cars about 27.15 m, middle 26.15 m: estimates) | 3.2 m, 3.73 m, 1.27 m | one a side near one end of each car (estimate) | pantographs on the two middle cars |
-| FLIRT (HSL Sm5) [N2] | 4 cars on shared bogies, 75.2 m (end cars about 21.5 m, middle 16.1 m: estimates) | 3.2 m, 4.4 m, 0.6 m | one double door a side per end car, two per middle car | HSL's purple |
+| Pendolino (VR Sm3) [N1] | 6 cars, 158.90 m over couplers (de, fi and en.wikipedia; the car split, end cars 27.15 m and middle 26.15 m, not found: estimate) | 3.2 m, 3.73 m, 1.27 m | one a side near one end of each car (estimate) | pantographs on the two middle cars |
+| FLIRT (HSL Sm5) [N2] [N6] | 4 cars on shared bogies, 75.2 m (HSL's sheet; the car split estimated) | 3.2 m, 4.4 m, 0.6 m (1.12 m over the bogies) | 1.3 m doors, six a side: one per end car, two per middle car (HSL's sheet) | HSL's purple |
 | Sm4 (CAF) [N3] | 2 cars of 26.45 m | 3.24 m, 4.4 m, 0.58 m | four a side | a pantograph on each car |
-| Sm2 (Valmet) [N4] | motor car and driving trailer of 26.625 m: 53.25 m | 3.2 m, about 4.0 m, about 1.1 m (estimates) | two a side per car (estimate) | white with a green lower band |
+| Sm2 (Valmet) [N4] | motor car and driving trailer of 26.625 m: 53.25 m | 3.2 m, 3.9 m, about 1.1 m (estimate) | two a side per car (estimate) | white with a green lower band |
 | InterCity double-deck (Ed, Eds, Edfs, the cab car Edo) [N5] | 26.40 m each; behind an Sr3 (Vectron, about 19 m) or an Sr2 (about 18.96 m: estimates) | 3.2 m, 5.2 m, entrance 550 mm | near both ends of the lower middle (estimate) | the night trains' double-deck sleepers the same body |
 
 Which type (`pickFi`, estimates, not counted): S (VR's Pendolino, built as the category PEN, signed S) the Sm3, 30 %
@@ -597,20 +599,21 @@ N2. en.wikipedia, VR Class Sm5: https://en.wikipedia.org/wiki/VR_Class_Sm5
 N3. en.wikipedia, VR Class Sm4: https://en.wikipedia.org/wiki/VR_Class_Sm4
 N4. en.wikipedia, VR Class Sm2: https://en.wikipedia.org/wiki/VR_Class_Sm2
 N5. Škoda Group, double-deck passenger cars (Finland) sheet: https://admin.skodagroup.com/wp-content/uploads/2024/09/DOUBLE-DECK-COACHES-EN.pdf
+N6. HSL, Sm5 trains and maintenance: https://www.hsl.fi/sites/default/files/uploads/sm5_trains_and_maintenance_0.pdf
 
 # Norway's trains (December 2026)
 
 From Entur's timetables of Vy, Flytoget, Go-Ahead Norge and SJ Nord (docs/trains-europe.md), modelled in
-`site/trains.mjs`, Bogen page "Züge Europa", section Norway. Few sizes could be confirmed [O1] [O2]: most are estimates.
+`site/trains.mjs`, Bogen page "Züge Europa", section Norway. Sizes from [O1] to [O4]; the car splits mostly estimates.
 
 | Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
 |---|---|---|---|---|
-| Class 73 (Adtranz "Signatur", tilting) [O1] | 4 cars, 108.48 m (cars about 27.12 m: estimate) | about 3.07 m, 4.1 m, 1.2 m (estimates) | near both ends of the end cars, one in the middle cars (estimate) | Vy, Go-Ahead (Sørlandsbanen), SJ Nord (Dovrebanen) |
-| Class 74 / 75 (Stadler FLIRT) [O2] | 5 cars on shared bogies, about 105.6 m (estimate) | 3.2 m, about 4.2 m, 0.8 m | one in the end cars, two in the middle cars | Vy; Go-Ahead's FLIRT on Jærbanen in its colours |
+| Class 73 (Adtranz "Signatur", tilting) [O1] | 4 cars: end cars 27.9 m, middle cars 26.32 m, 108.44 m (no.wikipedia; en.wikipedia 108.48 m) | about 3.07 m (estimate), 3.7 m (no.wikipedia), about 1.2 m (estimate) | near both ends of the end cars, one in the middle cars (estimate) | Vy, Go-Ahead (Sørlandsbanen), SJ Nord (Dovrebanen) |
+| Class 74 / 75 (Stadler FLIRT) [O2] [O3] | 5 cars on shared bogies, 105.5 m (no and de.wikipedia; Stadler's sheet of the same FLIRT Nordic for MTR Express; the split, end cars 23.2 m and middle 19.7 m, estimated) | 3.2 m, 4.38 m, 0.8 m (1.18 m over the bogies) | one in the end cars, two in the middle cars | Vy; Go-Ahead's FLIRT on Jærbanen in its colours |
 | Class 76 (FLIRT with a power car) [O2] | the Class 74 and a short diesel power car (about 4 m: estimate) | as the 74 | as the 74 | SJ Nord, Trønderbanen, Meråker and Røros lines |
-| Flytoget Class 78 (CAF Oaris) | 4 cars, about 107 m (estimate) | 3.2 m, 4.2 m, 0.8 m (estimates) | two a side per car (estimate) | |
-| El 18 and coaches | about 18.5 m and 7 coaches of about 26.5 m (estimates) | 3.0 m, 4.05 m | at both ends of a coach | Bergen line (F4), Flåm (R45), with Go-Ahead and SJ Nord too |
-| Di 4 and coaches | about 20.8 m (diesel) and 5 coaches (estimates) | as above | as above | Nordlandsbanen (F7), Raumabanen (R65) |
+| Flytoget Class 78 (CAF Oaris) [O4] | 4 cars, 102.25 m (CAF); cab cars 26.55 m and middle cars 24.575 m scaled from the Oaris brochure's 26.7 and 24.7 m | 2.954 m, 3.89 m (the Oaris brochure), 1.26 m (de.wikipedia) | two a side per car (estimate) | |
+| El 18 and coaches | 18.5 m over buffers (no, de and en.wikipedia) and 7 coaches of about 26.5 m (estimate) | 3.0 m, 4.05 m | at both ends of a coach | Bergen line (F4), Flåm (R45), with Go-Ahead and SJ Nord too |
+| Di 4 and coaches | 20.8 m (no and en.wikipedia; de.wikipedia 20.96 m) and 5 coaches (estimate) | as above | as above | Nordlandsbanen (F7), Raumabanen (R65) |
 
 Which type (`pickNo`, by the line, which also names the operator; estimates, not counted): Flytoget's FLY1 and FLY2 the
 Class 78; Go-Ahead's F5 half Class 73, half El 18 with coaches, R50 the Class 73, L5 the FLIRT; SJ Nord's F6 half and
@@ -620,22 +623,24 @@ lines the Class 74/75 (40 % two). Not modelled: the Class 72, the Class 93 diese
 Swedish trains (drawn as Vy's).
 
 O1. en.wikipedia, NSB Class 73: https://en.wikipedia.org/wiki/NSB_Class_73
-O2. en.wikipedia, NSB Class 74 (Classes 74, 75, 76): https://en.wikipedia.org/wiki/NSB_Class_74
+O2. en.wikipedia, NSB Class 74 (Classes 74, 75, 76): https://en.wikipedia.org/wiki/NSB_Class_74 ; no.wikipedia, Type 73, 74, 75
+O3. Stadler, FLIRT for MTR Express (105,500 mm, 3,200 mm, 4,380 mm): https://www.stadlerrail.com/api/docs/x/dcf633deef/flirt-200_mtr_en.pdf
+O4. CAF, Flytoget project page (102,250 mm): https://web.archive.org/web/20211018110717/https://www.caf.net/de/productos-servicios/proyectos/proyecto-detalle.php?p=276 ; CAF, Oaris brochure: https://admin.cafmobility.com/uploads/caf_alta_velocidad_oaris_flytoget_6f8a6cba6f.pdf
 
 # Spain's long-distance trains (December 2026)
 
 From Renfe's long-distance timetable (docs/trains-europe.md), modelled in `site/trains.mjs`, Bogen page "Züge Europa",
 section Spain. The product (AVE, AVLO, AVANT, Euromed, Intercity) from the route's name; no rolling stock in the data.
-Sizes are the classes' usual figures, most not confirmed in a source this time (estimates).
+Sizes from Renfe's fleet sheets [E1] where they exist, else Wikipedia.
 
 | Type | Cars, length over couplers | Width, roof | Notes |
 |---|---|---|---|
-| AVE S-103 (Siemens Velaro E) | 8 cars, 200.32 m (end cars 25.835 m, the others 24.775 m, as the ICE 3) | 2.95 m, 3.89 m | on the e320's Velaro body |
-| AVE S-100 (Alstom) | 2 power cars and 8 trailers, about 200 m | 2.9 m | on the TGV Réseau meshes |
-| AVE S-112 (Talgo 350.2) | 2 power cars of 20.0 m and 12 Talgo cars of 13.14 m, 197.68 m (estimate) | 2.96 m, cars 3.36 m | the long "pato" nose |
-| Alvia S-130 / S-730 (Talgo) | 2 power cars and 11 Talgo cars, 184.54 m (estimate) | as the S-112 | |
-| Avlo S-106 (Talgo Avril) | 2 power heads and 12 wide cars, about 203 m (estimate) | 3.2 m | violet |
-| Avant S-104 / S-114 (Alstom) | 4 cars, about 108 m (on the Class 73's meshes: estimate) | | |
+| AVE S-103 (Siemens Velaro E) [E1] | 8 cars, 200 m: end cars 25.675 m, the others 24.775 m | 2.95 m, 3.89 m | on the e320's Velaro body |
+| AVE S-100 (Alstom) | 2 power cars of 22.13 m, trailers 21.845 and 18.70 m: 200.15 m (en.wikipedia) | 2.904 m, 4.28 m | on the TGV Réseau meshes (200.19 m) |
+| AVE S-112 (Talgo 350) [E1] | 2 power cars, 10 Talgo cars of 13.14 m and 2 end cars of 13.89 m: 200 m (the power cars 20.41 m from the total; the sheet rounds them to 20 m) | power cars 2.96 m and 4.0 m, cars 2.942 m and 3.365 m, floor 0.756 m | the long "pato" nose |
+| Alvia S-130 / S-730 (Talgo) [E1] | power cars 20.749 m, 9 Talgo cars of 13.14 m and 2 end cars of 12.20 m: 184.158 m (the S-730 186 m with its generator vans, not drawn apart) | power cars 2.96 m and 4.03 m, cars as the S-112, floor 0.76 m | no doors on the end cars |
+| Avlo S-106 (Talgo Avril) | 2 power heads and 12 wide cars, 201.8 m (en.wikipedia; the split estimated) | 3.2 m (Railway Gazette) | violet |
+| Avant S-104 / S-114 (Alstom) [E1] | 4 cars: end cars 27.6 m, middle 25.9 m, 107.1 m | 2.92 m, 4.123 m, floor 1.25 m | the Class 73's nose and doors |
 
 Which type (`pickEs`, estimates, not counted): AVE Madrid to Barcelona S-103 60 %, S-112 40 %; to Sevilla, Málaga and
 Granada S-100 50 %, S-112 30 %, S-103 20 %; to Valencia, Alicante and Murcia S-112 60 %, S-100 40 %; to France the S-100;
@@ -643,14 +648,17 @@ elsewhere S-103 and S-112 40 % each, S-100 20 %; AVLO the S-106; AVANT the S-104
 Intercity the Alvia. Not modelled: the S-102 (drawn as the S-112, the same train), the S-120 / S-121, the S-114 apart,
 Media Distancia and Cercanías (not in the build yet), Iryo and Ouigo España (no open timetable).
 
+E1. Renfe's fleet sheets (renfeofamerica.com, Renfe's subsidiary; they write mm where they mean m): S-103 https://renfeofamerica.com/es/en/renfe-world-wide/fleet-of-trains/s-103 , S-102 / S-112 .../s-102-112 , S-130 .../s-130 , S-104 .../s-104
+
 # Ireland's trains (December 2026)
 
 From the NTA's GTFS of Irish Rail (docs/trains-europe.md), modelled in `site/trains.mjs` with `emu` (a multiple unit
 from its totals: car lengths, width, height, floor, door places), Bogen page "Züge Europa", section Ireland. All sizes
-are estimates from the classes' usual totals: 22000 InterCity railcars (CAF; cars about 23.6 and 23.1 m, 2.84 m wide,
-3.84 m high, floor 1.1 m; 3, 5 or two 3-car sets), DART 8100 (2-car units of 2 x 20.7 m, two or four coupled), 29000
-commuter railcars (4 cars of 20.3 m), the Enterprise (a 201, about 20.4 m, and seven De Dietrich coaches of about 23.2
-m). Irish Rail green below and silver; the DART its green; the Enterprise grey over navy. Which type (`pickIe`): DART
+from en.wikipedia (the 22000's and 8100's with references): 22000 InterCity railcars (Hyundai Rotem, not CAF: end cars
+23.2 m, middle 22.4 m, 2.84 m wide, 3.985 m high; Rotem's own page 23.2 x 2.84 x 4.005 m; floor 1.1 m estimated; 3, 5 or
+two 3-car sets), DART 8100 (2-car units of 2 x 20.49 m, 2.9 m wide; two or four coupled; the 8500 to 8520 are 4-car
+units, drawn as two 8100), 29000 commuter railcars (CAF: 4 cars, 81.46 m, 2.9 m wide, 3.985 m high), the Enterprise
+(a 201, 20.955 m, 2.64 m wide, and seven De Dietrich coaches of about 23.2 m: their length not found, estimate). Irish Rail green below and silver; the DART its green; the Enterprise grey over navy. Which type (`pickIe`): DART
 two units 40 %, four 60 %; InterCity to Cork the 22000 of 6 or 5 cars, the other InterCity 3 cars 50 %, 6 cars 30 %, 5
 cars 20 %; Dublin to Belfast the Enterprise; the commuter trains the 29000 70 %, a 3-car 22000 30 %. Not modelled: the
 2600 and 2800 railcars, the new DART+ (Alstom), NI Railways' own trains (not in this feed).
