@@ -145,7 +145,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   together on the narrower screens (Q400, ATR, CRJ and others)
 - Following a vehicle or an aircraft, a zoom step no longer makes the camera jump: after the mouse wheel's zoom the
   map stood still for a fifth of a second while the vehicle went on, then caught up with it, and the + and - keys and
-  buttons first paused and then jumped half the way
+  buttons first paused and then jumped half the way; a moment after the step the vehicle no longer shifts a little
+  either, and a followed bus stays in the middle as drawn in its lane, not 1.6 m beside it
+- After following ended, a tilted camera could again go down between the houses: following switched off the rule
+  that keeps the camera above the roofs for the rest of the visit
 
 ## 2026-12-06
 
