@@ -17,6 +17,13 @@ How to keep this file current:
   "Releases v1.0.x to v1.0.y." when the next day's heading is added (the tags are on the releases page).
 -->
 
+## 2026-12-08
+
+**Maps**
+- Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
+  ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
+  the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
+
 ## 2026-12-07
 
 Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
