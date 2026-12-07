@@ -13,8 +13,8 @@
 //
 // The answer to GET /?b=west,south,east,north&n=fi:12.45,no:601 (the trains' numbers in view per feed, the map asks
 // for them): { now, src: {id: {credit, licence, url, at}}, t: [[feed, number, seconds late or null, lon or null, lat or
-// null, seconds since 1970 of the reading]] }: the trains asked for by number, and every train with a position inside
-// the view.
+// null, seconds since 1970 of the reading]] }: the trains asked for by number (a feed is only
+// read while the map asks for its trains).
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
 
@@ -86,7 +86,7 @@ const ENTUR_CLIENT = env("RAIL_ENTUR_CLIENT", "tiny_maps-relay");
 // (how late it runs: at the first stop still ahead that the update names, else the trip's own delay)
 const lastDelay = (e) => (e.stops.length ? e.stops[0][1] : e.delay ?? null);
 // (the train number in an operator's trip id: SNCF's "OCESN6201F..." and the like, the first run of three to six digits)
-const numIn = (s) => (String(s || "").match(/(\d{3,6})/) || [])[1] || null;
+const numIn = (s) => { const m = String(s || "").match(/(\d{3,6})/); return m ? String(Number(m[1])) : null; };
 export const FEEDS = {
   // Finland: Fintraffic's Digitraffic, every train's GPS point (CC BY 4.0; 60 requests a minute per address without
   // the Digitraffic-User header, more with it; gzip is mandatory: Deno's fetch asks for it and unpacks it)
@@ -103,7 +103,7 @@ export const FEEDS = {
     credit: "Entur", licence: "NLOD 2.0", url: "https://developer.entur.org/",
     every: 20000, box: [4.5, 57.9, 31.2, 71.2],
     fetch: ["VYG", "FLT", "GOA"].map((ds) => ({ url: `https://api.entur.io/realtime/v1/gtfs-rt/vehicle-positions?datasource=${ds}`, headers: { "ET-Client-Name": ENTUR_CLIENT }, kind: "pb" })),
-    parse: (lists) => lists.flat().map((e) => ({ n: (String(e.vid || e.label || "").match(/^(\d+)/) || [])[1] || null, d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
+    parse: (lists) => lists.flat().map((e) => ({ n: (String(e.vid || e.label || "").match(/^(\d+)/) || [])[1] ? String(Number(String(e.vid || e.label).match(/^(\d+)/)[1])) : null, d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
   },
   // Spain: Renfe's GTFS-Realtime positions, Cercanías every 20 s and the long-distance trains (AVE, Alvia, Larga and
   // Media Distancia) every 15 s (CC BY 4.0); the number from the vehicle's label or the trip
@@ -204,15 +204,15 @@ export function createRailRelay(opts = {}) {
     const now = clock(), t = [], src = {};
     for (const id of O.sources) {
       const F = FEEDS[id], S = state[id];
-      const inView = !(F.box[2] < b[0] || F.box[0] > b[2] || F.box[3] < b[1] || F.box[1] > b[3]);
-      if (!inView && !asked[id]) continue;
+      // (only a feed whose trains the map asks for by number is read and answered: the map matches the trains of its
+      // own timetable by their numbers, a view over a country alone would read its feed for nothing)
+      if (!asked[id]) continue;
       S.wanted = now;
       // (a reading over five minutes old is not handed out)
       if (!S.at || now - S.at > 300000) continue;
       src[id] = { credit: F.credit, licence: F.licence, url: F.url, at: Math.round(S.at / 1000) };
       for (const [n, q] of S.trains) {
-        const there = q.x != null && q.x >= b[0] && q.x <= b[2] && q.y >= b[1] && q.y <= b[3];
-        if (there || asked[id]?.has(n)) t.push([id, n, q.d, q.x != null ? Math.round(q.x * 1e5) / 1e5 : null, q.y != null ? Math.round(q.y * 1e5) / 1e5 : null, q.ts ? Math.round(q.ts) : null]);
+        if (asked[id].has(n)) t.push([id, n, q.d, q.x != null ? Math.round(q.x * 1e5) / 1e5 : null, q.y != null ? Math.round(q.y * 1e5) / 1e5 : null, q.ts ? Math.round(q.ts) : null]);
       }
     }
     return reply(req, { now: Math.round(now / 1000), src, t }, 5);

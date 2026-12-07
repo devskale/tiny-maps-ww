@@ -189,10 +189,11 @@ export async function startRail(map, maplibregl, opts) {
   // fr, eu). rtOf(key): the credit of a trip's reading and whether it is a position, for the card
   const byId = new Map(), rtSeen = new Map();
   const RT_FEEDS = new Set(["fi", "no", "es", "fr", "eu"]);
-  const rtFeed = opts.rt ? async (asked, { view }) => {
+  // (only with a timetable in the build that the relay covers: else the trains stay by timetable, asking nobody)
+  const rtFeed = opts.rt && sources.some((s) => RT_FEEDS.has(s.id)) ? async (asked, { view }) => {
     const want = {}, of = [];
     for (const a of asked) {
-      const p = byId.get(a.pi), num = p?.nums?.[a.j], f = p?.fid?.find((x) => RT_FEEDS.has(x));
+      const p = byId.get(a.pi), raw = p?.nums?.[a.j], num = raw && /^\d+$/.test(String(raw)) ? String(Number(raw)) : raw, f = p?.fid?.find((x) => RT_FEEDS.has(x));
       if (!f || !num) continue;
       (want[f] ||= new Set()).add(String(num));
       of.push([a, f, String(num)]);
