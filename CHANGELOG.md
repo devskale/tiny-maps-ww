@@ -170,6 +170,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Riding along on a phone draws thirty frames a second, as following and flying along do, instead of every frame
   the screen has: half the work from above and beside the vehicle and in the driver's view. Looking round or zooming
   is still drawn on every frame, and "60 fps" in the settings keeps every frame throughout
+- Seen from further out, where a tram takes a tenth of a second to cross one pixel, the map is no longer drawn two
+  or three times for the same picture: over the inner city it is drawn about thirteen times a second instead of
+  sixty, close up as before. While the vehicle you ride along with stands at a stop, the camera stands too
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at

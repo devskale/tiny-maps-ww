@@ -4925,13 +4925,14 @@ function startRide(v) {
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
       const pinching = performance.now() - (riding.pinchAt || 0) < 250;
-      if (riding.free || (pinching && (riding.ego || riding.side))) {}
+      if (riding.free || (pinching && (riding.ego || riding.side))) { riding.sent = null; }
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
         // (the eye at 3 m at least: lower down, MapLibre's choice of tiles for a view that flat sometimes left the
         // ground in front empty, the picture's own colour under the houses; not in a driver's cab, whose eye is the driver's)
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], riding.cab ? c.alt : Math.max(3, c.alt), riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
+        const alt = riding.cab ? c.alt : Math.max(3, c.alt), cb = riding.bear + (riding.lookB || 0), cp = 84 + (riding.lookP || 0) + (riding.cab?.rest || 0);
+        rideCam(riding, [c.lng, c.lat, alt, cb, cp], () => map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], alt, cb, cp)));
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -4943,7 +4944,9 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        const zoom = back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch = back ? back.p + (55 - back.p) * e : 55;
+        if (pinching) riding.sent = null;
+        rideCam(riding, [center[0], center[1], zoom, pitch, riding.bear, riding.padS], () => map.jumpTo({ center, zoom, pitch, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } }));
       }
     // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
     // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
@@ -4990,7 +4993,8 @@ function sideCam(r, now, dt) {
   const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
   const pitch = Math.max(0, Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0)));
-  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+  const sb = r.sbear - 90 * g + (r.lookB || 0);
+  rideCam(r, [c.lng, c.lat, c.alt, sb, pitch], () => map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, sb, pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }));
 }
 // (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
 // there and from 16 m behind to 32 m ahead (the camera moves on with it: a house coming up lifts it in time, a cross
@@ -5145,6 +5149,15 @@ function egoSmooth(r, at, now) {
   if (off > 0.5) { x = zx + ((x - zx) * 0.5) / off; y = zy + ((y - zy) * 0.5) / off; }
   s.lng += x / kx; s.lat += y / ky;
   return s;
+}
+// the ride's camera, placed only where it changed: at a stop the vehicle stands and so does the camera, and placing it
+// again drew the whole map anew for the same picture (as following leaves it, see followStep). A hand or an ease
+// moving the map: placed as before. sig: where and how it looks, the first two in degrees
+function rideCam(r, sig, place) {
+  const was = r.sent;
+  if (was && !map.isMoving() && was.length === sig.length && sig.every((x, i) => Math.abs(x - was[i]) < (i < 2 ? 1e-9 : 1e-3))) return;
+  r.sent = sig;
+  try { place(); } catch {}
 }
 /* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
    kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
