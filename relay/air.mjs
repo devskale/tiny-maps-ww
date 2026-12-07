@@ -475,6 +475,7 @@ export function createRelay(opts = {}) {
     always: new Set((opts.always ?? env("AIR_ALWAYS", "")).split(",").map((s) => s.trim()).filter(Boolean)),
     gap: Math.max(1000, Number(opts.gap ?? env("AIR_GAP_MS", "1100")) || 1100),
     fallbackPerDay: Math.max(0, Math.min(7000, Number(opts.fallbackPerDay ?? env("AIR_FALLBACK_PER_DAY", "100")) || 0)),
+    lookupPerDay: Math.max(0, Math.min(400, Number(opts.lookupPerDay ?? env("AIR_LOOKUP_PER_DAY", "150")) || 0)),
     tracePerDay: Math.max(0, Math.min(7000, Number(opts.tracePerDay ?? env("AIR_TRACE_PER_DAY", "400")) || 0)),
     stateDir: opts.stateDir ?? env("AIR_STATE_DIR", ""),
     lolKey: opts.lolKey ?? env("ADSBLOL_KEY", ""),
@@ -1655,6 +1656,44 @@ export function createRelay(opts = {}) {
     });
     return { q, kind, note, ac, out: !ac.length && ["flight", "callsign", "reg", "hex"].includes(kind) };
   }
+  // a search the store cannot answer (the aircraft is where nobody looks, outside the grid's last reading): asked of
+  // adsb.lol by its callsign, registration or address, once, and the answer taken into the store, so the map can fly
+  // to it. adsb.lol, not adsb.fi: adsb.fi allows one request a second and the regions take that rhythm already.
+  // Within a budget of its own (AIR_LOOKUP_PER_DAY, 150), never under adsb.lol's own remaining 100, the same question
+  // not again within a minute
+  let lookupDay = "", lookupN = 0;
+  const lookupAt = new Map();
+  async function lookup(r) {
+    const qc = r.q.replace(/[\s-]/g, "");
+    const kind = r.kind === "callsign" || r.kind === "flight" ? "callsign" : r.kind;
+    if (!["callsign", "reg", "hex"].includes(kind) || (kind === "callsign" && !/^[A-Z]{3}[A-Z0-9]{1,5}$/.test(qc))) return false;
+    if (kind === "flight") return false;
+    const day = new Date(clock()).toISOString().slice(0, 10);
+    if (day !== lookupDay) { lookupDay = day; lookupN = 0; }
+    const key = kind + ":" + qc;
+    if (lookupN >= O.lookupPerDay || clock() - (lookupAt.get(key) ?? -1e15) < 60000) return false;
+    if (clock() < lolResetAt || (stats.lolRemaining != null && stats.lolRemaining < 100)) return false;
+    if (source || O.replay) return false;
+    lookupAt.set(key, clock()); lookupN++; stats.lookups = (stats.lookups || 0) + 1;
+    if (lookupAt.size > 500) lookupAt.delete(lookupAt.keys().next().value);
+    const path = kind === "hex" ? `hex/${qc.toLowerCase()}` : kind === "reg" ? `reg/${r.q.replace(/\s/g, "")}` : `callsign/${qc}`;
+    const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
+    if (O.lolKey) headers["api-auth"] = O.lolKey;
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const res = await fetch(`https://api.adsb.lol/v2/${path}`, { headers, signal: ctl.signal });
+      const rem = Number(res.headers.get("x-ratelimit-remaining"));
+      if (Number.isFinite(rem)) stats.lolRemaining = rem;
+      if (!res.ok) { await res.body?.cancel(); return false; }
+      const j = await res.json();
+      let now = Number(j.now) || clock() / 1000;
+      if (now > 1e12) now /= 1000;
+      const list = j.ac || j.aircraft || [];
+      if (!list.length) return false;
+      merge(list, now, "adsb.lol");
+      return true;
+    } catch { return false; } finally { clearTimeout(timer); }
+  }
   async function handle(req, info) {
     const url = new URL(req.url), base = opts.base || "";
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) || "/" : url.pathname;
@@ -1745,7 +1784,10 @@ export function createRelay(opts = {}) {
     }
     if (path === "/find") {
       const c = (url.searchParams.get("c") || "").split(",").map(Number);
-      return reply(req, find(url.searchParams.get("q") || "", c.length === 2 && c.every(Number.isFinite) ? c : null), 2);
+      const q = url.searchParams.get("q") || "", cc = c.length === 2 && c.every(Number.isFinite) ? c : null;
+      let r = find(q, cc);
+      if (r.out && await lookup(r)) r = find(q, cc);
+      return reply(req, r, 2);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();
