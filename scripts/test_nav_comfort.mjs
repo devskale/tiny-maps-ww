@@ -120,6 +120,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   const chips = await page.$$eval("#vc .vc-chip", (l) => l.map((x) => x.textContent));
   check("chips: the kinds of a stop", chips.includes("Supermarkt") && chips.includes("Apotheke") && chips.includes("Tankstelle"), chips.join(","));
   await shot(page, "05-stopp-chips");
+  await page.evaluate(() => { delete document.getElementById("navBottom").dataset.vcSaid; });
   await page.click('#vc .vc-chip[data-kind="apotheke"]');
   await page.waitForSelector("#vc .vc-row");
   check("chips: no listening after a tap", (await page.getAttribute("#vc", "data-state")) === "choice");

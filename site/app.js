@@ -2877,6 +2877,7 @@ function voiceCommands() {
     const b = $("navStop");
     b.setAttribute("aria-label", voiceCmd.text.kinds); b.title = voiceCmd.text.kinds; b.querySelector(".nav-label").textContent = voiceCmd.text.kinds;
     b.hidden = false;
+    if (nav.on) navFit(true);
     return voiceCmd;
   }).catch((err) => { voiceCmdLoad = null; throw err; });
 }
