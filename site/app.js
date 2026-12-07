@@ -10054,6 +10054,12 @@ if (WORLD) {
     });
     return { sets: out, tags, bbox: [...toMap([-width / 2, lo]), ...toMap([width / 2, hi])] };
   }
+  // (a saved view that does not show the island: the address kept the countries but its camera stood elsewhere on the
+  // globe, e.g. after a reload with an older address; the island is then fitted instead of left somewhere off-centre)
+  function offIsland(bb) {
+    const v = map.getBounds(), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+    return map.getZoom() < 3 || !(cx > v.getWest() && cx < v.getEast() && cy > v.getSouth() && cy < v.getNorth());
+  }
   async function apply(first, noFit) {
     ISLAND.clear(); for (const id of picked) ISLAND.add(id);
     document.dispatchEvent(new Event("island"));
@@ -10158,7 +10164,7 @@ if (WORLD) {
       const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding });
       if (cam?.zoom != null) map.setMinZoom(Math.max(baseMinZoom ?? 0, cam.zoom - 0.9));
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1400, maxZoom: 8 });
-    } else if (!noFit && (!first || !hadHash)) {
+    } else if (!noFit && (!first || !hadHash || offIsland(bb))) {
       const bb = placed ? placed.bbox : [...picked].map((id) => byId.get(id).mb || byId.get(id).bbox).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: landPad(), duration: reduceMotion || (first && LAND_BOX) ? 0 : 1400, maxZoom: 8 });
     }
