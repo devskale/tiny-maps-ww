@@ -60,6 +60,11 @@ v1.0.46 on.
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
   trains' timetable) no longer runs on every frame, and no church models load mid-flight
+- The A380 as Airbus draws it: the lower window row runs above the wing instead of behind it, both rows and all
+  eight doors where they are, the full width of the fuselage, the belly fairing under the wing, the wing lower at
+  the fuselage and bending out to its tips, and wingtip fences that no longer flicker
+- No more flickering at the wingtips of the A320, 737, A330neo, A350, 747 and other aircraft with winglets: the
+  wing no longer shows through them
 
 **Maps**
 - Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
