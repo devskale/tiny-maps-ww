@@ -1,0 +1,55 @@
+# The charging relay (relay/charge.mjs, docs/charging.md): E-Control's live status of Austria's charge points for the
+# map, behind the Cloudflare Tunnel as charge.nenaj.at. The API key is a systemd credential: /etc/charge/econtrol.key
+# (root, 600) is handed to this service alone under $CREDENTIALS_DIRECTORY and never appears in the environment, the
+# command line or a log.
+#   install -m 644 relay/charge-relay.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now charge-relay
+[Unit]
+Description=tiny maps charging relay (E-Control live status)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=charge
+Group=charge
+WorkingDirectory=/opt/charge
+LoadCredential=econtrol.key:/etc/charge/econtrol.key
+StateDirectory=charge
+StateDirectoryMode=0700
+Environment=CHARGE_PORT=8791
+Environment=CHARGE_HOST=127.0.0.1
+Environment=CHARGE_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at
+Environment=CHARGE_REFERER=https://maps.nenaj.at/
+Environment=CHARGE_TRUST_PROXY=1
+Environment=CHARGE_PER_HOUR=1500
+Environment=DENO_NO_UPDATE_CHECK=1
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=api.e-control.at,127.0.0.1:8791 --allow-env --allow-read=/opt/charge,/var/lib/charge,/run/credentials --allow-write=/var/lib/charge /opt/charge/relay/charge.mjs
+Restart=always
+RestartSec=5
+MemoryMax=300M
+UMask=0077
+
+# hardening (as the aircraft and train relays, and more: it holds a secret)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# (no MemoryDenyWriteExecute: V8's JIT needs writable code pages)
+
+[Install]
+WantedBy=multi-user.target

@@ -27,6 +27,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
+- **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
+  when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
+  navigation list the free ones near you, at the destination or on the way, and take one as a stop
+  (see [docs/charging.md](docs/charging.md)).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca](https://github.com/n4ze3m/tiny-voca)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
@@ -163,7 +167,11 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
   The pages and all other files are served as they are; `worker.js` asks the route, trip and address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of
   Cloudflare Workers, and when its daily limit is reached the maps still open and say what is paused.
 - **One relay for the aircraft.** `relay/air.mjs` (Deno) runs on a small server of mine and asks adsb.fi, at most once
-  every two seconds for everyone together, about the areas maps are looking at; every open map reads from it.- **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
+  every two seconds for everyone together, about the areas maps are looking at; every open map reads from it.
+- **One relay for the chargers.** `relay/charge.mjs` (Deno) holds the E-Control key on the same server, reads the
+  charge points' status for everyone together (at most 1,500 requests an hour) and hands each map only the chargers
+  it shows.
+- **No build step for the page.** `site/app.js` is a plain ES module. Every deploy stamps the file addresses with a
   version, so browsers can keep files for a year and still get a new deploy at once.
 
 ## Run it yourself
@@ -286,6 +294,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap; the
   airports' QNH in the cockpit from METARs of the [NOAA Aviation Weather Center](https://aviationweather.gov) (public
   domain, not subject to copyright).
+- Chargers' live status and prices: Datenquelle: E-Control ([Ladestellenverzeichnis](https://www.ladestellen.at)),
+  under E-Control's terms of use for its API, not an open licence: shown on these maps only, never passed on. The
+  E-Control logo (`site/e-control.png`) is theirs, shown as their terms ask.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - The Miniatur look: aerial photos from [basemap.at](https://basemap.at) and, in Vienna, Stadt Wien (both CC BY 4.0);
   on the world map [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus
