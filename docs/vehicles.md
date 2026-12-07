@@ -541,3 +541,27 @@ N2. en.wikipedia, VR Class Sm5: https://en.wikipedia.org/wiki/VR_Class_Sm5
 N3. en.wikipedia, VR Class Sm4: https://en.wikipedia.org/wiki/VR_Class_Sm4
 N4. en.wikipedia, VR Class Sm2: https://en.wikipedia.org/wiki/VR_Class_Sm2
 N5. Škoda Group, double-deck passenger cars (Finland) sheet: https://admin.skodagroup.com/wp-content/uploads/2024/09/DOUBLE-DECK-COACHES-EN.pdf
+
+# Norway's trains (December 2026)
+
+From Entur's timetables of Vy, Flytoget, Go-Ahead Norge and SJ Nord (docs/trains-europe.md), modelled in
+`site/trains.mjs`, Bogen page "Züge Europa", section Norway. Few sizes could be confirmed [O1] [O2]: most are estimates.
+
+| Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
+|---|---|---|---|---|
+| Class 73 (Adtranz "Signatur", tilting) [O1] | 4 cars, 108.48 m (cars about 27.12 m: estimate) | about 3.07 m, 4.1 m, 1.2 m (estimates) | near both ends of the end cars, one in the middle cars (estimate) | Vy, Go-Ahead (Sørlandsbanen), SJ Nord (Dovrebanen) |
+| Class 74 / 75 (Stadler FLIRT) [O2] | 5 cars on shared bogies, about 105.6 m (estimate) | 3.2 m, about 4.2 m, 0.8 m | one in the end cars, two in the middle cars | Vy; Go-Ahead's FLIRT on Jærbanen in its colours |
+| Class 76 (FLIRT with a power car) [O2] | the Class 74 and a short diesel power car (about 4 m: estimate) | as the 74 | as the 74 | SJ Nord, Trønderbanen, Meråker and Røros lines |
+| Flytoget Class 78 (CAF Oaris) | 4 cars, about 107 m (estimate) | 3.2 m, 4.2 m, 0.8 m (estimates) | two a side per car (estimate) | |
+| El 18 and coaches | about 18.5 m and 7 coaches of about 26.5 m (estimates) | 3.0 m, 4.05 m | at both ends of a coach | Bergen line (F4), Flåm (R45), with Go-Ahead and SJ Nord too |
+| Di 4 and coaches | about 20.8 m (diesel) and 5 coaches (estimates) | as above | as above | Nordlandsbanen (F7), Raumabanen (R65) |
+
+Which type (`pickNo`, by the line, which also names the operator; estimates, not counted): Flytoget's FLY1 and FLY2 the
+Class 78; Go-Ahead's F5 half Class 73, half El 18 with coaches, R50 the Class 73, L5 the FLIRT; SJ Nord's F6 half and
+half as Go-Ahead's, F7 and R65 the Di 4 with coaches, R60 and R70 to R75 the Class 76; Vy's F4 and R45 the El 18 with
+coaches, R40, L4, RE20, RX20 and F1 the Class 73 (30 % two), the other RE and RX two Class 74 half the time, the L and R
+lines the Class 74/75 (40 % two). Not modelled: the Class 72, the Class 93 diesel (R65: drawn as the Di 4), Vy Tåg's
+Swedish trains (drawn as Vy's).
+
+O1. en.wikipedia, NSB Class 73: https://en.wikipedia.org/wiki/NSB_Class_73
+O2. en.wikipedia, NSB Class 74 (Classes 74, 75, 76): https://en.wikipedia.org/wiki/NSB_Class_74

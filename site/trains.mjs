@@ -694,6 +694,67 @@ export function define(K) {
   T.VRICp = { ...T.VRIC, label: "InterCity double-deck, cab car in front", parts: cabFirst(SR3, 18.38, edCars(6)) };
   T.VRIC2 = { ...T.VRIC, label: "InterCity double-deck (VR Sr2 and Ed coaches)", parts: lokFirst(SR2, 18.36, edCars(6)) };
   T.VRNIGHT = { ...T.VRIC, label: "Night train (VR Sr2 and double-deck sleepers)", short: "Yöjuna", parts: lokFirst(SR2, 18.36, Array.from({ length: 9 }, () => [ED_M, 25.8, { joint: GANG_DD }])) };
+
+  /* ---------- Norway's trains (docs/vehicles.md, "Norway's trains"; Bogen page "Züge Europa", section Norway).
+     Liveries as colour zones: Vy white over its green, Go-Ahead white over blue, SJ Nord graphite, Flytoget silver
+     ---------- */
+  const VYL = { c1: L("#F1F3F2"), c2: L("#C5CACB"), c3: L("#1F7A52") };
+  const GOAL = { c1: L("#F1F2F4"), c2: L("#C5C9CE"), c3: L("#16407A") };
+  const SJNL = { c1: L("#3A3E45"), c2: L("#9DA2A8"), c3: L("#24272C") };
+  const FLYL = { c1: L("#BCC1C5"), c2: L("#A9AEB2"), c3: L("#3B3F45") };
+  /* the Class 73 (Adtranz "Signatur", tilting): four cars, 108.48 m (cars about 27.1 m: estimate), about 3.07 m wide,
+     4.1 m high, floor about 1.2 m (estimates); a door a side near each end of the end cars, one in the middle cars */
+  const N73 = { w: 3.07, H: 3.95, zb: 0.95, r: 0.6 };
+  const n73Strips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [1.9, MT.PAINT], [2.75, MT.WIN], [N73.H - N73.r, MT.PAINT]];
+  const N73_NOSE = nose({ len: 3.4, plan: 0.34, drop: 0.42, rake: 1.9, zw: 1.25, chin: 0.25, curve: 1.0, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 1.95, 3.0, MT.GLASS, 0.012], [0.62, 1.02, 1.25, 1.4, MT.LAMP, 0.02]] });
+  const n73Door = (a) => door(a, 0.9, 1.2, 3.15, MT.PAINT3);
+  const N73_E = car("rlN73E", { ...N73, len: 26.67, strips: n73Strips, front: N73_NOSE, doors: [n73Door(26.67 - 7.5), n73Door(1.6)], roof: [[3.0, 9.0, 0.9, 0.25]], bogies: [26.67 / 2 - 9.5, 26.67 / 2 + 9.5],
+    base: 2.7, wr: 0.45, sign: [26.67 - 9.6, 26.67 - 8.1, 2.8, 3.0] });
+  const N73_M = car("rlN73M", { ...N73, len: 26.67, strips: n73Strips, doors: [n73Door(1.6)], roof: [[3.0, 6.0, 0.85, 0.22]], bogies: [26.67 / 2 - 9.5, 26.67 / 2 + 9.5], base: 2.7, wr: 0.45, panto: [13.4] });
+  const n73 = (first = true, last = true, gapAfter = 0) => unit([[N73_E, 26.67, { axle: 0.15 }], [N73_M, 26.67], [N73_M, 26.67, { rev: true }], [N73_E, 26.67, { axle: 0.15 }]], first, last, gapAfter);
+  T.N73 = { kind: "rail", label: "Class 73 (Vy)", short: "Type 73", w: N73.w, h: N73.H + 0.6, parts: n73(), ...VYL };
+  T.N73x2 = { ...T.N73, label: "Class 73, two units (Vy)", parts: [...n73(true, false, 1.0), ...n73(false, true, 0)] };
+  T.N73G = { ...T.N73, label: "Class 73 (Go-Ahead Norge)", ...GOAL };
+  T.N73S = { ...T.N73, label: "Class 73 (SJ Nord)", ...SJNL };
+  /* the Class 74 / 75 (Stadler FLIRT, Vy): five cars on shared bogies, about 105.6 m (end cars about 23.2 m, middle
+     19.73 m: estimates), 3.2 m wide, about 4.2 m high, floor 0.8 m; doors per car as the FLIRT's. The Class 76 the
+     same with a power car for diesel running (SJ Nord, Trønderbanen; estimate: 4.0 m short car) */
+  const N74 = { w: 3.2, H: 4.15, zb: 0.5, r: 0.6 };
+  const n74Strips = [[0.75, MT.DARK], [1.45, MT.PAINT3], [2.5, MT.WIN], [N74.H - N74.r, MT.PAINT]];
+  const N74_NOSE = nose({ len: 2.6, plan: 0.24, drop: 0.24, rake: 1.25, zw: 1.35, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.1, 1.1, 1.55, 3.15, MT.GLASS, 0.012], [-0.8, 0.8, 2.95, 3.13, MT.SIGN, 0.03], [0.76, 1.16, 1.05, 1.2, MT.LAMP, 0.02]] });
+  const n74Door = (a) => door(a, 1.3, 0.8, 2.8, MT.PAINT3);
+  const N74_E = car("rlN74E", { ...N74, len: 22.9, strips: n74Strips, front: N74_NOSE, doors: [n74Door(11.5)], roof: [[22.9 - 4.4, 22.9 - 1.4, 0.9, 0.26], [4.0, 9.0, 0.85, 0.3]], bogies: [22.9 - 3.0, 0], base: 2.5, wr: 0.42,
+    sign: [22.9 - 5.4, 22.9 - 3.9, 2.6, 2.82] });
+  const n74Mid = (name, panto) => car(name, { ...N74, len: 19.43, strips: n74Strips, doors: [n74Door(5.0), n74Door(14.4)], roof: [[6.0, 13.0, 0.9, 0.3]], bogies: [0, 19.43], base: 2.5, wr: 0.42, panto: panto ? [9.7] : [] });
+  const N74_M = n74Mid("rlN74M", false), N74_P = n74Mid("rlN74P", true);
+  const N76_D = car("rlN76D", { ...N74, len: 3.7, strips: [[0.75, MT.DARK], [N74.H - N74.r, MT.PAINT3]], roof: [[0.6, 3.1, 1.2, 0.35]], bogies: [0, 3.7], base: 2.5, wr: 0.42 });
+  const n74 = (first = true, last = true, gapAfter = 0, diesel = false) => unit([[N74_E, 22.9, { axle: 0.08, gap: 0.3 }], [N74_M, 19.43, { axle: 0, gap: 0.3 }], ...(diesel ? [[N76_D, 3.7, { axle: 0, gap: 0.3 }]] : []),
+    [N74_P, 19.43, { axle: 0, gap: 0.3 }], [N74_M, 19.43, { axle: 0, gap: 0.3 }], [N74_E, 22.9, { axle: 0.08 }]], first, last, gapAfter);
+  T.N74 = { kind: "rail", label: "Class 74 / 75 (Stadler FLIRT, Vy)", short: "Type 74/75", w: N74.w, h: N74.H + 0.6, parts: n74(), ...VYL };
+  T.N74x2 = { ...T.N74, label: "Class 74 / 75, two units (Vy)", parts: [...n74(true, false, 1.0), ...n74(false, true, 0)] };
+  T.N74G = { ...T.N74, label: "FLIRT (Go-Ahead Norge, Class 75)", ...GOAL };
+  T.N76 = { ...T.N74, label: "Class 76 (Stadler FLIRT with a power car, SJ Nord)", short: "Type 76", parts: n74(true, true, 0, true), ...SJNL };
+  /* Flytoget's Class 78 (CAF Oaris): four cars, about 107 m (cars about 26.75 m: estimates), 3.2 m wide, 4.2 m high,
+     floor about 0.8 m; two doors a side per car */
+  const F78_E = car("rlF78E", { ...N74, len: 26.3, strips: n74Strips, front: N74_NOSE, doors: [n74Door(26.3 - 8.5), n74Door(5.5)], roof: [[4.0, 10.0, 0.9, 0.3]], bogies: [26.3 - 3.4, 3.4], base: 2.6, wr: 0.42,
+    sign: [26.3 - 5.6, 26.3 - 4.1, 2.6, 2.82] });
+  const F78_M = car("rlF78M", { ...N74, len: 26.3, strips: n74Strips, doors: [n74Door(6.0), n74Door(20.45)], roof: [[9.0, 17.0, 0.9, 0.3]], bogies: [3.4, 26.3 - 3.4], base: 2.6, wr: 0.42, panto: [13.2] });
+  T.FLY78 = { kind: "rail", label: "Flytoget Class 78 (CAF Oaris)", short: "Type 78", w: N74.w, h: N74.H + 0.6, ...FLYL,
+    parts: unit([[F78_E, 26.3, { axle: 0.12 }], [F78_M, 26.3], [F78_M, 26.3, { rev: true }], [F78_E, 26.3, { axle: 0.12 }]], true, true, 0) };
+  /* the long-distance trains on the Bergen, Dovre and Sørland lines: an El 18 (SLM, about 18.5 m, as the Re 460) and
+     seven coaches (B7 and the like, about 26.5 m: estimates); on the Nordland and Rauma lines a Di 4 (diesel, about
+     20.8 m: estimate) */
+  const N_CO = car("rlNorCo", { ...CO, w: 3.0, len: 25.9, strips: coStrips, doors: [door(0.8, 0.8, 1.2, 3.15), door(25.1, 0.8, 1.2, 3.15)], bogies: [25.9 / 2 - 9.5, 25.9 / 2 + 9.5], base: 2.5, under: [6.5, 19.4, 0.6] });
+  const EL18 = loco("rlEl18", 17.9, [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], LOKF(1.0));
+  // (a diesel: no pantographs, the engine's hatches and exhausts on the roof)
+  const DI4 = car("rlDi4", { ...LOK, len: 20.2, strips: [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], front: LOKF(1.2), back: LOKF(1.2), doors: [door(20.2 - 2.4, 0.7, 1.3, 3.2), door(2.4, 0.7, 1.3, 3.2)],
+    roof: [[4.0, 16.2, 0.85, 0.2]], tanks: [[9.6, 10.6, 0.5, LOK.H + 0.15, 0.14]], bogies: [10.1 - 6.0, 10.1 + 6.0], base: 2.6, wr: 0.55, under: [6.0, 14.2, 0.6] });
+  T.NEL18 = { kind: "rail", label: "El 18 and coaches (Vy)", short: "El 18", w: 3.0, h: CO.H + 0.5, parts: lokFirst(EL18, 17.9, Array.from({ length: 7 }, () => [N_CO, 25.9])), ...VYL };
+  T.NEL18G = { ...T.NEL18, label: "El 18 and coaches (Go-Ahead Norge)", ...GOAL };
+  T.NEL18S = { ...T.NEL18, label: "El 18 and coaches (SJ Nord)", ...SJNL };
+  T.NDI4 = { kind: "rail", label: "Di 4 and coaches (SJ Nord, diesel)", short: "Di 4", w: 3.0, h: CO.H + 0.5, parts: lokFirst(DI4, 20.2, Array.from({ length: 5 }, () => [N_CO, 25.9])), ...SJNL };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
   for (const [k, t] of Object.entries(T)) t.short ??= SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
@@ -816,6 +877,23 @@ function pickFi(p) {
   if (c === "HL") return /^[RZDT]$/.test(line) ? [["SM5", 0.4], ["SM5x2", 0.2], ["SM4", 0.4]] : [["SM5", 0.65], ["SM5x2", 0.35]];
   return [["SM4", 0.6], ["SM2", 0.4]];
 }
+// Norway's trains (docs/vehicles.md, "Norway's trains: which type where"): by the line, which names the operator too
+// (Go-Ahead: F5, R50, L5; SJ Nord: F6, F7, R60 to R75; Flytoget: FLY); estimates, not counted
+function pickNo(p) {
+  if (!(p.fid || []).includes("no")) return null;
+  const line = String(p.rs || p.line || "");
+  if (/^FLY/.test(line)) return [["FLY78", 1]];
+  if (line === "F5") return [["N73G", 0.5], ["NEL18G", 0.5]];
+  if (line === "R50") return [["N73G", 1]];
+  if (line === "L5") return [["N74G", 0.6], ["N74", 0.4]];
+  if (line === "F6") return [["N73S", 0.5], ["NEL18S", 0.5]];
+  if (line === "F7" || line === "R65") return [["NDI4", 1]];
+  if (/^R(60|7\d)$/.test(line)) return [["N76", 1]];
+  if (line === "F4" || line === "R45") return [["NEL18", 1]];
+  if (/^(R40|L4|RE20|RX20|F1)$/.test(line)) return [["N73", 0.7], ["N73x2", 0.3]];
+  if (/^RE|^RX/.test(line)) return [["N74", 0.5], ["N74x2", 0.5]];
+  return [["N74", 0.6], ["N74x2", 0.4]];
+}
 // France's and Eurostar's trains (docs/vehicles.md, "France's trains: which type where"): by SNCF's service (rs: TGV
 // INOUI, OUIGO, Lyria, Intercités), the route and, for Eurostar, its agency (the Channel trains or the continental
 // ones). Estimates from the operators' fleets in December 2026, not counted
@@ -849,7 +927,7 @@ function pickFr(p) {
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickFi(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFi(p) || pickNo(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {

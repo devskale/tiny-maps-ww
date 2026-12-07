@@ -104,6 +104,22 @@ FEEDS = {
         "keep": "all", "side": "right",
         "draft": True,
     },
+    # Norway: Entur's GTFS per operator (NLOD 2.0; the header ET-Client-Name asked for): Vy (with Vy Tåg's Swedish
+    # trains), Flytoget, Go-Ahead Norge, SJ Nord, put together (rail_europe.py fetch, parts). Trains only; own courses
+    # with distances, stop points per track (NSR:Quay, platform_code). No trip_short_name: the line in
+    # route_short_name ("R14", "F4", "FLY1"; its letters the category, F the long-distance trains), the train number
+    # the first number of the trip's id ("VYG:ServiceJourney:1002_791877-R": 1002; Flytoget's "1-2614-..": 2614)
+    "no": {
+        "name": "Entur",
+        "parts": [f"https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_{o}-aggregated-gtfs.zip" for o in ("vyg", "flt", "goa", "sjn")],
+        "headers": {"ET-Client-Name": "tiny_maps-build"},
+        "page": "https://developer.entur.org/stops-and-timetable-data",
+        "credit": "Entur", "licence": "NLOD 2.0", "licence_url": "https://data.norge.no/nlod/en/2.0",
+        "source": "https://developer.entur.org/stops-and-timetable-data",
+        "tz": "Europe/Oslo", "country": "NOR", "owner": ["NOR"], "numbers": "line", "num_re": r"ServiceJourney:(?:\d+-)?(\d+)[_-]",
+        "shapes": "feed", "keep": "all", "side": "left",
+        "draft": True,
+    },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
     # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
     "eu": {

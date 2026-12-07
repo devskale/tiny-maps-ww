@@ -62,7 +62,7 @@ def download(url, out, headers=None):
 
 def fetch(fid, conf):
     out = HOME / fid / "gtfs.zip"
-    if "{year}" in conf["url"]:
+    if "{year}" in conf.get("url", ""):
         # (one file a timetable year, named by it: next year's first, from the timetable change in December)
         y = dt.date.today().year
         for year in (y + 1, y):
@@ -72,6 +72,42 @@ def fetch(fid, conf):
             except urllib.error.HTTPError as e:
                 log(fid, year, e.code)
         raise RuntimeError(f"{fid}: no timetable file")
+    if conf.get("parts"):
+        # (one feed from several files of the same publisher, Entur's per operator: their rows put together, a row
+        # two of them share (a stop, a calendar day) once)
+        import csv, io
+        files = []
+        for i, url in enumerate(conf["parts"]):
+            p = HOME / fid / "parts" / f"{i}.zip"
+            download(url, p, conf.get("headers"))
+            files.append(zipfile.ZipFile(p))
+        names = sorted({os.path.basename(n) for z in files for n in z.namelist() if n.endswith(".txt")})
+        with zipfile.ZipFile(str(out) + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as w:
+            for name in names:
+                heads, seen = [], set()
+                for z in files:
+                    n = next((m for m in z.namelist() if os.path.basename(m) == name), None)
+                    if n:
+                        with z.open(n) as f:
+                            heads += [h for h in next(csv.reader(io.TextIOWrapper(f, "utf-8-sig"))) if h not in heads]
+                with w.open(name, "w") as raw, io.TextIOWrapper(raw, "utf-8", newline="") as o:
+                    cw = csv.DictWriter(o, fieldnames=heads)
+                    cw.writeheader()
+                    for z in files:
+                        n = next((m for m in z.namelist() if os.path.basename(m) == name), None)
+                        if not n:
+                            continue
+                        with z.open(n) as f:
+                            for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
+                                if name in ("stops.txt", "agency.txt", "calendar_dates.txt", "calendar.txt", "feed_info.txt", "transfers.txt"):
+                                    k = tuple(r.values())
+                                    if k in seen:
+                                        continue
+                                    seen.add(k)
+                                cw.writerow(r)
+        os.replace(str(out) + ".part", out)
+        log(fid, "put together from", len(files), "files")
+        return out
     download(conf["url"], out, conf.get("headers"))
     return out
 

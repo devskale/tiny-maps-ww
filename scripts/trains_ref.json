@@ -3510,5 +3510,194 @@
     ]
    }
   ]
+ },
+ "rlN73": {
+  "title": "Class 73: 4 cars, 108.48 m (car lengths, width, height estimated)",
+  "H": 4.1,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 27.12,
+    "doors": [
+     7.8,
+     25.5
+    ]
+   },
+   {
+    "label": "car",
+    "len": 27.12,
+    "doors": [
+     25.5
+    ]
+   },
+   {
+    "label": "car",
+    "len": 27.12,
+    "doors": [
+     1.6
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 27.12,
+    "doors": [
+     1.6,
+     19.3
+    ]
+   }
+  ]
+ },
+ "rlN74": {
+  "title": "Class 74 / 75 (FLIRT): 5 cars, about 105.6 m (estimates)",
+  "H": 4.2,
+  "floor": 0.8,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 23.2,
+    "doors": [
+     11.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 23.2,
+    "doors": [
+     11.65
+    ]
+   }
+  ]
+ },
+ "rlFLY78": {
+  "title": "Flytoget Class 78 (CAF Oaris): 4 cars, about 107 m (estimates)",
+  "H": 4.2,
+  "floor": 0.8,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 26.75,
+    "doors": [
+     8.65,
+     21.1
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.75,
+    "doors": [
+     6.15,
+     20.6
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.75,
+    "doors": [
+     6.15,
+     20.6
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 26.75,
+    "doors": [
+     5.65,
+     18.1
+    ]
+   }
+  ]
+ },
+ "rlNEL18": {
+  "title": "El 18 and 7 coaches (estimates)",
+  "H": 4.05,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "El 18",
+    "len": 18.5,
+    "doors": []
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   }
+  ]
  }
 }

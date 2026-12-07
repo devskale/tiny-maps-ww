@@ -15,7 +15,9 @@ const CAT_COLOUR = { S: "#1F6FBF", R: "#58646E", RB: "#58646E", SP: "#58646E", E
   // (France and Eurostar: the TGV in SNCF's plum, OUIGO its pink, the Intercités night trains night blue, Eurostar its navy)
   TGV: "#5B2A4E", OUIGO: "#D6247C", ICN: "#1E2D55", EST: "#1B2F5E",
   // (Finland: the Pendolino and the InterCity in VR's green, the night train night blue, HSL's commuter trains purple)
-  PEN: "#2E7D3A", PYO: "#1E2D55", HL: "#8C4799" };
+  PEN: "#2E7D3A", PYO: "#1E2D55", HL: "#8C4799",
+  // (Norway: the long-distance trains (F) in Vy's dark green, the airport express in Flytoget's graphite)
+  F: "#1F5E45", FLY: "#3B3F45" };
 export const railColour = (cat) => CAT_COLOUR[cat] || "#58646E";
 const LAT = 47.6, KY = 110540;
 // (metres per degree of longitude at a latitude: as site/vehicles.mjs measures the trains' courses, segment by
