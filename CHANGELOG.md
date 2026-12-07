@@ -45,6 +45,9 @@ v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
+  all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
+  live one to follow it; the card's "flown today" rows open it too
 - The flight search also finds aircraft nobody is looking at right now (by callsign, registration or
   transponder address)
 - A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
