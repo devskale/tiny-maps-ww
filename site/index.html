@@ -167,6 +167,8 @@
         <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
         <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
         <label class="set-row" id="rowChime"><span>Signalton</span><input type="checkbox" id="setChime" class="switch"></label>
+        <label class="set-row" id="rowWake" hidden><span>Auf „Hey Maps“ hören (Experiment)</span><input type="checkbox" id="setWake" class="switch" aria-describedby="noteWake"></label>
+        <p class="set-note" id="noteWake" hidden>Ein Experiment: Sag während der Navigation „Hey Maps“ und dann, was du brauchst. Es überhört das manchmal und kann auch auf Gespräche oder das Radio reagieren. Das Mikrofon ist nur offen, solange die Navigation läuft. Alles wird auf deinem Gerät erkannt, nichts wird aufgenommen oder gesendet.</p>
         <label class="set-row" id="rowAccess"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
         <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
         <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
@@ -274,7 +276,7 @@
       <svg class="ctx-copy" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4.6V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       <span class="ctx-done" aria-hidden="true">Kopiert</span>
     </button>
-    <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button>
+    <button type="button" role="menuitem" id="ctxStart">Start hier</button><button type="button" role="menuitem" id="ctxGoal">Ziel hier</button><button type="button" role="menuitem" id="ctxStop" hidden>Als Stopp hinzufügen</button>
   </div>
 
   <section class="share-menu" id="shareMenu" hidden role="dialog" aria-labelledby="shareTitle">
