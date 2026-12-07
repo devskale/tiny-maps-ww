@@ -428,7 +428,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* (a phone: the turn card on a band of its colour from the screen's top edge across the whole width, so the map's
    names never peek out above or beside it) */
 @media (max-width: 640px) {
-  .nav-top::before { content: ""; position: absolute; z-index: -1; left: -50vw; right: -50vw; top: -200px; bottom: -6px; background: var(--hud-solid); pointer-events: none; }
+  .nav-top::before { content: ""; position: absolute; z-index: -1; left: -50vw; right: -50vw; top: -200px; bottom: -6px; background: rgb(9 15 26); pointer-events: none; }
 }
 /* (looking around while navigating: an arrow at the edge of the free part of the screen points to your dot) */
 .nav-edge { position: fixed; left: 0; top: 0; z-index: 6; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--route); color: #fff; box-shadow: 0 4px 12px rgb(10 18 30 / .4); }
