@@ -24,8 +24,9 @@ function legacyTarget(slug, url) {
 // Per-address limits for the interfaces, per minute. Kept in this isolate's memory, so they are a guard against
 // runaway scripts and bots, not an exact count; the hard limit belongs in front of the Worker (a Cloudflare rate
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
-// address search allows more, as it answers while someone types (cached answers count too).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 40, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+// address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
+// 150 ms after a key, answered by our own search, relay/geocoder).
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
 const seen = new Map();
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
@@ -563,9 +564,14 @@ async function photon(q, box, world, lang) {
   const want = q.match(/\d+[a-z]?/i)?.[0]?.toLowerCase();
   const low = (t) => (t || "").toLowerCase();
   const seen = new Set(), list = [];
-  for (const f of (await up.json().catch(() => ({}))).features || []) {
+  const feats = (await up.json().catch(() => ({}))).features || [];
+  const placeOf = (p) => [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
+  // the words of the search that name a town: those in the place of one of the answers ("Linz" of "Hauptplatz 1 Linz");
+  // a misspelt word ("Stefansplatz") or one written apart ("Mariahilferstraße") names none
+  const towns = low(q).split(/[\s,]+/).filter((x) => x.length > 2 && !/\d/.test(x) && feats.some((f) => low(placeOf(f.properties || {})).includes(x)));
+  for (const f of feats) {
     const p = f.properties || {}, street = [p.street, p.housenumber].filter(Boolean).join(" ");
-    const place = [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
+    const place = placeOf(p);
     const name = p.name || street || place;
     if (!name) continue;
     const k = [name, street, place].join("|");
@@ -573,12 +579,14 @@ async function photon(q, box, world, lang) {
     seen.add(k);
     // a typed house number: the address itself first, then what is at it, then the rest
     // a word of the search that is not in the name or street names the town ("Hauptplatz 1 Linz"): that town first
-    const words = low(q).split(/[\s,]+/).filter((w) => w.length > 2 && !/\d/.test(w) && !low(name + " " + street).includes(w));
-    const town = words.length && !words.every((w) => low(place).includes(w)) ? 10 : 0;
-    // the city you are looking at first: a hit more than 20 km from the middle of the view goes behind (a town
-    // named in the search still wins, see above)
+    const words = towns.filter((x) => !low(name + " " + street).includes(x));
+    const named = words.length > 0 && words.every((x) => low(place).includes(x));
+    const town = words.length && !named ? 10 : 0;
+    // the city you are looking at first: a hit more than 20 km from the middle of the view goes behind (not when the
+    // search names its town, see above; a city, town or village searched by its name is never far)
     const [lon, lat] = f.geometry.coordinates;
-    const far = box && !world && Math.hypot((lon - (w + e) / 2) * 74, (lat - (s + n) / 2) * 111) > 20 ? 5 : 0;
+    const isTown = p.osm_key === "place" && ["city", "town", "village"].includes(p.osm_value);
+    const far = box && !world && !isTown && !named && Math.hypot((lon - (w + e) / 2) * 74, (lat - (s + n) / 2) * 111) > 20 ? 5 : 0;
     const rank = town + far + (want ? (p.housenumber?.toLowerCase() === want ? (p.name ? 1 : 0) : 2) : 0);
     list.push({ rank, name, sub: [p.name && street ? street : "", place, world ? p.country : ""].filter(Boolean).join(", "), pos: f.geometry.coordinates.map((v) => +(+v).toFixed(5)) });
   }

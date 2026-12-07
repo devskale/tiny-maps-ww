@@ -341,7 +341,10 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   coasts drawn by the services themselves. All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
-- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search in Austria: our own service
+  (`relay/geocoder`, [docs/geocoder.md](docs/geocoder.md)) over the BEV's address register (above) and OpenStreetMap
+  (© OpenStreetMap contributors, ODbL) as exported by GraphHopper for [Photon](https://github.com/komoot/photon)
+  (Apache-2.0); no Photon code runs, its answers' format is kept. Search outside Austria, and addresses there: Photon
   (komoot), Nominatim as a reserve.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).

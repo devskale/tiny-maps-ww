@@ -38,6 +38,10 @@
 //   API_CACHE_MB=128, API_CACHE_DIR=/var/lib/api-relay (optional), API_DISK_MB=256
 //   LIVE_EVERY=120, LIVE_FRESH=25   the pace of the live readings told to every open map (worker.js paced())
 //   API_UPSTREAM_OVERRIDE=host=http://127.0.0.1:9999,...   tests only: a service asked at another address
+//   GEOCODER_URL=http://127.0.0.1:8789   our own address search for Austria (relay/geocoder, docs/geocoder.md): every
+//                            Photon search inside Austria (worker.js photon() with its bbox, the maps of Austria) goes
+//                            there first and komoot's Photon only when it does not answer; the world's searches and the
+//                            address at a point (reverse) stay with komoot. Unset: komoot only, as before.
 import worker from "../worker.js";
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
@@ -162,7 +166,7 @@ export function memoryCache({ maxBytes = 128 << 20, maxEntries = 50000, dir = ""
 }
 
 /* ---------- fetch towards the services: user agent, spacing, a cap on parallel requests, one request per question ---------- */
-export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), services = SERVICES, userAgent = USER_AGENT, override = {}, log = () => {}, clock = Date.now } = {}) {
+export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), services = SERVICES, userAgent = USER_AGENT, override = {}, log = () => {}, clock = Date.now, geocoder = "" } = {}) {
   const state = new Map();   // host -> { next, running, queue: [] }
   const counts = {};         // host -> { asked, shared, failed, refused, waiting, paused }
   const flying = new Map();  // GET url -> promise of { status, statusText, headers, body }
@@ -231,10 +235,35 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       throw new TypeError(`${host}: no answer`);
     } finally { release(); }
   }
+  // Our own address search (GEOCODER_URL, relay/geocoder): a Photon search within Austria's box is asked there first,
+  // answered as Photon answers. Whatever it answers with a 200 is the answer, nothing found too (komoot's Photon, over
+  // the same box, would not find more, and every key typed would ask it again). It not answering (down, an error, 1.5 s)
+  // sends the search on to komoot under the cap above, and the next ones too for 30 seconds.
+  const local = { asked: 0, answered: 0, empty: 0, failed: 0, toKomoot: 0, downUntil: 0, last: null };
+  async function own(url) {
+    if (!geocoder || url.hostname !== "photon.komoot.io" || !/^\/api\/?$/.test(url.pathname) || !url.searchParams.has("bbox")) return null;
+    if (local.downUntil > clock()) { local.toKomoot++; return null; }
+    local.asked++;
+    try {
+      const r = await realFetch(geocoder.replace(/\/+$/, "") + "/api" + url.search, { headers: { "User-Agent": userAgent }, signal: AbortSignal.timeout(1500) });
+      if (r.ok) {
+        const body = await r.text();
+        local.answered++;
+        try { if (!JSON.parse(body).features?.length) local.empty++; } catch {}
+        return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
+      }
+      await r.body?.cancel();
+    } catch {}
+    local.failed++; local.toKomoot++;
+    local.downUntil = clock() + 30000;
+    if (!(local.loggedAt > clock() - 60000)) { local.loggedAt = clock(); log("own geocoder failed: komoot's Photon for 30 s"); }
+    return null;
+  }
   async function wrapped(input, init) {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const host = url.hostname;
     const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (method === "GET") { const r = await own(url); if (r) return r; }
     if (input instanceof Request) { init = { method, headers: input.headers, body: input.body, signal: input.signal, ...init }; }
     if (method !== "GET" || init?.body) return ask(url, init, host);
     // the same question asked while it is under way: one request, every asker gets its own copy of the answer
@@ -250,6 +279,19 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
     return new Response(a.body.slice(0), { status: a.status, statusText: a.statusText, headers: a.headers });
   }
   wrapped.counts = counts;
+  wrapped.local = local;
+  // the own search's state for /health, read every minute: its index (built, sources, size) and its own times
+  if (geocoder) {
+    const look = async () => {
+      try {
+        const h = await (await realFetch(geocoder.replace(/\/+$/, "") + "/health", { signal: AbortSignal.timeout(2000) })).json();
+        local.last = { ok: !!h.ok, built: h.index?.built, osm: h.index?.osm, register: h.index?.register, entries: h.index?.entries, ms: h.ms, at: Math.round(clock() / 1000) };
+      } catch { local.last = { ok: false, at: Math.round(clock() / 1000) }; }
+    };
+    look();
+    const t = setInterval(look, 60000);
+    Deno.unrefTimer?.(t);
+  }
   return wrapped;
 }
 
@@ -272,7 +314,7 @@ export function createApiRelay(opts = {}) {
   };
   const cache = opts.cache ?? memoryCache({ maxBytes: num("API_CACHE_MB", 128) * 1048576, dir: env("API_CACHE_DIR"), diskBytes: num("API_DISK_MB", 256) * 1048576 });
   const override = Object.fromEntries(env("API_UPSTREAM_OVERRIDE").split(",").filter((x) => x.includes("=")).map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
-  const upstream = opts.fetch ?? upstreamFetch({ override, log });
+  const upstream = opts.fetch ?? upstreamFetch({ override, log, geocoder: opts.geocoder ?? env("GEOCODER_URL") });
   // worker.js asks globalThis.fetch and caches.default: both are this relay's (it is the only code in this process)
   globalThis.fetch = upstream;
   if (globalThis.caches) Object.defineProperty(globalThis.caches, "default", { value: cache, configurable: true });
@@ -322,6 +364,7 @@ export function createApiRelay(opts = {}) {
       ok: true, uptime: Math.round((Date.now() - started) / 1000), requests: stats.requests, answered: stats.answered,
       refused: stats.refused, errors: stats.errors, paths: stats.byPath, inFlight: pending.size,
       cache: cache.info?.(), upstream: upstream.counts || {},
+      ...(upstream.local && (upstream.local.asked || upstream.local.last) ? { geocoder: (({ downUntil, loggedAt, ...l }) => ({ ...l, down: downUntil > Date.now() }))(upstream.local) } : {}),
       memory: { rssMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576) },
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
   }

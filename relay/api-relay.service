@@ -23,6 +23,8 @@ Environment=API_CACHE_MB=128
 # the pace of the live readings every open map is told (worker.js paced(), as LIVE_EVERY/LIVE_FRESH in wrangler.jsonc)
 Environment=LIVE_EVERY=120
 Environment=LIVE_FRESH=25
+# our own address search for Austria first (relay/geocoder, geocoder.service; docs/geocoder.md), komoot when it fails
+Environment=GEOCODER_URL=http://127.0.0.1:8789
 Environment=DENO_NO_UPDATE_CHECK=1
 Environment=DENO_DIR=/var/cache/api-relay
 # (a disk copy of the long-lived answers, kept over restarts: off. To switch it on, add
@@ -31,7 +33,7 @@ StateDirectory=api-relay
 StateDirectoryMode=0700
 CacheDirectory=api-relay
 CacheDirectoryMode=0700
-ExecStart=/opt/api/deno run --no-prompt --allow-net=www.wienerlinien.at,routing.openstreetmap.de,valhalla1.openstreetmap.de,photon.komoot.io,nominatim.openstreetmap.org,gbfs.nextbike.net,data.wien.gv.at,127.0.0.1:8796 --allow-env=API_PORT,API_HOST,API_ORIGINS,API_ALLOW_LOCAL,API_TRUST_PROXY,API_PER_SEC,API_PER_MIN,API_CACHE_MB,API_CACHE_DIR,API_DISK_MB,LIVE_EVERY,LIVE_FRESH --allow-read=/opt/api,/var/lib/api-relay,/var/cache/api-relay --allow-write=/var/lib/api-relay,/var/cache/api-relay /opt/api/relay/api.mjs
+ExecStart=/opt/api/deno run --no-prompt --allow-net=www.wienerlinien.at,routing.openstreetmap.de,valhalla1.openstreetmap.de,photon.komoot.io,nominatim.openstreetmap.org,gbfs.nextbike.net,data.wien.gv.at,127.0.0.1:8796,127.0.0.1:8789 --allow-env=API_PORT,API_HOST,API_ORIGINS,API_ALLOW_LOCAL,API_TRUST_PROXY,API_PER_SEC,API_PER_MIN,API_CACHE_MB,API_CACHE_DIR,API_DISK_MB,LIVE_EVERY,LIVE_FRESH,GEOCODER_URL --allow-read=/opt/api,/var/lib/api-relay,/var/cache/api-relay --allow-write=/var/lib/api-relay,/var/cache/api-relay /opt/api/relay/api.mjs
 Restart=always
 RestartSec=5
 MemoryMax=400M

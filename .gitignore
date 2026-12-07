@@ -51,3 +51,6 @@ site/data/rail-eu
 site/asr
 # the names of each city for the search's matching (scripts/names.py): written by every deploy
 site/data/*/names.json
+# the geocoder's build and its index files (relay/geocoder, docs/geocoder.md)
+relay/geocoder/target/
+*.idx

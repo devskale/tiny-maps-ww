@@ -110,6 +110,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The search in Austria is our own now and answers in a few milliseconds while you type: every address of the
+  address register with its house numbers, streets, places and named places from OpenStreetMap, typos and spellings
+  forgiven ("Stefansplatz", "Schoenbrunn", "Mariahilferstraße", "Daliastraße"), the street of the city you look at
+  first; a town searched by its name is no longer put behind nearer places
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
