@@ -8419,6 +8419,7 @@ function voiceSearch() {
         map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
       },
       modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
+    o.makeSheet = makeSheet;
     const api = m.setup(o);
     vsLoaded = true;
     return { m, o, api };
