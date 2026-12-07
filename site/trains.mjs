@@ -448,6 +448,75 @@ export function define(K) {
   const PKP_M = car("rlPkpM", { ...CS, len: 23.9, strips: pkpStrips, doors: [door(1.2, 0.85, 1.22, 3.15), door(23.9 - 1.2, 0.85, 1.22, 3.15)], bogies: [23.9 / 2 - 8.5, 23.9 / 2 + 8.5], base: 2.5, under: [6.0, 17.9, 0.6] });
   const TAURUS_PKP = taurus("rlTaurusPkp", [[1.5, MT.DARK], [1.8, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], 19.3);
   T.PKP = { kind: "rail", label: "PKP Intercity coaches with a Taurus (EU44)", short: "PKP Intercity", w: CS.w, h: CS.H + 0.5, parts: lokFirst(TAURUS_PKP, 19.3, Array.from({ length: 6 }, () => [PKP_M, 23.9])), ...PKPL };
+
+  /* ---------- Switzerland's trains (docs/vehicles.md, "Switzerland's trains"; Bogen page "Züge Europa"): SBB white,
+     dark window bands, red fronts (the shader's fixed red), red doors on the double-deck trains (c3) ---------- */
+  const SBBR = { c1: L("#F2F3F3"), c2: L("#C7CBCE"), c3: L("#D8101A") };
+  const redFront = (o) => nose({ ...o, mats: { [MT.WIN]: MT.GLASS, [MT.PAINT]: MT.REDL, [MT.DARK]: MT.REDL, [MT.PAINT3]: MT.REDL }, cap: { [MT.PAINT]: MT.REDL, [MT.WIN]: MT.GLASS } });
+  /* the Re 460 (SLM/ABB "Lok 2000"): 18.5 m, rounded noses, all red, bogies 11.0 m apart, two pantographs */
+  const RE460 = car("rlRe460", { ...LOK, len: 18.2, strips: [[1.2, MT.DARK], [LOK.H - LOK.r, MT.REDL]],
+    front: nose({ len: 1.6, plan: 0.18, drop: 0.24, rake: 1.0, zw: 1.9, chin: 0.25, curve: 1.1, mats: {}, cap: { [MT.REDL]: MT.REDL }, items: [[-1.05, 1.05, 2.4, 3.3, MT.GLASS, 0.012], [0.8, 1.15, 1.45, 1.6, MT.LAMP, 0.02]] }),
+    back: nose({ len: 1.6, plan: 0.18, drop: 0.24, rake: 1.0, zw: 1.9, chin: 0.25, curve: 1.1, mats: {}, cap: { [MT.REDL]: MT.REDL }, items: [[-1.05, 1.05, 2.4, 3.3, MT.GLASS, 0.012], [0.8, 1.15, 1.45, 1.6, MT.LAMP, 0.02]] }),
+    doors: [door(18.2 - 2.6, 0.7, 1.3, 3.2), door(2.6, 0.7, 1.3, 3.2)], roof: [[4.0, 14.2, 0.85, 0.16]], bogies: [9.1 - 5.5, 9.1 + 5.5], base: 2.8, wr: 0.55, panto: [3.6, 14.6], pantoZ: 0.16, under: [6.0, 12.2, 0.6] });
+
+  /* the IC2000 double-deck cars (SBB, with a Re 460): 26.80 m, 2.825 m wide, 4.595 m high, doors 6.3 and 20.5 m from
+     a car's end, the cab car Bt; eight cars as usual, 232.9 m with the locomotive (the formation varies); white with
+     anthracite bands at the top and the bottom, red doors */
+  const ID = { w: 2.825, H: 4.595, zb: 0.3, r: 0.55 };
+  const idStrips = [[0.95, MT.DARK], [1.0, MT.PAINT], [1.95, MT.WIN], [2.55, MT.PAINT], [3.35, MT.WIN], [ID.H - ID.r, MT.DARK]];
+  const ID_M = car("rlIdM", { ...ID, len: 26.2, strips: idStrips, doors: [door(26.2 - 6.3, 1.4, 0.6, 2.6, MT.DOOR), door(26.2 - 20.5, 1.4, 0.6, 2.6, MT.DOOR)], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [26.2 / 2 - 10, 26.2 / 2 + 10], base: 2.5 });
+  const ID_CAB = car("rlIdCab", { ...ID, len: 26.2, strips: idStrips, front: redFront({ len: 1.8, plan: 0.16, drop: 0.12, rake: 0.8, zw: 2.6, chin: 0.1, items: [[-1.02, 1.02, 2.65, 3.6, MT.GLASS, 0.012], [-0.75, 0.75, 3.7, 3.9, MT.SIGN, 0.03], [0.74, 1.1, 1.0, 1.14, MT.LAMP, 0.02]] }),
+    doors: [door(26.2 - 6.3, 1.4, 0.6, 2.6, MT.DOOR), door(26.2 - 20.5, 1.4, 0.6, 2.6, MT.DOOR)], sign: [26.2 - 5.0, 26.2 - 3.5, 3.6, 3.82], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [26.2 / 2 - 10, 26.2 / 2 + 10], base: 2.5 });
+  const ic2000 = [...Array.from({ length: 7 }, () => [ID_M, 26.2, { joint: GANG_DD }]), [ID_CAB, 26.2, { rev: true, sign: true, joint: GANG_DD }]];
+  T.IC2000 = { kind: "rail", label: "IC2000 (SBB, Re 460 and 8 double-deck cars)", short: "IC2000", w: ID.w, h: ID.H + 0.5, parts: lokFirst(RE460, 18.2, ic2000), ...SBBR };
+  T.IC2000p = { ...T.IC2000, label: "IC2000, cab car in front", parts: cabFirst(RE460, 18.2, ic2000) };
+
+  /* the FV-Dosto (Bombardier / Alstom Twindexx Swiss Express, SBB RABe 502): 8 cars 200.6 m (end cars 25.6 m, middle
+     cars 24.9 m), 4 cars 101.0 m; 2.80 m wide, 4.59 m high; doors 1.6 m, the end car's 9.48 and 18.88 m from the tip,
+     the middle cars' 6.69 and 18.18 m; a pantograph on each end car about 5 m behind its coupled end; white, dark
+     window bands on both decks, the red front and red doors */
+  const FD = { w: 2.8, H: 4.59, zb: 0.3, r: 0.55 };
+  const fdStrips = [[0.95, MT.DARK], [1.0, MT.PAINT], [1.9, MT.WIN], [2.9, MT.PAINT], [3.7, MT.WIN], [FD.H - FD.r, MT.PAINT]];
+  const FD_NOSE = redFront({ len: 3.75, plan: 0.26, drop: 0.3, rake: 2.0, zw: 1.6, chin: 0.2, curve: 1.0, items: [[-1.0, 1.0, 2.2, 3.55, MT.GLASS, 0.012], [-0.72, 0.72, 3.62, 3.82, MT.SIGN, 0.03], [0.6, 1.0, 1.05, 1.2, MT.LAMP, 0.02]] });
+  const fdDoor = (len, d) => door(len - d, 1.6, 0.6, 2.6, MT.DOOR);
+  const FD_E = car("rlFdE", { ...FD, len: 25.0, strips: fdStrips, front: FD_NOSE, doors: [fdDoor(25.0, 9.48), fdDoor(25.0, 18.88)], panto: [4.7], roof: [[2.0, 7.5, 0.85, 0.18]],
+    bogies: [25.0 / 2 - 8.5, 25.0 / 2 + 8.5], base: 2.6, wr: 0.46, sign: [25.0 - 7.6, 25.0 - 6.1, 3.62, 3.84] });
+  const FD_M = car("rlFdM", { ...FD, len: 24.3, strips: fdStrips, doors: [fdDoor(24.3, 6.69 - 0.3), fdDoor(24.3, 18.18 - 0.3)], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [24.3 / 2 - 9.05, 24.3 / 2 + 9.05], base: 2.6, wr: 0.46 });
+  const fdosto = (mids, first = true, last = true, gapAfter = 0) => unit([[FD_E, 25.0, { axle: 0.14 }], ...Array.from({ length: mids }, () => [FD_M, 24.3, { joint: GANG_DD, axle: 0.12 }]), [FD_E, 25.0, { joint: GANG_DD, axle: 0.14 }]], first, last, gapAfter);
+  T.FVD = { kind: "rail", label: "FV-Dosto (SBB RABe 502, 8 cars)", short: "FV-Dosto", w: FD.w, h: FD.H + 0.5, parts: fdosto(6), ...SBBR };
+  T.FVD4 = { kind: "rail", label: "FV-Dosto (SBB RABe 502, 4 cars)", short: "FV-Dosto", w: FD.w, h: FD.H + 0.5, parts: fdosto(2), ...SBBR };
+  T.FVD4x2 = { kind: "rail", label: "FV-Dosto, two 4-car units", short: "FV-Dosto", w: FD.w, h: FD.H + 0.5, parts: [...fdosto(2, true, false, 1.0), ...fdosto(2, false, true, 0)], ...SBBR };
+
+  /* the ICN (SBB RABDe 500, tilting): 7 cars 188.8 m, end cars 27.05 m, middle cars about 26.9 m, 2.83 m wide, 3.95 m
+     high; the 4.8 m nose; doors 1.0 m near the car ends; pantographs on cars 3 and 5; white, a dark window band, the
+     red front */
+  const IN = { w: 2.83, H: 3.95, zb: 0.55, r: 0.62 };
+  const inStrips = [[0.85, MT.DARK], [1.7, MT.PAINT], [2.5, MT.WIN], [IN.H - IN.r, MT.PAINT]];
+  const IN_NOSE = redFront({ len: 4.8, plan: 0.32, drop: 0.42, rake: 2.6, zw: 1.2, chin: 0.28, curve: 1.0, items: [[-0.98, 0.98, 1.85, 2.9, MT.GLASS, 0.012], [0.58, 0.98, 1.1, 1.25, MT.LAMP, 0.02]] });
+  const inDoor = (len, d) => door(len - d, 1.0, 1.15, 3.1, MT.DOOR);
+  const IN_E = car("rlInE", { ...IN, len: 26.75, strips: inStrips, front: IN_NOSE, doors: [inDoor(26.75, 6.5), inDoor(26.75, 25.95 - 0.3)], roof: [[3.0, 8.0, 0.85, 0.22]],
+    bogies: [26.75 / 2 - 9.5, 26.75 / 2 + 9.5], base: 2.6, wr: 0.45, sign: [26.75 - 8.3, 26.75 - 6.8, 2.62, 2.82] });
+  const inMid = (name, panto) => car(name, { ...IN, len: 26.31, strips: inStrips, doors: [inDoor(26.31, 0.9 - 0.3), inDoor(26.31, 25.95 - 0.3)], roof: [[2.0, 5.0, 0.85, 0.2]],
+    bogies: [26.31 / 2 - 9.5, 26.31 / 2 + 9.5], base: 2.6, wr: 0.45, panto: panto ? [4.0] : [] });
+  const IN_M = inMid("rlInM", false), IN_P = inMid("rlInP", true);
+  T.ICN = { kind: "rail", label: "ICN (SBB RABDe 500)", short: "ICN", w: IN.w, h: IN.H + 0.6, ...SBBR,
+    parts: unit([[IN_E, 26.75, { axle: 0.15 }], [IN_M, 26.31], [IN_P, 26.31], [IN_M, 26.31], [IN_P, 26.31, { rev: true }], [IN_M, 26.31], [IN_E, 26.75, { axle: 0.15 }]], true, true, 0) };
+
+  /* the FLIRT (Stadler, SBB RABe 521 / 523, TILO 524): 4 cars on shared (Jakobs) bogies, 74.08 m (end cars 20.94 m,
+     middle cars 16.10 m), 2.88 m wide, 3.85 m high, floor 0.60 m; doors 1.3 m, the end car's 10.13 and 15.76 m from
+     the tip, the middle cars' 5.37 and 11.0 m; one pantograph on a middle car; white, a dark window band, the red
+     front, dark doors */
+  const FL = { w: 2.88, H: 3.85, zb: 0.4, r: 0.55 };
+  const flStrips = [[0.62, MT.DARK], [1.3, MT.PAINT], [2.3, MT.WIN], [FL.H - FL.r, MT.PAINT]];
+  const FL_NOSE = redFront({ len: 2.4, plan: 0.24, drop: 0.24, rake: 1.2, zw: 1.25, chin: 0.15, curve: 1.1, items: [[-1.02, 1.02, 1.4, 3.0, MT.GLASS, 0.012], [-0.75, 0.75, 2.8, 2.98, MT.SIGN, 0.03], [0.72, 1.1, 0.95, 1.1, MT.LAMP, 0.02]] });
+  const flDoor = (len, d) => door(len - d, 1.3, 0.62, 2.62, MT.DOORL);
+  const FL_E = car("rlFlE", { ...FL, len: 20.64, strips: flStrips, front: FL_NOSE, doors: [flDoor(20.64, 10.13), flDoor(20.64, 15.76)], roof: [[20.64 - 4.4, 20.64 - 1.4, 0.9, 0.26], [4.0, 9.0, 0.85, 0.3]],
+    bogies: [20.64 - 3.0, 0], base: 2.5, wr: 0.38, sign: [20.64 - 5.4, 20.64 - 3.9, 2.4, 2.62] });
+  const flMid = (name, panto) => car(name, { ...FL, len: 15.8, strips: flStrips, doors: [flDoor(15.8, 5.37), flDoor(15.8, 11.0)], roof: [[5.0, 10.0, 0.9, 0.3]], bogies: [0, 15.8], base: 2.5, wr: 0.38, panto: panto ? [8.0] : [] });
+  const FL_M = flMid("rlFlM", false), FL_P = flMid("rlFlP", true);
+  const flirt = (first = true, last = true, gapAfter = 0) => unit([[FL_E, 20.64, { axle: 0.08, gap: 0.3 }], [FL_P, 15.8, { axle: 0, gap: 0.3 }], [FL_M, 15.8, { axle: 0, gap: 0.3 }], [FL_E, 20.64, { axle: 0.08 }]], first, last, gapAfter);
+  T.FLIRT = { kind: "rail", label: "FLIRT (Stadler, SBB RABe 521 / 523)", short: "FLIRT", w: FL.w, h: FL.H + 0.5, parts: flirt(), c1: L("#F2F3F3"), c2: L("#C7CBCE"), c3: L("#3A3D42") };
+  T.FLIRTx2 = { ...T.FLIRT, label: "FLIRT, two units", parts: [...flirt(true, false, 1.0), ...flirt(false, true, 0)] };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
   for (const [k, t] of Object.entries(T)) t.short ??= SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
@@ -536,9 +605,28 @@ function pickDb(p, n, j) {
   }
   return null;
 }
+// Switzerland's trains (docs/vehicles.md, "Switzerland's trains: which type where"), by SBB's line (IC1, IR13) and
+// category; estimates from the lines' usual stock in 2026, not counted
+function pickCh(p) {
+  if (!(p.fid || []).includes("ch")) return null;
+  const c = p.cat, line = String(p.rs || ""), stops = (p.sr || []).map((s) => String(s[0])).join("|") + "|" + String(p.dest || "");
+  const no = Number((line.match(/(\d+)$/) || [])[1]);
+  if (c === "EC") return /München|Lindau|St\. Margrethen/.test(stops) ? [["AST", 1]] : [["GIR", 1]];
+  if (c === "IC") {
+    if (no === 2 || no === 21) return [["GIR", 1]];
+    if (no === 5 || no === 51) return [["ICN", 1]];
+    if (no === 1 || no === 3) return [["IC2000", 0.3], ["IC2000p", 0.3], ["FVD", 0.4]];
+    return [["IC2000", 0.5], ["IC2000p", 0.5]];
+  }
+  if (c === "IR") return [["FVD", 0.4], ["FVD4x2", 0.2], ["IC2000", 0.2], ["IC2000p", 0.2]];
+  if (c === "RE" || c === "PE") return [["FLIRT", 0.4], ["FLIRTx2", 0.3], ["FVD4", 0.3]];
+  if (c === "S" || c === "R" || c === "SN") return [["FLIRT", 0.7], ["FLIRTx2", 0.3]];
+  if (c === "TGV") return [["ICE3D", 1]];
+  return null;
+}
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickDb(p, Number(num) || 0, j);
+  const db = pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {

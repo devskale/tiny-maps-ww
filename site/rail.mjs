@@ -139,7 +139,7 @@ export async function startRail(map, maplibregl, opts) {
     return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, beyond: !!q.e, lo: q.lo || null, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
       t: q.t, nums: q.n, far, al: q.al || null, cp: q.cp || null, pt: q.pt || null, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null,
       // (its feeds, by their place in sources; kr: trains keep right where it runs, see vehicles.mjs passing)
-      src, kr: !!q.kr, rough, rs: q.rs || null };
+      src, kr: !!q.kr, rough, rs: q.rs || null, fid: src.map((i) => sources[i]?.id) };
   }).filter(Boolean);
   // a file of trains, its stretches first (a long-distance file with coarse stretches: those, and the fine ones of the
   // regions in view, see fine)

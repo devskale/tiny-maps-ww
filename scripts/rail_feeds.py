@@ -13,7 +13,9 @@ Per feed:
            trains are the ones drawn (a train listed by two feeds is drawn from the one that owns the ground it runs
            on, see rail.py merge)
   numbers  where a trip's category and number are: "trip" (trip_short_name "RJX 862", ÖBB), "route" (the category
-           and the line in route_short_name, "ICE 22", no train numbers: gtfs.de)
+           and the line in route_short_name, "ICE 22", no train numbers: gtfs.de), "desc" (the category in
+           route_desc, the number in trip_short_name, the line in route_short_name: "IC" 712 on "IC1", Switzerland)
+  filter   "rail": the feed holds all public transport; only its trains go to pfaedle (rail_europe.py)
   shapes   "feed": its own courses (shapes.txt with shape_dist_traveled); "match": none, matched onto
            OpenStreetMap's railways by pfaedle (fetch_rail.py)
   keep     "box": its trains inside box (W, S, E, N) and one stop beyond; "all": every train of the feed
@@ -38,5 +40,19 @@ FEEDS = {
         "source": "https://gtfs.de/en/feeds/de_fv/",
         "tz": "Europe/Berlin", "country": "DEU", "owner": ["DEU"], "numbers": "route", "shapes": "match",
         "keep": "all", "side": "right", "collapse": True,
+    },
+    # Switzerland: the timetable year's GTFS of opentransportdata.swiss (SBB for the Swiss public transport), through
+    # its permalink (a redirect to the current file); its terms ask for the newest data, refreshed at least twice a
+    # week (the timer does). All of Switzerland's public transport: rail_europe.py keeps the trains before pfaedle
+    # (filter). Stop points per platform (platform_code); no courses
+    "ch": {
+        "name": "opentransportdata.swiss",
+        "url": "https://data.opentransportdata.swiss/en/dataset/timetable-{year}-gtfs2020/permalink",
+        "page": "https://data.opentransportdata.swiss/en/dataset/timetable-{year}-gtfs2020",
+        "credit": "opentransportdata.swiss (SBB)", "licence": "opentransportdata.swiss terms of use",
+        "licence_url": "https://opentransportdata.swiss/en/terms-of-use/",
+        "source": "https://opentransportdata.swiss/en/",
+        "tz": "Europe/Zurich", "country": "CHE", "owner": ["CHE", "LIE"], "numbers": "desc", "shapes": "match",
+        "keep": "box", "box": (5.95, 45.81, 10.5, 47.81), "side": "left", "filter": "rail",
     },
 }
