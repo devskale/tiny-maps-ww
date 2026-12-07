@@ -92,7 +92,8 @@ export default {
       // where this runs (see "towards the services"): the relay says so, Cloudflare's runtime names itself
       MODE = env?.API_GATE === "relay" ? "relay"
         : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
-      if (MODE === "edge" && env?.API_RELAY) {
+      // (API_RELAY is set only for the Worker, in wrangler.jsonc: wherever it is set, the relay is asked first)
+      if (MODE !== "relay" && env?.API_RELAY) {
         const relayed = await viaRelay(url, env, ctx);
         // (the live times carry this Worker's pace, LIVE_EVERY and LIVE_FRESH of wrangler.jsonc, not the relay's)
         if (relayed) return url.pathname === "/api/live" || url.pathname === "/api/live2" ? paced(relayed, env) : relayed;

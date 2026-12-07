@@ -112,9 +112,10 @@ None of the fetched terms forbids showing them on a free public website; no laye
 5. After the deploy, check once that the Worker reaches the relay (never run on Cloudflare before: tested only with a
    made-up relay): a request to `https://maps.nenaj.at/api/stoerungen` from the map should leave the relay's
    `/health` `requests` one higher, and the Worker's logs should show no `upstream failed` lines while the relay is
-   up. The Worker knows it runs on Cloudflare by `navigator.userAgent` ("Cloudflare-Workers", on since compatibility
-   date 2022-03-21); should that ever not hold, it behaves as before this change (asks the services itself, the old
-   spacing), and `API_GATE=edge` in `wrangler.jsonc` vars forces it. The relay counts its per-visitor limit by `CF-Connecting-IP`; for a Worker's subrequest to a
+   up. The relay is asked first wherever `API_RELAY` is set (only `wrangler.jsonc` sets it). The wider spacing and
+   "never Nominatim" for the Worker's own requests depend on it knowing it runs on Cloudflare, by `navigator.userAgent`
+   ("Cloudflare-Workers", on since compatibility date 2022-03-21); should that ever not hold, those requests keep the
+   old spacing, and `API_GATE=edge` in `wrangler.jsonc` vars forces it. The relay counts its per-visitor limit by `CF-Connecting-IP`; for a Worker's subrequest to a
    hostname of the same zone Cloudflare should pass the visitor's address on. If instead every forwarded question
    arrives with one Cloudflare address, the relay's 10 a second and 300 a minute would apply to all Worker
    fallback traffic together (still safe towards the services, but visitors on the fallback would see "busy"
