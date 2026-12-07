@@ -278,9 +278,9 @@ export function setup(o) {
         return;
       }
       const loading = own ? null : engine();
-      // (the phone's recogniser is told the names near the map to expect, where it can use them: docs/apps.md; never
-      // more than a moment's wait for them)
-      if (own) native.begin(o.lang, await Promise.race([o.context?.().catch(() => null), new Promise((r) => setTimeout(r, 300))]) || undefined);
+      // (the phone's recogniser is told the names near the map to expect, where it can use them: docs/apps.md; those
+      // found when the search opened, never waited for)
+      if (own) native.begin(o.lang, near || undefined);
       quiet();
       say("", t(11), t(13), true); meter.classList.remove("is-still");
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
@@ -473,7 +473,7 @@ export function setup(o) {
     const two = tr === "pair" ? found.b.u.ask.map((e) => found.items.find((it) => it.e === e)) : null;
     if (two && !two.every(Boolean)) tr = "confirm";
     if (tr === "pair") {
-      // "Meinst du Feldstraße oder Waldstraße?": answered by a number, "ja" / "nein", the place or a tap
+      // "Meinst du Hammerweg oder Humerweg?": answered by a number, "ja" / "nein", the place or a tap
       const fc0 = await districtsOf();
       const pc = D.pairOf(two, { lang: o.lang, district: (p) => districtAt(fc0, p) });
       showList(two); number(2);
@@ -552,9 +552,12 @@ export function setup(o) {
   }
   mic.addEventListener("click", () => { if (talking) { endTalk("cancel"); return; } if (rec) rec.stop(); else turn(); });
   // closing the search ends listening, and nothing is left on screen; a tap on a row of the list ends the dialog
+  // the names near the map for the phone's recogniser, looked up whenever the search opens (o.context)
+  let near = null;
+  const nearCheck = () => { if (native && o.context) o.context().then((v) => { near = v; }, () => {}); };
   const talkCheck = () => talkReady().then((v) => { talkOk = v; }, () => { talkOk = false; }).then(() => { if (talkOk) o.find.dataset.vsCanTalk = "1"; else delete o.find.dataset.vsCanTalk; });
-  new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } else talkCheck(); }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
-  if (!o.find.hidden) talkCheck();
+  new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } else { talkCheck(); nearCheck(); } }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
+  if (!o.find.hidden) { talkCheck(); nearCheck(); }
   o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);
   o.input.addEventListener("input", () => { if (talking) endTalk("cancel"); if (!rec) quiet(); });
 

@@ -4,7 +4,7 @@
 export const TALK = {
   de: {
     confirm: "Meinst du {name}?",
-    // two names that sound alike (voice-dialog.mjs pairOf): "Meinst du Lerchenweg mit e oder Lärchenweg mit ä?"
+    // two names that sound alike (voice-dialog.mjs pairOf): "Meinst du Aignerstraße mit a oder Eignerstraße mit e?"
     pair: "Meinst du {a} oder {b}?",
     spelt: "mit {x}",
     again: "Ich hab dich nicht verstanden. Sag es bitte nochmal.",

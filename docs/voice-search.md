@@ -71,7 +71,7 @@ and listens, the words are in `site/voice-dialog-text.mjs`. Bogen: "Spracheingab
    than four: the list as before, nothing read out.
    **Which spelling?** Two street names that sound alike stayed close (see "Names that sound alike" below): "Meinst
    du Hammerweg oder Humerweg?", for names of one sound with what tells them apart, their district or town, else the
-   letter ("Meinst du Lerchenweg mit e oder Lärchenweg mit ä?"). The two rows are numbered and are buttons too.
+   letter ("Meinst du Aignerstraße mit a oder Eignerstraße mit e?"). The two rows are numbered and are buttons too.
    Saying the name again decides nothing (the same recogniser mixed them up): the answer is a number or an ordinal,
    "ja" (the first), "nein" (the second), the place, "egal" or "abbrechen"; not understood: "Sag eins oder zwei." once.
 3. **How?** A wish to go there ("navigiere zum ...", "bring mich zur ...", "wie komm ich zum ...", "take me to ...",
@@ -159,14 +159,14 @@ no match: the words then go on unchanged. A cheap sieve on the letters a word ha
 for Wien's 31,000 names on a PC.
 
 Typed search uses the same names: when the page has fewer than three names that begin with what was typed, the three
-closest names of the city come below them, and a street of the same sound spelt otherwise comes along ("Lerchenweg"
-lists the Lärchenweg too).
+closest names of the city come below them, and a street of the same sound spelt otherwise comes along ("Aignerstraße"
+lists the Eignerstraße too).
 
 ## Names that sound alike
 
 A speech model writes the word it knows: a street whose name is a vowel away from a common word ("Hammerweg" and
-"Humerweg", "Feldstraße" and "Waldstraße") or spelt otherwise for the same sound ("Lerchenweg", "Lärchenweg";
-"Aignerstraße", "Eignerstraße") comes out as the other one, a real street too, so the matching alone took it as
+"Humerweg") or spelt otherwise for the same sound ("Aignerstraße" and "Eignerstraße", "Neubauerweg" and
+"Neupauerweg") comes out as the other one, a real street too, so the matching alone took it as
 heard. `refine()` in `site/match.mjs` runs after the matching:
 
 - Candidates: the list's names, each reading's own best name, and the streets or stops of the city that sound like
@@ -175,8 +175,8 @@ heard. `refine()` in `site/match.mjs` runs after the matching:
   same name in another district is not one ("which one?" asks about those). Far off (over 12 km and twice as far as
   the name heard): not a likely mix-up.
 - Weighed against the recording (the page's own model): the worker keeps the last recording's encoder output and
-  `score(texts)` makes the decoder write each candidate in the reading's place ("Bring mich zur Waldstraße" against
-  "Bring mich zur Feldstraße"), token by token, summing the log-probabilities: what the sound says for each spelling,
+  `score(texts)` makes the decoder write each candidate in the reading's place ("Bring mich zum Humerweg" against
+  "Bring mich zum Hammerweg"), token by token, summing the log-probabilities: what the sound says for each spelling,
   about 35 ms per name on a PC (at most four names, and only where a candidate sounds like the name heard or the words
   name nothing as written).
 - A name heard as it is written is never replaced silently: it stays first, and both go to the first two rows with

@@ -3,7 +3,7 @@
 // and no page: site/voice-search.mjs speaks, listens and shows; scripts/test_voice_dialog.mjs checks these.
 //   tier()       how sure the first turn is: act as before, confirm the name once, ask to say it again, or ask which
 //                of two names that sound alike ("pair")
-//   pairOf()     that question: "Meinst du Feldstraße oder Waldstraße?"
+//   pairOf()     that question: "Meinst du Hammerweg oder Humerweg?"
 //   choices()    two to four places of the same name: what tells them apart, as one spoken question
 //   whichOf()    an answer to that question; yesNo(), modeOf() the answers to the other two questions
 const Q = new URL(import.meta.url).search;
@@ -136,7 +136,7 @@ function whereIs(it, base, district) {
 // ---------------------------------------------------------------- which of two names that sound alike
 // items: the two rows site/match.mjs refine() put first (as for choices()). The answer is heard by the same recogniser
 // that mixed the names up, so saying a name again decides nothing: names of one sound are told apart by their district
-// or town, else by the letter that differs ("Lerchenweg mit e oder Lärchenweg mit ä?"), and the answer is a number
+// or town, else by the letter that differs ("Aignerstraße mit a oder Eignerstraße mit e?"), and the answer is a number
 // ("eins", "der zweite"), "ja" (the first), "nein" (the second), the place, or a tap.
 export function pairOf(items, { lang = "de", district = () => null } = {}) {
   const T = TALK[lang] || TALK.de, [a, b] = items;

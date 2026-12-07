@@ -8593,7 +8593,7 @@ async function fuzzyItems(q) {
   const n = await nameIndex();
   if (!n) return [];
   const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
-  // (a street of the same sound spelt otherwise, "Lerchenweg" and "Lärchenweg", comes along)
+  // (a street of the same sound spelt otherwise, "Aignerstraße" and "Eignerstraße", comes along)
   if (hits[0]) for (const x of n.m.soundsLike(hits[0].e, n.ix, 2)) if (x.same && !hits.some((h) => h.e === x.e)) hits.push({ e: x.e, score: hits[0].score });
   return (await Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)))).filter(Boolean);
 }
@@ -8605,7 +8605,7 @@ async function heardItems(nbest, again = {}) {
   const catWords = {};
   for (const c of CATS) if (c.key) (catWords[c.key] ??= []).push(norm(c.label), norm(catLabel(c.key, c.label)));
   // (names that sound alike weighed against the recording where the page's model heard it, again.score; site/match.mjs refine)
-  const ref = searchRef(), b = await n.m.refine(n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), n.ix, { here: ref, score: again.score }), { u, text } = b;
+  const ref = searchRef(), b = await n.m.refine(n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), n.ix, { here: ref, score: again.score, not: again.not }), { u, text } = b;
   const out = await heardList(n, u, text, ref);
   return out.nothing ? out : { ...out, b };
 }

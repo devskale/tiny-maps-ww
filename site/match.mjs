@@ -225,8 +225,8 @@ export function bestReading(hyps, ix, opts = {}) {
 // ---------------------------------------------------------------- names that sound alike
 // The sounds of a name with its vowels kept, as German speech blurs them: ä and e, ü, ie and i, ai and ei, eu and äu,
 // b and p, d and t, g and k, f, v and w, tz and z, a doubled letter, an h after a vowel, -straße as -str. Two names of
-// one key sound the same ("Lerchenweg", "Lärchenweg"); Kölner Phonetik alone also drops the vowels, so "Feldstraße"
-// and "Waldstraße" share its code (a vowel apart), and both are what a speech model may mix up.
+// one key sound the same ("Aignerstraße", "Eignerstraße"); Kölner Phonetik alone also drops the vowels, so "Hammerweg"
+// and "Humerweg" share its code (a vowel apart), and both are what a speech model may mix up.
 export function vkey(n) {
   return n.toLowerCase().replace(/straße|strasse/g, "str").replace(/ä/g, "e").replace(/ö/g, "e").replace(/ü/g, "i").replace(/ie/g, "i").replace(/y/g, "i")
     .replace(/[eä]u/g, "oi").replace(/[ae][iy]/g, "ai").replace(/ß/g, "s").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "")
@@ -249,7 +249,7 @@ export function soundsLike(e, ix, max = 3) {
   }
   return out.sort((a, b) => b.same - a.same || a.d - b.d).slice(0, max);
 }
-// a reading with its name put in another's place ("Bring mich zur Feldstraße" -> "Bring mich zur Waldstraße"), for the
+// a reading with its name put in another's place ("Bring mich zum Hammerweg" -> "Bring mich zum Humerweg"), for the
 // recogniser to weigh both against the same recording; the name alone where its words are not found in the reading
 export function swapName(reading, said, name) {
   const w = reading.replace(/[.!?,;:]+$/, "").trim().split(/\s+/), want = squash(said || "");
@@ -287,7 +287,8 @@ export async function refine(b, ix, opts = {}) {
   const exact = squash(u.q || "") === squash(spoken(top.e));
   const cands = new Map();
   const put = (e, score, said) => {
-    if (e.k === "line" || e.k === "city" || (u.nr && e.k !== "street")) return;
+    // (not the name said no to, opts.not: a second try never offers it again)
+    if (e.k === "line" || e.k === "city" || (u.nr && e.k !== "street") || e === opts.not) return;
     const c = cands.get(e);
     if (c) { c.said ||= said; return; }
     cands.set(e, { e, score, said, same: e !== top.e && nameKey(e) !== nameKey(top.e) && vk(e) === vk(top.e) });
