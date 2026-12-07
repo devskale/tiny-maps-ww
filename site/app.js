@@ -3596,7 +3596,7 @@ function dayDraw() {
       paint: { "circle-radius": ["case", ["get", "on"], 6, 4], "circle-color": "#F5F8FC", "circle-opacity": ["case", ["get", "on"], 1, 0.6],
         "circle-stroke-color": "#0A121E", "circle-stroke-width": 2, "circle-pitch-alignment": "map" } }, before);
     map.addLayer({ id: "air-day-labels", type: "symbol", source: "air-day-ports",
-      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [0, 0.9], "text-anchor": "top", "text-line-height": 1.25, "text-optional": true },
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [0, 0.9], "text-anchor": "top", "text-line-height": 1.25, "text-allow-overlap": true, "text-ignore-placement": true },
       paint: { "text-color": "#F5F8FC", "text-halo-color": "#0A121E", "text-halo-width": 1.6, "text-opacity": ["case", ["get", "on"], 1, 0.6] } }, before);
   } else {
     map.setPaintProperty("air-day-lines", "line-color", ["case", ["get", "sel"], "#F5F8FC", ["get", "now"], colour, "rgba(245, 248, 252, 0.6)"]);

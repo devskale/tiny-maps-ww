@@ -1381,7 +1381,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .day-leg.is-live .day-st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .suggest li.has-day { display: flex; align-items: center; gap: 4px; padding-inline-end: 8px; }
 .suggest li.has-day > button:first-child { flex: 1; min-width: 0; }
-.suggest .s-day { width: auto; padding: 0 10px; font-size: 14px; }
+.suggest .s-day { width: auto; min-height: 40px; padding: 0 10px; border: 1px solid rgb(255 255 255 / .18); background: rgb(255 255 255 / .08); font: 700 14px/1 var(--font-ui); }
 .air-today-none { margin: 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
 /* a board's moved times (Avinor): the planned one struck through, small, the new one under it */
 .air-time.is-moved { display: flex; flex-direction: column; line-height: 1.05; }
