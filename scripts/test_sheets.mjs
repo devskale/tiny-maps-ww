@@ -217,7 +217,7 @@ await run("report", async () => {
   const place = await tapPlace(page, cdp);
   if (!ok(!!place, "a place's card is open")) { await ctx.close(); return; }
   const card0 = await rest(page, "#card");
-  const openIt = async () => { await page.evaluate(() => document.getElementById("cardReport").click()); await page.waitForSelector("#report:not([hidden])", { timeout: 8000 }); return rest(page, "#report"); };
+  const openIt = async () => { await page.evaluate(() => { if (document.getElementById("report")?.hidden !== false) document.getElementById("cardReport").click(); }); await page.waitForSelector("#report:not([hidden])", { timeout: 8000 }); return rest(page, "#report"); };
   let s = await openIt();
   await shot(page, "report-open");
   ok(s.shown && near(s.bottom, H), "the report opens from below, on the bottom edge", JSON.stringify(s));
@@ -262,7 +262,7 @@ await run("report", async () => {
   await keyboard(page, 0);
   ok(near((await rest(page, "#report")).bottom, H), "keyboard down: on the bottom edge again");
   // the largest text size (the sheet is zoomed): still on the bottom edge, inside the screen, and it swipes away
-  await page.evaluate(() => { document.getElementById("cardReport").click(); });
+  await page.evaluate(() => { if (document.getElementById("report")?.hidden === false) document.getElementById("cardReport").click(); });
   await sleep(700);
   await page.evaluate(() => { document.body.dataset.text = "xl"; });
   s = await openIt();
