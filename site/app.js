@@ -4994,7 +4994,8 @@ function flyQuiet(on) {
         src.flyLod = own;
         // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
         // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
-        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov); return E > M ? M : E; };
+        // (and no finer than the ground nearest the camera needs, see flyTileCap: n is the view's zoom in the source's tiles)
+        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov), C = Math.min(M, n + flyTileCap()); return E > C ? C : E; };
         src.calculateTileZoom.fly = true; changed = true;
       }
       if (changed) map._update?.(true);
@@ -5021,6 +5022,24 @@ function flyQuiet(on) {
     flyGate(false); flyPixels(false); flyBlips(false); mini?.fly(false);
     hashQuiet(false);
   }
+}
+// flying along, how many zoom levels the tiles may lie below the view's zoom: the view's zoom belongs to its middle,
+// which the cockpit puts 300 m along the line of sight and the chase camera on the aircraft, both up in the air. The
+// ground is nowhere nearer than the camera's height over it, so no tile needs to be finer than there. Looking down from
+// a cruising aircraft (the map's tilt about 35 degrees, its zoom 16 for the middle 300 m away) MapLibre took the whole
+// ground in view at zoom 14, over 1,100 tiles per source and 10,000 in all, and removing them on the next look round
+// took one task of 14 seconds on a 4x slowed phone: the hang "looking down". Read once per frame of the camera
+function flyTileCap() {
+  const t = map.transform, key = t ? `${t.zoom}|${t.pitch}|${t.bearing}|${t.elevation}|${t.center?.lng}|${t.center?.lat}` : "";
+  if (key === flyTileCap.key) return flyTileCap.v;
+  flyTileCap.key = key; flyTileCap.v = 99;
+  try {
+    // (the camera's height over the ground and its distance to the middle, metres; the cap half a level finer than the
+    // ground right under the camera needs)
+    const h = map.getFreeCameraOptions().position.toAltitude(), d = t.cameraToCenterDistance / t.pixelsPerMeter;
+    if (Number.isFinite(h) && Number.isFinite(d) && d > 0 && h > d) flyTileCap.v = 0.5 - Math.log2(h / d);
+  } catch { /* an older MapLibre: no cap */ }
+  return flyTileCap.v;
 }
 // the address bar not rewritten with every frame while a camera of its own moves the map (flying, riding along: the
 // map's hash wrote it three times a second, each a history.replaceState, 1.4 % of a 4x slowed phone's time in the
@@ -5746,7 +5765,14 @@ function flyStep(ts) {
     try {
       const cc = Array.isArray(c.center) ? { lng: c.center[0], lat: c.center[1] } : c.center;
       const cl = Math.cos(lat * Math.PI / 180), dx = (cc.lng - lon) * 111320 * cl, dy = (cc.lat - lat) * 111320, dz = (c.elevation ?? 0) - eyeH;
-      const d0 = Math.hypot(dx, dy, dz), D = 300, pr = (o.pitch * Math.PI) / 180;
+      const d0 = Math.hypot(dx, dy, dz), pr = (o.pitch * Math.PI) / 180;
+      // (looking down: below a tilt of 78.5 degrees less half the field of view (36 at 84 degrees) MapLibre takes every
+      // tile at the one zoom of the middle, and with the middle 300 m out at cruise height that was the whole ground in
+      // view at zoom 14: over 10,000 tiles, the hang "looking down". There the middle goes where the look meets the
+      // ground, eased in over the 15 degrees above, so the zoom fits the ground's distance)
+      const thr = Math.min(60, Math.max(0, 78.5 - fov / 2)), sg = Math.min(1, Math.max(0, (thr + 15 - o.pitch) / 15)), s2 = sg * sg * (3 - 2 * sg);
+      const Dg = o.pitch < 89 ? Math.max(20, eyeH / Math.max(0.02, Math.cos(pr))) : 300;
+      const D = s2 > 0 ? 300 * (Dg / 300) ** s2 : 300;
       if (d0 > 1 && Number.isFinite(c.zoom)) {
         const [tl, tt] = off(lat, lon, o.bearing, D * Math.sin(pr));
         c.center = [tl, tt]; c.elevation = eyeH - D * Math.cos(pr); c.zoom += Math.log2(d0 / D);
