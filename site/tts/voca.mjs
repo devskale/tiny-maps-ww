@@ -266,13 +266,14 @@ export class GermanTinyVoca {
     return new GermanTinyVoca(session, new Frontend(JSON.parse(inventory)), ort);
   }
   constructor(session, frontend, ort) { Object.assign(this, { session, frontend, ort }); this.rate = 24000; }
-  // speed 0.9: the announcements a little slower than the model's own pace, easier to follow while driving or riding
-  async synthesize(text, speaker = 0, { speed = 0.9, pitchShift = 0, pitchRange = 1 } = {}) {
+  // speed 0.9: the announcements a little slower than the model's own pace, easier to follow while driving or riding;
+  // rate: the pace picked in the settings on top of it (1 normal)
+  async synthesize(text, speaker = 0, { speed = 0.9, pitchShift = 0, pitchRange = 1, rate = 1 } = {}) {
     const p = await this.frontend.phonemize(text);
     const o = this.ort, ints = (a) => new o.Tensor('int64', BigInt64Array.from(a.map(BigInt)), [1, a.length]);
     const one = (v) => new o.Tensor('float32', Float32Array.from([v]), [1]);
     const out = await this.session.run({ tokens: ints(p.ids), stress: ints(p.stress), voice: new o.Tensor('int64', BigInt64Array.from([BigInt(speaker)]), [1]),
-      speed: one(speed), pitch_shift: one(pitchShift), pitch_range: one(pitchRange) });
+      speed: one(speed * (rate > 0 ? rate : 1)), pitch_shift: one(pitchShift), pitch_range: one(pitchRange) });
     let audio = out.audio.data;
     // the Vocos post-filter (vocos.mjs): a more natural sound on phone speakers; the raw voice if it is missing or slow
     if (this.vocos) {
