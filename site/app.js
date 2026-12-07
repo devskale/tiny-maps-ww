@@ -7038,7 +7038,7 @@ const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-
    long as the frames keep up (flyPace lowers it by quarter steps to one and a half, and raises it again while the
    camera is calm); one and a half when saving power and in the cool mode if Hitzeschutz is left on Automatisch.
    A computer keeps its full ratio, lowered by the same steps only when its frames come late */
-const flyPx = { cap: Infinity, n: 0, late: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9 };
+const flyPx = { cap: Infinity, frames: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9, count: null };
 const flyRatios = () => {
   const full = Math.min(devicePixelRatio || 1, 2), f = flying, ck = f?.view === "cockpit" && !!f.ck3;
   if (CK3_TEST && window.__flyRatio) return { full, lo: window.__flyRatio, hi: window.__flyRatio };
@@ -7054,32 +7054,39 @@ function flyPixels(on) {
     if (!map.setPixelRatio) return;
     let want;
     if (on && flying) { const { lo, hi } = flyRatios(); want = Math.max(lo, Math.min(hi, flyPx.cap)); }
-    else { want = Math.min(devicePixelRatio || 1, 2); Object.assign(flyPx, { cap: Infinity, n: 0, late: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9 }); }
+    else {
+      want = Math.min(devicePixelRatio || 1, 2);
+      if (flyPx.count) map.off("render", flyPx.count);
+      Object.assign(flyPx, { cap: Infinity, frames: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9, count: null, view: null });
+    }
     if (Math.abs(map.getPixelRatio() - want) > 0.01) {
       map.setPixelRatio(want);
       // (the change itself costs a frame or two: not counted as slow)
-      flyPx.t0 = performance.now() + 1500; flyPx.n = flyPx.late = 0;
+      if (flyPx.t0) flyPx.t0 = performance.now() + 1500;
     }
   } catch { /* an older MapLibre: as before */ }
 }
-// the 3D cockpit's frames, whether they keep up (see flyPixels): a camera step that comes later than 1.3 of its pace
-// is late; more than one in five late over three seconds lowers the ratio a quarter step, none in thirty raises it
-// again a quarter after a wait (ten seconds, doubled after every lowering, so it does not swing to and fro), with the
-// camera calm. Only while the camera keeps a pace (not with "60 fps" or under a finger), not in the first seconds of
-// the view (its tiles come in), and a pause of half a second (a hidden page, a hang) is no slow frame
+// the 3D cockpit's frames, whether they keep up (see flyPixels): the map's frames drawn a second against its camera's
+// pace (thirty, twenty when saving), counted over three seconds. Under four fifths of it lowers the ratio a quarter
+// step; at the pace it rises a quarter again after a wait (ten seconds, doubled after every lowering, so it does not
+// swing to and fro), with the camera calm. Only while the camera keeps a pace (not with "60 fps" or under a finger),
+// not in the first four seconds of the view (its tiles come in), and a pause of half a second (a hidden page, a hang)
+// starts the count again. (The gaps between the camera's steps told nothing: a phone that drew 16 frames a second
+// still stepped the camera 25 times)
 function flyPace(f, now) {
   const P = flyPx, gap = now - (P.prev || now);
   P.prev = now;
+  if (!P.count) map.on("render", (P.count = () => { P.frames++; }));
   // (another view: its own ratio, counted afresh)
-  if (P.view !== f.view) { P.view = f.view; P.cap = Infinity; P.t0 = 0; P.n = P.late = 0; }
-  if (!(f.every > 0) || gap <= 0 || gap > 500 || now < P.t0) return;
-  if (!P.t0) { P.t0 = now + 4000; return; }
-  P.n++; if (gap > f.every * 1.3) P.late++;
+  if (P.view !== f.view) { P.view = f.view; P.cap = Infinity; P.t0 = 0; }
+  if (!(f.every > 0) || gap > 500 || document.hidden) { P.t0 = 0; return; }
+  if (!P.t0) P.t0 = now + 4000;
+  if (now <= P.t0) { P.frames = 0; return; }
   if (now - P.t0 < 3000) return;
-  const { lo, hi } = flyRatios(), cur = map.getPixelRatio(), share = P.late / Math.max(1, P.n);
-  if (share > 0.2 && cur > lo + 0.01) { P.cap = Math.max(lo, cur - 0.25); P.lowAt = now; P.wait = Math.min(120000, P.wait * 2); }
-  else if (share < 0.034 && cur < hi - 0.01 && now - P.lowAt > P.wait && now - (f.dragAt || 0) > 2000) P.cap = cur + 0.25 >= hi - 0.01 ? Infinity : cur + 0.25;
-  P.t0 = now; P.n = P.late = 0;
+  const { lo, hi } = flyRatios(), cur = map.getPixelRatio(), share = (P.frames * f.every) / (now - P.t0);
+  if (share < 0.8 && cur > lo + 0.01) { P.cap = Math.max(lo, cur - 0.25); P.lowAt = now; P.wait = Math.min(120000, P.wait * 2); }
+  else if (share > 0.95 && cur < hi - 0.01 && now - P.lowAt > P.wait && now - (f.dragAt || 0) > 2000) P.cap = cur + 0.25 >= hi - 0.01 ? Infinity : cur + 0.25;
+  P.t0 = now; P.frames = 0;
   if (CK3_TEST) (window.__flyPace ??= []).push({ t: Math.round(now), share: +share.toFixed(2), ratio: cur });
 }
 // flying along: the blips, saved places, traffic lights and the stands' numbers (labels are drawn over the houses, so
