@@ -35,6 +35,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private var routing = false
     /// the page's "Ansagen" switch: off, nothing is said (the navigation itself goes on)
     private(set) var muted = false
+    /// why the navigation ended while the page was not in front (it could not hear nav.ended then)
+    private var endedAsleep: String?
 
     private let location = CLLocationManager()
     private var player: AVAudioPlayer?
@@ -84,6 +86,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             muted = !((m["on"] as? Bool) ?? true)
             if muted { stopAudio() }
         case "nav.hello":
+            // (ended while the page slept, by the island's button, Siri or the arrival: the page hears it now)
+            if engine == nil, let why = endedAsleep { toPage?(["kind": "nav.ended", "reason": why]) }
+            endedAsleep = nil
             askClips()
             // the page is back in front: the route the app planned meanwhile, so the map shows what is said
             if let r = rerouted, let data = try? JSONEncoder().encode(r), let json = try? JSONSerialization.jsonObject(with: data) {
@@ -124,6 +129,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         guard engine != nil else { return }
         engine = nil
         LiveController.shared.navEnded(arrived: reason == "arrived")
+        endedAsleep = UIApplication.shared.applicationState == .active ? nil : reason
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false
         rerouted = nil

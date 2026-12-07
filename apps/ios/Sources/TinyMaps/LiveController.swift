@@ -103,10 +103,23 @@ final class LiveController {
                 do {
                     _ = try Activity<LiveAttributes>.request(attributes: LiveAttributes(kind: kind),
                                                              content: ActivityContent(state: s, staleDate: stale, relevanceScore: score), pushType: nil)
-                } catch { NSLog("tiny maps live: %@ not started: %@", kind.rawValue, String(describing: error)) }
+                } catch {
+                    NSLog("tiny maps live: %@ not started: %@", kind.rawValue, String(describing: error))
+                    forget(kind, s)
+                }
+            } else {
+                // (no activity and not in front, where one could start: the same state is tried again later)
+                forget(kind, s)
             }
             watch()
         }
+    }
+
+    /// A state that was not shown after all is not remembered as shown, so the next one like it is sent
+    private func forget(_ kind: LiveKind, _ s: LiveState) {
+        guard shown[kind] == s else { return }
+        shown[kind] = nil
+        throttle[kind]?.reset()
     }
 
     /// Ends the kind's activity: at once, or with a last state that stays on the lock screen for `linger` seconds
