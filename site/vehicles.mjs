@@ -1129,16 +1129,24 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // settings); to save power (chosen, or reduced motion asked for in the system) only as often as they move a
       // pixel. Nothing while none is in view. Each frame redraws the whole map, so this is the cost
       // (vehicles came into a view that had none: not up to five seconds later, when the wait for an empty view ends)
-      if (idleWait && (live.length || pending.length)) { clearTimeout(nextFrame); nextFrame = 0; idleWait = false; }
+      // (a badge fading in or out wants frames as the vehicles do, at their pace: asked for at once, as it was, some
+      // badge was always fading where many vehicles are in view and the map was drawn up to sixty times a second)
+      const busy = live.length || pending.length || badgeFading;
+      if (idleWait && busy) { clearTimeout(nextFrame); nextFrame = 0; idleWait = false; }
       // (the time of the screen frame this is drawn in, not of this line in it)
+      const drawnBefore = lastDrawAt;
       lastDrawAt = document.timeline?.currentTime ?? performance.now();
+      // (framePer, the screen's frame time as the ticks below last saw it, taken for a slow screen's after one late frame:
+      // from then on every frame asked for the next at once, sixty a second for good instead of thirty. Two frames
+      // drawn closer together than that say what the screen can really do)
+      if (framePer && lastDrawAt - drawnBefore > 2 && lastDrawAt - drawnBefore < framePer - 4) framePer = lastDrawAt - drawnBefore;
       const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
       // (far out, below the city's Öffis, the trains move a pixel in a second or more: drawn only as often as that, as
       // in the power saving mode, so a view of all Austria does not redraw the map 30 times a second)
-      const eco = fpsMode === "eco" || calm.matches || z < 13;
+      const eco = (fpsMode === "eco" || calm.matches || z < 13) && !badgeFading;
       // (a repaint asked for now is drawn in the next screen frame: where that is late enough, asked for at once)
-      if ((live.length || pending.length) && !nextFrame && !eco && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
-      else if ((live.length || pending.length) && !nextFrame && !eco) {
+      if (busy && !nextFrame && !eco && framePer && framePer >= target - framePer / 2) map.triggerRepaint();
+      else if (busy && !nextFrame && !eco) {
         // by the screen's frames, not by a timer. A repaint asked for in a frame is drawn in the one after it (the
         // map asks for its own frame), so it is asked for one frame ahead: in the frame from which the next is a 30th
         // (60th) of a second after the last drawing, with half a frame to spare
@@ -1146,11 +1154,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         let prev = lastDrawAt;
         const tick = (ts) => {
           if (document.hidden) { nextFrame = 0; return; }
-          const per = Math.min(34, Math.max(4, ts - prev)); prev = ts; framePer = per;
+          // (one late frame is not a slow screen: its frame time grows by a quarter at most per frame seen)
+          const per = Math.min(34, Math.max(4, ts - prev)); prev = ts; framePer = framePer ? Math.min(per, framePer * 1.25) : per;
           if (ts + per - lastDrawAt >= target - per / 2) { nextFrame = 0; map.triggerRepaint(); } else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-      } else if ((live.length || pending.length) && !nextFrame) {
+      } else if (busy && !nextFrame) {
         let every = 33;
         if (fpsMode === "eco" || (calm.matches && fpsMode !== "60") || z < 13) {
           const metresPerPx = 40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z);
@@ -1861,7 +1870,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // and at the end of its trip (it stays a moment where it stopped). A badge on screen keeps its place against a
   // newcomer, so two vehicles passing each other do not make badges flicker
   const fade = new Map();
-  let fadeAt = performance.now();
+  let fadeAt = performance.now(), badgeFading = false;
   // (kept from frame to frame, nothing made new in a frame: the corners in one array that grows when needed, the
   // corner order of the quads once per size in their own index buffer, the free spots worked out again at most every
   // 150 ms while the map moves, and on every frame when it stands)
@@ -1908,7 +1917,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (f.a <= 0.01 && !q) { fade.delete(key); continue; }
       if (f.a > 0.01) { shown.push(f); if (f.a < 0.99) fading = true; }
     }
-    if (fading) map.triggerRepaint();
+    badgeFading = fading;
     const count = shown.length;
     if (bv.length < count * 28) bv = new Float32Array(Math.max(count * 28, bv.length * 2));
     const v = bv, ox = origin[0], oy = origin[1];

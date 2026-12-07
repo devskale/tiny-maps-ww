@@ -165,6 +165,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
+- A phone stays cooler with trams, buses and trains on the map: the map is drawn thirty times a second as the
+  settings say, where it was often drawn sixty times (after one slow frame, and while a line's badge faded in or out)
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
