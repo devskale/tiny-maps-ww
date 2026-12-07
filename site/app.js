@@ -4464,9 +4464,11 @@ function followGate(on) {
   if (g.own) return;
   const own = (g.own = map.triggerRepaint);
   map.triggerRepaint = function () {
-    if (!(following?.every > 0)) return own.call(map);
+    // (riding along too, see startRide's step)
+    const every = following ? following.every : riding?.every;
+    if (!(every > 0)) return own.call(map);
     g.held = true;
-    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, following.every + 100);
+    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, every + 100);
   };
 }
 function followPaint() {
@@ -4878,8 +4880,18 @@ function startRide(v) {
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
   $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
   camLimits();
-  const step = () => {
+  const step = (ts) => {
     if (!riding) return;
+    // (on a phone thirty frames a second, as flying along keeps to, and twenty on Sparsam anywhere; every frame the
+    // screen has with "60 fps" chosen, on a computer, and while a hand looks round or zooms (and half a second after).
+    // Before, a phone drew the whole map on every screen frame, in the driver's view at one and a half times the
+    // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
+    const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
+    if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" ? 50 : PHONE_COOL ? 33 : 0;
+    if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
+    riding.stepAt = at0;
+    followGate(true);
     const vehicles = vehOf(riding.key);
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
@@ -4902,7 +4914,7 @@ function startRide(v) {
       }
     }
     if (at) {
-      riding.lost = 0;
+      riding.lostAt = 0;
       const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
@@ -4936,7 +4948,9 @@ function startRide(v) {
     // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
     // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
     // the ride is over
-    } else if (++riding.lost > 180 && !appRideFor(riding.v)) { stopRide(); return; }
+    } else if (at0 - (riding.lostAt ||= at0) > 3000 && !appRideFor(riding.v)) { stopRide(); return; }
+    // (this step's frame, and what the gate held for it)
+    if (followGate.held) followPaint();
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
@@ -5263,6 +5277,7 @@ function stopRide() {
   $("rideRecenter").hidden = true;
   const pad = riding.pad;
   riding = null;
+  if (!following) followGate(false);
   document.body.classList.remove("riding");
   hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
@@ -5299,6 +5314,7 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
     // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.handAt = performance.now();
     riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1 - (riding.cab?.rest || 0), look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;

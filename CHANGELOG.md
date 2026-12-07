@@ -167,6 +167,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   daily limit is reached
 - A phone stays cooler with trams, buses and trains on the map: the map is drawn thirty times a second as the
   settings say, where it was often drawn sixty times (after one slow frame, and while a line's badge faded in or out)
+- Riding along on a phone draws thirty frames a second, as following and flying along do, instead of every frame
+  the screen has: half the work from above and beside the vehicle and in the driver's view. Looking round or zooming
+  is still drawn on every frame, and "60 fps" in the settings keeps every frame throughout
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
