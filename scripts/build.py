@@ -140,9 +140,17 @@ def category(t):
         return "ubahn" if t.get("station") == "subway" or t.get("subway") == "yes" else "bahnhof"
     if "heuriger" in cuisine or t.get("heuriger") not in (None, "no"):
         return "heuriger"
-    if amen == "fast_food" and "sausage" in cuisine:
+    # a kebab shop that also sells sausages is a kebab shop, a Würstelstand that also sells döner a Würstelstand: the
+    # name decides when it says so, else whichever cuisine OpenStreetMap lists first (the main one, by convention)
+    cs = [c.strip() for c in re.split(r"[;,]", cuisine) if c.strip()]
+    name = (t.get("name") or "").lower()
+    kebab_name = re.search(r"keba[bp]|d[öo]ner|d[üu]r[üu]m", name)
+    wurst_name = re.search(r"w[üu]e?rstel|wurst|k[äa]sekrainer", name)
+    if amen == "fast_food" and "sausage" in cs:
+        if not wurst_name and (kebab_name or ("kebab" in cs and cs.index("kebab") < cs.index("sausage"))):
+            return "kebab"
         return "wuerstel"
-    if amen in ("fast_food", "restaurant") and "kebab" in cuisine:
+    if amen in ("fast_food", "restaurant") and ("kebab" in cs or (amen == "fast_food" and kebab_name)):
         return "kebab"
     if amen in ("fast_food", "restaurant") and "pizza" in cuisine:
         return "pizza"
