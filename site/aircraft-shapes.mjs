@@ -81,7 +81,7 @@ const FAM = {
   b747: { tilt: [12, 12], tiltB: [8, 8], nose: "b747", cockpit: "b747", prof: 1, D: 6.5, Dh: 7.22, hb: 1.95, H: 19.4, sw: 37.5, A: 524.9, taper: 0.26, dih: 7, ey: [0.3625, 0.652], tip: "canted", wl: 1.8, eng: "wing", engT: { d: 2.75, l: 4.6, core: 1.4 }, tail: "conv", finSw: 50, tpS: 22.17, main: 0.48, wheels: 4, body: [4, 4], pitch: 0.508, winZ: 0.03, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.134, 0.266, 0.433, 0.6, 0.78], exits: [], lt: 0.24, ln: 1.05,
     deck747: [20.5, 29.8], upWin: [9.6, 21.0], upDoors: [0.216], wg: [21.1, 15.0, 46.4, 3.9, 12.8, 38.9], ex: [23.0, 32.2], ez: [-3.13, -2.1], fin: [54.6, 12.0, 66.6, 4.05, 13.66], tp: [58.8, 10.0, 67.2, 2.6, 2.1, 1.8], gx: [7.75, 33.35, 36.42], gy: [5.5, 1.92] },
   // (the A380's proportions as drawn in Airbus AC A380 rev 21: gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
-  a380: { tilt: [-10, 0], tiltB: [-6, 90], nose: "a380", cockpit: "a380", D: 7.14, Dh: 8.41, hb: 2.29, H: 24.09, sw: 33.5, A: 845, taper: 0.2, dih: 4.5, ey: [0.3712, 0.6445], tip: "fence", wl: 1.6, eng: "wing", eg: [1.18, 2.08], engT: {d: 3.89, l: 6.31, core: 0.759}, tail: "conv", finSw: 42, tpS: 30.37, main: 0.52, wheels: 4, body: [6, 6], pitch: 0.533, winZ: -0.28, winH: 0.36, winW: 0.25, deck: 0.47, doorW: 1.07, doorH: 1.93, doors: [0.12, 0.3, 0.5, 0.66, 0.84], upDoors: [0.2, 0.52, 0.82], exits: [], lt: 0.24, ln: 1.96, fusOver: 2.33, ltm: 24.4, tailZ: [0.419, 0.705, 0.3], ngx: 4.97, wd: 1.4, nwd: 1.27, ez: [-3.46, -2.27], exm: 11.35, finE: [16.46, 12.06, 2.38, 4.7, 17.55], tpE: [11.39, 0.241], tpDih: 6.1 },
+  a380: { tilt: [-10, 0], tiltB: [-6, 90], nose: "a380", cockpit: "a380", D: 7.14, Dh: 8.41, hb: 2.29, H: 24.09, sw: 33.5, A: 845, taper: 0.2, dih: 4.5, ey: [0.3712, 0.6445], tip: "fence", wl: 1.6, eng: "wing", eg: [1.18, 2.08], engT: {d: 3.89, l: 6.31, core: 0.759}, tail: "conv", finSw: 42, tpS: 30.37, main: 0.52, wheels: 4, body: [6, 6], pitch: 0.64, winZ: -0.1, winH: 0.36, winW: 0.25, deck: 0.56, doorZ: -0.12, doorW: 1.07, doorH: 1.93, doors: [0.0869, 0.2269, 0.4493, 0.6152, 0.7374], upDoors: [0.2879, 0.5541, 0.6763], exits: [], lt: 0.24, ln: 1.96, fusOver: 2.33, ltm: 24.4, tailZ: [0.419, 0.705, 0.3], ngx: 4.97, wd: 1.4, nwd: 1.27, ez: [-3.46, -2.27], exm: 11.35, finE: [16.46, 12.06, 2.38, 4.7, 17.55], tpE: [11.39, 0.241], tpDih: 6.1 },
   md11: { tilt: [8, 0], nose: "md11", cockpit: "b767", D: 6.02, Dh: 6.02, hb: 2.3, H: 17.6, sw: 35, A: 338.9, taper: 0.22, dih: 6, ey: [0.32], tip: "canted", wl: 2.2, eng: "wing", engT: "cf6_50", tail: "conv", trijet: 1, finSw: 42, tpS: 18.0, main: 0.51, wheels: 4, body: [2], pitch: 0.508, winZ: 0.2, winH: 0.36, winW: 0.25, doorW: 1.07, doorH: 1.93, doors: [0.1, 0.32, 0.6, 0.82], exits: [], lt: 0.22, ln: 1.15 },
   rj85: { nose: "regional", cockpit: "crj", D: 3.56, Dh: 3.56, hb: 0.9, H: 8.6, sw: 15, A: 77.3, taper: 0.36, dih: -3, high: true, sponson: 1, ey: [0.24, 0.42], tip: "none", eng: "wing", engT: "lf507", tail: "T", finSw: 38, tpS: 11.1, main: 0.52, wheels: 2, pitch: 0.53, winZ: 0.15, winH: 0.33, winW: 0.24, doorW: 0.8, doorH: 1.83, doors: [0.12, 0.85], exits: [], lt: 0.27, ln: 1.4 },
   // (the Dash 8-400's proportions as drawn in De Havilland's specification sheet (coarse): gear, engines, tail cone, fin and tailplane; the measured variant's stations in its own entry)
@@ -154,7 +154,7 @@ const TYPES = {
   // wing; told apart from the passenger ones by their operator, see freighterOf)
   b74f: ["b747", { eg: [0.82, 1.56], L: 70.66, S: 64.44, deck747: [13, 23], freighter: 1, doors: [0.134], cargoDoor: 0.74 }],
   b48f: ["b747", { eg: [0.85, 1.98], L: 76.25, S: 68.4, A: 554, tip: "raked", engT: "genx2b", plug: [4.1, 1.48], deck747: [13, 23], wg: [25.2, 15.2, 51.9, 2.6, 12.8, 43.0], ex: [27.25, 35.86], ey: [0.349, 0.619], fin: [60.2, 12.0, 72.2, 4.05, 13.66], tp: [64.4, 10.0, 72.8, 2.6, 2.1, 1.8], tpS: 21.99, gx: [7.74, 37.4, 40.47], freighter: 1, doors: [0.125], cargoDoor: 0.75 }],
-  a388: ["a380", { L: 72.72, S: 79.75, tcT: [[46.0, 4.29], [51.0, 4.26], [53.0, 4.22], [55.0, 4.12], [57.0, 3.93], [59.0, 3.72], [61.0, 3.51], [63.0, 3.3], [65.0, 3.06], [67.0, 2.85], [69.0, 2.57], [70.4, 2.5]], tcB: [[46.0, -4.25], [48.0, -4.03], [50.0, -3.7], [52.0, -3.33], [54.0, -2.96], [56.0, -2.59], [58.0, -2.15], [60.0, -1.71], [62.0, -1.29], [64.0, -0.8], [66.0, -0.25], [68.0, 0.34], [70.0, 0.93], [70.4, 1.09]], gx: [4.97, 33.58, 36.85], gy: [6.228, 2.632], wg: [19.21, 17.67, 46.97, 3.98, 11.86, 39.05], ex: [22.23, 29.94], tp: [59.01, 8.87, 68.85, 3.72, 1.03, 2.19], doors: [0.0869, 0.2269, 0.4493, 0.6152, 0.7374, 0.2879, 0.5541, 0.6763], Hp: 24.17 }],
+  a388: ["a380", { L: 72.72, S: 79.75, tcT: [[46.0, 4.29], [51.0, 4.26], [53.0, 4.22], [55.0, 4.12], [57.0, 3.93], [59.0, 3.72], [61.0, 3.51], [63.0, 3.3], [65.0, 3.06], [67.0, 2.85], [69.0, 2.57], [70.4, 2.5]], tcB: [[46.0, -4.25], [48.0, -4.03], [50.0, -3.7], [52.0, -3.33], [54.0, -2.96], [56.0, -2.59], [58.0, -2.15], [60.0, -1.71], [62.0, -1.29], [64.0, -0.8], [66.0, -0.25], [68.0, 0.34], [70.0, 0.93], [70.4, 1.09]], gx: [4.97, 33.58, 36.85], gy: [6.228, 2.632], wg: [19.21, 17.67, 46.97, 3.98, 11.86, 39.05], ex: [22.23, 29.94], tp: [59.01, 8.87, 68.85, 3.72, 1.03, 2.19], rowH: [[7.94, 52.1, -0.41], [13.02, 53.32, 2.355]], doorM: [-0.51, 2.235], Hp: 24.17 }],
   md11: ["md11", { L: 61.6, S: 51.97, freighter: 1 }],
   dh8d: ["dh8", { L: 32.83, S: 28.42, tcT: [[22.83, 1.3], [30.92, 1.0], [31.24, 0.91], [31.56, 0.79], [31.63, 0.79]], tcB: [[22.43, -1.27], [23.62, -1.17], [24.41, -1.03], [25.21, -0.88], [26.0, -0.74], [26.79, -0.59], [27.59, -0.37], [28.38, -0.23], [29.17, -0.08], [29.97, 0.06], [30.76, 0.32], [31.56, 0.63], [31.63, 0.63]], gx: [1.91, 15.72], gy: [4.45], wg: [13.63, 2.56, 14.66, 1.25, 1.43, 16.19], ex: [11.24], tp: [30.03, 2.06, 30.81, 1.28, 5.44, 0.4], doors: [0.1517, 0.6735, 0.728], Hp: 8.34 }],
   dh8c: ["dh8", { L: 25.68, S: 27.43, H: 7.49, A: 56.2, props: 4, pd: 3.96, engT: { d: 1.15, l: 6.2 } }],
@@ -559,10 +559,13 @@ function modelRow(sp) {
   // (the 747's rows by height as drawn: the main deck's from 2 m behind the nose at 0.11 m, the upper deck's at 2.79 m;
   // W3.w the metres a radian round its cockpit, for the cockpit windows' corners)
   else if (sp.prof) { r.set([2.0, w1, 0.11, sp.winH / 2], 4); r.set([sp.upWin?.[0] || 0, sp.upWin?.[1] || 0, 2.79, sp.winH / 2], 8); }
-  r.set([sp.pitch, sp.winW / sp.pitch, sp.prof ? 2 : 0, sp.prof ? 1.4 : CPW[sp.cpw || sp.nose]?.rl || Rz], 12);
+  // (the A380's rows by height as drawn, rowH: each row's first and last pane's middle and its height in metres; whole
+  // panes at both ends, W3.z 3)
+  if (sp.rowH) sp.rowH.forEach(([a, b, z], i) => r.set([a, b, z, sp.winH / 2], 4 + 4 * i));
+  r.set([sp.pitch, sp.winW / sp.pitch, sp.prof ? 2 : sp.rowH ? 3 : 0, sp.prof ? 1.4 : CPW[sp.cpw || sp.nose]?.rl || Rz], 12);
   r.set([0, 0, 0, 0, 0, 0, 0, 0].map((_, i) => doors[i] || 0), 16);
   r.set([sp.doorW, Math.acos(clamp(sp.doorZ ?? sp.winZ - 0.12, -0.95, 0.95)), sp.doorH / 2 / Rz, (sp.cargoDoor || 0) * L], 24);
-  r.set([0, 0, 0].map((_, i) => (sp.upDoors?.[i] || 0) * L).concat([sp.deck ? Math.acos(sp.deck - 0.05) : sp.prof ? 2.75 : 0]), 28);
+  r.set([0, 0, 0].map((_, i) => (sp.upDoors?.[i] || 0) * L).concat([sp.doorM ? sp.doorM[1] : sp.deck ? Math.acos(sp.deck - 0.05) : sp.prof ? 2.75 : 0]), 28);
   r.set([0, 0].map((_, i) => (sp.exits?.[i] || 0) * L).concat([0.5, 0.95 / Rz]), 32);
   // (the 747's in metres: from the nose, heights over the centre line; the others in shares of D and of the half height,
   // the band a little slimmer than the numbers: the real windows are small and slim)
@@ -573,6 +576,8 @@ function modelRow(sp) {
   r.set([c.htf - th, 0, c.mask || 0, c.m ? 1 : 0], 48);
   r.set(c.lean || [0, 0, 0, 0], 56);
   r.set([c.rad || 0, c.rim || 0, c.sag || 0, 0], 60);
+  // (doorM: the main and upper doors' middles in metres over the centre line, the upper ones as tall as the main ones)
+  if (sp.doorM) { r[50] = sp.doorM[0]; r[63] = sp.doorH / 2; }
   if (sp.nowin) r.set([0, 0], 4);
   r.set([L * (1 - sp.lt), sp.D, sp.mil ? 1 : 0, sp.freighter ? 1 : 0], 52);
   return r;
@@ -1412,14 +1417,17 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   if (fx < 0.35) {
   vec4 D1 = T(mr, 4), D2 = T(mr, 5), D3 = T(mr, 6), UD = T(mr, 7), EX = T(mr, 8);
   float dw = D3.x * 0.5, dph = D3.z, dpc = D3.y;
+  // (the A380's by height, W3.z 3: the main doors' middle in metres over the centre line (T12.y), the upper doors'
+  // half height (T15.w), the windows kept 0.75 m clear of the doors' sides as drawn)
+  float dzm = T(mr, 12).y, uh = T(mr, 15).w, gm = W3.z > 2.5 ? 0.75 : 0.35;
   for (int i = 0; i < 8; i++) {
     float dx = i < 4 ? D1[i] : D2[i - 4];
     if (dx <= 0.0 || surf > 0.5) continue;
     if (cargo && i > 0) continue;
-    float ex = abs(xm - dx), ey = abs(ap - dpc);
+    float ex = abs(xm - dx), ey = dzm != 0.0 && hz > -90.0 ? abs(hz - dzm) / G.w : abs(ap - dpc);
     float inside = max(ex - dw, ey * G.w - dph * G.w);
     doorK = max(doorK, cov(0.035 - abs(inside + 0.02), max(fx, fp * G.w)));
-    gap = min(gap, cov(ex - dw - 0.35, fx));
+    gap = min(gap, cov(ex - dw - gm, fx));
   }
   if (D3.w > 0.0 && surf < 0.5) {
     float ex = abs(xm - D3.w), ey = abs(ap - (dpc + 0.12));
@@ -1431,9 +1439,9 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     if (dx <= 0.0 || cargo) continue;
     // (the 747's upper deck exit by height, UD.w its middle's height)
     float ex = abs(xm - dx), ey = hz > -90.0 ? abs(hz - UD.w) / G.w : abs(ap - UD.w);
-    float inside = max(ex - dw, ey * G.w - dph * G.w * 0.8);
+    float inside = max(ex - dw, ey * G.w - (uh > 0.0 ? uh : dph * G.w * 0.8));
     doorK = max(doorK, cov(0.035 - abs(inside + 0.02), max(fx, fp * G.w)));
-    upGap = min(upGap, cov(ex - dw - 0.35, fx));
+    upGap = min(upGap, cov(ex - dw - gm, fx));
   }
   // the over-wing exits: smaller outlines in the row
   for (int i = 0; i < 2; i++) {
@@ -1454,7 +1462,9 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
     bool hrow = W3.z > 1.5 && hz > -90.0;
     float vc = hrow ? hz : ap, fv = hrow ? fwidth(hz) + 1e-4 : fp;
     if (surf > 0.5 || Wr.y <= Wr.x) continue;
-    float rowK = cov(xm - Wr.x, fx) * cov(Wr.y - xm, fx) * (r == 0 ? gap : upGap);
+    // (W3.z 3: Wr.x and Wr.y the first and last panes' middles, so both are whole)
+    float e0 = W3.z > 2.5 ? 0.5 * pitch : 0.0;
+    float rowK = cov(xm - Wr.x + e0, fx) * cov(Wr.y + e0 - xm, fx) * (r == 0 ? gap : upGap);
     float hpx = (Wr.w * 2.0) / fv;     // (the row's height in pixels)
     float vy = (vc - Wr.z) / Wr.w;     // (-1..1 across the row)
     float ppx = pitch / fx;            // (the windows' spacing in pixels)
