@@ -381,7 +381,7 @@ function renderCard(s, loading) {
   box.replaceChildren(...parts);
   // (a long word in a long language, "ΚΑΤΕΙΛΗΜΜΕΝΑ" on a 320 px phone: the line a little smaller, never a word split)
   const bigEl = now.firstChild;
-  requestAnimationFrame(() => { let px = 40; while (px > 24 && bigEl.scrollWidth > bigEl.clientWidth + 1) bigEl.style.fontSize = (px -= 2) + "px"; });
+  requestAnimationFrame(() => { let px = 40; while (px > 24 && bigEl.scrollWidth > bigEl.clientWidth + 1) bigEl.style.fontSize = (px -= 2) + "px"; fitTiles(box); });
 }
 // The folded rest (Bogen "tiny vienna", page "Ladestationen", section "Details neu (2026-12-07)"): every point as a
 // small tile (its number, a status dot with a mark as on the map, plug, kW, the status in words), grouped per E-Control
@@ -391,13 +391,25 @@ function renderCard(s, loading) {
 // when they differ), the key to the dots on the map and our outage disclaimer. Stays open, unfolded and with the same
 // tile tapped across the card's refreshes
 const FEW = 12;
+// (a long status word in a long language, "κατειλημμένο" or "забронировано" in a 92 px tile: the words of that group a
+// little smaller, down to 12 px, and where even that does not fit, wider tiles; never a word split)
+function fitTiles(root) {
+  for (const grid of root.querySelectorAll(".charge-tiles")) {
+    const words = [...grid.querySelectorAll(".charge-tile-st, .charge-tile-plug")];
+    const over = () => words.some((w) => w.scrollWidth > w.clientWidth + 1);
+    grid.classList.remove("is-wide"); grid.style.removeProperty("--tile-word");
+    if (!words.length || !words[0].clientWidth || !over()) continue;
+    for (let px = 14; px >= 12 && over(); px--) grid.style.setProperty("--tile-word", px + "px");
+    if (over()) { grid.style.removeProperty("--tile-word"); grid.classList.add("is-wide"); }
+  }
+}
 const tileState = (p) => (p.raw === "RESERVED" ? "res" : p.st);
 const TILE_WORD = { free: "frei", busy: "besetzt", res: "reserviert", out: "außer Betrieb", unknown: "Stand unbekannt" };
-// the points' short names: the last part of their EVSE ids when every one is short (up to 4 characters) and they
+// the points' short names: the last part of their EVSE ids when every one is short (up to 5 characters) and they
 // differ within the group ("1", "2", "101DC"), else counted 1, 2, 3 in the group's order
 function pointNames(list) {
   const last = list.map((p) => p.id.split("*").pop());
-  const ok = last.every((x) => x && x.length <= 4) && new Set(last).size === last.length;
+  const ok = last.every((x) => x && x.length <= 5) && new Set(last).size === last.length;
   return ok ? last : list.map((_, i) => String(i + 1));
 }
 // the reading's points by E-Control station, in the reading's order; points of no known station in one group
@@ -475,7 +487,7 @@ function priceTables(pts, nameOf) {
 function details(st, s) {
   const d = el("details", "charge-more");
   d.open = !!card.more;
-  d.addEventListener("toggle", () => { card.more = d.open; });
+  d.addEventListener("toggle", () => { card.more = d.open; if (d.open) fitTiles(d); });
   d.append(el("summary", "", C.tr("Details")));
   if (fresh(s) && s.pts.length) {
     const sec = el("section", "charge-sec");
@@ -491,10 +503,9 @@ function details(st, s) {
       const box = el("div", "charge-group");
       if (heads) {
         const g = grp.g, h = el("div", "charge-group-head");
-        // (E-Control's name, and its street when the name does not already say it: "Schnellladepark Meidling,
-        // Hohenbergstraße 60"; no name, the address)
-        const street = g?.[4] ? g[4].split(",")[0] : "";
-        const name = !g ? title(st) : !g[2] ? g[4] : street && !g[2].includes(street) ? g[2] + ", " + street : g[2];
+        // (E-Control's name and address as given: "Schnellladepark Meidling, Hohenbergstraße 60, 1120 Wien"; an
+        // address that starts with the name alone)
+        const name = !g ? title(st) : !g[2] ? g[4] : g[4] && !g[4].startsWith(g[2]) ? g[2] + ", " + g[4] : g[4] || g[2];
         const dist = g ? d2(st.pos, [g[0], g[1]]) : 0;
         h.append(el("span", "charge-group-name", name || C.tr("Ladestation")));
         const meta = [g ? g[3] : st.op, dist >= 15 ? C.tr("{d} entfernt", { d: C.fmtDist(dist) }) : ""].filter(Boolean).join(" · ");
