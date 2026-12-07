@@ -21,6 +21,12 @@ How to keep this file current:
 
 Small fixes. Releases from v1.0.67 on.
 
+**Cockpits**
+- The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
+  levels finer, villages on final with their houses), the aerial photo of Miniatur no longer smeared, and on phones
+  the view is drawn at the map's full resolution while the phone keeps up; Sparsam and the heat protection on
+  Automatisch still save power
+
 **Fixes**
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right

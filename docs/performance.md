@@ -37,7 +37,8 @@ when a view is over its budget. It takes about three minutes; `VIEWS=follow,ride
 ## The budget
 
 Per view on the phone's screen, at the default "30 fps" setting. The map is drawn with two device pixels per CSS
-pixel (780x1688), flying along with one and a half (585x1266), the driver's view with three (1170x2532).
+pixel (780x1688), flying along behind or beside the aircraft with one and a half (585x1266), the driver's view with
+three (1170x2532).
 
 | View | Frames/s | Megapixels/s | Draw calls | Triangles | Budget (fps, Mpx/s) |
 | --- | --- | --- | --- | --- | --- |
@@ -51,7 +52,7 @@ pixel (780x1688), flying along with one and a half (585x1266), the driver's view
 | Aircraft around Vienna (zoom 9.2) | 10.7 | 14 | 129 | 173,636 | 16, 21 |
 | Following an aircraft | 30 | 39.5 | 213 | 321,918 | 32, 45 |
 | Flying along, behind | 29.9 | 22.2 | 424 | 188,481 | 32, 25 |
-| Flying along, 3D cockpit | 30 | 22.2 | 515 | 293,233 | 32, 25 |
+| Flying along, 3D cockpit | 30 | 39.5 | 515 | 293,233 | 32, 45 |
 
 Hidden, every view: no frames, under two timers a second, no requests. The aircraft views use live readings: by
 the aircraft and the place, the cockpit drew 515 to 922 calls and 290,000 to 820,000 triangles per frame in four runs.
@@ -87,7 +88,8 @@ them off, following does not): not looked into further.
   stop the map is drawn ten times a second for the other vehicles, not thirty.
 - **A fade or a hiccup is not a reason for sixty.** A badge fading in is drawn at the vehicles' pace. The screen's
   frame time is measured over several frames, so one late frame is not taken for a slow screen.
-- **Pixels.** Two device pixels per CSS pixel at most; flying along one and a half on a phone; edges are not
+- **Pixels.** Two device pixels per CSS pixel at most; flying along behind or beside the aircraft one and a half on
+  a phone, in the 3D cockpit two while its frames keep up (see "The view from the 3D cockpit"); edges are not
   smoothed on phones. The driver's view is the one view drawn at the phone's full three: 2.25 times the pixels.
 - **Hidden means stopped.** Every loop checks `document.hidden`; polling stops; the sound's contexts are suspended.
 
@@ -156,6 +158,44 @@ frames over 33 ms) to 17 to 33 ms (none over 33 ms), after the landing from 33 t
 before and after. The view late in the flight still shows the streets and houses of the landing (the pulses fetched
 them); the traffic lights come with the landing.
 
+## The view from the 3D cockpit
+
+"The world seen from the cockpit is very pixelated" (December 8). Shot at three fixed poses (parked at Schwechat,
+on final about 300 m up, cruise with the eye 4.8 km up) against the same ground in the map's own camera, phone and
+desktop, game look and Miniatur, each cause switched on its own:
+
+- **The tiles' detail.** MapLibre picks a tile's zoom from its distance and how flat it is seen, taking the camera's
+  height over the map's middle for its height over the ground. The cockpit's middle floats 300 m along the line of
+  sight, so the eye was taken for 75 m up at any height: at cruise the land 10 to 60 km ahead came at z 9 to 6
+  where the real height gives 11 to 8, and the ground under the aircraft as fine as the source goes (Miniatur's photo
+  at z 19, 4.8 km below: 11 MB and 600 requests for one view). The fields as blocks with steps, the photo smeared,
+  the villages on final without their houses. Now MapLibre's own sum with the eye's real height and half a level
+  finer (`ckTileZoom` in `site/app.js`). This was the main cause in Miniatur and on final.
+- **The pixel ratio.** A phone drew flying along at one and a half device pixels per CSS pixel; on a phone's screen
+  every pixel of the map was two of the screen's. The cockpit now draws at two while the map's frames keep up with
+  the camera's pace (`flyPace`: under four fifths of it over three seconds lowers it by quarter steps to one and a
+  half). The main cause in the game look's cruise view, with the tiles.
+- **Not a cause:** anisotropic filtering (MapLibre sets the graphics chip's maximum, 16 here, on the photo's
+  mipmapped tiles past a tilt of 20 degrees), smoothed edges (`tv-aa` on changed nothing: the steps are in the tiles'
+  shapes), Miniatur's paint pass (switched off, the photo no sharper).
+
+Sparsam, the data saver and the cool mode while Hitzeschutz is on Automatisch keep one and a half and MapLibre's sum
+without the extra half level. Measured (`AIR_REPLAY`, cockpit at rest; milliseconds are this desktop's graphics
+card, the processor four times slower for the "CPU" column):
+
+| Cockpit, phone screen | Pixels | Tiles | Fetched | CPU per frame, 4x slower | GPU per frame |
+| --- | --- | --- | --- | --- | --- |
+| Final, game look | 585x1266 to 780x1688 | 122 to 153 | 3.4 to 3.3 MB | 7.3 to 7.3 ms | 0.5 to 0.6 ms |
+| Cruise, game look | the same | 264 to 253 | 3.1 to 3.2 MB | 10.7 to 9.8 ms | 1.0 to 1.2 ms |
+| Final, Miniatur | the same | 187 to 191 | 4.8 to 5.2 MB | 7.8 to 7.6 ms | 0.5 to 1.2 ms |
+| Cruise, Miniatur | the same | 286 to 260 | 11.4 MB, 612 requests, to 6.6 MB, 188 | 10.4 to 9.3 ms | 1.4 to 0.9 ms |
+
+All at thirty frames a second before and after. On a computer's screen (1440x900, one device pixel) only the tiles
+change: at cruise 278 to 517 tiles in the game look (its wider view reaches more of the far land), the graphics card
+1.2 to 3.2 ms a frame. Looking 45 or 60 degrees down at cruise the tiles are the same as before (57, 30). The check
+(`VIEWS=cockpit`, `AIR_FAKE="48.25,16.6,4800,450,270"`) went from 22.2 to 39.7 Mpx/s; its 1,427 to 1,463 draw calls
+and 1.36 to 1.40 million triangles over the city were over their budget before this change too.
+
 ## Room for richer models
 
 What a frame costs now, and what the views that matter have left. The numbers are per frame at thirty frames a
@@ -199,7 +239,7 @@ views with `AIR_FAKE` (one aircraft on a fixed course, the same on every run).
 
 - **Fewer pixels while moving.** Following and riding along at one and a half device pixels instead of two would
   save 44 % of the pixels, but the camera moves all the time in those views, so the map would be softer throughout,
-  street names first. Flying along does it (the ground is far away and moves fast). It is what the cool mode would
+  street names first. Flying along behind or beside the aircraft does it (the ground is far away and moves fast). It is what the cool mode would
   take next.
 - **MapLibre's tile choice per source and frame** (see above): needs a change inside the library or fewer sources
   in use while a camera is led.
