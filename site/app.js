@@ -1267,6 +1267,8 @@ $("legendToggle").addEventListener("click", () => {
   const open = legend.dataset.open !== "true";
   legend.dataset.open = String(open);
   $("legendToggle").setAttribute("aria-expanded", String(open));
+  // (on a phone the list and the search bar share the top of the screen: one at a time)
+  if (open && innerWidth < 900 && !$("find").hidden) closeFind();
 });
 
 /* ---------- the blip under the pointer: drawn larger, named ---------- */
@@ -8433,6 +8435,7 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
    a route starts only from the card's own button ---------- */
 function openFind() {
   closeCard(); $("trip").hidden || clearWaypoint();
+  if (innerWidth < 900 && legend.dataset.open === "true") { legend.dataset.open = "false"; $("legendToggle").setAttribute("aria-expanded", "false"); }
   $("find").hidden = false; $("findBtn").setAttribute("aria-expanded", "true");
   $("findInput").value = ""; delete $("findInput").dataset.voice; $("findInput").focus({ preventScroll: true });
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)

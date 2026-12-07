@@ -163,6 +163,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 
 **Everywhere**
 - A small GitHub mark in the footer links to the source code.
+- On a phone the place list and the search bar no longer lie on top of each other: opening one closes the other.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
