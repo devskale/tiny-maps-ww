@@ -78,3 +78,22 @@ big=$(find "$ASSETS" -type f -size +25M | head -n 1)
 [ -z "$big" ] || { echo "$big is larger than Cloudflare's 25 MiB per file" >&2; exit 1; }
 echo "uploading from $ASSETS: $n files, $(du -sh "$ASSETS" | cut -f1)"
 WRANGLER_SEND_METRICS=false npx --yes wrangler@4.169.1 deploy --assets "$ASSETS"
+# the API relay on the VPS (relay/api.mjs, api.nenaj.at) runs this same worker.js: after the Worker, the relay gets the
+# same file, or the two answer differently. Only when it changed (compared by hash), over the existing SSH connection
+# (API_HOST, default vps-xxl; a deploy without SSH, e.g. the train timer, only warns and leaves the relay as it is).
+# API_SYNC=off skips it
+if [ "$API_SYNC" != "off" ]; then
+  API_HOST="${API_HOST:-vps-xxl}"
+  here=$(sha256sum worker.js | cut -d' ' -f1)
+  there=$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$API_HOST" 'sha256sum /opt/api/worker.js 2>/dev/null' 2>/dev/null | cut -d' ' -f1) || there=""
+  if [ -z "$there" ]; then
+    echo "API relay: no SSH to $API_HOST, worker.js on the relay not checked (copy it by hand: docs/api-relay.md)" >&2
+  elif [ "$here" != "$there" ]; then
+    scp -q -o BatchMode=yes worker.js "$API_HOST:/tmp/worker.js.new" \
+      && ssh -o BatchMode=yes "$API_HOST" 'sudo -n install -m 644 /tmp/worker.js.new /opt/api/worker.js && rm -f /tmp/worker.js.new && sudo -n systemctl restart api-relay && sleep 3 && systemctl is-active api-relay' \
+      && echo "API relay: worker.js updated and restarted" \
+      || echo "API relay: updating worker.js failed, the relay runs the old one (docs/api-relay.md)" >&2
+  else
+    echo "API relay: worker.js already current"
+  fi
+fi

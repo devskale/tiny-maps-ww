@@ -393,3 +393,8 @@ New items in the same list:
 
 Before pasting, check against the live state: whether the charging status is live yet (charge.nenaj.at waits for
 the go-live mail, docs/charging.md) and the date line ("Stand ...").
+
+## Keeping worker.js in step
+
+`scripts/deploy.sh` copies `worker.js` to `/opt/api/worker.js` on the VPS after every deploy when its hash differs, and
+restarts `api-relay` (over SSH to `API_HOST`, default `vps-xxl`). Without SSH it only warns. `API_SYNC=off` skips it.
