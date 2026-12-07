@@ -674,6 +674,33 @@ FAMILIES.talent = {
     ["door", { y: 0.67, w: 0.7, z1: 0.62 }],
     ["seat", { x: -0.25, y: 0, z: -0.62, c: "#3A4B78" }],
   ],
+  // the passenger room, as refitted in the Cityjet's colours (the model's livery): after "Mürzzuschlag - interior of
+  // Bombardier Talent 4024 047 unit" (Andrzej Otrębski, CC BY-SA 4.0), "Bahnhof Payerbach-Reichenau" 023 (Bybbisch94,
+  // Christian Gebhardt, CC BY-SA 4.0) and "Interior of S1 Vorarlberg" (JIP, CC BY-SA 4.0), Wikimedia Commons: red seats
+  // with high backs over dark grey, two abreast each side in facing bays, light grey walls and a grey ceiling with
+  // its light bands, the luggage racks over the windows with their red edge, orange-red poles at the doors only (none
+  // at the seats, no straps), the display with the clock and the date over each car's end. The cars as the exterior
+  // model has them (site/trains.mjs: the end cars 18.53 m, a door each side 6.5 m from the joint; the middle cars
+  // 14.45 m, the doors 4.5 m from each end, on shared bogies); the cab's bulkhead 3.3 m behind the nose (estimated);
+  // the floor taken level at 0.59 m over the rail (the raised parts over the bogies not drawn). Laid out by eye, not
+  // solved. Coupled units: a car whose neighbour is another unit's end car ends at its cab's bulkhead
+  inside: {
+    // (standing by the second car's back doors, looking ahead along the aisle to the cab's bulkhead)
+    eye: { part: 1, fromBack: 4.5, right: 0.3, h: 2.2 },
+    floor: 0.59, height: 2.2, wall: 1.33, win: [0.72, 1.78], aisle: 0.3, aisleR: 0.3, doorsBoth: true, doorW: 1.3,
+    poles: "doors", straps: false, racks: [1.86, 0.4], backTop: 1.22, page: "cjPax",
+    modules: (k, n, L, parts) => {
+      // (the end cars are the long ones; one with its nose in front, or behind, by its neighbours)
+      const end = (i) => parts && parts[i] && parts[i].len > 16.5, cabFront = end(k) && (k === 0 || end(k - 1)), cabBack = end(k) && (k === n - 1 || end(k + 1));
+      if (cabFront) return { doors: [6.5], seatsL: [[0.4, 5.6], [7.4, L - 3.5]], seatsR: [[0.4, 5.6], [7.4, L - 3.5]], front: L - 3.3, screen: L - 3.45 };
+      if (cabBack) return { doors: [L - 6.5], seatsL: [[3.5, L - 7.4], [L - 5.6, L - 0.4]], seatsR: [[3.5, L - 7.4], [L - 5.6, L - 0.4]], back: 3.3, screen: 3.45 };
+      return { doors: [4.5, L - 4.5], seatsL: [[0.4, 3.6], [5.4, L - 5.4], [L - 3.6, L - 0.4]], seatsR: [[0.4, 3.6], [5.4, L - 5.4], [L - 3.6, L - 0.4]], screen: L - 0.3 };
+    },
+    gangway: { half: 0.6, h: 2.0, wall: "#B9BEC2", ceil: "#B9BEC2", fit: true },
+    sample: { lengths: [18.53, 14.45, 14.45, 18.53], gap: 0.3 },
+    c: { wall: "#DCDEDE", ceil: "#C3C7CA", floor: "#585C61", seat: "#D3212B", shell: "#3C3F45", pole: "#EE4A22", door: "#C2C6CA", portal: "#D2D5D6", strap: "#EE4A22",
+      rack: "#C9CDD0", rackEdge: "#D8402A" },
+  },
 };
 
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
@@ -1025,7 +1052,7 @@ export function buildRoom(F, parts, { uvOf }) {
       }
     }
     // (the seats: bays of two rows facing each other, about 1.7 m long, two abreast on the left and one on the right;
-    // a yellow pole at each bay's aisle side)
+    // a yellow pole at each bay's aisle side; I.poles "doors": the poles at the doors only)
     // (First class (M.first): the family's seat1 and shell1, one abreast on the left; a head cover (c.head) on the
     // backrest's top; long-distance seats' backs higher (I.backTop))
     const seatRow = (x, y0, y1, facing) => {
@@ -1047,7 +1074,7 @@ export function buildRoom(F, parts, { uvOf }) {
         for (let j = 0; j < n; j++) {
           const xr = x0 + (j + 0.5) * ((x1 - x0) / n);
           seatRow(xr, y0, y1, 1);
-          if (j % 2 === 0 && I.poles !== false) { const py = y1 - Math.sign(y1) * 0.04; pole(xr - 0.3, py); stopBtn(xr - 0.3, py); }
+          if (j % 2 === 0 && I.poles !== false && I.poles !== "doors") { const py = y1 - Math.sign(y1) * 0.04; pole(xr - 0.3, py); stopBtn(xr - 0.3, py); }
         }
         continue;
       }
@@ -1058,7 +1085,7 @@ export function buildRoom(F, parts, { uvOf }) {
         seatRow(b0 + 0.3, y0, y1, 1); if (bay >= 1.5) seatRow(b1 - 0.3, y0, y1, -1);
         // (a table between the two rows (M.tables), else a pole at the aisle)
         if (M.tables && bay >= 1.5) box(b0 + 0.62, b1 - 0.62, y0 - Math.sign(y0) * 0.02, y1, 0.7, 0.74, C("table"), { occ: 0.8 });
-        else if (I.poles !== false) pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
+        else if (I.poles !== false && I.poles !== "doors") pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
       }
     }
     for (const [d0, d1] of doors) for (const s of I.doorsBoth ? [1, -1] : [-1]) {
@@ -1072,11 +1099,11 @@ export function buildRoom(F, parts, { uvOf }) {
       for (let x = back + 0.3; x < front - 0.2; x += 0.6) box(x - 0.015, x + 0.015, s * 0.42 - 0.012, s * 0.42 + 0.012, Hc - 0.36, Hc - 0.13, C("strap"), { occ: 0.8 });
     }
     // (the luggage racks over the windows, I.racks [height, depth]: a shelf along each wall where the seats are, its
-    // glass front edge a light bar)
+    // glass front edge a light bar; the shelf c.rack (else the poles' colour), its edge c.rackEdge where the family has one)
     if (I.racks) for (const s of [1, -1]) for (const [a0, a1] of (s > 0 ? M.seatsL : M.seatsR) || []) {
       const [rz, rd] = I.racks;
-      box(ax(a0), ax(a1), s * W, s * (W - rd), rz, rz + 0.025, C("pole"), { occ: 0.8 });
-      box(ax(a0), ax(a1), s * (W - rd), s * (W - rd - 0.02), rz + 0.025, rz + 0.1, col("#E8EEF0"), { occ: 0.9, m: 5 });
+      box(ax(a0), ax(a1), s * W, s * (W - rd), rz, rz + 0.025, C(I.c.rack ? "rack" : "pole"), { occ: 0.8 });
+      box(ax(a0), ax(a1), s * (W - rd), s * (W - rd - 0.02), rz + 0.025, rz + 0.1, col(I.c.rackEdge || "#E8EEF0"), { occ: 0.9, m: I.c.rackEdge ? 0 : 5 });
     }
     // (a bar's counter along the left (the restaurant car), M.bar [from, to])
     if (M.bar) box(ax(M.bar[0]), ax(M.bar[1]), W, W - 0.6, 0, 1.05, C("shell"), { occ: 0.6 });
