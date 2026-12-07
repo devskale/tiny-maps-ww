@@ -9463,12 +9463,15 @@ function navFrame(ts) {
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
   // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
-  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
+  if (hand) { glide.hand = true; glide.handReal ||= hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
-    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
+    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed). Only
+    // a real hand's: the map still easing from the route's overview as the navigation starts is no choice of zoom
+    // (it latched up to four steps, in every view)
     glide.hand = false;
     const z = map.getZoom();
-    if (glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    if (glide.handReal && glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    glide.handReal = false;
     glide.zoom = z; glide.camH = map.getBearing(); glide.pitch = map.getPitch(); glide.cam = null;
   }
   if (nav.follow && !hand) {
