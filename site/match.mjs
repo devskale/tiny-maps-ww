@@ -145,7 +145,9 @@ export function understand(text, ix, opts = {}) {
 // of the verb, which a speech model often mishears ("Na, figiere zum Karlsplatz")
 const NAV = new RegExp("^(?:(?:na|ja|also|hey|ok|okay|so) )?(?:bitte )?(?:" + [
   "\\w*(?:gier|gir)\\w* (?:mich |uns )?(?:bitte )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
-  "(?:bring|fuhr|fuehr|leit)\\w* (?:mich|uns) (?:bitte )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
+  "(?:[bd]ring|fuhr|fuehr|leit)\\w* (?:mich|uns) (?:bitte )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
+  // (the verb split or misheard by the model: "Navi Gere zum ...", "Dring mich zur ...")
+  "na[vw]i\\w*(?: \\w+)? (?:zu[mr]?|nach|in die|ins|an den|auf den)",
   "wie (?:komm|kumm|gelang)\\w* (?:ich|man|wir) (?:am besten |von hier )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
   "(?:route|weg|der weg) (?:zu[mr]?|nach|in die|ins)",
   "ich (?:will|mochte|muss|mocht) (?:bitte )?(?:zu[mr]?|nach|in die|ins|an den)",

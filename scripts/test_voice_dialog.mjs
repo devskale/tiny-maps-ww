@@ -12,7 +12,8 @@ const eq = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(wan
 
 // ---------------------------------------------------------------- intent
 for (const [said, rest] of [["Navigiere zum Karlsplatz", "karlsplatz"], ["Na, figiere zum Karlsplatz.", "karlsplatz"], ["Bring mich zur Weiringer Gasse.", "weiringer gasse"],
-  ["Wie komme ich zum Café Zentral?", "cafe zentral"], ["How do I get to Café Central?", "cafe central"], ["Take me to Carl Splat?", "carl splat"]])
+  ["Wie komme ich zum Café Zentral?", "cafe zentral"], ["How do I get to Café Central?", "cafe central"], ["Take me to Carl Splat?", "carl splat"],
+  ["Navi Gere zum Brandenburger Tor", "brandenburger tor"], ["Dring mich zur Sagrada-Familie.", "sagrada familie"]])
   eq(`intent "${said}"`, M.navIntent(M.numbersToDigits(said)), { nav: true, rest });
 eq('no intent "Schwedenplatz"', M.navIntent("schwedenplatz").nav, false);
 
