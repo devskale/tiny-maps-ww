@@ -122,6 +122,28 @@ Zoom, turn and tilt in one move on one curve that starts and ends at rest (`navF
 Before: 5.9 s, the largest step in one frame 6.6 degrees of turn; 339 tiles worked through while moving. After:
 2.25 s, 1.6 degrees, 79 tiles (at the tap and at the landing), no frame longer than 26 ms on a quiet machine.
 
+Then (December 7, evening), measured frame by frame on a phone's budget (390x844 at three device pixels, the CPU four
+times slower, 20 Mbit/s with 40 ms, a 200 km route answered after 400 ms), what still ran in the move: the check
+whether the route leaves Austria (the whole outline against every fourth point: 90 ms), the roadworks along the route
+(50 ms), the blips' new filter (the map works their tiles through again), the microphone's button joining the bar,
+the hidden minimap getting the route, and the audio context made in the tap's frame. Now the border check uses every
+sixth corner of the outline and at most 300 points of the route, and the rest waits for the landing (`whenLanded`
+in `site/app.js`: done one piece per frame once the curve has landed, at once when it is not flying); the audio
+context is made while the route is looked at; a long frame moves the curve by two frames at most, so the camera
+never jumps. Three runs each, back to back:
+
+| | Frames drawn | Moving: 95th percentile | Moving: longest | Frames over 33 ms | Long tasks |
+| --- | --- | --- | --- | --- | --- |
+| Phone budget, before | 90 to 94 | 17 to 33 ms | 133 to 167 ms | 2 to 3 | 184 to 366 ms |
+| Phone budget, after | 102 to 108 | 17 ms | 50 ms (one run 117) | 1 to 2 | 0 to 51 ms |
+| Desktop, before | 86 to 91 | 17 ms | 33 to 83 ms | 0 to 1 | 0 to 117 ms |
+| Desktop, after | 92 to 96 | 17 ms | 17 to 33 ms | 0 | 50 to 58 ms |
+
+Still in the flight: the houses standing up with the tap (their layer shown makes the map work the tiles again, and
+the graphics chip compiles their program: 30 to 80 ms in the first quarter second, while the curve is still nearly
+at rest) and the route's own line arriving. Waiting at rest through those frames was tried and dropped: on the
+phone's budget the frames are 33 ms long anyway, so the camera started up to 0.7 s late, into the route's arrival.
+
 ## Room for richer models
 
 What a frame costs now, and what the views that matter have left. The numbers are per frame at thirty frames a

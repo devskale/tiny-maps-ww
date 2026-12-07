@@ -17,7 +17,9 @@ Every page goes to site/c/<slug>.html, where the Worker picks it by address. The
 site/<slug>.html, served as plain files without the Worker (wrangler.jsonc), with their security policy and
 Cache-Control from site/_headers, written here too: they cost nothing against the day's limit of Worker requests and
 still open when that limit is reached."""
-import base64, hashlib, html, json, os, re
+import base64, hashlib, html, json, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from og_views import CITY_ZOOM, drawn_url, land_view  # noqa: E402
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 src = open(os.path.join(ROOT, "index.html")).read()
 # the legal notice and privacy policy belong to whoever runs the site: an instance without its own pages (a fork, the
@@ -69,6 +71,10 @@ for slug, c in cities.items():
     og = os.path.join(ROOT, f"og-{slug}.jpg")
     ver = str(int(os.path.getmtime(og))) if os.path.exists(og) else "0"
     h = h.replace("https://vienna.nenaj.at/og.jpg", f"{base}og-{slug}.jpg?v={ver}" if os.path.exists(og) else f"{base}og.jpg")
+    # (the picture from scripts/og_pages.py: the city's streets in the map's look, its name in the district lettering)
+    alt = (f"Der Stadtplan von {name} im Look der Karte, der Name in der Schrift der Bezirksnamen" if not c.get("mode")
+           else "Österreich auf der Karte mit seinen Grenzen" if c.get("mode") == "tiles" else "Die Weltkarte mit allen Ländern und ihren Grenzen")
+    h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', lambda m: f'<meta property="og:image:alt" content="{alt}">', h)
     h = h.replace("https://vienna.nenaj.at/", url)
     if slug != "wien":
         h = re.sub(r"Ganz Wien als", f"Ganz {name} als", h)
@@ -106,7 +112,6 @@ for slug, c in cities.items():
                 "in Österreich mit allen Lokalen, Öffis und Trinkbrunnen. Eine Karte aus OpenStreetMap.")
         h = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', h)
         h = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', h)
-        h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Die Welt als Globus in einem violetten Abendhimmel">', h)
         # the status bar takes the colour of the night sky at the top of the globe, so it reads as one with the page
         h = h.replace('content="#2E91B0"', 'content="#110B2B"')
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
@@ -153,11 +158,7 @@ for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script ty
 # the capitals with live public transport: the world page, opening on the city (data-focus), with its own title,
 # address and description (English, as the world page), and its own preview picture (described here for those who
 # cannot see it)
-OG_ALT = {
-    "helsinki": "Helsinki from the air in 3D: a green and white tram between the buildings of the centre",
-    "oslo": "Oslo from the air in 3D: two blue trams in a street of the centre",
-    "london": "Central London from the air in 3D: red double-decker buses on a street between tall buildings",
-}
+OG_ALT = {s: f"The city map of {F['name']} in the map's look, its name in the lettering of the district names" for s, F in feeds.items()}
 for slug, F in feeds.items():
     if F.get("page") != "world" or not world_page:
         continue
@@ -170,7 +171,7 @@ for slug, F in feeds.items():
     h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{F["desc"]}">', h)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{F["desc"]}">', h)
     h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
-    # its own link preview (scripts/og.mjs: the city from the air with its vehicles), else the world's
+    # its own link preview (scripts/og_pages.py: its city map), else the world's
     og = os.path.join(ROOT, f"og-{slug}.jpg")
     if os.path.exists(og):
         h, n = re.subn(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", f"https://maps.nenaj.at/og-{slug}.jpg?v={int(os.path.getmtime(og))}", h)
@@ -195,6 +196,11 @@ TAKEN = ({s for s, c in cities.items() if not c.get("mode")} | {s for s, F in fe
          | {f for f in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, f))}
          | {"welt", "world", "move", "index", "404", "impressum", "datenschutz", "legal", "privacy", "sitemap", "robots", "llms", TEST})
 LAND_REDIRECTS = []
+def og_drawn(h, src, alt):
+    """a page's picture drawn by the link previews' relay (worker.js ogImage), with what it shows"""
+    h, n = re.subn(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", lambda m: html.escape(src), h)
+    assert n == 2, n   # og:image and twitter:image
+    return re.sub(r'<meta property="og:image:alt" content="[^"]*">', lambda m: f'<meta property="og:image:alt" content="{html.escape(alt)}">', h)
 for L in LAND:
     s, de = L["s"], L["de"]
     for x in [s, *L.get("al", [])]:
@@ -219,8 +225,13 @@ for L in LAND:
         og = os.path.join(ROOT, "og-oesterreich.jpg")
         if os.path.exists(og):
             h = re.sub(r"https://maps\.nenaj\.at/og(?:-welt)?\.jpg(?:\?v=\d+)?", f"https://maps.nenaj.at/og-oesterreich.jpg?v={int(os.path.getmtime(og))}", h)
-            h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Österreich als Insel im Meer, mit seinen Städten">', h)
+            h = re.sub(r'<meta property="og:image:alt" content="[^"]*">', '<meta property="og:image:alt" content="Österreich auf der Karte mit seinen Grenzen">', h)
         assert "/m/oesterreich.webmanifest" in h and 'content="Österreich"' in h
+    else:
+        # every other country: the picture the link previews' relay draws of it (scripts/og_views.py), the world's
+        # while the relay does not answer
+        at, z = land_view(L)
+        h = og_drawn(h, drawn_url(s, de, at, z, "land"), f"{de} auf der Karte mit seinen Grenzen")
     assert f'data-land="{L["id"]}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
     open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
@@ -253,6 +264,7 @@ for C in CAPITALS:
     h = re.sub(r'<meta name="description" content="[^"]*">', lambda m: f'<meta name="description" content="{desc}">', h)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', lambda m: f'<meta property="og:description" content="{desc}">', h)
     h = re.sub(r'<p class="intro-city">[^<]*</p>', lambda m: f'<p class="intro-city">{name}</p>', h)
+    h = og_drawn(h, drawn_url(s, de, C["at"], CITY_ZOOM, "stadt"), f"Der Stadtplan von {name} im Look der Karte")
     assert f'data-focus="{s}"' in h and f"<title>{name}, Karte</title>" in h and f'<link rel="canonical" href="{url}">' in h, s
     open(os.path.join(ROOT, f"{s}.html"), "w").write(h)
     cap_pages += 1

@@ -122,6 +122,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
+  roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
+  camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
 - Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
   turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
@@ -209,6 +213,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
+  the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
+  rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
+  two nearest stops show their next departures, chargers whether they are free, places whether they are open and
+  whether a wheelchair gets in. A row opens the place's card. Filters by kind; the list follows the map and says
+  quietly, at most every ten seconds, what is nearest now. Open it with the list button under the search, the key I or
+  the first Tab stop of the page; the map tells screen readers where to find it. In all 53 languages
 - London's live buses come through our own server: TfL is asked once for every map together and within its limits,
   so the buses keep their live times when many people look at London at once
 - Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
@@ -243,6 +254,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
   a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
   a picture of it on the real streets in the map's look, with the name in the lettering of the district names
+- A city, a country or the world shared as it is gets the same kind of picture: its city map in the map's colours and
+  its name in the middle, with "Stadtplan" or "Karte" above it
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
