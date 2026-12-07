@@ -216,6 +216,33 @@ export function familyOf(model, fam) {
     dh8: "dh8", atr: "atr", milprop: "atr", biz: "biz", twin: "ga", ga: "ga", heli: "ga" }[fam] || "a320";
 }
 
+/* ---------- the hull round the windows, for the parts that meet it: on the captain's side (y unsigned) the windows'
+   lower edge from the middle out (the windscreen's foot, then the side windows' sills); the windscreen's pane over its
+   foot (the glass's lower triangle as drawn: its direction up the glass from the foot and the one into the cabin); and
+   the side wall's y at an x (forward of the windscreen's corner post the corner's, aft of the last post flaring out
+   to the rear wall as the wall does) ---------- */
+function hullOf(spec) {
+  const L = spec.posts, feet = L.map(([b]) => b), tops = L.map(([, t]) => t), side = feet.slice(1);
+  const along = (pts, a) => {
+    for (let i = 0; i + 1 < pts.length; i++) if (a <= pts[i + 1][1]) return lerp3(pts[i], pts[i + 1], clamp((a - pts[i][1]) / (pts[i + 1][1] - pts[i][1] || 1), 0, 1));
+    return pts[pts.length - 1];
+  };
+  const last = side[side.length - 1];
+  return {
+    corner: side[0],
+    footAt: (y) => along(feet, Math.abs(y)),
+    pane: (() => {
+      const a = feet[0], b = feet[1], n = norm(cross(sub(b, a), sub(tops[1], a))), inn = n[0] > 0 ? mul(n, -1) : n, up = norm(cross(inn, sub(b, a)));
+      return { up: up[2] < 0 ? mul(up, -1) : up, inn };
+    })(),
+    wallY(x) {
+      if (x >= side[0][0]) return side[0][1];
+      for (let i = 0; i + 1 < side.length; i++) if (x >= side[i + 1][0]) return mix(side[i][1], side[i + 1][1], (side[i][0] - x) / (side[i][0] - side[i + 1][0] || 1));
+      return mix(last[1], last[1] * 1.03, clamp((last[0] - x) / (last[0] - spec.rear || 1), 0, 1));
+    },
+  };
+}
+
 /* ---------- the builder: one deck as a mesh, the displays' places (for their pages and the light they cast), the
    moving parts' places (the levers) ---------- */
 export function build(spec, o = {}) {
@@ -229,9 +256,12 @@ export function build(spec, o = {}) {
   const ring = [...L.slice(1).reverse(), L[0], ...L.slice(1).map(([b, t, w]) => [mir(b), mir(t), w])];
   const n = ring.length;
   const inward = (p) => norm(sub(centre, p));
-  // a bar between two points, w wide on the glass's side and set d into the cabin, its face toward the cabin
-  const bar = (P, Q, w, d, c, occ = 1, ref = null) => {
-    const mid = lerp3(P, Q, 0.5), inn = ref || inward(mid), a = norm(cross(sub(Q, P), inn));
+  // a bar between two points, w wide on the glass's side and set d into the cabin, its face toward the cabin; run on
+  // by e past both ends, so where bars meet at a post (a sill and the next, a post and its sill) they overlap and leave
+  // no wedge open between them
+  const bar = (P0, Q0, w, d, c, occ = 1, e = 0) => {
+    const mid = lerp3(P0, Q0, 0.5), inn = inward(mid), a = norm(cross(sub(Q0, P0), inn)), dir = norm(sub(Q0, P0));
+    const P = sub(P0, mul(dir, e)), Q = add(Q0, mul(dir, e));
     const o1 = mul(a, w / 2), o2 = mul(a, w * 0.34), dd = mul(inn, d);
     const P1 = add(P, o1), P2 = sub(P, o1), Q1 = add(Q, o1), Q2 = sub(Q, o1);
     const p1 = add(add(P, o2), dd), p2 = add(sub(P, o2), dd), q1 = add(add(Q, o2), dd), q2 = add(sub(Q, o2), dd);
@@ -242,21 +272,23 @@ export function build(spec, o = {}) {
   };
   const lining = C("lining"), frameC = C("frame");
   // the posts
-  for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9);
+  for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9, 0.03);
   // the windows' glass (faint, tinted; at night it carries the dark outside) and their top and bottom frames
   for (let i = 0; i + 1 < n; i++) {
     const [b0, t0] = ring[i], [b1, t1] = ring[i + 1];
     m.face([b0, b1, t1, t0], [0.5, 0.6, 0.7], { m: 3, n: mul(inward(lerp3(b0, t1, 0.5)), -1) });
-    bar(t0, t1, 0.07, 0.05, frameC, 0.85);
+    bar(t0, t1, 0.07, 0.05, frameC, 0.85, 0.02);
     // (the side windows' sills; the windscreen's lower edge is the glareshield's)
-    if (Math.abs(b0[1]) > 0.3 || Math.abs(b1[1]) > 0.3) if (!(Math.abs(b0[1]) < 0.01 || Math.abs(b1[1]) < 0.01)) bar(b0, b1, 0.06, 0.07, frameC, 0.85);
+    if (Math.abs(b0[1]) > 0.3 || Math.abs(b1[1]) > 0.3) if (!(Math.abs(b0[1]) < 0.01 || Math.abs(b1[1]) < 0.01)) bar(b0, b1, 0.06, 0.07, frameC, 0.85, 0.02);
   }
   /* the roof: from the windows' top edge up and in to the ceiling's edge, then the ceiling back to the rear wall */
   const rz = spec.roof.z, rk = spec.roof.k, rear = spec.rear, fl = spec.floor;
   const edge = ring.map(([, t]) => [t[0] - 0.12, t[1] * rk, rz]);
   const rows = [ring.map(([, t]) => add(t, [0, 0, 0.03])), ring.map(([, t], i) => { const e = edge[i]; return [mix(t[0], e[0], 0.45) + 0.02, mix(t[1], e[1], 0.35), mix(t[2], e[2], 0.75)]; }), edge];
   // (behind the aft posts the roof runs on to the rear wall)
-  for (const r of rows) { const a = r[0], b = r[r.length - 1]; r.unshift([rear, a[1], a[2]]); r.push([rear, b[1], b[2]]); }
+  // (its outer edge there on the side wall's top, which flares out a little to the rear: one edge, no slit between)
+  const flare = Math.abs(L[L.length - 1][0][1]) * 1.03, zAft = L[L.length - 1][1][2] + 0.03;
+  rows.forEach((r, i) => { const a = r[0], b = r[r.length - 1]; r.unshift([rear, i ? a[1] : flare, a[2]]); r.push([rear, i ? b[1] : -flare, b[2]]); });
   m.grid(rows, lining, { occ: 0.75 });
   // the ceiling between the edges: a fan over the edge line and the rear
   {
@@ -274,16 +306,17 @@ export function build(spec, o = {}) {
     const last = side[side.length - 1], lastTop = mir(L[L.length - 1][1]);
     const xs = [], tops = [], ys = [];
     for (let i = 0; i < side.length; i++) { xs.push(side[i][0]); tops.push(side[i][2] - 0.02); ys.push(side[i][1]); }
-    xs.push(rear); tops.push(rz - 0.05); ys.push(last[1] * 1.03);
+    xs.push(rear); tops.push(zAft + 0.015); ys.push(last[1] * 1.03);
     const grid = [];
     for (const z of [0, 0.5, 1]) grid.push(xs.map((x, i) => [x, ys[i] + Math.sign(s) * 0.02 * (1 - z), mix(fl, tops[i], z)]));
-    // (aft of the last post the wall rises to the roof)
-    grid.push(xs.map((x, i) => [x, ys[i], i === xs.length - 1 ? rz - 0.05 : tops[i]]));
+    // (aft of the last post the wall rises to the roof's outer edge, a little over it)
+    grid.push(xs.map((x, i) => [x, ys[i], tops[i]]));
     m.grid(grid, (i) => C("lining", i < 1 ? 0.45 : i < 2 ? 0.62 : 0.85), { occ: 0.6, flip: s < 0 });
     // (between the last post's top and the roof, aft: a panel)
     const lt = [lastTop[0], lastTop[1] * -s * -1, lastTop[2]];
     lt[1] = Math.abs(lt[1]) * s;
-    m.face([[last[0], last[1], last[2]], [rear, last[1] * 1.03, last[2]], [rear, last[1] * 1.03, rz - 0.05], [lt[0], lt[1], lt[2] + 0.03]], C("lining", 0.88), { occ: 0.6, n: [0, -s, 0] });
+    // (its lower edge a little under the wall's top, which rises from the last sill to the roof's edge: they overlap)
+    m.face([[last[0], last[1], last[2] - 0.03], [rear, last[1] * 1.03, last[2] - 0.03], [rear, last[1] * 1.03, zAft + 0.015], [lt[0], lt[1], lt[2] + 0.045]], C("lining", 0.88), { occ: 0.6, n: [0, -s, 0] });
     // the side console along the wall, its top painted
     if (spec.console) {
       // (it starts about at the knees, the tiller at its front; forward of it the outboard panel down to the floor)
@@ -319,11 +352,32 @@ export function build(spec, o = {}) {
     m.box(Fd, 0, 0, 0.01, 0.4, 0.95, 0.012, C("lining", 0.55), { bevel: 0.01, occ: 0.45 });
     m.cyl(Fd, 0.3, 0.05, 0.02, 0.06, 0.018, 0.018, col("#8A9096"), { occ: 0.5, m: 5 });
   }
-  /* the floor */
-  m.face([[rear, back, fl], [1.2, back, fl], [1.2, -back, fl], [rear, -back, fl]], C("floor"), { n: [0, 0, 1], occ: 0.3 });
+  /* the nose under the windscreen, closed: its sides the side walls run on forward of the corner posts, below the
+     windscreen's line of sight, down to the floor (the panel's and the glareshield's ends, wider on some decks, go
+     into them); its front from just under the windscreen's foot down to the floor, a backing (material 7) that the
+     glareshield, the panel and the knee panels stand in front of, there only so that no slit between them can ever
+     open to the outside */
+  const hull = hullOf(spec), Pn = spec.panel, [cX, cY, cZ] = hull.corner, tn = Pn.tilt * R;
+  // (the sides in line with the side walls' front edge, which leans out 2 cm toward the floor, a hair inboard of it)
+  const feet = L.map(([b]) => b), knee = Pn.x - Math.tan(tn) * (Pn.zTop - Pn.zBot) + 0.25;
+  const yS = (z) => cY - 0.003 + 0.02 * clamp(1 - (z - fl) / (cZ - 0.02 - fl), 0, 1);
+  const xN = Math.max(feet[0][0], Pn.x + 0.1, knee + 0.05, (spec.pedestal?.x0 ?? 0) + 0.06) + 0.02;
+  const z1 = Math.min(Pn.zTop - 0.02, Math.min(...feet.slice(0, 2).map((b) => b[2])) - 0.05);
+  {
+    // (per row the corner and the middle, x forward of the panel's top and of the knee panels' foot)
+    const rows = [feet.slice(0, 2).map((b) => [b[0] - 0.008, b[1], b[2] - 0.02]), feet.slice(0, 2).map((b, i) => [Math.max(b[0], Pn.x + 0.06), i ? yS(z1) : 0, z1]),
+      feet.slice(0, 2).map((b, i) => [xN, i ? yS(fl) : 0, fl - 0.03])];
+    m.grid(rows.map(([mid, cor]) => [cor, mid, mir(cor)]), C("lining", 0.4), { occ: 0.3, m: 7 });
+    for (const s of [1, -1]) {
+      const side = rows.map(([, cor]) => [[cX - 0.01, s * yS(cor[2]), cor[2]], [cor[0], s * cor[1], cor[2]]]);
+      m.grid(side, C("lining", 0.55), { occ: 0.5, flip: s < 0 });
+    }
+  }
+  /* the floor, forward under the nose */
+  m.face([[rear, back, fl], [xN + 0.05, back, fl], [xN + 0.05, -back, fl], [rear, -back, fl]], C("floor"), { n: [0, 0, 1], occ: 0.3 });
 
-  glareshield(m, spec, S, C, tile, ring);
-  mainPanel(m, spec, S, C, tile);
+  glareshield(m, spec, S, C, tile, hull);
+  mainPanel(m, spec, S, C, tile, hull);
   if (spec.pedestal) pedestal(m, spec, S, C, tile, o);
   if (spec.overhead) overhead(m, spec, C, tile);
   controls(m, spec, S, C, tile);
@@ -333,31 +387,40 @@ export function build(spec, o = {}) {
 
 /* the glareshield: its top from the windscreen's lower edge back to the lip, the lip's face (the autopilot panel in
    its middle, the EFIS panels a side), the hood's underside down to the main panel */
-function glareshield(m, spec, S, C, tile, ring) {
-  const g = spec.glare, P = spec.panel, lipL = g.lip;
-  const lip = [...lipL.slice(1).reverse().map(([y, x, z]) => [x, y, z]), ...lipL.map(([y, x, z]) => [x, -y, z])];
-  lip.splice(lipL.length - 1, 1);
-  // (the windscreen's lower edge, at the lip's y: along the front posts' bottoms)
-  const front = ring.filter(([b]) => Math.abs(b[1]) <= Math.abs(spec.posts[1][0][1]) + 1e-6).map(([b]) => b);
-  const edgeAt = (y) => {
-    for (let i = 0; i + 1 < front.length; i++) {
-      const a = front[i], b = front[i + 1];
-      if ((y <= a[1] && y >= b[1]) || (y >= a[1] && y <= b[1])) { const t = (y - a[1]) / (b[1] - a[1] || 1); return lerp3(a, b, t); }
-    }
-    const e = Math.abs(y - front[0][1]) < Math.abs(y - front[front.length - 1][1]) ? front[0] : front[front.length - 1];
-    return [e[0] - 0.05, y, e[2]];
+function glareshield(m, spec, S, C, tile, hull) {
+  const g = spec.glare, P = spec.panel, cY = hull.corner[1];
+  // (the lip with a point at the corner posts' y too, where it reaches past them: the windows' lower edge turns there)
+  const lipL = g.lip.slice(), k = lipL.findIndex(([y]) => y > cY + 0.01);
+  if (k > 0 && cY - lipL[k - 1][0] > 0.01) { const [y0, x0, z0] = lipL[k - 1], [y1, x1, z1] = lipL[k], f = (cY - y0) / (y1 - y0); lipL.splice(k, 0, [cY, mix(x0, x1, f), mix(z0, z1, f)]); }
+  // (a column on the middle too: the windscreen's foot has its corner there, at the middle post)
+  const lip = [...lipL.slice(1).reverse().map(([y, x, z]) => [x, y, z]), ...lipL.map(([y, x, z]) => [x, y ? -y : 0, z])];
+  // (its front edge along the windows' lower edge at the lip's y: tucked behind the windscreen's glass and a little
+  // over its foot, so no slit opens between the glass and the glareshield from the eye above; outboard of the corner
+  // posts (the 737's ears) under the side windows' sills)
+  const frontAt = (y) => {
+    const e = hull.footAt(y);
+    if (Math.abs(y) > cY) return [e[0], Math.sign(y) * (e[1] - 0.01), e[2] - 0.012];
+    const { up, inn } = hull.pane;
+    const o = add(mul(up, 0.012), mul(inn, 0.006));
+    return [e[0] + o[0], y + (y ? Math.sign(y) * o[1] : 0), e[2] + o[2]];
   };
   const r = 0.03, round = [];
   for (let k = 0; k <= 4; k++) { const a = (90 + k * 22.5) * R; round.push(lip.map(([x, y, z]) => [x + r + Math.cos(a) * r, y, z - r + Math.sin(a) * r])); }
-  const top = [lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [e[0] + 0.02, y, e[2] - 0.01]; }),
-    lip.map(([x, y, z]) => { const e = edgeAt(clamp(y, front[front.length - 1][1], front[0][1])); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
-    ...round];
+  // (each surface run on at both ends to the side wall and a little into it, at the same height: the glareshield
+  // meets the wall and the corner post instead of ending in the air beside them)
+  const toWall = (row) => row.map((p, j) => (j === 0 || j === row.length - 1 ? [p[0], Math.sign(p[1]) * Math.max(Math.abs(p[1]), hull.wallY(p[0]) + 0.015), p[2]] : p));
+  const ends = (rows) => rows.map((row) => toWall([row[0], ...row, row[row.length - 1]]));
+  const top = ends([lip.map(([, y]) => frontAt(y)),
+    lip.map(([x, y, z]) => { const e = hull.footAt(y); return [mix(e[0], x + r, 0.55), y, mix(e[2], z, 0.8) + 0.008]; }),
+    ...round]);
   m.grid(top, C("glare"), { occ: 0.72 });
   // (the lip's face and the hood's underside down to the panel's top)
-  const face = [lip.map(([x, y, z]) => [x, y, z - r]), lip.map(([x, y, z]) => [x - 0.004, y, z - g.h]), lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.012])];
+  const face = ends([lip.map(([x, y, z]) => [x, y, z - r]), lip.map(([x, y, z]) => [x - 0.004, y, z - g.h]), lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.012])]);
   const ymax = Math.abs(lipL[lipL.length - 1][0]) || 1, gt = tile("glface");
-  m.grid(face, C("glare", 1.15), { occ: 0.75, flip: true, m: 1, uv: (i, j) => [mix(gt[0], gt[2], (ymax - lip[j][1]) / (2 * ymax)), i === 0 ? gt[3] : gt[1]] });
-  const under = [lip.map(([x, y, z]) => [x + 0.03, y, z - g.h - 0.01]), lip.map(([x, y, z]) => [P.x + 0.02 + (P.zTop - P.zTop), y * 0.98, P.zTop + 0.01])];
+  m.grid(face, C("glare", 1.15), { occ: 0.75, flip: true, m: 1, uv: (i, j) => [mix(gt[0], gt[2], (ymax - clamp(face[0][j][1], -ymax, ymax)) / (2 * ymax)), i === 0 ? gt[3] : gt[1]] });
+  // (the underside from a line on the face's lowest strip, so the two overlap, into the panel's slab under its top:
+  // ending over it, it left a slit over the panel's top down to the nose)
+  const under = ends([lip.map(([x, y, z]) => [x + 0.02, y, z - g.h - 0.0084]), lip.map(([x, y, z]) => [P.x + 0.03, y * 0.98, P.zTop - 0.01])]);
   m.grid(under, C("glare", 0.6), { occ: 0.25, flip: true });
   // the autopilot panel (Airbus FCU, Boeing MCP) in the lip's middle and the EFIS panels a side
   if (g.ap) {
@@ -391,11 +454,18 @@ function glareshield(m, spec, S, C, tile, ring) {
 }
 
 /* the main panel: a slab tilted back, painted, with each screen in its bezel and the round standby instruments */
-function mainPanel(m, spec, S, C, tile) {
+function mainPanel(m, spec, S, C, tile, hull) {
   const P = spec.panel, t = P.tilt * R, zc = (P.zTop + P.zBot) / 2, hh = (P.zTop - P.zBot) / 2 / Math.cos(t);
   const xc = P.x - Math.tan(t) * (P.zTop - zc);
   const Fp = panelFrame([xc, 0, zc], P.tilt);
   m.prism(Fp, [[-P.half, -hh], [P.half, -hh], [P.half, hh], [-P.half, hh]], -0.06, 0, C("panel"), { uv: tile(spec.ga ? "ga" : "main"), bevel: 0.01, occ: 0.42 });
+  // (where the side wall lies further out than the panel's ends, the panel runs on plain to the wall and into it,
+  // past the 2 cm the wall leans out toward the floor, a hair behind its painted face)
+  const xTop = P.x, xBot = P.x - Math.tan(t) * (P.zTop - P.zBot), reach = Math.max(hull.wallY(xTop), hull.wallY(xBot)) + 0.03;
+  if (reach > P.half + 0.004) for (const s of [1, -1]) {
+    const a = s * (P.half - 0.012), b = s * reach;
+    m.prism(Fp, s > 0 ? [[a, -hh], [b, -hh], [b, hh], [a, hh]] : [[b, -hh], [a, -hh], [a, hh], [b, hh]], -0.06, -0.002, C("panel", 0.8), { bevel: 0.004, occ: 0.42 });
+  }
   const place = (y, z) => [-y, (z - zc) / Math.cos(t)];
   for (const [page, y0, z, w, h, mirrored] of spec.displays) {
     for (const y of mirrored ? [y0, -y0] : [y0]) {
@@ -436,8 +506,9 @@ function mainPanel(m, spec, S, C, tile) {
     S.displays.push({ page: kind === "asi" ? "sasi" : kind === "alt" ? "salt" : "stby", F: Fp, x: u, y: v, z: 0.012, w: 0.078, h: 0.078, round: 0.039 });
   }
   // (under the panel: the knee panels, dark, down to the floor)
-  const yb = P.zBot, xb = P.x - Math.tan(t) * (P.zTop - yb);
-  m.face([[xb, P.half, yb], [xb, -P.half, yb], [xb + 0.25, -P.half, spec.floor], [xb + 0.25, P.half, spec.floor]], C("panel", 0.45), { n: [-1, 0, 0.3], occ: 0.2 });
+  // (from wall to wall, their top edge inside the panel's slab, a little over its lower edge: no slit under the panel)
+  const yb = P.zBot, xb = P.x - Math.tan(t) * (P.zTop - yb), kw = Math.max(P.half, hull.wallY(xb) + 0.03, hull.wallY(xb + 0.25) + 0.03);
+  m.face([[xb + 0.02, kw, yb + 0.015], [xb + 0.02, -kw, yb + 0.015], [xb + 0.25, -kw, spec.floor], [xb + 0.25, kw, spec.floor]], C("panel", 0.45), { n: [-1, 0, 0.3], occ: 0.2 });
   // (the panel's top edge: a dark strip where it meets the hood)
 }
 

@@ -151,6 +151,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- The 3D cockpits are closed all round: no more slits where the ground showed through between the glareshield and
+  the side wall, under the windscreen, beside the panel or where the walls meet the roof; the glareshield and the
+  panel run into the side walls, in every aircraft type
 - The language you pick in the settings is kept: the map no longer falls back to the phone's language on the next visit or in the app
 - Voice search no longer fills the search with sentences nobody said: the microphone is now converted for the speech
   model on the page itself, the same in every browser (iPhones were the likely cause), and words that name no place
