@@ -8424,6 +8424,15 @@ function openFind() {
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
   if (asrModel()) voiceSearch().catch(() => {});
 }
+// a result picked in the search: the focus goes to the card that opens for it (it was on the field, which is gone)
+function focusCardSoon() {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!$("card").hidden) { if (document.activeElement === document.body) $("card").focus({ preventScroll: true }); }
+    else if (performance.now() - t0 < 4000) setTimeout(tick, 150);
+  };
+  setTimeout(tick, 150);
+}
 function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); suggestAria(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
@@ -8635,6 +8644,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
+  focusCardSoon();
   // an aircraft the readings no longer hold (parked, out of view): its day, from its trace
   if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos, seen: it.seen }); return; }
   // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
@@ -9840,7 +9850,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
 {
   const panel = $("settings"), btn = $("settingsBtn");
-  const open = (on) => { panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on); };
+  // (opening moves the focus into the panel, closing gives it back to the button unless it has already gone elsewhere)
+  const open = (on) => {
+    const back = !on && !panel.hidden && (panel.contains(document.activeElement) || document.activeElement === document.body);
+    panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on);
+    if (on) panel.focus({ preventScroll: true }); else if (back) btn.focus({ preventScroll: true });
+  };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });

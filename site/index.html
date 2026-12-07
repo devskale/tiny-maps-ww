@@ -115,7 +115,7 @@
     <button class="card-route" id="rideAllow" type="button">Standort erlauben</button>
     <button class="ride-explain-other" id="rideNoLocation" type="button">Ohne Standort, nur bei offener App</button>
   </section>
-  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
+  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle" tabindex="-1">
     <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
@@ -203,7 +203,7 @@
     <span class="radar-n" id="radarN">N</span>
   </div>
 
-  <section class="card" id="card" hidden aria-label="Ort">
+  <section class="card" id="card" hidden aria-labelledby="cardName" tabindex="-1">
     <header class="card-head">
       <img id="cardIcon" alt="">
       <div class="card-title"><h2 id="cardName"></h2><p id="cardKind"></p></div>
