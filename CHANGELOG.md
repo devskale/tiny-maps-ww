@@ -209,6 +209,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
+  the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
+  rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
+  two nearest stops show their next departures, chargers whether they are free, places whether they are open and
+  whether a wheelchair gets in. A row opens the place's card. Filters by kind; the list follows the map and says
+  quietly, at most every ten seconds, what is nearest now. Open it with the list button under the search, the key I or
+  the first Tab stop of the page; the map tells screen readers where to find it. In all 53 languages
 - London's live buses come through our own server: TfL is asked once for every map together and within its limits,
   so the buses keep their live times when many people look at London at once
 - Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger

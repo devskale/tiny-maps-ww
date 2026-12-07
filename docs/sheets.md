@@ -77,7 +77,7 @@ s.go("full"); s.loading(true); s.change(() => { /* content that gets shorter */ 
 ```
 
 `sheets.top()`, `sheets.open`, `sheets.all` and the `sheetchange` event on `document` say what is open. Modules that
-are loaded later (report, charging, voice search) get `makeSheet` from app.js in their setup: importing
+are loaded later (report, charging, voice search, "In der Nähe") get `makeSheet` from app.js in their setup: importing
 `sheet.mjs` themselves would make a second copy with its own list of sheets.
 
 ## Every surface
@@ -93,6 +93,7 @@ are loaded later (report, charging, voice search) get `makeSheet` from app.js in
 | Navigation from a link (`#navTake`) | top | one | swipe, Esc, back (as its second button), its buttons | |
 | Ride question in the app (`#rideExplain`) | top | one | swipe, Esc, back (unanswered), its buttons | |
 | Charging lists (`#chargeSheet`, `#chargeOnly`, charging.mjs) | base, rank 2 | one | swipe, X, Esc, back | |
+| In der Nähe (`#near`, near.mjs) | base | half, full | swipe, X, Esc, back | the map as a list; on a phone out of the way while a card opened from it lies over it, the buttons it would cover hidden; on a computer beside the buttons where the settings sit, moved by its head; Esc on the card returns the focus to the row |
 | Voice search download question (`.vs-sheet`, voice-search.mjs) | top, its own scrim | one | swipe, Esc, back (= no), its buttons | built for one question, `forget()` after |
 
 Not sheets, and why:

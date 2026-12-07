@@ -27,6 +27,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   so a shared map shows the same.
 - **An info card for each place** with opening hours and "open now", address, phone and website, and whether you get in with a
   wheelchair where OpenStreetMap records it. Stations list every line.
+- **The map as a list ("In der Nähe").** What is around, grouped by kind and nearest first, each with its distance
+  and compass direction and an arrow pointing there: the next departures at the nearest stops, free chargers, open
+  or closed, step-free or not. Made for screen readers and the keyboard (key I, or the first Tab stop), useful for
+  anyone; a row opens the place's card, and the list follows the map (see [docs/accessibility-plan.md](docs/accessibility-plan.md)).
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
 - **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
