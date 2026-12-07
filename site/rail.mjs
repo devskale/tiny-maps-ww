@@ -230,7 +230,10 @@ export async function startRail(map, maplibregl, opts) {
   };
   async function update() {
     const z = map.getZoom();
-    if (!on || z < Math.min(minZoom, farZoom)) return;
+    // (opts.hold: no files loaded or decoded again for now (flying along: the tilted, wide view reaches some cells to
+    // the horizon, and a look round loaded and decoded a dozen files at once, most of a second on a phone); the trains
+    // already there run on, the next move after the hold loads what is missing)
+    if (!on || z < Math.min(minZoom, farZoom) || opts.hold?.()) return;
     if (!sources.some((_, i) => running(i))) { veh.show(false); onNone("out"); return; }
     // (below minZoom only the long-distance trains: no region's file)
     // (the long-distance trains: each in its home tile's file only, the index naming per tile the files of the trains

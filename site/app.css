@@ -92,6 +92,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas { touch-action: pan-x pan-y; }
 .maplibregl-canvas-container.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: pinch-zoom; }
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: none; }
+/* (flying along the map's own gestures are off, and with them the classes above: the page's pan-x pan-y let the
+   browser take a finger's drag as its own and cancel it after a few pixels, so looking round in the cockpit and the
+   chase view did nothing on a phone. The page's own drag and pinch instead) */
+.flying .maplibregl-canvas-container, .flying .maplibregl-canvas-container .maplibregl-canvas { touch-action: none; }
 
 /* the name of the blip under the pointer */
 .tip { position: absolute; left: 0; top: 0; padding: 5px 10px 6px; max-width: 300px; background: var(--hud-solid); font: 700 17px/1.15 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, calc(-100% - 20px)); }
@@ -228,7 +232,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* on a computer: a vehicle's or a station's card at the right edge beside the buttons, so the map in the middle stays
    free; any card can be moved */
 @media (min-width: 641px) {
-  .card[data-kind="fahrzeug"], .card[data-kind="ubahn"], .card[data-kind="tram"], .card[data-kind="bahnhof"], .card[data-kind="fernbahnhof"], .card[data-kind="bus"], .card[data-kind="flugzeug"], .card[data-kind="flughafen"] { left: auto; right: calc(var(--edge-r) + 52px); top: var(--top); transform: none; }
+  .card[data-kind="fahrzeug"], .card[data-kind="ubahn"], .card[data-kind="tram"], .card[data-kind="bahnhof"], .card[data-kind="fernbahnhof"], .card[data-kind="bus"], .card[data-kind="flugzeug"], .card[data-kind="flughafen"], .card[data-kind="tagesverlauf"] { left: auto; right: calc(var(--edge-r) + 52px); top: var(--top); transform: none; }
   .card.placed { right: auto; transform: none; }
 }
 @media (min-width: 641px) and (pointer: fine) {
@@ -1346,6 +1350,43 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .air-today-head { margin: 0 0 8px; font: 700 15px/1.2 var(--font-ui); }
 .air-today-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font: 400 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
 .air-today-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+/* (the rows as buttons since the day's map: a tap opens it with that flight highlighted) */
+.air-today-list li:has(> .air-today-leg) { display: block; }
+.air-today-leg { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.air-today-leg:hover, .air-today-leg:focus-visible { background: rgb(255 255 255 / .08); }
+.air-today-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.air-today-top .air-today-head { margin: 0; }
+.air-today-day, .s-day { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .08); color: var(--fg); font: 700 15px/1 var(--font-ui); letter-spacing: .02em; cursor: pointer; }
+.air-today-day:hover, .s-day:hover { background: rgb(255 255 255 / .16); }
+/* an aircraft's day (showDay): the sum, the flight tapped in large, one row per flight */
+.day-sum { margin: 0 0 8px; font: 700 15px/1.3 var(--font-ui); }
+.day-sum.is-wait { color: var(--dim); min-height: 160px; }
+.day-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 0 10px; padding: 14px 16px; background: rgb(255 255 255 / .08); font-family: var(--font-ui); }
+.day-route, .day-times { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.day-times { align-items: flex-start; }
+.day-route > div, .day-times > div { display: flex; flex-direction: column; min-width: 0; }
+.day-route .is-end, .day-times .is-end { align-items: flex-end; text-align: end; }
+.day-route b { font: 700 32px/1 var(--font-ui); }
+.day-route span, .day-times span { color: var(--dim); font: 500 14px/1.3 var(--font-ui); }
+.day-route > div > span { color: var(--fg); font-weight: 600; font-size: 15px; }
+.day-dur { padding-bottom: 3px; }
+.day-times b { font: 700 18px/1.2 var(--font-ui); }
+.day-list { margin: 0 -14px; padding: 0; list-style: none; }
+.day-leg { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; border-top: 1px solid rgb(255 255 255 / .14);
+  background: none; color: var(--fg); font-family: var(--font-ui); text-align: start; cursor: pointer; font-variant-numeric: tabular-nums; }
+.day-leg:hover, .day-leg:focus-visible { background: rgb(255 255 255 / .06); }
+.day-leg.is-sel { background: rgb(255 63 155 / .16); }
+.day-leg.is-live { background: rgb(124 230 162 / .14); }
+.day-t, .day-m { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.day-t b, .day-m b { font-size: 17px; font-weight: 700; }
+.day-t span, .day-m span { font-size: 14px; color: var(--dim); }
+.day-m b, .day-m span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-st { font: 500 14px/1.2 var(--font-ui); color: var(--dim); white-space: nowrap; }
+.day-leg.is-live .day-st { display: flex; align-items: center; gap: 6px; color: #7CE6A2; font-weight: 700; }
+.day-leg.is-live .day-st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.suggest li.has-day { display: flex; align-items: center; gap: 4px; padding-inline-end: 8px; }
+.suggest li.has-day > button:first-child { flex: 1; min-width: 0; }
+.suggest .s-day { width: auto; min-height: 40px; padding: 0 10px; border: 1px solid rgb(255 255 255 / .18); background: rgb(255 255 255 / .08); font: 700 14px/1 var(--font-ui); }
 .air-today-none { margin: 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
 /* a board's moved times (Avinor): the planned one struck through, small, the new one under it */
 .air-time.is-moved { display: flex; flex-direction: column; line-height: 1.05; }

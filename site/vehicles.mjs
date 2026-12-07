@@ -154,14 +154,22 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // a terminus where a line turns: the patterns of the same line that leave from where this one ends (within 30 m);
   // a vehicle that arrives there waits and leaves again as the next of their trips (see vehicles())
+  // (the starts looked up by line and a grid of a thousandth of a degree, 30 m and more everywhere up to 72 degrees
+  // north: with Europe's trains thousands of patterns share a line's name (every S1, every RE 1), and each one compared
+  // with every other of its line took a second and more on a phone for each region the trains loaded; the same next
+  // ones, in the same order)
   const relink = () => {
-    const byLine = new Map();
-    P.forEach((p, i) => (byLine.get(p.line) || byLine.set(p.line, []).get(p.line)).push(i));
+    const C = 0.001, starts = new Map();
+    P.forEach((p, i) => { const k = p.line + "|" + Math.floor(p.g[0][0] / C) + ":" + Math.floor(p.g[0][1] / C); (starts.get(k) || starts.set(k, []).get(k)).push(i); });
     P.forEach((p) => {
       const [ex, ey] = p.g[p.g.length - 1], kx = kxAt(ey);
       // (a train that goes on abroad does not end at its last stop here: it turns into nothing)
       if (p.beyond) { p.next = []; return; }
-      p.next = byLine.get(p.line).filter((i) => Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30);
+      const gx = Math.floor(ex / C), gy = Math.floor(ey / C), out = [];
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        for (const i of starts.get(p.line + "|" + (gx + a) + ":" + (gy + b)) || []) if (Math.hypot((P[i].g[0][0] - ex) * kx, (P[i].g[0][1] - ey) * ky) < 30) out.push(i);
+      }
+      p.next = out.length > 1 ? out.sort((x, y) => x - y) : out;
     });
   };
   relink();
