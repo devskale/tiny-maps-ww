@@ -1229,7 +1229,8 @@ export function createRelay(opts = {}) {
           // (its own stop: the fallback's (lolResetAt) only when fewer than 20 are left or adsb.lol refuses, as before)
           if (Number.isFinite(rem) && Number.isFinite(reset)) traceStop = clock() + reset * 1000;
           if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
-          if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol" }; }
+          // (no trace today: nothing flown, said as such to the day's map too)
+          if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol", day: [], last: null }; }
           if (r.status === 429) { await r.body?.cancel(); lolResetAt = clock() + (Number(r.headers.get("Retry-After")) || 3600) * 1000; stats.lolRemaining = 0; return off("budget"); }
           if (!r.ok) { await r.body?.cancel(); return off("error"); }
           tr = await r.json();
@@ -1251,8 +1252,15 @@ export function createRelay(opts = {}) {
       // simplified (dayPath), the one under way too (now), its airports with where they are; and where the trace
       // last saw the aircraft (parked: where it stands)
       const at = (x) => x && { ...place(x), lat: x.lat, lon: x.lon };
-      let day = all.filter((l) => l.pts.length > 1).map((l) => ({ from: at(l.from), to: at(l.to), off: l.off && Math.round(l.off),
-        on: l.on && Math.round(l.on), t0: Math.round(l.pts[0].t), t1: Math.round(l.pts.at(-1).t), now: !!l.now, path: dayPath(l.pts) }));
+      // (a trace that ends in the air is under way only while its last place is at most 20 minutes old: one that
+      // landed where nobody receives the ground, or left all coverage, ended there, at the airport nearest its last
+      // place when that was low, as the earlier flights do)
+      const fresh = (l) => clock() / 1000 - l.pts.at(-1).t <= 1200;
+      let day = all.filter((l) => l.pts.length > 1).map((l) => {
+        const b = l.pts.at(-1), ended = l.now && !fresh(l), low = ended && b.alt < 3000;
+        return { from: at(l.from), to: at(low ? airportNear(b.lat, b.lon, 25000) : l.to), off: l.off && Math.round(l.off),
+          on: low ? Math.round(b.t) : l.on && Math.round(l.on), t0: Math.round(l.pts[0].t), t1: Math.round(b.t), now: !!l.now && !ended, path: dayPath(l.pts) };
+      });
       // (2,000 places at most for the day: a day of many short hops is simplified harder)
       for (let tol = 400, n = day.reduce((s, l) => s + l.path.length, 0); n > 2000 && tol < 2e5; tol *= 2) {
         const keep = all.filter((l) => l.pts.length > 1);

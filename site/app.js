@@ -2275,6 +2275,8 @@ let reportMod = null;   // site/report.mjs once "Stimmt etwas nicht?" was used
 let goSeq = 0;   // (a vehicle asked for from a station's departures is still waited for: see goToVehicle)
 // a place's card has its kind's icon at the head, a vehicle's card the line's badge (see showVehicle)
 function plainCardHead() {
+  // (an aircraft's day open: another card in its place takes its lines off the map, see showDay)
+  if ($("card").dataset.kind === "tagesverlauf") dayClear();
   $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; adLine(null);
   $("card").classList.remove("is-livery"); $("card").style.removeProperty("--livery"); $("card").style.removeProperty("--livery-ink");
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
@@ -3706,7 +3708,12 @@ async function showDay(hex, o = {}) {
     $("cardAir").replaceChildren(el("p", "air-today-none", tr("Tagesverlauf: gerade nicht abrufbar")));
     return;
   }
-  s.legs = dayLegs(j); s.info = { ...s.info, last: j.last || null };
+  // (where it was last: the trace's last place, else where the relay last saw it, as the search said)
+  const sn = o.seen, seenLast = sn && Number.isFinite(sn.lat) && sn.seen ? { t: sn.seen, lat: sn.lat, lon: sn.lon, ground: !!sn.ground, near: sn.near || null } : null;
+  s.legs = dayLegs(j); s.info = { ...s.info, last: j.last || seenLast };
+  // (under way only while the trace is fresh or the map draws it in the air: a relay from before marked a trace that
+  // ended in the air hours ago as under way)
+  for (const l of s.legs) if (l.now && Date.now() / 1000 - (l.t1 || 0) > 1800 && !(a && a.ground === false)) l.now = false;
   // (the flight under way: its destination from the route the map knows, when the trace cannot know it yet)
   const rt = a?.route, live = s.legs.find((l) => l.now);
   if (live && !live.to && rt?.to && (!live.from || !rt.from || rt.from.icao === live.from.icao)) live.to = rt.to;
@@ -3718,10 +3725,13 @@ async function showDay(hex, o = {}) {
   dayCard(); dayDraw();
   requestAnimationFrame(() => dayFit(s.sel));
   // (parked, nothing today: the map shows where)
-  if (!s.legs.length && j.last) map.flyTo({ center: [j.last.lon, j.last.lat], zoom: Math.max(map.getZoom(), 12), duration: reduceMotion ? 0 : 1200, essential: true });
+  const L = s.info.last;
+  if (!s.legs.length && L) map.flyTo({ center: [L.lon, L.lat], zoom: Math.max(map.getZoom(), 12), duration: reduceMotion ? 0 : 1200, essential: true });
 }
 // a tap on one of the day's lines (the click handler asks before the blips): that flight, as from the list
 function dayHit(point) {
+  // (another card opened over it without closing it: the lines go, taps are the map's again)
+  if (dayView().hex && ($("card").hidden || $("card").dataset.kind !== "tagesverlauf")) dayClear();
   if (!dayView().hex || !map.getLayer("air-day-lines")) return false;
   const f = map.queryRenderedFeatures([[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]], { layers: ["air-day-lines"] })[0];
   if (!f) return false;
@@ -7624,7 +7634,7 @@ async function airFind(q) {
     const where = x.ground && x.near ? tr("Parkt in {place}", { place: placeName(x.near.city || x.near.iata) }) : "";
     items.push({ name: [x.r, x.cs].filter(Boolean).join(" · ") || x.hex.toUpperCase(),
       sub: [x.t, where, x.seen ? tr("zuletzt {time}", { time: clockAt(x.seen * 1000) }) : tr("Tagesverlauf")].filter(Boolean).join(" · "),
-      pos: Number.isFinite(x.lon) ? [x.lon, x.lat] : null, icon: AIR_ICON, day: x.hex, dayName: x.r || x.cs || "" });
+      pos: Number.isFinite(x.lon) ? [x.lon, x.lat] : null, icon: AIR_ICON, day: x.hex, dayName: x.r || x.cs || "", seen: x });
   }
   // (none found for a flight, callsign, registration or address: not in range; a flight number of an airline whose
   // callsigns are no flight numbers: its aircraft nearest the view, said so)
@@ -7777,7 +7787,7 @@ renderKeys();
 function found(it) {
   closeFind();
   // an aircraft the readings no longer hold (parked, out of view): its day, from its trace
-  if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos }); return; }
+  if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos, seen: it.seen }); return; }
   // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
   if (it.plane) {
     map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 9), duration: reduceMotion ? 0 : 1600, essential: true });

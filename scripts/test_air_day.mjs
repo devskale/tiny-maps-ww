@@ -57,6 +57,19 @@ const n = day.reduce((s, l) => s + l.path.length, 0);
 ok(n <= 2000 && day.every((l) => l.path.length >= 2 && l.path.length <= 300 && l.path.every((q) => Math.abs(q[0]) <= 180 && Math.abs(q[1]) <= 90)), `ways simplified: ${n} places (from ${pts.length})`);
 ok(full.last && !full.last.ground && full.r === "OE-LBA" && full.t === "A320" && JSON.stringify(full.legs) === JSON.stringify(old.legs), `last place ${JSON.stringify(full.last)}, ${full.r} ${full.t}`);
 
+// 3b. a trace that ends in the air three hours ago (landed where adsb.lol hears no ground): ended, not under way; low
+// near Bergamo: landed there. /trace's legs unchanged
+{
+  const BGY = { lat: 45.6739, lon: 9.7042 }, T1 = T0 + 2 * 3600, P2 = [[0, VIE.lat, VIE.lon, "ground", 10, 270, 0]];
+  for (let i = 0; i <= 60; i++) P2.push([60 + i * 60, VIE.lat + (BGY.lat - VIE.lat) * i / 60, VIE.lon + (BGY.lon - VIE.lon) * i / 60, i < 55 ? 35000 : 2000, 420, 250, 0]);
+  const r2 = createRelay({ manual: true, clock: () => (T1 + 3660 + 3 * 3600) * 1000, origins: "", noRoutes: true, log: () => {}, source: async () => ({ now: 0, ac: [] }),
+    traceSource: async () => ({ timestamp: T1, trace: P2 }) });
+  const j = await (await r2.handle(new Request("http://x/trace?hex=440abd&paths=1"), { remoteAddr: { hostname: "1.2.3.5" } })).json();
+  const l = j.day?.[0];
+  ok(j.day?.length === 1 && !l.now && l.to?.iata === "BGY" && l.on === l.t1, `ended three hours ago: ${l?.from?.iata}-${l?.to?.iata} now=${l?.now} on=${l?.on === l?.t1}`);
+  r2.close();
+}
+
 // 4. the search: an aircraft parked at Vienna that left the readings is found by its registration, callsign and
 // address (seen, with where it was); a US registration nobody saw by its worked-out address; the old fields unchanged
 relay._merge([{ hex: "440abc", r: "OE-LBA", t: "A320", flight: "AUA342  ", lat: 48.1185, lon: 16.5612, alt_baro: "ground", gs: 0, seen_pos: 1 }], now / 1000, "test");
