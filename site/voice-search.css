@@ -32,6 +32,7 @@
 .vs-list svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: #7CE6A2; }
 .vs-cell { display: flex; gap: 16px; padding: 12px; background: rgb(255 138 138 / .18); border-radius: 10px; font-size: 14px; }
 .vs-cell[hidden] { display: none; }
+.vs-signal { width: 20px; height: 20px; flex: none; color: #FF9A9A; }
 .vs-bar { height: 8px; background: rgb(255 255 255 / .18); border-radius: 4px; overflow: hidden; }
 .vs-bar[hidden] { display: none; }
 .vs-bar i { display: block; height: 100%; width: 0; background: var(--route); }

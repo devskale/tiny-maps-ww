@@ -13,7 +13,7 @@ const PAD = 15;                           // 0.3 s kept around the speech
 const MIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MIC_OFF = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M3 3l14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const SIGNAL = '<svg viewBox="0 0 20 20" aria-hidden="true" style="width:20px;height:20px;flex:none;color:#FF9A9A"><path d="M4 16v-2M8 16v-5M12 16V8M16 16V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const SIGNAL = '<svg class="vs-signal" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16v-2M8 16v-5M12 16V8M16 16V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 export function setup(o) {
   const T = TEXT[o.lang] || TEXT.en;
