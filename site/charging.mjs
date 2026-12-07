@@ -624,15 +624,15 @@ export function closeList() {
 }
 export const listOpen = () => !!sheet && !sheet.hidden;
 function buildSheet() {
-  sheet = el("section", "charge-sheet"); sheet.id = "chargeSheet"; sheet.hidden = true;
+  sheet = el("section", "charge-sheet sheet sheet-grip"); sheet.id = "chargeSheet"; sheet.hidden = true;
   sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby", "chargeTitle");
-  const head = el("header", "charge-head"), titles = el("div");
+  const head = el("header", "charge-head sheet-head"), titles = el("div");
   const label = el("span", "charge-label"); label.id = "chargeFor";
   const h = el("h2", "", C.tr("Freie Ladestation in der Nähe")); h.id = "chargeTitle";
   titles.append(label, h);
   const close = el("button", "charge-close"); close.type = "button"; close.innerHTML = CLOSE;
   close.setAttribute("aria-label", C.tr("Schließen")); close.title = C.tr("Schließen");
-  close.addEventListener("click", closeList);
+  close.addEventListener("click", closeList); close.dataset.sheetX = "";
   head.append(titles, close);
   const where = el("div", "charge-where"); where.setAttribute("role", "group"); where.id = "chargeWhere";
   for (const [k, t] of [["me", "Bei mir"], ["goal", "Am Ziel"], ["route", "Auf dem Weg"]]) {
@@ -657,7 +657,9 @@ function buildSheet() {
   const src = el("div"); src.id = "chargeSource";
   sheet.append(head, where, filters, list, note, src);
   document.body.append(sheet);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && listOpen()) closeList(); });
+  // one of the page's sheets (site/sheet.mjs): Esc, the back step and a swipe down close it, above the card and the planner
+  if (C.makeSheet) C.makeSheet(sheet, { rank: 2, close: () => closeList() });
+  else addEventListener("keydown", (e) => { if (e.key === "Escape" && listOpen()) closeList(); });
 }
 function save() { try { localStorage.setItem("tv-charge", JSON.stringify({ where: pick.where, kw: pick.kw, plug: pick.plug })); } catch {} }
 function renderSheet(got, loading) {
@@ -958,12 +960,14 @@ function openOnly(o) {
   if (C.openCharger?.(o.st.pos, o.st.name || o.st.addr || "")) return;
   cardOff();
   if (!onlyPanel) {
-    onlyPanel = el("section", "charge-sheet charge-only"); onlyPanel.id = "chargeOnly";
+    onlyPanel = el("section", "charge-sheet charge-only sheet sheet-grip"); onlyPanel.id = "chargeOnly";
     onlyPanel.setAttribute("role", "dialog"); onlyPanel.setAttribute("aria-labelledby", "chargeOnlyTitle");
+    onlyPanel.hidden = true;
     document.body.append(onlyPanel);
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && !onlyPanel.hidden) closeOnly(); });
+    if (C.makeSheet) C.makeSheet(onlyPanel, { rank: 2, close: () => closeOnly() });
+    else addEventListener("keydown", (e) => { if (e.key === "Escape" && !onlyPanel.hidden) closeOnly(); });
   }
-  const head = el("header", "charge-head"), titles = el("div");
+  const head = el("header", "charge-head sheet-head"), titles = el("div");
   const h = el("h2", "", o.st.name || o.st.addr || C.tr("Ladestation")); h.id = "chargeOnlyTitle";
   titles.append(el("span", "charge-label", [C.tr("Ladestation"), o.st.op].filter(Boolean).join(", ")), h);
   const close = el("button", "charge-close"); close.type = "button"; close.innerHTML = CLOSE;

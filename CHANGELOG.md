@@ -194,6 +194,20 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
+  between its heights (title, half, full), goes one step with a flick, gives a little when pulled past its top and
+  closes when you swipe it down. That now includes "Stimmt etwas nicht?", the share menu, "Mitnehmen und sichern",
+  the question before a navigation and the charging lists, which could not be swiped before
+- Esc and the browser's back button (the back gesture on a phone) close the card or dialog on top first, then the
+  one under it, and stay on the page
+- A dialog opened from a card ("Stimmt etwas nicht?", share) dims the map behind it on a phone; a tap on the dimmed
+  map closes the dialog and nothing else
+- The route planner asks again in place: switching between Jetzt, Ab and An, another way to go, barrier-free or the
+  half-minute refresh no longer closes the sheet and opens it again. The list stays, dimmed, a small spinner turns,
+  and the sheet moves once when the answer is there
+- In a card only the middle part scrolls: "Route hierher" and the ride buttons stay under it as a row of their own
+- "Stimmt etwas nicht?" stands on the keyboard and keeps the text field and the send button in view
+- On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
   OpenStreetMap records it.
@@ -238,6 +252,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 **Fixes**
 - Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
 - "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
+- A tap beside "Stimmt etwas nicht?" on a phone closed it and went on to the map under it as well
+- Nothing flashes under "Route hierher" any more while a card scrolls
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
   where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
   (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)
