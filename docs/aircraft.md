@@ -285,6 +285,95 @@ The flights seen whole are not in these numbers (24 minutes), nor is the trace's
 recording (22 min at the airport, 32 airliners in the air) every one without a checked route had its start seen or
 estimated. Card stills: Azerbaijan Airlines AHY074 over Carinthia, "Ziel vermutlich Baku" (local replay).
 
+### Routes learnt from adsb.lol's history (2026-12-07)
+
+The case that started it: BCS238P (European Air Transport, a 737-800 freighter) flew Leipzig to Porto in the morning
+and then Porto to Linz; the card said "Ziel vermutlich Leipzig". Standing data does not list BCS238P, the network
+guess pointed at Leipzig (p 0.65 to 0.67: Leipzig lay 0 to 15 degrees off the track for most of the leg, Linz 23 to
+30) and so did the return-flight rule (back to where the last leg came from). But BCS238P flew Porto to Linz on Monday
+23 and Monday 30 November too, each time with another aircraft: a weekly callsign, not an aircraft's rotation. The
+relay's own flights seen whole could not know it (it sees a whole flight only where someone looks, and keeps them
+seven days, exactly the gap).
+
+**The source**: adsb.lol publishes every day's traces of every aircraft it saw as GitHub releases
+(`github.com/adsblol/globe_history_2026`, "made available under the Open Database License", about 3 GB a day in two
+parts, published about 04:30 UTC the next day). No account, no key, no quota.
+
+**The builder** (`relay/air-learn.mjs`, a systemd timer once a day on the relay's server): reads the day before's
+archive as a stream (the tar read as it comes, never stored; non-trace files skipped), runs the relay's own `legsOf`
+on every trace with an airline callsign (`ABC1...`), and keeps each flight with both ends: callsign, from, to,
+take-off. A flight in the air at midnight UTC is finished from the next day's trace (its first flight began in the
+air). Files in `AIR_STATE_DIR`: `learnt/YYYY-MM-DD.json` per day (`legs: [[hex, callsign, from, to, off, on]]`,
+`open: [[hex, callsign, from, off]]`), `learnt-routes.json` (per callsign `[[from, to, times seen, last take-off,
+weekdays]]` over the last 21 days, older day files deleted) and `learnt-status.json` (the last run). Fail-safe: every
+file is written to a temporary name and renamed; a run that fails (the archive not out yet, a broken download, fewer
+than 1,000 traces) writes only the status, so the table from before stays; the next run (06:20 and 13:20 UTC) tries
+the missing days of the last two again. One real day (2026-12-06): 49,415 traces, 45,021 airline flights
+(3,420 finished over midnight), 52,616 callsigns over two days, a 2.5 MB table, 75 s (download included) and up to
+390 MB of memory.
+
+**The relay** reads `learnt-routes.json` at start and whenever it changes (looked at every ten minutes):
+
+- `route()`: after its own flights seen whole and before standing data, the callsign's learnt legs, those flown on
+  today's weekday (UTC) first, then the newest; taken where the aircraft fits the leg (`fitsLeg`, the same check as
+  standing data), not when it was seen starting elsewhere (over 30 km away) and not the wrong way round at an
+  airport. Such a route is a checked route like the others (moving along it, landing told, usual times). Where the
+  two disagreed on the days measured, the learnt leg was right 85 times and standing data 14.
+- `guess()`: with the start known, the callsign's learnt leg from there weighs in the network as much as all its other
+  legs from there (three at least), for when the position did not fit it as a route.
+- `/flight` sends `routeSrc` ("seen", "learnt" or "sd"; a page from before ignores it) and the card then credits
+  "adsb.lol (ODbL)" beside the other sources. `/health` sends `learntRoutes` (days, newest day, callsigns, and the
+  builder's last run: `ok`, `at`, `error`).
+
+**Measured.** On nine days of the archive (2026-11-22, 23, 27, 29, 30, 12-03 to 06; Europe; flights by the same
+`legsOf`), each test day predicted only from days before it (test days Friday 12-04 and Sunday 12-06):
+
+| Flights standing data had wrong or missing | covered | right |
+|---|---|---|
+| the callsign's learnt leg from the same start, as such | 54 to 67 % | 90 to 91 % |
+| the same, where it fits the aircraft's position (`fitsLeg`) | 61 to 72 % | 95 to 98 % |
+| the same weekday a week before only | 42 to 48 % | 94 % |
+| the same aircraft's earlier legs from that start | 45 to 56 % | 26 to 30 % |
+| the same aircraft after the same previous stop | 10 to 13 % | 63 to 65 % |
+| back to where the last leg came from (the return rule, within 20 degrees) | 14 to 20 % | 72 to 90 % |
+
+Along the way (the start known, a sample at shares of each flight over 150 km): today's guess at `p` 0.6 showed the
+right destination by a fifth of the flight for 16 to 17 % of these flights, 72 to 80 % right that early; with the
+learnt routes and the learnt leg in the guess, from `p` 0.7, for 64 to 72 %, right 94 to 98 % throughout, a wrong one
+after the right one in 0.7 %. The certainty against real landings, the guess alone: `p` 0.6 to 0.7 right 74 %, 0.7
+to 0.8 85 to 87 %, 0.8 to 0.9 92 %, over 0.9 98 %; with the learnt leg 0.6 to 0.7 is 90 %. So the guess shows from
+0.7 now (was 0.6) and the return rule is gone.
+
+The 24-minute recording (2026-12-06) through `scripts/air_route_eval.mjs`, judged against where each flight really
+landed (`EVAL_TRUTH`: that day's file from the builder; 72 % of the samples, 674 aircraft) with a table from the days
+before only (`EVAL_LEARNT`):
+
+| | before | with the learnt routes |
+|---|---|---|
+| a checked route or a guess shown (all samples) | 83.6 % | 91.4 % |
+| the same, samples with a real landing | 87.3 %, right 97.5 % | 95.4 %, right 98.1 % |
+| learnt routes among them | - | 91.6 %, right 98.7 % |
+| standing data's routes, right | 97.5 % | 82.3 % (the 3.3 % the learnt ones did not cover) |
+| guesses shown alone, right (p 0.7) | 98.6 % (143) | 96.4 % (28) |
+
+Not measured: history beyond 15 days; flights over midnight (the measuring days lost both ends of those; the builder
+finishes them); flights adsb.lol does not see both ends of (the numbers count only flights it saw take off and land,
+so the share covered is likely lower elsewhere). The scripts and numbers of the research are kept in
+`/mnt/linux-data/tiny-maps-air-research/` on the PC; `scripts/test_air_learn_routes.mjs` checks the builder (a tar
+split anywhere, long names, staging when prod is missing, the flight over midnight, a broken download keeping the
+table, 21 days) and the relay (learnt before standing data, the weekday, the start, `/flight`, `/health`, the guess).
+
+ODbL: the card names adsb.lol (ODbL) where a route is learnt, the README lists the archive, and the derived table's
+method is this file and `relay/air-learn.mjs` in the public repository (ODbL 4.6 lets the method stand for the
+derived database).
+
+Other sources looked at (terms read 2026-12-07): OpenSky's flights are only from the day before and need a written
+licence for any live product; Linz Airport's website board may not be reused without written consent; Vienna has
+no open API found (the permission request is still a draft); Schiphol, Fraport, Finavia, Munich, Zurich and
+Flightradar24 could not be verified; EUROCONTROL's flight data is for research only; the free tiers of aviationstack,
+AeroDataBox, FlightAware and Aviation Edge exclude this use (non-commercial or personal, no redistribution);
+OpenFlights' routes end in 2014; adsb.lol's routeset is standing data again.
+
 ### The route from the take-off (2026-12-06)
 
 The relay's trail is only what it read itself, in the areas someone looked at: a flight from Bangkok to Frankfurt
@@ -350,6 +439,15 @@ with `AIR_PORT=8790 AIR_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at AIR
 up to 400 of adsb.lol's 500). `ADSBLOL_KEY`, when there is one, is sent with the traces and the fallback. Memory:
 the grid test with 9,000 synthetic flights held 2,800 aircraft in a 22 to 98 MB heap (200 MB RSS with the test
 around it); up to 600 standing-data files come on top, not measured. Site side as before (`AIR_ONLINE`, CSP).
+
+The learnt routes (2026-12-07): `relay/air-learn.mjs` next to `air.mjs` (it imports it) and the units
+`relay/systemd/air-learn.service` and `.timer` (06:20 and 13:20 UTC): the same `air` user and `StateDirectory=air`,
+`ProtectSystem=strict`, network only to `github.com`, `objects.githubusercontent.com` and
+`release-assets.githubusercontent.com` (GitHub's release downloads), writes only to `/var/lib/air`, `MemoryMax=768M`,
+`Nice=10`, idle I/O. About 3 GB in a day, nothing stored but the table. The relay itself needs no new host or flag; it
+reads the table when it appears. Check `journalctl -u air-learn` ("learnt-routes: ok table ...") and `/health`'s
+`learntRoutes`. To fill the table at once, the unit's command once by hand with `--back 7` (the last seven days,
+about 20 GB, a few minutes; up to `--back 21`), else it grows a day a night.
 
 ### On your own computer
 

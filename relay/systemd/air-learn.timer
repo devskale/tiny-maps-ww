@@ -1,0 +1,11 @@
+[Unit]
+Description=tiny maps air relay: learn the routes from adsb.lol's history once a day (and once more if the archive was late)
+
+[Timer]
+OnCalendar=*-*-* 06:20:00 UTC
+OnCalendar=*-*-* 13:20:00 UTC
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

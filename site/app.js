@@ -3549,7 +3549,9 @@ function showAircraft(hex) {
       if (j.pending || (j.cs && !j.airline && !j.route)) infoAt = Date.now() - 25000;
       if (j.airline?.name) $("cardName").textContent = j.airline.name;
       kindLine(typeName(j.desc, j.t, air?.get(hex)?.model));
-      credit.replaceChildren(airCredit(j.src === "replay" ? air.sources() : [j.src]));
+      // (a route learnt from adsb.lol's history credits adsb.lol (ODbL) too)
+      const srcs = j.src === "replay" ? air.sources() : [j.src];
+      credit.replaceChildren(airCredit(j.routeSrc === "learnt" ? [...new Set([...(srcs?.length ? srcs : ["adsb.fi"]), "adsb.lol"])] : srcs));
       drawProfiles(j);
       prof.classList.remove("is-wait");
       applyRoute();

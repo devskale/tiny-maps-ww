@@ -6,6 +6,11 @@
 // or wide body) and how many have a checked route (standing data or a flight the relay saw), a departure the relay saw,
 // a guessed destination shown (confident enough); and how often a shown guess is right where the truth is known: the
 // callsign's own checked route (withheld from the guess), or a landing later in the recording.
+// With the routes learnt from adsb.lol's history (relay/air-learn.mjs) and the real landings of the recording's day:
+//   EVAL_LEARNT=<learnt-routes.json built from the days before> EVAL_TRUTH=<learnt/YYYY-MM-DD.json of the recording's
+//   day> deno run -A scripts/air_route_eval.mjs ...
+// then every sample is judged against where that flight really landed (the day's trace: its leg in the air at the
+// sample's time), the checked routes too; the learnt routes must come from earlier days only.
 import { createRelay, airportNear, GUESS } from "../relay/air.mjs";
 
 const [file, sd, everyArg] = Deno.args;
@@ -13,7 +18,14 @@ if (!file || !sd) { console.error("usage: air_route_eval.mjs <recording.jsonl> <
 const every = Number(everyArg) || 60;
 let now = 0;
 const sdSource = async (path) => { try { return await Deno.readTextFile(`${sd}/${path}`); } catch { return null; } };
-const relay = createRelay({ manual: true, clock: () => now, origins: "", log: () => {}, sdSource, grid: "off" });
+const learntRoutes = Deno.env.get("EVAL_LEARNT") ? JSON.parse(await Deno.readTextFile(Deno.env.get("EVAL_LEARNT"))) : undefined;
+const relay = createRelay({ manual: true, clock: () => now, origins: "", log: () => {}, sdSource, grid: "off", learntRoutes });
+// (the real landings: hex -> [[off, on, from, to]] from the day's file, flights from one airport to another)
+const real = new Map();
+if (Deno.env.get("EVAL_TRUTH")) for (const [hex, , from, to, off, on] of JSON.parse(await Deno.readTextFile(Deno.env.get("EVAL_TRUTH"))).legs || []) {
+  if (from !== to) (real.get(hex) || real.set(hex, []).get(hex)).push([off, on, from, to]);
+}
+const realOf = (hex, t) => (real.get(hex) || []).find(([off, on]) => off <= t + 60 && on >= t - 60) || null;
 
 // the callsigns standing data lists at all (to tell "not listed" from "listed but does not fit")
 const listed = new Map();
@@ -67,7 +79,7 @@ for await (const line of lines) {
     // (EVAL_FROM=1: the start taken as known, the checked route's, as the card's trace gives it)
     const g = await relay._guess(a, { withhold: true, wait: true, G, fromIcao: Deno.env.get("EVAL_FROM") && rt ? rt.from.icao : undefined });
     samples.push({ hex: a.hex, cs: a.cs, al: a.cs.slice(0, 3), t, phase: (a.vr ?? 0) < -500 ? "descent" : (a.vr ?? 0) > 500 ? "climb" : "cruise",
-      half: parseInt(a.hex.slice(-2), 16) % 2 ? "B" : "A", rt: rt?.to?.icao || null, rtFrom: rt?.from?.icao || null, rtSrc: rt ? rt.src || "sd" : null,
+      half: parseInt(a.hex.slice(-2), 16) % 2 ? "B" : "A", real: realOf(a.hex, t)?.[3] || null, realFrom: realOf(a.hex, t)?.[2] || null, rt: rt?.to?.icao || null, rtFrom: rt?.from?.icao || null, rtSrc: rt ? rt.src || "sd" : null,
       listed: rt ? true : await isListed(a.cs), dep: g?.seen?.ap?.icao || null, depEst: !!g?.seen?.est,
       best: g?.best?.icao || null, p: g?.p || 0, bestFrom: g?.bestFrom?.icao || null, pf: g?.pf || 0,
       at: [Math.round(a.lat * 1e3) / 1e3, Math.round(a.lon * 1e3) / 1e3, Math.round(a.alt), Math.round(a.trk ?? -1), a.vr ?? 0, a.fms ?? null, a.t] });
@@ -84,7 +96,7 @@ const S = samples, N = S.length, cnt = (f, L = S) => L.filter(f).length;
 console.log(`${frames} frames over ${Math.round(tEnd - t0)} s, snapshots every ${every} s; weights ${JSON.stringify(G)}`);
 console.log(`airborne airliners (samples): ${N}, distinct ${new Set(S.map((x) => x.hex)).size}; landings seen ${landed.size}`);
 const none = S.filter((x) => !x.rt);
-console.log(`checked route: ${pct(cnt((x) => x.rtSrc === "sd"), N)} standing data, ${pct(cnt((x) => x.rtSrc === "seen"), N)} flights seen whole`);
+console.log(`checked route: ${pct(cnt((x) => x.rtSrc === "sd"), N)} standing data, ${pct(cnt((x) => x.rtSrc === "seen"), N)} flights seen whole, ${pct(cnt((x) => x.rtSrc === "learnt"), N)} learnt from adsb.lol's history`);
 console.log(`no checked route: ${pct(none.length, N)} (callsign not listed ${pct(cnt((x) => !x.listed, none), N)}, listed but not fitting ${pct(cnt((x) => x.listed, none), N)})`);
 console.log(`  of these: start seen by the relay ${pct(cnt((x) => x.dep && !x.depEst, none), none.length)}, estimated ${pct(cnt((x) => x.dep && x.depEst, none), none.length)}`);
 const shown = (x, th = G.show) => x.best && x.p >= th;
@@ -120,5 +132,19 @@ const al = {};
 for (const x of S) { const o = (al[x.al] ||= { n: 0, route: 0, guess: 0 }); o.n++; if (x.rt) o.route++; else if (shown(x)) o.guess++; }
 console.log("per airline: samples, checked route, + guess shown");
 for (const [k, v] of Object.entries(al).sort((p, q) => q[1].n - p[1].n).slice(0, 14)) console.log(`  ${k} ${v.n}  ${pct(v.route, v.n)}  + ${pct(v.guess, v.n)}`);
+// against the real landings (EVAL_TRUTH): what the card shows, a checked route or a guess from p G.show, right or wrong
+if (real.size) {
+  const R = S.filter((x) => x.real);
+  console.log(`real landings known for ${pct(R.length, N)} of the samples (${hexes(R)} aircraft)`);
+  for (const src of ["sd", "seen", "learnt"]) {
+    const L = R.filter((x) => x.rtSrc === src);
+    if (L.length) console.log(`  checked route from ${src}: ${pct(L.length, R.length)} of them, right ${pct(cnt((x) => x.rt === x.real, L), L.length)} (${L.length})`);
+  }
+  const shownTo = (x, th) => x.rt || (x.best && x.p >= th ? x.best : null);
+  for (const th of [0.6, 0.7, 0.8]) {
+    const k = R.filter((x) => shownTo(x, th)), g = R.filter((x) => !x.rt && shownTo(x, th));
+    console.log(`  p >= ${th}: route or guess for ${pct(k.length, R.length)}, right ${pct(cnt((x) => shownTo(x, th) === x.real, k), k.length)}; the guesses alone right ${pct(cnt((x) => x.best === x.real, g), g.length)} (${g.length})`);
+  }
+}
 if (Deno.env.get("EVAL_DUMP")) await Deno.writeTextFile(Deno.env.get("EVAL_DUMP"), JSON.stringify({ samples, landed: [...landed] }));
 relay.close();

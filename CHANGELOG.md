@@ -53,6 +53,9 @@ v1.0.46 on.
   transponder address)
 - A guessed destination shows only when it is surer, and no longer for a return flight (back to where the aircraft
   came from): that guess was wrong too often, it said Leipzig for a cargo flight from Porto to Linz
+- Many more flights know where they go: routes learnt every night from adsb.lol's history of the last three weeks,
+  by callsign and weekday, checked against where the aircraft flies (the Porto to Linz cargo flight from take-off);
+  in a recording over Central Europe a route or a guess for 91 % of the airliners, was 84 %
 - Flying along no longer ends with "out of range" after the page stood still for a moment
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped

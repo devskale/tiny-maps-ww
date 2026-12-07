@@ -1057,6 +1057,7 @@ export function createRelay(opts = {}) {
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/owners.json`))) owners.set(k, v); } catch { /* none yet */ }
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/lastseen.json`))) if (Array.isArray(v) && !lastSeen.has(k)) lastSeen.set(k, v); } catch { /* none yet */ }
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/deps.json`))) if (!deps.has(k)) deps.set(k, v); } catch { /* none yet */ }
+    await loadLearnt(true);
   });
   // the usual landing time of an aircraft's flight today (s), for its route now; null when the checks are not met
   const usualCache = new Map();
@@ -1128,6 +1129,40 @@ export function createRelay(opts = {}) {
   }
   // the flights seen whole under a callsign in the last seven days, the newest first
   const flownOf = (cs) => (learnt.get(cs) || []).filter((e) => e.k === "F" && clock() / 1000 - e.t < 7 * 86400).sort((p, q) => q.t - p.t);
+  // the routes learnt from adsb.lol's history (relay/air-learn.mjs, run once a day; ODbL): per callsign [[from, to, times
+  // seen, last take-off (s), weekdays (bit 0 Sunday, UTC)]] over the last 21 days, read from learnt-routes.json in
+  // AIR_STATE_DIR at start and again when the file changes (looked at every ten minutes), with the builder's last run
+  // (learnt-status.json) for /health. opts.learntRoutes (the file's content) for the checks. No file: nothing learnt
+  let learntTable = new Map(), learntInfo = null, learntStatus = null, learntMtime = 0, learntCheckedAt = -1e15;
+  function setLearnt(j) {
+    learntTable = new Map(Object.entries(j?.cs || {}));
+    learntInfo = { days: j?.days?.length || 0, to: j?.days?.at(-1) || null, built: j?.built || null, callsigns: learntTable.size };
+  }
+  if (opts.learntRoutes) setLearnt(opts.learntRoutes);
+  async function loadLearnt(force = false) {
+    if (!O.stateDir || opts.learntRoutes || (!force && clock() - learntCheckedAt < 600000)) return;
+    learntCheckedAt = clock();
+    try {
+      const m = (await Deno.stat(`${O.stateDir}/learnt-routes.json`)).mtime?.getTime() || 0;
+      if (m !== learntMtime) {
+        setLearnt(JSON.parse(await Deno.readTextFile(`${O.stateDir}/learnt-routes.json`)));
+        learntMtime = m;
+        O.log(`learnt routes: ${learntInfo.callsigns} callsigns, ${learntInfo.days} days to ${learntInfo.to}`);
+      }
+    } catch (err) { if (!(err instanceof Deno.errors.NotFound)) stats.lastError = "learnt routes: " + err.message; }
+    try { learntStatus = JSON.parse(await Deno.readTextFile(`${O.stateDir}/learnt-status.json`)); } catch { /* none yet */ }
+  }
+  const learntLoop = opts.manual ? 0 : setInterval(() => loadLearnt().catch(() => {}), 600000);
+  // a callsign's learnt legs, those flown on today's weekday first, then the newest; 22 days at most (the table may
+  // be older when the builder stopped)
+  function learntOf(cs) {
+    const L = learntTable.get(cs);
+    if (!Array.isArray(L) || !L.length) return [];
+    const now = clock() / 1000, wd = 1 << new Date(clock()).getUTCDay();
+    return L.filter((e) => Array.isArray(e) && now - e[3] < 22 * 86400)
+      .map((e) => ({ from: e[0], to: e[1], n: e[2], last: e[3], same: e[4] & wd ? 1 : 0 }))
+      .sort((p, q) => q.same - p.same || q.last - p.last);
+  }
   // an airline's network: every leg of its route files held (how many callsigns fly it) and the flights seen whole, and
   // how often each airport comes up there and in the take-offs and landings seen; files not held yet are asked for
   const nets = new Map();
@@ -1183,6 +1218,16 @@ export function createRelay(opts = {}) {
       for (const f of files.values()) { const v = f.rows?.get?.(a.cs); if (typeof v === "string") { const L = v.split("-"); for (let i = 0; i + 1 < L.length; i++) legs.add(L[i] + "-" + L[i + 1]); } }
       for (const e of flownOf(a.cs)) legs.add(e.f + "-" + e.o);
       for (const k of legs) { const v = (pairs.get(k) || 0) - 1; if (v > 0) pairs.set(k, v); else pairs.delete(k); }
+    }
+    // (the callsign's route learnt from this start (learntOf), when its position did not fit it as a route: a strong leg
+    // in the network, weighing as much as all the others from there (3 at least). Measured: a right guess shown by a
+    // fifth of the flight for 64 to 72 % of flights standing data has wrong, was 16 %; right 94 to 98 % from p 0.7)
+    const lt = code && d?.ap ? learntOf(a.cs).find((e) => e.from === d.ap.icao && e.to !== e.from) : null;
+    if (lt) {
+      pairs = new Map(pairs || []);
+      let s = 0;
+      for (const [k, c] of pairs) if (k.startsWith(lt.from + "-")) s += c;
+      pairs.set(lt.from + "-" + lt.to, (pairs.get(lt.from + "-" + lt.to) || 0) + Math.max(3, s));
     }
     // (o.fromIcao, for the checks: the start taken as known, as a trace would give it)
     const r = guessRoute(a, { pairs, ports: net?.ports, from: d?.ap || null, place: placeOf, G: o.G || GUESS });
@@ -1452,6 +1497,19 @@ export function createRelay(opts = {}) {
     for (const e of m ? flownOf(cs) : []) {
       const p = placeOf(e.f), q = placeOf(e.o);
       if (p && q && fitsLeg(a, p, q)) { out = { from: p, to: q, src: "seen" }; break; }
+    }
+    // (then its route learnt from adsb.lol's history (learntOf, 21 days, ODbL): today's weekday's first, then the newest,
+    // where it fits, does not start away from where the relay saw it start and is the right way round at an airport;
+    // before standing data, which it beat 85 to 14 where the two disagreed)
+    if (m && !out) {
+      const d0 = depOf(a), st = a.st || "";
+      for (const e of learntOf(cs)) {
+        const p = placeOf(e.from), q = placeOf(e.to);
+        if (!p || !q || p.icao === q.icao) continue;
+        if (d0 && d0.how !== "E" && d0.icao !== p.icao && dist(d0.ap.lat, d0.ap.lon, p.lat, p.lon) > 30000) continue;
+        if ((st.startsWith("D:") && p.icao !== st.slice(2)) || (st.startsWith("L:") && q.icao !== st.slice(2))) continue;
+        if (fitsLeg(a, p, q)) { out = { from: p, to: q, src: "learnt" }; break; }
+      }
     }
     if (m && !out) {
       let rows = await sdFile(`routes/schema-01/${m[1][0]}/${m[1]}-all.csv`, routeParse, prio);
@@ -1908,10 +1966,11 @@ export function createRelay(opts = {}) {
         eta: on?.eta && !on.landed ? Math.round(on.eta) : null, usual: rt && !a.ground ? usualOf(a, rt) : null, hist: a.hist || [], trail: a.trail || [], pending: !!pending || !!gs?.waiting,
         // (asked with path=: its way before the trail, from its trace, as the trail's places; a page from before ignores it)
         ...(before ? { before } : {}),
-        // (with a checked route: whether it comes from a flight the relay saw whole; without: where the relay saw it take
-        // off or stand (est. when not the take-off itself), and the destination (and start) guessed, only when sure
-        // enough, with the share p of the guess's weight; a page from before ignores these)
-        routeSeen: rt?.src === "seen", seenFrom: gs?.seen ? { ...pl(gs.seen.ap), t: gs.seen.t, est: gs.seen.est } : null,
+        // (with a checked route: whether it comes from a flight the relay saw whole, and where from (routeSrc: "seen",
+        // "learnt" from adsb.lol's history, which the card then credits, or "sd" standing data); without: where the
+        // relay saw it take off or stand (est. when not the take-off itself), and the destination (and start) guessed,
+        // only when sure enough, with the share p of the guess's weight; a page from before ignores these)
+        routeSeen: rt?.src === "seen", routeSrc: rt ? rt.src || "sd" : null, seenFrom: gs?.seen ? { ...pl(gs.seen.ap), t: gs.seen.t, est: gs.seen.est } : null,
         guess: gs?.to || gs?.from ? { to: gs.to ? pl(gs.to) : null, p: gs.to ? gs.p : null, from: gs.from ? pl(gs.from) : null, pf: gs.from ? gs.pf : null } : null,
         squawk: a.sq && clock() / 1000 - a.pt <= 60 ? a.sq : null,
         // (the METAR of the airport its altimeter goes by below the transition: station, QNH in hPa, observation time
@@ -1945,13 +2004,16 @@ export function createRelay(opts = {}) {
       const ages = cells.map((g) => (readAt.has(g.id) ? Math.round((now - readAt.get(g.id)) / 1000) : null));
       return reply(req, { ok: true, aircraft: store.size, wanted, always: [...O.always], primaryDown: now < primaryDownUntil,
         grid: { circles: cellsOn.length, wanted: cells.length, ages, global: globalOn(now) },
-        metars: { on: metarOn, wanted: metarWanted.size, kept: metars.size }, ...stats }, 1);
+        metars: { on: metarOn, wanted: metarWanted.size, kept: metars.size },
+        // (the routes learnt from adsb.lol's history: the table's days and callsigns, and the builder's last run)
+        learntRoutes: { ...(learntInfo || { days: 0, callsigns: 0 }), run: learntStatus ? { ok: !!learntStatus.ok, at: learntStatus.at ?? null, error: learntStatus.error ?? null } : null },
+        ...stats }, 1);
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
-    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _saveCallsigns: saveCallsigns,
+    _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _learntOf: learntOf, _loadLearnt: loadLearnt, _saveCallsigns: saveCallsigns,
     _metarTick: metarTick, _metars: metars, _metarWanted: metarWanted };
 }
 

@@ -264,7 +264,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   under the ODbL). Each build lists its sources in `SOURCES.txt` beside the data; see `docs/trains-europe.md`.
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
-  [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports
+  [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0) and routes learnt from adsb.lol's
+  daily history ([globe_history](https://github.com/adsblol/globe_history_2026), ODbL; the method in
+  `relay/air-learn.mjs`); airports from OurAirports
   (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap; the
   airports' QNH in the cockpit from METARs of the [NOAA Aviation Weather Center](https://aviationweather.gov) (public
   domain, not subject to copyright).

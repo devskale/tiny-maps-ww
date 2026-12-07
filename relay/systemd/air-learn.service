@@ -1,0 +1,46 @@
+[Unit]
+Description=tiny maps air relay: the routes learnt from adsb.lol's history (relay/air-learn.mjs, once a day)
+# (the archive of day D is published at about 04:30 UTC on D+1; a failed run keeps the table it had)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# (the relay's user and state directory: the table lands where air-relay.service reads it)
+User=air
+Group=air
+StateDirectory=air
+CacheDirectory=air-learn
+Environment=DENO_DIR=/var/cache/air-learn
+Environment=NO_COLOR=1
+WorkingDirectory=/opt/air
+# (Deno's own path as in air-relay.service's ExecStart; only GitHub's release downloads, the archive is never stored)
+ExecStart=/opt/air/deno run --no-prompt --allow-net=github.com,objects.githubusercontent.com,release-assets.githubusercontent.com --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air /opt/air/relay/air-learn.mjs --dir /var/lib/air --back 2
+Nice=10
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=768M
+TimeoutStartSec=45min
+
+# hardening, as air-relay.service
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
