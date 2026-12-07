@@ -54,7 +54,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
-- **From the driver's cab.** In a Flexity or a ULF, in the U-Bahn's V and X trains wherever they run above ground,
+- **From the driver's cab.** In a Flexity, a ULF or an E2, in the U-Bahn's V and X trains wherever they run above ground,
   in Wien's Citaro buses (the articulated one too), in ÖBB's Cityjet (Desiro ML) and Talent trains, in the Railjet's cab car and
   in the Taurus at the head of a Railjet, Nightjet or IC, the driver's view is from
   inside its cab in 3D, its screens live (speed, line, destination, next stop, the doors, the time; the V's and the

@@ -21,6 +21,8 @@ export const FAMILY_OF = {
   // another desk), the double-deck set's cab car)
   // (the Talent: the four-car 4024 alone and coupled, the three-car 4023)
   rlTAL4: "talent", rlTAL4x2: "talent", rlTAL3: "talent",
+  // (the E2 with its trailer c5, Wien's own only)
+  E2C5: "e2",
   rlRJp: "railjet", rlRJ: "taurusRj", rlRJNG: "taurusRj", rlNJ: "taurus", rlNJC: "taurus", rlIC: "taurus", rlDD: "taurus",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
@@ -574,9 +576,16 @@ const rjRoom = (k, n, L, parts) => {
   const cabFront = cab === 0, wall = isLoco(k - 1) ? { front: L } : isLoco(k + 1) ? { back: 0 } : {};
   const eco = { seatsL: [[2.9, L - 2.9]], seatsR: [[2.9, L - 2.9]] };
   if (isCab(k)) {
-    // (the cab: 2.6 m behind the nose; doors 1.9 m from the inner end and 5.65 m from the nose; First 2 + 1)
-    return cabFront ? { doors: [1.9, L - 5.65], seatsL: [[2.9, L - 6.6]], seatsR: [[2.9, L - 6.6]], front: L - 2.6, screen: L - 2.75, first: true }
-      : { doors: [L - 1.9, 5.65], seatsL: [[6.6, L - 2.9]], seatsR: [[6.6, L - 2.9]], back: 2.6, screen: 2.75, first: true, ...wall };
+    // (the cab: 2.6 m behind the nose; doors 1.9 m from the inner end and 5.65 m from the nose. Business behind the
+    // nose's door: its six compartments (two of four seats, two of three, two single ones: de.wikipedia, 16 seats),
+    // their order and lengths estimated (2.05 m for four or three, 1.3 m for one), the corridor on the right as seen
+    // from the nose; then First 2 + 1 (11 seats of the car's 27: four rows), the space by the inner door left free)
+    const order = [4, 4, 3, 3, 1, 1], comps = [];
+    let a = 6.6;
+    for (const n of order) { const l = n === 1 ? 1.3 : 2.05; comps.push(cabFront ? [L - a - l, L - a, n] : [a, a + l, n]); a += l; }
+    const firstRun = cabFront ? [[L - a - 4.0, L - a - 0.2]] : [[a + 0.2, a + 4.0]];
+    return cabFront ? { doors: [1.9, L - 5.65], seatsL: firstRun, seatsR: firstRun, compartments: comps, corridor: -1, front: L - 2.6, screen: L - 2.75, first: true }
+      : { doors: [L - 1.9, 5.65], seatsL: firstRun, seatsR: firstRun, compartments: comps, corridor: 1, back: 2.6, screen: 2.75, first: true, ...wall };
   }
   if (fromCab === 1) return { doors: [1.9, L - 1.9], ...eco, first: true, screen: cabFront ? L - 2.75 : 2.75, ...wall };
   if (fromCab === 2) return { doors: [1.9, L - 1.9], seatsL: [[12.6, L - 2.9]], seatsR: [[12.6, L - 2.9]], facing: "bays", tables: true, bar: [3.2, 11.6], screen: cabFront ? L - 2.75 : 2.75, ...wall };
@@ -667,6 +676,125 @@ FAMILIES.talent = {
     ["door", { y: 0.67, w: 0.7, z1: 0.62 }],
     ["seat", { x: -0.25, y: 0, z: -0.62, c: "#3A4B78" }],
   ],
+  // the passenger room, as refitted in the Cityjet's colours (the model's livery): after "Mürzzuschlag - interior of
+  // Bombardier Talent 4024 047 unit" (Andrzej Otrębski, CC BY-SA 4.0), "Bahnhof Payerbach-Reichenau" 023 (Bybbisch94,
+  // Christian Gebhardt, CC BY-SA 4.0) and "Interior of S1 Vorarlberg" (JIP, CC BY-SA 4.0), Wikimedia Commons: red seats
+  // with high backs over dark grey, two abreast each side in facing bays, light grey walls and a grey ceiling with
+  // its light bands, the luggage racks over the windows with their red edge, orange-red poles at the doors only (none
+  // at the seats, no straps), the display with the clock and the date over each car's end. The cars as the exterior
+  // model has them (site/trains.mjs: the end cars 18.53 m, a door each side 6.5 m from the joint; the middle cars
+  // 14.45 m, the doors 4.5 m from each end, on shared bogies); the cab's bulkhead 3.3 m behind the nose (estimated);
+  // the floor taken level at 0.59 m over the rail (the raised parts over the bogies not drawn). Laid out by eye, not
+  // solved. Coupled units: a car whose neighbour is another unit's end car ends at its cab's bulkhead
+  inside: {
+    // (standing by the second car's back doors, looking ahead along the aisle to the cab's bulkhead)
+    eye: { part: 1, fromBack: 4.5, right: 0.3, h: 2.2 },
+    floor: 0.59, height: 2.2, wall: 1.33, win: [0.72, 1.78], aisle: 0.3, aisleR: 0.3, doorsBoth: true, doorW: 1.3,
+    poles: "doors", straps: false, racks: [1.86, 0.4], backTop: 1.22, page: "cjPax",
+    modules: (k, n, L, parts) => {
+      // (the end cars are the long ones; one with its nose in front, or behind, by its neighbours)
+      const end = (i) => parts && parts[i] && parts[i].len > 16.5, cabFront = end(k) && (k === 0 || end(k - 1)), cabBack = end(k) && (k === n - 1 || end(k + 1));
+      if (cabFront) return { doors: [6.5], seatsL: [[0.4, 5.6], [7.4, L - 3.5]], seatsR: [[0.4, 5.6], [7.4, L - 3.5]], front: L - 3.3, screen: L - 3.45 };
+      if (cabBack) return { doors: [L - 6.5], seatsL: [[3.5, L - 7.4], [L - 5.6, L - 0.4]], seatsR: [[3.5, L - 7.4], [L - 5.6, L - 0.4]], back: 3.3, screen: 3.45 };
+      return { doors: [4.5, L - 4.5], seatsL: [[0.4, 3.6], [5.4, L - 5.4], [L - 3.6, L - 0.4]], seatsR: [[0.4, 3.6], [5.4, L - 5.4], [L - 3.6, L - 0.4]], screen: L - 0.3 };
+    },
+    gangway: { half: 0.6, h: 2.0, wall: "#B9BEC2", ceil: "#B9BEC2", fit: true },
+    sample: { lengths: [18.53, 14.45, 14.45, 18.53], gap: 0.3 },
+    c: { wall: "#DCDEDE", ceil: "#C3C7CA", floor: "#585C61", seat: "#D3212B", shell: "#3C3F45", pole: "#EE4A22", door: "#C2C6CA", portal: "#D2D5D6", strap: "#EE4A22",
+      rack: "#C9CDD0", rackEdge: "#D8402A" },
+  },
+};
+
+// E2 (SGP after Duewag's Mannheim type, Wien from 1978, with its trailer c5; high floor, 2.20 m wide): the driver
+// on the left behind a beige desk, a closed cab whose right wall is an orange partition with glass over it; the right
+// half of the front open to the passengers by the first door. No photo from the E2's driver's seat with a free
+// licence was found on Wikimedia Commons (the files the category "Driving cabs of trams in Austria" offers are other
+// types: two of Graz's, the E1, a school car). One photo shows the E2's cab from behind: "Rigardo el tramveturista
+// fenestro" (Tokfo, CC0; E2 4052 on line 60, Canon EOS 500D at 28 mm, f about 1,640 px on 1280), taken standing by
+// the first door, over the partition's right: the right pane of the windscreen with its rounded corner, the grey
+// ledge under it with the fan and the round housing, the small box with its red button, the large convex mirror
+// hanging in the middle, the orange partition. From it: the camera's turn and tilt from the own track's vanishing
+// point (about (447, 364): 6.7 degrees right, 1.7 down), 0.28 m right of the track's middle by the two rails' lines
+// (gauge 1.435 m); its height from the glass (the rails' spread says 2.6 m over the track ahead; a grade there in the
+// cutting would explain the difference, not checked, so the size rests on the glass's assumed heights): the foot 0.205 and the top 0.106 of the focal length under and over the horizon, with the
+// foot taken at 1.75 m and the top at 2.6 m over the rail, put it 2.3 m over the rail and 2.7 m behind the glass, in
+// the doorway. Laid over the photo from there, the items of the right half were placed where the photo has them
+// (docs/vehicles.md gives the scripts/cabs.html line). The driver's desk itself is not in it: laid out after
+// the E1's ("E1 47xx Fahrerplatz", Linie29, CC BY-SA 4.0: another type of the same operator, taken as the pattern):
+// a black panel of lamp buttons and switches tilted toward the driver (the battery's voltmeter, the doors' lamps,
+// the dead man's amber lamp), the IBIS keypad with its display on a bracket over it, the gooseneck microphone on
+// the left, the controller's lever on the right. Estimated: the eye (2.10 m over the rail, seated, 0.45 m left of
+// the middle, 1.40 m behind the front), the floor (0.90 m over the rail), the windscreen (its foot 1.75 m over the
+// rail, its top 2.6 m: the exterior model's white band at 1.25 to 1.38 m would put the foot under the desk), the
+// walls, the ceiling, the partition. Wien's own only (local)
+FAMILIES.e2 = {
+  name: "E2",
+  local: true,
+  eye: { back: 1.4, h: 2.1, right: -0.45 },
+  mid: -0.45,
+  // (the shell reaches back past the first door, 3.0 m behind the front, the driver's own back wall across the left
+  // half at -0.9; on the right the door's glazed leaves, 1.25 m, from 1.7 m behind the front)
+  rail: -2.1, floor: -1.2, ceil: 0.95, wall: 1.04, rear: -1.6, rest: -12, restUpright: -20,
+  ws: { bot: [1.32, -0.35], top: [1.12, 0.5], halfBot: 0.82, halfTop: 0.78, bow: 0.22, postD: 0.07 },
+  side: [[null, -0.7, -0.33, 0.45, 1], [null, -0.25, -0.33, 0.45, -1], [-0.3, -1.52, -1.1, 0.72, -1]],
+  mullions: [],
+  c: { wall: "#DCD3B8", ceil: "#E6E0CC", post: "#C9C1A8", seal: "#1A1A18", floor: "#55534E", desk: "#D6A632", deskTop: "#A9AEA6", panel: "#1C1D1F",
+    rim: "#B9BDC0", bezel: "#151618", seat: "#5A3A28", visor: "#B4B8AF", trim: "#D6A632", orange: "#E2812C" },
+  tiles: [["e2Panel", 512, 192, "e2Panel", 3], ["e2Key", 256, 160, "e2Keypad", 5], ["plate", 128, 128, "chequer", 7]],
+  parts: [
+    // the driver's desk round the knees (beige-yellow, its top light grey), the grey ledge under the glass the whole
+    // width, the right half's lower front under it (the passengers' side)
+    ["desk", { outline: [[1.32, 0.59], [1.32, -0.42], [0.47, -0.42], [0.42, 0.0], [0.46, 0.38], [0.62, 0.59]], z0: -1.2, z1: -0.55, top: "deskTop", side: "desk", bevel: 0.02 }],
+    ["desk", { outline: [[1.32, 0.59], [1.32, -1.49], [1.04, -1.49], [1.04, 0.59]], z0: -0.55, z1: -0.38, top: "visor", side: "visor", bevel: 0.015 }],
+    ["desk", { outline: [[1.32, -0.42], [1.32, -1.49], [1.0, -1.49], [1.0, -0.42]], z0: -1.2, z1: -0.55, top: "visor", side: "desk", bevel: 0.015 }],
+    // the black panel of lamp buttons tilted toward the driver (the E1's pattern): the doors' lamps (green, blue,
+    // red), the signal and release keys, the rotary switch, the dead man's lamp
+    ["panel", { tile: "e2Panel", x: 0.74, y: 0.02, z: -0.49, w: 0.62, h: 0.22, tilt: 40, frame: 0.0, depth: 0.04, rim: "rim", side: "desk", items: [
+      ["lamp", -0.12, 0.05, 0.016, "#2E8C5A"], ["lamp", -0.07, 0.05, 0.016, "#2E8C5A"], ["lamp", 0.0, 0.05, 0.016, "#2F66C9"], ["lamp", 0.05, 0.05, 0.016, "#2F66C9"],
+      ["lamp", 0.12, 0.05, 0.016, "#D7262B"], ["lamp", 0.17, 0.05, 0.016, "#D7262B"], ["lamp", 0.24, 0.0, 0.013, "#D7262B"],
+      ["push", -0.14, -0.04, 0.01, "#3FA45A"], ["push", -0.08, -0.04, 0.01, "#3FA45A"], ["push", -0.02, -0.04, 0.01, "#D7262B"], ["push", 0.04, -0.04, 0.01, "#2F66C9"], ["push", 0.1, -0.04, 0.01, "#B9BDC0"],
+      ["knob", -0.24, -0.03, 0.018], ["lamp", 0.16, -0.06, 0.012, "#F0A020"], ["push", 0.2, 0.06, 0.012, "#E8C21C"]] }],
+    // the IBIS keypad on its bracket over the panel: its display live (line, route, stops), the keys painted
+    ["panel", { tile: "e2Key", x: 0.98, y: 0.1, z: -0.28, w: 0.26, h: 0.16, tilt: 14, frame: 0.0, depth: 0.05, rim: "panel", side: "panel", items: [["screen", -0.045, 0.045, "ibis", 0.1, 0.045]] }],
+    ["rod", { path: [[0.98, 0.1, -0.38], [0.98, 0.1, -0.36]], r: 0.02 }],
+    // the controller's lever on the right, the microphone's gooseneck on the left
+    ["stick", { y: -0.3, x: 0.52, z: -0.55, len: 0.16, r: 0.012, knob: 0.026 }],
+    ["rod", { path: [[1.05, 0.42, -0.38], [1.0, 0.42, -0.12], [0.92, 0.36, -0.08]], r: 0.009, tip: 0.04 }],
+    // the partition on the driver's right: orange to the shoulder, glass over it; its front post
+    ["box", { x: [-0.9, 0.44], y: [-0.4, -0.44], z: [-1.2, -0.15], c: "orange" }],
+    ["box", { x: [-0.9, 0.44], y: [-0.41, -0.43], z: [-0.15, 0.95], glass: true }],
+    ["box", { x: [0.42, 0.47], y: [-0.39, -0.45], z: [-1.2, 0.95], c: "post" }],
+    ["box", { x: [-0.93, -0.9], y: [0.59, -0.44], z: [-1.2, 0.95], c: "wall" }],
+    // on the ledge of the right half: the fan, the round housing, the small box with its red button (the photo)
+    ["vent", { at: [1.1, -0.95, -0.27], r: 0.07 }],
+    ["vent", { at: [1.12, -1.14, -0.25], r: 0.065 }],
+    ["box", { x: [1.06, 1.14], y: [-1.0, -1.1], z: [-0.38, -0.31], c: "visor" }],
+    // the convex mirror hanging in the middle, the wiper, the dome light, the seat
+    ["mirror", { x: 1.0, y: -0.9, z: 0.36, w: 0.34, h: 0.17 }],
+    ["wiper", { y: 0.3, z0: -0.33, z1: 0.3, gap: 0.05 }],
+    ["dome", { x: -0.4, y: 0.05, r: 0.09 }],
+    ["seat", { x: -0.25, y: 0, z: -0.67, c: "#5A3A28" }],
+  ],
+  // the passenger room (the E2 and its c5): after "Wien WL: Das Innere des Gelenktriebwagens E2 4313" (Vorderteil
+  // and hinterer Teil, Kurt Rasmussen, attribution), "Wenen traminterieur 2016" (Smiley.toerist, CC BY-SA 4.0) and
+  // "Innenraum c5" (My Friend, CC BY-SA 3.0), Wikimedia Commons: ochre lower walls, cream over the windows and on the
+  // ceiling, brown seats in tan plywood shells facing ahead, two abreast on the left and one on the right (the
+  // doors' side), light grey poles at every second row and at the doors, orange loops on the ceiling's rails, blue
+  // validators by the doors. The E2's two halves joined by their wide joint; the c5 a car of its own behind (no way
+  // through: the E2's back and the c5's front are walls). Doors as the exterior model (site/vehicles.mjs: folding,
+  // 1.25 m, on the right). Floor 0.90 m over the rail (estimated). Laid out by eye, not solved
+  inside: {
+    // (standing in the aisle of the E2's rear half, looking ahead through the joint to the driver's partition)
+    eye: { part: 1, fromBack: 3.6, right: 0.2, h: 2.5 },
+    floor: 0.9, height: 2.15, wall: 1.03, win: [0.78, 1.9], aisle: 0.14, aisleR: 0.55,
+    facing: "forward", pitch: 0.82, stopButtons: false, backTop: 0.95,
+    modules: (k, n, L) => k === 0 ? { doors: [1.4, 7.6], seatsL: [[0.4, 7.8]], seatsR: [[2.1, 6.9]], front: L - 1.6, screen: L - 1.75 }
+      : k === 1 ? { doors: [2.0, 8.2], seatsL: [[0.4, 9.2]], seatsR: [[2.7, 7.5]], back: 0 }
+      : { doors: [1.6, 7.3, 13.0], seatsL: [[0.4, 14.2]], seatsR: [[2.3, 6.6], [8.0, 12.3]], front: L, validators: true },
+    gangway: { half: 0.82, h: 2.0, wall: "#3B3A37", ceil: "#3B3A37" },
+    sample: { lengths: [9.9, 9.6, 14.6], gap: 0.3 },
+    c: { wall: "#DDB043", upper: "#E8E1CB", winPost: "#E2DAC2", ceil: "#ECE6D3", floor: "#6B6D6E", seat: "#7A4426", shell: "#B07644", pole: "#AEB3B6", door: "#CFC8B2", portal: "#E4DCC4", strap: "#E5571F" },
+  },
 };
 
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
@@ -1013,12 +1141,14 @@ export function buildRoom(F, parts, { uvOf }) {
         m.face([[a, y, 0], [b, y, 0], [b, y, w0], [a, y, w0]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
         m.face([[a, y, w1], [b, y, w1], [b, y, Hc], [a, y, Hc]], C(I.c.upper ? "upper" : "wall"), { n: [0, -s, 0], occ: 0.7 });
         const n = Math.max(1, Math.round((b - a) / 1.6));
-        for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, C("wall"), { occ: 0.6 }); }
-        box(a, b, y, y - s * 0.07, w0 - 0.03, w0, C("wall"), { occ: 0.7 });
+        // (the posts and the sill in the wall's colour, or c.winPost where the family has one: the E2's cream posts over ochre walls)
+        const pc = C(I.c.winPost ? "winPost" : "wall");
+        for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, pc, { occ: 0.6 }); }
+        box(a, b, y, y - s * 0.07, w0 - 0.03, w0, pc, { occ: 0.7 });
       }
     }
     // (the seats: bays of two rows facing each other, about 1.7 m long, two abreast on the left and one on the right;
-    // a yellow pole at each bay's aisle side)
+    // a yellow pole at each bay's aisle side; I.poles "doors": the poles at the doors only)
     // (First class (M.first): the family's seat1 and shell1, one abreast on the left; a head cover (c.head) on the
     // backrest's top; long-distance seats' backs higher (I.backTop))
     const seatRow = (x, y0, y1, facing) => {
@@ -1040,7 +1170,7 @@ export function buildRoom(F, parts, { uvOf }) {
         for (let j = 0; j < n; j++) {
           const xr = x0 + (j + 0.5) * ((x1 - x0) / n);
           seatRow(xr, y0, y1, 1);
-          if (j % 2 === 0 && I.poles !== false) { const py = y1 - Math.sign(y1) * 0.04; pole(xr - 0.3, py); stopBtn(xr - 0.3, py); }
+          if (j % 2 === 0 && I.poles !== false && I.poles !== "doors") { const py = y1 - Math.sign(y1) * 0.04; pole(xr - 0.3, py); stopBtn(xr - 0.3, py); }
         }
         continue;
       }
@@ -1051,7 +1181,7 @@ export function buildRoom(F, parts, { uvOf }) {
         seatRow(b0 + 0.3, y0, y1, 1); if (bay >= 1.5) seatRow(b1 - 0.3, y0, y1, -1);
         // (a table between the two rows (M.tables), else a pole at the aisle)
         if (M.tables && bay >= 1.5) box(b0 + 0.62, b1 - 0.62, y0 - Math.sign(y0) * 0.02, y1, 0.7, 0.74, C("table"), { occ: 0.8 });
-        else if (I.poles !== false) pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
+        else if (I.poles !== false && I.poles !== "doors") pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
       }
     }
     for (const [d0, d1] of doors) for (const s of I.doorsBoth ? [1, -1] : [-1]) {
@@ -1065,14 +1195,48 @@ export function buildRoom(F, parts, { uvOf }) {
       for (let x = back + 0.3; x < front - 0.2; x += 0.6) box(x - 0.015, x + 0.015, s * 0.42 - 0.012, s * 0.42 + 0.012, Hc - 0.36, Hc - 0.13, C("strap"), { occ: 0.8 });
     }
     // (the luggage racks over the windows, I.racks [height, depth]: a shelf along each wall where the seats are, its
-    // glass front edge a light bar)
+    // glass front edge a light bar; the shelf c.rack (else the poles' colour), its edge c.rackEdge where the family has one)
     if (I.racks) for (const s of [1, -1]) for (const [a0, a1] of (s > 0 ? M.seatsL : M.seatsR) || []) {
       const [rz, rd] = I.racks;
-      box(ax(a0), ax(a1), s * W, s * (W - rd), rz, rz + 0.025, C("pole"), { occ: 0.8 });
-      box(ax(a0), ax(a1), s * (W - rd), s * (W - rd - 0.02), rz + 0.025, rz + 0.1, col("#E8EEF0"), { occ: 0.9, m: 5 });
+      box(ax(a0), ax(a1), s * W, s * (W - rd), rz, rz + 0.025, C(I.c.rack ? "rack" : "pole"), { occ: 0.8 });
+      box(ax(a0), ax(a1), s * (W - rd), s * (W - rd - 0.02), rz + 0.025, rz + 0.1, col(I.c.rackEdge || "#E8EEF0"), { occ: 0.9, m: I.c.rackEdge ? 0 : 5 });
     }
     // (a bar's counter along the left (the restaurant car), M.bar [from, to])
     if (M.bar) box(ax(M.bar[0]), ax(M.bar[1]), W, W - 0.6, 0, 1.05, C("shell"), { occ: 0.6 });
+    // (compartments along one wall, the corridor along the other (M.compartments [[from, to, seats], ...], M.corridor
+    // 1 left or -1 right, I.corridor its width): a glass wall to the corridor with its sliding door's opening, glass
+    // partitions over a low panel between them, the seats over a table: four (two facing two), three (two facing one
+    // at the window), one (at the window, facing the table). The partitions' glass is material 3, their frames dark)
+    if (M.compartments) {
+      const s = M.corridor || -1, cw = I.corridor ?? 0.75, yW = -s * W, yc = s * (W - cw), Y = (t) => yW + (yc - yW) * t, fr = col("#3A3D41");
+      const ends = new Set();
+      for (const [a0, a1, n] of M.compartments) {
+        const x0 = ax(a0), x1 = ax(a1);
+        // (the seats: a row at each end facing the middle; the single one's at the back only)
+        const row = (x, f, two) => { if (two) { seatRow(x, Y(0.03), Y(0.48), f); seatRow(x, Y(0.52), Y(0.97), f); } else seatRow(x, Y(0.03), Y(0.5), f); };
+        row(x0 + 0.3, 1, n >= 3);
+        if (n >= 3) row(x1 - 0.3, -1, n === 4);
+        box(n === 1 ? x0 + 0.6 : x0 + 0.62, n === 1 ? x1 - 0.12 : x1 - 0.62, Y(0.01), Y(n === 4 ? 0.9 : 0.55), 0.7, 0.74, C("table"), { occ: 0.8 });
+        // (the wall to the corridor: frames at its ends and either side of the door (0.65 m, at the compartment's middle),
+        // glass between them, a panel over 2.05 m)
+        const dm = (x0 + x1) / 2, d0 = dm - 0.33, d1 = dm + 0.33;
+        for (const x of [x0, d0, d1, x1]) box(x - 0.025, x + 0.025, yc - 0.025, yc + 0.025, 0, 2.05, fr, { occ: 0.7 });
+        box(x0, x1, yc - 0.02, yc + 0.02, 2.05, Hc, C("portal"), { occ: 0.6 });
+        for (const [g0, g1] of [[x0, d0], [d1, x1]]) {
+          box(g0, g1, yc - 0.015, yc + 0.015, 0, 0.12, fr, { occ: 0.6 });
+          m.face([[g0, yc, 0.12], [g1, yc, 0.12], [g1, yc, 2.05], [g0, yc, 2.05]], [0, 0, 0], { n: [0, s, 0], m: 3 });
+        }
+        // (the partitions: at both ends, once each where two compartments meet)
+        for (const x of [x0, x1]) {
+          const kx = Math.round(x * 100);
+          if (ends.has(kx)) continue; ends.add(kx);
+          box(x - 0.03, x + 0.03, yW, yc, 0, 0.9, C("shell1"), { occ: 0.55 });
+          box(x - 0.02, x + 0.02, yW, yc, 2.05, Hc, C("portal"), { occ: 0.6 });
+          box(x - 0.025, x + 0.025, yW, yc, 0.9, 0.95, fr, { occ: 0.7 });
+          m.face([[x, yW, 0.95], [x, yc, 0.95], [x, yc, 2.05], [x, yW, 2.05]], [0, 0, 0], { n: [1, 0, 0], m: 3 });
+        }
+      }
+    }
     // (the ends: the cab's bulkhead with its door's window at the front of the first, the back wall of the last;
     // between two modules the joint's portal, a frame round the gangway)
     if (M.front != null && M.cab) {

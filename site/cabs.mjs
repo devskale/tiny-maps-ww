@@ -290,6 +290,24 @@ const PAINT = {
     g.fillStyle = "#8E959C"; g.fillRect(0, 0, w, h);
     legend(g, w * 0.22, h * 0.8, w * 0.2, 9); legend(g, w * 0.62, h * 0.8, w * 0.2, 9);
   },
+  // the E2's black panel (the E1's pattern): the battery's voltmeter upper left, a legend bar under each lamp and key,
+  // the rotary switch's grey plate, the dead man's lamp's frame
+  e2Panel(g, w, h) {
+    const X = (u) => (u / 0.62 + 0.5) * w, Y = (v) => (0.5 - v / 0.22) * h;
+    g.fillStyle = "#1C1D1F"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#E9E6DA"; g.beginPath(); g.arc(X(-0.24), Y(0.055), 20, 0, 7); g.fill(); g.fillStyle = "#1C1D1F"; g.fillRect(X(-0.24) - 1, Y(0.055) - 16, 2, 16);
+    g.fillStyle = "#8E9399"; rr(g, X(-0.27), Y(-0.005), X(-0.21) - X(-0.27), Y(-0.06) - Y(-0.005), 4); g.fill();
+    for (const [u, v] of [[-0.12, 0.022], [-0.07, 0.022], [0.0, 0.022], [0.05, 0.022], [0.12, 0.022], [0.17, 0.022], [-0.14, -0.065], [-0.08, -0.065], [-0.02, -0.065], [0.04, -0.065], [0.1, -0.065]]) legend(g, X(u) - 12, Y(v), 24, 7);
+    g.fillStyle = "#3A3C40"; g.fillRect(X(0.13), Y(-0.045), X(0.19) - X(0.13), Y(-0.075) - Y(-0.045));
+  },
+  // the IBIS keypad: dark, its display's black window upper left, rows of light keys with a few coloured ones
+  e2Keypad(g, w, h) {
+    g.fillStyle = "#26282B"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#0E0F10"; g.fillRect(w * 0.08, h * 0.08, w * 0.45, h * 0.3);
+    const cs = ["#D8D9D4", "#D8D9D4", "#E3C23A", "#E3C23A", "#3FA45A", "#D8D9D4", "#C93A3A", "#D8D9D4"];
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { g.fillStyle = i > 3 ? "#D8D9D4" : cs[(r * 3 + i) % cs.length]; g.fillRect(w * (0.08 + i * 0.145), h * (0.5 + r * 0.15), w * 0.1, h * 0.1); }
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) { g.fillStyle = "#D8D9D4"; g.fillRect(w * (0.66 + i * 0.15), h * (0.1 + r * 0.17), w * 0.1, h * 0.1); }
+  },
   // the X's panel right of the screens' hood: dark, a row of keys under its display
   xPanel(g, w, h) {
     g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
