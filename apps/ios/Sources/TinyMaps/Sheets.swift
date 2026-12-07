@@ -76,10 +76,15 @@ struct SiriSheet: View {
                 Text("Auf Englisch: „Navigate with tiny maps“. Ein Ziel, das nicht in deinen Favoriten ist, sagst du, wenn Siri fragt.")
             }
             Section {
-                ShortcutsLink()
-                    .shortcutsLinkStyle(.automaticOutline)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                Button {
+                    if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
+                } label: {
+                    HStack {
+                        Text("In der Kurzbefehle-App öffnen")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
@@ -143,7 +148,8 @@ struct NavigationAppSheet: View {
             .listStyle(.insetGrouped)
             VStack(spacing: 12) {
                 Button {
-                    let url = URL(string: UIApplication.openDefaultApplicationsSettingsURLString) ?? URL(string: UIApplication.openSettingsURLString)!
+                    let name = if #available(iOS 18.3, *) { UIApplication.openDefaultApplicationsSettingsURLString } else { UIApplication.openSettingsURLString }
+                    guard let url = URL(string: name) else { return }
                     UIApplication.shared.open(url)
                 } label: {
                     Text("Einstellungen öffnen").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
