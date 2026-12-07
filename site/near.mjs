@@ -9,7 +9,7 @@
 // system (site/sheet.mjs, docs/sheets.md): beside the buttons on a computer, half and full on a phone, under a card
 // opened from it. Loaded on its first use; app.js passes what it needs in setup.
 
-const NEAR = 1500, FAR = 3000;   // metres around the point: all kinds (a few of each), one kind (up to 25)
+const NEAR = 1500, FAR = 3000, WIDE = 25000;   // metres around the point: all kinds (a few of each), one kind (up to 25), a far view
 const EACH = 3, ONE = 25, LIVE_STOPS = 2;
 const SETTLE = 1500, QUIET = 10000;
 // the kinds as the list groups them; a group without a name takes its one kind's name. "more": every other kind
@@ -180,8 +180,11 @@ function update(first) {
   if (!first && C.busy()) return;
   const ref = refPoint();
   st.ref = ref;
-  const reach = st.group === "all" ? NEAR : FAR, k = 111320 * Math.cos((ref.pos[1] * Math.PI) / 180);
-  C.loadAround([ref.pos[0] - reach / k, ref.pos[1] - reach / 110540, ref.pos[0] + reach / k, ref.pos[1] + reach / 110540]);
+  // (a far view reaches further, up to 25 km: the landmarks around a whole country's middle; the places of the area
+  // are fetched only for a street view's reach)
+  const view = meters(C.map.getCenter().toArray(), C.map.getBounds().getNorthEast().toArray()) * 0.6;
+  const reach = Math.max(st.group === "all" ? NEAR : FAR, Math.min(WIDE, view)), k = 111320 * Math.cos((ref.pos[1] * Math.PI) / 180);
+  if (reach <= FAR) C.loadAround([ref.pos[0] - reach / k, ref.pos[1] - reach / 110540, ref.pos[0] + reach / k, ref.pos[1] + reach / 110540]);
   const all = around(ref, reach);
   const groups = st.group === "all"
     ? GROUPS.map((g) => ({ g, rows: all.filter((r) => r.g === g.id) })).filter((x) => x.rows.length)
