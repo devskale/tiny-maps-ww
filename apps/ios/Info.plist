@@ -8,8 +8,35 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<!-- German: the app's own texts and Siri's sentences are written in German (Intents.swift), English in en.lproj.
+	     Siri learns the sentences of this language when the app is built (App Intents metadata, docs/apps.md) -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>de</string>
+	<!-- how people may say the app's name to Siri -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Tiny Maps</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Tinymaps</string>
+		</dict>
+	</array>
+	<!-- the default navigation app (EU, iOS 18.4 and newer): other apps hand routes and places over as
+	     geo-navigation:///directions?destination=... and geo-navigation:///place?coordinate=... (GeoNavigation.swift) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>at.nenaj.tinymaps.geo-navigation</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>geo-navigation</string>
+			</array>
+		</dict>
+	</array>
 	<!-- the page's languages (site/i18n.js picks one from navigator.languages): declared so that WebKit and iOS
 	     hand the app the phone's own language instead of falling back to English -->
 	<key>CFBundleLocalizations</key>

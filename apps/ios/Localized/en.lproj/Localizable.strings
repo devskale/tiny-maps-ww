@@ -1,0 +1,16 @@
+/* The app's own words in English (German in the source) */
+"Navigieren" = "Navigate";
+"Startet eine Navigation zu einem Ort, einer Adresse oder einer Haltestelle." = "Starts a navigation to a place, an address or a stop.";
+"Ziel" = "Destination";
+"Wohin?" = "Where to?";
+"Zu einem gespeicherten Ort navigieren" = "Navigate to a saved place";
+"Ort" = "Place";
+"Nach Hause navigieren" = "Navigate home";
+"Zur Arbeit navigieren" = "Navigate to work";
+"Ort auf der Karte zeigen" = "Show a place on the map";
+"Nach Hause" = "Home";
+"Zur Arbeit" = "To work";
+"Zu einem Ort" = "To a place";
+"Ort zeigen" = "Show a place";
+"Zuhause" = "Home";
+"Arbeit" = "Work";

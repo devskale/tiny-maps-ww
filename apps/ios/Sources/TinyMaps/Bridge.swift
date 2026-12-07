@@ -44,6 +44,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
             answer(["kind": "done", "id": id, "ok": true])
         case "awake":
             UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
+        case "favs":
+            // the saved places of the map, for Siri (Intents.swift)
+            Places.update(body["list"])
         case let ride where ride.hasPrefix("ride."):
             // riding along with the app closed (RideController, docs/apps.md "Riding along")
             RideController.shared.fromPage(body)

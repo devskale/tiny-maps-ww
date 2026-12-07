@@ -28,7 +28,7 @@ struct MapView: UIViewRepresentable {
 
 @MainActor
 final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-    /// Austria, as maps.nenaj.at opens; the page flies into the cities and moves on to /welt by itself
+    /// the world, as maps.nenaj.at opens, over the phone's own country (see the country script below)
     static let start = URL(string: "tinymaps://app/")!
     /// the sea around Austria (the page's own background): what shows before the first picture instead of white
     static let sea = UIColor(red: 46 / 255, green: 145 / 255, blue: 176 / 255, alpha: 1)
@@ -62,6 +62,13 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             config.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         config.userContentController.add(WeakHandler(bridge), name: Bridge.name)
+        // the country the world map opens over: online the Worker names the visitor's country on the page
+        // (data-country), here the phone's region does, before the page's own scripts read it
+        if let cc = Locale.current.region?.identifier, cc.count == 2, cc.allSatisfy({ $0.isASCII && $0.isUppercase }) {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "if (location.pathname === '/' || location.pathname === '/index.html') document.documentElement.dataset.country = '\(cc)';",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
 
         webView = WKWebView(frame: .zero, configuration: config)
         // edge to edge: the page lays itself out under the status bar and the home indicator (viewport-fit=cover and
@@ -87,19 +94,32 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
         }
-        webView.load(URLRequest(url: Self.start))
+        // Siri, the Shortcuts app and other apps open the map through the router (Router.swift); a request that came
+        // before this web view existed (the app started for it) is opened instead of the start page
+        let router = AppRouter.shared
+        router.currentPath = { [weak webView] in
+            guard let url = webView?.url, AppSchemeHandler.isApp(url) else { return "/" }
+            return url.path.isEmpty ? "/" : url.path
+        }
+        if router.pending == nil { webView.load(URLRequest(url: Self.start)) }
+        router.load = { [weak webView] url in webView?.load(URLRequest(url: url)) }
     }
 
     /// A link to the website (a universal link, once the site carries apple-app-site-association): the same view in
-    /// the app, maps.nenaj.at/<path> as tinymaps://app/<path>, world.nenaj.at as tinymaps://app/welt
+    /// the app, maps.nenaj.at/<path> as tinymaps://app/<path>, world.nenaj.at as the world (tinymaps://app/). A
+    /// geo-navigation:// link (tiny maps as the default navigation app): a navigation to its destination, or the place
     func open(_ url: URL) {
+        if let geo = GeoNavigation.parse(url) {
+            follow(geo)
+            return
+        }
         guard url.scheme == "https", let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         var app = URLComponents()
         app.scheme = AppSchemeHandler.scheme
         app.host = AppSchemeHandler.host
         switch c.host {
         case "maps.nenaj.at": app.percentEncodedPath = c.percentEncodedPath.isEmpty ? "/" : c.percentEncodedPath
-        case "world.nenaj.at": app.percentEncodedPath = "/welt"
+        case "world.nenaj.at": app.percentEncodedPath = "/"
         default: return
         }
         app.percentEncodedQuery = c.percentEncodedQuery
@@ -107,9 +127,37 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         if let u = app.url { webView.load(URLRequest(url: u)) }
     }
 
+    /// Another app asked for a route or a place. The route starts at the person's own position (a source another app
+    /// names is not taken: the navigation follows where the phone is); stops on the way are not taken yet
+    private func follow(_ geo: GeoRequest) {
+        func goal(_ p: GeoPlace) -> AppRouter.Goal {
+            switch p {
+            case let .coordinate(lat, lon): .place(lon: lon, lat: lat, name: nil)
+            case let .words(w): .words(w)
+            }
+        }
+        switch geo {
+        case let .directions(destination, _, _): AppRouter.shared.navigate(to: goal(destination))
+        case let .place(p): AppRouter.shared.show(goal(p))
+        }
+    }
+
+    /// The status bar over the page: light over a dark page (the world's night sky), dark over the maps of Austria.
+    /// The page's own theme-color says which (scripts/pages.py writes it per page)
     private func followPage() {
-        let night = webView.url?.path.hasPrefix("/welt") ?? false
-        if page.night != night { page.night = night }
+        webView.evaluateJavaScript("document.querySelector('meta[name=theme-color]')?.content || ''") { [weak self] value, _ in
+            MainActor.assumeIsolated {
+                guard let self, let hex = (value as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), hex.count == 6,
+                      let n = Int(hex, radix: 16) else { return }
+                let r = Double((n >> 16) & 255), g = Double((n >> 8) & 255), b = Double(n & 255)
+                let night = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.25
+                if self.page.night != night { self.page.night = night }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        followPage()
     }
 
     /* ---------- what stays in the app, what goes to Safari ---------- */

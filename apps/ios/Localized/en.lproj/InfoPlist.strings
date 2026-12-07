@@ -1,0 +1,3 @@
+/* The questions iOS asks before the app may use the position */
+"NSLocationWhenInUseUsageDescription" = "I show on the map where you are, start routes and navigation there, and announce the stops while you ride along, also with the app closed. Your location stays on your iPhone.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "While you ride along, I announce your stop even if iOS ended the app in the meantime. Your location stays on your iPhone.";

@@ -9,3 +9,4 @@ resources:
   # the bundle of the site (python3 -I scripts/app_bundle.py apps/ios/Web), served at tinymaps://app
   - Web
   - Localized/de.lproj
+  - Localized/en.lproj

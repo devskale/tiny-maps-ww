@@ -1,0 +1,9 @@
+/* Siri's sentences in English (the German ones are in Intents.swift) */
+"Navigiere mit ${applicationName}" = "Navigate with ${applicationName}";
+"Starte eine Navigation mit ${applicationName}" = "Start a navigation with ${applicationName}";
+"Navigiere mit ${applicationName} nach Hause" = "Navigate home with ${applicationName}";
+"Bring mich mit ${applicationName} nach Hause" = "Take me home with ${applicationName}";
+"Navigiere mit ${applicationName} zur Arbeit" = "Navigate to work with ${applicationName}";
+"Navigiere mit ${applicationName} zu ${place}" = "Navigate to ${place} with ${applicationName}";
+"Navigiere mit ${applicationName} nach ${place}" = "Navigate with ${applicationName} to ${place}";
+"Zeig ${place} in ${applicationName}" = "Show ${place} in ${applicationName}";
