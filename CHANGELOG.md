@@ -162,6 +162,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   free space instead of sliding down behind the bars. The tilt and the turn ease out with the zoom and come back as
   you zoom in again. On a phone the globe goes a little further out, clear of the buttons on the right. The radar
   fades out over the globe and comes back closer in
+- Airports are paved where they are paved: Vienna's aprons in full, the shoulders along every runway and taxiway, the
+  car parks inside the fence; the close-up grass no longer covers aprons and taxiways, roads no longer run across a
+  runway, and the runway's centreline has evenly spaced 30 m stripes
 - Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
   houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
   per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)

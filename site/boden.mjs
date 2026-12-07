@@ -575,7 +575,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       filter: ["all", ["==", ["get", "class"], "rail"], notTunnel], layout: { "line-join": "round" },
       paint: { "line-color": P.ballast, "line-width": M(3.8), "line-opacity": ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, mini ? 0.9 : 0.8],
         ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 3] } : {}) } });
-    for (const l of L) put(l, at);
+    // (the grass right over the map's own grass and parks, under the pitches, the water and an airport's paving: over
+    // the streets it covered the aprons and taxiways where the tiles' grass reaches under them)
+    for (const l of L) put(l, /^boden-(gras|wiese)$/.test(l.id) && map.getLayer("sport") ? "sport" : at);
     // the tracks above the streets (level crossings show their rails)
     const after = map.getLayersOrder();
     const top = after[after.indexOf("boden-schotter") + 1];

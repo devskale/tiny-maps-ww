@@ -370,6 +370,14 @@ function layers({ radar = false } = {}) {
     ...under,
     fill("block", "landuse", ["match", ["get", "class"], ["residential", "commercial", "retail", "industrial", "neighbourhood", "quarter", "suburb", "school", "university", "college", "hospital", "kindergarten", "garages"], true, false], C.block),
     fill("bahngrund", "landuse", ["==", ["get", "class"], "railway"], C.bahn),
+    // the ground along an airport's taxiways and around its aprons, a little wider than they are (the paved shoulders,
+    // the lanes beside an apron), under the grass and fields: where OpenStreetMap maps grass, the grass keeps its edge;
+    // where it maps nothing (the land's plain green), the paving shows, as on the aerial photo. The 46 airports with
+    // their own data add their runways and the rest (site/paving.mjs, "piste-saum-osm" right above this)
+    ...(radar ? [] : [{ id: "piste-saum", type: "line", source: "omt", "source-layer": "aeroway", minzoom: 11,
+      filter: ["any", ["all", ["==", ["geometry-type"], "Polygon"], ["==", ["get", "class"], "apron"]], ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "class"], "taxiway"]]],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": C.bahn, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, ["case", ["==", ["geometry-type"], "Polygon"], 15 * 0.0375, 38 * 0.0375], 24, ["case", ["==", ["geometry-type"], "Polygon"], 15 * 307.2, 38 * 307.2]] } }]),
     fill("acker", "landcover", ["all", ["==", ["get", "class"], "farmland"], ["!=", ["get", "subclass"], "vineyard"]], C.acker),
     fill("weinberg", "landcover", ["==", ["get", "subclass"], "vineyard"], C.wein),
     fill("wald", "landcover", ["==", ["get", "class"], "wood"], C.wald),
@@ -3846,6 +3854,18 @@ function maybeStands() {
 }
 map.on("moveend", maybeStands);
 map.once("idle", maybeStands);
+// the paved ground of those airports from OpenStreetMap (site/paving.mjs): their aprons in full and the paving along
+// the taxiways and runways, where the tiles left the land's green; with or without the aircraft
+let pavingOn = false;
+function maybePaving() {
+  if (pavingOn || map.getZoom() < 11) return;
+  pavingOn = true;
+  Promise.all([import(`./paving.mjs?v=${V}`), import(`./runways.mjs?v=${V}`)]).then(([m, r]) => m.startPaving(map, { airports: r.default,
+    file: (icao) => `/data/paving/${icao}.json?v=${V}`, colour: () => map.getPaintProperty("piste", "fill-color") || C.bahn }))
+    .catch(() => { pavingOn = false; });
+}
+map.on("moveend", maybePaving);
+map.once("idle", maybePaving);
 map.once("idle", maybeAircraft);
 if (AIR_BASE) {
   $("rowAircraft").hidden = false;

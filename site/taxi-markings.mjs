@@ -64,7 +64,7 @@ function paving(G) {
 
 // apts: site/aircraft.mjs's prepared runways (each airport's icao, lat, lon); ground: site/ground.mjs's instance;
 // before: the layer to draw under (the aircraft's)
-export function startTaxiMarkings(map, apts, ground, { beforeId } = {}) {
+export function startTaxiMarkings(map, apts, ground, { beforeId, stackBefore = () => undefined } = {}) {
   const byIcao = new Map();          // ICAO -> its features, [] when it has no network file
   let timer = 0;
   const data = () => ({ type: "FeatureCollection", features: [...byIcao.values()].flat() });
@@ -85,22 +85,21 @@ export function startTaxiMarkings(map, apts, ground, { beforeId } = {}) {
   }
   const add = () => {
     if (map.getSource("taxi-markings") || !map.getLayer("piste")) return;
-    const st = map.getStyle();
     map.addSource("taxi-markings", { type: "geojson", data: data() });
-    // (over the map's own airport paving and the runways' (see site/aircraft.mjs), under its labels)
-    let i = -1;
-    st.layers.forEach((l, k) => { if (/^piste|^aircraft-runway/.test(l.id)) i = k; });
-    const before = (i >= 0 ? st.layers[i + 1] : st.layers.find((l) => l.type === "symbol"))?.id || beforeId;
+    // (over the map's own airport paving, the streets and the runways' paving, see site/aircraft.mjs, under its labels)
+    const before = stackBefore(map) || beforeId;
     const fade = ["interpolate", ["linear"], ["zoom"], 13, 0, 13.8, 0.95];
     // (about 0.15 m wide on the ground, but never under 0.7 px: from the cockpit, looking along a taxiway, they stay)
     const width = ["interpolate", ["exponential", 2], ["zoom"], 13, 0.7, 16, 1, 18, 1.5, 20, 2.5, 22, 7];
     const layer = (id, kinds, paint, minzoom = 13) => map.addLayer({ id, type: "line", source: "taxi-markings", minzoom, filter: ["in", ["get", "kind"], ["literal", kinds]],
       layout: { "line-join": "round", "line-cap": "butt" }, paint: { "line-color": YELLOW, "line-opacity": fade, "line-width": width, ...paint } }, before);
-    // (the paving first, under the lines: its width in metres, at 48 degrees north about 0.1 m a pixel at zoom 20)
+    // (the paving first, under the lines: its width in metres, at 48 degrees north about 0.1 m a pixel at zoom 20; and
+    // under the runway's centreline, which it covered where an exit leaves the runway)
     const colour = map.getPaintProperty("piste", "fill-color") || "#AEB6C3";
+    const under = map.getLayer("aircraft-runway-centre") ? "aircraft-runway-centre" : before;
     for (const [id, kind, m] of [["taxi-paving", "pave", 23], ["taxi-paving-lane", "lane", 15]]) {
       map.addLayer({ id, type: "line", source: "taxi-markings", minzoom: 11, filter: ["==", ["get", "kind"], kind], layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": colour, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, m / 40, 20, m * 10, 24, m * 160] } }, before);
+        paint: { "line-color": colour, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, m / 40, 20, m * 10, 24, m * 160] } }, under);
     }
     layer("taxi-centre", ["c", "lead"], {});
     layer("taxi-hold-solid", ["hs"], { "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.8, 18, 1.6, 20, 3, 22, 8] }, 14);
