@@ -804,17 +804,20 @@ function attitude(p, P, dt) {
   // runway for (it waited for one before and came down only after the touchdown). Taken in afresh in the air (the
   // page opened, missed answers, flown along anew): low on the way down drawn down at once, else up at once)
   const vr = p.base?.air ? p.base.vr ?? p.vz : p.vz, app = !!(p.rw?.target && p.rw.mode === "app");
-  const hF = p.near?.m != null && p.base?.air ? Math.max(0, P.h + (p.gnd || 0) - p.near.m) : P.h;
+  // (the readings' ground is the nearest airport's; without one (0) the runway file's field nearby, if any)
+  const hF = !p.gnd && p.near?.m != null && p.base?.air ? Math.max(0, P.h - p.near.m) : P.h;
   // (climbing: the readings say over 600 ft a minute for over 2 s, or the drawn height rises as fast for a while (an
-  // initial climb or a go-around is 1,500 ft a minute and more); on an approach a runway holds both: one reading's
-  // blip up in the flare (they come, up to 2.5 m/s, and stand for its 15 s when the next is late) does not raise it)
+  // initial climb or a go-around is 1,500 ft a minute and more) while they say it climbs at all (a corrected height
+  // blended in is no climb); on an approach a runway holds both: one reading's blip up in the flare (they come, up to
+  // 2.5 m/s, and stand for its 15 s when the next is late) does not raise it)
   p.climbT = up && vr > 3 ? (p.climbT || 0) + dt : 0;
-  const climbing = app ? p.climbT > 2 && p.vzS > 3 : p.climbT > 2 || p.vzS > 3, desc = app || p.descT > 3 || (!prev && vr < -1.5);
+  const climbing = app ? p.climbT > 2 && p.vzS > 3 : p.climbT > 2 || (p.vzS > 3 && vr > 1.5), desc = app || p.descT > 3 || (!prev && vr < -1.5);
   let want;
   if (sp.fixed) want = true;
   else if (!up) want = p.gndT > 2 || p.gearDown !== false;
   else if (climbing && P.h > GEAR_UP) want = false;
-  else if (p.gearDown !== true) want = (desc && hF < GEAR_DOWN) || (hF < GEAR_LATEST && (vr < -0.5 || app));
+  // (and never while a runway holds the climb-out)
+  else if (p.gearDown !== true) want = p.rw?.target && p.rw.mode === "climb" ? false : (desc && hF < GEAR_DOWN) || (hF < GEAR_LATEST && ((vr < -0.5 && p.vzS < -1) || app));
   else want = hF < GEAR_KEEP || app;
   // (a cycle once begun is finished before the gear is moved the other way: the two directions' motions differ, so
   // turning mid-travel jumped the legs)
