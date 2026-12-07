@@ -13,7 +13,7 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
-  FLEX: "flexity", ULFA: "ulf", ULFB: "ulf",
+  FLEX: "flexity", ULFA: "ulf", ULFB: "ulf", V: "ubahnV", X: "ubahnX",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -170,6 +170,128 @@ FAMILIES.ulf = {
   },
 };
 
+// U-Bahn type V (Siemens, from 2002; six cars, 111 m, 2.85 m wide, the floor about 1 m over the rail). The cab fitted
+// to three photos from behind the driver's seat (Wikimedia Commons, "Metroveturigista kajuto de la tipo V-v 2", "6" and
+// "7", Tokfo, CC0; Canon EOS 500D at 18 mm): the three cameras and the desk solved together from 57 picked points (the
+// panels' corners, the speedometer's square, 14 push buttons, the rails at 1.5 m between their middles, the dead man's
+// pedal and the controller's knob seen twice), each focal length held near its photo's own (within 6 %), 5.4, 6.5 and
+// 8.8 px rms on 1280. The scale rests on the pedal's width taken as 0.10 m: with it the floor comes out 1.03 m over the
+// rail (the V's is about 1 m), without it the rails alone put the pedal 0.6 m under the floor. What that gives: the
+// middle panel 0.545 x 0.242 m, its middle 1.87 m over the rail, leaning back 30 degrees, the speedometer's square
+// 0.116 m; the right panel 0.364 x 0.253 m turned 23 degrees toward the driver; the controller's knob left of the seat;
+// the cameras 2.15 to 2.36 m over the rail. Estimated: the driver's eye (2.30 m over the rail, seated, 0.5 m behind the
+// middle panel), the left panel as the right one mirrored (its display and plate placed by the overlay on photo 6), the windscreen's top,
+// the ceiling, the cab's back wall. The desk: three anthracite panels on a bordeaux body, the analogue speedometer in
+// the middle, the illuminated push buttons in rows with their orange legend plates (bars here), the vehicle's display
+// on the left, the train radio's display with the line table and the emergency stop on the right, two goosenecks, the
+// controller low on the left, two pedals; bordeaux cabinets on the walls and the back wall, light grey above
+FAMILIES.ubahnV = {
+  name: "U-Bahn V",
+  local: true,
+  eye: { back: 1.35, h: 2.3, right: 0 },
+  rail: -2.3, floor: -1.27, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -10, restUpright: -18,
+  ws: { bot: [0.92, -0.42], top: [0.5, 0.74], halfBot: 1.08, halfTop: 1.02, bow: 0.12, postD: 0.08 },
+  side: [[null, -0.95, -0.3, 0.6]],
+  mullions: [],
+  c: { wall: "#C6C9CB", ceil: "#D3D5D6", post: "#34363A", seal: "#141619", floor: "#3C3F43", desk: "#6B1B27", deskTop: "#2B2D31", panel: "#2A2C30",
+    rim: "#26282B", bezel: "#141518", seat: "#3A3D42", visor: "#BFC2C4", trim: "#2A2C30" },
+  tiles: [["ubMid", 512, 224, "ubMid", 3], ["ubLeft", 384, 256, "ubLeft", 5], ["ubRight", 384, 272, "ubRight", 7], ["plate", 128, 128, "chequer", 9]],
+  parts: [
+    // the desk: its top (anthracite) from the panels' top edges to the windscreen, the bordeaux body under it
+    ["desk", { outline: [[0.98, 1.26], [0.3, 1.26], [0.34, 0.72], [0.52, 0.37], [0.57, 0.34], [0.57, -0.21], [0.52, -0.23], [0.35, -0.61], [0.3, -1.26], [0.98, -1.26]], z0: -0.56, z1: -0.3, bevel: 0.02 }],
+    ["desk", { outline: [[0.98, 1.26], [0.22, 1.26], [0.22, 0.7], [0.5, 0.4], [0.55, 0.28], [0.55, -0.28], [0.5, -0.4], [0.22, -0.7], [0.22, -1.26], [0.98, -1.26]], z0: -1.27, z1: -0.56, top: "desk", bevel: 0.01 }],
+    // the middle panel: painted, the speedometer live, the push buttons that stand out (positions from photo 7)
+    ["panel", { tile: "ubMid", x: 0.5, y: 0.066, z: -0.426, w: 0.545, h: 0.242, tilt: 29.6, frame: 0.022, depth: 0.16, rim: "deskTop", side: "deskTop", items: [
+      ["screen", -0.005, 0.005, "dial", 0.096, 0.096],
+      ["button", -0.18, 0.073, 0.01, "#C9CCCF"], ["button", -0.14, 0.074, 0.01, "#B3262B"], ["button", -0.1, 0.074, 0.01, "#B3262B"], ["button", -0.05, 0.084, 0.01, "#3FD8F0"],
+      ["button", -0.008, 0.084, 0.01, "#3FD8F0"], ["button", 0.034, 0.085, 0.01, "#2C64C8"], ["button", 0.085, 0.077, 0.01, "#C9CCCF"], ["button", 0.127, 0.077, 0.01, "#D6B21E"],
+      ["knob", 0.17, 0.079, 0.011], ["button", 0.217, 0.079, 0.01, "#D6B21E"],
+      ["button", -0.202, 0.011, 0.01, "#2E9A48"], ["button", -0.101, 0.02, 0.01, "#FF8A2A"], ["button", 0.195, 0.016, 0.01, "#2E9A48"],
+      ["button", -0.204, -0.039, 0.01, "#FF8A2A"], ["button", -0.167, -0.063, 0.01, "#3FD8F0"], ["button", -0.205, -0.088, 0.01, "#2C64C8"],
+      ["knob", -0.102, -0.035, 0.011], ["button", -0.102, -0.089, 0.01, "#C9CCCF"], ["button", -0.051, -0.089, 0.01, "#D6B21E"], ["button", -0.007, -0.089, 0.01, "#B3262B"],
+      ["button", 0.036, -0.089, 0.01, "#D6B21E"], ["button", 0.088, -0.089, 0.01, "#2C64C8"], ["knob", 0.086, 0.022, 0.011], ["knob", 0.087, -0.034, 0.011],
+      ["button", 0.158, -0.063, 0.01, "#2C64C8"], ["button", 0.197, -0.037, 0.01, "#B3262B"], ["button", 0.198, -0.088, 0.01, "#2C64C8"]] }],
+    // the right panel (photo 2): the train radio's display under its line table, the emergency stop, rotary switches
+    ["panel", { tile: "ubRight", x: 0.429, y: -0.396, z: -0.426, w: 0.364, h: 0.253, tilt: 12, turn: -23.1, frame: 0.022, depth: 0.16, rim: "deskTop", side: "deskTop", items: [
+      ["screen", 0.0, 0.027, "ubAtc", 0.13, 0.068], ["mushroom", -0.12, 0.076, 0.02, "#C8202A", "#1A1B1D"],
+      ["knob", -0.146, 0.0, 0.012], ["knob", -0.16, -0.068, 0.012], ["knob", -0.029, -0.088, 0.012], ["knob", 0.138, 0.051, 0.013], ["knob", 0.127, -0.013, 0.013], ["knob", 0.116, -0.076, 0.013]] }],
+    // the left panel: the vehicle's display among its keys, the instruction plate under it, the dimmer
+    ["panel", { tile: "ubLeft", x: 0.429, y: 0.528, z: -0.426, w: 0.37, h: 0.25, tilt: 20, turn: 23, frame: 0.022, depth: 0.16, rim: "deskTop", side: "deskTop", items: [
+      ["screen", -0.02, 0.045, "ubDiag", 0.17, 0.11], ["knob", 0.15, -0.045, 0.012]] }],
+    // the controller low on the left on its box, two pedals, the goosenecks, the wiper parked on the right
+    ["armrest", { y: 0.4, x0: 0.2, x1: 0.5, z: -0.79 }],
+    ["stick", { y: 0.39, x: 0.37, z: -0.74, len: 0.13, r: 0.012, knob: 0.026 }],
+    ["pedal", { x: 0.92, y: -0.14, w: 0.1 }], ["pedal", { x: 0.92, y: 0.24, w: 0.1 }],
+    ["rod", { path: [[0.6, 0.45, -0.3], [0.62, 0.38, -0.27], [0.61, 0.25, -0.265]], r: 0.007, tip: 0.04 }],
+    ["rod", { path: [[0.62, -0.1, -0.3], [0.61, -0.18, -0.27], [0.57, -0.27, -0.265]], r: 0.007, tip: 0.04 }],
+    ["rod", { path: [[0.88, -0.3, -0.36], [0.6, -0.98, 0.08]], r: 0.006, c: "#101214" }],
+    // the bordeaux cabinets along the lower walls and up the back wall
+    ["lining", { sides: [1, -1], x0: -1.45, x1: 0.2, z0: -1.27, z1: -0.33, back: true, backTop: 0.5 }],
+    ["dome", { x: -0.6, y: 0, r: 0.1 }],
+    ["seat", { x: -0.18, y: 0, z: -0.79, c: "#3A3D42" }],
+  ],
+  // the passenger room (photos "U-Bahn Wien Typ V, Innenraum Wagen 3888-3889", RealKaiserschmarren, CC BY-SA 4.0, and
+  // "Innenraum U-Bahn Wien Typ V", My Friend, CC BY-SA 3.0): light grey walls, a grey ceiling with light strips over
+  // the windows, red seats in facing bays two abreast both sides of the aisle, yellow poles and rails with yellow
+  // hand loops, three double doors (1.4 m) a car each side, walk-through gangways between the cars. The doors after
+  // the exterior model (site/vehicles.mjs ubCar). The eye on an aisle seat on the right in the second car, looking
+  // ahead through the gangway into the first
+  inside: {
+    eye: { part: 1, fromBack: 4.45, right: 0.6, h: 2.22 },
+    floor: 1.02, height: 2.2, wall: 1.3, win: [0.78, 1.88], aisle: 0.36, aisleR: 0.36, doorsBoth: true, doorW: 1.4,
+    modules: (k, n, L) => k === 0 ? { doors: [3.7, 9.35, 14.82], seatsL: [[0.25, 2.95], [4.45, 8.6], [10.1, 14.07]], seatsR: [[0.25, 2.95], [4.45, 8.6], [10.1, 14.07]], front: 16.35, screen: 11.0 }
+      : k === n - 1 ? { doors: [L - 3.7, L - 9.35, L - 14.82], seatsL: [[L - 14.07, L - 10.1], [L - 8.6, L - 4.45], [L - 2.95, L - 0.25]], seatsR: [[L - 14.07, L - 10.1], [L - 8.6, L - 4.45], [L - 2.95, L - 0.25]], back: L - 16.35, screen: L - 11.0 }
+      : { doors: [3.4, L / 2, L - 3.4], seatsL: [[0.25, 2.65], [4.15, L / 2 - 0.75], [L / 2 + 0.75, L - 4.15], [L - 2.65, L - 0.25]], seatsR: [[0.25, 2.65], [4.15, L / 2 - 0.75], [L / 2 + 0.75, L - 4.15], [L - 2.65, L - 0.25]], screen: L / 2 + 1.4 },
+    gangway: { half: 0.6, h: 1.95, wall: "#8E9398", ceil: "#8E9398" },
+    sample: { lengths: [18.7, 17.85, 17.85, 17.85, 17.85, 18.7], gap: 0.5 },
+    c: { wall: "#D5D8DA", ceil: "#C9CCCE", floor: "#4A4D52", seat: "#C8321E", shell: "#9AA0A6", pole: "#F2C21A", door: "#BFC3C6", portal: "#B5B9BD", strap: "#F2C21A" },
+  },
+};
+
+// U-Bahn type X (Siemens, from 2023 on the U3 and U2, later driverless on the U5): six cars as the V, a cab at each end
+// behind the black mask. No photo of its cab with a free licence was found on Wikimedia Commons (its category holds
+// the outside and the passenger room only): the cab is estimated, not fitted. From the exterior model (the mask's
+// windscreen, wider and taller than the V's) and the V's solved desk height and eye; one wrap-round anthracite desk
+// with a hood of two screens (the vehicle's speed, the train radio's line and stops), the display of the doors to the
+// right, the controller on the left armrest, light grey walls. The passenger room after "Wiener Linien X 3711
+// Innenraum" (Tobias b köhler, CC BY-SA 4.0) and "X-Wagen Sitze" (Linie29, CC BY-SA 4.0): red seats, light grey walls,
+// red door frames, yellow poles, wide open gangways between the cars
+FAMILIES.ubahnX = {
+  name: "U-Bahn X",
+  local: true,
+  eye: { back: 1.45, h: 2.3, right: 0 },
+  rail: -2.3, floor: -1.28, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -10, restUpright: -18,
+  ws: { bot: [0.98, -0.45], top: [0.45, 0.8], halfBot: 1.12, halfTop: 1.06, bow: 0.16, postD: 0.08 },
+  side: [[null, -0.95, -0.3, 0.62]],
+  mullions: [],
+  c: { wall: "#CDD0D2", ceil: "#DADCDD", post: "#1C1D20", seal: "#111214", floor: "#3A3C40", desk: "#45484D", deskTop: "#2A2C30", panel: "#33363B",
+    rim: "#26282B", bezel: "#121315", seat: "#2F3236", visor: "#C4C6C8", trim: "#2A2C30" },
+  tiles: [["xPanel", 384, 192, "xPanel", 3], ["knobs", 192, 384, "knobColumn", 7], ["plate", 128, 128, "chequer", 9]],
+  parts: [
+    ["desk", { outline: [[1.0, 1.26], [0.36, 1.26], [0.36, 0.7], [0.46, 0.36], [0.48, 0], [0.46, -0.36], [0.36, -0.7], [0.36, -1.26], [1.0, -1.26]], z0: -1.28, z1: -0.42 }],
+    ["hood", { y: 0.0, w: 0.82, x: 0.6, z0: -0.44, z1: -0.24, tilt: 24, depth: 0.14,
+      screens: [["speed", -0.2, 0.0, 0.3, 0.17], ["ubAtc", 0.2, 0.0, 0.3, 0.17]] }],
+    ["panel", { tile: "xPanel", x: 0.5, y: -0.66, z: -0.44, w: 0.36, h: 0.18, tilt: 40, turn: -20, frame: 0.014, depth: 0.05, items: [
+      ["screen", -0.06, 0.02, "ubDiag", 0.16, 0.1], ["mushroom", 0.12, 0.03, 0.022, "#C8202A", "#E8C21C"], ["knob", 0.12, -0.05, 0.012]] }],
+    ["armrest", { y: 0.33, x0: -0.3, x1: 0.16, z: -0.78 }],
+    ["stick", { y: 0.33, x: 0.12, z: -0.74, len: 0.12, r: 0.012, knob: 0.024 }],
+    ["armrest", { y: -0.3, x0: -0.3, x1: 0.16, z: -0.78, box: true }],
+    ["pedal", { x: 0.75, y: -0.12, w: 0.1 }],
+    ["rod", { path: [[0.96, -0.08, -0.36], [0.7, -0.95, 0.24]], r: 0.006, c: "#101214" }],
+    ["wallPanel", { tile: "knobs", side: -1, x0: -0.75, x1: -0.35, z0: -1.0, z1: -0.4, depth: 0.06 }],
+    ["dome", { x: -0.6, y: 0, r: 0.1 }],
+    ["seat", { x: -0.2, y: 0, z: -0.8, c: "#2F3236" }],
+  ],
+  inside: {
+    eye: { part: 1, fromBack: 4.45, right: 0.6, h: 2.22 },
+    floor: 1.02, height: 2.22, wall: 1.32, win: [0.8, 1.9], aisle: 0.36, aisleR: 0.36, doorsBoth: true, doorW: 1.4,
+    modules: FAMILIES.ubahnV.inside.modules,
+    gangway: { half: 0.78, h: 2.0, wall: "#5B5F64", ceil: "#5B5F64" },
+    sample: { lengths: [18.7, 17.85, 17.85, 17.85, 17.85, 18.7], gap: 0.5 },
+    c: { wall: "#D9DBDC", ceil: "#E2E3E4", floor: "#3E4145", seat: "#D3202A", shell: "#C9CCCE", pole: "#F2C21A", door: "#C8102E", portal: "#CDD0D2", strap: "#F2C21A" },
+  },
+};
+
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
    (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv
    rectangles (tiles[id] = [u0, v0, u1, v1]) ---------- */
@@ -237,8 +359,11 @@ export function build(F, { tiles = {} } = {}) {
 
 // a panel's frame on the desk: its middle at (x, y, z), facing the driver, tilted back from upright by tilt degrees;
 // u to the right as the driver sees it (-y), v up along the panel, w toward the driver
-function deskFrame(x, y, z, tilt) {
-  const t = tilt * R, w = [-Math.cos(t), 0, Math.sin(t)], u = [0, -1, 0], v = norm(cross(w, u));
+// (turn: the panel turned about the upright by that many degrees, its face toward the driver: a side panel of a
+// wrap-round desk, negative on the right)
+function deskFrame(x, y, z, tilt, turn = 0) {
+  const t = tilt * R, b = turn * R, cb = Math.cos(b), sb = Math.sin(b);
+  const w = [-Math.cos(t) * cb, -Math.cos(t) * sb, Math.sin(t)], u = [sb, -cb, 0], v = norm(cross(w, u));
   return frame([x, y, z], u, v, w);
 }
 const uvRect = (r) => r && [r[0], r[1], r[2], r[3]];
@@ -246,7 +371,8 @@ const PARTS = {
   desk(m, o, { C }) {
     // (the outline is in plan (x, y); built in a frame whose u is x, v is y, w up)
     const Fd = frame([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-    m.prism(Fd, o.outline.map(([x, y]) => [x, y]), o.z0, o.z1, C("deskTop"), { side: C("desk"), bevel: 0.025, occ: 0.6 });
+    // (top and side colours by key: the desk's own unless given, as for a desk of two blocks)
+    m.prism(Fd, o.outline.map(([x, y]) => [x, y]), o.z0, o.z1, C(o.top || "deskTop"), { side: C(o.side || "desk"), bevel: o.bevel ?? 0.025, occ: 0.6 });
   },
   hood(m, o, { C, screens, lights }) {
     const F = deskFrame(o.x, o.y, (o.z0 + o.z1) / 2, o.tilt), hh = (o.z1 - o.z0) / 2 / Math.cos(o.tilt * R);
@@ -257,9 +383,10 @@ const PARTS = {
     for (const [page, u, v, w, h] of o.screens || []) { screens.push({ page, F, x: u, y: v, z: 0.002, w, h }); lights.push([...at(F, u, v, 0.08), 0.6]); }
   },
   panel(m, o, { C, tiles, screens, lights }) {
-    const F = deskFrame(o.x, o.y, o.z, o.tilt), d = o.depth || 0.03;
-    // (the grey face painted from the atlas, a light metal rim round it; on it its display and controls)
-    m.box(F, 0, 0, -d / 2 - 0.004, o.w / 2 + o.frame, o.h / 2 + o.frame, d / 2, C("rim"), { side: C("desk"), occ: 0.6, m: 5, bevel: 0.004, r: 0.02 });
+    const F = deskFrame(o.x, o.y, o.z, o.tilt, o.turn), d = o.depth || 0.03;
+    // (the grey face painted from the atlas, a light metal rim round it (or, rim given, the desk's own console: a deep
+    // block in that colour); on it its display and controls)
+    m.box(F, 0, 0, -d / 2 - 0.004, o.w / 2 + o.frame, o.h / 2 + o.frame, d / 2, C(o.rim || "rim"), { side: C(o.side || "desk"), occ: 0.6, m: o.rim ? 0 : 5, bevel: o.rim ? 0.012 : 0.004, r: 0.02 });
     m.box(F, 0, 0, 0, o.w / 2, o.h / 2, 0.002, C("panel"), { uv: uvRect(tiles[o.tile]), occ: 0.7, bevel: 0.001, r: 0.012 });
     for (const [kind, u, v, ...a] of o.items || []) {
       const Fi = frame(at(F, u, v, 0.002), F.u, F.v, F.w);
@@ -276,6 +403,11 @@ const PARTS = {
         const [r, c] = a;
         m.cyl(Fi, 0, 0, 0, 0.008, r * 1.35, r * 1.35, C("bezel"), { occ: 0.8, seg: 12 });
         m.cyl(Fi, 0, 0, 0.008, 0.012, r, r, col(c), { occ: 1, seg: 12, m: 4 });
+      } else if (kind === "button") {
+        // (an illuminated push button: its chrome ring, the lit cap)
+        const [r, c] = a;
+        m.cyl(Fi, 0, 0, 0, 0.006, r * 1.3, r * 1.3, col("#B9BDC2"), { occ: 0.8, seg: 12, m: 5 });
+        m.cyl(Fi, 0, 0, 0.006, 0.01, r, r, col(c), { occ: 1, seg: 12, m: 4 });
       } else if (kind === "knob") {
         const [r] = a;
         m.cyl(Fi, 0, 0, 0, 0.004, r * 1.9, r * 1.9, col("#C9CCD0"), { occ: 0.8, seg: 14 });
@@ -356,6 +488,24 @@ const PARTS = {
     m.face([[x + 0.002, y0 - 0.15, 0.0], [x + 0.002, y0 - 0.15, 0.3], [x + 0.002, y1 + 0.15, 0.3], [x + 0.002, y1 + 0.15, 0.0]], C("seal"), { n: [1, 0, 0], occ: 0.4 });
     m.box(frame([x + 0.03, y1 + 0.08, -0.45], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, 0.012, 0.08, 0.02, col("#8A8F94"), { m: 5, occ: 0.6 });
   },
+  // a lining: the lower walls (and the back wall) panelled in the desk's colour, a block standing out from the wall
+  lining(m, o, { C, F }) {
+    const c = C(o.c || "desk"), d = o.depth || 0.03;
+    for (const s of o.sides || []) m.box(frame([(o.x0 + o.x1) / 2, s * (F.wall - d / 2), (o.z0 + o.z1) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, (o.x1 - o.x0) / 2, (o.z1 - o.z0) / 2, d / 2, c, { occ: 0.5, bevel: 0.006 });
+    if (o.back) m.box(frame([F.rear + d / 2, 0, (F.floor + o.backTop) / 2], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, F.wall, (o.backTop - F.floor) / 2, d / 2, c, { occ: 0.45, bevel: 0.006 });
+  },
+  // a pedal on the floor (the dead man's pedal): a ribbed grey plate, raised at its back
+  pedal(m, o, { F }) {
+    const t = 18 * R, Fp = frame([o.x, o.y, F.floor + 0.05], [Math.cos(t), 0, -Math.sin(t)], [0, 1, 0], [Math.sin(t), 0, Math.cos(t)]);
+    m.box(Fp, 0, 0, 0, 0.13, o.w / 2, 0.02, col("#8C9095"), { occ: 0.4, bevel: 0.006, m: 5 });
+    for (let i = -3; i <= 3; i++) m.box(Fp, i * 0.034, 0, 0.022, 0.006, o.w / 2 - 0.01, 0.004, col("#6E7378"), { occ: 0.4 });
+  },
+  // a bar or a lead along points (a wiper's arm, a microphone's gooseneck with its head)
+  rod(m, o) {
+    const c = col(o.c || "#151618"), p = o.path;
+    m.tube(p, o.r, c, { occ: 0.6, seg: 6 });
+    if (o.tip) m.tube([p.at(-1), add(p.at(-1), mul(norm(sub(p.at(-1), p.at(-2))), o.tip))], o.r * 2.2, c, { occ: 0.6, seg: 8 });
+  },
   seat(m, o) {
     const c = col(o.c), Fs = frame([o.x, o.y, o.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
     // (cushion, backrest leaning back, headrest; the column under it)
@@ -383,16 +533,17 @@ export function buildRoom(F, parts, { uvOf }) {
     // its role: the first, the middle ones, the last)
     const M = typeof I.modules === "function" ? I.modules(k, parts.length, pt.len) : I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
     const ax = (a) => a - h;   // (a module's distance from its back to x from its middle)
-    const front = M.front != null ? ax(M.front) : h, back = -h;
+    const front = M.front != null ? ax(M.front) : h, back = M.back != null ? ax(M.back) : -h;   // (a cab at the module's back end too: the last car of a train turned round)
     // (floor and ceiling, the light strips over the windows)
     m.face([[front, W, 0], [back, W, 0], [back, -W, 0], [front, -W, 0]], C("floor"), { n: [0, 0, 1], occ: 0.5 });
     m.face([[front, -W, Hc], [back, -W, Hc], [back, W, Hc], [front, W, Hc]], C("ceil"), { n: [0, 0, -1], occ: 0.7 });
     for (const s of [1, -1]) m.face([[front, s * 0.62, Hc - 0.005], [back, s * 0.62, Hc - 0.005], [back, s * 0.5, Hc - 0.005], [front, s * 0.5, Hc - 0.005]], col("#FFFFFF"), { n: [0, 0, -1], m: 4 });
     // (the walls: under and over the window band, the posts between the panes every 1.6 m or so; on the right the
     // doors' openings the full height, their leaves sliding apart)
-    const doors = (M.doors || []).map((a) => [ax(a) - 0.65, ax(a) + 0.65]);
+    // (the doors: on the right, or on both sides (I.doorsBoth: the U-Bahn, whose platforms lie either side); I.doorW wide)
+    const dw = (I.doorW ?? 1.3) / 2, doors = (M.doors || []).map((a) => [ax(a) - dw, ax(a) + dw]);
     for (const s of [1, -1]) {
-      const y = s * W, ds = s < 0 ? doors : [];
+      const y = s * W, ds = s < 0 || I.doorsBoth ? doors : [];
       const xs = [back, ...ds.flat(), front].sort((p, q) => p - q);
       for (let i = 0; i + 1 < xs.length; i++) {
         const a = xs[i], b = xs[i + 1], isDoor = ds.some(([d0, d1]) => Math.abs(d0 - a) < 1e-6 && Math.abs(d1 - b) < 1e-6);
@@ -400,7 +551,7 @@ export function buildRoom(F, parts, { uvOf }) {
           // (the door: its frame over it, two leaves, each a panel below and a glazed frame above)
           m.face([[a, y, 2.1], [b, y, 2.1], [b, y, Hc], [a, y, Hc]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
           for (const [l0, l1, dir] of [[a, (a + b) / 2, -1], [(a + b) / 2, b, 1]]) {
-            const u = dir * 0.62, yy = y - s * 0.02;
+            const u = dir * (dw - 0.03), yy = y - s * 0.02;
             const leaf = (x0, x1, z0, z1) => m.face([[x0, yy, z0], [x1, yy, z0], [x1, yy, z1], [x0, yy, z1]], C("door"), { n: [0, -s, 0], occ: 0.7, m: 7, uv: [[u, 0], [u, 0], [u, 0], [u, 0]] });
             leaf(l0, l1, 0, 0.95); leaf(l0, l0 + 0.06, 0.95, 2.1); leaf(l1 - 0.06, l1, 0.95, 2.1); leaf(l0, l1, 2.04, 2.1);
           }
@@ -431,7 +582,7 @@ export function buildRoom(F, parts, { uvOf }) {
         pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
       }
     }
-    for (const [d0, d1] of doors) { pole(d0 - 0.08, -W + 0.12); pole(d1 + 0.08, -W + 0.12); }
+    for (const [d0, d1] of doors) for (const s of I.doorsBoth ? [1, -1] : [-1]) { pole(d0 - 0.08, s * (W - 0.12)); pole(d1 + 0.08, s * (W - 0.12)); }
     // (the rails along the ceiling, a hand strap every 0.6 m)
     for (const s of [1, -1]) {
       m.tube([[back, s * 0.42, Hc - 0.12], [front, s * 0.42, Hc - 0.12]], 0.016, C("pole"), { occ: 0.9, m: 5, seg: 6 });
