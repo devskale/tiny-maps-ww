@@ -614,32 +614,34 @@ function mapNd(g, w, h, s, airbus) {
   else { g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - u * 3.5); g.lineTo(cx - u * 2.2, cy + u * 2); g.lineTo(cx + u * 2.2, cy + u * 2); g.closePath(); g.stroke(); }
   // (the corners: ground speed and true airspeed, the wind under them (not in the data: dashed); the heading or track
   // in its box at the top; the destination with its distance, the arrival time from the distance and ground speed)
-  const big = u * 4.2, small = u * 3.6, gs = Math.round(s.gs || 0);
+  // (in the screen's width where it is narrower than high, as the drawn cockpit's portrait screens: the header's
+  // figures laid out by the height alone ran into each other there)
+  const v = Math.min(u, w / 100), big = v * 4.2, small = v * 3.6, gs = Math.round(s.gs || 0);
   const eta = s.to && gs > 50 ? new Date(Date.now() + (s.to.dist / gs) * 3600e3) : null, etaT = eta ? `${String(eta.getUTCHours()).padStart(2, "0")}${String(eta.getUTCMinutes()).padStart(2, "0")}` : "----";
   g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5;
   if (airbus) {
-    txt(g, "GS", u * 2, u * 4, small, C.white, "left"); txt(g, String(gs), u * 8, u * 4, big, C.green, "left");
-    txt(g, "TAS", u * 17, u * 4, small, C.white, "left"); txt(g, s.tas != null ? String(Math.round(s.tas)) : "---", u * 25, u * 4, big, C.green, "left");
-    txt(g, "---/---", u * 2, u * 9, small, C.green, "left");
-    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6); txt(g, p3(hd), cx, u * 4.2, big);
+    txt(g, "GS", v * 2, v * 4, small, C.white, "left"); txt(g, String(gs), v * 8, v * 4, big, C.green, "left");
+    txt(g, "TAS", v * 17, v * 4, small, C.white, "left"); txt(g, s.tas != null ? String(Math.round(s.tas)) : "---", v * 25, v * 4, big, C.green, "left");
+    txt(g, "---/---", v * 2, v * 9, small, C.green, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - v * 6, v * 1, v * 12, v * 6); g.strokeRect(cx - v * 6, v * 1, v * 12, v * 6); txt(g, p3(hd), cx, v * 4.2, big);
     if (s.to) {
-      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.white, "right");
-      txt(g, `${p3(s.to.brg ?? 0)}°`, w - u * 2, u * 9, small, C.cyan, "right");
-      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.green, "right");
-      txt(g, etaT, w - u * 2, u * 19, small, C.green, "right");
+      txt(g, s.to.id || "", w - v * 2, v * 4, big, C.white, "right");
+      txt(g, `${p3(s.to.brg ?? 0)}°`, w - v * 2, v * 9, small, C.cyan, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - v * 2, v * 14, small, C.green, "right");
+      txt(g, etaT, w - v * 2, v * 19, small, C.green, "right");
     }
-    txt(g, "ARC", u * 2, h - u * 4, small, C.green, "left"); txt(g, String(range), w - u * 2, h - u * 4, small, C.cyan, "right");
+    txt(g, "ARC", v * 2, h - v * 4, small, C.green, "left"); txt(g, String(range), w - v * 2, h - v * 4, small, C.cyan, "right");
   } else {
-    txt(g, `GS ${gs}  TAS ${s.tas != null ? Math.round(s.tas) : "---"}`, u * 2, u * 4, big, C.white, "left");
-    txt(g, "---°/ ---", u * 2, u * 9, small, C.white, "left");
-    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6);
-    txt(g, "TRK", cx - u * 10, u * 4.2, small, C.green); txt(g, p3(trk), cx, u * 4.2, big); txt(g, "MAG", cx + u * 10, u * 4.2, small, C.green);
+    txt(g, `GS ${gs}  TAS ${s.tas != null ? Math.round(s.tas) : "---"}`, v * 2, v * 4, big, C.white, "left");
+    txt(g, "---°/ ---", v * 2, v * 9, small, C.white, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - v * 6, v * 1, v * 12, v * 6); g.strokeRect(cx - v * 6, v * 1, v * 12, v * 6);
+    txt(g, "TRK", cx - v * 10, v * 4.2, small, C.green); txt(g, p3(trk), cx, v * 4.2, big); txt(g, "MAG", cx + v * 10, v * 4.2, small, C.green);
     if (s.to) {
-      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.magenta, "right");
-      txt(g, `${etaT}z`, w - u * 2, u * 9, small, C.white, "right");
-      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.white, "right");
+      txt(g, s.to.id || "", w - v * 2, v * 4, big, C.magenta, "right");
+      txt(g, `${etaT}z`, w - v * 2, v * 9, small, C.white, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - v * 2, v * 14, small, C.white, "right");
     }
-    txt(g, "MAP", u * 2, h - u * 4, small, C.green, "left"); txt(g, `${range}`, w - u * 2, h - u * 4, small, C.white, "right");
+    txt(g, "MAP", v * 2, h - v * 4, small, C.green, "left"); txt(g, `${range}`, w - v * 2, h - v * 4, small, C.white, "right");
   }
 }
 function boeingNd(g, w, h, s, x0 = 0) {
