@@ -586,6 +586,11 @@ do by itself:
   --bundle-identifier at.nenaj.tinymaps.LiveActivity --output xtool/TinyMaps.app/PlugIns/TinyMapsLive.appex`, the
   const values of `TinyMapsLive-t.build`).
 
+`apps/ios/scripts/dev-ipa.sh OUT.ipa` does all of it in one go, in a copy of `apps/ios` on the data disk: the web
+bundle (or a finished one, `WEB=`), the build, the check that the extension has its code, both metadata runs, the
+signature, and a check of the result (each bundle signed for its own id by the same team, with its own profile, the
+versions equal). `SIGN=no` stops before the signature.
+
 Signing: `tools/sign-dev.sh` signs `PlugIns/*.appex` before the app and wants a profile per bundle id in its
 development folder, so the extension's App ID has to be registered once (`tools/provision-dev.py --bundle-id
 at.nenaj.tinymaps.LiveActivity`; no capability is needed for Live Activities without push). Without that profile
