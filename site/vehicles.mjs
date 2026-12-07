@@ -3019,7 +3019,14 @@ const E2_GAP = 0.5, E2_END = jointEnd(E2.w / 2, E2_GAP, 38), E2_JOINT = shape("e
 const E2_A = both("e2a", (G) => { e2Body(9.9, { doors: [1.4, 7.6], front: E2_NOSE, back: E2_END })(G); sideSign(G, 5.2, 6.8, 2.6, 2.86, E2.w / 2); }, (G) => { pantograph(G, 5.2, E2.H, 1.9); bogie(G, 7.6, 1.8, 0.34, E2.zb, 2.0); });
 // (the coupled ends of the E2 and the c5 narrowed, as the "Wiener Heck")
 const E2_COUPLED = { len: 0.45, plan: 0.14, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {} };
-const E2_B = both("e2b", e2Body(9.4, { doors: [2.0, 8.2], front: E2_END, back: E2_COUPLED }), (G) => { bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 9.4 + E2_GAP / 2, 1.8, 0.34, E2.zb, 2.0); });
+// (the shared bogie under the joint: drawn with B, which turns against A by the whole bend, so only its wheels and a
+// short frame, which stay under A's rounded end)
+const E2_B = both("e2b", e2Body(9.4, { doors: [2.0, 8.2], front: E2_END, back: E2_COUPLED }), (G) => {
+  bogie(G, 2.0, 1.8, 0.34, E2.zb, 2.0);
+  const a = 9.4 + E2_GAP / 2;
+  for (const side of [1, -1]) for (const d of [-0.9, 0.9]) wheel(G, a + d, 0.34, side * 0.6, side * 0.74, 0.34, 10);
+  box(G, a - 0.5, a + 0.5, -0.7, 0.7, 0.3, E2.zb, MT.DARK, "b");
+});
 const C5 = both("c5", e2Body(14.6, { doors: [1.6, 7.3, 13.0], back: TAIL_NOSE(E2.H, 1.3), front: E2_COUPLED }), (G) => { bogie(G, 3.0, 1.8, 0.34, E2.zb, 2.0); bogie(G, 11.6, 1.8, 0.34, E2.zb, 2.0); });
 
 /* the Badner Bahn: TW 500 (Flexity 2, 27.8 m, five sections, three bogies, cabs at both ends, run as two coupled) and
@@ -3249,10 +3256,19 @@ function anchor(at, part, o, s) {
   o.ux = dx / l; o.uy = dy / l; o.X = ART_B[0] - o.ux * a2; o.Y = ART_B[1] - o.uy * a2; o.s2 = s2;
   return s;
 }
-// the first support's s of a part coupled at (jx, jy) in front of it (js: about where that is along)
+// the first support's s of a part coupled at (jx, jy) in front of it (js: about where that is along). A support
+// within a metre of the joint (a train's cars on shared bogies, drawn with their bogies at their ends): the joint may
+// lie off the course by more than that (the car in front's end swung out in a bend), so from the course's point
+// nearest the joint
 function fromJoint(at, part, jx, jy, js) {
   const d = part.len + part.gp / 2 - part.sup[0];
-  return d < 1e-6 ? js : chordBack(at, js - d, jx, jy, d, ART_A);
+  if (d < 1e-6) return js;
+  if (d > 1) return chordBack(at, js - d, jx, jy, d, ART_A);
+  let s = js;
+  for (let i = 0; i < 4; i++) { at(s, ART_A); wayAt(at, s, ART_B); s += (jx - ART_A[0]) * ART_B[0] + (jy - ART_A[1]) * ART_B[1]; }
+  at(s, ART_A);
+  const off = Math.hypot(jx - ART_A[0], jy - ART_A[1]);
+  return s - Math.sqrt(Math.max(0, d * d - off * off));
 }
 function placeAll(V, at, along, out, start) {
   const P = V.parts, n = P.length;
@@ -3336,7 +3352,25 @@ function placeAll(V, at, along, out, start) {
 // steps of half a metre, starting straight behind the front section (the start is forgotten after a few metres:
 // nothing kept from frame to frame, a bus new in view or set to another place stands right at once)
 const TRAIL_BACK = 24, TRAIL_STEP = 0.5;
+// A train (site/trains.mjs): each car on two axles of its own, part.axle of its length in from its ends, placed by
+// distance along its track as before December 2026: its curves are wide, and its cars on shared bogies are drawn with
+// their bogies at their ends, where a chain from the joints would swing them out of line; its gangways bend as any
+// joint (the bend between neighbours)
+function placeTrain(V, at, along, out) {
+  let front = along + V.total / 2;
+  for (let k = 0; k < V.parts.length; k++) {
+    const part = V.parts[k], l = part.len, mid = front - l / 2, axle = l * (0.5 - part.axle), o = out[k] ||= { X: 0, Y: 0, ux: 1, uy: 0, mid: 0, bend: 0, flags: 0, s2: 0 };
+    at(mid + axle + part.shift, ART_A); at(mid - axle + part.shift, ART_B);
+    const dx = ART_A[0] - ART_B[0], dy = ART_A[1] - ART_B[1], c = Math.hypot(dx, dy) || 1;
+    o.ux = dx / c; o.uy = dy / c; o.mid = mid; o.flags = part.jflags; o.s2 = mid - axle + part.shift;
+    o.X = (ART_A[0] + ART_B[0]) / 2 - o.ux * (part.shift + l / 2); o.Y = (ART_A[1] + ART_B[1]) / 2 - o.uy * (part.shift + l / 2);
+    front -= l + part.gap;
+  }
+  for (let k = 0; k < V.parts.length - 1; k++) { const a = out[k], b = out[k + 1]; a.bend = Math.atan2(a.ux * b.uy - a.uy * b.ux, a.ux * b.ux + a.uy * b.uy); }
+  return out;
+}
 function articulate(V, at, along, out = []) {
+  if (V.train) return placeTrain(V, at, along, out);
   if (V.trails) {
     let s = Math.floor((along - TRAIL_BACK) / TRAIL_STEP) * TRAIL_STEP;
     placeAll(V, at, s, out, true);
@@ -3349,12 +3383,12 @@ function articulate(V, at, along, out = []) {
    shapes): a corner there is a few points 2 to 5 m apart, each a kink of 10 to 30 degrees, and on a straight stretch
    the points zigzag a little. Each metre averaged with its neighbours (a bell, a bus's 2.5 m wide over 6 m each way,
    a track's 1.5 m over 4 m: in a curve of 18 m 6 cm inside the drawn one), the ends kept. Then where it still turns
-   tighter than a real vehicle can (a bus's course 8 m, a track's 14 m, measured over 4 m: a corner cut short in the
+   tighter than a vehicle can (a bus's course 6 m, a track's 14 m, measured over 4 m: a corner cut short in the
    data), eased there round by round (each point averaged with its neighbours, within 30 m of such a place only), until
    it does not or for at most 400 rounds: a 90 degree corner cut to 7 m comes out about 14 m, 2 to 3 m inside the drawn
-   one. Where the drawn course turns back on itself (more than 150 degrees over 4 m, a stub at a terminus) it is left
-   as it is. Each point keeps its metres along the drawn course, so a vehicle still stands at its stop */
-const SMOOTH = { bus: { K: 6, s: 2.5, r: 10 }, rail: { K: 4, s: 1.5, r: 14 } };
+   one. Where the drawn course turns back on itself (more than 150 degrees over 4 m, or 115 over 12 m: a stub or a hairpin
+   at a terminus) the stretch round it is left as it is. Each point keeps its metres along the drawn course, so a vehicle still stands at its stop */
+const SMOOTH = { bus: { K: 6, s: 2.5, r: 6 }, rail: { K: 4, s: 1.5, r: 14 } };
 function smoothCourse(rx, ry, kind = "rail") {
   const o = SMOOTH[kind] || SMOOTH.rail, n = rx.length, W = Array.from({ length: o.K + 1 }, (_, j) => Math.exp(-(j * j) / (2 * o.s * o.s)));
   const x = new Float32Array(n), y = new Float32Array(n);
@@ -3378,6 +3412,15 @@ function smoothCourse(rx, ry, kind = "rail") {
     if (t <= lim || t > 2.6) continue;
     const a = Math.max(3, i - 30), b = Math.min(n - 4, i + 30), last = spans[spans.length - 1];
     if (last && a <= last[1]) last[1] = Math.max(last[1], b); else spans.push([a, b]);
+  }
+  // (a stretch with a turn back in it is left alone as a whole: eased, the points round a stub would be pulled
+  // metres off the drawn course)
+  for (let k = spans.length - 1; k >= 0; k--) {
+    const [a, b] = spans[k];
+    for (let i = Math.max(6, a - 4); i <= Math.min(n - 7, b + 4); i++) {
+      const ax = x[i] - x[i - 6], ay = y[i] - y[i - 6], bx = x[i + 6] - x[i], by = y[i + 6] - y[i];
+      if (Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) > 2.0) { spans.splice(k, 1); break; }
+    }
   }
   if (!spans.length) return { x, y, n };
   const tx = new Float32Array(n), ty = new Float32Array(n), hot = new Uint8Array(n);

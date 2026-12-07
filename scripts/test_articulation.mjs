@@ -9,7 +9,8 @@
 //   - every bogie, axle and portal on the drawn course (rail; within the smoothing's few centimetres, more only where
 //     the data turns tighter than a tram can);
 //   - no part turns by more than a little per 5 cm of travel (no snapping at the course's points);
-//   - nothing NaN, also past the course's ends and at its worst points.
+//   - nothing NaN, also past the course's ends and at its worst points;
+//   - the smoothed courses stay on the drawn ones (all of Wien's tram and bus courses, every metre).
 // With an old copy of site/vehicles.mjs (and its trains.mjs) given, the same frames as the models stood before (the
 // old placement, copied here, on the old shapes), for comparison: it does not fail on those.
 //   node scripts/test_articulation.mjs [old vehicles.mjs]
@@ -100,8 +101,11 @@ const COURSES = {
   wlb: [synth(18, Math.PI / 2), synth(15, Math.PI), ...tightest((r) => r[0] === "BB", "rail", 8)],
   bus: [synth(10, Math.PI / 2), synth(8, Math.PI / 2), ...tightest((r) => BUSG_LINES.has(r[0]), "bus", 20)],
   metro: [synth(90, Math.PI / 2), ...tightest((r) => r[1] === 1, "rail", 6)],
+  // (trains on their tracks as drawn, see placeParts: drawn arcs of a station throat and a main line)
+  train: [synth(150, Math.PI / 2), synth(300, Math.PI / 3)],
 };
-const RUNS = { ULFA: "tram", ULFB: "tram", FLEX: "tram", E2C5: "e2", TW500: "wlb", TW400: "wlb", BUSG: "bus", X: "metro", V: "metro", U11: "metro", T1: "metro" };
+const RUNS = { ULFA: "tram", ULFB: "tram", FLEX: "tram", E2C5: "e2", TW500: "wlb", TW400: "wlb", BUSG: "bus", X: "metro", V: "metro", U11: "metro", T1: "metro",
+  rlTAL4: "train", rlRJ: "train", rlFLIRT: "train", rlTGVD: "train", rlCJ46x2: "train", rlICE4: "train" };
 
 // ---- the old placement (site/vehicles.mjs until December 2026), for the comparison ----
 function legacy(V, at, along) {
@@ -155,8 +159,8 @@ function hull(pts) {
   for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
-function outlines(D) {
-  const geo = D.geometry(false), { MT, VS } = D, byName = new Map();
+function outlines(D, trains = false) {
+  const geo = D.geometry(trains), { MT, VS } = D, byName = new Map();
   for (const m of geo.meshes) if (!byName.has(m.name)) byName.set(m.name, m);
   const verts = (name, keep) => {
     const m = byName.get(name), out = [];
@@ -213,11 +217,11 @@ function distTo(C, x, y) {
 
 // ---- one type through its courses ----
 function drive(D, name, old) {
-  const V = D.TYPES[name], kind = RUNS[name], O = outlines(D), parts = V.parts.map(O), n = V.parts.length;
+  const V = D.TYPES[name], kind = RUNS[name], O = outlines(D, !!V.train), parts = V.parts.map(O), n = V.parts.length;
   const st = { frames: 0, bad: 0, apart: 0, depth: 0, where: "", bend: 0, folds: 0, fold: Infinity, dev: 0, devAt: "", yaw: 0, yawAt: "", nan: 0 };
   for (const course of COURSES[kind]) {
     const { C } = course;
-    const at = old ? (V.kind === "bus" ? sampler(oldSmooth(C.rx, C.ry)) : rawSampler(C)) : sampler(D.smoothCourse(Float32Array.from(C.rx), Float32Array.from(C.ry), V.kind === "bus" ? "bus" : "rail"));
+    const at = old ? (V.kind === "bus" ? sampler(oldSmooth(C.rx, C.ry)) : rawSampler(C)) : V.train ? rawSampler(C) : sampler(D.smoothCourse(Float32Array.from(C.rx), Float32Array.from(C.ry), V.kind === "bus" ? "bus" : "rail"));
     const prev = new Float64Array(n).fill(NaN);
     // (the whole vehicle on the course: past its ends it runs straight on, see ends())
     const s0 = Math.max(V.total / 2 + 1, course.at - V.total - 25), s1 = Math.min(C.total - V.total / 2 - 1, course.at + V.total + 25);
@@ -309,4 +313,27 @@ for (const name of Object.keys(RUNS)) {
 const e = ends(NEW);
 console.log(`${e.bad ? "FAIL" : "ok  "} past the ends and at the worst points: ${e.n} placements, ${e.bad} not finite`);
 if (e.bad) failed++;
+// the smoothed courses against the drawn ones, every metre of every tram and bus course: how much of it moves more
+// than 25 cm (the rails' own width is 7 cm, a lane is 3 m), and the places moved more than a metre (corners cut short
+// in the data, eased to a radius a vehicle can drive)
+for (const [kind, label, limit] of [[0, "tram", 0.001], [3, "bus", 0.01]]) {
+  let n = 0, far = 0, max = 0;
+  const spots = [];
+  for (const p of TT.patterns) {
+    if (TT.routes[+p.r][1] !== kind) continue;
+    const C = resample(decode(p)), S = NEW.smoothCourse(Float32Array.from(C.rx), Float32Array.from(C.ry), kind === 3 ? "bus" : "rail");
+    for (let i = 0; i < S.n; i++) {
+      const d = Math.hypot(S.x[i] - C.rx[i], S.y[i] - C.ry[i]);
+      n++; if (d > 0.25) far++; max = Math.max(max, d);
+      if (d > 1) {
+        const x = C.rx[i] + p.g[0] / 1e6 * kx, y = C.ry[i] + p.g[1] / 1e6 * ky, s = spots.find((o) => Math.hypot(o.x - x, o.y - y) < 80);
+        if (s) s.d = Math.max(s.d, d); else spots.push({ x, y, d, line: TT.routes[+p.r][0] });
+      }
+    }
+  }
+  const ok = far / n <= limit;
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${label} courses: ${n} m, ${(100 * far / n).toFixed(3)} % moved more than 25 cm, at most ${max.toFixed(2)} m; moved more than 1 m at ${spots.length} places`
+    + (kind === 0 ? ": " + spots.sort((a, b) => b.d - a.d).map((o) => `${o.line} ${(o.x / kx).toFixed(4)}, ${(o.y / ky).toFixed(4)} ${o.d.toFixed(1)} m`).join("; ") : ""));
+}
 process.exit(failed ? 1 : 0);
