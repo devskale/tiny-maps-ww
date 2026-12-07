@@ -46,7 +46,7 @@ const EN = {
   "Züge auf der Karte": "Trains on the map", "Nach Fahrplan, nicht live": "By timetable, not live", "Teil nach {a} und Teil nach {b}, Trennung in {at}": "Portion to {a} and portion to {b}, dividing at {at}", "Teil aus {a} und Teil aus {b}, vereint in {at}": "Portion from {a} and portion from {b}, joined at {at}", "Zugfahrpläne": "Train timetables", "verändert": "modified", "Heute gibt es keinen Zugfahrplan.": "There is no train timetable for today.", "Nächster Halt": "Next stop", "Fahrplan: {source}": "Timetable: {source}", "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Timetable of {date}, the new one is not published yet",
   "suche...": "searching...", "Suche Adresse...": "Searching for the address...", "Nichts gefunden.": "Nothing found.", "Enter: Adresse suchen": "Enter: search addresses",
   // HUD, planner, card, navigation (page markup)
-  "3D-Häuser": "3D buildings", "Ab": "From", "An": "By", "Ansagen ein oder aus": "Voice on or off", "Auf der Karte wählen": "Pick on the map",
+  "3D-Häuser": "3D buildings", "Ab": "From", "An": "By", "Ansagen ein oder aus": "Voice on or off", "Mehr": "More", "Auf der Karte wählen": "Pick on the map",
   "Auto": "Car", "Beenden": "End", "Datenschutz": "Privacy", "Datum und Uhrzeit": "Date and time", "Die Karte braucht JavaScript.": "The map needs JavaScript.",
   "GPS schwach": "Weak GPS", "Impressum": "Legal notice", "Jetzt": "Now", "Kamera": "Camera", "Karte verbessern": "Improve the map",
   "Kreisen": "Orbit", "Legende": "Legend", "Link zu dieser Ansicht kopieren": "Copy a link to this view", "Los": "Go", "Mein Standort": "My location",
