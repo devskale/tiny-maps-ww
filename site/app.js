@@ -8500,6 +8500,8 @@ async function fuzzyItems(q) {
   const n = await nameIndex();
   if (!n) return [];
   const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
+  // (a street of the same sound spelt otherwise, "Lerchenweg" and "Lärchenweg", comes along)
+  if (hits[0]) for (const x of n.m.soundsLike(hits[0].e, n.ix, 2)) if (x.same && !hits.some((h) => h.e === x.e)) hits.push({ e: x.e, score: hits[0].score });
   return (await Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)))).filter(Boolean);
 }
 // heard: the speech model's readings, the best one the map understands, as a list to tap. (again: a second try's
@@ -8509,7 +8511,8 @@ async function heardItems(nbest, again = {}) {
   if (!n) return { text: nbest[0] || "", items: [] };
   const catWords = {};
   for (const c of CATS) if (c.key) (catWords[c.key] ??= []).push(norm(c.label), norm(catLabel(c.key, c.label)));
-  const ref = searchRef(), b = n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), { u, text } = b;
+  // (names that sound alike weighed against the recording where the page's model heard it, again.score; site/match.mjs refine)
+  const ref = searchRef(), b = await n.m.refine(n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), n.ix, { here: ref, score: again.score }), { u, text } = b;
   const out = await heardList(n, u, text, ref);
   return out.nothing ? out : { ...out, b };
 }
@@ -8542,6 +8545,8 @@ function voiceSearch() {
       show: (items, note) => { showSuggest("find", items, ""); const ul = $("findList"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; },
       typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, "find"); },
       heard: heardItems, list: $("findList"), city: CITY.slug,
+      // (the names near the map, for the phone's own recogniser to expect)
+      context: () => nameIndex().then((n) => (n ? n.m.nearNames(n.ix, searchRef()) : null)),
       // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,

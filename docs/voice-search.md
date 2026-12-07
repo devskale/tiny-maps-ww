@@ -69,6 +69,11 @@ and listens, the words are in `site/voice-dialog-text.mjs`. Bogen: "Spracheingab
    number or an ordinal ("zwei", "der erste"), "ja" (the first), "nein" (the second of two), "egal" (the first) or
    "abbrechen" (the full list stays). Not understood: "Sag eins oder zwei." once, then the list without a word. More
    than four: the list as before, nothing read out.
+   **Which spelling?** Two street names that sound alike stayed close (see "Names that sound alike" below): "Meinst
+   du Hammerweg oder Humerweg?", for names of one sound with what tells them apart, their district or town, else the
+   letter ("Meinst du Lerchenweg mit e oder Lärchenweg mit ä?"). The two rows are numbered and are buttons too.
+   Saying the name again decides nothing (the same recogniser mixed them up): the answer is a number or an ordinal,
+   "ja" (the first), "nein" (the second), the place, "egal" or "abbrechen"; not understood: "Sag eins oder zwei." once.
 3. **How?** A wish to go there ("navigiere zum ...", "bring mich zur ...", "wie komm ich zum ...", "take me to ...",
    "how do I get to ...") and one place: "Zu Fuß, mit den Öffis oder mit dem Auto?" (only the modes the planner offers
    there; "mit dem Rad" is understood too) and the route is planned with the answer, as from the planner. Without the
@@ -154,7 +159,59 @@ no match: the words then go on unchanged. A cheap sieve on the letters a word ha
 for Wien's 31,000 names on a PC.
 
 Typed search uses the same names: when the page has fewer than three names that begin with what was typed, the three
-closest names of the city come below them.
+closest names of the city come below them, and a street of the same sound spelt otherwise comes along ("Lerchenweg"
+lists the Lärchenweg too).
+
+## Names that sound alike
+
+A speech model writes the word it knows: a street whose name is a vowel away from a common word ("Hammerweg" and
+"Humerweg", "Feldstraße" and "Waldstraße") or spelt otherwise for the same sound ("Lerchenweg", "Lärchenweg";
+"Aignerstraße", "Eignerstraße") comes out as the other one, a real street too, so the matching alone took it as
+heard. `refine()` in `site/match.mjs` runs after the matching:
+
+- Candidates: the list's names, each reading's own best name, and the streets or stops of the city that sound like
+  the first one: the same Kölner Phonetik and the same vowel-tolerant key (`vkey`: ä and e, ü, ie and i, ai and ei,
+  b/p, d/t, g/k, f/v/w, doubled letters, -straße as -str) or one or two letters apart in it. Another street of the
+  same name in another district is not one ("which one?" asks about those). Far off (over 12 km and twice as far as
+  the name heard): not a likely mix-up.
+- Weighed against the recording (the page's own model): the worker keeps the last recording's encoder output and
+  `score(texts)` makes the decoder write each candidate in the reading's place ("Bring mich zur Waldstraße" against
+  "Bring mich zur Feldstraße"), token by token, summing the log-probabilities: what the sound says for each spelling,
+  about 35 ms per name on a PC (at most four names, and only where a candidate sounds like the name heard or the words
+  name nothing as written).
+- A name heard as it is written is never replaced silently: it stays first, and both go to the first two rows with
+  the question above when the recording speaks for the other name (by 1.5 or more), when one that sounds like it is
+  within 3 of it, or when the other has the same sound (the recording cannot tell those apart). Words that name
+  nothing as written are ordered by the recording and the matching's score (40 per unit of score).
+- The iPhone's own recogniser gives no such weights: there only names of one sound, or another reading (Apple's
+  alternatives) naming the other one, are asked about. The app also tells it the 100 names nearest the map
+  (contextual strings, docs/apps.md); Apple's SpeechTranscriber does not use them yet.
+
+Measured (December 2026) on 774 recordings of 258 street names from Wien, Graz, Linz, Salzburg and Innsbruck, mined
+from the cities' names: 72 names of one sound spelt otherwise, 108 a vowel or two apart, 48 of one root with
+another ending (-gasse, -straße, -weg), 30 hard or foreign names given alone, each of a pair said; said by the site's
+two German voices (tiny-voca-de: the woman's voice at the site's pace, the man's quicker), clean, and the woman's again
+with street noise and other voices at 15 dB SNR, through the site's own recogniser in Node. "Top 1": the first row is
+the street said; "top 2": it is in the first two; "wrong": the first row is another street and nothing is asked.
+
+| | top 1 | top 2 | wrong | asked "A oder B?" (the street said among the two) |
+|---|---|---|---|---|
+| before, all | 72 % | 80 % | 18 % | - |
+| after, all | 73 % | 82 % | 10 % | 23 % (23 %) |
+| before / after, clean | 75 / 77 % | 84 / 87 % | 19 / 9 % | 25 % |
+| before / after, noisy | 66 / 65 % | 71 / 73 % | 17 / 12 % | 19 % |
+| one sound, spelt otherwise | 55 / 55 % | 75 / 76 % | 32 / 10 % | 71 % (70 %) |
+| a vowel or two apart | 73 / 74 % | 79 / 82 % | 20 / 15 % | 7 % |
+| another ending | 88 / 87 % | 88 / 88 % | 3 / 3 % | 2 % |
+| hard and foreign names | 83 / 86 % | 83 / 86 % | 3 / 1 % | 0 % |
+| iPhone path (not weighed), all | 72 % | 81 % | - | 23 % |
+
+Names of one sound stay a coin toss for the first row (the recording cannot tell them apart); what changes is that
+the map asks instead of guessing. On the bench's 300 held-out clips of random names (none chosen for sounding alike)
+the question comes in 0 to 1 % of turns, the first row is right as often as before (86, 80 and 52 % against 86, 79
+and 51 % clean, at 20 and at 10 dB SNR), and names outside the index and noise are never asked about. In 45 % of the
+hard set the name said is in none of the four readings: there only the list and the question help. The evaluation
+is kept in `/mnt/linux-data/tiny-maps-asr/pairs` (`mine.mjs`, `synth.mjs`, `run_asr.mjs`, `eval.mjs`).
 
 ## Measured (December 2026)
 

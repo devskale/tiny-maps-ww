@@ -1,7 +1,9 @@
 // The voice search's short spoken dialog (docs/voice-search.md; Bogen "tiny vienna", page "Spracheingabe", section
 // "Rückfrage im Gespräch"): what to ask after a phrase was heard, and what an answer means. Pure functions, no audio
 // and no page: site/voice-search.mjs speaks, listens and shows; scripts/test_voice_dialog.mjs checks these.
-//   tier()       how sure the first turn is: act as before, confirm the name once, or ask to say it again
+//   tier()       how sure the first turn is: act as before, confirm the name once, ask to say it again, or ask which
+//                of two names that sound alike ("pair")
+//   pairOf()     that question: "Meinst du Feldstraße oder Waldstraße?"
 //   choices()    two to four places of the same name: what tells them apart, as one spoken question
 //   whichOf()    an answer to that question; yesNo(), modeOf() the answers to the other two questions
 const Q = new URL(import.meta.url).search;
@@ -33,6 +35,8 @@ export function tier({ conf, b }, T = TIERS) {
   // and the map does not talk back to them)
   if (u.kind !== "names") return "sure";
   if (conf < T.Cl) return "again";
+  // (two names that sound alike stayed close, site/match.mjs refine(): "Meinst du A oder B?")
+  if (u.ask?.length === 2) return "pair";
   const top = u.hits[0], near = sim(squash(u.q || ""), squash(top.e.n));
   // (a house number said but lost on the way: the street matched has no such number, or the match is no street)
   const lost = !!u.nrSaid && !u.nr;
@@ -128,6 +132,32 @@ function whereIs(it, base, district) {
   if (d?.nr) return { nr: d.nr, name: named || d.name };
   if (named) return { name: named };
   return null;
+}
+// ---------------------------------------------------------------- which of two names that sound alike
+// items: the two rows site/match.mjs refine() put first (as for choices()). The answer is heard by the same recogniser
+// that mixed the names up, so saying a name again decides nothing: names of one sound are told apart by their district
+// or town, else by the letter that differs ("Lerchenweg mit e oder Lärchenweg mit ä?"), and the answer is a number
+// ("eins", "der zweite"), "ja" (the first), "nein" (the second), the place, or a tap.
+export function pairOf(items, { lang = "de", district = () => null } = {}) {
+  const T = TALK[lang] || TALK.de, [a, b] = items;
+  const same = M.vkey(a.n || a.name) === M.vkey(b.n || b.name);
+  const places = items.map((it) => whereIs(it, fold(it.n || it.name), district));
+  const key = (p) => (p ? (p.nr ? "d" + p.nr : "p" + fold(p.name)) : null);
+  const apart = places.every(Boolean) && key(places[0]) !== key(places[1]);
+  let tails = ["", ""];
+  if (same && apart) tails = places.map((p) => " " + (p.nr ? T.district.replace("{nth}", T.nth[p.nr - 1] || String(p.nr)) : T.in.replace("{place}", p.name)));
+  else if (same) { const d = differs(a.name, b.name); if (d) tails = d.map((x) => " " + T.spelt.replace("{x}", x)); }
+  const choices = items.map((it, i) => ({ item: it, say: it.name + tails[i], dim: "pair", district: null,
+    words: same && apart ? [...new Set(fold(places[i].name || "").split(" ").filter((x) => x.length > 2))] : [] }));
+  return { n: 2, choices, say: T.pair.replace("{a}", choices[0].say).replace("{b}", choices[1].say) };
+}
+// the letters two spellings differ in, when that is one or two letters each ("e", "ä"); else null
+function differs(a, b) {
+  const x = a.toLowerCase(), y = b.toLowerCase();
+  let i = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  let j = 0; while (j < x.length - i && j < y.length - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+  const p = x.slice(i, x.length - j), q = y.slice(i, y.length - j);
+  return p && q && p.length <= 2 && q.length <= 2 && /^\p{L}+$/u.test(p + q) ? [p, q] : null;
 }
 const DISTRICTS = ["Innere Stadt", "Leopoldstadt", "Landstraße", "Wieden", "Margareten", "Mariahilf", "Neubau", "Josefstadt", "Alsergrund", "Favoriten", "Simmering",
   "Meidling", "Hietzing", "Penzing", "Rudolfsheim-Fünfhaus", "Ottakring", "Hernals", "Währing", "Döbling", "Brigittenau", "Floridsdorf", "Donaustadt", "Liesing"];

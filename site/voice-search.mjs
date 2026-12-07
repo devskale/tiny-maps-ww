@@ -101,6 +101,16 @@ export function setup(o) {
   }
   const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (!rec && !busy) { worker?.terminate(); worker = null; ready = null; } }, 300000); };
   let seq = 0;
+  // how well each text fits the last recording (site/asr-worker.mjs score()): names that sound alike weighed by the
+  // sound itself (site/match.mjs refine())
+  function weigh(texts) {
+    const id = ++seq;
+    return new Promise((res, rej) => {
+      const on = ({ data }) => { if (data.type === "scores" && data.id === id) { worker.removeEventListener("message", on); data.error ? rej(new Error(data.error)) : res(data.scores); } };
+      worker.addEventListener("message", on);
+      worker.postMessage({ type: "score", id, texts });
+    });
+  }
   function recognize(audio, beams = 4) {
     const id = ++seq;
     return new Promise((res, rej) => {
@@ -268,7 +278,9 @@ export function setup(o) {
         return;
       }
       const loading = own ? null : engine();
-      if (own) native.begin(o.lang);
+      // (the phone's recogniser is told the names near the map to expect, where it can use them: docs/apps.md; never
+      // more than a moment's wait for them)
+      if (own) native.begin(o.lang, await Promise.race([o.context?.().catch(() => null), new Promise((r) => setTimeout(r, 300))]) || undefined);
       quiet();
       say("", t(11), t(13), true); meter.classList.remove("is-still");
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
@@ -291,7 +303,8 @@ export function setup(o) {
       // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
       // 1 % of speech and most of the noise that got through the gate)
       const conf = res.conf?.[0] ?? 0;
-      const found = conf < -1.25 ? { nothing: true } : await o.heard(res.nbest);
+      // (the page's own model weighs names that sound alike against the recording; the phone's recogniser cannot)
+      const found = conf < -1.25 ? { nothing: true } : await o.heard(res.nbest, own ? {} : { score: weigh });
       o.log?.({ rec: r, res, found });
       if (!found || found.nothing) { say("info", "", t(16)); return; }
       // (words that name no place and read like a sentence: said so, not put into the field)
@@ -456,7 +469,24 @@ export function setup(o) {
     if (tr === "sure" && found.b?.u?.kind === "names" && found.items[0].e !== found.b.u.hits[0].e) tr = "confirm";
     let f = found, confirmed = false;
     const prior = { prior: found.b?.u?.hits || [], priorHyps: nbest };
-    if (tr === "confirm") {
+    // (two names that sound alike: both need their row, a street without the house number said has none)
+    const two = tr === "pair" ? found.b.u.ask.map((e) => found.items.find((it) => it.e === e)) : null;
+    if (two && !two.every(Boolean)) tr = "confirm";
+    if (tr === "pair") {
+      // "Meinst du Feldstraße oder Waldstraße?": answered by a number, "ja" / "nein", the place or a tap
+      const fc0 = await districtsOf();
+      const pc = D.pairOf(two, { lang: o.lang, district: (p) => districtAt(fc0, p) });
+      showList(two); number(2);
+      const buttons = two.map((it, i) => [String(i), it.name]);
+      let a = await ask(pc.say, { buttons, hint: T.hintPair }), w = a.tap ? { pick: +a.tap } : D.whichOf(a.readings, pc.choices);
+      if (!w && budget > 0) { a = await ask(D.repeatQuestion(2, o.lang), { buttons, hint: T.hintPair }); w = a.tap ? { pick: +a.tap } : D.whichOf(a.readings, pc.choices); }
+      if (!w || w.cancel) return finish(w ? "cancel" : "list", () => showList(found.items));
+      const pick = two[w.any ? 0 : w.pick];
+      rows().forEach((b, j) => b.classList.toggle("vs-chosen", two[j] === pick));
+      await new Promise((r) => setTimeout(r, 500));
+      check();
+      f = { ...found, items: [pick] }; confirmed = true;
+    } else if (tr === "confirm") {
       const top = f.items[0];
       showList(f.items.slice(0, 1));
       const a = await ask(T.confirm.replace("{name}", top.name), { buttons: [["yes", T.yes], ["no", T.no]], hint: T.hintYes });
