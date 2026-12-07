@@ -659,7 +659,10 @@
   "Als Navigations-App": "Navigointiappina",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigointi ja kyydissä olo puhuvat edelleen, myös iPhone taskussa. Musiikki hiljenee hetkeksi.",
   "iPhone-Stimme verwenden": "Käytä iPhonen ääntä",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny vocan sijaan puhuu Applen ääni. Se kuulostaa erilaiselta ja lausuu joitakin paikan- ja kadunnimiä väärin."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny vocan sijaan puhuu Applen ääni. Se kuulostaa erilaiselta ja lausuu joitakin paikan- ja kadunnimiä väärin.",
+  "Nur Aussicht": "Vain näkymä",
+  "Alles wieder zeigen": "Näytä kaikki taas",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vain näkymä. Napauta näkymää, niin kaikki näkyy taas."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

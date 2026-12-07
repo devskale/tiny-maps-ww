@@ -659,7 +659,10 @@
   "Als Navigations-App": "ナビゲーション App として",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone をポケットに入れていても、ナビと乗車案内は話し続けます。そのとき音楽は少し小さくなります。",
   "iPhone-Stimme verwenden": "iPhone の声を使う",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca の代わりに Apple の声が話します。聞こえ方が異なり、一部の地名や通り名を正しく読みません。"
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca の代わりに Apple の声が話します。聞こえ方が異なり、一部の地名や通り名を正しく読みません。",
+  "Nur Aussicht": "景色だけ",
+  "Alles wieder zeigen": "すべて再表示",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "景色だけを表示中。画面をタップするとすべて再表示されます。"
  },
  "cats": {
   "sehenswert": "観光スポット",

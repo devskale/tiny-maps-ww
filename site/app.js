@@ -1920,8 +1920,12 @@ onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoo
 
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
+// (navTilt: a navigation is starting and will tilt the map. The houses stand up with the tap, not as the tilt passes
+// eight degrees a fifth of a second into the flight: showing a layer makes the map work every tile through again,
+// and that came in the middle of the move)
+let navTilt = false;
 function setBuildings() {
-  const tilted = map.getPitch() > 8;
+  const tilted = navTilt || map.getPitch() > 8;
   mode.setAttribute("aria-pressed", String(tilted));
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
@@ -2690,6 +2694,7 @@ function placeCard() {
   else { card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px"; card.style.right = "auto"; }
   if (at.b != null) { card.style.bottom = Math.max(0, Math.round(at.b)) + "px"; card.style.top = "auto"; }
   else { card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px"; card.style.bottom = "auto"; }
+  if (typeof riding !== "undefined" && riding) rideSignFit();
 }
 addEventListener("resize", placeCard);
 {
@@ -4331,6 +4336,7 @@ function adLine(ad) {
   el.replaceChildren(sq, text);
   el.hidden = false;
 }
+let stopTapAt = 0;         // when a finger last picked a stop to get off at (its click after it does nothing)
 let cardRedraw = null;     // draws that card's list again at once (the apps: the stop to get off at was chosen)
 function showVehicle(v) {
   closeCard();
@@ -4377,15 +4383,28 @@ function showVehicle(v) {
       shown = sig;
       const row = (x, cls) => {
         const r = document.createElement("div"); r.className = "stop " + cls;
-        // pointed at in the list: the station marked on the map; clicked: the map goes there
-        r.addEventListener("mouseenter", () => markStop(x.pos));
-        r.addEventListener("mouseleave", () => markStop(null));
+        // pointed at in the list with a mouse: the station marked on the map; clicked: the map goes there. (Only a
+        // mouse: on an iPhone a marker added by the hover a tap first makes ate that tap's click, so a stop's name
+        // took two taps)
+        r.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") markStop(x.pos); });
+        r.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") markStop(null); });
         const exit = choosing && !x.past && appRide.exit === x.i;
         if (choosing && !x.past) {
-          // (a tap picks it as the stop to get off at, a second tap takes the choice back)
+          // (a tap anywhere on the row, its dot, name or time, picks it as the stop to get off at, a second tap takes
+          // the choice back. A finger's tap is taken as it lifts, within 10 px and 600 ms, so a sheet that moved a
+          // pixel under it, or a click the phone never sends, loses no tap; its click after it then does nothing)
           r.classList.add("is-choice"); r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(exit));
+          let down = null;
           const pick = () => setRideExit(exit ? null : x.i);
-          r.addEventListener("click", pick);
+          r.addEventListener("pointerdown", (e) => { down = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+          r.addEventListener("pointerup", (e) => {
+            const d = down; down = null;
+            if (!d || d.id !== e.pointerId || performance.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+            stopTapAt = performance.now(); pick();
+          });
+          r.addEventListener("pointercancel", () => { down = null; });
+          // (the list is drawn anew by the pick: the click that follows the tap, wherever it lands, is the same tap)
+          r.addEventListener("click", () => { if (performance.now() - stopTapAt > 800) pick(); });
           r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
         } else r.addEventListener("click", () => { stopFollow(); if (riding) stopRide(); map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }); });
         if (exit) r.classList.add("is-exit");
@@ -4503,7 +4522,7 @@ let following = null;
 // so a followed vehicle moves with it; never below 0 or above 60 % of the screen
 function cardPad() {
   const card = $("card");
-  if (card.hidden || innerWidth > 640) return 0;
+  if (card.hidden || innerWidth > 640 || document.body.classList.contains("view-only")) return 0;
   const top = card._sheetTop ?? card.getBoundingClientRect().top;
   return Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - top)));
 }
@@ -4511,7 +4530,7 @@ function cardPad() {
 // followed vehicle into the free part on its left
 function deskPad() {
   const card = $("card");
-  if (card.hidden || innerWidth <= 640) return 0;
+  if (card.hidden || innerWidth <= 640 || document.body.classList.contains("view-only")) return 0;
   const box = map.getContainer().getBoundingClientRect(), r = card.getBoundingClientRect();
   if (r.left > box.left + box.width / 2 + 40 || r.right < box.left + box.width / 2) return 0;
   return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
@@ -4567,9 +4586,11 @@ function followGate(on) {
   if (g.own) return;
   const own = (g.own = map.triggerRepaint);
   map.triggerRepaint = function () {
-    if (!(following?.every > 0)) return own.call(map);
+    // (riding along too, see startRide's step; and a navigation's camera, see navFrame)
+    const every = following ? following.every : riding ? riding.every : nav.on ? nav.every : 0;
+    if (!(every > 0)) return own.call(map);
     g.held = true;
-    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, following.every + 100);
+    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, every + 100);
   };
 }
 function followPaint() {
@@ -4775,7 +4796,7 @@ function followStep(ts) {
   if (moving) f.handAt = now;
   // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
   const was = f.every > 0;
-  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : 33;
   f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
@@ -4971,18 +4992,35 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  viewOnlyFor();
   hashQuiet(true);
   followButton();
   // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   rideFoldButton();
+  // (the sign and the card kept apart, as either changes its size, see rideSignFit)
+  riding.fit = new ResizeObserver(() => rideSignFit());
+  riding.fit.observe(sign); riding.fit.observe($("card"));
   $("cardRide").textContent = tr(APP ? "Fahrt beenden" : "Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
   $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
   camLimits();
-  const step = () => {
+  const step = (ts) => {
     if (!riding) return;
+    // (on a phone thirty frames a second, as flying along keeps to, and twenty on Sparsam anywhere; every frame the
+    // screen has with "60 fps" chosen, on a computer, and while a hand looks round or zooms (and half a second after).
+    // Before, a phone drew the whole map on every screen frame, in the driver's view at one and a half times the
+    // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
+    const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
+    if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
+    // (cool or no longer: the driver's and the side view drawn finer or not from now, see egoSharp)
+    const cold = cool();
+    if (cold !== riding.cold) { riding.cold = cold; if (riding.ego || riding.side) egoSharp(true); }
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cold ? 50 : PHONE_COOL ? 33 : 0;
+    if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
+    riding.stepAt = at0;
+    followGate(true);
     const vehicles = vehOf(riding.key);
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
@@ -5005,7 +5043,7 @@ function startRide(v) {
       }
     }
     if (at) {
-      riding.lost = 0;
+      riding.lostAt = 0;
       const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
@@ -5016,13 +5054,14 @@ function startRide(v) {
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
       const pinching = performance.now() - (riding.pinchAt || 0) < 250;
-      if (riding.free || (pinching && (riding.ego || riding.side))) {}
+      if (riding.free || (pinching && (riding.ego || riding.side))) { riding.sent = null; }
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
         // (the eye at 3 m at least: lower down, MapLibre's choice of tiles for a view that flat sometimes left the
         // ground in front empty, the picture's own colour under the houses; not in a driver's cab, whose eye is the driver's)
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], riding.cab ? c.alt : Math.max(3, c.alt), riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
+        const alt = riding.cab ? c.alt : Math.max(3, c.alt), cb = riding.bear + (riding.lookB || 0), cp = 84 + (riding.lookP || 0) + (riding.cab?.rest || 0);
+        rideCam(riding, [c.lng, c.lat, alt, cb, cp], () => map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], alt, cb, cp)));
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -5034,12 +5073,16 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        const zoom = back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch = back ? back.p + (55 - back.p) * e : 55;
+        if (pinching) riding.sent = null;
+        rideCam(riding, [center[0], center[1], zoom, pitch, riding.bear, riding.padS], () => map.jumpTo({ center, zoom, pitch, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } }));
       }
     // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
     // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
     // the ride is over
-    } else if (++riding.lost > 180 && !appRideFor(riding.v)) { stopRide(); return; }
+    } else if (at0 - (riding.lostAt ||= at0) > 3000 && !appRideFor(riding.v)) { stopRide(); return; }
+    // (this step's frame, and what the gate held for it)
+    if (followGate.held) followPaint();
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
@@ -5079,7 +5122,8 @@ function sideCam(r, now, dt) {
   const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
   const pitch = Math.max(0, Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0)));
-  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+  const sb = r.sbear - 90 * g + (r.lookB || 0);
+  rideCam(r, [c.lng, c.lat, c.alt, sb, pitch], () => map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, sb, pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }));
 }
 // (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
 // there and from 16 m behind to 32 m ahead (the camera moves on with it: a house coming up lifts it in time, a cross
@@ -5235,6 +5279,15 @@ function egoSmooth(r, at, now) {
   s.lng += x / kx; s.lat += y / ky;
   return s;
 }
+// the ride's camera, placed only where it changed: at a stop the vehicle stands and so does the camera, and placing it
+// again drew the whole map anew for the same picture (as following leaves it, see followStep). A hand or an ease
+// moving the map: placed as before. sig: where and how it looks, the first two in degrees
+function rideCam(r, sig, place) {
+  const was = r.sent;
+  if (was && !map.isMoving() && was.length === sig.length && sig.every((x, i) => Math.abs(x - was[i]) < (i < 2 ? 1e-9 : 1e-3))) return;
+  r.sent = sig;
+  try { place(); } catch {}
+}
 /* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
    kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
    Miniatur's roof key colours at every lid's edge into colours no lid has; drawn finer, each pixel stays one colour
@@ -5242,7 +5295,7 @@ function egoSmooth(r, at, now) {
    when saving power, and never more than about 8 million pixels */
 let egoRatio = 0;
 function egoSharp(on) {
-  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
+  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData() && !cool();
   if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
   const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
@@ -5258,17 +5311,18 @@ async function railsNear(on) {
 }
 if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
+if (new URLSearchParams(location.search).has("test")) window.__ride = () => riding && { key: riding.key, lost: riding.lost, ego: !!riding.ego, at: vehOf(riding.key)?.ride(riding.key) || null, st: vehOf(riding.key)?.state(riding.key) || null, turned: vehOf(riding.key)?.turnedInto?.(riding.key) ?? null };
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
 // hands back the look's rest (riding.cab.rest). Without one, or on any failure, the driver's view stays as it was
 async function rideCab(on) {
-  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; return; }
+  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; roomButton(null); return; }
   if (!riding || riding.cab || rideCab.failed) return;
   const r = riding, m = await import(`./cabs.mjs?v=${V}`).catch((e) => { console.warn("cab", e); return null; });
   if (!m || riding !== r || !r.ego || r.cab) return;
   try {
     if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
-    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST });
+    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST, onMode: roomButton });
   } catch (e) { console.warn("cab", e); rideCab.failed = true; }
 }
 /* the views while riding along: from above ("top"), from the driver's seat ("ego") or from the side ("side": standing
@@ -5279,6 +5333,44 @@ function rideLabels() {
   const sv = $("cardSide");
   sv.setAttribute("aria-pressed", String(!!riding?.side)); sv.setAttribute("aria-label", tr("Seitenansicht"));
   sv.title = tr(riding?.side ? "Von oben" : "Seitenansicht");
+  rideRowFit();
+}
+// the driver's cab or the passenger room: a square with a seat in the ride's row of buttons, beside the side view's,
+// pressed while the passenger room is shown; only while the 3D cab is on and its family has a room (site/cabs.mjs
+// tells, see rideCab). It was a switch of two words under the stop sign, in the middle of a phone's screen
+function roomButton(o) {
+  const b = $("cardRoom");
+  if (!b) return;
+  const show = !!(o?.on && o.inside && riding?.ego);
+  b.setAttribute("aria-pressed", String(show && o.mode === "inside"));
+  b.setAttribute("aria-label", tr("Fahrgastraum")); b.title = tr(show && o.mode === "inside" ? "Führerstand" : "Fahrgastraum");
+  b.onclick = () => riding?.cab?.setMode(riding.cab.mode === "inside" ? "cab" : "inside");
+  if (b.hidden === !show) return;
+  b.hidden = !show;
+  rideRowFit();
+}
+// riding along the row holds up to four buttons (Aussteigen, the view, the room, the side view): on a narrow phone, or
+// in a language with longer words, the words a little smaller, then on two lines at their spaces (as followButton)
+function rideRowFit() {
+  const row = $("cardRide").parentElement;
+  if (!riding) return;
+  row.classList.remove("snug", "wrap");
+  const r = row.getBoundingClientRect();
+  if (!r.width) return;
+  const right = r.right - parseFloat(getComputedStyle(row).paddingRight || 0) + 0.5;
+  const over = () => [...row.children].some((x) => !x.hidden && (x.getBoundingClientRect().right > right || x.scrollWidth > x.clientWidth + 1));
+  if (over()) { row.classList.add("snug"); if (over()) row.classList.add("wrap"); }
+}
+// the driver's view folds the ride's card to its head and its buttons on a phone-sized screen, for every vehicle (with
+// a 3D cab or without one, the U6's): the view is free, the buttons stay at hand. Leaving the seat unfolds it again,
+// unless the person folded or unfolded it by hand meanwhile; their own choice for the card (tv-ride-fold) stays as it was
+function egoFold(on) {
+  const card = $("card"), b = $("cardFold");
+  if (!riding || !b?._set) return;
+  const folded = card.classList.contains("ride-fold"), small = Math.min(innerWidth, innerHeight) < 600;
+  const set = (k) => (card._sheet ? card._sheet.change(() => b._set(k)) : b._set(k));
+  if (on && small && !folded) { set(true); riding.egoFolded = true; }
+  else if (!on && riding.egoFolded) { riding.egoFolded = false; if (folded) set(false); }
 }
 function setView(view) {
   if (!riding) return;
@@ -5291,6 +5383,7 @@ function setView(view) {
   egoSharp(low);
   railsNear(low);
   rideCab(view === "ego");
+  egoFold(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
@@ -5328,6 +5421,24 @@ function camLimits() {
   if (map.getMaxPitch() !== p) map.setMaxPitch(p);
   if (map.getMaxZoom() !== z) map.setMaxZoom(z);
 }
+// the stop sign and the ride's card never lie over each other (Bogen "Mitfahren: Fahrersicht und nur Aussicht"). On a
+// phone the sign's foot is --ride-sign-b, and the card pulled up to its full height ends 8 px under it (app.css); on a
+// computer, where both stand at the top, a card that would reach under the sign moves down below it (below-sign),
+// moved there by hand too. Run as either changes its size, the window its size, or the card is put down
+function rideSignFit() {
+  const sign = riding?.sign, card = $("card");
+  if (!sign?.isConnected) return;
+  const s = sign.getBoundingClientRect(), top = $("app").getBoundingClientRect().top;
+  document.documentElement.style.setProperty("--ride-sign-b", Math.round(s.bottom - top) + "px");
+  card.classList.remove("below-sign");
+  let hit = false;
+  if (innerWidth > 640 && !card.hidden) {
+    const c = card.getBoundingClientRect();
+    hit = c.left < s.right + 8 && c.right > s.left - 8 && c.top < s.bottom + 8 && c.bottom > s.top - 8;
+  }
+  card.classList.toggle("below-sign", hit);
+}
+addEventListener("resize", () => { if (riding) rideSignFit(); });
 // riding along: the card's list of stops folds away with a tap on the chevron in its head (kept), so the view is free
 function rideFoldButton() {
   const card = $("card");
@@ -5335,10 +5446,10 @@ function rideFoldButton() {
   if (!b) {
     b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
     b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); card._sheet ? card._sheet.change(() => setFold(k)) : setFold(k); });
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); if (riding) riding.egoFolded = false; card._sheet ? card._sheet.change(() => b._set(k)) : b._set(k); });
     $("cardClose").before(b);
   }
-  const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
+  const setFold = b._set = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
   setFold(localStorage.getItem("tv-ride-fold") === "on");
 }
 // riding in the driver's or the side view: the blips and saved places off the map (drawn over everything, they shone
@@ -5360,13 +5471,17 @@ function rideBlips(on) {
 function stopRide() {
   if (!riding) return;
   setView("top");
-  $("cardEgo").hidden = true; $("cardSide").hidden = true;
+  $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
+  $("cardRide").parentElement.classList.remove("snug", "wrap");
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
+  riding.fit?.disconnect(); $("card").classList.remove("below-sign"); document.documentElement.style.removeProperty("--ride-sign-b");
   $("rideRecenter").hidden = true;
   const pad = riding.pad;
   riding = null;
+  if (!following) followGate(false);
   document.body.classList.remove("riding");
+  viewOnlyFor();
   hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   rideBlips(false);
@@ -5402,6 +5517,7 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
     // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.handAt = performance.now();
     riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1 - (riding.cab?.rest || 0), look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
@@ -5409,6 +5525,56 @@ $("rideRecenter").addEventListener("click", () => {
   for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => { look = null; });
 }
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); if (flying && e.key === "Escape") stopFly(); });
+
+/* ---------- only the view ("Nur Aussicht", Bogen "Mitfahren: Fahrersicht und nur Aussicht"): riding or flying along,
+   one small button top right (riding: the first of the camera's buttons; flying: in the strip, beside its fold)
+   hides everything over the view, the card, the stop sign, the strips, the buttons, the radar and the footer, and
+   stays as the one way back, pressed. A tap on the view (not a drag, which looks round, nor a pinch) or Escape brings
+   it all back. Kept for the session: the next ride or flight starts the way the last one was left ---------- */
+const VIEW_ONLY_KEY = "tv-view-only";
+let viewOnlyTold = false;
+function setViewOnly(on, quiet = false) {
+  on = !!on && !!(riding || flying);
+  const was = document.body.classList.contains("view-only");
+  document.body.classList.toggle("view-only", on);
+  const label = tr(on ? "Alles wieder zeigen" : "Nur Aussicht");
+  for (const b of document.querySelectorAll("#viewOnly, .fly-view-only")) { b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", label); b.title = label; }
+  if (quiet) return;
+  try { sessionStorage.setItem(VIEW_ONLY_KEY, on ? "on" : "off"); } catch {}
+  // (once a session, the way back said; the note itself goes after its few seconds)
+  if (on && !was && !viewOnlyTold) { viewOnlyTold = true; flash(tr("Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.")); }
+  if (!on && was) followButton();
+}
+// a ride or a flight begins (as the session left it) or ends (all shown again, the session's choice kept)
+function viewOnlyFor() {
+  let keep = false;
+  try { keep = sessionStorage.getItem(VIEW_ONLY_KEY) === "on"; } catch {}
+  if (riding || flying) { viewOnlyTold ||= keep; setViewOnly(keep, true); } else setViewOnly(false, true);
+}
+$("viewOnly")?.addEventListener("click", () => setViewOnly(!document.body.classList.contains("view-only")));
+{
+  // (on the map's own box, before MapLibre's: the tap that brings the buttons back opens nothing under it)
+  const box = map.getContainer(), downs = new Map();
+  let tap = null, swallow = 0;
+  box.addEventListener("pointerdown", (e) => {
+    downs.set(e.pointerId, e);
+    tap = document.body.classList.contains("view-only") && downs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+  }, true);
+  box.addEventListener("pointermove", (e) => { if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null; }, true);
+  const up = (e) => {
+    downs.delete(e.pointerId);
+    if (e.type !== "pointerup" || tap?.id !== e.pointerId || performance.now() - tap.t > 600) { if (tap?.id === e.pointerId) tap = null; return; }
+    tap = null; swallow = performance.now();
+    setViewOnly(false);
+  };
+  box.addEventListener("pointerup", up, true); box.addEventListener("pointercancel", up, true);
+  box.addEventListener("click", (e) => { if (performance.now() - swallow < 800) { swallow = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+// (Escape leaves the view on its own first; a second Escape ends the ride or the flight)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !document.body.classList.contains("view-only")) return;
+  e.stopImmediatePropagation(); setViewOnly(false);
+}, true);
 
 /* ---------- flying along with an aircraft ("Mitfliegen") ----------
    As riding along with a tram: the camera follows the aircraft where it is drawn (air.poseNow: the same dead-reckoned
@@ -5458,6 +5624,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
     flying.cabin.mute(!flySound());
   }).catch(() => {});
   flyView(view);
+  viewOnlyFor();
   flying.raf = requestAnimationFrame(flyStep);
   return true;
 }
@@ -5594,6 +5761,7 @@ function stopFly(quiet = false, note = "") {
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  viewOnlyFor();
   removeEventListener("pointerdown", wakeCabin, true);
   flyQuiet(false);
   try { map.jumpTo({ elevation: 0 }); } catch {}
@@ -5638,7 +5806,12 @@ function buildFlyHud() {
   // remembered it starts folded in the cockpit on a phone)
   const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
   fold.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9 L7 5 L11 9"/></svg>';
-  head.append(fold);
+  // (only the view: the same as the camera's first button while riding along, see setViewOnly; a tap on it does not fold
+  // the strip)
+  const only = el("button", "fly-view-only"); only.type = "button";
+  only.innerHTML = $("viewOnly")?.innerHTML || "";
+  only.addEventListener("click", (e) => { e.stopPropagation(); setViewOnly(!document.body.classList.contains("view-only")); });
+  head.append(only, fold);
   hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k, true); });
   f.fold = fold;
   cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
@@ -6132,6 +6305,27 @@ function flyStrip(a) {
 // low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
 // gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
 // whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+/* "cool": the camera led by the map (following, riding or flying along, navigating) steps twenty times a second
+   instead of thirty, as on Sparsam, and the driver's view is not drawn finer, while
+   - the battery is low (under 20 % and not charging, where the browser tells: Chrome on Android; Safari does not), or
+   - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
+     cool: true }; the apps can send it from the system's thermal state), or
+   - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
+   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+function cool() {
+  const now = performance.now();
+  // (asked with every step of such a camera: more than five seconds without one starts the count again)
+  if (now - (cool.seen || 0) > 5000) cool.since = now;
+  cool.seen = now;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+}
+try {
+  navigator.getBattery?.().then((b) => {
+    const set = () => { cool.low = !b.charging && b.level <= 0.2; };
+    set(); b.addEventListener("levelchange", set); b.addEventListener("chargingchange", set);
+  }).catch(() => {});
+} catch { /* not told */ }
+addEventListener("tinymaps", (e) => { if (e.detail?.kind === "device.heat") cool.app = !!e.detail.cool; });
 // a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
 // (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
 const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
@@ -6226,7 +6420,7 @@ function flyStep(ts) {
   // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
   // finger; on "eco" twenty)
   const fps = localStorage.getItem("tv-fps");
-  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" || cool() ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
@@ -9163,11 +9357,12 @@ function navFrame(ts) {
   // the screen's own frames with half a frame to spare
   const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
   glide.prevTs = ts;
-  const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  // (the flight in as the navigation starts: every frame the screen has, for its two seconds)
+  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" || cool() ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
   const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
-  if (!stepGlide(dt, performance.now())) return;
+  if (!stepGlide(dt, performance.now())) { nav.every = 0; return; }
   const p = glide.pos;
   // the dot: its size grows with the zoom as the map's own one did, a thing on the street
   const z = map.getZoom(), px = Math.round(32 * Math.max(1, 1.4 + (z - 14) * 0.3) * 2) / 2;
@@ -9177,7 +9372,8 @@ function navFrame(ts) {
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
-  if (hand) glide.hand = true;
+  // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
+  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
     // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
     glide.hand = false;
@@ -9190,20 +9386,39 @@ function navFrame(ts) {
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
     // (the view chosen with the button over the bar sets the targets: see "the camera's views")
-    const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null;
-    // (for 3 s after a new view or a new frame of the whole route quicker: a big step, out to the route and back in,
-    // in some 2 s instead of 5)
-    glide.zoom += (Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(performance.now() - navView.at < 3000 ? 0.45 : 1.2);
-    glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
-    glide.camH = (glide.camH + angleTo(glide.camH, aim.north ? 0 : glide.h) * k(0.6) + 360) % 360;
+    const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null, headTo = aim.north ? 0 : glide.h, to = fit ? fit.c : p;
+    const zoomTo = Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff));
     glide.padTop ??= navPad().top;
     glide.padTop += (navPad().top + aim.lift - glide.padTop) * k(0.6);
-    const to = fit ? fit.c : p;
     let c = to;
-    if (glide.blend < 1) {
-      glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
-      const e = 1 - (1 - glide.blend) ** 3;
-      c = [glide.from[0] + (to[0] - glide.from[0]) * e, glide.from[1] + (to[1] - glide.from[1]) * e];
+    if (glide.blend < 1 && !reduceMotion) {
+      // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
+      // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
+      // its fastest: the map turned ten degrees and tilted five in the first frame, at thirty frames a second, with
+      // the map's own frames drawn in between.) Longer the further it zooms and turns, 1.2 to 2.4 s. The direction
+      // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
+      // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
+      // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
+      // (the same move takes the camera to another view, and to the next frame of the whole route)
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
+      I.t += dt;
+      I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
+      const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
+      glide.zoom = I.z + (zoomTo - I.z) * e;
+      glide.pitch = I.p + (aim.pitch - I.p) * e;
+      glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows;
+      // zooming out, as to the whole route, the way shrinks on the screen by itself)
+      const left = zoomTo < I.z ? 1 - e : Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [to[0] + (I.c[0] - to[0]) * left, to[1] + (I.c[1] - to[1]) * left];
+      if (u >= 1) glide.intro = null;
+    } else {
+      glide.blend = 1; glide.intro = null;
+      glide.zoom += (zoomTo - glide.zoom) * k(1.2);
+      glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, headTo) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
     if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01 || Math.abs(o[5] - glide.padTop) > 0.5) {
@@ -9212,12 +9427,29 @@ function navFrame(ts) {
       drew = true;
     }
   }
+  // (through the middle of the flight in the map asks for no new tiles: see navTiles)
+  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
-  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later)
-  if (drew) map.redraw();
+  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
+  // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
+  // its own it came between two of the camera's frames, up to sixty frames a second with every other one the same view)
+  nav.every = nav.follow && !hand ? Math.max(17, every) : 0;
+  if (nav.every) followGate(true);
+  const held = followGate.held;
+  if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
+  if (drew || held) map.redraw();
   navTexts(false);
+}
+// the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
+// level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
+// most of them for a view already left). Held from the flight's second frame to two thirds of the way, it flies over
+// the tiles it has and then loads only those of the view it lands in (warmed before, see navWarmTiles)
+function navTiles(hold) {
+  if (!!glide.tilesHeld === hold) return;
+  glide.tilesHeld = hold;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -9340,8 +9572,26 @@ function unlockAudio() {
 // the GPS gets ready while the route is on screen with "Los": the first precise fix is there before the drive starts
 // (a few minutes at most, and only once the position was allowed)
 let warm = 0, warmUntil = 0, warmLast = null;
+// the map's tiles around where a navigation will start, fetched while the route is looked at (with "Los" on the
+// screen): the flight in then finds them in the browser's cache instead of waiting for the network half way down
+function navWarmTiles() {
+  try {
+    if (!bg.tpl || !player.pos || saveData()) return;
+    for (const [z, r] of [[14, 1], [13, 0]]) {
+      const [cx, cy] = lonLatToTile(z, player.pos[0], player.pos[1]);
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
 function gpsWarm(on) {
   if (on && !warm && player.pos && !nav.on) {
+    navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
@@ -9361,9 +9611,10 @@ async function startNav() {
   nav.fps = localStorage.getItem("tv-fps") || "30";
   Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
-  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
+  navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
@@ -9396,6 +9647,8 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
   puck.remove(); glide.hidden = true;
   showPlayer();
@@ -9557,18 +9810,20 @@ const NAV_VIEWS = [
   ["nord", "2D Norden oben", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10.5V5.5l4 5v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 12.6l1.6 6.2-3.3-1.4-2.8 2.2z" fill="currentColor"/>'],
   ["route", "Ganze Route", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18v-5h6V8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/>'],
 ];
-const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitS: 0, fitAt: 0, t: 0, at: 0 };
+const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitOf: null, fitS: 0, fitAt: 0, t: 0 };
 // what a view asks of the camera: zoom steps from the one for this speed (dz), tilt, north up, and how much lower on
 // the screen the dot sits (lift: px more padding at the top)
+const navLift = () => (navLift.v ??= Math.max(0, Math.min(innerWidth <= 640 ? 220 : 160, innerHeight - navPad().top - navPad().bottom - 200)));
+addEventListener("resize", () => { navLift.v = null; });
 function viewAim() {
   const v = navView.v;
-  if (v === "nah") return { dz: 1, pitch: 62, north: false, lift: innerWidth <= 640 ? 220 : 160 };
+  if (v === "nah") return { dz: 1, pitch: 62, north: false, lift: navLift() };
   if (v === "2d") return { dz: -0.5, pitch: 0, north: false, lift: 0 };
   if (v === "nord" || v === "route") return { dz: -0.5, pitch: 0, north: true, lift: 0 };
   if (v === "auto") {
     // the way to the next turn: far (a long straight) up to 1.2 steps further out and flatter, near it 0.6 closer and
     // steeper; smoothly in between, so the zoom never swings a whole step back and forth (and the tiles with it)
-    const s = glide.mode === "route" ? glide.s : nav.done ?? 0, d = nav.next ? nav.next.at - s : 1e9;
+    const s = glide.mode === "route" ? glide.s : nav.done ?? 0, d = (nav.next ? nav.next.at : nav.cum?.[nav.cum.length - 1] ?? 1e9) - s;
     const [near, far] = nav.profile === "car" ? [180, 1000] : nav.profile === "bike" ? [70, 400] : [35, 200];
     const t = Math.max(0, Math.min(1, (d - near) / (far - near)));
     return { dz: 0.6 - 1.8 * t, pitch: 60 - 15 * t, north: false, lift: 0 };
@@ -9578,7 +9833,8 @@ function viewAim() {
 // the whole way still to go, between the bars: worked out again every 200 m of it (at most every 2 s), not in every
 // frame; the camera glides to a new frame (the centre over 0.9 s, the zoom as always)
 function routeFit() {
-  if (!nav.route || !glide.pos || nav.cum?.length !== nav.route.line.length) return navView.fit;
+  if (!nav.route || !glide.pos || nav.cum?.length !== nav.route.line.length) return navView.fitOf === nav.route ? navView.fit : null;
+  if (navView.fitOf !== nav.route) navView.fit = null;
   const s = glide.mode === "route" ? glide.s : nav.done ?? 0, now = performance.now();
   if (navView.fit && (Math.abs(s - navView.fitS) < 200 || now - navView.fitAt < 2000)) return navView.fit;
   const L = nav.route.line, from = routeAt(s, glide.i).i + 1, rad = Math.PI / 180;
@@ -9593,9 +9849,9 @@ function routeFit() {
   const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
   const had = navView.fit;
   navView.fit = { c: [xm * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * ym))) / rad], z: Math.max(3, Math.min(17.5, z)) };
-  navView.fitS = s; navView.fitAt = now; navView.at = now;
+  navView.fitS = s; navView.fitAt = now; navView.fitOf = nav.route;
   // (a pinch in this view holds until the next frame of the route)
-  if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, from: [glide.cam[0], glide.cam[1]] }); }
+  if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, intro: null }); }
   return navView.fit;
 }
 // the button over the bar's right end (the speed is on its left), its list above it, and the chosen view's name
@@ -9617,10 +9873,17 @@ function showNavView() {
 }
 function navViews(open) {
   navViewMenu.hidden = !open; navViewBtn.setAttribute("aria-expanded", String(open));
-  if (open) { navMenu(false); (navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button"))?.focus({ preventScroll: true }); }
+  $("navBottom").classList.toggle("views-open", open);
+  if (!open) return;
+  navMenu(false);
+  // (as tall as the screen has room for over the button, the rest scrolls: a phone turned sideways, large text)
+  navViewMenu.style.maxHeight = "";
+  const r = navViewMenu.getBoundingClientRect(), scale = r.height / (navViewMenu.offsetHeight || 1) || 1;
+  if (r.top < 8) navViewMenu.style.maxHeight = Math.floor((r.bottom - 8) / scale) + "px";
+  (navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button"))?.focus({ preventScroll: true });
 }
 function setNavView(v) {
-  navView.v = v; navView.fit = null; navView.at = performance.now();
+  navView.v = v; navView.fit = null;
   try { localStorage.setItem("tv-navview", v); } catch {}
   showNavView();
   // a pinch's own zoom belonged to the old view; the camera glides on from where it is (and back onto you, if you
@@ -9628,7 +9891,7 @@ function setNavView(v) {
   nav.zoomOff = 0;
   if (nav.on) {
     nav.follow = true; $("navRecenter").hidden = true;
-    Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
+    Object.assign(glide, { blend: 0, intro: null, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
   }
   navViewName.textContent = tr(NAV_VIEWS.find(([k]) => k === v)[1]); navViewName.hidden = false;
   clearTimeout(navView.t); navView.t = setTimeout(() => { navViewName.hidden = true; }, 1500);
@@ -9636,8 +9899,10 @@ function setNavView(v) {
 showNavView();
 navViewBtn.addEventListener("click", () => navViews(navViewMenu.hidden));
 navViewMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (!b) return; navViews(false); setNavView(b.dataset.view); navViewBtn.focus({ preventScroll: true }); });
-// (it closes with a tap beside it or Escape, as "Mehr" does; the arrow keys walk the list)
-addEventListener("pointerdown", (e) => { if (!navViewMenu.hidden && !navViewMenu.contains(e.target) && !navViewBtn.contains(e.target)) navViews(false); }, true);
+// (it closes with a tap beside it or Escape, as "Mehr" does; the arrow keys walk the list. A tap beside it lands on the
+// bar's catcher, app.css .nav-bottom.views-open::after, and never reaches the map)
+addEventListener("pointerdown", (e) => { if (!navViewMenu.hidden && !$("navBottom").contains(e.target)) navViews(false); }, true);
+$("navBottom").addEventListener("click", (e) => { if (!navViewMenu.hidden && !navViewMenu.contains(e.target) && !navViewBtn.contains(e.target)) navViews(false); });
 addEventListener("keydown", (e) => {
   if (navViewMenu.hidden) return;
   if (e.key === "Escape") { e.stopImmediatePropagation(); navViews(false); navViewBtn.focus(); return; }

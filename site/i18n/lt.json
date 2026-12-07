@@ -659,7 +659,10 @@
   "Als Navigations-App": "Kaip navigacijos programa",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija ir važiavimas toliau kalba, net su iPhone kišenėje. Muzika trumpam patyla.",
   "iPhone-Stimme verwenden": "Naudoti iPhone balsą",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Vietoj tiny voca kalba Apple balsas. Jis skamba kitaip ir kai kuriuos vietovių bei gatvių pavadinimus taria neteisingai."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Vietoj tiny voca kalba Apple balsas. Jis skamba kitaip ir kai kuriuos vietovių bei gatvių pavadinimus taria neteisingai.",
+  "Nur Aussicht": "Tik vaizdas",
+  "Alles wieder zeigen": "Vėl rodyti viską",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tik vaizdas. Bakstelėkite vaizdą, kad vėl būtų rodoma viskas."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

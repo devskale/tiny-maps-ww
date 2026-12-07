@@ -47,6 +47,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
+  free; "Von oben" opens it again as it was
+- The camera in the cabs sits where a driving game's cockpit camera does, a little behind and below the driver's eyes:
+  the road at a natural height and the speed display in the picture, on an upright phone too
+- The switch between the driver's cab and the passenger room is a seat button in the card's row of buttons, no longer
+  in the middle of the screen
+- Nur Aussicht: one button, top right, hides everything over the view while riding or flying along (the card, the
+  stop sign, the strips, the buttons); a tap on the view brings it all back
 - Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
   up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
@@ -191,6 +199,23 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
+- A phone stays cooler with trams, buses and trains on the map: the map is drawn thirty times a second as the
+  settings say, where it was often drawn sixty times (after one slow frame, and while a line's badge faded in or out)
+- Riding along on a phone draws thirty frames a second, as following and flying along do, instead of every frame
+  the screen has: half the work from above and beside the vehicle and in the driver's view. Looking round or zooming
+  is still drawn on every frame, and "60 fps" in the settings keeps every frame throughout
+- Seen from further out, where a tram takes a tenth of a second to cross one pixel, the map is no longer drawn two
+  or three times for the same picture: over the inner city it is drawn about thirteen times a second instead of
+  sixty, close up as before. While the vehicle you ride along with stands at a stop, the camera stands too
+- Starting a navigation flies in smoothly: the map zooms, turns and tilts in one move of about two seconds that
+  starts and ends gently, drawn on every frame the screen has, where each eased on its own at thirty frames a second
+  and jerked at the start. The houses stand up with the tap, and the tiles of the streets it lands in are fetched
+  while you look at the route, so nothing loads in the middle of the move
+- Navigating keeps a phone cooler: the map is drawn thirty times a second as the settings say, where it was drawn
+  close to sixty times with every other picture the same
+- Following, riding or flying along and navigating step down to twenty frames a second by themselves when the
+  battery is low or when one of them has run for ten minutes without a break on a phone, so a long ride does not
+  heat it up; "60 fps" in the settings keeps every frame
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
@@ -199,6 +224,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
+- "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
   where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
   (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)

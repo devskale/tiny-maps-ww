@@ -659,7 +659,10 @@
   "Als Navigations-App": "كتطبيق الملاحة",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "تستمر الملاحة والمرافقة في الإعلان، حتى والـ iPhone في جيبك. تنخفض الموسيقى لحظة.",
   "iPhone-Stimme verwenden": "استخدام صوت iPhone",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "يتحدث صوت Apple بدلًا من tiny voca. يبدو مختلفًا وينطق بعض أسماء الأماكن والشوارع بشكل خاطئ."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "يتحدث صوت Apple بدلًا من tiny voca. يبدو مختلفًا وينطق بعض أسماء الأماكن والشوارع بشكل خاطئ.",
+  "Nur Aussicht": "المنظر فقط",
+  "Alles wieder zeigen": "إظهار كل شيء مجددًا",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "المنظر فقط. المس المنظر لإظهار كل شيء مجددًا."
  },
  "cats": {
   "sehenswert": "معالم سياحية",
