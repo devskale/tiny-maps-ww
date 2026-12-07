@@ -101,7 +101,8 @@ the footer are not inside a landmark, and the page has no `main` and no `h1`.
 
 ### What is wrong
 
-Ordered by how much it shuts people out.
+Ordered by how much it shuts people out. This is the state before the branch; C, D, E and parts of F and G are
+fixed on it (see "Quick wins" at the end).
 
 **A. The map has no text alternative (WCAG 1.1.1, 4.1.2).** The canvas is announced as "Karte von Wien. Ziehen zum
 Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt." That names the
@@ -271,7 +272,7 @@ See "Quick wins" at the end of this page for what was changed and the numbers be
 | --- | --- | --- | --- | --- |
 | 1 | **"In der Nähe": a list of what is around**, as real HTML beside the map: name, kind, distance, direction by the clock, open or closed, step-free or not; filters for stops, toilets, benches; each row opens the card. Reached from the HUD, the settings and a skip link. This is the map's text alternative. | Blind, low vision, keyboard, tremor, cognitive | Very high | M |
 | 2 | **Announce what changes**: one polite live region for the district and street when they change (throttled), results of a search, a route's summary when it arrives, lift outages and disruptions on a trip; an assertive one only for "off the route" and "GPS weak". Turn banner: announce the instruction once, not every distance. Test with VoiceOver and TalkBack. | Blind | High | S to M |
-| 3 | **Access facts on the place card**: wheelchair yes / limited / no (in the data today), then toilets, entrance steps, automatic door from new tags; the "Stimmt etwas nicht?" report gets "Angabe zur Barrierefreiheit" as a reason. | Wheelchair, rollator, prams | High | S for the first line, M with new tags |
+| 3 | **Access facts on the place card**: wheelchair yes / limited / no (done on this branch), then toilets, entrance steps, automatic door from new tags; the "Stimmt etwas nicht?" report gets "Angabe zur Barrierefreiheit" as a reason. | Wheelchair, rollator, prams | High | S for the first line, M with new tags |
 | 4 | **Filters**: "nur rollstuhlgerecht" for any kind, accessible toilets as their own kind, in the link like every filter. | Wheelchair, rollator | High | S |
 | 5 | **A profile "Barrierefreiheit" in the settings**, first group, one master switch and its parts: calm look (no flashing, sirens, camera flights, auto-zoom; fewer moving things), large buttons (48 px), strong contrast (solid panels, ink on pink), plain language, ways without steps, text size up to 200 %, feel the turns. Opens by itself when the system reports reduced motion or more contrast. | Everyone above | High | M |
 | 6 | **Keyboard and switch access to map objects**: Tab into the map steps through the blips and vehicles in view (nearest first), Enter opens the card, the menu key or Shift+F10 opens "Start hier / Ziel hier"; a visible menu button replaces the long press. | Keyboard, tremor, switch users | High | M |
@@ -337,4 +338,37 @@ it: axe-core 4.10.3, Playwright's `ariaSnapshot()`, and the three measurements d
 
 ## Quick wins
 
-Small fixes made on the branch of this plan, each with its numbers before and after. Filled in as they land.
+Small fixes made on the branch of this plan, one commit each, measured before and after with the same scripts as
+the audit, at 390 x 844 and 1440 x 900. Anything visible was drawn first on the Bogen page.
+
+| Change | Finding | Before | After |
+| --- | --- | --- | --- |
+| The search and planner fields are comboboxes, their result list a proper listbox; the number of results or "Nichts gefunden." is announced | C | axe on the open search: 4 rules, 8 nodes; no `aria-expanded`, no active row, nothing announced | axe: none of them; `aria-expanded` true while open, `aria-activedescendant` follows the arrow keys, "Treffer: 3" in a status region |
+| Focus follows what opens | D | focus on `body` after picking a result, after opening and after closing the settings | on the card (named after the place), on the settings, back on the settings button |
+| Focus ring: pink on a dark rim; rings on departure rows and on the search and planner fields | E | ring against the map beside it 1.08 to 1 (desktop), 2.37 to 1 (phone); no ring on departure rows and fields | ring to rim 5.76 to 1, rim to map 4.77 to 1 and 13.65 to 1; 2 px rings where there were none |
+| Small targets reach 24 px | G | footer links 22 px; a country's chip and buttons 21 to 22 px; country names 17 to 22 px | 24 px and more; under 24 px on the map screens: none (from 3 and 2) |
+| Legend: kinds that are off stay readable | F | name 3.26 to 1, count 2.37 to 1 | 5.6 to 1 and 5.08 to 1 or more |
+| The place card says whether a wheelchair gets in | plan item 3 | the `wheelchair` tag in the data, not shown | a line in words: accessible, partly accessible, not accessible; nothing without a tag |
+
+Not changed, on purpose:
+
+- **The police lights.** Measured under the limit (2.2 flashes a second per side), still under reduced motion.
+  Slowing them changes how the wanted level feels; that belongs to the "calm look" switch of the profile.
+- **The action pink.** White on it is 3.32 to 1 everywhere. Dark ink on pink or a darker pink is a brand decision.
+- **The camera buttons' size** (40 px): above WCAG's 24, below the platforms' 44 to 48. Part of the profile.
+- **The 404 page's redirect** and the map's label naming only the mouse: both need new wording in 53 languages.
+- The links to a place's website and phone are 21 px high in rows 29 px apart, which WCAG's spacing exception
+  allows; larger with the profile.
+
+New strings ("Treffer: {n}" and the three wheelchair lines) are German and English. The other 51 languages show the
+English until they are translated, as other recent strings do.
+
+For the changelog on the day this ships, under **Everywhere**:
+
+- A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
+  OpenStreetMap records it.
+- For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys
+  are on, the focus moves to the card or the settings that open and back again, and the focus ring is visible on
+  any map (pink on a dark rim), also on a station's departures and in the search field.
+- Easier to hit and to read: the links under the map and the buttons on a country's map are 24 px high, and kinds
+  switched off in the legend are no longer too pale to read.
