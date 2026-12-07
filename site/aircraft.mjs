@@ -66,7 +66,8 @@ export function inkOn(hex) {
 /* ---------- the models: their types, shapes and liveries are in site/aircraft-shapes.mjs (loaded with this file's
    version: the .mjs files are cached for a year). SPEC per model id its numbers (kind, cls, L, S, sw, lof, fixed ...),
    modelOf an ICAO type code's model ---------- */
-const SHAPES = await import(new URL("./aircraft-shapes.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+// (and their exterior lights, site/aircraft-lights.mjs, fetched alongside)
+const [SHAPES, LIGHTS] = await Promise.all(["./aircraft-shapes.mjs", "./aircraft-lights.mjs"].map((f) => import(new URL(f + new URL(import.meta.url).search, import.meta.url).href)));
 export const { SPEC, modelOf, freighterOf } = SHAPES;
 // the models of site/aircraft-shapes.mjs, and on top: each model's shadow, its outline from above as flat triangles
 // (from its `plans`; the normal's z the strength there), and the strip a route is drawn with (material 10)
@@ -101,6 +102,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wrap = (a) => ((((a % 360) + 540) % 360) - 180);
 const TAXI = 8;                         // m/s: rolled out, taxiing
+// the gear (metres over the field, see attitude): lowered on the way down below 2,000 ft, at the latest descending
+// through 1,000 ft, kept down below 2,500 ft, raised with a positive climb over 50 ft
+const GEAR_DOWN = 2000 * FT, GEAR_LATEST = 1000 * FT, GEAR_KEEP = 760, GEAR_UP = 50 * FT;
 const GS = Math.tan(3 * R), TCH = 15, TD = 400;   // the glide path: 3 degrees, over the threshold at 15 m, down 400 m on
 // the height of a landing aircraft s metres past the threshold (before it: negative): the glide path, then the flare
 // (a smooth curve from the path to the ground, level at touchdown), then on the ground
@@ -749,7 +753,7 @@ function onRunway(p, P, n, dt, nowMs) {
 
 // pitch, bank and gear from the motion drawn: the path's angle plus the wing's angle of attack in the air (more when
 // slow: nose up on the approach and more in the flare), the nose raised at rotation, lowered after touchdown; the
-// bank of the turn being flown; the gear down near an airport below 300 m and on the ground, up after take-off
+// bank of the turn being flown; the gear down on the way down below 2,000 ft and on the ground, up after take-off
 function attitude(p, P, dt) {
   const prev = p.pose;
   if (prev && dt > 0) {
@@ -787,21 +791,34 @@ function attitude(p, P, dt) {
   const rate = up && !(p.rw?.mode === "to") ? 1.5 * dt : 99;
   p.pitch += clamp((pitch - p.pitch) * Math.min(1, dt / 0.4), -rate, rate);
   p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
-  // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
-  // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
+  // (the gear: a sequence of about nine seconds, doors and legs, as on the real ones.
   // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
   // (on the ground: drawn so for over 2 s, not a frame's touch of the ground in the hand-overs around lift-off)
   p.gndT = up ? 0 : (p.gndT || 0) + dt;
-  let want = sp.fixed || (!up && (p.gndT > 2 || p.gearDown !== false)) || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
-  // (once up in the air it comes down again only on the way down: descending for 4 s or more, or on an approach held
-  // by a runway; a level stretch in the climb, or a step in the heights read, no longer let it down and up again)
   p.vzS = (p.vzS ?? p.vz) + (p.vz - (p.vzS ?? p.vz)) * Math.min(1, dt / 5);
   p.descT = up && p.vzS < -1.5 ? (p.descT || 0) + dt : 0;
-  // (taken in afresh in the air (dropped after missed answers, the page opened, flown along anew), not descending as
-  // the readings say nor on an approach held by a runway, or above 2,500 ft: it was stowed long ago; drawn up at
-  // once, no second retraction)
-  if (!prev && up && !sp.fixed && P.h > 5 && (((p.base?.vr ?? 0) > -1.5 && !(p.rw?.target && p.rw.mode === "app")) || P.h >= 760)) { want = false; p.gearDown = false; }
-  if (want && !sp.fixed && p.gearDown === false && p.gndT <= 2 && !(p.descT > 4 || (p.rw?.target && p.rw.mode === "app"))) want = false;
+  // (as crews do it, from the height over the field (the readings' ground, or the runway's own field nearby) and the
+  // way it goes, not from a touchdown: down on the way down below 2,000 ft (descending for 3 s, or on an approach held
+  // by a runway), and descending through 1,000 ft at the latest; down stays down below 2,500 ft; up with a positive
+  // climb over 50 ft (after a take-off, or going around). Wherever the aircraft lands, also at a field the map has no
+  // runway for (it waited for one before and came down only after the touchdown). Taken in afresh in the air (the
+  // page opened, missed answers, flown along anew): low on the way down drawn down at once, else up at once)
+  const vr = p.base?.air ? p.base.vr ?? p.vz : p.vz, app = !!(p.rw?.target && p.rw.mode === "app");
+  // (the readings' ground is the nearest airport's; without one (0) the runway file's field nearby, if any)
+  const hF = !p.gnd && p.near?.m != null && p.base?.air ? Math.max(0, P.h - p.near.m) : P.h;
+  // (climbing: the readings say over 600 ft a minute for over 2 s, or the drawn height rises as fast for a while (an
+  // initial climb or a go-around is 1,500 ft a minute and more) while they say it climbs at all (a corrected height
+  // blended in is no climb); on an approach a runway holds both: one reading's blip up in the flare (they come, up to
+  // 2.5 m/s, and stand for its 15 s when the next is late) does not raise it)
+  p.climbT = up && vr > 3 ? (p.climbT || 0) + dt : 0;
+  const climbing = app ? p.climbT > 2 && p.vzS > 3 : p.climbT > 2 || (p.vzS > 3 && vr > 1.5), desc = app || p.descT > 3 || (!prev && vr < -1.5);
+  let want;
+  if (sp.fixed) want = true;
+  else if (!up) want = p.gndT > 2 || p.gearDown !== false;
+  else if (climbing && P.h > GEAR_UP) want = false;
+  // (and never while a runway holds the climb-out)
+  else if (p.gearDown !== true) want = p.rw?.target && p.rw.mode === "climb" ? false : (desc && hF < GEAR_DOWN) || (hF < GEAR_LATEST && ((vr < -0.5 && p.vzS < -1) || app));
+  else want = hF < GEAR_KEEP || app;
   // (a cycle once begun is finished before the gear is moved the other way: the two directions' motions differ, so
   // turning mid-travel jumped the legs)
   const down = prev && p.gearDown != null && p.gear > 0 && p.gear < 1 && up ? p.gearDown : want;
@@ -1351,6 +1368,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         };
         if (p.hex === xrayHex && mi < SHADOW) { xrayMi = mi; xrayI = at[mi]; }
         let i = at[mi]++ * ST;
+        d.ii = i;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = al;
@@ -1458,11 +1476,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         drawMesh(ROUTE, starts[ROUTE], counts[ROUTE]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
+        // their exterior lights over them (site/aircraft-lights.mjs): one draw
+        const lc = lightCtx; lc.drawn = drawn; lc.inst = inst; lc.view = V; lc.sep = sep; lc.z = z; lc.origin = origin; lc.cssW = W0; lc.cssH = H0;
+        exLights.frame(gl, lightCtx);
       }
       prog = full;
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
-      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
+      // (close up, a beacon or strobe flashing: at least 15 a second, a beacon's pulse in more than two steps)
+      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : z >= 12 && exLights?.blinking() ? Math.max(fastest, 15) : fastest);
     },
   };
   /* ---------- the aircraft in focus far out: a page element over the map (see MARK_Z) ----------
@@ -1555,7 +1577,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, count);
   }
   const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_x", 2, 14], ["i_ll", 3, 16], ["i_lv", 1, 19], ["i_ms", 4, 20]];
-  let planeVb = null, planeIb = null, palTex = null;
+  let planeVb = null, planeIb = null, palTex = null, exLights = null;
+  const lightCtx = { drawn: null, inst: null, view: null, sep: false, z: 0, origin: null, cssW: 0, cssH: 0 };
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
   function dropGl(del) {
@@ -1565,11 +1588,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (vao) gl.deleteVertexArray(vao);
       for (const t of [atlasTex, palTex]) if (t) gl.deleteTexture(t);
     }
+    exLights?.drop(del);
     prog = progFar = progTag = vao = instBuf = tagBuf = tagIdx = planeVb = planeIb = atlasTex = palTex = null;
     tagCap = 0; atlasDirty = true;
   }
   function setup() {
     geo ||= geometry();
+    exLights ||= LIGHTS.createAircraftLights(geo, SPEC, { TEST });
     stats.verts = geo.v.length / geo.stride;
     counts ||= new Int32Array(geo.meshes.length); starts ||= new Int32Array(geo.meshes.length);
     // (the two programs share the attributes' places, so one vertex array serves both)
@@ -1944,17 +1969,7 @@ ${SURF_GLSL}
 // globe: along east, north and up at i_ll on the unit sphere; while the globe turns into the flat map (u_globe between
 // 0 and 1) blended with the same point on the flat map (Mercator units are the sphere's over 2 pi cos(latitude); i_ll.z
 // the height of i_pos), as MapLibre blends its tiles
-vec4 place(vec3 L) {
-  if (u_globe <= 0.0) return u_matrix * vec4(i_pos.x + L.x, i_pos.y - L.y, i_pos.z + L.z, 1.0);
-  float co = cos(i_ll.x), so = sin(i_ll.x), cl = cos(i_ll.y), sl = sin(i_ll.y);
-  vec3 E = vec3(co, 0.0, -so), N = vec3(-sl * so, cl, -sl * co), U = vec3(so * cl, sl, co * cl);
-  vec4 g = u_matrix * vec4(i_pos + E * L.x + N * L.y + U * L.z, 1.0);
-  if (u_globe >= 0.999) return g;
-  float k = 1.0 / (6.2831853 * cl);
-  vec2 m = vec2(i_ll.x / 6.2831853 + 0.5, 0.5 - log(tan(0.78539816 + i_ll.y * 0.5)) / 6.2831853) - u_morg;
-  vec4 f = u_flat * vec4(m.x + L.x * k, m.y - L.y * k, (i_ll.z + L.z) * k, 1.0);
-  return mix(f, g, u_globe);
-}
+${LIGHTS.PLACE_GLSL}
 void main() {
   vec3 p = a_p, n = a_n;
   v_m = a_m; v_uv = a_p.xy; v_bl = 0.0; v_z = 0.0;

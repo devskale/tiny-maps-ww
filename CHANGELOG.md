@@ -82,6 +82,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The aircraft carry their real lights: red and green on the wingtips and white at the tail, the red beacons blinking
+  from push-back until the engines are off, white strobes on the runway and in the air (a double flash on Airbus, a
+  single one on the others), landing, taxi and turn-off lights as crews switch them, and the lit fin at night. Brighter
+  at dusk and night where the aircraft is, seen from far out as small blinking dots and close up from the chase view
+  and the cockpit. Never more than three flashes a second; with reduced motion they glow steadily
+- Landing aircraft put their gear down on the way down at about 2,000 ft above the field, also at airports the map
+  has no runways for (they lowered it only after the touchdown there), and raise it with a positive climb after
+  take-off
 - The aircraft card says what the aircraft does in the same words as flying along: on the runway with a transponder
   that already says "in the air" it shows the take-off roll or the landing roll, not cruising
 - An aircraft rolling for take-off at the airport its flight starts from is drawn taking off, with the take-off's
