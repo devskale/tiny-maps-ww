@@ -174,6 +174,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
+  where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
+  (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)
+- One blip per place: about 1,200 places in Austria (playgrounds, toilets, drinking fountains, chapels, viewpoints,
+  the pools inside a bath ...) that OpenStreetMap has twice on one spot show once, the named one
+- The share buttons work again (a tap on one did nothing)
 - Sound comes back after the phone was locked: the first touch on the page wakes the audio again, and the voice no longer
   stays silent for good when the phone held its audio back
 - The 3D cockpits are closed all round: no more slits where the ground showed through between the glareshield and
