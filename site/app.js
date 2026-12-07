@@ -8845,7 +8845,7 @@ function stopNav(arrived = false) {
   map.easeTo({ pitch: 45, duration: reduceMotion ? 0 : 700, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
 }
 $("navGo").addEventListener("click", startNav);
-$("navEnd").addEventListener("click", stopNav);
+$("navEnd").addEventListener("click", () => stopNav());
 $("navShare").addEventListener("click", () => { if (nav.on && waypoint) share("nav", $("navShare")); });
 
 /* ---------- a running navigation in the address (#...&navi), so a reload, a phone that dropped the page while
