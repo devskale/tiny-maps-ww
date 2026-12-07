@@ -7811,7 +7811,8 @@ makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = 
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
-  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k() + 14) + "px");
+  // (to the head's bottom edge; the room under it is the stylesheet's: as much as the grip takes above, or the home bar's)
+  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k()) + "px");
 }
 $("card").addEventListener("click", (e) => {
   if (!$("card").classList.contains("peek") || e.target.closest("#cardClose")) return;
