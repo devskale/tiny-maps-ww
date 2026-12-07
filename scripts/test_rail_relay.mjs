@@ -83,5 +83,18 @@ relay.close();
   check("an unknown feed: 404", unknown.status, 404);
   raw.close();
 }
+// Entur refusing: the maps get "no reading" (503), and asking again does not ask Entur more often than the backoff
+{
+  const rawAsked = [];
+  const raw = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 100000, quiet: true,
+    fetch: async (url) => { rawAsked.push(url); return new Response("slow down", { status: 429 }); } });
+  const ask = (ip) => raw.handle(new Request("http://x/raw/no-rut", { headers: { Origin: "https://maps.nenaj.at" } }), { remoteAddr: { hostname: ip } });
+  const first = await ask("10.8.0.1");
+  check("Entur refusing: 503, no reading", first.status, 503);
+  for (let i = 0; i < 6; i++) { now += 10000; await (await ask("10.8.0." + (i + 2))).body?.cancel(); }
+  // (failed once: the next try after 60 s, not every 30 s)
+  check("asked by maps every 10 s for a minute: Entur asked twice, after the backoff", rawAsked.length, 2);
+  raw.close();
+}
 console.log(ok ? "all ok" : "FAILED");
 if (!ok) Deno.exit(1);

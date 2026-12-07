@@ -252,8 +252,9 @@ export function createRailRelay(opts = {}) {
       const id = path.slice(5), S = raws[id];
       if (!S) return reply(req, { error: "not here" }, 60, 404);
       S.wanted = clock();
-      // (the first map to ask, or after a pause: the reading is made now and waited for, 12 s at most)
-      if (!S.at && !S.pending && clock() - S.tried >= RAW[id].every) readRaw(id);
+      // (the first map to ask, or after a pause: the reading is made now and waited for, 12 s at most; after failures
+      // not before the loop's longer wait, so maps asking while Entur refuses do not ask it more often)
+      if (!S.at && !S.pending && clock() - S.tried >= Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5))) readRaw(id);
       if (!S.at && S.pending) await Promise.race([S.pending, new Promise((r) => setTimeout(r, 12000))]);
       // (a reading over five minutes old is not handed out)
       if (!S.at || clock() - S.at > 300000) return reply(req, { error: "no reading" }, 5, 503);
