@@ -81,7 +81,7 @@ final class MicController {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSetup.afterVoice()
     }
 }
 #endif

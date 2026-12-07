@@ -54,7 +54,7 @@ final class UpdateManager {
 
     func launchView() -> FileView {
         let v = core.switchOn()
-        if let s = v.stamp { NSLog("tiny maps update: web part %@%@", s, core.onTrial ? " (on trial)" : "") }
+        if let s = v.stamp { tmLog("tiny maps update: web part %@%@", s, core.onTrial ? " (on trial)" : "") }
         return v
     }
 
@@ -71,7 +71,7 @@ final class UpdateManager {
         trialTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(30))
             guard !Task.isCancelled, let self, let v = self.core.rollBack() else { return }
-            NSLog("tiny maps update: rolled back, the map was not ready within 30 s")
+            tmLog("tiny maps update: rolled back, the map was not ready within 30 s")
             if let m = self.manifest(v) { self.apply?(v, m) }
         }
     }
@@ -80,7 +80,7 @@ final class UpdateManager {
         trialTimer?.cancel()
         guard core.onTrial else { return }
         core.confirm()
-        NSLog("tiny maps update: confirmed")
+        tmLog("tiny maps update: confirmed")
     }
 
     func switchIfSafe(busy: Bool) {
@@ -96,7 +96,7 @@ final class UpdateManager {
         Task {
             let outcome = await core.look()
             checking = false
-            NSLog("tiny maps update: %@", "\(outcome)")
+            tmLog("tiny maps update: %@", "\(outcome)")
             if case let .needsNative(_, need) = outcome, need > 0 {
                 note?(String(localized: "Eine neue Version der Karte braucht ein Update der App. Bis dahin bleibt diese Version."))
             }

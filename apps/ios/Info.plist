@@ -33,6 +33,8 @@
 	</array>
 	<!-- the default navigation app (EU, iOS 18.4 and newer): other apps hand routes and places over as
 	     geo-navigation:///directions?destination=... and geo-navigation:///place?coordinate=... (GeoNavigation.swift) -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -121,6 +123,12 @@
 		<string>location</string>
 		<string>audio</string>
 	</array>
+	<!-- Live Activities (the Dynamic Island, the lock screen): a navigation, a ride along, a pinned departure, an
+	     aircraft followed (LiveController, the extension TinyMapsLive). Frequent updates: a navigation's metres -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<!-- the iPhone only for now: the store listing would need iPad screenshots and an iPad check first -->
 	<key>UIDeviceFamily</key>
 	<array>

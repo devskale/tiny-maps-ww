@@ -52,3 +52,6 @@
 "Abbrechen" = "Cancel";
 "App-Update nötig" = "App update needed";
 "Eine neue Version der Karte braucht ein Update der App. Bis dahin bleibt diese Version." = "A new version of the map needs an update of the app. Until then this version stays.";
+/* the Dynamic Island (LiveController) */
+"Hier aussteigen" = "Get off here";
+"Jetzt abbiegen" = "Turn now";
