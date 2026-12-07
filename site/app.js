@@ -1554,8 +1554,10 @@ function rounded(line) {
   return pts;
 }
 let routeLine = null;   // the route on screen, for the chargers on the way
+let routeFacts = null;  // its length and time, for a shared link's preview
 function setRoute(r) {
   routeLine = r?.line || null;
+  routeFacts = r ? { metres: r.metres || 0, seconds: r.seconds || 0 } : null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -2041,11 +2043,37 @@ function appTake(it, how) {
    vehicle   #map=...&linie=U6&nach=Siebenhirten&bei=lon,lat&fahrt=7140213
    ride      the same and &mitfahren (&fahrersicht)
    bei is the stop the vehicle was heading for, so a link opened tomorrow still finds the next U6 towards
-   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint. The cities' pages are files
-   without the Worker, so their link preview is the city's own; on "/" (Austria, the world), which the Worker
-   serves anyway, ?at= puts the name into the preview as well. ---------- */
+   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint.
+   The link preview (docs/link-previews.md): what it needs goes into the query as well, where a server sees it (the hash
+   never reaches one): the kind, the name, the point, for a route its line simplified to 32 points, but only from a
+   start someone chose, never from your own position. The cities' pages are files without the Worker, so their links
+   go through /s/<page>, which sends a visitor straight on to the page and its hash; "/" stays "/". ---------- */
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
+// a line for a preview: at most 32 points (Douglas-Peucker, the tolerance grown until it fits), as an encoded polyline
+function previewLine(line) {
+  if (!line || line.length < 2) return "";
+  const kx = Math.cos(line[0][1] * Math.PI / 180);
+  let keep, tol = 0.00002;
+  for (let round = 0; round < 40; round++, tol *= 1.6) {
+    keep = new Uint8Array(line.length); keep[0] = keep[line.length - 1] = 1;
+    const todo = [[0, line.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = line[a], [bx, by] = line[b], dx = (bx - ax) * kx, dy = by - ay, l = dx * dx + dy * dy;
+      let best = -1, at = 0;
+      for (let i = a + 1; i < b; i++) {
+        const px = (line[i][0] - ax) * kx, py = line[i][1] - ay, t = l ? Math.max(0, Math.min(1, (px * dx + py * dy) / l)) : 0, d = Math.hypot(px - t * dx, py - t * dy);
+        if (d > best) { best = d; at = i; }
+      }
+      if (best > tol) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    if (keep.reduce((n, k) => n + k, 0) <= 32) break;
+  }
+  let out = "", pa = 0, po = 0;
+  const one = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  line.forEach(([lon, lat], i) => { if (!keep[i]) return; const a = Math.round(lat * 1e5), o = Math.round(lon * 1e5); one(a - pa); one(o - po); pa = a; po = o; });
+  return out.length <= 400 ? out : "";
+}
 function shareKind() {
   if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
@@ -2066,7 +2094,7 @@ function shareLink(kind) {
   // ?source: the person who opens it gets their own language)
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
-  const now = hashParams(), p = new URLSearchParams();
+  const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
   if (now.get("map")) p.set("map", now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
@@ -2077,6 +2105,8 @@ function shareLink(kind) {
     // (a card can stay open while the map moves on: the link then looks at the place)
     if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
+    pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
+    if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
   } else if (kind === "route") {
     p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
     const goal = waypoint.name || $("goalInput").value.trim();
@@ -2085,6 +2115,14 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
+    // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
+    if (startPick) {
+      pv.set("fp", p.get("start")); if (startPick.name) pv.set("f", startPick.name.slice(0, 60));
+      if (routeLine && tripMode !== "oeffi") { const r = previewLine(routeLine); if (r) pv.set("r", r); }
+      if (routeFacts?.metres > 0) pv.set("km", String(Math.round(routeFacts.metres / 100) / 10));
+      if (routeFacts?.seconds > 0) pv.set("min", String(Math.max(1, Math.round(routeFacts.seconds / 60))));
+    }
   } else if (kind === "nav") {
     // a running navigation: the goal, the way and step-free, opened on another device it starts from that device's
     // own position. Never this one's: the map looks at the goal, not at where the camera follows you
@@ -2097,6 +2135,7 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "nav"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
   } else if (kind === "flight") {
     // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
     const a = air?.get(flying.hex);
@@ -2107,6 +2146,13 @@ function shareLink(kind) {
     const to = flying.info?.route?.to;
     title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
     at = flying.label;
+    const from = flying.info?.route?.from, ll = (x) => (Number.isFinite(x?.lat) && Number.isFinite(x?.lon) ? `${r5(x.lon)},${r5(x.lat)}` : "");
+    if (a) {
+      pv.set("s", "flight"); pv.set("l", String(flying.label || "").slice(0, 12)); pv.set("p", `${r5(a.lon)},${r5(a.lat)}`);
+      if (Number.isFinite(a.trk)) pv.set("h", String(Math.round(a.trk) % 360));
+      if (from && ll(from)) { pv.set("fp", ll(from)); pv.set("f", placeName(from.city || from.name || from.icao || "").slice(0, 60)); }
+      if (to && ll(to)) { pv.set("dp", ll(to)); pv.set("d", placeName(to.city || to.name || to.icao || "").slice(0, 60)); }
+    }
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehOf(key)?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -2120,14 +2166,24 @@ function shareLink(kind) {
       title = text = tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: v.line, to: v.towards, stop: stop.name });
     } else title = text = what;
     at = what;
+    pv.set("s", kind === "ride" ? "ride" : "veh"); pv.set("l", String(v.line).slice(0, 12)); pv.set("d", String(v.towards || "").slice(0, 60));
+    pv.set("n", String(stop.name || "").slice(0, 60)); pv.set("p", `${r5(stop.pos[0])},${r5(stop.pos[1])}`);
   } else {
     // the view: as the address has it, with the route if one is shown
     // (a start from an earlier route stays in the address: in a link only with a goal)
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
+    const c = map.getCenter();
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
   }
-  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  // (empty values out; the language the link was shared in, for the preview's words)
+  for (const [k, v] of [...pv]) if (!v) pv.delete(k);
+  if (pv.has("s") && pv.has("p")) {
+    pv.set("hl", LANG);
+    if (own !== "/" && /^\/[a-z0-9-]+$/.test(own)) u.pathname = "/s" + own;
+    for (const [k, v] of pv) u.searchParams.set(k, v);
+  } else if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
@@ -5784,7 +5840,8 @@ function cabinSay(f, key, facts) {
   const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
-  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
+  // "F2", the names tts/en.mjs maps to its voices)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
     : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
@@ -5862,11 +5919,14 @@ function flyPhase(f, a, P) {
   // (the take-off's calls made ahead, in the cockpit on the ground: the crew's own voices, the V1 in the synthetic one)
   if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
     f.toWords = true;
-    const fam = flyFamily(a), V1 = { airbus: [0.699, -0.53], boeing: [0.698, -0.268] }[fam] || [0.698, -0.268];
-    const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
+    const fam = flyFamily(a), V1 = { airbus: [0.659, -0.237], boeing: [0.665, 0.026] }[fam] || [0.665, 0.026];
+    // (each call: [words, who, speed, pitch shift]; the pilot monitoring's and the pilot flying's at the pitch and
+    // length the voice before gave them, see RA_VOICE)
+    const W = { speed: fam === "airbus" ? ["one hundred knots", "pm", 1.081, 0.16] : ["eighty knots", "pm", 1.07, 0.062], v1: ["vee one", "auto", ...V1],
+      rotate: ["rotate", "pm", 1.025, 0.358], positive: ["positive rate", "pm", 0.872, 0.087], gearup: ["gear up", "pf", 1.147, 0.634] };
     enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
-      const [text, who] = W[k];
-      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.1, pitchShift: -0.05, pitchRange: 1 } : { voice: "M2", speed: 1.05, pitchShift: 0.15, pitchRange: 1 });
+      const [text, who, speed, pitchShift] = W[k];
+      return e.synthesize(text, { voice: "M2", speed, pitchShift, pitchRange: who === "auto" ? 0 : 1 });
     }));
   }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
@@ -5893,13 +5953,15 @@ function calloutWords(f, family) {
 // the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
 // above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
 // same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
-// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz). Fitted again
+// for tiny-voca-english's male voice (asked for as "M2", tts/en.mjs): each word, the V1 and the take-off calls at the
+// pitch (within 4 Hz) and length (within 0.04 s) the voice before gave them
 const RA_VOICE = {
-  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
-    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
-    retard: [0.927, -0.629] },
-  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
-    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+  airbus: { "two thousand five hundred": [1.067, -0.25], "one thousand": [0.92, -0.243], "five hundred": [0.88, -0.292], minimums: [0.71, -0.189],
+    "one hundred": [1.023, -0.277], fifty: [0.73, -0.221], forty: [0.68, -0.161], thirty: [0.667, -0.187], twenty: [0.826, -0.261], ten: [0.688, -0.199],
+    retard: [0.746, -0.197] },
+  boeing: { "five hundred": [0.899, -0.034], minimums: [0.723, 0.07], "one hundred": [1.009, -0.022], fifty: [0.816, 0.036], forty: [0.64, 0.084],
+    thirty: [0.695, 0.069], twenty: [0.807, 0.023], ten: [0.729, 0.082] },
 };
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
@@ -8719,7 +8781,7 @@ function voiceSearch() {
       // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
-        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
         engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
@@ -9886,8 +9948,8 @@ async function addressAt(point, lngLat) {
 }
 
 /* ---------- spoken directions, with a speech model running in the page ----------
-   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
-   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca-english by
+   oddadmix (huggingface.co/oddadmix/tiny-voca-english, trained on tiny-voca by n4ze3m, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
    (tts/vits.mjs, see docs/voices.md), their sentences from /i18n/<lang>.json "voice" (voiceText, voiceCount). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };

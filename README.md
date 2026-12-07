@@ -33,7 +33,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
   (see [docs/charging.md](docs/charging.md)).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
-  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca](https://github.com/n4ze3m/tiny-voca)
+  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
@@ -250,7 +250,7 @@ renders the sound effects. The browser scripts use Playwright's Chromium, or the
 
 ```
 worker.js        the Worker: hosts, APIs, rate limits, link previews
-relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), aircraft, trains, charging
+relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), og.mjs (link preview pictures), aircraft, trains, charging
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
@@ -269,7 +269,9 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text.
+or stored, and what was heard goes into the search like typed text. A shared link carries the shared place (its name and point,
+for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
+carries your own position ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 
@@ -344,7 +346,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
   (komoot), Nominatim as a reserve.
-- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
+- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0), based on
+  [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0), with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in

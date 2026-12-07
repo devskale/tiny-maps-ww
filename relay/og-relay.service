@@ -1,0 +1,59 @@
+# The link previews' pictures (relay/og.mjs, docs/link-previews.md): a shared place, route or vehicle drawn as PNG for
+# the crawlers of messengers, on the VPS beside the API relay (8796), behind the Cloudflare Tunnel "maps-planes" (as
+# api.nenaj.at/og/*). The Worker (worker.js ogImage, OG_RELAY) asks it and keeps the pages' static pictures when it
+# does not answer. No secrets. Before copying relay/ to /opt/api: python3 -I scripts/og_assets.py (relay/og-assets).
+#   install -m 644 relay/og-relay.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now og-relay
+[Unit]
+Description=tiny maps link preview pictures (api.nenaj.at/og)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=api
+Group=api
+WorkingDirectory=/opt/api
+Environment=OG_PORT=8799
+Environment=OG_HOST=127.0.0.1
+Environment=OG_TRUST_PROXY=1
+Environment=OG_PER_MIN=30
+Environment=OG_TILES_PER_MIN=60
+Environment=OG_CACHE_DIR=/var/cache/og-relay
+Environment=OG_DISK_MB=300
+Environment=DENO_NO_UPDATE_CHECK=1
+Environment=DENO_DIR=/var/cache/og-relay/deno
+CacheDirectory=og-relay
+CacheDirectoryMode=0700
+ExecStart=/opt/api/deno run --no-prompt --allow-net=tiles.openfreemap.org,127.0.0.1:8799 --allow-env=OG_PORT,OG_HOST,OG_TRUST_PROXY,OG_PER_MIN,OG_TILES_PER_MIN,OG_CACHE_DIR,OG_DISK_MB,OG_TILES --allow-read=/opt/api,/var/cache/og-relay --allow-write=/var/cache/og-relay /opt/api/relay/og.mjs
+Restart=always
+RestartSec=5
+# (a picture is drawn in memory: about 3 MB of pixels, the tiles under it a few MB each)
+MemoryMax=300M
+CPUQuota=50%
+TasksMax=32
+UMask=0077
+
+# hardening (as the API, aircraft, train and charging relays)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# (no MemoryDenyWriteExecute: V8's JIT and WebAssembly need writable code pages)
+
+[Install]
+WantedBy=multi-user.target
