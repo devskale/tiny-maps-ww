@@ -332,8 +332,8 @@ function iconSvg(cat) {
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
     const g = (stroke, width, extra = "", inner = ICONS[icon]) => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${inner}</g>`;
-    // (a pictogram with colour layers, the Würstelstand's hot dog: each drawn over the rest in its own colour, the
-    // kind's colour where it has none; a fill in it takes that colour as currentColor)
+    // (a pictogram with colour layers, the Würstelstand's hot dog or the kebab shop's spit: each drawn over the rest in
+    // its own colour, the kind's colour where it has none; a fill in it takes that colour as currentColor)
     body = icon === "star"
       ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
       : g(C.ink, 6.4) + g(col, 2.4) + (TINTS[icon] || []).map(([m, c, w]) => g(c || col, w || 2.4, ` color="${c || col}"`, m)).join("");
@@ -7832,7 +7832,8 @@ makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = 
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
-  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k() + 14) + "px");
+  // (to the head's bottom edge; the room under it is the stylesheet's: as much as the grip takes above, or the home bar's)
+  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k()) + "px");
 }
 $("card").addEventListener("click", (e) => {
   if (!$("card").classList.contains("peek") || e.target.closest("#cardClose")) return;
@@ -9881,6 +9882,7 @@ function navFrame(ts) {
   navTiles(!!I?.hold && I.t > 0.05 && !pulse);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
+  navEdge(nav.follow ? null : p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
   // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
   // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
@@ -9902,6 +9904,27 @@ function navTiles(hold) {
   if (!!glide.tilesHeld === hold) return;
   glide.tilesHeld = hold;
   try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+}
+// (looking around while navigating: when your dot is off the free part of the screen, between the turn card and the
+// bottom bar, a small arrow at its edge points to it; a tap on it brings the camera back, as "Zurück zu mir")
+const navEdgeEl = Object.assign(document.createElement("button"), { type: "button", className: "nav-edge", hidden: true });
+navEdgeEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 15-7-4-7 4z" fill="currentColor"/></svg>';
+navEdgeEl.addEventListener("click", () => $("navRecenter").click());
+document.body.append(navEdgeEl);
+function navEdge(p) {
+  let show = false;
+  if (p) {
+    const cv = map.getCanvas().getBoundingClientRect(), q = map.project(p), m = 30;
+    const top = ($("navTop").hidden ? cv.top : $("navTop").getBoundingClientRect().bottom) + m, bottom = $("navBottom").getBoundingClientRect().top - 90;
+    const x = cv.left + q.x, y = cv.top + q.y, left = cv.left + m, right = cv.right - m;
+    if (x < left || x > right || y < top || y > bottom) {
+      show = true;
+      const cx = Math.max(left, Math.min(right, x)), cy = Math.max(top, Math.min(bottom, y));
+      const ang = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+      navEdgeEl.style.transform = `translate(${Math.round(cx - 22)}px, ${Math.round(cy - 22)}px) rotate(${Math.round(ang)}deg)`;
+    }
+  }
+  if (navEdgeEl.hidden === show) { navEdgeEl.hidden = !show; navEdgeEl.setAttribute("aria-label", $("navRecenter").textContent); }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -10068,7 +10091,7 @@ async function startNav() {
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
-  navTilt = true; setBuildings();
+  navTilt = true; setBuildings(); navLook(true);
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;
@@ -10093,6 +10116,20 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
+// while navigating the houses stand lower, so the road ahead is not hidden behind them from the camera behind you:
+// up to 20 m at a third of their height, rising to their full height at 60 m (towers and landmarks stay as they
+// are); and a street's name comes once per long stretch (700 px) instead of every 160, so the street you turn into
+// reads once. Set with the tap, together with the houses standing up: the map works their tiles through once for all
+const NAV_H = ["coalesce", ["get", "render_height"], 12], NAV_K = ["interpolate", ["linear"], NAV_H, 20, 0.35, 60, 1];
+function navLook(on) {
+  try {
+    if (map.getLayer("haus-3d")) {
+      map.setPaintProperty("haus-3d", "fill-extrusion-height", on ? ["*", NAV_H, NAV_K] : NAV_H);
+      map.setPaintProperty("haus-3d", "fill-extrusion-base", on ? ["*", ["coalesce", ["get", "render_min_height"], 0], NAV_K] : ["coalesce", ["get", "render_min_height"], 0]);
+    }
+    if (map.getLayer("sn-strasse")) map.setLayoutProperty("sn-strasse", "symbol-spacing", on ? 700 : ["interpolate", ["linear"], ["zoom"], 17, 160, 18.5, 400]);
+  } catch (err) { console.warn("nav look", err); }
+}
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
@@ -10111,10 +10148,10 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
-  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false); navLook(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true; glide.padTop = null;
+  puck.remove(); glide.hidden = true; glide.padTop = null; navEdge(null);
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
