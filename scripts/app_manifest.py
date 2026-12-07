@@ -60,6 +60,10 @@ def main():
     bundle, site = os.path.abspath(a.bundle), os.path.abspath(a.site)
     out = os.path.abspath(a.out or os.path.join(site, "app"))
     app = json.load(open(os.path.join(bundle, "phone", "app.json")))
+    # (a site whose page code has no part for the apps, window.__tinymaps, would take the apps' own parts away: no
+    # update is published from it)
+    if "__tinymaps" not in open(os.path.join(bundle, "app.js"), encoding="utf-8").read():
+        sys.exit("app_manifest: site/app.js has no part for the apps (window.__tinymaps): no app update published")
     shutil.rmtree(os.path.join(out, "f"), ignore_errors=True)
     os.makedirs(os.path.join(out, "f"))
     files, own, own_bytes = {}, 0, 0
