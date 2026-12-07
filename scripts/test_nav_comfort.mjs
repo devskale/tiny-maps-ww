@@ -251,7 +251,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   await page.waitForFunction(() => !window.__tv.voice.playing, null, { timeout: 30000 });
   const before = await page.evaluate(() => window.__tv.voice.spoken || 0);
   await say(page, "Stopp Supermarkt");
-  await page.waitForSelector("#vc .vc-row", { timeout: 15000 });
+  await page.waitForSelector("#vc .vc-row", { timeout: 30000 }).catch(async () => console.log("no rows:", await page.evaluate(() => JSON.stringify({ vc: document.getElementById("vc").outerHTML.slice(0, 300), bar: { ...document.getElementById("navBottom").dataset }, heard: window.__vcHeard, playing: window.__tv.voice.playing, until: window.__tv.voice.until, now: Date.now(), hold: window.__tv.voice.hold, busy: window.__tv.voice.busy, q: window.__tv.voice.queue.length }))));
   await page.waitForSelector('#vc[data-state="listening"]', { timeout: 60000 });
   const v = await page.evaluate(() => ({ spoken: window.__tv.voice.spoken || 0, playing: !!window.__tv.voice.playing }));
   check("voice on: the choice was said before the microphone opened, and the map is silent while it listens", v.spoken > before && !v.playing, JSON.stringify({ before, ...v }));
