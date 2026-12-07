@@ -2934,7 +2934,8 @@ function voiceCommands() {
       nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
         // (the share button may be folded into "Mehr": the menu then opens at the microphone)
         share: () => { if (nav.on && waypoint) share("nav", $("navShare").offsetParent ? $("navShare") : $("navMic")); },
-        mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, stops: async (kind) => stopsAlong(kind), showStops,
+        mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, // (none at first may mean the page is still loading its places, after a new route or a change of filters: asked again for up to 4 s)
+        stops: async (kind) => { let l = stopsAlong(kind); for (let i = 0; !l.length && i < 8 && nav.on; i++) { await new Promise((r) => setTimeout(r, 500)); l = stopsAlong(kind); } return l; }, showStops,
         addStop: (it) => navAddStop(it.pos, it.name),
         kinds: () => STOP_KINDS.filter((k) => CATS.some((c) => c.key === k) && (nav.profile === "car" || (k !== "tanke" && k !== "laden"))),
         // (by car where the live charger list answers: that list, with what is free, instead of plain places)
