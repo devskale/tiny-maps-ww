@@ -119,6 +119,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Many more chargers get their live status: E-Control's stations are matched to the map's by where they are (the
   nearest within 40 to 50 metres, the operator taken into account), not only by the charge point's id, which only a
   quarter of the map's chargers knew; the card names the E-Control station the status comes from
+- Chargers show their live status on the map itself: a green closed ring round the blip when a point is free, a
+  yellow dashed ring when all are occupied, a red ring with a slash when out of order (shape and colour, so it reads
+  without telling the colours apart), from the zoom the chargers appear; the card has the key
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed

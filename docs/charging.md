@@ -333,10 +333,18 @@ real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)
   asked again in 15 s, four times at most. A reading older than 15 minutes counts as unknown ("Stand von 13:58, zu
   alt", still with the source). Without live status: "Stand unbekannt" and why; the relay down: "Die Live-Daten sind
   gerade nicht erreichbar.", and nothing is asked for a minute.
-- **Blips**: with live status and the charging category picked in the legend, a small dot on the blip from zoom 14
-  (free green, occupied amber, out of order red, unknown a grey ring), asked for the view and a quarter around it (at
-  most 0.19 degrees a side) at most once a minute or when the map leaves it; while the relay is still reading cells
-  of the view, again every 15 s for a minute and a half. Without it, no dot (every one would say unknown).
+- **Blips** (since 2026-12-07 a ring round the charger's own blip, instead of a small dot from zoom 14): green and
+  closed, at least one point free; yellow and broken (dashed), all with a status occupied; red with a slash through
+  the blip, out of order; no ring, no live status. Colour and shape both carry it (colour-blind safe); the card has a
+  key ("Auf der Karte:" with the three rings). Only round charger blips the map actually draws (blips hide each other
+  where they crowd; `queryRenderedFeatures` on the `pois-*` layers, 350 ms after a move), at the blips' own size, from
+  whatever zoom they show. The statuses come from everything already read (the view, a card, a list; a point read
+  more than 15 minutes ago no longer counts). The view itself is asked for as before, the view and a quarter around
+  it (at most 0.19 degrees a side), at most once a minute or when the map leaves it, but now from zoom 12 and with
+  `near=1`, while the charging category is picked; while the relay is still reading cells of the view, again every
+  15 s for a minute and a half. With all kinds shown nothing more is asked: once the charging part of the page is
+  loaded (a charger's card or the list was opened), the blips it has statuses for get their rings. While rings show,
+  the map's credits line has "Datenquelle: E-Control".
 - **Route planner** (car): "Freie Ladestation in der Nähe" near me, at the destination or on the way (detour worked
   out from the distance to the route line, no route request per candidate), filters for minimum power and plug, one
   tap routes there (`/api/route` only on that tap). With live status only the stations with a free point now (the

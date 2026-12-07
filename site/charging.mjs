@@ -200,6 +200,7 @@ async function ask(query) {
     const j = await r.json();
     if (!j || !j.s || typeof j.s !== "object") return null;
     assign(j.st);
+    remember(j.s, (j.t || 0) * 1000);
     return { t: (j.t || 0) * 1000, s: j.s, wait: !!j.wait, st: Array.isArray(j.st) };
   } catch { downUntil = Date.now() + 60e3; return null; }
 }
@@ -343,10 +344,12 @@ function renderCard(s, loading) {
   }
   if (!list.children.length && st.points) list.append(Object.assign(el("div", "charge-plug"), { textContent: pointsText(st.points) }));
   if (list.children.length) parts.push(list);
+  // (what the rings round the charger blips mean)
+  if (C.live) parts.push(ringKey());
   const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
   if (where) parts.push(el("p", "card-row", where));
   // (the status matched by position: the E-Control station(s) it comes from, named as E-Control names them)
-  if (s && !s.none && st.ec?.length) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [g[2], g[3], g[4]].filter(Boolean).join(", ")));
+  if (s && !s.none && st.ec?.length) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")));
   // (E-Control's data on the card, the current reading or one too old: their logo, the source and the disclaimers)
   if (s && !s.none) parts.push(source(s.at));
   box.replaceChildren(...parts);
@@ -624,9 +627,35 @@ function showWarn(st, s, next) {
 }
 function hideWarn() { if (warn) warn.hidden = true; }
 
-/* ---------- the blips: a small dot for free, occupied or unknown, from zoom 14, while the charging kind is picked ---------- */
-let viewAt = 0, viewKey = "", viewSeq = 0;
-// while the dots show E-Control's status on the map: "Datenquelle: E-Control" as a link in the map's credits line
+/* ---------- the blips: each charger's own blip ringed by its live status ----------
+   Green, a closed ring: at least one point free. Yellow, a broken (dashed) ring: none free, occupied. Red, a ring with
+   a slash through the blip: all out of order. No ring: no live status. Colour and shape both say it (colour-blind
+   safe). Only around charger blips the map actually draws (blips hide each other where they crowd), and from the
+   statuses already read for the view, a card or a list (remember below). The view is asked for, as before, at most
+   once a minute or when the map leaves it, while the charging kind is picked and from zoom 12 (the relay answers at
+   most 0.2 degrees a side); with all kinds shown nothing more is asked, the rings come from what is already read. */
+let viewAt = 0, viewKey = "", viewSeq = 0, picked = false;
+const ASK_FROM = 12;
+// every point's last record and when it was read: id -> { rec, t }; and the station-level ids each point id extends
+const seen = new Map(), seenPre = new Map();
+function remember(s, t) {
+  for (const id in s) {
+    seen.set(id, { rec: s[id], t });
+    const parts = id.split("*");
+    for (let n = 3; n < parts.length; n++) { const k = parts.slice(0, n).join("*"); (seenPre.get(k) || seenPre.set(k, new Set()).get(k)).add(id); }
+  }
+  ringsSoon();
+}
+// a station's status from what has been read, as statusOf would give it for one reading
+function seenStatus(st) {
+  const s = {};
+  let t = Infinity;
+  const take = (id) => { const e = seen.get(id); if (e && Date.now() - e.t < STALE) { s[id] = e.rec; t = Math.min(t, e.t); } };
+  for (const id of st.evse) { take(id); for (const k of seenPre.get(id) || []) take(k); }
+  if (st.ex) for (const id of st.ex) take(id);
+  return Number.isFinite(t) ? statusOf(st, { t, s }) : null;
+}
+// while rings show E-Control's status on the map: "Datenquelle: E-Control" as a link in the map's credits line
 function mapCredit(on) {
   let a = document.getElementById("chargeCredit");
   if (on && !a) {
@@ -638,35 +667,97 @@ function mapCredit(on) {
   }
   if (a) a.hidden = !on;
 }
+// the rings, drawn once: 64 by 64 pixels at pixel ratio 2, the blip's own box (its pictogram fits inside the ring)
+export const RING = { free: "#7CE6A2", busy: "#FFD23F", out: "#FF6B6B" };
+const INK = "#0A121E";
+function ringImage(kind) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d"), r = 26.5;
+  g.lineCap = "butt";
+  // (a dark ring under the coloured one, so it reads on light and dark ground)
+  g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.strokeStyle = INK; g.lineWidth = 9; g.stroke();
+  g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.strokeStyle = RING[kind]; g.lineWidth = 5.5;
+  if (kind === "busy") g.setLineDash([8.3, 5.6]);
+  g.stroke();
+  if (kind === "out") {
+    // (a slash through the blip, dark under red)
+    const a = r * Math.SQRT1_2;
+    for (const [col, w] of [[INK, 9], [RING.out, 5]]) { g.setLineDash([]); g.beginPath(); g.moveTo(32 - a, 32 - a); g.lineTo(32 + a, 32 + a); g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.stroke(); }
+  }
+  return g.getImageData(0, 0, 64, 64);
+}
+// the same ring as a small picture for the card's key
+const ringSvg = (kind) => `<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="${INK}" stroke-width="5"/><circle cx="16" cy="16" r="12.5" fill="none" stroke="${RING[kind]}" stroke-width="3"${kind === "busy" ? ' stroke-dasharray="4.4 3"' : ""}/>${kind === "out" ? `<path d="M7.2 7.2 24.8 24.8" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M7.2 7.2 24.8 24.8" stroke="${RING.out}" stroke-width="2.8" stroke-linecap="round"/>` : ""}</svg>`;
+export function ringKey() {
+  const box = el("p", "charge-key");
+  box.append(el("span", "charge-key-lead", C.tr("Auf der Karte:")));
+  for (const k of ["free", "busy", "out"]) {
+    const item = el("span", "charge-key-item");
+    item.innerHTML = ringSvg(k);
+    item.append(document.createTextNode(C.tr(LABEL[k])));
+    box.append(item);
+  }
+  return box;
+}
+const POIS = ["pois-0", "pois-1", "pois-2", "pois-3"];
+function ringLayer() {
+  const map = C.map;
+  if (map.getSource("ev-ring")) return map.getSource("ev-ring");
+  for (const k of ["free", "busy", "out"]) if (!map.hasImage("ev-ring-" + k)) map.addImage("ev-ring-" + k, ringImage(k), { pixelRatio: 2 });
+  map.addSource("ev-ring", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  // (the blips' own size; over the blips, under the hover copy of a blip; never pushing a blip aside)
+  map.addLayer({ id: "ev-ring", type: "symbol", source: "ev-ring",
+    layout: { "icon-image": ["concat", "ev-ring-", ["get", "s"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
+      "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-height-offset": ["coalesce", ["get", "h"], 0] } }, map.getLayer("pois-hover") ? "pois-hover" : undefined);
+  let t = 0;
+  map.on("moveend", () => { clearTimeout(t); t = setTimeout(paintRings, 350); });
+  return map.getSource("ev-ring");
+}
+let ringTimer = 0;
+function ringsSoon() { if (!C?.map || typeof document === "undefined") return; clearTimeout(ringTimer); ringTimer = setTimeout(paintRings, 60); }
+// the charger blips the map draws now, each with its station's status; a ring where the status is known
+async function paintRings() {
+  if (!C.live || !C.map.getLayer?.("pois-0")) return;
+  await stations();
+  const src = ringLayer(), map = C.map;
+  const layers = POIS.filter((id) => map.getLayer(id));
+  const drawn = layers.length ? map.queryRenderedFeatures({ layers, filter: ["==", ["get", "k"], "laden"] }) : [];
+  const r5 = (v) => Math.round(v * 1e5) / 1e5, done = new Set(), features = [];
+  for (const f of drawn) {
+    const [x, y] = f.geometry.coordinates, key = r5(x) + "," + r5(y);
+    if (done.has(key)) continue;
+    done.add(key);
+    const here = byPos.get(key) || [];
+    const st = here.find((s) => s.name === (f.properties.name || "")) || here[0];
+    if (!st || st.flag) continue;
+    const s = stateOf(seenStatus(st));
+    if (s !== "unknown") features.push({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { s, h: f.properties.h || 0 } });
+  }
+  src.setData({ type: "FeatureCollection", features });
+  mapCredit(features.length > 0);
+}
+// on, the charging kind picked: the view asked for (see above); off: nothing asked, the rings from what is read
 export async function showBlips(on, force) {
   const map = C.map;
-  if (!map.getSource("ev-state")) {
-    map.addSource("ev-state", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "ev-state", type: "circle", source: "ev-state", minzoom: 14,
-      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 3.5, 17, 5.5], "circle-translate": [8, -8], "circle-translate-anchor": "viewport",
-        "circle-color": ["match", ["get", "s"], "free", "#7CE6A2", "busy", "#FFB45E", "out", "#FF8A8A", "#0A121E"],
-        "circle-stroke-width": ["match", ["get", "s"], "unknown", 2, 1.5], "circle-stroke-color": ["match", ["get", "s"], "unknown", "#AEBBCD", "#0A121E"] } });
-  }
-  const src = map.getSource("ev-state");
-  if (!on || !C.live || map.getZoom() < 14) { mapCredit(false); if (!on) { src.setData({ type: "FeatureCollection", features: [] }); viewKey = ""; } return; }
-  if (viewKey) mapCredit(true);
+  picked = !!on;
+  if (!C.live) return;
+  ringLayer();
+  ringsSoon();
+  if (!on || map.getZoom() < ASK_FROM || document.hidden) return;
   // (the view and a quarter around it, at most 0.19 by 0.19 degrees round its middle (the relay answers up to 0.2): a
   // small move stays inside what was asked and asks nothing until the minute is up)
   const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
   const asked = viewKey.split(",").map(Number);
   if (viewKey && w >= asked[0] && s >= asked[1] && e <= asked[2] && n <= asked[3] && Date.now() - viewAt < EVERY && !force) return;
-  if (document.hidden) return;
   const cx = (w + e) / 2, cy = (s + n) / 2, hx = Math.min(0.095, (e - w) * 0.75), hy = Math.min(0.095, (n - s) * 0.75);
-  const box = [cx - hx, cy - hy, cx + hx, cy + hy];
-  viewKey = box.map((v) => v.toFixed(4)).join(","); viewAt = Date.now();
-  const seq = ++viewSeq, all = await stations();
-  const inBox = all.filter((st) => st.pos[0] >= box[0] && st.pos[0] <= box[2] && st.pos[1] >= box[1] && st.pos[1] <= box[3] && !st.flag).slice(0, 1500);
+  viewKey = [cx - hx, cy - hy, cx + hx, cy + hy].map((v) => v.toFixed(4)).join(","); viewAt = Date.now();
+  const seq = ++viewSeq;
+  await stations();
   // (near=1: E-Control's stations in the view with where they are, matched to ours by position as they come)
   const reading = await ask("bbox=" + viewKey + "&near=1");
   if (seq !== viewSeq || !reading || reading.bad) return;
-  src.setData({ type: "FeatureCollection", features: inBox.map((st) => ({ type: "Feature", geometry: { type: "Point", coordinates: st.pos }, properties: { s: stateOf(statusOf(st, reading)) } })) });
-  mapCredit(true);
   // (a part of the view the relay has not read lately and is about to: asked again in 15 s, for a minute and a half
   // at most; a view over many stations may take the relay a few requests)
-  if (reading.wait && (force || 0) < 6) setTimeout(() => { if (seq === viewSeq && !document.hidden) showBlips(true, (force || 0) + 1); }, 15e3);
+  if (reading.wait && (force || 0) < 6) setTimeout(() => { if (seq === viewSeq && picked && !document.hidden) showBlips(true, (force || 0) + 1); }, 15e3);
 }
