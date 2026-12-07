@@ -1506,6 +1506,7 @@ function clearWaypoint() {
   linkParam("ziel"); linkParam("zn");
   $("tripShare").hidden = true; if (shareFor?.btn === $("tripShare")) closeShare();
   $("goalInput").value = "";
+  $("tripDist").textContent = "";   // (or the last route's time and length waits for the next planner)
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
   clearTransit();
@@ -6919,6 +6920,7 @@ if (WORLD) {
 if (window.visualViewport) {
   const vv = visualViewport, root = document.documentElement;
   const fit = () => {
+    if (root.dataset.kbNative) return;   // (the iOS app reports the keyboard itself: bridge.js)
     const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
     const up = kb > 80;
     root.style.setProperty("--kb", (up ? kb : 0) + "px");
@@ -7203,7 +7205,11 @@ $("card").addEventListener("click", (e) => {
   cardSheet.go("half");
 }, true);
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
-new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
+// (one search field at a time: the planner closes the search bar)
+new MutationObserver(() => {
+  document.body.classList.toggle("trip-open", !$("trip").hidden);
+  if (!$("trip").hidden && !$("find").hidden) closeFind();
+}).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
 $("creditToggle").addEventListener("click", () => {
   const open = !document.body.classList.contains("credits-open");
   document.body.classList.toggle("credits-open", open);
@@ -7434,6 +7440,7 @@ function openPlanner(focus) {
   graphReady().catch(() => {}); // the street graph comes while you type
   $("trip").hidden = false;
   if (!origin()) $("startInput").value = "";
+  if (!waypoint) $("tripDist").textContent = "";
   syncWhen();
   (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
 }
