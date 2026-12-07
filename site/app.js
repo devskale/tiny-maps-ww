@@ -1315,9 +1315,9 @@ map.on("dragend", () => { dragging = false; });
 map.on("zoomstart", clearHover);
 map.on("rotatestart", clearHover);
 // a finger has no hover: the mouse events a phone sends after a tap (Safari and Chrome both do) look up no blip, draw
-// none larger and show no name. Before, the name came up over the card the tap had just opened, the enlarged blip stayed
-// (there is no mouseout) and took the next tap on a blip beside it, and Safari skips the click of a tap whose mouse
-// events change what is shown
+// none larger and show no name. Before, the name came up over the card the tap had just opened and the enlarged blip
+// stayed (there is no mouseout) over its neighbours; and Safari may skip the click of a tap whose mouse events change
+// what is shown
 let moveBy = "";
 for (const ev of ["pointerdown", "pointermove"]) map.getCanvasContainer().addEventListener(ev, (e) => {
   moveBy = e.pointerType;
