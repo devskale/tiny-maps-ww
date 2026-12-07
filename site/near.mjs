@@ -297,14 +297,16 @@ async function departures(r, li, diva, seq) {
   li.firstChild.setAttribute("aria-label", r.label.join(sep()));
 }
 // chargers: free, occupied or out of order from E-Control's live reading, asked at most once a minute for one set
-async function chargeStatus(list, seq, src) {
+async function chargeStatus(list, seq, src, tries = 0) {
   const key = list.map(([r]) => keyOf(r)).join(","), c = st.charge;
   let got = c.key === key && Date.now() - c.at < 60e3 ? c.got : null;
   if (!got) {
     got = await C.chargers(list.map(([r]) => ({ pos: r.f.geometry.coordinates, name: r.name }))).catch(() => null);
-    if (got) Object.assign(c, { key, at: Date.now(), got });
+    if (got?.some(Boolean)) Object.assign(c, { key, at: Date.now(), got });
   }
   if (seq !== st.seq || !got) return;
+  // (stations the relay has not read yet: it reads them next, asked again in 15 s, three times at most)
+  if (!got.some(Boolean)) { if (tries < 3) setTimeout(() => { if (seq === st.seq && isOpen()) chargeStatus(list, seq, src, tries + 1); }, 15e3); return; }
   let at = 0;
   list.forEach(([r, li], i) => {
     const s = got[i];
