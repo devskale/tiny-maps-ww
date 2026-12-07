@@ -200,6 +200,39 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (n) => n.toLocaleString(LOCALE);
 const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`);
 
+/* ---------- where /api/ is asked (docs/api-relay.md): online first api.nenaj.at, my own server running the same
+   worker.js (relay/api.mjs), so the Worker's daily limit is left to the pages; the Worker's own /api/ when api.nenaj.at
+   gives no answer within a few seconds (then for three minutes) or fails at one interface (then that one for three
+   minutes); and api.nenaj.at again when the Worker answers with its limit. In the apps the page names its way there
+   (data-api, through the app's /__up/) and the app's own /api/ is the fallback; on your own computer the program
+   answers /api/ itself unless API= names a server. A declaration keeping its state on itself: safe at any moment of
+   the start ---------- */
+async function apiFetch(path) {
+  const API_ONLINE = "https://api.nenaj.at";
+  const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""), down: 0, off: {} });
+  if (!s.base || !path.startsWith("/api/")) return fetch(path);
+  const name = path.slice(5).split("?")[0], now = Date.now();
+  // (an answer comes only when the server is done: a route with turns may take its time upstream)
+  const relay = () => fetch(s.base + path, { signal: AbortSignal.timeout?.(/^(route|trip)$/.test(name) ? 12000 : 4000) });
+  if (now >= s.down && !(s.off[name] > now)) {
+    try {
+      const r = await relay();
+      // a refusal of this visitor (429, 400) is passed on; a server error, a refusal of the page or an interface it
+      // does not know yet sends this one question to the Worker
+      if (r.status < 500 && r.status !== 403 && r.status !== 404) return r;
+      s.off[name] = now + 180000;
+    } catch { s.down = now + 180000; }
+    return fetch(path);
+  }
+  const r = await fetch(path).catch(() => null);
+  // the Worker's limit (Cloudflare's 429 or 503: error 1027 for the day, 1015 for a rule of the zone) or no answer
+  if (r && r.status !== 429 && r.status !== 503) return r;
+  const again = await relay().catch(() => null);
+  if (again && again.status < 500 && again.status !== 403) { s.down = 0; delete s.off[name]; return again; }
+  if (r) return r;
+  throw new TypeError("no answer");
+}
+
 /* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
 const apiMemo = new Map();
 async function api(path, ttl = 120000, quiet = false) {
@@ -207,7 +240,7 @@ async function api(path, ttl = 120000, quiet = false) {
   if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
   // the day's limit is reached (see dayLimit below): what the map would ask by itself waits until it is lifted
   if (quiet && dayLimited()) return new Response(null, { status: 429 });
-  const r = await fetch(path);
+  const r = await apiFetch(path);
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
   if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
   else if ((r.status === 429 || r.status === 503) && !quiet) busy();
@@ -8130,7 +8163,7 @@ const modeName = () => modeLabel(tripMode);
 const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
-  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length || !nav.on) return false;
   nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
