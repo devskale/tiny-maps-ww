@@ -102,6 +102,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wrap = (a) => ((((a % 360) + 540) % 360) - 180);
 const TAXI = 8;                         // m/s: rolled out, taxiing
+// the gear (metres over the field, see attitude): lowered on the way down below 2,000 ft, at the latest descending
+// through 1,000 ft, kept down below 2,500 ft, raised with a positive climb over 50 ft
+const GEAR_DOWN = 2000 * FT, GEAR_LATEST = 1000 * FT, GEAR_KEEP = 760, GEAR_UP = 50 * FT;
 const GS = Math.tan(3 * R), TCH = 15, TD = 400;   // the glide path: 3 degrees, over the threshold at 15 m, down 400 m on
 // the height of a landing aircraft s metres past the threshold (before it: negative): the glide path, then the flare
 // (a smooth curve from the path to the ground, level at touchdown), then on the ground
@@ -750,7 +753,7 @@ function onRunway(p, P, n, dt, nowMs) {
 
 // pitch, bank and gear from the motion drawn: the path's angle plus the wing's angle of attack in the air (more when
 // slow: nose up on the approach and more in the flare), the nose raised at rotation, lowered after touchdown; the
-// bank of the turn being flown; the gear down near an airport below 300 m and on the ground, up after take-off
+// bank of the turn being flown; the gear down on the way down below 2,000 ft and on the ground, up after take-off
 function attitude(p, P, dt) {
   const prev = p.pose;
   if (prev && dt > 0) {
@@ -788,21 +791,27 @@ function attitude(p, P, dt) {
   const rate = up && !(p.rw?.mode === "to") ? 1.5 * dt : 99;
   p.pitch += clamp((pitch - p.pitch) * Math.min(1, dt / 0.4), -rate, rate);
   p.roll += clamp((roll - p.roll) * Math.min(1, dt / 1.5), -6 * dt, 6 * dt);
-  // (the gear: down below 2,500 ft over the ground near an airport unless climbing, up once climbing after lift-off
-  // (positive climb, a few seconds after it); a sequence of about nine seconds, doors and legs, as on the real ones.
+  // (the gear: a sequence of about nine seconds, doors and legs, as on the real ones.
   // gearDown and gearT (when it last started moving) for the cabin's sounds, see poseNow)
   // (on the ground: drawn so for over 2 s, not a frame's touch of the ground in the hand-overs around lift-off)
   p.gndT = up ? 0 : (p.gndT || 0) + dt;
-  let want = sp.fixed || (!up && (p.gndT > 2 || p.gearDown !== false)) || (P.h < 760 && (p.near || p.rw) && !(p.vz > 1.5 && P.h > 10));
-  // (once up in the air it comes down again only on the way down: descending for 4 s or more, or on an approach held
-  // by a runway; a level stretch in the climb, or a step in the heights read, no longer let it down and up again)
   p.vzS = (p.vzS ?? p.vz) + (p.vz - (p.vzS ?? p.vz)) * Math.min(1, dt / 5);
   p.descT = up && p.vzS < -1.5 ? (p.descT || 0) + dt : 0;
-  // (taken in afresh in the air (dropped after missed answers, the page opened, flown along anew), not descending as
-  // the readings say nor on an approach held by a runway, or above 2,500 ft: it was stowed long ago; drawn up at
-  // once, no second retraction)
-  if (!prev && up && !sp.fixed && P.h > 5 && (((p.base?.vr ?? 0) > -1.5 && !(p.rw?.target && p.rw.mode === "app")) || P.h >= 760)) { want = false; p.gearDown = false; }
-  if (want && !sp.fixed && p.gearDown === false && p.gndT <= 2 && !(p.descT > 4 || (p.rw?.target && p.rw.mode === "app"))) want = false;
+  // (as crews do it, from the height over the field (the readings' ground, or the runway's own field nearby) and the
+  // way it goes, not from a touchdown: down on the way down below 2,000 ft (descending for 3 s, or on an approach held
+  // by a runway), and descending through 1,000 ft at the latest; down stays down below 2,500 ft; up with a positive
+  // climb over 50 ft (after a take-off, or going around). Wherever the aircraft lands, also at a field the map has no
+  // runway for (it waited for one before and came down only after the touchdown). Taken in afresh in the air (the
+  // page opened, missed answers, flown along anew): low on the way down drawn down at once, else up at once)
+  const vr = p.base?.air ? p.base.vr ?? p.vz : p.vz, app = !!(p.rw?.target && p.rw.mode === "app");
+  const hF = p.near?.m != null && p.base?.air ? Math.max(0, P.h + (p.gnd || 0) - p.near.m) : P.h;
+  const climbing = vr > 1.5 || p.vzS > 1.5, desc = app || p.descT > 3 || (!prev && vr < -1.5);
+  let want;
+  if (sp.fixed) want = true;
+  else if (!up) want = p.gndT > 2 || p.gearDown !== false;
+  else if (climbing && P.h > GEAR_UP) want = false;
+  else if (p.gearDown !== true) want = (desc && hF < GEAR_DOWN) || (hF < GEAR_LATEST && (vr < -0.5 || app));
+  else want = hF < GEAR_KEEP || app;
   // (a cycle once begun is finished before the gear is moved the other way: the two directions' motions differ, so
   // turning mid-travel jumped the legs)
   const down = prev && p.gearDown != null && p.gear > 0 && p.gear < 1 && up ? p.gearDown : want;

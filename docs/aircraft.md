@@ -565,8 +565,9 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   `__airLightsOf(hex)` an aircraft's levels last frame, `__airLightStats` the time per frame and the lights drawn,
   `__lightsT = s` sets the lights' clock (frame strips), `__lightsSun` as for the runway lights, `__airLightsOff`
   switches them off. Measured 2026-12-07 (headless Chromium on the GPU, AMD RX 6900 XT through ANGLE/Vulkan, 800
-  replayed aircraft drawn at night at zoom 8.6, 4,330 lights): 0.55 to 0.75 ms per frame for the lights (their JS and
-  the upload), the aircraft layer 3.2 to 3.7 ms per frame with them off and 3.7 to 5.2 ms on.
+  replayed aircraft drawn at night at zoom 8.6, about 4,330 lights): 0.41 to 0.55 ms per frame for the lights (their
+  JS and the upload; two runs of 8 s each), the aircraft layer 2.0 to 2.6 ms per frame with them off and 2.4 to 3.4 ms
+  on; 86 aircraft at zoom 11.5 tilted, 485 lights: 0.12 ms.
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
@@ -986,6 +987,27 @@ Gear commanded down within 5 minutes of a lift-off: 0 in both VIE recordings, as
 in afresh 10, 20, 40 or 90 s after lift-off (before, at 40 s: 11 of 12 and 5 of 8), 0 in the made-up EDDF departure; the gear down
 at every drawn touchdown (7 and 6). The cabin's sounds follow p.gearDown and p.gearT, which no longer change on
 such a re-take.
+
+#### The gear down well before the touchdown (2026-12-07)
+
+Reported: an aircraft landed and only then put its gear down. The gear came down in the air only with an airport of
+the map's runways (site/runways.mjs) within about 15 km or a runway holding the approach; landing anywhere else it
+waited until the aircraft had stood on the ground for 2 s and then ran its nine-second sequence on the runway.
+Now it goes by the height over the field (the readings' ground, or the runway file's field height where one is near)
+and the way the aircraft goes, as crews do it:
+
+- Down on the way down below 2,000 ft (descending for 3 s, or on an approach a runway holds), and descending through
+  1,000 ft at the latest; down stays down below 2,500 ft.
+- Up with a positive climb over 50 ft (after a take-off, or going around).
+- Taken in afresh in the air: low on the way down drawn down at once, else up at once (no movement, no sound).
+- Fixed gear (light aircraft, helicopters) as before.
+
+`scripts/test_air_gear.mjs` plays a 3 degree approach from 3,000 ft to VIE 29 and to a field without runway data
+(readings every 2 and 15 s), one first seen at 800 ft on final, a Cessna 172 and a take-off: commanded down at
+2,000 ft and fully down by 1,900 ft in every approach (before: at 2,493 ft at VIE, only after the touchdown at the
+other field), down at once at 800 ft, up at 51 ft after the take-off and not down again. `test_air_ground.mjs`
+(gear down again after lift-off: 0 in all twelve runs) and `test_air_real.mjs` on the VIE recording (also with
+`RENEW=40`: 0 down again, 0 up at a touchdown) as before.
 
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
