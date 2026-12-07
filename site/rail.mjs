@@ -230,7 +230,10 @@ export async function startRail(map, maplibregl, opts) {
   };
   async function update() {
     const z = map.getZoom();
-    if (!on || z < Math.min(minZoom, farZoom)) return;
+    // (opts.hold: no files loaded or decoded again for now (flying along: the tilted, wide view reaches some cells to
+    // the horizon, and a look round loaded and decoded a dozen files at once, most of a second on a phone); the trains
+    // already there run on, the next move after the hold loads what is missing)
+    if (!on || z < Math.min(minZoom, farZoom) || opts.hold?.()) return;
     if (!sources.some((_, i) => running(i))) { veh.show(false); onNone("out"); return; }
     // (below minZoom only the long-distance trains: no region's file)
     // (the long-distance trains: each in its home tile's file only, the index naming per tile the files of the trains
@@ -256,14 +259,21 @@ export async function startRail(map, maplibregl, opts) {
     if (z >= FINE_Z && index.coarse) await fine();
   }
   let on = true;
-  map.on("moveend", update);
+  // (at most every 400 ms, the last view always: flying or riding along the map ends a move with every frame)
+  let upAt = 0, upT = 0;
+  const soon = () => {
+    clearTimeout(upT);
+    const t = performance.now();
+    if (t - upAt >= 400) { upAt = t; update(); } else upT = setTimeout(() => { upAt = performance.now(); update(); }, 400 - (t - upAt));
+  };
+  map.on("moveend", soon);
   update();
   return {
     veh,
     // a trip key of this set
     owns: (key) => Number.isFinite(key) && key >= KEY_BASE * 1e6,
     show(v) { on = v; veh.show(v); if (v) update(); },
-    remove() { on = false; map.off("moveend", update); veh.remove(); },
+    remove() { on = false; clearTimeout(upT); map.off("moveend", soon); veh.remove(); },
     // the feeds the trains come from: [{credit, licence, licence_url, source, from, to}], and a pattern's own
     sources, sourcesOf: (p) => (p?.src || [0]).map((i) => sources[i]).filter(Boolean), staleOf,
     // (a trip's real time: {credit, live} once the relay has had it, else null)

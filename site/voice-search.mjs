@@ -1,0 +1,279 @@
+// The voice search (docs/voice-search.md; Bogen "tiny vienna", page "Spracheingabe"): a microphone in the search
+// field, for the languages that have a speech model on the device (scripts/asr_models.json). The first tap asks before
+// anything is downloaded and says how much; the model is then kept on the device (sw.js, ASR cache) and works without
+// a network. A tap listens; the end of speech stops it (an energy gate over 20 ms frames, 0.8 s of quiet after the last
+// word); the audio goes to the worker (site/asr-worker.mjs) and is thrown away after it; what was heard is matched with
+// the map's names (app.js, site/match.mjs) and shown as a short list to tap. Silence or noise alone give no text.
+// No audio leaves the device. ?asrtest opens a measuring panel (timings, readings, the recording as a WAV).
+const Q = new URL(import.meta.url).search;
+const { TEXT } = await import(new URL("./voice-search-text.mjs" + Q, import.meta.url).href);
+const SR = 16000, FRAME = 320;            // 20 ms frames at 16 kHz
+const QUIET_END = 40, NO_SPEECH = 350, MAX_FRAMES = 750;   // 0.8 s of quiet after speech; 7 s without any; 15 s at most
+const PAD = 15;                           // 0.3 s kept around the speech
+const MIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MIC_OFF = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M3 3l14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SIGNAL = '<svg class="vs-signal" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16v-2M8 16v-5M12 16V8M16 16V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+export function setup(o) {
+  const T = TEXT[o.lang] || TEXT.en;
+  const t = (i, vars) => { let s = T[i] ?? TEXT.en[i]; for (const k in vars || {}) s = s.split(`{${k}}`).join(vars[k]); return s; };
+  if (!document.querySelector("link[data-vs]")) {
+    const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./voice-search.css" + Q, import.meta.url).href });
+    l.dataset.vs = "1"; document.head.append(l);
+  }
+  const mic = o.mic;
+  mic.innerHTML = MIC; mic.setAttribute("aria-label", t(0)); mic.title = t(0); mic.hidden = false;
+  // the panel under the search bar: listening, recognising, a message
+  const panel = Object.assign(document.createElement("div"), { className: "vs-panel", hidden: true });
+  panel.setAttribute("role", "status"); panel.setAttribute("aria-live", "polite");
+  o.find.querySelector(".find-bar").after(panel);
+  const meter = Object.assign(document.createElement("div"), { className: "vs-meter" });
+  meter.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 20; i++) meter.append(document.createElement("i"));
+  const title = Object.assign(document.createElement("p"), { className: "vs-title" }), note = Object.assign(document.createElement("p"), { className: "vs-note" });
+  panel.append(meter, title, note);
+  const say = (kind, a, b, withMeter = false) => {
+    panel.className = "vs-panel" + (kind ? " is-" + kind : ""); panel.hidden = false;
+    meter.hidden = !withMeter; title.textContent = a || ""; title.hidden = !a; note.textContent = b || ""; note.hidden = !b;
+  };
+  const quiet = () => { panel.hidden = true; };
+
+  let worker = null, ready = null, idle = 0, rec = null, busy = false, lastAudio = null;
+  // the model in its worker: loaded once a session, the worker ended after five idle minutes (memory on a phone)
+  function engine(onProgress, runtime = false) {
+    clearTimeout(idle);
+    if (ready) return ready;
+    worker = new Worker(new URL("./asr-worker.mjs" + Q, import.meta.url).href, { type: "module" });
+    ready = new Promise((res, rej) => {
+      worker.onmessage = ({ data }) => {
+        if (data.type === "progress") onProgress?.(data.loaded, data.total);
+        else if (data.type === "ready") { res(data.ms); localStorage.setItem("tv-asr", o.model); }
+        else if (data.type === "error") rej(new Error(data.message));
+      };
+      worker.onerror = (e) => rej(new Error(e.message || "worker"));
+    }).catch((err) => { worker?.terminate(); worker = null; ready = null; throw err; });
+    worker.postMessage({ type: "load", lang: o.model, dv: o.dv, runtime: !!runtime });
+    return ready;
+  }
+  const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (!rec && !busy) { worker?.terminate(); worker = null; ready = null; } }, 300000); };
+  let seq = 0;
+  function recognize(audio, beams = 4) {
+    const id = ++seq;
+    return new Promise((res, rej) => {
+      const on = ({ data }) => { if (data.type === "result" && data.id === id) { worker.removeEventListener("message", on); data.error ? rej(new Error(data.error)) : res(data); } };
+      worker.addEventListener("message", on);
+      const copy = Float32Array.from(audio);
+      worker.postMessage({ type: "run", id, audio: copy, beams }, [copy.buffer]);
+    });
+  }
+
+  // what still has to come over the network for this language, in bytes (0: all on the device)
+  async function missing() {
+    const man = await fetch(`/asr/manifest.json?v=${o.dv}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const m = man?.models?.[o.model];
+    if (!m) return { bytes: -1 };
+    let bytes = 0;
+    const has = async (path) => ("caches" in self ? !!(await caches.match(new URL(path, location.href).href).catch(() => null)) : false);
+    for (const [f, v] of Object.entries(m.files)) if (!(await has(`/asr/${o.model}/${f}`))) bytes += v.bytes;
+    let runtime = false;
+    if (!(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
+      runtime = true;
+      const head = await fetch(`/tts/ort-wasm-simd-threaded.wasm?v=${o.dv}`, { method: "HEAD" }).catch(() => null);
+      bytes += Number(head?.headers.get("content-length")) || 15000000;
+    }
+    // (without a service worker nothing is kept: asked once, then the browser's own cache serves them)
+    if (bytes && !navigator.serviceWorker?.controller && localStorage.getItem("tv-asr") === o.model) bytes = 0;
+    return { bytes, runtime };
+  }
+  const mb = (b) => Math.max(1, Math.round(b / 1048576)).toLocaleString(o.locale);
+
+  // the question before the first download, with the size, then the download in the same sheet
+  function ask(bytes, runtime) {
+    return new Promise((done) => {
+      const sheet = Object.assign(document.createElement("div"), { className: "vs-sheet" });
+      sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
+      const cell = (navigator.connection?.type === "cellular") ? "" : " hidden";
+      sheet.innerHTML = `<div><span class="vs-grip"></span><div class="vs-head"><span>${MIC}</span><div><h2></h2><p></p></div></div>
+        <ul class="vs-list"><li>${CHECK}<span></span></li><li>${CHECK}<span></span></li><li>${CHECK}<span></span></li></ul>
+        <div class="vs-cell"${cell}>${SIGNAL}<span></span></div><div class="vs-bar" hidden><i></i></div>
+        <div class="vs-actions"><button type="button" class="no"></button><button type="button" class="go"></button></div></div>`;
+      const [h2, sub] = [sheet.querySelector("h2"), sheet.querySelector(".vs-head p")];
+      h2.textContent = t(1); sub.textContent = t(2, { n: mb(bytes) });
+      sheet.querySelectorAll(".vs-list span").forEach((s, i) => { s.textContent = t(3 + i); });
+      sheet.querySelector(".vs-cell span").textContent = t(6, { n: mb(bytes) });
+      const no = sheet.querySelector(".no"), go = sheet.querySelector(".go"), bar = sheet.querySelector(".vs-bar"), fill = bar.firstElementChild;
+      no.textContent = t(7); go.textContent = t(8, { n: mb(bytes) });
+      const close = (v) => { sheet.remove(); removeEventListener("keydown", esc, true); done(v); };
+      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(false); } };
+      addEventListener("keydown", esc, true);
+      no.addEventListener("click", () => { worker?.terminate(); worker = null; ready = null; close(false); });
+      sheet.addEventListener("click", (e) => { if (e.target === sheet && go.hidden === false) close(false); });
+      go.addEventListener("click", () => {
+        go.hidden = true; bar.hidden = false; h2.textContent = t(9); sub.textContent = t(10, { a: 0, b: mb(bytes) });
+        engine((loaded, total) => { fill.style.width = `${Math.min(100, (100 * loaded) / total)}%`; sub.textContent = t(10, { a: mb(loaded), b: mb(total) }); }, runtime)
+          .then(() => close(true), () => { close(false); say("error", t(19)); });
+      });
+      document.body.append(sheet); go.focus();
+    });
+  }
+
+  // ---------------------------------------------------------------- listening
+  async function listen(ctx) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+    const src = ctx.createMediaStreamSource(stream);
+    const ratio = ctx.sampleRate / SR;
+    const frames = [], levels = new Float32Array(20);
+    let carry = new Float32Array(0), pos = 0, n = 0, started = -1, last = -1, loud = 0, quietN = 0, stopped = false;
+    // (the room's floor: the quietest frame of the last 1.5 s, so it follows a street that gets louder or quieter)
+    const recent = new Float32Array(75).fill(1);
+    let resolve;
+    const done = new Promise((r) => { resolve = r; });
+    let node;
+    const finish = (why) => {
+      if (stopped) return; stopped = true;
+      try { node.disconnect(); src.disconnect(); } catch {}
+      for (const tr of stream.getTracks()) tr.stop();
+      ctx.close().catch(() => {});
+      cancelAnimationFrame(raf);
+      const all = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => all.set(f, i * FRAME));
+      const speech = started >= 0 ? all.subarray(Math.max(0, (started - PAD) * FRAME), Math.min(all.length, (last + PAD) * FRAME)) : null;
+      resolve({ speech, all, why, frames: frames.length, speechFrames: started >= 0 ? last - started + 1 : 0, rate: ctx.sampleRate });
+    };
+    // 16 kHz from the device's rate: each output sample the mean of the input samples it covers
+    const take = (block) => {
+      if (stopped) return;
+      const inp = new Float32Array(carry.length + block.length); inp.set(carry); inp.set(block, carry.length);
+      const out = [];
+      while (pos + ratio <= inp.length) { let s = 0; const a = Math.floor(pos), b = Math.floor(pos + ratio); for (let i = a; i < b; i++) s += inp[i]; out.push(s / Math.max(1, b - a)); pos += ratio; }
+      const used = Math.floor(pos); carry = inp.slice(used); pos -= used;
+      for (const s of out) { cur[ci++] = s; if (ci === FRAME) { frame(cur); cur = new Float32Array(FRAME); ci = 0; } }
+    };
+    let cur = new Float32Array(FRAME), ci = 0;
+    const frame = (f) => {
+      frames.push(f);
+      let e = 0; for (let i = 0; i < FRAME; i++) e += f[i] * f[i];
+      const rms = Math.sqrt(e / FRAME);
+      recent[n % 75] = rms;
+      let floor = Infinity; for (let i = 0; i < Math.min(n + 1, 75); i++) if (recent[i] < floor) floor = recent[i];
+      const speaking = n >= 5 && rms > Math.max(floor * 3, 0.004);
+      if (speaking) { loud++; quietN = 0; if (loud >= 4 && started < 0) started = n - 3; if (started >= 0) last = n; } else { loud = 0; if (started >= 0) quietN++; }
+      levels.copyWithin(0, 1); levels[19] = Math.max(0, Math.min(1, (20 * Math.log10(rms + 1e-9) + 60) / 45));
+      n++;
+      if (started >= 0 && quietN >= QUIET_END) finish("quiet");
+      else if (started < 0 && n >= NO_SPEECH) finish("nothing");
+      else if (n >= MAX_FRAMES) finish("long");
+    };
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      await ctx.audioWorklet.addModule(new URL("./asr-capture.js" + Q, import.meta.url).href);
+      node = new AudioWorkletNode(ctx, "asr-capture");
+      node.port.onmessage = ({ data }) => take(data);
+      src.connect(node);
+    } else {
+      // (older Safari: no AudioWorklet)
+      node = ctx.createScriptProcessor(2048, 1, 1);
+      node.onaudioprocess = (e) => take(e.inputBuffer.getChannelData(0).slice(0));
+      src.connect(node); node.connect(ctx.destination);
+    }
+    const bars = [...meter.children];
+    let raf = 0;
+    const draw = () => { bars.forEach((b, i) => { const v = levels[i]; b.style.height = `${8 + Math.round(v * 56)}px`; b.classList.toggle("on", v > 0.05); }); raf = requestAnimationFrame(draw); };
+    raf = requestAnimationFrame(draw);
+    return { done, stop: () => finish("tap"), cancel: () => { finish("cancel"); } };
+  }
+
+  // ---------------------------------------------------------------- one turn: tap, speak, pick
+  // (the button and the field as before listening; crossed out while the browser blocks the microphone)
+  let blocked = false;
+  function resetMic() {
+    mic.classList.remove("is-live"); mic.classList.toggle("is-off", blocked); mic.innerHTML = blocked ? MIC_OFF : MIC;
+    mic.setAttribute("aria-label", t(0)); mic.title = t(0); o.input.placeholder = o.placeholder;
+  }
+  async function turn() {
+    if (busy) return;
+    // (the audio context starts within the tap: Safari allows sound only from a gesture)
+    let ctx;
+    try { ctx = new (self.AudioContext || self.webkitAudioContext)({ sampleRate: SR }); } catch { ctx = new (self.AudioContext || self.webkitAudioContext)(); }
+    busy = true;
+    try {
+      // (loaded in this session already: no question, even if the files came before the service worker could keep them)
+      const need = ready ? { bytes: 0 } : await missing();
+      if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
+      if (need.bytes > 0) {
+        ctx.close();
+        if (await ask(need.bytes, need.runtime)) say("info", t(20));
+        return;
+      }
+      const loading = engine();
+      quiet();
+      say("", t(11), t(13), true); meter.classList.remove("is-still");
+      mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
+      try { rec = await listen(ctx); } catch (err) {
+        ctx.close().catch(() => {});
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
+        else say("error", t(18));
+        return;
+      }
+      blocked = false; mic.classList.remove("is-off");
+      say("", t(12), t(13), true);
+      const r = await rec.done; rec = null;
+      resetMic();
+      if (r.why === "cancel") { quiet(); return; }
+      lastAudio = r;
+      if (!r.speech || r.speechFrames < 8) { say("info", "", t(16)); return; }
+      say("", t(14), "", true); meter.classList.add("is-still");
+      await loading;
+      const res = await recognize(r.speech, 4);
+      // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
+      // 1 % of speech and most of the noise that got through the gate)
+      const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);
+      o.log?.({ rec: r, res, found });
+      if (!found || found.nothing) { say("info", "", t(16)); return; }
+      quiet();
+      o.input.value = found.text;
+      if (found.items.length) o.show(found.items, t(15, { text: found.text }), true);
+      else o.typed(found.text);
+    } catch (err) {
+      console.warn("voice search", err);
+      say("error", t(19));
+    } finally {
+      busy = false; rec = null; resetMic(); rest();
+    }
+  }
+  mic.addEventListener("click", () => { if (rec) rec.stop(); else turn(); });
+  // closing the search ends listening, and nothing is left on screen
+  new MutationObserver(() => { if (o.find.hidden) { rec?.cancel(); quiet(); } }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
+  o.input.addEventListener("input", () => { if (!rec) quiet(); });
+
+  return { turn, engine, recognize, missing, listen, get last() { return lastAudio; }, t };
+}
+
+// ---------------------------------------------------------------- ?asrtest: measuring on the phone
+export function test(o, api) {
+  const box = Object.assign(document.createElement("section"), { className: "vs-test" });
+  box.innerHTML = `<div class="row"><button type="button" class="go" data-a="rec">Record</button><button type="button" data-a="load">Load model</button><button type="button" data-a="again">Again, 1 reading</button><a download="asrtest.wav" hidden>Save WAV</a><button type="button" data-a="close">Close</button></div><pre></pre>`;
+  const out = box.querySelector("pre"), save = box.querySelector("a");
+  const line = (s) => { out.textContent = s + "\n" + out.textContent; };
+  const ms = (v) => `${Math.round(v)} ms`;
+  line(`device: ${navigator.userAgent}\ncores ${navigator.hardwareConcurrency || "?"}, memory ${navigator.deviceMemory || "?"} GB, crossOriginIsolated ${self.crossOriginIsolated}, model ${o.model}, language ${o.lang}`);
+  const wav = (a, rate) => {
+    const b = new DataView(new ArrayBuffer(44 + a.length * 2)), w = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); b.setUint32(4, 36 + a.length * 2, true); w(8, "WAVE"); w(12, "fmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, a.length * 2, true);
+    for (let i = 0; i < a.length; i++) b.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(a[i] * 32767))), true);
+    return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+  };
+  o.log = ({ rec, res, found }) => {
+    line(`confidence ${res.conf?.map((c) => c.toFixed(2)).join(" / ")}\nheard ${rec.frames * 20} ms, speech ${rec.speechFrames * 20} ms (${rec.why}), device rate ${rec.rate} Hz\nrecognised in ${ms(res.ms.enc + res.ms.dec)} (encoder ${ms(res.ms.enc)}, decoder ${ms(res.ms.dec)})\nreadings: ${res.nbest.map((s) => JSON.stringify(s)).join(" / ")}\nlist: ${found?.items?.map((i) => i.name).join(" | ") || "-"}`);
+    if (rec.all) { save.href = wav(rec.all, 16000); save.hidden = false; }
+  };
+  box.addEventListener("click", async (e) => {
+    const a = e.target.closest("button")?.dataset.a;
+    if (a === "close") box.remove();
+    if (a === "rec") api.turn();
+    if (a === "load") { const t0 = performance.now(); try { const need = await api.missing(); line(`to download: ${(need.bytes / 1048576).toFixed(1)} MB`); const w = await api.engine((l, t) => { if (l === t) line(`downloaded ${(t / 1048576).toFixed(1)} MB`); }); line(`model ready in ${ms(performance.now() - t0)} (worker ${ms(w)})`); } catch (err) { line("load failed: " + err.message); } }
+    if (a === "again" && api.last?.speech) { const t0 = performance.now(); const r = await api.recognize(api.last.speech, 1); line(`1 reading in ${ms(performance.now() - t0)} (encoder ${ms(r.ms.enc)}, decoder ${ms(r.ms.dec)}): ${JSON.stringify(r.nbest[0])}`); }
+  });
+  document.body.append(box);
+}

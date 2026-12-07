@@ -1,0 +1,144 @@
+{
+ "note": "Moonshine Streaming tiny (MIT, moonshine-ai) for each language of the voice search: the ONNX export used (MIT, Masterx, made with the official moonshine/scripts/export.py) and the official weights it is checked against, both at pinned revisions, with the SHA-256 of every file used (scripts/asr_models.py). app_langs: the page's languages and the model each one uses",
+ "app_langs": {
+  "de": "de",
+  "en": "en",
+  "es-MX": "es",
+  "ja": "ja",
+  "zh-CN": "zh",
+  "zh-TW": "zh",
+  "vi": "vi",
+  "ar": "ar",
+  "fil": "tl"
+ },
+ "models": {
+  "de": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-de-ONNX",
+   "onnx_rev": "67a2c78a3a7d3494dd7952863a18db515e6fb64a",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-de",
+   "official_rev": "928bfb925992902b7e187fda7921d72114142e1f",
+   "sha256": {
+    "frontend.onnx": "04dd427d38702b3d53ecbec5c36867f7b3fa95f2540fceec80bdcf436288e35f",
+    "encoder_int8.onnx": "9e66f450b5cfdae59a8e2d84bedb146514295efcc1900974928732b35fbcba8d",
+    "adapter_int8.onnx": "124204c80218067135470c8902428050ee0d8a5a2856e67ab805e2533af18ee2",
+    "cross_kv_int8.onnx": "9d096df88411975d177f0e89f574ca3d878641e0f0994814b393764955742d73",
+    "decoder_kv_int8.onnx": "ef4111a38abbe3c89128f5657f8bb801682ce53452ca6a8445a9ae590b1326a0",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "983ec5f1b76300b74be6a764edc034a16e2912c38a8a8c0e4d51af355b6b755d"
+   },
+   "official_sha256": "c507ab76d07e1b904e620ff508f766f7f75fa78c8c0783b8165e258f5143ac45"
+  },
+  "en": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-ONNX",
+   "onnx_rev": "e63ede138516bea634dab385e82b645a8f4f614f",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny",
+   "official_rev": "f8e9dfd8c562c257c151a907b7b7f2fe8ff8511a",
+   "sha256": {
+    "frontend.onnx": "fcc146fd2d991fd4123b408c5c7416ec866b7f9ad9edca5153d11eea18e879f3",
+    "encoder_int8.onnx": "f61adb723e8c10c1a6ee8ca7516197b24f343f87ee6dd21ec257892f4eb0b53c",
+    "adapter_int8.onnx": "3a16bdb9a09a36be0fb5dc05716ee1323e4b8257fc08b44956c603500e0b7c41",
+    "cross_kv_int8.onnx": "e913e383476d4719fa20a159fa8590af8d34f94e6ab5b67a5b22e156b5595aef",
+    "decoder_kv_int8.onnx": "05225f56756a20d2c8d507d2d3c37f84ef3dc071322d649e1be2e6668480c80d",
+    "streaming_config.json": "369bdca2b1343235e1a31d2ae053e9d6172c2e6bd41b609627b5ef57ffabbb7e",
+    "tokenizer.json": "28bbc54a47dfa33673affa26010f23ac452685b18c76e81451d9b3ea25a54d54"
+   },
+   "official_sha256": "0ab3443dabd95a4afb35f0a26155428c03b7c3c450fa6923ffdac4510ba3d040"
+  },
+  "es": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-es-ONNX",
+   "onnx_rev": "8779ea4b55053cb4ed0343399e2f30d02ba2f994",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-es",
+   "official_rev": "215dc49e20d2efcfc438cd788b02920639bd85a0",
+   "sha256": {
+    "frontend.onnx": "7c4841836f757f9fb599aa3883e280412b8da369ceb4f6eb8f339c438fdf4352",
+    "encoder_int8.onnx": "2704f7f16da468185770a3b597f4c1160e10b0ec99012aaae7efdb1798a7d22c",
+    "adapter_int8.onnx": "4452db64e64a3f40fd57d82733a972b677dbeaccc20ca57a7df56957d1c6efbe",
+    "cross_kv_int8.onnx": "31d060c8959fce3d4c5f052ac3594e57c172869eb1175d6abeb93d5298f78ea2",
+    "decoder_kv_int8.onnx": "1f29a09e63982fe3f730db0a29c24b18428e9b58efacb3df90c6bf061c85ece6",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "e8dae7af9c2b6e5a1f413819db1eb70837ff4cf53b5a482a37f2ffc608b8b977"
+   },
+   "official_sha256": "27b02469b6de2f2ba2f7c6fb6712061a59f00ad1ea3d807d26f60d82bb701ccf"
+  },
+  "ja": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-ja-ONNX",
+   "onnx_rev": "8ed0e43a7a596eacf233c04e6b010ef3aabd373e",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-ja",
+   "official_rev": "a82871d17fede2efad4540d4a32eabb515fea5fa",
+   "sha256": {
+    "frontend.onnx": "30540fe760f1cc83b1ee57d14fd1ba226bbbbd84cef7b4c4a103955588440ed5",
+    "encoder_int8.onnx": "1c0305a7e422bc9e29d39e8ee40b976a14a6e55dfbec477be6767568cfaf01ce",
+    "adapter_int8.onnx": "e2046ac9bd6a4ea7fea4bee7f710486d42a98ad6bd0e974a6ba09f886df71750",
+    "cross_kv_int8.onnx": "21175c439a392378860d16c5f9c877952bf63f412767b511331e6a8ab64150f9",
+    "decoder_kv_int8.onnx": "e414b7872662653e0ed34cedfad6af0205702b20fa2c4a8460fdc64151cca5d2",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "835d8cdfb45dfe27a1fe2910f98a1d49ae0c42180b26fb375eb1743ec03ddbfe"
+   },
+   "official_sha256": "3bc56e21916d2766f3915a30feefd5c5a2e8311ddffc6f0c9eafcb1ca17ba53d"
+  },
+  "zh": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-zh-ONNX",
+   "onnx_rev": "ecbec700deb1fd484a8571888a63ee3ce126d710",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-zh",
+   "official_rev": "32952a39f7c5159069993b2412431fe6fc8a89e7",
+   "sha256": {
+    "frontend.onnx": "24cf87d44ab5a162be25cb6937e812ed7989407cb069fd574748de271b2a8e63",
+    "encoder_int8.onnx": "7b227a31f6fc542b8df0efb91c148003b55bd4e03f3ee0cfe3bc588492de58a8",
+    "adapter_int8.onnx": "dd2f27e2fede8c7a92bbbb95a680b2394cf47ba783adbc9aabe92eedf4431c1d",
+    "cross_kv_int8.onnx": "94f108c7834b843735607cf7712b340cfdfa6f6b585e4acf650aa8cc50acbb48",
+    "decoder_kv_int8.onnx": "482448398165fd2fbe0a2472388841f4bf9d1a4a7a8b3de17749783199a13f7e",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "fb3bdc02318e53ad6120c8db7d036527a74231e2ee768fd3b8cb1964cb061bb7"
+   },
+   "official_sha256": "4c1a9b8de573964fba558101b3212c7eebd8b2646a644c09e2f340522b850baa"
+  },
+  "vi": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-vi-ONNX",
+   "onnx_rev": "5017bd36a6df3a06b48e4edd05b24ff2057d7e2b",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-vi",
+   "official_rev": "66db8154425c307c38264b3682120344201e913d",
+   "sha256": {
+    "frontend.onnx": "0219dc78b25dd8ac77ffedebe2baa5129ca1c97a48a76f343eaab50a13a0e46d",
+    "encoder_int8.onnx": "a93b883848ebf2c2b122796e5e1cddf03f5d020f6cf7306b8be81c96224fac7f",
+    "adapter_int8.onnx": "bf2d29000faf0a0cb625cc509b7e43f65fd0abdf3d5c505bbf6732d930be6f47",
+    "cross_kv_int8.onnx": "e4108aab9c25173bedc966cec64f94d4b5f62401767ef217aeeb16c52cfd31a5",
+    "decoder_kv_int8.onnx": "e8b693ae9f3eb96066c0cc7511e2af5af7932b279275b8741a3f0d33b1f4a260",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "7128ac7f18295813409ebe117ed04236f6f1e948c2c2e7466ce3a81cbebf3fc5"
+   },
+   "official_sha256": "8caee15eaf3efcf5da3e2499d0e7e1879ffa1c790ff4e0750e313e4618e9b3d0"
+  },
+  "ar": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-ar-ONNX",
+   "onnx_rev": "49a9985c91d335ce1ac56354114b859b58cb89df",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-ar",
+   "official_rev": "2d3a986306561346ef0bf0018d23238944faf087",
+   "sha256": {
+    "frontend.onnx": "2769fc12029d85cd6f4013364c8339343eaa63a6315c752643c1e5628e04c341",
+    "encoder_int8.onnx": "8508555894f8c8eb6b3fe6c12ac44ab744b3a90cb95f26d3108a0b59dddd93b4",
+    "adapter_int8.onnx": "4385f521153a6496082c029477e5ea0e7e7ef8cb1edafe9de7317164fbf78c34",
+    "cross_kv_int8.onnx": "c9f6e6f43a05ea6c2094536b6f604243a857c5775bfa7e310c5d974bd63ac314",
+    "decoder_kv_int8.onnx": "4bb4a77dcc6527d2cf39208b8c105b6864cd1801465bd9ace9a4aa25b59ccc06",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "ab913bdc2306123f8064a2c804decae1089954731f3c62b93c0e3c8e655cba18"
+   },
+   "official_sha256": "b35fc9a08f1a1930f49de3ed273cad1832c58f62da836b990825b79391ed178b"
+  },
+  "tl": {
+   "onnx_repo": "Masterx/moonshine-streaming-tiny-tl-ONNX",
+   "onnx_rev": "ce282d3ef35444d6a12c3e0756367dcfa9745478",
+   "official_repo": "moonshine-ai/moonshine-streaming-tiny-tl",
+   "official_rev": "e6a1c2659b605f30aad210c451f37d02b7155e7a",
+   "sha256": {
+    "frontend.onnx": "860453bce79b86b3893913a02c49d50a0434bb326d773b4b64140b6b29c5e76a",
+    "encoder_int8.onnx": "b5f3707fa5afe61537f64676d106a29c218aec781c65234b73e1234e568822a8",
+    "adapter_int8.onnx": "7769023f01be2f8de73eb18c6fb38d0fcbb9a48f71a90c7ae0c70d7fd33f544f",
+    "cross_kv_int8.onnx": "f4626c9ea0e89b87911c931f0b71bef63a1ac1704c52c8889242ad6023693636",
+    "decoder_kv_int8.onnx": "ceb5515e2378e5a08902a5948ca86c7cccc918d1b69223295eefc0104edf5339",
+    "streaming_config.json": "804fd1482de8f454c7a4ff52d0546bf01e664f29a7e1865f4b33ba1bd98cf668",
+    "tokenizer.json": "ef5bba773f2f9da912a071484ac3837dd07c5b8d66d30ded3f34820d43cef6c0"
+   },
+   "official_sha256": "0b0f03a3d07c191c8cdf989fcabe5cbf888145d3f621ae939ca5518af7052514"
+  }
+ }
+}

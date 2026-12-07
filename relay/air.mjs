@@ -257,6 +257,68 @@ export function pathOfLeg(pts) {
   return out;
 }
 
+// a flight's way for the day's map (/trace with paths=1): its places in the air ({ lat, lon }) simplified by
+// Douglas-Peucker to within tol metres (200), as [lon, lat] (GeoJSON's order, 4 decimals, about 10 m); over cap places
+// (300) the tolerance grows until it fits, so the shape stays (a long flight's straight cruise needs few, its turns more)
+export function dayPath(pts, tol = 200, cap = 300) {
+  const P = (pts || []).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));
+  if (P.length < 3) return P.map((p) => [Math.round(p.lon * 1e4) / 1e4, Math.round(p.lat * 1e4) / 1e4]);
+  // (metres east and north of the first place: flat enough for a tolerance of a few hundred metres; longitudes
+  // unwrapped across 180 degrees)
+  const k = 111320 * Math.cos((P[0].lat * Math.PI) / 180), X = new Float64Array(P.length), Y = new Float64Array(P.length);
+  let lon0 = P[0].lon;
+  for (let i = 0; i < P.length; i++) {
+    let lon = P[i].lon;
+    while (lon - lon0 > 180) lon -= 360;
+    while (lon - lon0 < -180) lon += 360;
+    lon0 = lon; X[i] = (lon - P[0].lon) * k; Y[i] = (P[i].lat - P[0].lat) * 111320;
+  }
+  const keep = (t) => {
+    const K = new Uint8Array(P.length);
+    K[0] = K[P.length - 1] = 1;
+    const stack = [[0, P.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      const dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy);
+      let far = -1, fd = t;
+      for (let i = a + 1; i < b; i++) {
+        const d = L < 1 ? Math.hypot(X[i] - X[a], Y[i] - Y[a]) : Math.abs(dx * (Y[a] - Y[i]) - dy * (X[a] - X[i])) / L;
+        if (d > fd) { fd = d; far = i; }
+      }
+      if (far > 0) { K[far] = 1; stack.push([a, far], [far, b]); }
+    }
+    return K;
+  };
+  let K = keep(tol), n = K.reduce((s, v) => s + v, 0);
+  for (let t = tol * 1.6; n > cap && t < 2e6; t *= 1.6) { K = keep(t); n = K.reduce((s, v) => s + v, 0); }
+  const out = [];
+  for (let i = 0; i < P.length; i++) if (K[i]) out.push([Math.round(P[i].lon * 1e4) / 1e4, Math.round(P[i].lat * 1e4) / 1e4]);
+  return out;
+}
+
+// a US registration (N12345, N123AB, N1A) to its transponder address: the FAA gives them in order, so the address
+// follows from the registration (the scheme as in the FAA registry; checked against pairs adsb.fi sent, see
+// scripts/test_air_day.mjs). null for anything that is no valid N-number
+const NL = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export function nToHex(reg) {
+  const s = String(reg || "").toUpperCase().replace(/[\s-]/g, "");
+  if (!/^N[1-9](\d{0,4}|\d{0,3}[A-HJ-NP-Z]{1,2})$/.test(s) || s.length > 6) return null;
+  const n = s.slice(1), SUF = 1 + NL.length * (1 + NL.length), B4 = 1 + NL.length + 10, B3 = 10 * B4 + SUF, B2 = 10 * B3 + SUF, B1 = 10 * B2 + SUF;
+  const suffix = (x) => (x.length ? NL.indexOf(x[0]) * (NL.length + 1) + 1 + (x.length === 2 ? NL.indexOf(x[1]) + 1 : 0) : 0);
+  let out = 0xa00001 + (Number(n[0]) - 1) * B1;
+  const steps = [B2, B3, B4];
+  for (let i = 1; i < n.length; i++) {
+    const c = n[i];
+    if (/[A-Z]/.test(c)) {
+      if (i === 4) { out += 1 + NL.indexOf(c); break; }
+      out += suffix(n.slice(i)); break;
+    }
+    if (i === 4) { out += 1 + NL.length + Number(c); break; }
+    out += Number(c) * steps[i - 1] + SUF;
+  }
+  return out.toString(16).padStart(6, "0");
+}
+
 // Avinor's flight feed (https://asrv.avinor.no/XmlFeed/v1.0, NLOD 2.0) as a list: flight number, airline, scheduled
 // time, A(rrival) or D(eparture), the other airport (IATA), and its status: N new information, E new time, D departed,
 // A arrived, C cancelled, with the status's time
@@ -747,7 +809,7 @@ export function createRelay(opts = {}) {
         if (a.lon < gb[0] || a.lon > gb[2] || a.lat < gb[1] || a.lat > gb[3]) continue;
         if (dist(r.g.lat, r.g.lon, a.lat, a.lon) < r.g.nm * NM * 0.85) out = true;
       }
-      if (out) { gone(a); store.delete(hex); }
+      if (out) { gone(a); noteSeen(a); store.delete(hex); }
     }
   }
   const loop = opts.manual ? 0 : setInterval(() => tick().catch((e) => O.log("tick", e)), 200);
@@ -919,6 +981,16 @@ export function createRelay(opts = {}) {
   // ten minutes, three days)
   const lastCs = new Map();
   let csSavedAt = 0;
+  // hex -> [registration, callsign, type, time (s), lat, lon, 1 on the ground]: where each aircraft was when it left the
+  // readings (parked with the transponder off, out of every view), kept 36 hours, 60,000 at most; with AIR_STATE_DIR
+  // in lastseen.json with the callsigns. The search finds it there (find, "seen"), its day comes from its trace
+  const lastSeen = new Map();
+  function noteSeen(a) {
+    if (!a?.hex || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
+    lastSeen.delete(a.hex);
+    lastSeen.set(a.hex, [a.r || "", a.cs || lastCs.get(a.hex)?.cs || "", a.t || "", Math.round(a.pt), Math.round(a.lat * 1e4) / 1e4, Math.round(a.lon * 1e4) / 1e4, a.ground ? 1 : 0]);
+    if (lastSeen.size > 60000) lastSeen.delete(lastSeen.keys().next().value);
+  }
   // the airline of each airframe (hex): the three-letter prefixes of the airline callsigns it sent, a sighting a
   // callsign (and at most one an hour); once one has two sightings or more and over 80 % of them, that is its airline,
   // also when it sends no callsign or another (a ferry, a test flight). Never over a live callsign: a different one
@@ -944,6 +1016,9 @@ export function createRelay(opts = {}) {
     try {
       await Deno.writeTextFile(`${O.stateDir}/callsigns.json`, JSON.stringify([...lastCs]));
       await Deno.writeTextFile(`${O.stateDir}/owners.json`, JSON.stringify([...owners]));
+      const seenOld = clock() / 1000 - 36 * 3600;
+      for (const [k, v] of lastSeen) if (v[3] < seenOld) lastSeen.delete(k);
+      await Deno.writeTextFile(`${O.stateDir}/lastseen.json`, JSON.stringify([...lastSeen]));
       for (const [k, v] of deps) if (v.t < clock() / 1000 - 86400) deps.delete(k);
       await Deno.writeTextFile(`${O.stateDir}/deps.json`, JSON.stringify([...deps]));
     } catch (err) { stats.lastError = "state: " + err.message; }
@@ -980,6 +1055,7 @@ export function createRelay(opts = {}) {
     if (!O.stateDir) return;
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/callsigns.json`))) lastCs.set(k, v); } catch { /* none yet */ }
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/owners.json`))) owners.set(k, v); } catch { /* none yet */ }
+    try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/lastseen.json`))) if (Array.isArray(v) && !lastSeen.has(k)) lastSeen.set(k, v); } catch { /* none yet */ }
     try { for (const [k, v] of JSON.parse(await Deno.readTextFile(`${O.stateDir}/deps.json`))) if (!deps.has(k)) deps.set(k, v); } catch { /* none yet */ }
   });
   // the usual landing time of an aircraft's flight today (s), for its route now; null when the checks are not met
@@ -1153,7 +1229,8 @@ export function createRelay(opts = {}) {
           // (its own stop: the fallback's (lolResetAt) only when fewer than 20 are left or adsb.lol refuses, as before)
           if (Number.isFinite(rem) && Number.isFinite(reset)) traceStop = clock() + reset * 1000;
           if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
-          if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol" }; }
+          // (no trace today: nothing flown, said as such to the day's map too)
+          if (r.status === 404) { await r.body?.cancel(); return { hex, legs: [], src: "adsb.lol", day: [], last: null }; }
           if (r.status === 429) { await r.body?.cancel(); lolResetAt = clock() + (Number(r.headers.get("Retry-After")) || 3600) * 1000; stats.lolRemaining = 0; return off("budget"); }
           if (!r.ok) { await r.body?.cancel(); return off("error"); }
           tr = await r.json();
@@ -1171,7 +1248,30 @@ export function createRelay(opts = {}) {
       if (cur?.now && cur.from && cur.off) { const d = deps.get(hex); if (!d || d.t < cur.off - 600) setDep({ hex, cs: "" }, cur.from.icao, cur.off, "T"); }
       const legs = all.filter((l) => !l.now && (l.from || l.to) && (l.off || l.on))
         .map((l) => ({ from: place(l.from), to: place(l.to), off: l.off && Math.round(l.off), on: l.on && Math.round(l.on) }));
-      return { hex, legs, src: "adsb.lol" };
+      // the day's map (/trace with paths=1; the same fetch, nothing more asked): every flight of the trace with its way
+      // simplified (dayPath), the one under way too (now), its airports with where they are; and where the trace
+      // last saw the aircraft (parked: where it stands)
+      const at = (x) => x && { ...place(x), lat: x.lat, lon: x.lon };
+      // (a trace that ends in the air is under way only while its last place is at most 20 minutes old: one that
+      // landed where nobody receives the ground, or left all coverage, ended there, at the airport nearest its last
+      // place when that was low, as the earlier flights do)
+      const fresh = (l) => clock() / 1000 - l.pts.at(-1).t <= 1200;
+      let day = all.filter((l) => l.pts.length > 1).map((l) => {
+        const b = l.pts.at(-1), ended = l.now && !fresh(l), low = ended && b.alt < 3000;
+        return { from: at(l.from), to: at(low ? airportNear(b.lat, b.lon, 25000) : l.to), off: l.off && Math.round(l.off),
+          on: low ? Math.round(b.t) : l.on && Math.round(l.on), t0: Math.round(l.pts[0].t), t1: Math.round(b.t), now: !!l.now && !ended, path: dayPath(l.pts) };
+      });
+      // (2,000 places at most for the day: a day of many short hops is simplified harder)
+      for (let tol = 400, n = day.reduce((s, l) => s + l.path.length, 0); n > 2000 && tol < 2e5; tol *= 2) {
+        const keep = all.filter((l) => l.pts.length > 1);
+        day = day.map((l, i) => ({ ...l, path: dayPath(keep[i].pts, tol, 300) }));
+        n = day.reduce((s, l) => s + l.path.length, 0);
+      }
+      const P = (tr?.trace || []).filter((q) => Array.isArray(q) && Number.isFinite(q[1]) && Number.isFinite(q[2])).at(-1);
+      const last = P ? { t: Math.round((Number(tr.timestamp) || 0) + P[0]), lat: Math.round(P[1] * 1e4) / 1e4, lon: Math.round(P[2] * 1e4) / 1e4,
+        ground: P[3] === "ground", alt: P[3] === "ground" ? 0 : Math.round(Number(P[3]) || 0), near: place(airportNear(P[1], P[2], 8000)) } : null;
+      const id = { r: typeof tr?.r === "string" ? tr.r : "", t: typeof tr?.t === "string" ? tr.t : "", desc: typeof tr?.desc === "string" ? tr.desc : "" };
+      return { hex, legs, src: "adsb.lol", day, last, ...id };
     })();
     traces.set(hex, { at: now, p });
     if (traces.size > 500) traces.delete(traces.keys().next().value);
@@ -1545,8 +1645,11 @@ export function createRelay(opts = {}) {
     if (cell) {
       const shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
       const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
-      list.sort(([p], [q2]) => (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
-      list = list.filter(([a, p]) => { const k = Math.floor(p.lon / cell) + ":" + Math.floor(p.lat / cell); if (taken.has(k)) return false; taken.add(k); return true; });
+      // (the aircraft whose card is open or that is flown along with, ride=, always stays and takes its cell first: it was
+      // dropped when a larger one flew in the same cell, and its card said "no current data" once zoomed out)
+      const mine = (p) => (rideHex && p.hex === rideHex ? 0 : 1);
+      list.sort(([p], [q2]) => mine(p) - mine(q2) || (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
+      list = list.filter(([a, p]) => { const k = Math.floor(p.lon / cell) + ":" + Math.floor(p.lat / cell); if (taken.has(k) && !(rideHex && a.hex === rideHex)) return false; taken.add(k); return true; });
       for (const [a] of list) shown.set(a.hex, nowMs);
       if (shown.size > 20000) for (const [hex, t] of shown) if (nowMs - t > 120000) shown.delete(hex);
     }
@@ -1654,7 +1757,42 @@ export function createRelay(opts = {}) {
         t: a.t || "", r: a.r || "", lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5, ground: !!a.ground,
         alt: a.ground || p.alt == null ? null : Math.round(p.alt), route: rt ? [rt.from.iata || rt.from.icao, rt.to.iata || rt.to.icao] : null };
     });
-    return { q, kind, note, ac, out: !ac.length && ["flight", "callsign", "reg", "hex"].includes(kind) };
+    const seen = seenFor(qc, kind, new Set(hits.keys()));
+    return { q, kind, note, ac, out: !ac.length && ["flight", "callsign", "reg", "hex"].includes(kind), ...(seen.length ? { seen } : {}) };
+  }
+  // the aircraft the readings have not now but the relay saw (lastSeen: where it was last, parked or out of view), by
+  // registration, callsign or address; those it knows only by registration (owners: no place); and a US registration's
+  // address worked out (nToHex) though never seen. For the day's map: the page asks their trace when one is tapped
+  // (nothing is asked here). Six at most, exact first, then the newest. A page from before ignores them
+  let regIdx = null, regIdxAt = -1e15;
+  function seenFor(qc, kind, live) {
+    const out = [], csQ = /^[A-Z]{3}[A-Z0-9]{1,5}$/.test(qc) && /\d/.test(qc), hexQ = /^[0-9A-F]{6}$/.test(qc), regQ = qc.length >= 4 && kind !== "airport";
+    if (!csQ && !hexQ && !regQ) return out;
+    const near = (lat, lon) => { const x = airportNear(lat, lon, 8000); return x ? { iata: x.iata, icao: x.icao, city: apByIcao.get(x.icao)?.city || x.city || x.name } : null; };
+    for (const [hex, v] of lastSeen) {
+      if (live.has(hex)) continue;
+      const r = v[0].toUpperCase().replace(/[\s-]/g, ""), cs = v[1];
+      let s = -1;
+      if (hexQ && hex === qc.toLowerCase()) s = 0;
+      else if (regQ && r && r.startsWith(qc)) s = r === qc ? 0 : 2;
+      else if (csQ && cs.startsWith(qc)) s = cs === qc ? 1 : 3;
+      if (s < 0) continue;
+      out.push({ s, e: { hex, r: v[0], cs, t: v[2], seen: v[3], lat: v[4], lon: v[5], ground: !!v[6], near: near(v[4], v[5]) } });
+    }
+    // (by registration only, from the airframes' airlines (owners, 90 days): exact, no place)
+    if (regQ && !out.some((x) => x.s === 0)) {
+      if (clock() - regIdxAt > 600000) {
+        regIdx = new Map();
+        for (const [hex, o] of owners) if (o.r) regIdx.set(o.r.toUpperCase().replace(/[\s-]/g, ""), hex);
+        regIdxAt = clock();
+      }
+      const hex = regIdx.get(qc), o = hex && owners.get(hex);
+      if (o && !live.has(hex)) out.push({ s: 0, e: { hex, r: o.r, cs: o.cs || "", t: "", seen: o.t } });
+    }
+    // (a US registration: its address worked out, so its day can be asked for though the relay never saw it)
+    const nh = !out.some((x) => x.s === 0) && nToHex(qc);
+    if (nh && !live.has(nh)) out.push({ s: 0, e: { hex: nh, r: qc, cs: "", t: "", seen: null } });
+    return out.sort((a, b) => a.s - b.s || (b.e.seen || 0) - (a.e.seen || 0)).slice(0, 6).map((x) => x.e);
   }
   // a search the store cannot answer (the aircraft is where nobody looks, outside the grid's last reading): asked of
   // adsb.lol by its callsign, registration or address, once, and the answer taken into the store, so the map can fly
@@ -1742,12 +1880,13 @@ export function createRelay(opts = {}) {
         gs = await guess(a, { prio: 2 });
         // (no destination from the network: a return flight. The trace's last finished leg today ended where this flight
         // took off (e.g. Leipzig to Porto, now taking off at Porto) and the aircraft heads back towards that leg's start:
-        // that start is the likely destination, said as a guess like the others)
+        // that start is the likely destination, said as a guess like the others. Only when it heads almost straight there
+        // (20 degrees): from Porto, Leipzig and Linz lie nearly the same way, and no destination beats a wrong one)
         if (!gs?.to && traces.has(a.hex)) {
           const tr = await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(() => r(null), 1500))]);
           const d = depOf(a), last = (tr?.legs || []).filter((l) => l.on && l.to && l.from).at(-1);
           const back = last && d && last.to.icao === d.icao && last.from.icao !== d.icao && clock() / 1000 - last.on < 20 * 3600 ? placeOf(last.from.icao) : null;
-          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 35)
+          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 20)
             gs = { ...(gs || {}), to: back, p: 0.8, why: "back" };
         }
       }
@@ -1802,7 +1941,11 @@ export function createRelay(opts = {}) {
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();
       if (!/^[0-9a-f]{6}$/.test(hex)) return reply(req, { error: "hex=" }, 60, 400);
-      return reply(req, await traceOf(hex), 60);
+      // (paths=1: the day's map as well, from the same fetch; without it the answer as before)
+      const res = await traceOf(hex);
+      if (url.searchParams.get("paths") === "1" || !res) return reply(req, res, 60);
+      const { day: _d, last: _l, r: _r, t: _t, desc: _x, ...old } = res;
+      return reply(req, old, 60);
     }
     if (path === "/health") {
       const now = clock(), wanted = [...wantedAt].filter(([id, t]) => now - t < 60000 && !id.startsWith("g")).map(([id]) => id);
