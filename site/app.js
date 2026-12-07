@@ -1140,7 +1140,7 @@ map.on("load", async () => {
                 // (where blips collide the rarer tier keeps the spot, as with Austria's own: sights, then stations and museums)
                 "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], // (a wide screen at zoom 14 keeps more room round each: some 300 blips instead of 700, about as many as
                 // a phone's 150 to 200 for its size; closer in the room shrinks as usual)
-                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, innerWidth > 900 ? 6 : 2, 15.5, 2], "icon-allow-overlap": false } });
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, innerWidth > 900 ? 10 : 2, 15.5, 2], "icon-allow-overlap": false } });
   }
   // (on a city page only while the middle of the view lies outside Austria: Vienna's own blips never wait for the
   // tiles' points to be sorted out, inside Austria they are never shown anyway)
@@ -1681,14 +1681,19 @@ const LAND = { z: CITY_LAND_Z, pitch: 45, ms: 3200 };
 function warmCity(at) {
   try {
     if (!bg.tpl || saveData()) return;
-    // the tile under the middle and its ring (two more across on a wide screen): what the landing view shows near
-    const [cx, cy] = lonLatToTile(14, at[0], at[1]), rx = innerWidth > 900 ? 2 : 1;
-    for (let dx = -rx; dx <= rx; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const id = `t14/${cx + dx}/${cy + dy}`;
-      if (bg.done.has(id)) continue;
-      bg.done.add(id);
-      fetch(bg.tpl.replace("{z}", 14).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
-        .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+    // what the landing view shows, all asked for now so it is in by the time the camera arrives (the flight takes
+    // 3.2 s): zoom 14 under the middle, one tile behind and two ahead (north, tilted), one to each side (two on a wide
+    // screen); the far part of the tilted view comes from zoom 13, two rows of three ahead
+    const wide = innerWidth > 900;
+    for (const [z, x0, x1, y0, y1] of [[14, wide ? -2 : -1, wide ? 2 : 1, -2, 1], [13, -1, 1, -1, 0]]) {
+      const [cx, cy] = lonLatToTile(z, at[0], at[1]);
+      for (let dx = x0; dx <= x1; dx++) for (let dy = y0; dy <= y1; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
     }
   } catch { /* the map is still starting */ }
 }
