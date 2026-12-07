@@ -516,3 +516,28 @@ F2. en.wikipedia, Avelia Horizon: https://en.wikipedia.org/wiki/Avelia_Horizon ;
 F3. en.wikipedia, Thalys PBKA (formation, 200 m, PBA): https://en.wikipedia.org/wiki/Thalys_PBKA
 F4. en.wikipedia, British Rail Class 374 (16 cars, 25.7 and 24.2 m): https://en.wikipedia.org/wiki/British_Rail_Class_374
 F5. estimates from the classes' usual figures (Corail 26.40 m, Coradia Liner about 110 m), not confirmed
+
+# Finland's trains (December 2026)
+
+From Fintraffic's timetable (docs/trains-europe.md), modelled in `site/trains.mjs`, Bogen page "Züge Europa", section
+Finland. On the 1,524 mm gauge, the cars 3.2 m wide. Sizes [N1] to [N5]; "estimate" where no source gave the number.
+
+| Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
+|---|---|---|---|---|
+| Pendolino (VR Sm3) [N1] | 6 cars, 158.90 m (end cars about 27.15 m, middle 26.15 m: estimates) | 3.2 m, 3.73 m, 1.27 m | one a side near one end of each car (estimate) | pantographs on the two middle cars |
+| FLIRT (HSL Sm5) [N2] | 4 cars on shared bogies, 75.2 m (end cars about 21.5 m, middle 16.1 m: estimates) | 3.2 m, 4.4 m, 0.6 m | one double door a side per end car, two per middle car | HSL's purple |
+| Sm4 (CAF) [N3] | 2 cars of 26.45 m | 3.24 m, 4.4 m, 0.58 m | four a side | a pantograph on each car |
+| Sm2 (Valmet) [N4] | motor car and driving trailer of 26.625 m: 53.25 m | 3.2 m, about 4.0 m, about 1.1 m (estimates) | two a side per car (estimate) | white with a green lower band |
+| InterCity double-deck (Ed, Eds, Edfs, the cab car Edo) [N5] | 26.40 m each; behind an Sr3 (Vectron, about 19 m) or an Sr2 (about 18.96 m: estimates) | 3.2 m, 5.2 m, entrance 550 mm | near both ends of the lower middle (estimate) | the night trains' double-deck sleepers the same body |
+
+Which type (`pickFi`, estimates, not counted): S (VR's Pendolino, built as the category PEN, signed S) the Sm3, 30 %
+two coupled; IC the Sr3 with six Ed coaches and the Edo cab car (half with the cab car in front) 70 %, the Sr2 30 %; P
+(the night trains, category PYO) the Sr2 with sleepers; HSL's commuter lines (category HL, the line its letter) the Sm5
+(one or two), on the R, Z, D and T 40 % the Sm4; the regional trains (H, HDM) the Sm4 60 %, the Sm2 40 %. Not modelled:
+the Dm12 railbus (HDM lines: drawn as an Sm4), the Sm6 (Allegro, out of service), the single-deck blue coaches.
+
+N1. en.wikipedia, VR Class Sm3: https://en.wikipedia.org/wiki/VR_Class_Sm3
+N2. en.wikipedia, VR Class Sm5: https://en.wikipedia.org/wiki/VR_Class_Sm5
+N3. en.wikipedia, VR Class Sm4: https://en.wikipedia.org/wiki/VR_Class_Sm4
+N4. en.wikipedia, VR Class Sm2: https://en.wikipedia.org/wiki/VR_Class_Sm2
+N5. Škoda Group, double-deck passenger cars (Finland) sheet: https://admin.skodagroup.com/wp-content/uploads/2024/09/DOUBLE-DECK-COACHES-EN.pdf

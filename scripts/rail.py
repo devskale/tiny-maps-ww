@@ -66,7 +66,7 @@ CELL = 1.0   # the regions: one degree each way (about 75 by 111 km)
 FAR = 5.0    # the long-distance trains' tiles, loaded from further out: five degrees each way
 EPS_FAR = float(os.environ.get("RAIL_EPS_FAR", "80"))   # metres the coarse stretches for far out may stray (f/)
 cell_of_pt = lambda q: (math.floor(q[0] / QS / CELL), math.floor(q[1] / QS / CELL))
-LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST"}
+LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST", "PEN", "PYO"}
 KX = 111320 * math.cos(math.radians(47.6))
 KY = 110540
 
@@ -108,6 +108,7 @@ HOLIDAYS = {
     "DEU": ([(1, 1), (5, 1), (10, 3), (12, 25), (12, 26)], (-2, 1, 39, 50)),
     "CHE": ([(1, 1), (8, 1), (12, 25), (12, 26)], (-2, 1, 39, 50)),
     "FRA": ([(1, 1), (5, 1), (5, 8), (7, 14), (8, 15), (11, 1), (11, 11), (12, 25)], (1, 39, 50)),
+    "FIN": ([(1, 1), (1, 6), (5, 1), (12, 6), (12, 24), (12, 25), (12, 26)], (-2, 1, 39)),
 }
 
 
@@ -487,8 +488,15 @@ def read_feed(fid, conf, zpath, week_arg=None):
         m = mask.get(r["service_id"], 0)
         if m and r["route_id"] in routes:
             head = r.get("trip_headsign") or ""
+            line = ""
             if conf["numbers"] == "trip":
                 tsn = (r.get("trip_short_name") or "").split()
+                # (Finland's commuter trains: "G (HL 8192)", the line G of the category HL)
+                cm = re.match(r"^(\w+) \((\w+) (\d+)\)$", (r.get("trip_short_name") or "").strip())
+                if cm:
+                    tsn, line = [cm.group(2), cm.group(3)], cm.group(1)
+                if tsn and tsn[0] in conf.get("rename", {}):
+                    tsn[0], line = conf["rename"][tsn[0]]
             elif conf["numbers"] == "desc":
                 tsn = [routes[r["route_id"]].get("route_desc") or "", r.get("trip_short_name") or ""]
             elif conf["numbers"] == "head":
@@ -500,7 +508,7 @@ def read_feed(fid, conf, zpath, week_arg=None):
                 tsn = (routes[r["route_id"]].get("route_short_name") or "").split()[:1]
             cat = tsn[0] if tsn else ""
             num = tsn[1] if len(tsn) > 1 else ""
-            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, head, r.get("block_id") or "")
+            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, head, r.get("block_id") or "", line)
     print(f"[{fid}]", len(stops), "stops,", len(routes), "train routes,", len(trips), "trips in the week", flush=True)
 
     W, S, E, N = conf.get("box") or (-180, -90, 180, 90)
@@ -529,7 +537,7 @@ def read_feed(fid, conf, zpath, week_arg=None):
         part = seq[a: b + 1]
         if len(part) < 2:
             return
-        rid, m, shape, cat, num, head, block = trips[tid]
+        rid, m, shape, cat, num, head, block, line = trips[tid]
         rs = routes[rid].get("route_short_name") or "" if conf["numbers"] in ("route", "desc") else ""
         if conf["numbers"] == "head":
             # (the service in the first stop point's id: "...:StopPoint:OCETGV INOUI-87686006"; others left out)
@@ -544,7 +552,7 @@ def read_feed(fid, conf, zpath, week_arg=None):
         if not head:
             # (no headsign: the first stop's own, else where it ends)
             head = seq[0][5] or (stops[ids[-1]][0] if ids[-1] in stops else "")
-        lab = label(cat, routes[rid]["route_short_name"])
+        lab = line or label(cat, routes[rid]["route_short_name"])
         out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": rs,
                     "part": [x[:5] for x in part], "beyond": b < len(ids) - 1,
                     "full": [(stops[x[1]][3], x[1], x[2], x[3]) for x in seq if x[1] in stops], "a": a - sum(1 for x in seq[:a] if x[1] not in stops)})

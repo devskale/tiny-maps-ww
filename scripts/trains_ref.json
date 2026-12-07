@@ -3310,5 +3310,205 @@
     ]
    }
   ]
+ },
+ "rlSM3": {
+  "title": "Pendolino (VR Sm3): 6 cars, 158.90 m (car lengths estimated)",
+  "H": 3.73,
+  "floor": 1.27,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 27.15,
+    "doors": [
+     25.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     24.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     24.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     1.9
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     1.9
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 27.15,
+    "doors": [
+     1.9
+    ]
+   }
+  ]
+ },
+ "rlSM5": {
+  "title": "FLIRT (HSL Sm5): 4 cars, 75.2 m (car lengths estimated)",
+  "H": 4.4,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 21.5,
+    "doors": [
+     10.85
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 16.1,
+    "doors": [
+     4.75,
+     11.35
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 16.1,
+    "doors": [
+     4.75,
+     11.35
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 21.5,
+    "doors": [
+     10.65
+    ]
+   }
+  ]
+ },
+ "rlSM4": {
+  "title": "Sm4 (CAF): 2 cars of 26.45 m",
+  "H": 4.4,
+  "floor": 0.58,
+  "cars": [
+   {
+    "label": "car",
+    "len": 26.45,
+    "doors": [
+     7.65,
+     21.3
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.45,
+    "doors": [
+     5.15,
+     18.8
+    ]
+   }
+  ]
+ },
+ "rlSM2": {
+  "title": "Sm2 (Valmet): 2 cars of 26.625 m, 53.25 m",
+  "H": 4.0,
+  "floor": 1.1,
+  "cars": [
+   {
+    "label": "motor car",
+    "len": 26.625,
+    "doors": [
+     6.8,
+     19.8
+    ]
+   },
+   {
+    "label": "driving trailer",
+    "len": 26.625,
+    "doors": [
+     6.8,
+     19.8
+    ]
+   }
+  ]
+ },
+ "rlVRIC": {
+  "title": "VR InterCity: Sr3 and 7 double-deck coaches of 26.40 m (the last the Edo cab car)",
+  "H": 5.2,
+  "floor": 0.55,
+  "cars": [
+   {
+    "label": "Sr3",
+    "len": 18.98,
+    "doors": []
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Edo",
+    "len": 26.4,
+    "doors": [
+     7.1,
+     21.5
+    ]
+   }
+  ]
  }
 }

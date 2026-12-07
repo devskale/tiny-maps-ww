@@ -19,6 +19,10 @@ Per feed:
            "StopPoint:OCETGV INOUI-87686006"; trips of a service not in kinds are left out), "short" (the number in
            trip_short_name, the category cat for all, the line the route's agency: Eurostar)
   kinds    for "head": the service in the stop point's id -> [category, the line as the type picks by it]
+  rename   for "trip": a category -> [the category the build gives it, the line as signed] (Finland's Pendolino "S
+           23": PEN, a long-distance train, signed S); a trip_short_name "G (HL 8192)" is the line G of the category HL
+  headers  sent with the download (Digitraffic-User)
+  shapes "measure": its own courses, measured (rail_europe.py measure: they lack shape_dist_traveled)
   alone    True: no other feed lists its trains (Eurostar): never merged with another feed's, never cut back on
            another feed's ground
   filter   "rail": the feed holds all public transport; only its trains go to pfaedle (rail_europe.py), and of a feed
@@ -81,6 +85,23 @@ FEEDS = {
         "kinds": {"TGV INOUI": ["TGV", "TGV INOUI"], "OUIGO": ["OUIGO", "OUIGO"], "INTERCITES": ["IC", "Intercités"],
                   "INTERCITES de nuit": ["ICN", "Intercités de nuit"], "ICE": ["ICE", "ICE"], "Lyria": ["TGV", "Lyria"]},
         "keep": "all", "side": "left", "filter": "rail", "share": "by-sa",
+        "draft": True,
+    },
+    # Finland: Fintraffic's GTFS of VR's passenger trains (CC BY 4.0, Digitraffic: the header Digitraffic-User asked
+    # for; built daily at about 5:00). Its own courses (without distances: measured, rail_europe.py measure) and stop
+    # points per track (platform_code; "_0" a station's unknown track). The commuter trains' trip_short_name "G (HL
+    # 8192)": the line G, the category HL, the number; the Pendolino's "S 23" is long-distance (renamed PEN, signed S)
+    "fi": {
+        "name": "Fintraffic",
+        "url": "https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger-stops.zip",
+        # (gzip must be accepted, else 406; the zip comes as it is)
+        "headers": {"Digitraffic-User": "tiny-maps-build", "Accept-Encoding": "gzip"},
+        "page": "https://www.digitraffic.fi/en/railway-traffic/",
+        "credit": "Fintraffic / digitraffic.fi", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://www.digitraffic.fi/en/railway-traffic/",
+        "tz": "Europe/Helsinki", "country": "FIN", "owner": ["FIN"], "numbers": "trip", "shapes": "measure",
+        "rename": {"S": ["PEN", "S"], "PYO": ["PYO", "P"]},
+        "keep": "all", "side": "right",
         "draft": True,
     },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,

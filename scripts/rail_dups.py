@@ -25,7 +25,7 @@ for pid, (q, st) in pats.items():
     for ti, c in enumerate(q.get("cp") or []):
         for e in (c or []):
             cpl.add(((pid, ti), (e[0], e[1]))); cpl.add(((e[0], e[1]), (pid, ti)))
-LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST"}
+LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST", "PEN", "PYO"}
 dups = {}
 for key, lst in ev.items():
     lst.sort()

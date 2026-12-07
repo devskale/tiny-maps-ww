@@ -139,6 +139,7 @@ them.
 | ÖBB GTFS Fahrplan | CC BY 4.0 | ÖBB-Personenverkehr AG | download page asks to accept the portal's terms (accepted by the map's owner) |
 | gtfs.de long-distance (fv_free) | CC BY 4.0 | DELFI e.V., GTFS.de | attributions.txt also names OpenStreetMap contributors |
 | SNCF Voyageurs, TGV INOUI, OUIGO, Intercités, Lyria, ICE (draft) | ODbL 1.0 | SNCF Voyageurs | transport.data.gouv.fr (`Export_OpenData_SNCF_GTFS_NewTripId.zip`, daily); its special conditions allow the credit on a linked sources page; TER left out before pfaedle (`kinds`) |
+| Fintraffic, VR's passenger trains (draft) | CC BY 4.0 | Fintraffic / digitraffic.fi | `rata.digitraffic.fi/api/v1/trains/gtfs-passenger-stops.zip`, built daily about 5:00; headers Digitraffic-User and Accept-Encoding gzip (else 406); its own courses measured (`shapes: "measure"`) |
 | Eurostar (draft) | Licence Ouverte 2.0 | Eurostar | transport.data.gouv.fr (`gtfs_static_commercial_v2.zip`); its courses have no distances along them: matched again (`redraw`) |
 | opentransportdata.swiss GTFS (timetable year, permalink) | opentransportdata.swiss terms of use | opentransportdata.swiss (SBB) | free use with the source named; the terms ask for the newest data, refreshed at least twice a week (the timer does); all public transport, the trains kept before pfaedle (rail_europe.py rail_only) |
 | courses matched with pfaedle | ODbL 1.0 | © OpenStreetMap contributors | the built files are a database derived from OSM: ODbL, see `SOURCES.txt` |

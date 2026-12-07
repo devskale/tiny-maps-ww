@@ -625,6 +625,75 @@ export function define(K) {
   const RG_M = rgMid("rlRgM", false), RG_P = rgMid("rlRgP", true);
   T.CORL = { kind: "rail", label: "Intercités Coradia Liner (Régiolis B 85000)", short: "Coradia Liner", w: RG.w, h: RG.H + 0.5, ...ICL,
     parts: unit([[RG_E, 19.6, { axle: 0.08, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_P, 17.1, { axle: 0, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3, rev: true }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_E, 19.6, { axle: 0.08 }]], true, true, 0) };
+
+  /* ---------- Finland's trains (docs/vehicles.md, "Finland's trains"; Bogen page "Züge Europa", section Finland), on
+     the 1,524 mm gauge, 3.2 m wide. VR's white with its green below; HSL's commuter trains purple below ---------- */
+  const VRL = { c1: L("#F2F4F3"), c2: L("#C5CACB"), c3: L("#3FA14A") };
+  const HSLL = { c1: L("#F2F2F4"), c2: L("#C6C8CC"), c3: L("#8C4799") };
+  /* the Pendolino (Alstom, VR Sm3): six cars, 158.90 m (end cars about 27.15 m, middle 26.15 m: estimates), 3.2 m
+     wide, 3.73 m high, floor 1.27 m; a door a side near one end of each car (estimate); pantographs on cars 3 and 4 */
+  const S3 = { w: 3.2, H: 3.73, zb: 0.95, r: 0.62 };
+  const s3Strips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [1.9, MT.PAINT], [2.75, MT.WIN], [S3.H - S3.r, MT.PAINT]];
+  const S3_NOSE = nose({ len: 4.2, plan: 0.4, drop: 0.48, rake: 2.3, zw: 1.15, chin: 0.3, curve: 1.0, pow: 1.7, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 1.95, 2.95, MT.GLASS, 0.012], [0.6, 1.0, 1.25, 1.4, MT.LAMP, 0.02]] });
+  const s3Door = (a) => door(a, 0.9, 1.27, 3.2, MT.PAINT3);
+  const S3_E = car("rlSm3E", { ...S3, len: 26.85, strips: s3Strips, front: S3_NOSE, doors: [s3Door(1.6)], roof: [[3.0, 9.0, 0.9, 0.25]], bogies: [26.85 / 2 - 9.5, 26.85 / 2 + 9.5], base: 2.7, wr: 0.45,
+    sign: [26.85 - 8.6, 26.85 - 7.1, 2.8, 3.0] });
+  const s3Mid = (name, panto) => car(name, { ...S3, len: 25.55, strips: s3Strips, doors: [s3Door(1.6)], roof: [[3.0, 6.0, 0.85, 0.22]], bogies: [25.55 / 2 - 9.5, 25.55 / 2 + 9.5], base: 2.7, wr: 0.45,
+    panto: panto ? [12.8] : [] });
+  const S3_M = s3Mid("rlSm3M", false), S3_P = s3Mid("rlSm3P", true);
+  const sm3 = (first = true, last = true, gapAfter = 0) => unit([[S3_E, 26.85, { axle: 0.15 }], [S3_M, 25.55], [S3_P, 25.55], [S3_P, 25.55, { rev: true }], [S3_M, 25.55, { rev: true }], [S3_E, 26.85, { axle: 0.15 }]], first, last, gapAfter);
+  T.SM3 = { kind: "rail", label: "Pendolino (VR Sm3)", short: "Pendolino", w: S3.w, h: S3.H + 0.6, parts: sm3(), ...VRL };
+  T.SM3x2 = { ...T.SM3, label: "Pendolino, two units (VR Sm3)", parts: [...sm3(true, false, 1.0), ...sm3(false, true, 0)] };
+  /* the FLIRT (Stadler, VR / HSL Sm5): four cars on shared bogies, 75.2 m (end cars about 21.5 m, middle 16.1 m:
+     estimates), 3.2 m wide, 4.4 m high, floor 0.6 m; one double door a side per end car, two per middle car */
+  const S5 = { w: 3.2, H: 4.15, zb: 0.4, r: 0.6 };
+  const s5Strips = [[0.62, MT.DARK], [1.3, MT.PAINT3], [2.35, MT.WIN], [S5.H - S5.r, MT.PAINT]];
+  const S5_NOSE = nose({ len: 2.4, plan: 0.24, drop: 0.24, rake: 1.2, zw: 1.25, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.1, 1.1, 1.4, 3.05, MT.GLASS, 0.012], [-0.8, 0.8, 2.85, 3.03, MT.SIGN, 0.03], [0.76, 1.16, 0.95, 1.1, MT.LAMP, 0.02]] });
+  const s5Door = (a) => door(a, 1.4, 0.62, 2.62, MT.PAINT3);
+  const S5_E = car("rlSm5E", { ...S5, len: 21.2, strips: s5Strips, front: S5_NOSE, doors: [s5Door(10.5)], roof: [[21.2 - 4.4, 21.2 - 1.4, 0.9, 0.26], [4.0, 9.0, 0.85, 0.3]], bogies: [21.2 - 3.0, 0], base: 2.5, wr: 0.4,
+    sign: [21.2 - 5.4, 21.2 - 3.9, 2.45, 2.67] });
+  const s5Mid = (name, panto) => car(name, { ...S5, len: 15.8, strips: s5Strips, doors: [s5Door(4.6), s5Door(11.2)], roof: [[5.5, 10.0, 0.9, 0.3]], bogies: [0, 15.8], base: 2.5, wr: 0.4, panto: panto ? [8.0] : [] });
+  const S5_M = s5Mid("rlSm5M", false), S5_P = s5Mid("rlSm5P", true);
+  const sm5 = (first = true, last = true, gapAfter = 0) => unit([[S5_E, 21.2, { axle: 0.08, gap: 0.3 }], [S5_P, 15.8, { axle: 0, gap: 0.3 }], [S5_M, 15.8, { axle: 0, gap: 0.3 }], [S5_E, 21.2, { axle: 0.08 }]], first, last, gapAfter);
+  T.SM5 = { kind: "rail", label: "FLIRT (HSL Sm5)", short: "Sm5", w: S5.w, h: S5.H + 0.6, parts: sm5(), ...HSLL };
+  T.SM5x2 = { ...T.SM5, label: "FLIRT, two units (HSL Sm5)", parts: [...sm5(true, false, 1.0), ...sm5(false, true, 0)] };
+  /* the Sm4 (CAF, two cars of 26.45 m, 3.24 m wide, 4.4 m high, floor 0.58 m, four doors a side) and the Sm2 (Valmet,
+     motor car and driving trailer of 26.625 m, 53.25 m; width, height and doors estimated: as the Sm4, its floor
+     higher, about 1.1 m) */
+  const S4 = { w: 3.24, H: 4.1, zb: 0.4, r: 0.6 };
+  const s4Strips = [[0.62, MT.DARK], [1.3, MT.PAINT3], [2.35, MT.WIN], [S4.H - S4.r, MT.PAINT]];
+  const S4_NOSE = nose({ len: 2.2, plan: 0.22, drop: 0.22, rake: 1.1, zw: 1.3, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.1, 1.1, 1.45, 3.05, MT.GLASS, 0.012], [-0.8, 0.8, 2.85, 3.03, MT.SIGN, 0.03], [0.76, 1.16, 0.95, 1.1, MT.LAMP, 0.02]] });
+  const S4_E = car("rlSm4", { ...S4, len: 26.15, strips: s4Strips, front: S4_NOSE, doors: [door(26.15 - 7.5, 1.3, 0.6, 2.6, MT.PAINT3), door(5.0, 1.3, 0.6, 2.6, MT.PAINT3)],
+    roof: [[3.0, 8.0, 0.9, 0.3]], bogies: [26.15 - 3.4, 3.4], base: 2.5, wr: 0.42, panto: [10.0], sign: [26.15 - 5.0, 26.15 - 3.5, 2.45, 2.67] });
+  T.SM4 = { kind: "rail", label: "Sm4 (CAF, two cars)", short: "Sm4", w: S4.w, h: S4.H + 0.6, parts: unit([[S4_E, 26.15, { axle: 0.1 }], [S4_E, 26.15, { axle: 0.1 }]], true, true, 0), ...VRL };
+  const S2 = { w: 3.2, H: 4.0, zb: 0.9, r: 0.55 };
+  const s2Strips = [[1.1, MT.DARK], [1.7, MT.PAINT3], [2.75, MT.WIN], [S2.H - S2.r, MT.PAINT]];
+  const S2_E = car("rlSm2", { ...S2, len: 26.33, strips: s2Strips, front: LOKF(0.8), doors: [door(26.33 - 6.5, 1.3, 1.1, 3.1, MT.PAINT3), door(6.5, 1.3, 1.1, 3.1, MT.PAINT3)],
+    bogies: [26.33 / 2 - 9.5, 26.33 / 2 + 9.5], base: 2.5, wr: 0.45, sign: [26.33 - 3.6, 26.33 - 2.1, 2.9, 3.12] });
+  const S2_M = car("rlSm2M", { ...S2, len: 26.33, strips: s2Strips, front: LOKF(0.8), doors: [door(26.33 - 6.5, 1.3, 1.1, 3.1, MT.PAINT3), door(6.5, 1.3, 1.1, 3.1, MT.PAINT3)],
+    bogies: [26.33 / 2 - 9.5, 26.33 / 2 + 9.5], base: 2.5, wr: 0.45, panto: [19.0], sign: [26.33 - 3.6, 26.33 - 2.1, 2.9, 3.12] });
+  T.SM2 = { kind: "rail", label: "Sm2 (Valmet, motor car and driving trailer)", short: "Sm2", w: S2.w, h: S2.H + 0.6, parts: unit([[S2_M, 26.33, { axle: 0.14 }], [S2_E, 26.33, { axle: 0.14 }]], true, true, 0), ...VRL };
+  /* VR's InterCity double-deck coaches (Transtech / Škoda Ed, Eds, Edfs, the cab car Edo): 26.40 m, 3.2 m wide, 5.2 m
+     high, the entrance 550 mm over the rail (makers' sheet); doors near both ends of the lower middle (estimate);
+     behind an Sr2 (18.96 m) or an Sr3 (Vectron, 19.0 m: estimates), the Edo cab car at the other end */
+  const ED = { w: 3.2, H: 5.0, zb: 0.4, r: 0.6 };
+  const edStrips = [[0.55, MT.DARK], [0.95, MT.PAINT3], [2.0, MT.WIN], [2.75, MT.PAINT], [3.95, MT.WIN], [ED.H - ED.r, MT.PAINT]];
+  const ED_NOSE = nose({ len: 2.0, plan: 0.2, drop: 0.16, rake: 1.0, zw: 2.6, chin: 0.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.1, 1.1, 2.9, 3.9, MT.GLASS, 0.012], [-0.8, 0.8, 3.98, 4.18, MT.SIGN, 0.03], [0.8, 1.2, 1.0, 1.14, MT.LAMP, 0.02]] });
+  const edDoor = (a) => door(a, 1.3, 0.55, 2.55, MT.PAINT3);
+  const ED_M = car("rlEdM", { ...ED, len: 25.8, strips: edStrips, doors: [edDoor(4.6), edDoor(25.8 - 4.6)], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [25.8 / 2 - 9.8, 25.8 / 2 + 9.8], base: 2.6, wr: 0.45 });
+  const ED_CAB = car("rlEdCab", { ...ED, len: 25.8, strips: edStrips, front: ED_NOSE, doors: [edDoor(4.6), edDoor(25.8 - 6.8)], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [25.8 / 2 - 9.8, 25.8 / 2 + 9.8], base: 2.6, wr: 0.45,
+    sign: [25.8 - 5.2, 25.8 - 3.7, 4.05, 4.28] });
+  const SR2 = loco("rlSr2", 18.36, [[1.45, MT.DARK], [2.2, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], LOKF(1.0));
+  const SR3 = loco("rlSr3", 18.38, [[1.45, MT.DARK], [2.2, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], LOKF(1.3));
+  const edCars = (n) => [...Array.from({ length: n }, () => [ED_M, 25.8, { joint: GANG_DD }]), [ED_CAB, 25.8, { rev: true, sign: true, joint: GANG_DD }]];
+  T.VRIC = { kind: "rail", label: "InterCity double-deck (VR Sr3 and Ed coaches)", short: "IC2", w: ED.w, h: ED.H + 0.5, parts: lokFirst(SR3, 18.38, edCars(6)), ...VRL };
+  T.VRICp = { ...T.VRIC, label: "InterCity double-deck, cab car in front", parts: cabFirst(SR3, 18.38, edCars(6)) };
+  T.VRIC2 = { ...T.VRIC, label: "InterCity double-deck (VR Sr2 and Ed coaches)", parts: lokFirst(SR2, 18.36, edCars(6)) };
+  T.VRNIGHT = { ...T.VRIC, label: "Night train (VR Sr2 and double-deck sleepers)", short: "Yöjuna", parts: lokFirst(SR2, 18.36, Array.from({ length: 9 }, () => [ED_M, 25.8, { joint: GANG_DD }])) };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
   for (const [k, t] of Object.entries(T)) t.short ??= SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
@@ -736,6 +805,17 @@ function pickCh(p) {
   if (c === "TGV") return [["LYR", 1]];
   return null;
 }
+// Finland's trains (docs/vehicles.md, "Finland's trains: which type where"): by VR's category and the commuter line;
+// estimates from VR's and HSL's fleets in 2026, not counted
+function pickFi(p) {
+  if (!(p.fid || []).includes("fi")) return null;
+  const c = p.cat, line = String(p.line || "");
+  if (c === "PEN") return [["SM3", 0.7], ["SM3x2", 0.3]];
+  if (c === "IC") return [["VRIC", 0.35], ["VRICp", 0.35], ["VRIC2", 0.3]];
+  if (c === "PYO") return [["VRNIGHT", 1]];
+  if (c === "HL") return /^[RZDT]$/.test(line) ? [["SM5", 0.4], ["SM5x2", 0.2], ["SM4", 0.4]] : [["SM5", 0.65], ["SM5x2", 0.35]];
+  return [["SM4", 0.6], ["SM2", 0.4]];
+}
 // France's and Eurostar's trains (docs/vehicles.md, "France's trains: which type where"): by SNCF's service (rs: TGV
 // INOUI, OUIGO, Lyria, Intercités), the route and, for Eurostar, its agency (the Channel trains or the continental
 // ones). Estimates from the operators' fleets in December 2026, not counted
@@ -769,7 +849,7 @@ function pickFr(p) {
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFi(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {
