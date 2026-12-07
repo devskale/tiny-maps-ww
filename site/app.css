@@ -425,6 +425,15 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom > .nav-gps { position: absolute; right: 12px; bottom: calc(100% + var(--above)); margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .nav-bottom > .nav-recenter { bottom: calc(100% + var(--above) + 72px); white-space: nowrap; }
 .nav-speed[hidden], .nav-gps[hidden] { display: none; }
+/* (a phone: the turn card on a band of its colour from the screen's top edge across the whole width, so the map's
+   names never peek out above or beside it) */
+@media (max-width: 640px) {
+  .nav-top::before { content: ""; position: absolute; z-index: -1; left: -50vw; right: -50vw; top: -200px; bottom: -6px; background: var(--hud-solid); pointer-events: none; }
+}
+/* (looking around while navigating: an arrow at the edge of the free part of the screen points to your dot) */
+.nav-edge { position: fixed; left: 0; top: 0; z-index: 6; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--route); color: #fff; box-shadow: 0 4px 12px rgb(10 18 30 / .4); }
+.nav-edge svg { width: 22px; height: 22px; }
+.nav-edge[hidden] { display: none; }
 /* the camera's view (app.js "the camera's views"): a square over the bar's right end, as tall as the speed signs on its
    left; its list above it, the chosen one inverted; the chosen view's name beside it for a moment. "GPS schwach" and
    the voice's note move left of it */
