@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "từng ngôi nhà, số nhà, lối đi",
   "Länder, Städte, große Straßen": "quốc gia, thành phố, đường lớn",
   "jede Hausnummer, auch ohne Netz": "mọi số nhà, cả khi không có mạng",
-  "jeder Gebäudeteil mit echter Höhe": "mọi phần của tòa nhà ở đúng chiều cao thật"
+  "jeder Gebäudeteil mit echter Höhe": "mọi phần của tòa nhà ở đúng chiều cao thật",
+  "Straßen und Fassaden im Detail": "Đường phố và mặt tiền chi tiết"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

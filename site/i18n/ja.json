@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "すべての家、番地、小道",
   "Länder, Städte, große Straßen": "国、都市、主要道路",
   "jede Hausnummer, auch ohne Netz": "すべての番地、オフラインでも",
-  "jeder Gebäudeteil mit echter Höhe": "建物の各部分を実際の高さで"
+  "jeder Gebäudeteil mit echter Höhe": "建物の各部分を実際の高さで",
+  "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に"
  },
  "cats": {
   "sehenswert": "観光スポット",

@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "chaque maison, numéros, chemins",
   "Länder, Städte, große Straßen": "pays, villes, grands axes",
   "jede Hausnummer, auch ohne Netz": "chaque numéro de maison, même hors connexion",
-  "jeder Gebäudeteil mit echter Höhe": "chaque partie d'un bâtiment à sa hauteur réelle"
+  "jeder Gebäudeteil mit echter Höhe": "chaque partie d'un bâtiment à sa hauteur réelle",
+  "Straßen und Fassaden im Detail": "Rues et façades détaillées"
  },
  "cats": {
   "sehenswert": "À voir",

@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "hvert hús, húsnúmer, stígar",
   "Länder, Städte, große Straßen": "lönd, borgir, stórir vegir",
   "jede Hausnummer, auch ohne Netz": "hvert húsnúmer, líka án nets",
-  "jeder Gebäudeteil mit echter Höhe": "hver hluti byggingar í raunhæð"
+  "jeder Gebäudeteil mit echter Höhe": "hver hluti byggingar í raunhæð",
+  "Straßen und Fassaden im Detail": "Nákvæmar götur og framhliðar"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

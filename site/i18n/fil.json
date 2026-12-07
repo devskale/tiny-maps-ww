@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "bawat bahay, mga numero ng bahay, mga daan",
   "Länder, Städte, große Straßen": "mga bansa, lungsod, malalaking kalsada",
   "jede Hausnummer, auch ohne Netz": "bawat numero ng bahay, kahit offline",
-  "jeder Gebäudeteil mit echter Höhe": "bawat bahagi ng gusali sa tunay nitong taas"
+  "jeder Gebäudeteil mit echter Höhe": "bawat bahagi ng gusali sa tunay nitong taas",
+  "Straßen und Fassaden im Detail": "Detalyadong kalye at harapan ng gusali"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

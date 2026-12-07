@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "svaka kuća, kućni brojevi, staze",
   "Länder, Städte, große Straßen": "države, gradovi, veliki putevi",
   "jede Hausnummer, auch ohne Netz": "svaki kućni broj, i bez mreže",
-  "jeder Gebäudeteil mit echter Höhe": "svaki deo zgrade u pravoj visini"
+  "jeder Gebäudeteil mit echter Höhe": "svaki deo zgrade u pravoj visini",
+  "Straßen und Fassaden im Detail": "Detaljne ulice i fasade"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

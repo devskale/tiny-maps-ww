@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "her ev, kapı numaraları, yollar",
   "Länder, Städte, große Straßen": "ülkeler, şehirler, ana yollar",
   "jede Hausnummer, auch ohne Netz": "her kapı numarası, bağlantı olmadan da",
-  "jeder Gebäudeteil mit echter Höhe": "binanın her parçası gerçek yüksekliğinde"
+  "jeder Gebäudeteil mit echter Höhe": "binanın her parçası gerçek yüksekliğinde",
+  "Straßen und Fassaden im Detail": "Ayrıntılı sokaklar ve cepheler"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

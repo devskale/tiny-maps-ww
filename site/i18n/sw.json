@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "kila nyumba, namba za nyumba, njia",
   "Länder, Städte, große Straßen": "nchi, miji, barabara kuu",
   "jede Hausnummer, auch ohne Netz": "kila namba ya nyumba, hata bila mtandao",
-  "jeder Gebäudeteil mit echter Höhe": "kila sehemu ya jengo kwa urefu wake halisi"
+  "jeder Gebäudeteil mit echter Höhe": "kila sehemu ya jengo kwa urefu wake halisi",
+  "Straßen und Fassaden im Detail": "Barabara na sura za majengo kwa undani"
  },
  "cats": {
   "sehenswert": "Vivutio",

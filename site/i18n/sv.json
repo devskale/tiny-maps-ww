@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "varje hus, husnummer, gångvägar",
   "Länder, Städte, große Straßen": "länder, städer, större vägar",
   "jede Hausnummer, auch ohne Netz": "varje husnummer, även offline",
-  "jeder Gebäudeteil mit echter Höhe": "varje del av en byggnad i sin verkliga höjd"
+  "jeder Gebäudeteil mit echter Höhe": "varje del av en byggnad i sin verkliga höjd",
+  "Straßen und Fassaden im Detail": "Detaljerade gator och fasader"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

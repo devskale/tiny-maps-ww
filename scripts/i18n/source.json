@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "every house, house numbers, paths",
   "Länder, Städte, große Straßen": "countries, cities, major roads",
   "jede Hausnummer, auch ohne Netz": "every house number, even offline",
-  "jeder Gebäudeteil mit echter Höhe": "every part of a building at its real height"
+  "jeder Gebäudeteil mit echter Höhe": "every part of a building at its real height",
+  "Straßen und Fassaden im Detail": "Detailed streets and facades"
  },
  "cats": {
   "sehenswert": "Sights",

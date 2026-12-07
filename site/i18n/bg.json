@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "всяка къща, номера на къщи, пътеки",
   "Länder, Städte, große Straßen": "държави, градове, главни пътища",
   "jede Hausnummer, auch ohne Netz": "всеки номер на къща, и без връзка",
-  "jeder Gebäudeteil mit echter Höhe": "всяка част от сграда с реалната ѝ височина"
+  "jeder Gebäudeteil mit echter Höhe": "всяка част от сграда с реалната ѝ височина",
+  "Straßen und Fassaden im Detail": "Подробни улици и фасади"
  },
  "cats": {
   "sehenswert": "Забележителности",

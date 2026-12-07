@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "кожен будинок, номери будинків, доріжки",
   "Länder, Städte, große Straßen": "країни, міста, великі дороги",
   "jede Hausnummer, auch ohne Netz": "кожен номер будинку, навіть без мережі",
-  "jeder Gebäudeteil mit echter Höhe": "кожна частина будівлі у справжній висоті"
+  "jeder Gebäudeteil mit echter Höhe": "кожна частина будівлі у справжній висоті",
+  "Straßen und Fassaden im Detail": "Детальні вулиці та фасади"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "每棟房屋、門牌號碼、小徑",
   "Länder, Städte, große Straßen": "國家、城市、主要道路",
   "jede Hausnummer, auch ohne Netz": "每個門牌號碼，沒有網路也可用",
-  "jeder Gebäudeteil mit echter Höhe": "每個建築部分都以真實高度顯示"
+  "jeder Gebäudeteil mit echter Höhe": "每個建築部分都以真實高度顯示",
+  "Straßen und Fassaden im Detail": "詳細的街道與建築立面"
  },
  "cats": {
   "sehenswert": "景點",

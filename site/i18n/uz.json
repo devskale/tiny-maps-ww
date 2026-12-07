@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "har bir uy, uy raqamlari, yoʻlaklar",
   "Länder, Städte, große Straßen": "davlatlar, shaharlar, katta yoʻllar",
   "jede Hausnummer, auch ohne Netz": "har bir uy raqami, internetsiz ham",
-  "jeder Gebäudeteil mit echter Höhe": "binoning har bir qismi haqiqiy balandligida"
+  "jeder Gebäudeteil mit echter Höhe": "binoning har bir qismi haqiqiy balandligida",
+  "Straßen und Fassaden im Detail": "Batafsil koʻchalar va fasadlar"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

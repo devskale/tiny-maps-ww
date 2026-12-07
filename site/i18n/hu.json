@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "minden ház, házszámok, utak",
   "Länder, Städte, große Straßen": "országok, városok, főutak",
   "jede Hausnummer, auch ohne Netz": "minden házszám, kapcsolat nélkül is",
-  "jeder Gebäudeteil mit echter Höhe": "minden épületrész a valódi magasságában"
+  "jeder Gebäudeteil mit echter Höhe": "minden épületrész a valódi magasságában",
+  "Straßen und Fassaden im Detail": "Részletes utcák és homlokzatok"
  },
  "cats": {
   "sehenswert": "Látnivalók",

@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "každý dům, čísla domů, cesty",
   "Länder, Städte, große Straßen": "státy, města, hlavní silnice",
   "jede Hausnummer, auch ohne Netz": "každé číslo domu, i bez připojení",
-  "jeder Gebäudeteil mit echter Höhe": "každá část budovy ve skutečné výšce"
+  "jeder Gebäudeteil mit echter Höhe": "každá část budovy ve skutečné výšce",
+  "Straßen und Fassaden im Detail": "Podrobné ulice a fasády"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

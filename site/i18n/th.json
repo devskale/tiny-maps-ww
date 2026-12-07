@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "บ้านทุกหลัง บ้านเลขที่ ทางเดิน",
   "Länder, Städte, große Straßen": "ประเทศ เมือง ถนนสายหลัก",
   "jede Hausnummer, auch ohne Netz": "บ้านเลขที่ทุกหลัง แม้ไม่มีการเชื่อมต่อ",
-  "jeder Gebäudeteil mit echter Höhe": "อาคารทุกส่วนตามความสูงจริง"
+  "jeder Gebäudeteil mit echter Höhe": "อาคารทุกส่วนตามความสูงจริง",
+  "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

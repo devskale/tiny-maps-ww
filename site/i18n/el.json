@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "κάθε σπίτι, αριθμοί σπιτιών, μονοπάτια",
   "Länder, Städte, große Straßen": "χώρες, πόλεις, μεγάλοι δρόμοι",
   "jede Hausnummer, auch ohne Netz": "κάθε αριθμός σπιτιού, και χωρίς σύνδεση",
-  "jeder Gebäudeteil mit echter Höhe": "κάθε τμήμα κτιρίου στο πραγματικό του ύψος"
+  "jeder Gebäudeteil mit echter Höhe": "κάθε τμήμα κτιρίου στο πραγματικό του ύψος",
+  "Straßen und Fassaden im Detail": "Λεπτομερείς δρόμοι και προσόψεις"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

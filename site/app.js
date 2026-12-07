@@ -84,7 +84,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // reads them (the favourites follow once the map is up, see "the move from world.nenaj.at" below). Only when the visit
 // really comes from that page: a link from anyone else with these parts brings no settings, and its favourites are
 // asked about as any favourites link's are.
-const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -3092,7 +3092,7 @@ map.on("moveend", maybeTrains);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); boden?.apply(); egoSharp(!!(riding?.ego || riding?.side)); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); bodenApply(); egoSharp(!!(riding?.ego || riding?.side)); });
   }
 }
 
@@ -8656,6 +8656,11 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
+  $("setBoden").checked = bodenOn();
+  $("setBoden").addEventListener("change", (e) => {
+    localStorage.setItem("tv-boden", e.target.checked ? "on" : "off");
+    if (!e.target.checked) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
+  });
   $("setRadar").checked = radarShown();
   $("setRadar").addEventListener("change", (e) => {
     localStorage.setItem("tv-radar", e.target.checked ? "on" : "off");
@@ -9014,16 +9019,19 @@ async function applyLook() {
     a.href = r.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = r.full;
     $("natCredit").append(" ", a, ".");
   }
-  const go = () => { mini.fly(!!flying); mini.set(miniWanted()); miniCredits(); setBuildings(); boden?.apply(); };
+  const go = () => { mini.fly(!!flying); mini.set(miniWanted()); miniCredits(); setBuildings(); bodenApply(); };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
 /* ---------- ground and facades close up (site/boden.mjs): asphalt with its markings, pavements, zebra crossings,
    setts and grass from zoom 16, facades on the houses from 17, in the colours of the look; loaded the first time the
    map comes that close. "Sparsam" (or data saving) keeps the streets at their width in plain colours, no facades */
+// (opt-in for now: the switch "Straßen und Fassaden im Detail" in the map settings, off by default)
 let boden = null, bodenLoading = false, bimRails = false;
+const bodenOn = () => localStorage.getItem("tv-boden") === "on";
+const bodenApply = () => { if (bodenOn()) boden?.apply(); };
 function maybeBoden() {
-  if (boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
+  if (!bodenOn() || boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
   bodenLoading = true;
   import(`./boden.mjs?v=${V}`).then((mod) => {
     boden = mod.startBoden(map, { look: () => (mini?.on ? "mini" : "spiel"), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), bimRails: () => bimRails });

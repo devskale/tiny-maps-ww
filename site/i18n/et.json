@@ -608,7 +608,8 @@
   "jedes Haus, Hausnummern, Wege": "iga maja, majanumbrid, teerajad",
   "Länder, Städte, große Straßen": "riigid, linnad, suured teed",
   "jede Hausnummer, auch ohne Netz": "iga majanumber, ka ilma võrguta",
-  "jeder Gebäudeteil mit echter Höhe": "iga hooneosa tegeliku kõrgusega"
+  "jeder Gebäudeteil mit echter Höhe": "iga hooneosa tegeliku kõrgusega",
+  "Straßen und Fassaden im Detail": "Detailsed tänavad ja fassaadid"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",
