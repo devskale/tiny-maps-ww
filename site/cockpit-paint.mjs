@@ -7,24 +7,14 @@
 
 // (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
 // deploy for a year and the cockpit failed with "does not provide an export")
-const { PANELS } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { PANELS, FONT, rr, shade } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
-const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
 const R = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function rr(g, x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
-  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-}
-const shade = (hex, k) => {
-  const n = parseInt(hex.slice(1), 16), f = (v) => clamp(Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)), 0, 255);
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
-};
 
 /* ---------- the panels' atlas: tiles packed in rows; each painted twice, its face (g) and what of it glows at
    night (q: the backlit legends, the annunciators' faint light) ---------- */
