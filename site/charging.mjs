@@ -1,6 +1,6 @@
 // Charging stations (docs/charging.md): the plugs and the live status in a charger's card, "free charger nearby" in
 // the route planner and during navigation (as a stop or the new destination), a warning on the way when the chosen
-// one fills up, and a small status dot on the blips. Loaded only when one of these is used.
+// one fills up, and a coloured status dot on the charger blips. Loaded only when one of these is used.
 //
 // The stations come from OpenStreetMap (site/data/at/laden.json, scripts/charging.py). The live status comes from
 // E-Control's Ladestellenverzeichnis through our relay (relay/charge.mjs, charge.nenaj.at) at ctx.live: the status and
@@ -147,7 +147,7 @@ function assign(groups) {
       only.set(key, { g, key, st });
     }
   }
-  ringsSoon();
+  dotsSoon();
 }
 export const title = (st) => st.name || st.addr.split(",")[0] || st.op || C.tr("Ladestation");
 // (a point with two plugs comes from the relay as "ccs+chademo")
@@ -339,7 +339,7 @@ function groups(st, s) {
 // The card: one loud line (how many points are free, or "Alle besetzt", "außer Betrieb", "Kein Live-Status"), a short
 // row per plug and power (pictogram, plug, kW, free of total), one price line, operator and address small, the rest
 // folded into "Details" (every point with its EVSE id and status, every price, the E-Control station it was matched
-// to, the key to the map's rings, our outage disclaimer), and E-Control's quiet footer. Design: Bogen "tiny vienna",
+// to, the key to the map's dots, our outage disclaimer), and E-Control's quiet footer. Design: Bogen "tiny vienna",
 // page "Ladestationen", section "Ladekarte neu (2026-12-07)".
 function renderCard(s, loading) {
   const st = card.st, box = card.box;
@@ -385,7 +385,7 @@ function renderCard(s, loading) {
   requestAnimationFrame(() => { let px = 40; while (px > 24 && bigEl.scrollWidth > bigEl.clientWidth + 1) bigEl.style.fontSize = (px -= 2) + "px"; });
 }
 // the folded rest: every point (EVSE id, plug, kW, status), every price per plug, the E-Control station(s) matched by
-// position, the key to the rings on the map, our outage disclaimer. Stays open across the card's refreshes
+// position, the key to the dots on the map, our outage disclaimer. Stays open across the card's refreshes
 function details(st, s) {
   const d = el("details", "charge-more");
   d.open = !!card.more;
@@ -406,7 +406,7 @@ function details(st, s) {
     }
   }
   if (st.ec?.length && !st.only) for (const t of new Set(st.ec.slice(0, 3).map((g) => "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")))) d.append(el("p", "charge-detail is-quiet", t));
-  d.append(ringKey(), el("p", "charge-disclaimer", C.tr(OUTAGE)));
+  d.append(dotKey(), el("p", "charge-disclaimer", C.tr(OUTAGE)));
   return d;
 }
 
@@ -687,13 +687,14 @@ function showWarn(st, s, next) {
 }
 function hideWarn() { if (warn) warn.hidden = true; }
 
-/* ---------- the blips: each charger's own blip ringed by its live status ----------
-   Green, a closed ring: at least one point free. Yellow, a broken (dashed) ring: none free, occupied. Red, a ring with
-   a slash through the blip: all out of order. No ring: no live status. Colour and shape both say it (colour-blind
-   safe). Only around charger blips the map actually draws (blips hide each other where they crowd), and from the
-   statuses already read for the view, a card or a list (remember below). The view is asked for, as before, at most
-   once a minute or when the map leaves it, while the charging kind is picked and from zoom 12 (the relay answers at
-   most 0.2 degrees a side); with all kinds shown nothing more is asked, the rings come from what is already read. */
+/* ---------- the blips: a coloured status dot on each charger's own blip ----------
+   A solid dot at the blip's top right, with a dark outline so it reads on any map colour: green with a small tick, at
+   least one point free; yellow with a short bar, none free, occupied; red with a cross, all out of order; no dot, no
+   live status. Colour and the inner mark both say it (colour-blind safe). Only on charger blips the map actually draws
+   (blips hide each other where they crowd), and from the statuses already read for the view, a card or a list
+   (remember below). The view is asked for, as before, at most once a minute or when the map leaves it, while the
+   charging kind is picked and from zoom 12 (the relay answers at most 0.2 degrees a side); with all kinds shown nothing
+   more is asked, the dots come from what is already read. */
 let viewAt = 0, viewKey = "", viewSeq = 0, picked = false;
 const ASK_FROM = 12;
 // every point's last record and when it was read: id -> { rec, t }; and the station-level ids each point id extends
@@ -704,7 +705,7 @@ function remember(s, t) {
     const parts = id.split("*");
     for (let n = 3; n < parts.length; n++) { const k = parts.slice(0, n).join("*"); (seenPre.get(k) || seenPre.set(k, new Set()).get(k)).add(id); }
   }
-  ringsSoon();
+  dotsSoon();
 }
 // a station's status from what has been read, as statusOf would give it for one reading
 function seenStatus(st) {
@@ -715,7 +716,7 @@ function seenStatus(st) {
   if (st.ex) for (const id of st.ex) take(id);
   return Number.isFinite(t) ? statusOf(st, { t, s }) : null;
 }
-// while rings show E-Control's status on the map: "Datenquelle: E-Control" as a link in the map's credits line
+// while dots show E-Control's status on the map: "Datenquelle: E-Control" as a link in the map's credits line
 function mapCredit(on) {
   let a = document.getElementById("chargeCredit");
   if (on && !a) {
@@ -727,45 +728,43 @@ function mapCredit(on) {
   }
   if (a) a.hidden = !on;
 }
-// the rings, drawn once: 64 by 64 pixels at pixel ratio 2, the blip's own box (its pictogram fits inside the ring)
-export const RING = { free: "#7CE6A2", busy: "#FFD23F", out: "#FF6B6B" };
+export const DOT = { free: "#7CE6A2", busy: "#FFD23F", out: "#FF6B6B" };
 const INK = "#0A121E";
-function ringImage(kind) {
+// the dot's inner mark, in a 24 by 24 box round the dot's middle: a tick, a short bar, a cross
+const MARK = { free: "M6.5 12.5l3.5 3.5L17.5 8.5", busy: "M6.5 12h11", out: "M7.5 7.5l9 9M16.5 7.5l-9 9" };
+// the dot, drawn once: 96 by 96 pixels at pixel ratio 2, centred where the blip's 64 by 64 box is centred, so it
+// scales with the blip; the dot just past the pictogram's top right corner (16 px right and up of its middle, the
+// pictogram reaches 12), 14 px across with its dark outline, so the green dot never runs into the green plug
+function dotImage(kind) {
   const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d"), r = 26.5;
-  g.lineCap = "butt";
-  // (a dark ring under the coloured one, so it reads on light and dark ground)
-  g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.strokeStyle = INK; g.lineWidth = 9; g.stroke();
-  g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.strokeStyle = RING[kind]; g.lineWidth = 5.5;
-  if (kind === "busy") g.setLineDash([8.3, 5.6]);
-  g.stroke();
-  if (kind === "out") {
-    // (a slash through the blip, dark under red)
-    const a = r * Math.SQRT1_2;
-    for (const [col, w] of [[INK, 9], [RING.out, 5]]) { g.setLineDash([]); g.beginPath(); g.moveTo(32 - a, 32 - a); g.lineTo(32 + a, 32 + a); g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.stroke(); }
-  }
-  return g.getImageData(0, 0, 64, 64);
+  c.width = c.height = 96;
+  const g = c.getContext("2d"), x = 80, y = 16, k = 0.72;
+  g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
+  g.beginPath(); g.arc(x, y, 10.5, 0, Math.PI * 2); g.fillStyle = DOT[kind]; g.fill();
+  g.save(); g.translate(x - 12 * k, y - 12 * k); g.scale(k, k);
+  g.strokeStyle = INK; g.lineWidth = 4.4; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(new Path2D(MARK[kind]));
+  g.restore();
+  return g.getImageData(0, 0, 96, 96);
 }
-// the same ring as a small picture for the card's key
-const ringSvg = (kind) => `<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="${INK}" stroke-width="5"/><circle cx="16" cy="16" r="12.5" fill="none" stroke="${RING[kind]}" stroke-width="3"${kind === "busy" ? ' stroke-dasharray="4.4 3"' : ""}/>${kind === "out" ? `<path d="M7.2 7.2 24.8 24.8" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M7.2 7.2 24.8 24.8" stroke="${RING.out}" stroke-width="2.8" stroke-linecap="round"/>` : ""}</svg>`;
-export function ringKey() {
+// the same dot as a small picture for the card's key
+const dotSvg = (kind) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="${INK}"/><circle cx="12" cy="12" r="9" fill="${DOT[kind]}"/><path d="${MARK[kind]}" transform="translate(2.4 2.4) scale(.8)" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export function dotKey() {
   const box = el("p", "charge-key");
   box.append(el("span", "charge-key-lead", C.tr("Auf der Karte:")));
   for (const k of ["free", "busy", "out"]) {
     const item = el("span", "charge-key-item");
-    item.innerHTML = ringSvg(k);
+    item.innerHTML = dotSvg(k);
     item.append(document.createTextNode(C.tr(LABEL[k])));
     box.append(item);
   }
   return box;
 }
 const POIS = ["pois-0", "pois-1", "pois-2", "pois-3"];
-function ringLayer() {
+function dotLayer() {
   const map = C.map;
-  if (map.getSource("ev-ring")) return map.getSource("ev-ring");
-  for (const k of ["free", "busy", "out"]) if (!map.hasImage("ev-ring-" + k)) map.addImage("ev-ring-" + k, ringImage(k), { pixelRatio: 2 });
-  map.addSource("ev-ring", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  if (map.getSource("ev-dot")) return map.getSource("ev-dot");
+  for (const k of ["free", "busy", "out"]) if (!map.hasImage("ev-dot-" + k)) map.addImage("ev-dot-" + k, dotImage(k), { pixelRatio: 2 });
+  map.addSource("ev-dot", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   // (E-Control's stations that none of ours matches: a charger blip of their own, from zoom 12, tapped for their card)
   map.addSource("ev-only", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "ev-only", type: "symbol", source: "ev-only", minzoom: 12,
@@ -774,21 +773,21 @@ function ringLayer() {
   map.on("click", "ev-only", (e) => { const k = e.features?.[0]?.properties?.k; if (k && only.has(k)) openOnly(only.get(k)); });
   map.on("mouseenter", "ev-only", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "ev-only", () => { map.getCanvas().style.cursor = ""; });
-  // (the blips' own size; over the blips, under the hover copy of a blip; never pushing a blip aside)
-  map.addLayer({ id: "ev-ring", type: "symbol", source: "ev-ring",
-    layout: { "icon-image": ["concat", "ev-ring-", ["get", "s"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
+  // (scaled with the blips; over the blips, under the hover copy of a blip; never pushing a blip aside)
+  map.addLayer({ id: "ev-dot", type: "symbol", source: "ev-dot",
+    layout: { "icon-image": ["concat", "ev-dot-", ["get", "s"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
       "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-height-offset": ["coalesce", ["get", "h"], 0] } }, map.getLayer("pois-hover") ? "pois-hover" : undefined);
   let t = 0;
-  map.on("moveend", () => { clearTimeout(t); t = setTimeout(paintRings, 350); });
-  return map.getSource("ev-ring");
+  map.on("moveend", () => { clearTimeout(t); t = setTimeout(paintDots, 350); });
+  return map.getSource("ev-dot");
 }
-let ringTimer = 0;
-function ringsSoon() { if (!C?.map || typeof document === "undefined") return; clearTimeout(ringTimer); ringTimer = setTimeout(paintRings, 60); }
-// the charger blips the map draws now, each with its station's status; a ring where the status is known
-async function paintRings() {
+let dotTimer = 0;
+function dotsSoon() { if (!C?.map || typeof document === "undefined") return; clearTimeout(dotTimer); dotTimer = setTimeout(paintDots, 60); }
+// the charger blips the map draws now, each with its station's status; a dot where the status is known
+async function paintDots() {
   if (!C.live || !C.map.getLayer?.("pois-0")) return;
   await stations();
-  const src = ringLayer(), map = C.map;
+  const src = dotLayer(), map = C.map;
   const layers = POIS.filter((id) => map.getLayer(id));
   const drawn = layers.length ? map.queryRenderedFeatures({ layers, filter: ["==", ["get", "k"], "laden"] }) : [];
   const r5 = (v) => Math.round(v * 1e5) / 1e5, done = new Set(), features = [];
@@ -802,7 +801,7 @@ async function paintRings() {
     const s = stateOf(seenStatus(st));
     if (s !== "unknown") features.push({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { s, h: f.properties.h || 0 } });
   }
-  // (E-Control's own stations in view, with their rings; while the charging kind is picked or all kinds are shown)
+  // (E-Control's own stations in view, with their dots; while the charging kind is picked or all kinds are shown)
   const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], ours = [];
   // (chargers shown: the charging kind picked, or the map draws charger blips in this view)
   if (picked || drawn.length) {
@@ -851,13 +850,13 @@ function closeOnly() {
   if (onlyPanel) onlyPanel.hidden = true;
   if (card.st?.only) { clearInterval(card.timer); card.timer = 0; card.st = null; card.box = null; }
 }
-// on, the charging kind picked: the view asked for (see above); off: nothing asked, the rings from what is read
+// on, the charging kind picked: the view asked for (see above); off: nothing asked, the dots from what is read
 export async function showBlips(on, force) {
   const map = C.map;
   picked = !!on;
   if (!C.live) return;
-  ringLayer();
-  ringsSoon();
+  dotLayer();
+  dotsSoon();
   if (!on || map.getZoom() < ASK_FROM || document.hidden) return;
   // (the view and a quarter around it, at most 0.19 by 0.19 degrees round its middle (the relay answers up to 0.2): a
   // small move stays inside what was asked and asks nothing until the minute is up)

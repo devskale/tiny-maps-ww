@@ -317,7 +317,7 @@ name, operator and address, and matches them to its own in `makeMatcher` (`site/
 - The card of a station matched by position names the E-Control station(s) it got the status from, as E-Control
   names them ("E-Control: label, operator, address"), so a wrong match is easy to see and report.
 - **E-Control's stations that none of ours matches** get a charger blip of their own (layer `ev-only`, from zoom 12,
-  only where the map shows chargers: the charging kind picked, or charger blips drawn in the view), with their ring.
+  only where the map shows chargers: the charging kind picked, or charger blips drawn in the view), with their dot.
   Tapped, a panel like the card: E-Control's name, "Ladestation, operator", status, plugs, price, address, E-Control's
   logo, "Datenquelle: E-Control" (always, as the station itself is their data) and the disclaimers, and "Hinfahren".
   They come only from what the relay answered for a view, card or list (nothing kept in a file). The map's own card
@@ -343,7 +343,7 @@ real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)
   status. One price line, shortened but every digit as E-Control gives it ("0,525 €/kWh · Blockiergebühr 0,10
   €/min", a free point's price first). Operator and address small. The rest is folded into **Details** (stays open
   across the minute's refresh): every point with its EVSE id, plug, kW and status (reserved named), every price per
-  plug in full ("Bei Direktzahlung: ..."), the E-Control station(s) matched by position, the key to the map's rings and
+  plug in full ("Bei Direktzahlung: ..."), the E-Control station(s) matched by position, the key to the map's dots and
   our outage disclaimer ("Ohne Gewähr: ...", section 3 h only asks for it on the website). Then E-Control's quiet
   footer: the logo (small, still an image link to www.e-control.at), "Stand 14:32 · Datenquelle: E-Control" and their
   liability text word for word, set small but **not** folded: 3 e asks for it "gut sichtbar beim Nutzer-Service bzw.
@@ -351,18 +351,20 @@ real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)
   every 60 s while the card is open, never while the page is hidden; a station the relay has not read yet ("wait")
   shows "Stand wird geladen" and is asked again in 15 s, four times at most. A reading older than 15 minutes counts as
   unknown. The relay down: nothing is asked for a minute.
-- **Blips** (since 2026-12-07 a ring round the charger's own blip, instead of a small dot from zoom 14): green and
-  closed, at least one point free; yellow and broken (dashed), all with a status occupied; red with a slash through
-  the blip, out of order; no ring, no live status. Colour and shape both carry it (colour-blind safe); the card has a
-  key ("Auf der Karte:" with the three rings). Only round charger blips the map actually draws (blips hide each other
-  where they crowd; `queryRenderedFeatures` on the `pois-*` layers, 350 ms after a move), at the blips' own size, from
-  whatever zoom they show. The statuses come from everything already read (the view, a card, a list; a point read
-  more than 15 minutes ago no longer counts). The view itself is asked for as before, the view and a quarter around
-  it (at most 0.19 degrees a side), at most once a minute or when the map leaves it, but now from zoom 12 and with
-  `near=1`, while the charging category is picked; while the relay is still reading cells of the view, again every
-  15 s for a minute and a half. With all kinds shown nothing more is asked: once the charging part of the page is
-  loaded (a charger's card or the list was opened), the blips it has statuses for get their rings. While rings show,
-  the map's credits line has "Datenquelle: E-Control".
+- **Blips** (since 2026-12-07, after a few hours of rings round the blip that read worse than the old dot): a solid
+  dot at the charger blip's top right corner, just past its pictogram, 14 px across at the blip's full size (about
+  9 to 11 px on a phone, as it scales with the blip) with a dark outline, so it reads on any map colour and never runs
+  into the green plug. Green with a tick, at least one point free; yellow with a short bar, all with a status
+  occupied; red with a cross, out of order; no dot, no live status. Colour and the inner mark both carry it
+  (colour-blind safe); the card has a key ("Auf der Karte:" with the three dots). Only on charger blips the map
+  actually draws (blips hide each other where they crowd; `queryRenderedFeatures` on the `pois-*` layers, 350 ms after
+  a move), from whatever zoom they show (a symbol layer `ev-dot` with the blips' own size). The statuses come from
+  everything already read (the view, a card, a list; a point read more than 15 minutes ago no longer counts). The view
+  itself is asked for as before, the view and a quarter around it (at most 0.19 degrees a side), at most once a minute
+  or when the map leaves it, from zoom 12 and with `near=1`, while the charging category is picked; while the relay is
+  still reading cells of the view, again every 15 s for a minute and a half. With all kinds shown nothing more is
+  asked: once the charging part of the page is loaded (a charger's card or the list was opened), the blips it has
+  statuses for get their dots. While dots show, the map's credits line has "Datenquelle: E-Control".
 - **Route planner** (car): "Freie Ladestation in der Nähe" near me, at the destination or on the way (detour worked
   out from the distance to the route line, no route request per candidate), filters for minimum power and plug, one
   tap routes there (`/api/route` only on that tap). With live status only the stations with a free point now (the

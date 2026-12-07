@@ -39,7 +39,7 @@
 .charge-detail { margin: 0; font: 500 15px/1.3 var(--font-ui); color: var(--fg); }
 .charge-detail.is-quiet { color: var(--dim); }
 .charge-more .charge-key { margin: 0; }
-/* what the rings round the charger blips on the map mean: closed green free, dashed yellow occupied, slashed red out of order */
+/* what the dots on the charger blips mean: green with a tick free, yellow with a bar occupied, red with a cross out of order */
 .charge-key { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }
 .charge-key-item { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); white-space: nowrap; }
 .charge-key svg { flex: none; }
