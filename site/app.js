@@ -8119,10 +8119,12 @@ async function nameItem(e, nr) {
     if (!idx) return null;
     const keys = new Set();
     for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.03, 0, 0.03]) { const k = adrCell(idx, [e.x + dx, e.y + dy]); if (k) keys.add(k); }
+    // (a name the index made unique with its place, "Kirchengasse Neubau", is plain "Kirchengasse" in the register)
+    const plain = [e.n, e.n.replace(/\s+\S+$/, ""), e.n.replace(/(\s+\S+){2}$/, "")];
     for (const key of keys) {
       const cell = await adrLoad(key);
-      const si = cell ? cell.streets.indexOf(e.n) : -1;
-      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]] };
+      const si = cell ? plain.map((s) => cell.streets.indexOf(s)).find((x) => x >= 0) ?? -1 : -1;
+      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]], place: cell.places[cell.p[i]] };
     }
     return null;
   }
@@ -8135,13 +8137,18 @@ async function fuzzyItems(q) {
   const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
   return (await Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)))).filter(Boolean);
 }
-// heard: the speech model's readings, the best one the map understands, as a list to tap
-async function heardItems(nbest) {
+// heard: the speech model's readings, the best one the map understands, as a list to tap. (again: a second try's
+// prior, see bestReading in site/match.mjs; b: what was understood, for the spoken follow-up in site/voice-dialog.mjs)
+async function heardItems(nbest, again = {}) {
   const n = await nameIndex();
   if (!n) return { text: nbest[0] || "", items: [] };
   const catWords = {};
   for (const c of CATS) if (c.key) (catWords[c.key] ??= []).push(norm(c.label), norm(catLabel(c.key, c.label)));
-  const ref = searchRef(), { u, text } = n.m.bestReading(nbest, n.ix, { here: ref, catWords });
+  const ref = searchRef(), b = n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), { u, text } = b;
+  const out = await heardList(n, u, text, ref);
+  return out.nothing ? out : { ...out, b };
+}
+async function heardList(n, u, text, ref) {
   if (u.kind === "none") return { nothing: true };
   if (u.kind === "flight") return { text: u.text, items: (await airFind(u.text).catch(() => ({ items: [] }))).items };
   if (u.kind === "near") {
@@ -8151,7 +8158,7 @@ async function heardItems(nbest) {
     if (u.chain) return { text: u.chain, items: await Promise.all(n.ix.list.filter((e) => e.k === "place" && e.f === u.chain).sort((a, b) => dist(ref[0], ref[1], a.x, a.y) - dist(ref[0], ref[1], b.x, b.y)).slice(0, 5).map((e) => nameItem(e))) };
   }
   if (u.kind === "names") {
-    const items = (await Promise.all(u.hits.map((h) => nameItem(h.e, u.nr)))).filter(Boolean);
+    const items = (await Promise.all(u.hits.map(async (h) => { const it = await nameItem(h.e, u.nr); return it && { ...it, n: h.e.n, k: h.e.k, c: h.e.c, score: h.score, label: (it.sub || "").split(", ").slice(1).join(", ") }; }))).filter(Boolean);
     // (a street whose house number the files do not hold: its corrected name and the number, to the address search)
     return items.length || !u.nr ? { text: text.trim(), items } : { text: `${u.hits[0].e.n} ${u.nr}`, items: [] };
   }
@@ -8168,7 +8175,21 @@ function voiceSearch() {
     const input = $("findInput"), o = { lang: LANG, locale: LOCALE, model: asrModel(), dv: DV, input, mic: $("findMic"), find: $("find"), placeholder: input.placeholder,
       show: (items, note) => { showSuggest("find", items, ""); const ul = $("findList"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; },
       typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, "find"); },
-      heard: heardItems };
+      heard: heardItems, list: $("findList"), city: CITY.slug,
+      // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
+      // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
+      talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
+        audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
+      pick: (it) => { hideSuggest(); found(it); },
+      route: (it, mode) => {
+        hideSuggest(); closeFind();
+        if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
+        $("goalInput").value = it.name; setWaypoint(it.pos, it.name);
+        map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
+      },
+      modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
     const api = m.setup(o);
     vsLoaded = true;
     return { m, o, api };

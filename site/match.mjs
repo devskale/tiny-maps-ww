@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------- text
 export const fold = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/ı/g, "i").replace(/đ/g, "dj")
   .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-const squash = (t) => fold(t).replace(/strasse\b/g, "str").replace(/ /g, "");
+export const squash = (t) => fold(t).replace(/strasse\b/g, "str").replace(/ /g, "");
 
 // Kölner Phonetik (Postel 1969): German sounds as digits, repeats and the vowels after the first left out
 export function koeln(word) {
@@ -54,7 +54,7 @@ function lev(a, b) {
   }
   return prev[n];
 }
-const sim = (a, b) => (a.length + b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0);
+export const sim = (a, b) => (a.length + b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0);
 
 // ---------------------------------------------------------------- numbers and letters said as words
 const DE_ONES = { null: 0, eins: 1, ein: 1, eine: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwolf: 12,
@@ -135,10 +135,34 @@ const KIND_WORD = /^(restaurant|gasthaus|wirtshaus|cafe|kaffee|kaffeehaus|hotel|
 //   { kind: "near", cat }                 the nearest place of a kind; { kind: "near", chain } the nearest of a chain
 //   { kind: "names", hits: [{ e, score }], nr }  places, stops, streets (with a house number) by name
 //   { kind: "text" }                      nothing the map knows: the words as they are
-export function understand(text, ix, { here = [16.3725, 48.2085], catWords = {} } = {}) {
+// and nav: true when the words ask for a way there ("navigiere zum ...", "bring mich zur ...", "take me to ...")
+export function understand(text, ix, opts = {}) {
+  const u = understood(text, ix, opts);
+  if (u.kind !== "none" && !latinless(text)) u.nav = navIntent(numbersToDigits(text)).nav;
+  return u;
+}
+// a wish to go somewhere at the start of a phrase, and the phrase without it. On folded text; lenient with the start
+// of the verb, which a speech model often mishears ("Na, figiere zum Karlsplatz")
+const NAV = new RegExp("^(?:(?:na|ja|also|hey|ok|okay|so) )?(?:bitte )?(?:" + [
+  "\\w*(?:gier|gir)\\w* (?:mich |uns )?(?:bitte )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
+  "(?:bring|fuhr|fuehr|leit)\\w* (?:mich|uns) (?:bitte )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
+  "wie (?:komm|kumm|gelang)\\w* (?:ich|man|wir) (?:am besten |von hier )?(?:zu[mr]?|nach|in die|ins|an den|auf den)",
+  "(?:route|weg|der weg) (?:zu[mr]?|nach|in die|ins)",
+  "ich (?:will|mochte|muss|mocht) (?:bitte )?(?:zu[mr]?|nach|in die|ins|an den)",
+  "(?:navigate|directions|route|the way|get directions) to",
+  "(?:take|get|bring|guide) (?:me|us) to",
+  "how (?:do|can|would) (?:i|we) get to",
+  "how to get to",
+  "i (?:want|need|would like|d like) to go to",
+].join("|") + ")(?: the)? ");
+export function navIntent(q) {
+  const m = NAV.exec(q + " ");
+  return m ? { nav: true, rest: (q + " ").slice(m[0].length).trim() } : { nav: false, rest: q };
+}
+function understood(text, ix, { here = [16.3725, 48.2085], catWords = {} } = {}) {
   if (heardNothing(text)) return { kind: "none", text: "" };
   if (latinless(text)) return { kind: "text", text: text.replace(/[\s.!?,;:。！？、،؟]+$/u, "").trim() };
-  let q = collapse(numbersToDigits(text).replace(/\b(bitte|please|zeig mir|show me|wo ist|where is|navigiere zu|navigate to)\b/g, " ").replace(/\s+/g, " ").trim());
+  let q = collapse(navIntent(numbersToDigits(text)).rest.replace(/\b(bitte|please|zeig mir|show me|wo ist|where is|navigiere zu|navigate to)\b/g, " ").replace(/\s+/g, " ").trim());
   if (!q) return { kind: "none", text: "" };
   const fm = FLIGHT_WORDS.exec(q), bare = /^([a-z][a-z0-9]|[0-9][a-z]) ?(\d{1,4})$/.exec(q);
   if (fm || bare) {
@@ -166,18 +190,28 @@ export function understand(text, ix, { here = [16.3725, 48.2085], catWords = {} 
   const name = am ? am[1] : q, nr = am ? am[2] : null;
   let hits = bestNames(name, ix, here, nr);
   const plain = fold(name).replace(KIND_WORD, " ").trim();
-  if (plain && plain !== fold(name)) { const h2 = bestNames(plain, ix, here, nr); if (h2.length && (!hits.length || h2[0].score > hits[0].score)) hits = h2; }
-  return hits.length ? { kind: "names", hits, nr: hits[0].e.k === "street" ? nr : null, text } : { kind: "text", text: text.trim() };
+  let said = name;
+  if (plain && plain !== fold(name)) { const h2 = bestNames(plain, ix, here, nr); if (h2.length && (!hits.length || h2[0].score > hits[0].score)) { hits = h2; said = plain; } }
+  return hits.length ? { kind: "names", hits, nr: hits[0].e.k === "street" ? nr : null, text, q: said, nrSaid: nr } : { kind: "text", text: text.trim() };
 }
 // the best reading of a few (a speech model's n best): the first that names something the map knows well, else the first
-export function bestReading(hyps, ix, opts) {
+// opts.prior: the names of a first try that was not taken ("nein", or not understood); a second try counts them too:
+// a name heard both times gains, and the first try's readings (opts.priorHyps) come after the second's. opts.not: the
+// name said no to. Returns the reading's index too (i: 0 is the model's own best)
+export function bestReading(hyps, ix, opts = {}) {
   // (the first reading is the model's own best: when that is nothing, a lower one naming a place would be a guess)
-  if (!hyps.length || heardNothing(hyps[0])) return { u: { kind: "none", text: "" }, s: 0, text: "" };
+  if (!hyps.length || heardNothing(hyps[0])) return { u: { kind: "none", text: "" }, s: 0, text: "", i: 0 };
+  const prior = new Set((opts.prior || []).map((h) => h.e));
   let best = null;
-  hyps.forEach((h, i) => {
+  [...hyps, ...(opts.priorHyps || [])].forEach((h, i) => {
     const u = understand(h, ix, opts);
+    if (u.kind === "names") {
+      if (opts.not) u.hits = u.hits.filter((x) => x.e !== opts.not);
+      if (!u.hits.length) { u.kind = "text"; delete u.hits; }
+      else if (prior.size) { u.hits = u.hits.map((x) => (prior.has(x.e) ? { ...x, score: x.score + 0.03 } : x)).sort((a, b) => b.score - a.score); }
+    }
     const s = (u.kind === "names" ? u.hits[0].score : u.kind === "flight" || u.kind === "line" || u.kind === "near" ? 1 : 0) - 0.04 * i;
-    if (!best || s > best.s) best = { u, s, text: h.replace(/[\s.!?,;:。！？、]+$/u, "").trim() };
+    if (!best || s > best.s) best = { u, s, text: h.replace(/[\s.!?,;:。！？、]+$/u, "").trim(), i };
   });
   return best;
 }
