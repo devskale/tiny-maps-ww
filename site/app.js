@@ -8163,7 +8163,7 @@ async function heardList(n, u, text, ref) {
     if (u.chain) return { text: u.chain, items: await Promise.all(n.ix.list.filter((e) => e.k === "place" && e.f === u.chain).sort((a, b) => dist(ref[0], ref[1], a.x, a.y) - dist(ref[0], ref[1], b.x, b.y)).slice(0, 5).map((e) => nameItem(e))) };
   }
   if (u.kind === "names") {
-    const items = (await Promise.all(u.hits.map(async (h) => { const it = await nameItem(h.e, u.nr); return it && { ...it, n: h.e.n, k: h.e.k, c: h.e.c, score: h.score, label: (it.sub || "").split(", ").slice(1).join(", ") }; }))).filter(Boolean);
+    const items = (await Promise.all(u.hits.map(async (h) => { const it = await nameItem(h.e, u.nr); return it && { ...it, e: h.e, n: h.e.n, k: h.e.k, c: h.e.c, score: h.score, label: (it.sub || "").split(", ").slice(1).join(", ") }; }))).filter(Boolean);
     // (a street whose house number the files do not hold: its corrected name and the number, to the address search)
     return items.length || !u.nr ? { text: text.trim(), items } : { text: `${u.hits[0].e.n} ${u.nr}`, items: [] };
   }

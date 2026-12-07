@@ -35,7 +35,6 @@ export const TALK = {
     quote: "„{w}“",
     yes: "Ja", no: "Nein",
     modeLabels: { fuss: "Zu Fuß", oeffi: "Öffis", auto: "Auto", rad: "Rad" },
-    stop: "Nachfragen beenden",
   },
   en: {
     confirm: "Did you mean {name}?",
@@ -67,6 +66,5 @@ export const TALK = {
     quote: "“{w}”",
     yes: "Yes", no: "No",
     modeLabels: { fuss: "On foot", oeffi: "Transit", auto: "Car", rad: "Bike" },
-    stop: "Stop asking",
   },
 };

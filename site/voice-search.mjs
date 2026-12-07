@@ -233,7 +233,7 @@ export function setup(o) {
     // With the spoken follow-up the map's voice output is unlocked in the same tap, and this context stays open for
     // the answers)
     const ctx = new (self.AudioContext || self.webkitAudioContext)();
-    if (o.talk?.on()) o.talk.audio();
+    if (talkOk) o.talk.audio();
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
@@ -301,7 +301,9 @@ export function setup(o) {
   // it at once. #find carries data-vs-talk (speaking, listening, thinking) while it runs, data-vs-asked (what was
   // said) and data-vs-outcome when it ends (pick, route, list, typed, cancel), for the test page and the tests.
   const ENDED = new Error("ended");
-  let D = null, talking = null;
+  // (talkOk: whether the dialog can speak, known before the tap, so the map's voice output is unlocked within the tap
+  // only then: checked when the search opens)
+  let D = null, talking = null, talkOk = false;
   async function talkReady() {
     if (!o.talk?.on()) return false;
     if (!o.talk.loaded()) {
@@ -421,7 +423,12 @@ export function setup(o) {
     const finish = (outcome, act) => { endTalk(outcome); act?.(); };
 
     // ----- 1. was it heard right?
-    const tr = D.tier({ conf, b: found.b });
+    // (nothing to show: the words to the search, as before, without a question)
+    if (!found.items.length) return finish("typed", () => o.typed(found.text));
+    let tr = D.tier({ conf, b: found.b });
+    // (the name judged is the row acted on: a top name that lost its row, a street without the house number said,
+    // is asked about)
+    if (tr === "sure" && found.b?.u?.kind === "names" && found.items[0].e !== found.b.u.hits[0].e) tr = "confirm";
     let f = found, confirmed = false;
     const prior = { prior: found.b?.u?.hits || [], priorHyps: nbest };
     if (tr === "confirm") {
@@ -429,7 +436,7 @@ export function setup(o) {
       showList(f.items.slice(0, 1));
       const a = await ask(T.confirm.replace("{name}", top.name), { buttons: [["yes", T.yes], ["no", T.no]], hint: T.hintYes });
       const v = a.tap || D.yesNo(a.readings);
-      if (v === "no") f = await again(T.retry, { ...prior, not: found.b.u.hits[0].e });
+      if (v === "no") f = await again(T.retry, { ...prior, not: top.e });
       else if (v === "yes") confirmed = true;
       else return finish(v === "cancel" ? "cancel" : "list", () => showList(found.items));
     } else if (tr === "again") {
@@ -490,7 +497,9 @@ export function setup(o) {
   }
   mic.addEventListener("click", () => { if (talking) { endTalk("cancel"); return; } if (rec) rec.stop(); else turn(); });
   // closing the search ends listening, and nothing is left on screen; a tap on a row of the list ends the dialog
-  new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
+  const talkCheck = () => talkReady().then((v) => { talkOk = v; }, () => { talkOk = false; });
+  new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } else talkCheck(); }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
+  if (!o.find.hidden) talkCheck();
   o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);
   o.input.addEventListener("input", () => { if (talking) endTalk("cancel"); if (!rec) quiet(); });
 

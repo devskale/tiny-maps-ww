@@ -81,14 +81,20 @@ carries `data-vs-talk` (speaking, listening, thinking) while it runs and `data-v
 Measured on the bench's stored readings with a user who answers truly (tuned on the "set" clips, reported on the
 held-out names; `sim_dialog.mjs` in `/mnt/linux-data/tiny-maps-asr/bench`):
 
-| held-out | wrong place today | after the dialog | asked "heard right?" | asked "which one?" |
-|---|---|---|---|---|
-| clean | 8 % | 2 % | 9 % | 30 % |
-| 20 dB SNR | 9 % | 3 % | 11 % | 30 % |
-| 10 dB SNR | 13 % | 7 % | 16 % | 14 % |
+| held-out | wrong place today | after "heard right?" only | after both questions | asked "heard right?" | asked "which one?" | any question |
+|---|---|---|---|---|---|---|
+| clean | 8 % | 8 % | 2 % | 8 % | 30 % | 38 % |
+| 20 dB SNR | 9 % | 9 % | 4 % | 8 % | 30 % | 38 % |
+| 10 dB SNR | 13 % | 10 % | 7 % | 13 % | 14 % | 26 % |
 
-No question was asked for silence, noise or other voices (0 of 20), nor for names outside the index (0 of 90). The
-matching itself is unchanged on the 706 stored readings of both sets. In the browser test the dialog's answers are
+Most of the gain comes from "which one?": the bench's wrong places are mostly the right name of another kind (the
+U-Bahn station where the street was meant). The model's confidence did not tell right from wrong matches beyond the
+noise gate (-0.8 to -1.25 per token give the same), so "heard right?" rests on the match's score (0.8) and on how close
+the heard words are to the name (0.8 of their letters): "Weiringergasse" is close enough to the Weyringergasse to go
+without a question; asking there too (0.95) would ask in 31 to 40 % of clean turns. "Say it again" for real speech the
+model barely believes is rare (2 of 300 held-out clips). No question was asked for silence, noise or other voices (0 of
+20), nor for names outside the index (0 of 90). The matching itself is unchanged on the 706 stored readings of both
+sets. A street whose house number is not in the register, so that its row is gone, is always asked about. In the browser test the dialog's answers are
 recordings of the site's own voices, in `/mnt/linux-data/tiny-maps-asr/audio/dialog` (`phrases-dialog.json`,
 `cases-dialog.json`): which one by kind, by number, "egal", "abbrechen", silence twice, "ja" to a confirmation,
 "nein" and a new try, the way there in German and English.

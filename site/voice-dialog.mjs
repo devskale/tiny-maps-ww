@@ -13,14 +13,18 @@ export { TALK };
 // ---------------------------------------------------------------- how sure the first turn is
 // Measured on the bench's stored readings (scripts in /mnt/linux-data/tiny-maps-asr/bench, sim_dialog.mjs; tuned on
 // the "set" clips, reported on the held-out ones, docs/voice-search.md):
-//   Cs  the model's mean log-probability per token at or above which a strong match needs no question
+//   Cs  the model's mean log-probability per token at or above which a strong match needs no question (measured: it
+//       does not tell right from wrong matches beyond the noise gate, so it is set low; -0.8 to -1.25 the same)
 //   Ss  the match's score at or above which it counts as strong (a name heard as it is written scores 1.0 or more)
-//   Ds  how close the heard words must be to the name (letters, 1 = the same) to act without asking
-//   Cl  below this the model barely believes what it wrote: "say it again" (below -1.25 it is noise: silent, as before)
+//   Ds  how close the heard words must be to the name (letters, 1 = the same) to act without asking; 0.95 would ask
+//       about "Weiringergasse" too, and then in 31 to 40 % of clean turns
+//   Cl  below this the model barely believes what it wrote: "say it again" (below -1.25 it is noise: silent, as before;
+//       rare: 2 of 300 held-out clips)
 //   I   1: a name found only in a lower reading of the four needs a question (0: measured, it does not help)
-// On the held-out clips a question about what was heard comes in 9 % of clean turns, and the wrong places drop from
-// 8 % to 2 % (clean), 9 % to 3 % (20 dB) and 13 % to 7 % (10 dB), with the question which of several places as well.
-export const TIERS = { Cs: -0.8, Ss: 0.85, Ds: 0.8, Cl: -1.0, I: 0 };
+// On the held-out clips "Meinst du ...?" comes in 8 % of clean turns. Alone it changes few wrong places (8 to 8 %, 9
+// to 9 %, 13 to 10 %); with the question which of several places (30 % of clean turns) they drop to 2 % (clean), 4 %
+// (20 dB SNR) and 7 % (10 dB SNR). Any spoken question: 38 % of clean turns.
+export const TIERS = { Cs: -0.8, Ss: 0.8, Ds: 0.8, Cl: -1.0, I: 0 };
 // "silent": nothing heard, as before; "sure": act as before; "confirm": "Meinst du ...?"; "again": "Sag es bitte nochmal"
 export function tier({ conf, b }, T = TIERS) {
   const u = b?.u;
