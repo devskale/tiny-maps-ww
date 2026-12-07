@@ -9,6 +9,7 @@
 //   CPU=1           the processor slowed by this factor while measuring (Chromium's own throttle)
 //   SHOTS=1         only the pictures: the clock stopped, the same on every run (for a pixel comparison before/after)
 //   BUDGET=off      measure only, fail on nothing
+//   COOL=1          as on a warm phone or a low battery: the led cameras at twenty frames a second
 // A phone's screen (390x844, 3 device pixels per CSS pixel, touch only). The counts (frames, pixels, draw calls,
 // triangles, timers, requests) are what the page asks of any device; the milliseconds are this computer's.
 // The browser comes from scripts/browser.mjs (CHROMIUM, CHROMIUM_ARGS), with its own sandbox on.
@@ -148,6 +149,8 @@ async function open(settings, init = null) {
   await page.waitForFunction(() => { const m = window.__tv?.map; return m && !m.isMoving() && m.getPixelRatio() >= 2 && m.loaded(); }, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   await page.evaluate(hookMap);
+  // (COOL=1: as the app says when the phone is warm, see cool() in site/app.js)
+  if (process.env.COOL === "1") await page.evaluate(() => dispatchEvent(new CustomEvent("tinymaps", { detail: { kind: "device.heat", cool: true } })));
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Performance.enable");
   return { ctx, page, req, cdp };
@@ -332,6 +335,7 @@ if (want("nav")) {
   await page.evaluate(() => { location.hash = location.hash + "&ziel=16.3476,48.1967"; });
   await page.reload({ waitUntil: "load" });
   await ready();
+  if (process.env.COOL === "1") await page.evaluate(() => dispatchEvent(new CustomEvent("tinymaps", { detail: { kind: "device.heat", cool: true } })));
   await page.click("#locate").catch(() => {});
   const started = await page.waitForFunction(() => !document.getElementById("navGo").hidden && document.getElementById("navGo").offsetParent, null, { timeout: 30000 })
     .then(() => page.click("#navGo")).then(() => page.evaluate(hookMap)).then(() => true).catch(() => false);
