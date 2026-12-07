@@ -30,6 +30,8 @@
   /* (with the keyboard up the home bar is under it: no room kept for it) */
   body.kb-up .sheet { padding-bottom: 0; }
   body.kb-up .sheet .sheet-foot { padding-bottom: 8px; border-bottom-width: 0; }
+  /* the grip, for a sheet that draws none of its own */
+  .sheet-grip::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: -8px auto 12px; border-radius: 2px; background: rgb(255 255 255 / .25); }
   /* the head is the handle: a finger on it moves the sheet, never the page or the content */
   .sheet-head { touch-action: none; }
   .sheet-body { overscroll-behavior: contain; }

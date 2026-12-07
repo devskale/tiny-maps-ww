@@ -322,7 +322,7 @@ export function makeSheet(el, opts = {}) {
   };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   // (another window size: a panel that was moved goes back to its own place)
-  addEventListener("resize", () => { if (opts.drag && !sheetPhone.matches && !s.anims.length && !s.busy && /px/.test(el.style.translate)) el.style.translate = ""; });
+  if (opts.drag) addEventListener("resize", () => { if (!sheetPhone.matches && !s.anims.length && !s.busy && /px/.test(el.style.translate)) el.style.translate = ""; });
   register(s);
   return s;
 }
@@ -355,6 +355,8 @@ function register(s) {
     if (e.shiftKey && (at === first || !s.el.contains(at))) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && (at === last || !s.el.contains(at))) { e.preventDefault(); first.focus(); }
   });
+  // a sheet built for one question and thrown away after it: no longer one of the page's sheets
+  s.forget = () => { const i = ALL.indexOf(s); if (i >= 0) ALL.splice(i, 1); if (OPEN.includes(s)) track(s, false); };
   if (!s.el.hidden) track(s, true);
 }
 function track(s, on) {
@@ -364,10 +366,11 @@ function track(s, on) {
   const btn = s.opts.opener?.();
   if (btn?.hasAttribute?.("aria-expanded")) btn.setAttribute("aria-expanded", String(on));
   if (s.kind === "top") {
-    // (on a phone nothing else can be reached while it is open: the scrim lies right under it)
+    // (on a phone nothing else can be reached while it is open: the scrim lies right under it; opts.scrim false: the
+    // sheet brings its own)
     scrim ??= Object.assign(document.createElement("div"), { className: "sheet-scrim" });
-    const tops = OPEN.filter((x) => x.kind === "top").sort(above);
-    if (tops.length) { const el = tops.at(-1).el; if (scrim.nextSibling !== el) el.before(scrim); scrim.style.zIndex = getComputedStyle(el).zIndex; requestAnimationFrame(() => scrim.classList.toggle("is-on", OPEN.some((x) => x.kind === "top"))); }
+    const dims = (x) => x.kind === "top" && x.opts.scrim !== false, tops = OPEN.filter(dims).sort(above);
+    if (tops.length) { const el = tops.at(-1).el; if (scrim.nextSibling !== el) el.before(scrim); scrim.style.zIndex = getComputedStyle(el).zIndex; requestAnimationFrame(() => scrim.classList.toggle("is-on", OPEN.some(dims))); }
     else scrim.classList.remove("is-on");
     if (on) {
       s.el.setAttribute("aria-modal", String(sheetPhone.matches));
