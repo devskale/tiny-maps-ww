@@ -130,8 +130,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
-- Würstelstände have a new blip: a hot dog in its bun with both ends of the sausage showing, in place of the lone
-  sausage with a line across it; on the map, the radar, the legend, the cards and in link previews
+- Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
+  halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
+  radar, the legend, the cards and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
@@ -259,6 +260,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
 - Settings: under the map styles only the chosen style is described, the game look now with its own words.
+- Settings: the iPhone group shows only in the iOS app again, not in the browser.
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
 - On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
 - A tram in the colours of one of my projects no longer adds a line about it to its card.

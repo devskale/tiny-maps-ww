@@ -2,7 +2,7 @@
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
 import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
 import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
-import { ICONS, BADGES, CAT_ICON } from "./icons.js?v=20261206190311";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261206190311";
 import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet } from "./sheet.mjs?v=20261206190311";
 const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
@@ -331,10 +331,12 @@ function iconSvg(cat) {
   if (BADGES[icon]) body = BADGES[icon];
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
-    const g = (stroke, width, extra = "") => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${ICONS[icon]}</g>`;
+    const g = (stroke, width, extra = "", inner = ICONS[icon]) => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${inner}</g>`;
+    // (a pictogram with colour layers, the Würstelstand's hot dog: each drawn over the rest in its own colour, the
+    // kind's colour where it has none; a fill in it takes that colour as currentColor)
     body = icon === "star"
       ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
-      : g(C.ink, 6.4) + g(col, 2.4);
+      : g(C.ink, 6.4) + g(col, 2.4) + (TINTS[icon] || []).map(([m, c, w]) => g(c || col, w || 2.4, ` color="${c || col}"`, m)).join("");
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${body}</svg>`;
 }
@@ -10861,7 +10863,8 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
     for (const g of panel.querySelectorAll(".set-grp:not(.set-keys):not(#grpOffline)")) {
       const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
-      g.hidden = !rows.length;
+      // (the group "iPhone" belongs to the iOS app only: in a browser it stays away whatever rows it has)
+      g.hidden = !rows.length || (g.id === "grpPhone" && !(PHONE_APP && window.webkit?.messageHandlers?.tinymaps));
       g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
     }
   };
