@@ -4508,7 +4508,9 @@ let shownVehicle = null;   // the vehicle whose card is open (riding along takes
 // in a piece that does not wrap)
 function adLine(ad) {
   let el = $("cardAd");
-  if (!ad) { if (el) el.hidden = true; return; }
+  // (no line on the card any more: the livery itself says what it is, and the legal notice names it as my own
+  // advertising for my own projects; kept here in case a campaign ever needs its words)
+  if (!ad || !adLine.show) { if (el) el.hidden = true; return; }
   if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
   const text = document.createElement("span");
   for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
