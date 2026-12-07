@@ -146,6 +146,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A charger's card is calmer: one large line says how it is ("3 von 5 frei", "Alle besetzt", "Kein Live-Status"), one
   short row per plug, one price line, operator and address small; every point, every fee and the map's key are under
   "Details"; the source and E-Control's notice sit small at the bottom. The free-charger list shows the shorter price
+- A charger's live status on the map is a coloured dot again instead of a ring, now larger and clearer: a solid dot
+  at the blip's top right corner with a dark outline, green with a tick when a point is free, yellow with a bar when
+  all are occupied, red with a cross when out of order; the card's key shows the dots
+- A charger card's "Details" are easier to read: every charge point is a small tile with its number, a status dot,
+  plug, power and status in words, grouped per station when several stand at one place (with operator and distance);
+  a large site shows 12 and "Alle 24 anzeigen", and tapping a tile shows its full ID to copy. Prices come as a tidy
+  table per kWh, per minute, start and blocking fee
 
 **Everywhere**
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
