@@ -14,6 +14,8 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
   FLEX: "flexity", ULFA: "ulf", ULFB: "ulf", V: "ubahnV", X: "ubahnX", BUSG: "citaro", BUS12: "citaro", EBUS: "citaro",
+  // (the trains of site/trains.mjs, named rl...: the Cityjet's units alone and coupled, the 4748 with four cars)
+  rlCJ46: "cityjet", rlCJ46x2: "cityjet", rlCJ44: "cityjet", rlCJ44x2: "cityjet", rlCJ48: "cityjet",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -393,6 +395,100 @@ FAMILIES.citaro = {
   },
 };
 
+// Cityjet (Siemens Desiro ML, ÖBB 4744, 4746 and the four-car 4748): the driver in the middle behind a blue wrap-round
+// desk under a short, steeply raked windscreen between broad light pillars, the destination display's box over it.
+// Fitted to "Lokführer im Führerstand" (Raaberbahn AG, CC BY-SA 4.0, Wikimedia Commons: GySEV 4744 303, a Desiro ML
+// of the same series, Canon EOS R5 at 24 mm) and its close-up "Detailaufnahme aus einem Führerstand des
+// Ventus-Zuges" (the same): no photo from an ÖBB Cityjet's cab with a free licence was found. The camera's turn from
+// the symmetric pairs (the glass's top corners, the display box's corners) and the own track's vanishing point (both
+// on the cab's middle line, x 591 and 592 on 1280): 2.6 degrees right, 16.0 down, no roll; its height from the own
+// track's spread (gauge: the heads' middles 1.507 m apart), unsure because the track runs into a switch (2.3 to 3.3 m
+// from the pairs tried, 2.6 taken; about 5 px rms). The scale rests on the ETCS DMI's screen taken as a 10.4 inch 4:3 panel
+// (0.211 x 0.158 m, ERA's usual size; the dark blue face seen whole on its left side): a rectangle of that size through
+// its left corners and along its edges (six readings for five unknowns) puts it 1.48 m ahead of the camera, tilted
+// back 15 degrees; checked by the
+// driver's head (its back 165 px wide, 0.155 m taken: 0.80 m ahead of the camera, so the DMI 0.68 m ahead of the
+// back of his head). The overlay cannot test the size (it looks the same at any scale about the camera). What that gives (from the driver's eye, 2.40 m over the rail: his ears 0.2 m under the camera): the DMI's
+// middle 0.56 m ahead, 0.17 m left and 0.31 m under the eye; the desk's lip 0.17 m under the eye, 0.6 m ahead; the
+// windscreen's black edges meet the lip 0.62 m either side of the middle; the second screen 0.25 m right of the
+// middle; on the left, turned toward the driver, the key matrix, the round buttons and the radio, the second display
+// lower down; on the right the large screen and the rotary switch's panel, the emergency stop on the lower desk; the
+// side panels' turn (32 degrees) estimated, the items placed by the photo's rays meeting them. Not fitted: the
+// windscreen's top (only its rays are seen; its rake taken from the exterior model's nose, 0.47 m back per metre up,
+// which puts it 0.29 m over the eye), the walls (the body's 2.82 m less the nose's taper and the lining, 1.1 m from
+// the middle), the side windows (seen in exterior photos behind the nose), the floor (1.2 m under the eye), the
+// ceiling, the seat
+FAMILIES.cityjet = {
+  name: "Cityjet (Desiro ML)",
+  vmax: 160,
+  eye: { back: 1.3, h: 2.4, right: 0 },
+  rail: -2.4, floor: -1.2, ceil: 0.64, wall: 1.1, rear: -1.35, rest: -10, restUpright: -18,
+  ws: { bot: [0.74, -0.17], top: [0.52, 0.29], halfBot: 0.63, halfTop: 0.64, bow: 0.06, postD: 0.08, postBack: 0.02 },
+  side: [[-0.15, -1.05, -0.42, 0.4]],
+  mullions: [],
+  c: { wall: "#D8DAD9", ceil: "#E4E5E4", post: "#CDD0CF", seal: "#141619", floor: "#3A3D42", desk: "#2C82C9", deskTop: "#2C82C9", panel: "#2C82C9",
+    rim: "#C3C7CA", bezel: "#18191C", seat: "#26335E", visor: "#D3D5D4", trim: "#C3C7CA", unit: "#1D1F23" },
+  tiles: [["cjMid", 512, 160, "cjMid", 3], ["cjLeft", 384, 224, "cjLeft", 5], ["cjRight", 384, 224, "cjRight", 7], ["cjLow", 256, 128, "cjLow", 11], ["plate", 128, 128, "chequer", 9]],
+  parts: [
+    // the desk: its upper block from the panels' faces to the glass (the lip's height), wrapping back at the sides;
+    // under it the lower desk with the levers on the left and the emergency stop on the right, the footwell between
+    ["desk", { outline: [[0.95, 1.1], [0.95, -1.1], [0.05, -1.1], [0.18, -0.88], [0.44, -0.7], [0.6, -0.5], [0.63, 0], [0.6, 0.5], [0.44, 0.7], [0.18, 0.88], [0.05, 1.1]], z0: -0.47, z1: -0.17, top: "trim", bevel: 0.02 }],
+    ["desk", { outline: [[0.95, 1.1], [-0.1, 1.1], [-0.05, 0.82], [0.12, 0.55], [0.3, 0.36], [0.5, 0.3], [0.5, -0.3], [0.3, -0.36], [0.12, -0.55], [-0.05, -0.82], [-0.1, -1.1], [0.95, -1.1]], z0: -1.2, z1: -0.53, bevel: 0.02 }],
+    // (the lip: a light grey rounded bar along the upper block's front edge)
+    ["rod", { path: [[0.2, 0.86, -0.2], [0.3, 0.8, -0.18], [0.44, 0.7, -0.165], [0.6, 0.5, -0.16], [0.63, 0, -0.16], [0.6, -0.5, -0.16], [0.44, -0.7, -0.165], [0.3, -0.8, -0.18], [0.2, -0.86, -0.2]], r: 0.028, c: "#C3C7CA" }],
+    // the middle panel (the DMI's plane: tilted back 15 degrees): the ETCS DMI on the left of the middle in its
+    // housing with the keys over and under the screen, the column of round buttons left of it, the vehicle's display
+    // right of the middle, the red button and the brake gauge further right
+    ["panel", { tile: "cjMid", x: 0.58, y: 0.0, z: -0.32, w: 1.0, h: 0.29, tilt: 14.6, frame: 0.0, depth: 0.04, rim: "desk", side: "desk", items: [
+      ["screen", -0.174, 0.0, "etcs", 0.211, 0.158], ["screen", 0.245, 0.045, "cjTrain", 0.19, 0.12],
+      ["push", -0.355, 0.085, 0.011, "#D9DCDF"], ["push", -0.355, 0.045, 0.011, "#D9DCDF"], ["push", -0.355, 0.005, 0.011, "#D9DCDF"], ["push", -0.355, -0.04, 0.011, "#D9DCDF"],
+      ["mushroom", 0.367, 0.09, 0.014, "#D7262B", "#3A3C40"], ["screen", 0.46, 0.075, "cjGauge", 0.06, 0.06]] }],
+    // the left panel turned toward the driver: the radio's unit, the round buttons, the key matrix (its coloured keys
+    // painted); the second display under it on the slope to the lower desk
+    ["panel", { tile: "cjLeft", x: 0.39, y: 0.64, z: -0.29, w: 0.56, h: 0.26, tilt: 30, turn: 32, frame: 0.0, depth: 0.04, rim: "desk", side: "desk", items: [
+      ["screen", -0.16, -0.01, "gsmr", 0.085, 0.045], ["push", 0.0, 0.07, 0.013, "#E9EBEC"], ["push", 0.035, 0.07, 0.013, "#C8202A"], ["push", 0.0, 0.03, 0.013, "#E9EBEC"], ["push", 0.035, 0.03, 0.013, "#C8202A"]] }],
+    ["panel", { tile: "cjLow", x: 0.31, y: 0.7, z: -0.415, w: 0.34, h: 0.2, tilt: 50, turn: 32, frame: 0.0, depth: 0.03, rim: "desk", side: "desk", items: [["screen", -0.01, 0.015, "cjInfo", 0.23, 0.12]] }],
+    // the right panel: the large screen (the cameras' picture) and the rotary switch's dark panel with its knob
+    ["panel", { tile: "cjRight", x: 0.29, y: -0.66, z: -0.33, w: 0.46, h: 0.28, tilt: 22, turn: -32, frame: 0.0, depth: 0.04, rim: "desk", side: "desk", items: [
+      ["screen", -0.06, 0.0, "mirror", 0.2, 0.16], ["knob", 0.13, -0.01, 0.016], ["push", 0.11, -0.085, 0.011, "#E8C21C"], ["push", 0.15, -0.085, 0.011, "#E9EBEC"]] }],
+    // the lower desk: the levers on the left (the driver's hand on the main one in the photo), the emergency stop on
+    // the right in its yellow ring
+    ["stick", { y: 0.5, x: 0.27, z: -0.53, len: 0.12, r: 0.012, knob: 0.022 }],
+    ["stick", { y: 0.62, x: 0.17, z: -0.53, len: 0.1, r: 0.01, knob: 0.018 }],
+    ["stick", { y: 0.4, x: 0.37, z: -0.53, len: 0.08, r: 0.009, knob: 0.016 }],
+    ["panel", { tile: "cjLow", x: 0.22, y: -0.68, z: -0.528, w: 0.07, h: 0.07, tilt: 85, frame: 0.004, depth: 0.01, items: [["mushroom", 0, 0, 0.02, "#D7262B", "#E8C21C"]] }],
+    // the wiper parked on the left of the glass, the destination display's dark box over the windscreen
+    ["wiper", { y: 0.33, z0: -0.15, z1: 0.26, gap: 0.04 }],
+    ["box", { x: [0.36, 0.5], y: [0.65, -0.65], z: [0.32, 0.385], c: "#55585C" }],
+    ["dome", { x: -0.45, y: 0, r: 0.1 }],
+    ["door", { y: 0, w: 0.72, z1: 0.6 }],
+    ["seat", { x: 0.06, y: -0.08, z: -0.9, c: "#26335E" }],
+  ],
+  // the passenger room (the photos in Commons' "Train interiors of ÖBB 4746": "ÖBB 4746 S-bahn interior 2026",
+  // "Innenansicht ÖBB cityjet", "Cityjet ÖBB Wien 2318", "2322", "2325" and others): light grey walls, a darker middle
+  // band in the ceiling between the light strips, red seats with dark lower shells two abreast each side in facing
+  // bays, red poles at the doors, the blue screens with the line, destination and next stops under the ceiling; the
+  // doors (1.5 m, both sides) where the exterior model has them (the 4746's: 8.1 and 17.3 m from the nose in an end
+  // car, 7.3 m from a middle car's ends; the 4744's single door of an end car not told apart); the floor taken level
+  // at 0.6 m over the rail (the raised parts over the bogies not drawn). Laid out by eye, not solved. Coupled units:
+  // a car whose neighbour is another unit's end car ends at its cab's bulkhead
+  inside: {
+    // (standing by the second car's first doors, looking ahead along the aisle over the seats)
+    eye: { part: 1, fromBack: 7.6, right: 0.35, h: 2.2 },
+    floor: 0.6, height: 2.2, wall: 1.3, win: [0.7, 1.9], aisle: 0.32, aisleR: 0.32, doorsBoth: true, doorW: 1.5,
+    page: "cjPax",
+    modules: (k, n, L, parts) => {
+      const end = (i) => parts && parts[i] && parts[i].len < 24.8, cabFront = end(k) && (k === 0 || end(k - 1)), cabBack = end(k) && (k === n - 1 || end(k + 1));
+      if (cabFront) return { doors: [L - 8.1, L - 17.3], seatsL: [[0.4, L - 18.25], [L - 16.35, L - 9.05], [L - 7.15, L - 3.8]], seatsR: [[0.4, L - 18.25], [L - 16.35, L - 9.05], [L - 7.15, L - 3.8]], front: L - 3.6, screen: L - 5.0 };
+      if (cabBack) return { doors: [8.1, 17.3], seatsL: [[3.8, 7.15], [9.05, 16.35], [18.25, L - 0.4]], seatsR: [[3.8, 7.15], [9.05, 16.35], [18.25, L - 0.4]], back: 3.6, screen: 5.0 };
+      return { doors: [7.3, L - 7.3], seatsL: [[0.4, 6.35], [8.25, L - 8.25], [L - 6.35, L - 0.4]], seatsR: [[0.4, 6.35], [8.25, L - 8.25], [L - 6.35, L - 0.4]], screen: L / 2 };
+    },
+    gangway: { half: 0.62, h: 2.0, wall: "#5C6065", ceil: "#5C6065" },
+    sample: { lengths: [24.3, 25.4, 24.3], gap: 0.6 },
+    c: { wall: "#DCDDDB", ceil: "#9EA2A6", floor: "#3B3E43", seat: "#D21F26", shell: "#2B2D31", pole: "#C8102E", door: "#BCC0C4", portal: "#C9CCCE", strap: "#C8102E" },
+  },
+};
+
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
    (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv
    rectangles (tiles[id] = [u0, v0, u1, v1]) ---------- */
@@ -706,7 +802,7 @@ export function buildRoom(F, parts, { uvOf }) {
   parts.forEach((pt, k) => {
     // (a module's layout: by its place in the list, or, where the family has several lengths (the ULF A and B), by
     // its role: the first, the middle ones, the last)
-    const M = typeof I.modules === "function" ? I.modules(k, parts.length, pt.len) : I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
+    const M = typeof I.modules === "function" ? I.modules(k, parts.length, pt.len, parts) : I.modules[Math.min(k, I.modules.length - 1)], L = pt.len, h = L / 2, first = m.ix.length;
     const ax = (a) => a - h;   // (a module's distance from its back to x from its middle)
     const front = M.front != null ? ax(M.front) : h, back = M.back != null ? ax(M.back) : -h;   // (a cab at the module's back end too: the last car of a train turned round)
     // (floor and ceiling, the light strips over the windows)
@@ -792,8 +888,9 @@ export function buildRoom(F, parts, { uvOf }) {
       box(front - 2.2, front - 2.12, 0.02, 0.08, 0, 1.94, col("#1B1D20"), { occ: 0.6 });
       box(front - 1.6, front - 1.0, 0.15, 0.9, 0.3, 0.86, col("#2F3237"), { occ: 0.5 });
     } else if (M.front != null) { m.face([[front, W, 0], [front, -W, 0], [front, -W, Hc], [front, W, Hc]], C("portal"), { n: [-1, 0, 0], occ: 0.5 }); box(front - 0.02, front, -0.25, 0.25, 0.95, 1.7, col("#1C2024"), { occ: 0.5 }); }
-    if (k === parts.length - 1) m.face([[back, W, 0], [back, W, Hc], [back, -W, Hc], [back, -W, 0]], C("portal"), { n: [1, 0, 0], occ: 0.5 });
-    for (const [x, end] of [[back, k > 0 && !I.gangway?.halves], [front, k < parts.length - 1 && M.front == null && !I.gangway?.halves]]) if (end) {
+    // (the last module's back wall, or a cab's bulkhead at its back: a unit coupled to another ends there)
+    if (k === parts.length - 1 || M.back != null) m.face([[back, W, 0], [back, W, Hc], [back, -W, Hc], [back, -W, 0]], C("portal"), { n: [1, 0, 0], occ: 0.5 });
+    for (const [x, end] of [[back, k > 0 && (M.back == null || k === parts.length - 1) && !I.gangway?.halves], [front, k < parts.length - 1 && M.front == null && !I.gangway?.halves]]) if (end) {
       box(x - 0.04, x + 0.04, 0.72, W, 0, Hc, C("portal"), { occ: 0.5 }); box(x - 0.04, x + 0.04, -W, -0.72, 0, Hc, C("portal"), { occ: 0.5 });
       box(x - 0.04, x + 0.04, -0.72, 0.72, 2.05, Hc, C("portal"), { occ: 0.5 });
     }
@@ -822,7 +919,7 @@ export function buildRoom(F, parts, { uvOf }) {
         if (W > half + 0.01) for (const s of [1, -1]) box(xe - 0.03, xe + 0.03, s * half, s * W, 0, Hc, C("portal"), { occ: 0.5 });
         if (Hc > top + 0.01) box(xe - 0.03, xe + 0.03, -W, W, top, Hc, C("portal"), { occ: 0.5 });
       }
-    } else if (G && k < parts.length - 1 && gap > 0.05) {
+    } else if (G && k < parts.length - 1 && gap > 0.05 && M.back == null) {
       const g0 = back - gap - 0.02, g1 = back + 0.02, prof = G.profile || [[0, G.half ?? W], [G.h ?? Hc, G.half ?? W]];
       const [top, ht] = prof[prof.length - 1], wc = C(G.wall || "wall");
       m.face([[g1, prof[0][1], 0], [g0, prof[0][1], 0], [g0, -prof[0][1], 0], [g1, -prof[0][1], 0]], C("floor"), { n: [0, 0, 1], occ: 0.45 });

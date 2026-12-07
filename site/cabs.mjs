@@ -209,6 +209,46 @@ const PAINT = {
     g.fillStyle = "#1C1E22"; g.beginPath(); g.arc(80, 48, 16, 0, 7); g.fill(); g.fillStyle = "#9EA3A8"; g.beginPath(); g.arc(80, 48, 7, 0, 7); g.fill();
     legend(g, 20, 70, 36, 8);
   },
+  // the Cityjet's middle panel (1.0 x 0.29 m; u across from its middle, x = (u + 0.5) w): blue, the DMI's dark housing
+  // with a row of keys over and under the screen, the vehicle display's housing right of the middle, the light plates
+  // by the round buttons, the brake gauge's dark ring
+  cjMid(g, w, h) {
+    const X = (u) => (u + 0.5) * w, Y = (v) => (0.5 - v / 0.29) * h;
+    g.fillStyle = "#2C82C9"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1D1F23"; rr(g, X(-0.32), Y(0.13), X(0.3) - X(0), Y(-0.13) - Y(0.13), 6); g.fill();
+    g.fillStyle = "#C9CDD1"; for (let i = 0; i < 9; i++) { g.fillRect(X(-0.29 + i * 0.026) - 4, Y(0.112) - 4, 8, 8); g.fillRect(X(-0.29 + i * 0.026) - 4, Y(-0.112) - 4, 8, 8); }
+    g.fillStyle = "#1D1F23"; rr(g, X(0.13), Y(0.13), X(0.23) - X(0), Y(-0.05) - Y(0.13), 6); g.fill();
+    for (let i = 0; i < 4; i++) legend(g, X(-0.39), Y(0.085 - i * 0.042) - 4, 20, 8);
+    g.fillStyle = "#2A2C30"; g.beginPath(); g.arc(X(0.46), Y(0.075), 18, 0, 7); g.fill();
+  },
+  // its left panel (0.56 x 0.26 m, turned toward the driver): the radio's dark unit with its keypad, the key matrix's
+  // dark block with its keys in red, yellow, green, white, blue and orange (photo: 5 by 4), the blue covers of the
+  // sockets under it
+  cjLeft(g, w, h) {
+    const X = (u) => (u / 0.56 + 0.5) * w, Y = (v) => (0.5 - v / 0.26) * h;
+    g.fillStyle = "#2C82C9"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1D1F23"; rr(g, X(-0.265), Y(0.05), X(0.2) - X(0), Y(-0.06) - Y(0.05), 5); g.fill();
+    g.fillStyle = "#AEB4B0"; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) g.fillRect(X(-0.1 + c * 0.014) - 3, Y(0.035 - r * 0.022) - 3, 7, 6);
+    g.fillStyle = "#1D1F23"; rr(g, X(0.06), Y(0.11), X(0.19) - X(0), Y(-0.1) - Y(0.11), 6); g.fill();
+    const K = ["#D42A2A", "#E8C21C", "#3FA45A", "#E9EBEC", "#2F66C9", "#F08A1E"];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { g.fillStyle = (r + c) % 3 === 2 ? "#3A3D42" : K[(r * 4 + c * 3) % 6]; g.fillRect(X(0.08 + c * 0.038), Y(0.095 - r * 0.033), 13, 11); }
+    g.fillStyle = "#2E6FD0"; for (const u of [0.1, 0.15]) { g.beginPath(); g.arc(X(u), Y(-0.085), 10, 0, 7); g.fill(); }
+  },
+  // its right panel (0.46 x 0.28 m): the large screen's dark frame, the rotary switch's dark panel with light legend
+  // bars round the knob
+  cjRight(g, w, h) {
+    const X = (u) => (u / 0.46 + 0.5) * w, Y = (v) => (0.5 - v / 0.28) * h;
+    g.fillStyle = "#2C82C9"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1D1F23"; rr(g, X(-0.18), Y(0.1), X(0.24) - X(0), Y(-0.1) - Y(0.1), 6); g.fill();
+    g.fillStyle = "#1D1F23"; rr(g, X(0.075), Y(0.09), X(0.115) - X(0), Y(-0.11) - Y(0.09), 5); g.fill();
+    g.fillStyle = "#C9CDD1"; for (const [u, v] of [[0.1, 0.06], [0.13, 0.065], [0.16, 0.06], [0.1, 0.03], [0.16, 0.03]]) g.fillRect(X(u) - 5, Y(v) - 2, 10, 4);
+  },
+  // the slope under the left panel: blue, the second display's dark frame with a row of keys under it
+  cjLow(g, w, h) {
+    g.fillStyle = "#2C82C9"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1D1F23"; rr(g, w * 0.08, h * 0.08, w * 0.8, h * 0.84, 6); g.fill();
+    g.fillStyle = "#C9CDD1"; for (let i = 0; i < 8; i++) g.fillRect(w * (0.16 + i * 0.075), h * 0.8, 10, 8);
+  },
   // the X's panel right of the screens' hood: dark, a row of keys under its display
   xPanel(g, w, h) {
     g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
@@ -234,7 +274,12 @@ function atlas(tiles, size) {
 /* ---------- the screens' pages: per page its canvas size and how often at most it is painted (ms); painted again only
    when what it shows changes ---------- */
 const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250],
-  dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250], busSpeed: [256, 256, 100], busRev: [256, 256, 150], busMid: [256, 192, 250], busPax: [512, 128, 250] };
+  dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250], busSpeed: [256, 256, 100], busRev: [256, 256, 150], busMid: [256, 192, 250], busPax: [512, 128, 250],
+  etcs: [480, 360, 100], cjTrain: [320, 200, 200], gsmr: [192, 96, 1000], cjInfo: [320, 152, 500], cjGauge: [128, 128, 250], cjPax: [512, 128, 250] };
+// the ETCS DMI's colours (ERA's: dark blue ground, grey, medium and dark grey, yellow, orange, red)
+const DMI = { bg: "#031122", grey: "#C3C3C3", mid: "#969696", dark: "#555555", yellow: "#DFDF00", orange: "#EA9100", red: "#BF0002", white: "#FFFFFF", shadow: "#08182F" };
+// the planning area's distance scale (metres): straight to 100, then halving up to 4000, as ERA's
+const dmiY = (d) => { d = Math.max(0, d); const y0 = 285, y100 = 205; return d <= 100 ? y0 - (d / 100) * (y0 - y100) : y100 - (Math.log2(d / 100) / Math.log2(40)) * (y100 - 25); };
 // the U-Bahn lines' own colours (the line table, the radio's display)
 const LINE_COL = { U1: "#E3000F", U2: "#A862A4", U3: "#EF7C00", U4: "#00963F", U5: "#4FB3BF", U6: "#9D6930" };
 const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
@@ -407,6 +452,131 @@ function paintPage(name, g, w, h, s) {
     g.fillStyle = g.strokeStyle; g.fillRect(cx - 3, cy + 12, 6, 34); g.fillRect(cx - 14, cy - 15, 28, 6);
     return;
   }
+  if (name === "etcs") {
+    // (the ETCS DMI after ERA's layout, drawn on 640 x 480: area A the target's distance (digits and bar) with the
+    // target speed over it, B the circular speed gauge (0 to 180 km/h over 288 degrees, the needle at the speed, the
+    // speed in its hub, the permitted speed's band and hook on the rim, yellow from the target speed up while the
+    // braking curve to the target is watched, the needle orange over the permitted speed), C the mode fields, D the
+    // planning area (the distance scale to 4,000 m, the permitted speed ahead as a grey profile, the next stop as the
+    // target where it falls to zero), E the next stop as a text line, F the soft keys, G the time. The target: the
+    // next stop, where the train stops (as if its authority ended there; nothing in the data gives signals)
+    g.save(); g.scale(w / 640, h / 480);
+    g.fillStyle = DMI.bg; g.fillRect(0, 0, 640, 480);
+    g.strokeStyle = DMI.shadow; g.lineWidth = 2;
+    for (const [x, y, ww, hh] of [[0, 15, 54, 300], [54, 15, 280, 300], [334, 15, 246, 300], [54, 315, 280, 50], [0, 365, 334, 100], [334, 315, 246, 150], [580, 15, 60, 450]]) g.strokeRect(x + 1, y + 1, ww - 2, hh - 2);
+    const V = 180, cx = 194, cy = 165, R0 = 125, ang = (v) => ((-144 + (288 * clamp(v, 0, V)) / V) - 90) * (Math.PI / 180);
+    const kmh = Math.max(0, s.kmh || 0), vp = s.vperm ?? 160, tsm = s.tsm && s.toStop != null, over = kmh > vp + 0.5;
+    // (the rim: the permitted speed's band, yellow from the target in target speed monitoring; the hook at it)
+    g.lineWidth = 10;
+    g.strokeStyle = DMI.dark; g.beginPath(); g.arc(cx, cy, R0 - 5, ang(0), ang(vp)); g.stroke();
+    if (tsm) { g.strokeStyle = DMI.yellow; g.beginPath(); g.arc(cx, cy, R0 - 5, ang(s.vtarget || 0), ang(vp)); g.stroke(); }
+    g.lineWidth = 6; g.strokeStyle = tsm ? DMI.yellow : DMI.dark;
+    g.beginPath(); g.moveTo(cx + Math.cos(ang(vp)) * (R0 - 10), cy + Math.sin(ang(vp)) * (R0 - 10)); g.lineTo(cx + Math.cos(ang(vp)) * (R0 + 14), cy + Math.sin(ang(vp)) * (R0 + 14)); g.stroke();
+    // (the ticks: every 10 km/h, longer and numbered every 20)
+    g.strokeStyle = DMI.white; g.fillStyle = DMI.white; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 17px ${FONT}`;
+    for (let v = 0; v <= V; v += 10) {
+      const a = ang(v), c = Math.cos(a), sn = Math.sin(a), L2 = v % 20 ? 10 : 18;
+      g.lineWidth = v % 20 ? 1.5 : 2.5; g.beginPath(); g.moveTo(cx + c * (R0 - 12), cy + sn * (R0 - 12)); g.lineTo(cx + c * (R0 - 12 - L2), cy + sn * (R0 - 12 - L2)); g.stroke();
+      if (v % 20 === 0) g.fillText(String(v), cx + c * (R0 - 46), cy + sn * (R0 - 46));
+    }
+    // (the needle and its hub with the speed)
+    const nc = over ? DMI.orange : tsm && kmh > (s.vtarget || 0) + 1 ? DMI.yellow : DMI.grey, a = ang(kmh);
+    g.strokeStyle = nc; g.lineWidth = 7; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (R0 - 22), cy + Math.sin(a) * (R0 - 22)); g.stroke();
+    g.fillStyle = nc; g.beginPath(); g.arc(cx, cy, 25, 0, 7); g.fill();
+    g.fillStyle = "#000000"; g.font = `700 24px ${FONT}`; g.fillText(String(Math.round(kmh)), cx, cy + 1);
+    // (A: the target speed over the target's distance, digits and the bar on a scale to 1,000 m)
+    if (tsm) {
+      const d = Math.max(0, s.toStop);
+      g.fillStyle = DMI.yellow; g.font = `700 22px ${FONT}`; g.fillText(String(Math.round(s.vtarget || 0)), 27, 34);
+      g.fillStyle = DMI.grey; g.font = `600 16px ${FONT}`; g.fillText(d >= 10000 ? "" : String(Math.round(d / 10) * 10), 27, 62);
+      g.strokeStyle = DMI.grey; g.lineWidth = 1;
+      for (const t of [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]) { const y = 300 - (t <= 100 ? t * 0.6 : 60 + Math.log10(t / 100) * 165); g.beginPath(); g.moveTo(t % 500 ? 30 : 26, y); g.lineTo(38, y); g.stroke(); }
+      const yd = 300 - (d <= 100 ? d * 0.6 : 60 + Math.log10(Math.min(1000, d) / 100) * 165);
+      g.fillStyle = DMI.grey; g.fillRect(40, yd, 10, 300 - yd);
+    }
+    // (C: the mode and level fields)
+    g.strokeStyle = DMI.dark; g.lineWidth = 2; for (let i = 0; i < 5; i++) g.strokeRect(60 + i * 54, 322, 46, 36);
+    g.fillStyle = DMI.grey; g.fillRect(70, 332, 26, 16); g.fillRect(124, 334, 26, 12);
+    // (D: the planning area: the distance lines, the permitted speed ahead as a grey profile, the target)
+    g.strokeStyle = DMI.dark; g.lineWidth = 1; g.fillStyle = DMI.grey; g.font = `600 14px ${FONT}`; g.textAlign = "right";
+    for (const [d, lab] of [[0, "0"], [25], [50], [75], [100], [250], [500, "500"], [1000, "1000"], [2000, "2000"], [4000, "4000"]]) {
+      const y = dmiY(d); g.beginPath(); g.moveTo(374, y); g.lineTo(574, y); g.stroke(); if (lab) g.fillText(lab, 370, y);
+    }
+    const dEnd = s.toStop != null ? Math.max(0, s.toStop) : 4000, wSp = 70 + (130 * Math.min(vp, 200)) / 200;
+    g.fillStyle = "#2B3446"; g.fillRect(380, dmiY(Math.min(4000, dEnd)), wSp, dmiY(0) - dmiY(Math.min(4000, dEnd)));
+    if (s.toStop != null && s.toStop < 4000) {
+      const y = dmiY(s.toStop);
+      g.strokeStyle = DMI.yellow; g.lineWidth = 3; g.beginPath(); g.moveTo(380, y); g.lineTo(540, y); g.stroke();
+      g.fillStyle = DMI.yellow; g.beginPath(); g.moveTo(548, y); g.lineTo(560, y - 7); g.lineTo(560, y + 7); g.fill();
+    }
+    // (E: the next stop as a message; G: the time; F: the soft keys)
+    g.textAlign = "left"; g.fillStyle = DMI.grey; g.font = `600 17px ${FONT}`;
+    g.fillText(hhmm(s.now), 8, 385); g.fillStyle = DMI.white; g.fillText(fit(g, s.next || "", 270, 17, 600), 56, 385);
+    if (s.ahead?.[1]) { g.fillStyle = DMI.mid; g.fillText(fit(g, s.ahead[1], 270, 17, 600), 56, 409); }
+    g.textAlign = "right"; g.fillStyle = DMI.grey; g.font = `600 22px ${FONT}`;
+    g.fillText(`${hhmm(s.now)}:${String(s.now.getSeconds()).padStart(2, "0")}`, 572, 450);
+    g.strokeStyle = DMI.dark; g.lineWidth = 2; for (let i = 0; i < 5; i++) g.strokeRect(586, 22 + i * 64, 48, 56);
+    g.restore();
+    return;
+  }
+  if (name === "cjTrain") {
+    // (the vehicle's display (the second screen): the unit from above, its cars and their doors each side (green
+    // closed, amber open), the line and the time, the speed, the next stop)
+    g.fillStyle = "#0A0E14"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1C2A3A"; g.fillRect(0, 0, w, 30);
+    g.fillStyle = "#D8DCE0"; g.font = `700 20px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(s.line || "", 10, 16);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 10, 16);
+    const n = s.cars || 3, x0 = 14, cw = (w - 28) / n, y = 70, hh = 30, open = s.doors > 0.05;
+    for (let i = 0; i < n; i++) {
+      g.strokeStyle = "#AEB4BA"; g.lineWidth = 2; g.strokeRect(x0 + i * cw + 3, y, cw - 6, hh);
+      for (let d = 0; d < 2; d++) { const dx = x0 + i * cw + 3 + ((cw - 6) * (d + 0.5)) / 2; g.fillStyle = open ? "#F0A830" : "#3CC07A"; g.fillRect(dx - 6, y - 7, 12, 5); g.fillRect(dx - 6, y + hh + 2, 12, 5); }
+    }
+    const v = Math.max(0, Math.round(s.kmh || 0));
+    g.fillStyle = "#F2F4F6"; g.font = `700 34px ${FONT}`; g.textAlign = "left"; g.fillText(`${v}`, 14, 146); g.font = `600 16px ${FONT}`; g.fillStyle = "#8FA3B6"; g.fillText("km/h", 74, 150);
+    g.fillStyle = "#F2F4F6"; g.font = `600 18px ${FONT}`; g.fillText(fit(g, s.next || "", w - 28, 18, 600), 14, 182);
+    return;
+  }
+  if (name === "gsmr") {
+    // (the radio's small display: green, the line and the trip's number, the time)
+    g.fillStyle = night ? "#5F7A58" : "#A9C79E"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#16201A"; g.font = `700 26px "DejaVu Sans Mono", monospace`; g.textBaseline = "middle"; g.textAlign = "left";
+    g.fillText(fit(g, `${s.line || ""} ${String(s.run ?? 1).padStart(3, "0")}`, w - 16, 26, 700), 8, 30);
+    g.font = `600 22px "DejaVu Sans Mono", monospace`; g.fillText(hhmm(s.now), 8, 70);
+    return;
+  }
+  if (name === "cjInfo") {
+    // (the second display on the slope: a pale screen with the stops ahead, the next one first, and the time)
+    g.fillStyle = night ? "#8C9390" : "#CDD3D0"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#1C2220"; g.fillRect(0, 0, w, 26);
+    g.fillStyle = "#E4E8E6"; g.font = `700 17px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(fit(g, `${s.line || ""}  ${s.dest || ""}`, w - 80, 17), 8, 14);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 8, 14);
+    g.textAlign = "left"; g.fillStyle = "#1C2220";
+    (s.ahead || []).slice(0, 3).forEach((x, i) => { g.font = `${i ? 600 : 700} ${i ? 18 : 22}px ${FONT}`; g.fillText(fit(g, x, w - 20, i ? 18 : 22, i ? 600 : 700), 10, 48 + i * 34); });
+    return;
+  }
+  if (name === "cjGauge") {
+    // (the brake gauge: a white dial 0 to 10 bar, the main reservoir's needle at 9, the brake cylinder's at 3.5 bar
+    // while it stands, else released)
+    const cx = w / 2, cy = h / 2, r = w * 0.45, a = (v) => (135 + v * 27) * (Math.PI / 180);
+    g.fillStyle = "#151618"; g.fillRect(0, 0, w, h);
+    g.fillStyle = night ? "#C9C6B8" : "#F2F0E8"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = "#1A1B1D"; for (let v = 0; v <= 10; v++) { const c = Math.cos(a(v)), sn = Math.sin(a(v)); g.lineWidth = 2; g.beginPath(); g.moveTo(cx + c * r * 0.92, cy + sn * r * 0.92); g.lineTo(cx + c * r * 0.75, cy + sn * r * 0.75); g.stroke(); }
+    for (const [v, c] of [[9, "#C8202A"], [(s.kmh || 0) < 1 ? 3.5 : 0, "#1A1B1D"]]) { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a(v)) * r * 0.8, cy + Math.sin(a(v)) * r * 0.8); g.stroke(); }
+    return;
+  }
+  if (name === "cjPax") {
+    // (the Cityjet's passenger screen: blue, the line and the destination large, the time, the next stops under it
+    // each with its dot on a line, the next one's dot green)
+    g.fillStyle = "#1F25C8"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#FFFFFF"; g.textBaseline = "middle"; g.textAlign = "left"; g.font = `700 22px ${FONT}`; g.fillText(fit(g, s.line || "", 60, 22), 10, 16);
+    g.font = `700 20px ${FONT}`; g.fillText(fit(g, s.dest || "", w - 140, 20), 10, 38);
+    g.textAlign = "right"; g.font = `700 22px ${FONT}`; g.fillText(hhmm(s.now), w - 10, 16);
+    g.fillRect(10, 52, w - 20, 2);
+    g.textAlign = "left"; g.font = `600 15px ${FONT}`;
+    (s.ahead || []).slice(0, 3).forEach((x, i) => { const y = 68 + i * 19; g.fillStyle = i ? "#DDE1F6" : "#3CD070"; g.beginPath(); g.arc(18, y, 5, 0, 7); g.fill(); g.fillStyle = "#FFFFFF"; g.fillText(fit(g, x, w - 50, 15, 600), 32, y); });
+    g.fillRect(16, 68, 2, 38);
+    return;
+  }
   if (name === "mirror") {
     // (the camera monitor: the side of the tram and the street behind, as a soft picture)
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, night ? "#141820" : "#8FA4B8"); gr.addColorStop(0.55, night ? "#1C1F24" : "#7D8186"); gr.addColorStop(1, night ? "#0D0F12" : "#55595E");
@@ -487,6 +657,14 @@ export function createCab(gl, { family, small = false } = {}) {
     if (name === "busSpeed" || name === "busRev") return [Math.round((s.kmh || 0) * 2) / 2, s.night > 0.5].join();
     if (name === "busMid") return [s.line, s.next, m, s.doors > 0.05, !!s.req].join();
     if (name === "busPax") return [s.line, s.dest, m, !!s.req, ...(s.ahead || []).slice(0, 3)].join();
+    // (the DMI: its clock shows seconds, so it is painted at most every 100 ms anyway; the distance to the tenth of
+    // the bar's metre)
+    if (name === "etcs") return [Math.round(s.kmh || 0), Math.round(s.vperm || 0), !!s.tsm, Math.round((s.toStop ?? -1) / 10), s.next, s.ahead?.[1], Math.floor(s.now.getTime() / 1000)].join();
+    if (name === "cjTrain") return [Math.round(s.kmh), s.line, m, s.doors > 0.05, s.next, s.cars].join();
+    if (name === "gsmr") return [s.line, s.run, m, s.night > 0.5].join();
+    if (name === "cjInfo") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3), s.night > 0.5].join();
+    if (name === "cjGauge") return [(s.kmh || 0) < 1, s.night > 0.5].join();
+    if (name === "cjPax") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3)].join();
     return String(s.night > 0.5);
   };
   function paint(now, force) {
@@ -790,7 +968,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
         const dt = (now - st.last.t) / 1000;
         if (dt > 0.02) {
           const kx = 111320 * Math.cos(at.lat * R), d = Math.hypot((at.lng - st.last.lng) * kx, (at.lat - st.last.lat) * 110540);
-          st.kmh += (Math.min(120, (d / dt) * 3.6) - st.kmh) * Math.min(1, dt * 2.5);
+          st.kmh += (Math.min(260, (d / dt) * 3.6) - st.kmh) * Math.min(1, dt * 2.5);
           st.still = st.kmh < 0.8 ? st.still + dt : 0;
           const want = at.stop < 4 && st.still > 1.2 ? 1 : 0;
           st.doors += Math.max(-dt / 1.2, Math.min(dt / 1.6, want - st.doors));
@@ -802,8 +980,15 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
           st.last = { lng: at.lng, lat: at.lat, t: now };
         }
       } else st.last = { lng: at.lng, lat: at.lat, t: now };
-      const v = r.v || {}, k = r.k ?? -1, stops = v.stops || [];
-      st.vals = { kmh: st.kmh, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
+      const v = r.v || {}, k = r.k ?? -1, stops = v.stops || [], sp = FAMILIES[fam];
+      // (a train's DMI: the next stop as the target, where it stops (metres from where the cab will stand there:
+      // vehicles.cabAt's ahead, the vehicle's middle to the stop's place); the permitted speed the type's top speed,
+      // falling along a braking curve of 0.6 m/s² to the target, watched (yellow) once that curve is under the top
+      // speed and 20 km/h more)
+      const toStop = at.ahead != null && at.ahead > -5 ? Math.max(0, at.ahead) : null;
+      let vperm = sp.vmax || 120, tsm = false;
+      if (sp.vmax && toStop != null) { const curve = Math.sqrt(2 * 0.6 * toStop) * 3.6; tsm = curve < vperm + 20; vperm = Math.min(vperm, Math.round(curve / 5) * 5); }
+      st.vals = { kmh: st.kmh, toStop, vperm, vtarget: 0, tsm, cars: at.parts?.length || 3, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
         doorCount: FAMILIES[fam].doorCount || 6, t: { dir: tr("Richtung"), next: tr("Nächste Haltestelle"), open: tr("Türen frei"), closed: tr("Türen zu") } };
       // (the sun where the vehicle is, every five seconds; the cab takes it only when it has moved enough to be seen)
       if (now - st.sunAt > 5000) { st.sunAt = now; const s = sunAt(at.lat, at.lng, new Date(Date.now() + (globalThis.__cabSun || 0))); st.sun = [s.el, s.az - (r.bear ?? at.bearing)]; }
