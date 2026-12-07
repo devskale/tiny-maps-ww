@@ -1,0 +1,65 @@
+# The API relay (relay/api.mjs, docs/api-relay.md): worker.js's /api/ on the VPS as api.nenaj.at, behind the Cloudflare
+# Tunnel "maps-planes" beside air (8790), charge (8791) and rail (8792). The maps ask it first and the Cloudflare
+# Worker's /api/ only when it fails. No secrets: worker.js has no keys, only the two pace values below.
+#   install -m 644 relay/api-relay.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now api-relay
+[Unit]
+Description=tiny maps API relay (api.nenaj.at: routes, search, departures, live times)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=api
+Group=api
+WorkingDirectory=/opt/api
+Environment=API_PORT=8793
+Environment=API_HOST=127.0.0.1
+Environment=API_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net
+# the program for your own computer may name this server (API=https://api.nenaj.at): its pages are http://localhost:<port>
+Environment=API_ALLOW_LOCAL=1
+Environment=API_TRUST_PROXY=1
+Environment=API_PER_SEC=10
+Environment=API_PER_MIN=300
+Environment=API_CACHE_MB=128
+# the pace of the live readings every open map is told (worker.js paced(), as LIVE_EVERY/LIVE_FRESH in wrangler.jsonc)
+Environment=LIVE_EVERY=120
+Environment=LIVE_FRESH=25
+Environment=DENO_NO_UPDATE_CHECK=1
+Environment=DENO_DIR=/var/cache/api-relay
+# (a disk copy of the long-lived answers, kept over restarts: off. To switch it on, add
+#  Environment=API_CACHE_DIR=/var/lib/api-relay, and the privacy text must then say so, see docs/api-relay.md)
+StateDirectory=api-relay
+StateDirectoryMode=0700
+CacheDirectory=api-relay
+CacheDirectoryMode=0700
+ExecStart=/opt/api/deno run --no-prompt --allow-net=www.wienerlinien.at,routing.openstreetmap.de,valhalla1.openstreetmap.de,photon.komoot.io,nominatim.openstreetmap.org,gbfs.nextbike.net,data.wien.gv.at,127.0.0.1:8793 --allow-env=API_PORT,API_HOST,API_ORIGINS,API_ALLOW_LOCAL,API_TRUST_PROXY,API_PER_SEC,API_PER_MIN,API_CACHE_MB,API_CACHE_DIR,API_DISK_MB,LIVE_EVERY,LIVE_FRESH --allow-read=/opt/api,/var/lib/api-relay,/var/cache/api-relay --allow-write=/var/lib/api-relay,/var/cache/api-relay /opt/api/relay/api.mjs
+Restart=always
+RestartSec=5
+MemoryMax=400M
+TasksMax=64
+UMask=0077
+
+# hardening (as the aircraft, train and charging relays)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# (no MemoryDenyWriteExecute: V8's JIT needs writable code pages)
+
+[Install]
+WantedBy=multi-user.target

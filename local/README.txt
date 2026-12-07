@@ -54,6 +54,14 @@ Transit updates / Öffis aktualisieren
   For example / zum Beispiel:  LIVE_EVERY=60 LIVE_FRESH=20 ./tiny-maps
   (Windows PowerShell: $env:LIVE_EVERY=60; $env:LIVE_FRESH=20; .\tiny-maps.exe)
 
+Routes and search through a server / Routen und Suche über einen Server
+  By default this program asks the open services itself (above). API_ONLINE=1 ./tiny-maps asks maps.nenaj.at's own
+  server, api.nenaj.at, first instead; API=https://your.server ./tiny-maps your own server running relay/api.mjs. When
+  that server does not answer, the program asks the services itself again.
+  Standardmäßig fragt das Programm die offenen Dienste selbst (siehe oben). API_ONLINE=1 ./tiny-maps fragt stattdessen
+  zuerst den Server von maps.nenaj.at, api.nenaj.at; API=https://dein.server ./tiny-maps deinen eigenen Server mit
+  relay/api.mjs. Antwortet er nicht, fragt das Programm die Dienste wieder selbst.
+
 Another port / Ein anderer Port
   When 8787 or 8788 is taken, it says so and stops; start it on another pair:
   Ist 8787 oder 8788 belegt, sagt es das und beendet sich; dann auf einem anderen Paar starten:
