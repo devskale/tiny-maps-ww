@@ -1335,7 +1335,7 @@ export function createRelay(opts = {}) {
     (async () => {
       try {
         const text = opts.avinorSource ? await opts.avinorSource(iata) : await (async () => {
-          const r = await fetch(`https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=${iata}`, { headers: { "User-Agent": O.ua } });
+          const r = await fetch(`https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=${iata}`, { headers: { "User-Agent": O.ua }, signal: AbortSignal.timeout(15000) });
           if (!r.ok) { await r.body?.cancel(); throw new Error("HTTP " + r.status); }
           return new TextDecoder("iso-8859-1").decode(await r.arrayBuffer());
         })();
@@ -1455,7 +1455,7 @@ export function createRelay(opts = {}) {
           // (for the checks: opts.sdSource(path) answers the file's text, or null for one that is not there)
           if (opts.sdSource) { const t = await opts.sdSource(job.path); if (t != null) rows = job.parse(t); }
           else {
-            const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua } });
+            const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua }, signal: AbortSignal.timeout(30000) });
             if (r.ok) rows = job.parse(await r.text());
             else await r.body?.cancel();
           }
