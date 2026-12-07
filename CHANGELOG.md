@@ -17,10 +17,29 @@ How to keep this file current:
   "Releases v1.0.x to v1.0.y." when the next day's heading is added (the tags are on the releases page).
 -->
 
+## 2026-12-08
+
+Small fixes. Releases from v1.0.67 on.
+
+**Fixes**
+- On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
+  buttons on the right
+
 ## 2026-12-07
 
 Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
-vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
+vehicles get a driver's cab in 3D. Releases v1.0.46 to v1.0.66.
+
+**Notices**
+- Before your first navigation a short notice says what the map can and cannot promise: routes, limits and times
+  without guarantee, traffic rules and the police first, and set the destination before you drive. One "Got it" and
+  it does not come again; the navigation settings keep a short line of it
+- Speed camera announcements are off until you switch them on and, the first time, confirm a short question. They speak only
+  when navigating by car in Austria, at least a kilometre from the border, never in Germany or Switzerland, where such
+  warnings are forbidden; driving there, the map also hides the camera symbols
+- Small "without guarantee" lines where live data appear: departures and disruptions in Vienna, opening hours and
+  wheelchair access, vehicles' times, aircraft (received by volunteers, not for aviation) and flying along
+- The legal notice has a new section, "Terms of use and liability"; "?quellen" in a map's address opens its sources
 
 **Trains**
 - Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
@@ -82,6 +101,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The aircraft carry their real lights: red and green on the wingtips and white at the tail, the red beacons blinking
+  from push-back until the engines are off, white strobes on the runway and in the air (a double flash on Airbus, a
+  single one on the others), landing, taxi and turn-off lights as crews switch them, and the lit fin at night. Brighter
+  at dusk and night where the aircraft is, seen from far out as small blinking dots and close up from the chase view
+  and the cockpit. Never more than three flashes a second; with reduced motion they glow steadily
+- Landing aircraft put their gear down on the way down at about 2,000 ft above the field, also at airports the map
+  has no runways for (they lowered it only after the touchdown there), and raise it with a positive climb after
+  take-off
 - The aircraft card says what the aircraft does in the same words as flying along: on the runway with a transponder
   that already says "in the air" it shows the take-off roll or the landing roll, not cruising
 - An aircraft rolling for take-off at the airport its flight starts from is drawn taking off, with the take-off's
@@ -154,6 +181,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   free space instead of sliding down behind the bars. The tilt and the turn ease out with the zoom and come back as
   you zoom in again. On a phone the globe goes a little further out, clear of the buttons on the right. The radar
   fades out over the globe and comes back closer in
+- Airports are paved where they are paved: Vienna's aprons in full, the shoulders along every runway and taxiway, the
+  car parks inside the fence; the close-up grass no longer covers aprons and taxiways, roads no longer run across a
+  runway, and the runway's centreline has evenly spaced 30 m stripes
 - Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
   houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
   per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)
@@ -264,6 +294,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   their role
 
 **Everywhere**
+- Impressum and Datenschutz (Legal notice and Privacy in English) open in a sheet over the map, on the website and in
+  the iOS app: the map stays as it was, back or Esc closes the sheet, and the address shows /impressum while it is
+  open so it can be shared. Opening the address directly still shows the page on its own
 - The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
   others they count requests under a pseudonym with a key that changes every day, and every server drops a minute's
   counts within seconds of the minute's end (the aircraft search's hourly share after its hour)

@@ -359,7 +359,7 @@ if (["air", "airfollow", "chase", "cockpit"].some(want)) {
 }
 /* ---------- navigation: a short route through the city, the position walking along it ---------- */
 if (want("nav")) {
-  const S = await open({ "tv-air": "off", "tv-voice": "off" }, () => { window.__vehPlanOnly = true; window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; });
+  const S = await open({ "tv-air": "off", "tv-voice": "off", "tv-nav-ok": "1" }, () => { window.__vehPlanOnly = true; window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; });
   // (as a visitor does: the own position, a goal 4 km away, the route shown, then "Los")
   const { page } = S;
   const ready = () => page.waitForFunction(() => { const m = window.__tv?.map; return document.documentElement.dataset.map === "ready" && m && !m.isMoving() && m.getPixelRatio() >= 2 && m.loaded(); }, null, { timeout: 60000 });
