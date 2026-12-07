@@ -5,13 +5,14 @@
 // legends set in the map's own type. No maker's art, placard or photo is copied.
 
 const R = Math.PI / 180;
-const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
-function rr(g, x, y, w, h, r) {
+// (FONT, rr and shade also for the displays' painter, site/cockpit-paint.mjs)
+export const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
+export function rr(g, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
-const shade = (hex, k) => {
+export const shade = (hex, k) => {
   const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 };

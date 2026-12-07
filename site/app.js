@@ -114,6 +114,7 @@ if (!PHONE_APP) {
 // (the ground and facades module, see "ground and facades close up" below: declared here, before any code that the
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
+let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
@@ -207,6 +208,43 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (n) => n.toLocaleString(LOCALE);
 const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`);
 
+/* ---------- where /api/ is asked (docs/api-relay.md): online first api.nenaj.at, my own server running the same
+   worker.js (relay/api.mjs), so the Worker's daily limit is left to the pages; the Worker's own /api/ when api.nenaj.at
+   cannot be reached (then for three minutes), or is slow or fails at one interface (then that one for three
+   minutes); and api.nenaj.at again when the Worker answers with its limit. In the apps the page names its way there
+   (data-api, through the app's /__up/) and the app's own /api/ is the fallback; on your own computer the program
+   answers /api/ itself unless API= names a server. A declaration keeping its state on itself: safe at any moment of
+   the start ---------- */
+async function apiFetch(path) {
+  const API_ONLINE = "https://api.nenaj.at";
+  const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""), down: 0, off: {} });
+  if (!s.base || !path.startsWith("/api/")) return fetch(path);
+  const name = path.slice(5).split("?")[0], now = Date.now();
+  // (an answer comes only when the server is done: a route with turns may take its time upstream)
+  const relay = () => fetch(s.base + path, { signal: AbortSignal.timeout?.(/^(route|trip)$/.test(name) ? 12000 : 4000) });
+  if (now >= s.down && !(s.off[name] > now)) {
+    try {
+      const r = await relay();
+      // a refusal of this visitor (429, 400) is passed on; a server error, a refusal of the page or an interface it
+      // does not know yet sends this one question to the Worker
+      if (r.status < 500 && r.status !== 403 && r.status !== 404) return r;
+      s.off[name] = now + 180000;
+    } catch (e) {
+      // (slow: one service behind this interface is, not the server; no connection at all: the server)
+      if (e?.name === "TimeoutError") s.off[name] = now + 180000; else s.down = now + 180000;
+    }
+    return fetch(path);
+  }
+  const r = await fetch(path).catch(() => null);
+  // the Worker's limit (Cloudflare's 429 or 503: error 1027 for the day, 1015 for a rule of the zone) or no answer
+  if (r && r.status !== 429 && r.status !== 503) return r;
+  const again = await relay().catch(() => null);
+  if (again && again.status < 500 && again.status !== 403) { s.down = 0; delete s.off[name]; return again; }
+  if (r) return r;
+  throw new TypeError("no answer");
+}
+if (new URLSearchParams(location.search).has("test")) window.__apiFetch = apiFetch;
+
 /* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
 const apiMemo = new Map();
 async function api(path, ttl = 120000, quiet = false) {
@@ -214,7 +252,7 @@ async function api(path, ttl = 120000, quiet = false) {
   if (hit && Date.now() - hit.t < ttl) return hit.r.clone();
   // the day's limit is reached (see dayLimit below): what the map would ask by itself waits until it is lifted
   if (quiet && dayLimited()) return new Response(null, { status: 429 });
-  const r = await fetch(path);
+  const r = await apiFetch(path);
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
   if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
   else if ((r.status === 429 || r.status === 503) && !quiet) busy();
@@ -528,6 +566,8 @@ function lonLat(s) {
 }
 function writeHash(p) {
   const h = hashString(p);
+  // (nothing to write when the address has it already: a camera led by the code asks every frame)
+  if (h ? location.hash === "#" + h : !location.hash && !location.href.endsWith("#")) return;
   history.replaceState(history.state, "", h ? "#" + h : location.pathname + location.search);
 }
 const hadHash = hashParams().has("map");
@@ -833,7 +873,7 @@ map.once("idle", bkmUpdate);
 const VIADUCTS = true, viaOn = () => bkmOn;
 const viaCells = new Map();
 let viaShown = "", viaSeq = 0;
-let viaIndex = null, viaRamps = null, viaGroundWas = null;
+let viaIndex = null, viaGroundWas = null;
 // the U-Bahn's track on the ground leaves out the stretches up on a viaduct or ramp while those are shown
 const ON_RAILS_F = ["!=", ["coalesce", ["get", "kind"], ""], "trolleybus"];
 function viaGround(up) {
@@ -954,7 +994,7 @@ async function loadCells(box) {
       fetch(AT("top")).then((r) => r.json()).then((top) => { CELLS.set("top", "ok"); addPlaces(top); refreshPlaces(); }).catch(() => CELLS.delete("top"));
     }
   }
-  const C = META.cell, have = new Set(META.cells);
+  const C = META.cell, have = META.have;
   // half a screen extra on every side, so panning and zooming out find the places already there
   const mx = (b.getEast() - b.getWest()) / 2, my = (b.getNorth() - b.getSouth()) / 2;
   const want = [];
@@ -1029,6 +1069,8 @@ $("bezirk").textContent = FOCUS ? placeName(FOCUS.name) : CITY.name;
 map.on("load", async () => {
   const data = await poiData;
   META = data;
+  // (the cells' names as a set, made once: asked for on every move of the map)
+  META.have = new Set(data.cells);
   CATS = data.cats;
   GROUPS = data.groups.map((g) => tr(g));
   for (const c of CATS) c.label = catLabel(c.key, c.label);
@@ -3373,7 +3415,7 @@ function showAircraft(hex) {
   kindLine(a.t);
   for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
-  const box = $("cardAir"), trip = el("div", "air-trip"), chipsEl = el("p", "card-status air-chips"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
+  const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
   trip.hidden = true; prof.classList.add("is-wait");
   const sum = el("summary", "air-prof-sum", tr("Höhe und Tempo, letzte {n} min", { n: 30 })), profBody = el("div", "air-prof-body");
@@ -3455,7 +3497,7 @@ function showAircraft(hex) {
     today.hidden = false;
   });
   box.hidden = false;
-  let info = null, infoAt = 0, chips = "", tries = 0, off = 0, tripSig = "", asked = false;
+  let info = null, infoAt = 0, tries = 0, off = 0, tripSig = "", asked = false;
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -3626,7 +3668,7 @@ function showAircraft(hex) {
       // (what the row said stays where /flight has nothing yet: a route still being looked up there is no "no route")
       asked = true;
       info = { ...j, route: j.route || info?.route || null, before: j.before || info?.before || null, dep: j.dep || info?.dep || null, eta: j.eta ?? info?.eta ?? null, airline: j.airline || info?.airline || null,
-        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; chips = ""; if (!j.pending) tries++;
+        usual: j.usual || info?.usual || null, pending: j.pending && !info?.route }; if (!j.pending) tries++;
       // (the relay's clock against ours, for its times)
       if (j.now) off = j.now - Date.now() / 1000;
       // (the relay still looking its route or airline up: asked again in five seconds)
@@ -3887,7 +3929,7 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: j.avinor.credit.href, target: "_blank", rel: "noopener" }));
+      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;
@@ -4077,7 +4119,9 @@ async function ubahnFromTracks(T) {
     }
     // (all of them one feature: they carry nothing of their own, and the map tiles one feature for less than hundreds)
     map.getSource("bim")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rails } });
-    bimRails = rails.length > 0; boden?.trams();
+    bimRails = rails.length > 0; boden?.trams(); nearRails?.then((r) => r?.refresh());
+    // (a ride that went into the cab before the tracks were there, from a shared link: its rails now)
+    if (riding?.ego || riding?.side) railsNear(true);
   }
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
@@ -4234,7 +4278,8 @@ function showVehicle(v) {
         // (each timetable it comes from: a train running through two countries is in two feeds)
         const p = Object.assign(document.createElement("p"), { className: "stop-src" });
         const [pre, post] = tr("Fahrplan: {source}", { source: "\u0000" }).split("\u0000");
-        const link = (href, text) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: text });
+        // (an address from the timetables' index: http(s) only, as for a place's website)
+        const link = (href, text) => Object.assign(document.createElement("a"), { href: /^https?:\/\//.test(href || "") ? href : "#", target: "_blank", rel: "noopener", textContent: text });
         const parts = (train.src || [0]).map((i) => trains.sources[i]).filter(Boolean).flatMap((s, i) => [...(i ? ["; "] : []), link(s.source, s.credit), ", ", link(s.licence_url, s.licence)]);
         p.append(pre, ...parts, post || "");
         src.push(p);
@@ -4344,11 +4389,23 @@ function startFollow(what) {
   if (riding || flying) return false;
   const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null };
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
   followPad = null;
+  // (when the map draws: the vehicles are moved on then, see followAhead; and how long after a step its camera is drawn,
+  // at every frame and at 30 a second, where the gate draws it a frame later)
+  const f = following;
+  f.drawn = () => {
+    const t = performance.now();
+    if (f.stepT) { const k = f.stepGated ? 1 : 0, d = t - f.stepT; if (d >= 0 && d < 120) f.lag[k] = f.lag[k] == null ? d : f.lag[k] + (d - f.lag[k]) * 0.25; f.stepT = 0; }
+    f.drawnAt = t;
+  };
+  map.on("render", f.drawn);
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
+  // (the camera's own rule, the roof clamp, put back when following ends: set to none, it was gone for good after the
+  // first follow and a tilted camera went down between the houses again)
+  following.camWas = map._camera?.transformCameraUpdate ?? null;
   map.setTransformCameraUpdate?.(followHold);
   followGate(true);
   followButton();
@@ -4401,8 +4458,22 @@ function followSight(lng, lat, h, pitch, bearing) {
 function followHold(s) {
   const w = following?.want;
   if (!w) return {};
-  const [lng, lat] = followSight(w.lng, w.lat, w.h, s?.pitch ?? map.getPitch(), s?.bearing ?? map.getBearing());
-  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] } };
+  const pitch = s?.pitch ?? map.getPitch(), [lng, lat] = followSight(w.lng, w.lat, w.h, pitch, s?.bearing ?? map.getBearing());
+  // (a wheel, a pinch or the + key stops at the aircraft's closest zoom, see followZoomMax)
+  const zMax = followZoomMax(w, pitch);
+  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] }, ...(s?.zoom > zMax ? { zoom: zMax } : {}) };
+}
+// the closest zoom for an aircraft followed up high. The camera stands 1.5 screen heights from the map's middle along
+// the line of sight, the aircraft h/cos(tilt) up the same line: zoomed in past it (a cruising aircraft at a tilt of 45
+// degrees from about 13.2) the aircraft swelled over the screen and was gone, at the camera or behind it. At least three
+// of its lengths stay between them, and half its way up the line: zoomed out it is drawn many times its size (seen from
+// three of its own lengths a cruising aircraft's tail filled the screen), so it grows to three times the size it has
+// from far away at most. As it climbs the camera eases back (a vehicle on the ground: no limit)
+function followZoomMax(w, pitch) {
+  if (!(w?.h > 0.5)) return Infinity;
+  const s = w.h / Math.cos((Math.min(85, pitch) * Math.PI) / 180), m = Math.max(3 * (w.L || 40), s / 2);
+  const C = (40075016.686 * Math.cos((w.lat * Math.PI) / 180)) / 512;
+  return Math.log2((1.5 * map.getCanvasContainer().clientHeight * C) / (s + m));
 }
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
@@ -4412,7 +4483,7 @@ function followAt(f, now) {
     if (!a || a.age > 45000) return null;
     air.step?.(now);
     const P = air.poseNow?.(f.hex, now);
-    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0) } : null;
+    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0), L: P.L } : null;
   }
   // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
   // has opened, the trip is drawn then)
@@ -4420,7 +4491,17 @@ function followAt(f, now) {
   if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = followName(shownVehicle) || f.name; followButton(); } }
   // (its next trip not drawn yet: where the timetable has that one, as before)
   const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
-  return at ? { lng: at[0], lat: at[1], h: 0 } : null;
+  return at ? followAhead(f, at) : null;
+}
+// (a vehicle where its layer will draw it in the frame this camera is drawn in. Its layer moves it on as it draws, and
+// where() has it as drawn the frame before: the camera was a frame behind, 16 ms at 60 a second and 33 at 30, and as
+// following went from one to the other around a zoom step the vehicle moved by the difference, 1 to 2 px for a train
+// at 15 m/s at zoom 18. On along its way at the pace of its last two frames, to when the step's camera is drawn)
+function followAhead(f, at) {
+  if (f.drawnAt !== f.seenAt) { f.seenAt = f.drawnAt; f.p0 = f.p1; f.p1 = [at[0], at[1], f.drawnAt]; }
+  const a = f.p0, b = f.p1, dt = a && b ? b[2] - a[2] : 0, ahead = performance.now() + (f.lag[f.gated ? 1 : 0] ?? 0) - (b?.[2] ?? 0);
+  if (!(dt > 4 && dt < 150) || !(ahead > 0 && ahead < 100) || b[0] !== at[0] || b[1] !== at[1]) return { lng: at[0], lat: at[1], h: 0 };
+  return { lng: at[0] + ((b[0] - a[0]) * ahead) / dt, lat: at[1] + ((b[1] - a[1]) * ahead) / dt, h: 0 };
 }
 function followStep(ts) {
   const f = following;
@@ -4431,7 +4512,10 @@ function followStep(ts) {
   // (at the frame rate chosen in the settings; every frame while a hand or an ease moves the map)
   const fps = localStorage.getItem("tv-fps"), moving = map.isMoving();
   if (moving) f.handAt = now;
+  // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
+  const was = f.every > 0;
   f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
   f.stepAt = now;
@@ -4454,14 +4538,24 @@ function followStep(ts) {
   // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
-  f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
-  // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle)
-  if (moving) return;
+  f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
+  f.stepT = performance.now(); f.stepGated = f.gated;
+  // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
+  // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
+  // its last change: the camera stood still that long while the vehicle went on, then jumped to it as the zoom ended
+  // (an aircraft at 210 m/s seen at zoom 12.5: 8 to 14 px). And the frame the gate held for this step drawn now: a
+  // + or - started at 30 a second was held until the gate's timer, 0.13 s without a frame, then the zoom half done
+  // and the vehicle a step on in one frame)
+  if (moving) { try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
+  // (an aircraft closer than its closest zoom, as it climbs or as following began: eased out to it in a quarter second)
+  const zMax = followZoomMax(f.want, pitch), z = map.getZoom();
+  let zoom = null;
+  if (z > zMax + 1e-4) { zoom = z - (z - zMax) * Math.min(1, dt * 4); if (zoom - zMax < 0.002) zoom = zMax; }
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (!(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
+  if (zoom != null || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
     f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}) }); } catch {}
   }
   if (followGate.held) followPaint();
 }
@@ -4469,9 +4563,10 @@ function stopFollow(note = "") {
   const f = following;
   if (!f) return;
   cancelAnimationFrame(f.raf);
+  map.off("render", f.drawn);
   following = null;
   followGate(false);
-  map.setTransformCameraUpdate?.(null);
+  map.setTransformCameraUpdate?.(f.camWas ?? null);
   if (!riding) try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   // (the card still open: the picture stays as it is, the padding from before goes back when the card closes)
   if (!$("card").hidden) followPad = f.pad;
@@ -4511,7 +4606,7 @@ function toggleFollow() {
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
-if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every };
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every, lag: following.lag };
 // (?test: a key that is drawn nowhere, as a trip that has left the map)
 if (new URLSearchParams(location.search).has("test")) window.__followLose = () => { if (following && !following.hex) following.key = -1; };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
@@ -4886,6 +4981,13 @@ function egoSharp(on) {
   if (!egoRatio) egoRatio = base;
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
+// the trams' rails from the cab and beside the vehicle (site/cab-rails.mjs): at their real size and smoothed per pixel,
+// in place of the map's rail lines, which crawled and flickered toward the horizon. Loaded the first time, in Wien
+async function railsNear(on) {
+  if (on && !nearRails && bimRails) nearRails = import(`./cab-rails.mjs?v=${V}`).then((m) => m.startRails(map, maplibregl)).catch((e) => { console.warn("rails", e); return null; });
+  (await nearRails)?.show(on);
+}
+if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
@@ -4918,6 +5020,7 @@ function setView(view) {
   if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
+  railsNear(low);
   rideCab(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
@@ -5174,6 +5277,8 @@ function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
   cancelAnimationFrame(f.raf);
+  // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
+  let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
@@ -5190,7 +5295,16 @@ function stopFly(quiet = false, note = "") {
   map.setCenterClampedToGround?.(f.clamp);
   camLimits();
   map.setPadding(f.pad || { top: 0, bottom: 0, left: 0, right: 0 });
-  if (!quiet) map.easeTo({ pitch: Math.min(60, map.getPitch()), zoom: Math.min(map.getZoom(), 14), bearing: map.getBearing(), duration: reduceMotion ? 0 : 900 });
+  // (getting off: the aircraft stays in sight. Its drawn height sets how far out the view goes (zoom 14 near the ground,
+  // about 10 at cruise height, where a view at 14 had it far above the top of the screen), and the middle is put where
+  // the aircraft is seen, as following it does)
+  if (!quiet) {
+    const pitch = Math.min(50, map.getPitch()), bearing = map.getBearing();
+    const h = pose && Number.isFinite(pose.lat) ? Math.max(0, pose.drawnH ?? pose.h ?? 0) : 0;
+    const zoom = Math.min(map.getZoom(), 14, Math.max(8.5, 14 - Math.log2(Math.max(1, h / 500))));
+    const center = pose && Number.isFinite(pose.lat) ? followSight(pose.lon, pose.lat, h, pitch, bearing) : map.getCenter();
+    map.easeTo({ center, pitch, zoom, bearing, duration: reduceMotion ? 0 : 900 });
+  }
   if (note) flash(note);
 }
 // the flight's details for the strip: the route and the times (/flight, now and every 30 s), and the route on the map
@@ -7886,7 +8000,9 @@ function favUnpack(t) {
 // so they are added without a question, as any list is added here: places already saved stay as they are, home and
 // work only where this device has none, up to SAVE_MAX
 if (MOVED_IN) {
-  const h = hashParams(), packed = h.get("wfav"), idle = new Promise((done) => map.once("idle", done));
+  // (the list as move.js wrote it: the last "wfav=" of the address as it stands, not the first by its decoded name,
+  // which a link could have put in front as "%77fav=" to have its own places added without the question)
+  const h = hashParams(), packed = location.hash.slice(1).split("&").filter((x) => x.startsWith("wfav=")).pop()?.slice(5) || null, idle = new Promise((done) => map.once("idle", done));
   h.delete("umzug"); h.delete("wfav"); writeHash(h);
   (packed ? favMods().then((m) => { ftk.mods = m; return m.unpackBytes(m.fromBase64url(packed)); }).catch(() => null) : Promise.resolve([]))
     .then((l) => idle.then(() => {
@@ -8387,7 +8503,7 @@ const modeName = () => modeLabel(tripMode);
 const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
-  const r = await fetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length || !nav.on) return false;
   nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
@@ -8710,6 +8826,17 @@ function onFix(pos) {
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
 // fixes follow
+// the town of a far destination when it is not the town you start in, or null (two cached address lookups)
+async function destTown(from, to) {
+  if (!from || !to || dist(from[0], from[1], to[0], to[1]) < 8000) return null;
+  const town = async (at) => {
+    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
+    const a = r?.ok ? await r.json().catch(() => ({})) : {};
+    return (a.place || "").trim() || null;
+  };
+  const [here, there] = await Promise.all([town(from), town(to)]);
+  return there && there !== here ? there : null;
+}
 async function navOrigin(p, acc) {
   if (nav.planning || nav.route || !nav.on) return;
   nav.planning = true;
@@ -8718,9 +8845,17 @@ async function navOrigin(p, acc) {
   nav.planning = false;
   if (!nav.on) return;
   if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
-  speak(LANG !== "de"
+  // (a destination in another town than the one you start in is named: "bis zu deinem Ziel in Linz"; the towns from the
+  // address lookup, asked only for routes longer than 8 km and given 1.5 s, else said as before)
+  const town = await destTown(player.pos, waypoint?.pos);
+  if (!nav.on) return;
+  const how = nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : "";
+  speak(LANG === "en" && town
+    ? vt(nav.profile === "foot" ? "Route started. {time} on foot to your destination in {town}." : nav.profile === "bike" ? "Route started. {time} by bike to your destination in {town}." : "Route started. {time} to your destination in {town}.", { time: sayTime(nav.route.seconds), town })
+    : LANG !== "de"
     ? vt(nav.profile === "foot" ? "Route started. {time} on foot to go." : nav.profile === "bike" ? "Route started. {time} by bike to go." : "Route started. {time} to go.", { time: sayTime(nav.route.seconds) })
-    : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
+    : town ? `Route gestartet. ${sayTime(nav.route.seconds)} ${how}bis zu deinem Ziel in ${town}.`
+    : `Route gestartet. ${sayTime(nav.route.seconds)} ${how}bis zum Ziel.`, true);
   nav.fix ??= { p, v: 0, h: null, t: performance.now(), acc, cached: true };
   snapFix(nav.fix);
   if (!nav.fix.h && nav.route.line.length > 1) glide.h = player.heading = bearingOf(nav.route.line[0], nav.route.line[Math.min(2, nav.route.line.length - 1)]);
@@ -9965,7 +10100,7 @@ function planBackground() {
   { const [cx, cy] = lonLatToTile(11, c.lng, c.lat);
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) q.push({ ...tile(11, cx + dx, cy + dy), d: 30 + Math.max(Math.abs(dx), Math.abs(dy)) }); }
   if (META) {
-    const C = META.cell, have = new Set(META.cells);
+    const C = META.cell, have = META.have;
     const cx = Math.floor(c.lng / C), cy = Math.floor(c.lat / C);
     for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
       const k = `${cx + dx}_${cy + dy}`;
@@ -10070,18 +10205,28 @@ if (UNDERLAY_MODE) map.once("idle", () => {
   map.triggerRepaint();
 });
 
-/* ---------- easter egg: the wanted level. Tap a police station five times for a star, every further tap one more;
-   driving over 140 km/h in navigation earns one too. Thirty quiet seconds and the stars blink and are gone. ---------- */
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.4 5.5 21l1.6-7.1L1.7 9l7.2-.8z" stroke-linejoin="miter"/></svg>';
+/* ---------- easter egg: the wanted level, counted in Würstel (five of them). Tap a police station five times for the
+   first, every further tap one more; driving over 140 km/h in navigation earns one too. Two quiet minutes and they
+   blink and are gone. ---------- */
+const WANTED_MAX = 5;
+// a Wiener Würstel with mustard, lying at a slant like the Würstelstand blip: round-capped strokes on one arc (the
+// dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it stays round at 22 px. app.css colours
+// the parts: an earned one in colour, the others a grey silhouette (Bogen: page Fahndungsstufe)
+const WURST = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path class="w-end" d="M3.7 18.6l-.9.3m15.8-15.2l.3-.9" stroke-width="1.9"/>'
+  + '<path class="w-rim" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="7.2"/><path class="w-skin" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="5.4"/>'
+  + '<path class="w-shine" d="M8.8 15.6Q13.2 13.2 15.6 8.8" stroke-width="1.1"/>'
+  + '<path class="w-senf" d="M10.1 16.1 10.7 16.3 11.2 16.2 11.5 15.8 11.5 15.2 11.6 14.5 11.8 14.1 12.2 14 12.9 14.1 13.5 14.2 14 14 14.2 13.5 14.1 12.9 14 12.2 14.1 11.8 14.5 11.6 15.2 11.5 15.8 11.5 16.2 11.2 16.3 10.7 16.1 10.1" stroke-width="1.1"/>'
+  + '</g></svg>';
 let wanted = 0, wantedT = 0, everWanted = false, wantedAt = null;
 function setWanted(n, msg) {
   const before = wanted;
-  wanted = Math.max(0, Math.min(6, n));
+  wanted = Math.max(0, Math.min(WANTED_MAX, n));
   const box = $("wanted");
   box.hidden = wanted === 0;
-  box.setAttribute("aria-label", tr("Fahndungslevel {n} von 6", { n: wanted }));
-  box.innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="${i < wanted ? "on" : "off"}">${STAR}</span>`).join("");
-  box.classList.remove("rise"); void box.offsetWidth; box.classList.add("rise");
+  box.setAttribute("aria-label", tr("Fahndungsstufe {n} von {max}", { n: wanted, max: WANTED_MAX }));
+  // (the one just earned gets "new" and wobbles once as it is drawn)
+  box.innerHTML = Array.from({ length: WANTED_MAX }, (_, i) => `<span class="${i < wanted ? "on" : "off"}${wanted > before && i === wanted - 1 ? " new" : ""}">${WURST}</span>`).join("");
   document.documentElement.classList.toggle("hunted", wanted > 0);
   siren(wanted > 0 && n > 0, wanted);
   if (wanted > before) radio(wanted);
@@ -10098,12 +10243,12 @@ function setWanted(n, msg) {
   }
 }
 let copTaps = [];
-// five quick taps on a police station for the first star; once you are wanted, every tap adds one more
+// five quick taps on a police station for the first Würstel; once you are wanted, every tap adds one more
 function copTap(at) {
   const now = Date.now();
   if (at) wantedAt = at.slice(); // the search area is centred where the police last saw you
   // once you have been wanted on this visit, a single tap is enough again
-  if (wanted > 0 || everWanted) { setWanted(wanted + 1, wanted + 1 >= 6 ? tr("Fahndungslevel: Maximum") : wanted === 0 ? tr("Gesucht") : ""); return; }
+  if (wanted > 0 || everWanted) { setWanted(wanted + 1, wanted + 1 >= WANTED_MAX ? tr("Fahndungsstufe: Maximum") : wanted === 0 ? tr("Gesucht") : ""); return; }
   if (copTaps.length && now - copTaps[copTaps.length - 1] > 2500) copTaps = [];
   copTaps.push(now);
   if (copTaps.length >= 5) { copTaps = []; setWanted(1, tr("Gesucht")); }
@@ -10173,7 +10318,7 @@ async function offlinePack(p, near) {
   }
   // in Austria: the places around, with their details (hours, address, lines) for the cards
   if (META) {
-    const C = META.cell, have = new Set(META.cells), cx = Math.floor(p[0] / C), cy = Math.floor(p[1] / C), r = near ? 2 : 1;
+    const C = META.cell, have = META.have, cx = Math.floor(p[0] / C), cy = Math.floor(p[1] / C), r = near ? 2 : 1;
     for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
       const k = `${cx + dx}_${cy + dy}`;
       if (!have.has(k)) continue;
@@ -10252,10 +10397,10 @@ if (new URLSearchParams(location.search).has("perf")) {
   const box = document.createElement("pre");
   box.style.cssText = "position:absolute;left:8px;top:50%;z-index:20;margin:0;padding:8px 10px;background:rgba(5,8,13,.85);color:#9BE67A;font:12px/1.35 ui-monospace,monospace;pointer-events:none";
   $("app").append(box);
-  let frames = [], last = performance.now(), moveStart = 0, moveEnd = 0, settled = 0;
+  let frames = [], last = performance.now(), moveEnd = 0, settled = 0;
   const loop = (t) => { frames.push(t - last); last = t; if (frames.length > 240) frames.shift(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
-  map.on("movestart", () => { moveStart = performance.now(); frames = []; });
+  map.on("movestart", () => { frames = []; });
   map.on("moveend", () => { moveEnd = performance.now(); settled = 0; });
   map.on("idle", () => { if (moveEnd && !settled) settled = performance.now() - moveEnd; });
   setInterval(() => {
@@ -10264,7 +10409,7 @@ if (new URLSearchParams(location.search).has("perf")) {
   }, 500);
 }
 
-/* ---------- sirens: police cars around you and, from four stars, a helicopter (scripts/sirens.py).
+/* ---------- sirens: police cars around you and, from the fourth Würstel, a helicopter (scripts/sirens.py).
    Each file is a 16 s loop plus its first 0.4 s again; copies are laid end to end and cross over inside that
    repeated part, so the loop has no seam. ---------- */
 const SFX_LOOP = 16;
@@ -10314,7 +10459,7 @@ async function siren(on, level) {
 function duck(on) { const m = sirenState.master; if (m) m.gain.setTargetAtTime(on ? 0.3 : 1, sirenState.ctx.currentTime, 0.15); }
 
 /* ---------- police radio: dispatcher and officer voices made with Qwen3-TTS VoiceDesign (German and English), run through a radio filter.
-   Three lines per level, picked at random without repeats; a line comes a moment after the star, never cuts another
+   Three lines per level, picked at random without repeats; a line comes a moment after the Würstel, never cuts another
    one off, and if the level rose meanwhile the newest level speaks. ---------- */
 const radioState = { el: null, playing: false, want: null, timer: 0, last: "" };
 function radio(key) {
@@ -10430,23 +10575,11 @@ function worldKind(p) {
   return "";
 }
 
-/* ---------- the world: name tags for countries, capitals and big cities, like the markers of the Landeshauptstädte ---------- */
+/* ---------- the world: Antarctica's outline for its source ("ata") ---------- */
 if (WORLD) fetch(`/data/welt/land/ATA.json?v=${DV}`).then((r) => r.json()).then(({ rings }) => {
   const set = () => map.getSource("ata")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: rings.map((r) => [r]) } });
   map.loaded() ? set() : map.once("load", set);
 }).catch(() => {});
-if (WORLD) map.once("load", () => {
-  // a dark box that stretches around the text, and the purple pin
-  const box = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g); return g.getImageData(0, 0, w, h); };
-  map.addImage("tag", box(24, 24, (g) => { g.fillStyle = "rgba(10,18,30,0.92)"; g.fillRect(0, 0, 24, 24); }),
-    { pixelRatio: 2, stretchX: [[4, 20]], stretchY: [[4, 20]], content: [4, 4, 20, 20] });
-  const nm = LANG === "de" ? ["coalesce", ["get", "name:de"], ["get", "name:latin"], ["get", "name"]]
-    : ["coalesce", ...NAME_KEYS.map((k) => ["get", k]), ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
-  const tag = (size) => ({ "text-field": ["upcase", nm], "text-font": ["Noto Sans Bold"], "text-size": size, "text-letter-spacing": 0.08, "text-max-width": 14,
-    "icon-image": "tag", "icon-text-fit": "both", "icon-text-fit-padding": [3, 6, 3, 6], "text-padding": 4, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] });
-  const white = { "text-color": "#F5F8FC" };
-  const city = ["==", ["get", "class"], "city"], capital = ["==", ["to-number", ["get", "capital"], 0], 2];
-});
 
 
 // the world's country and city names in this language (Natural Earth has 25 of them; the rest read English)

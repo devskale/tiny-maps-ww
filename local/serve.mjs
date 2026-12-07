@@ -114,6 +114,18 @@ const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off" 
 // (CHARGE_KEY_FILE; E-Control binds a key to the domains it was registered for), or for trying it the made-up E-Control
 // of scripts/fake_econtrol.mjs (CHARGE_API=http://127.0.0.1:8799 and a file holding its fake key). Without: unknown
 const CHARGE = Deno.env.get("CHARGE_KEY_FILE") ? createChargeRelay({ origins: "", base: "/ev", stateDir: "" }) : null;
+// Routes, search, departures and live times: this program answers /api/ itself with the same worker.js as online,
+// asking the open services directly (you are the only one asking, nothing is shared, it works on its own). API= names
+// a server running relay/api.mjs instead, yours or api.nenaj.at (docs/api-relay.md): the pages then ask it first and this
+// program's own /api/ only when it fails, as the website does with its Worker. API_ONLINE=1 is API=https://api.nenaj.at
+const API = (() => {
+  const v = (Deno.env.get("API_ONLINE") === "1" ? "https://api.nenaj.at" : Deno.env.get("API") || "").replace(/\/+$/, "");
+  if (!v) return "";
+  try { const u = new URL(v); if ((u.protocol === "https:" || u.protocol === "http:") && !u.search && !u.hash && !u.username) return u.origin + u.pathname.replace(/\/+$/, ""); } catch {}
+  console.error(`API=${v}: not an http(s) address, ignored`);
+  return "";
+})();
+const API_ORIGIN = API ? new URL(API).origin : "";
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
@@ -121,9 +133,15 @@ function serve(port, sub) {
     // only this computer by its own name: a web page that points another name at 127.0.0.1 (DNS rebinding) is refused
     if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(request.headers.get("host") || "")) return new Response("not here", { status: 403 });
     const url = new URL(request.url);
-    if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
-    if (RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/"))) return RAIL.handle(request, info);
-    if (CHARGE && url.pathname.startsWith("/ev/")) return CHARGE.handle(request, info);
+    // the relays inside this program answer this program's own pages only, as the Worker's /api does: another web
+    // page open in the same browser could otherwise have them ask the internet from this computer (the open ADS-B
+    // data, the day's tracks, the chargers with a key of your own), unseen and on this address's allowance. A
+    // request typed into the address bar or made by a program (the launcher) carries no such mark and passes
+    const site = request.headers.get("Sec-Fetch-Site"), foreign = !!site && site !== "same-origin" && site !== "none";
+    const relay = AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/")) ? AIR
+      : RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/")) ? RAIL
+      : CHARGE && url.pathname.startsWith("/ev/") ? CHARGE : null;
+    if (relay) return foreign ? new Response("not here", { status: 403 }) : relay.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     // the visitor's country, which Cloudflare adds to every request online (worker.js opens the world over it): here
     // Austria, as this program opened before the world moved to its start page; COUNTRY=DE ./tiny-maps or ?cc=DE in the
@@ -147,10 +165,13 @@ function serve(port, sub) {
     // the pages learn both local addresses: the hand-over page goes on to the first, the maps know the second as the
     // world's former address (see OLD_WORLD in app.js)
     if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
-      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}${RAIL ? ' data-rail="/rail"' : ""}${CHARGE ? ' data-charge="/ev"' : ""}`);
+      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}${RAIL ? ' data-rail="/rail"' : ""}${CHARGE ? ' data-charge="/ev"' : ""}${API ? ` data-api="${API}"` : ""}`);
       const out = new Response(html, res);
       // no https here, so no HSTS
       out.headers.delete("Strict-Transport-Security");
+      // the API server named by API= is asked by the page itself: its address joins the page's policy
+      const csp = out.headers.get("Content-Security-Policy");
+      if (API_ORIGIN && csp && !csp.includes(` ${API_ORIGIN} `)) out.headers.set("Content-Security-Policy", csp.replace("connect-src 'self'", `connect-src 'self' ${API_ORIGIN}`));
       return out;
     }
     return res;
@@ -166,12 +187,12 @@ try {
   Deno.exit(1);
 }
 
-const maps = `http://localhost:${PORT}`, world = `http://localhost:${PORT + 1}`;
+const maps = `http://localhost:${PORT}`;
 console.log(`
   tiny maps läuft / is running
 
   Welt / World           ${maps}
-  Wien / Vienna          ${maps}/wien
+  Wien / Vienna          ${maps}/wien${API ? `\n  API                    ${API}` : ""}
 
   Fenster schließen oder Strg+C zum Beenden.
   Close this window or press Ctrl+C to stop.

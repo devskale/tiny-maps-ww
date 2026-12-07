@@ -18,7 +18,8 @@ function match(tag) {
   if (/^sr-(latn|me)/.test(t) || t === "sh") return "sr-Latn";
   const base = t.split("-")[0];
   const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
-  return alias[base] || CODES.get(base) || null;
+  // (hasOwn: "constructor" is a name every object answers to, and ?lang=constructor came out as a function)
+  return (Object.hasOwn(alias, base) && alias[base]) || CODES.get(base) || null;
 }
 export const LANG = (() => {
   const q = new URLSearchParams(location.search).get("lang");
@@ -94,7 +95,7 @@ const EN = {
   "Stecker": "Plug", "Typ 1": "Type 1", "Typ 2": "Type 2", "Was hier steht, kommt aus OpenStreetMap.": "What you see here comes from OpenStreetMap.", "Wählen": "Choose",
   "ab": "Min.", "außer Betrieb": "out of order", "besetzt": "occupied", "in {d}": "in {d}", "{d} Umweg": "{d} detour", "{free} von {n} frei": "{free} of {n} free",
   "{n} Ladepunkte": "{n} charging points", "{n} außer Betrieb": "{n} out of order", "{n} besetzt": "{n} occupied", "{p} pro kWh": "{p} per kWh",
-  "frei": "free", "reserviert": "reserved", "{n} reserviert": "{n} reserved", "{p} pro Minute": "{p} per minute", "Startgebühr {p}": "Start fee {p}", "Blockiergebühr {p} pro Minute": "Blocking fee {p} per minute", "Bei Direktzahlung: {p}": "Paying directly: {p}", "{n} ohne Status": "{n} without status", "Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine Haftung und keine Gewährleistung übernommen.": "No guarantee: no liability or warranty is accepted for disruptions or outages of the live data.",
+  "frei": "free", "Auf der Karte:": "On the map:", "Alle besetzt": "All occupied", "Kein Live-Status": "No live status", "Details": "Details", "{p}/kWh": "{p}/kWh", "{p}/min": "{p}/min", "Blockiergebühr {p}/min": "Blocking fee {p}/min", "Stand {t}": "As of {t}", "reserviert": "reserved", "{n} reserviert": "{n} reserved", "{p} pro Minute": "{p} per minute", "Startgebühr {p}": "Start fee {p}", "Blockiergebühr {p} pro Minute": "Blocking fee {p} per minute", "Bei Direktzahlung: {p}": "Paying directly: {p}", "{n} ohne Status": "{n} without status", "Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine Haftung und keine Gewährleistung übernommen.": "No guarantee: no liability or warranty is accepted for disruptions or outages of the live data.",
   // credits
   "Alle Orte als Liste": "All places as a list", "Kartendaten": "Map data", "OpenStreetMap-Mitwirkende": "OpenStreetMap contributors",
   "Innere Stadt in Pixeln (Probe)": "Innere Stadt in pixels (test)", "Auto-, Rad- und Fußrouten": "Car, bike and walking routes",
@@ -159,8 +160,8 @@ const EN = {
   "Suche gerade nicht erreichbar.": "Search is not available right now.", "Für die Navigation brauche ich deinen echten Standort.": "Navigation needs your real location.",
   "Keine Route für die Navigation gefunden.": "No route found for navigation.", "Ziel erreicht.": "You have arrived.", "Stimme lädt": "Voice loading",
   "Ankunft {t}": "arrival {t}", "danach {m}": "then {m}", "in": "onto",
-  "Gesucht": "Wanted", "Hör auf, oder ich ruf die Polizei!": "Stop it, or I'll call the police!", "Ich hab dich gewarnt.": "I warned you.", "Fahndung abgeschüttelt": "Lost them", "Die Erde ist flach": "The earth is flat", "Fahndungslevel: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
-  "Fahndungslevel {n} von 6": "Wanted level {n} of 6", "Fahndungslevel {n}": "Wanted level {n}",
+  "Gesucht": "Wanted", "Hör auf, oder ich ruf die Polizei!": "Stop it, or I'll call the police!", "Ich hab dich gewarnt.": "I warned you.", "Fahndung abgeschüttelt": "Lost them", "Die Erde ist flach": "The earth is flat", "Fahndungsstufe: Maximum": "Wanted level: maximum", "Zu schnell": "Too fast",
+  "Fahndungsstufe {n} von {max}": "Wanted level {n} of {max}", "Fahndungslevel {n}": "Wanted level {n}",
   "Sprachansagen gibt es derzeit nur auf Deutsch.": "Voice guidance is only available in German for now.",
   "Länder als Insel": "Countries as an island", "Land suchen": "Find a country", "Nachbarn dazu": "Add neighbours", "Größen vergleichen": "Compare sizes", "Echte Lage": "Real places", "Ganze Welt": "Whole world", "Entfernen": "Remove",
   "Gerade ist sehr viel los. Bitte gleich nochmal probieren.": "It is very busy right now. Please try again in a moment.",

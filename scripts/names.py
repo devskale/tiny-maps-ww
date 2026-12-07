@@ -42,8 +42,9 @@ def build(slug, c):
         if not os.path.exists(f): continue
         for ci, x, y, name, _ in json.load(open(f))["p"]:
             if name and inside(x, y): add(name, 0, at_cats[ci], x, y)
-    tr = os.path.join(D, slug, "transit.json")
-    if os.path.exists(tr):
+    # (the timetable the page reads, transit2.json; a city still in the form before it, transit.json)
+    tr = next((f for f in (os.path.join(D, slug, n) for n in ("transit2.json", "transit.json")) if os.path.exists(f)), None)
+    if tr:
         t = json.load(open(tr))
         for name, x, y in t["stops"]: add(name, 1, None, x, y)
         for name, *_ in t["routes"]: add(name, 3, None, 0, 0)

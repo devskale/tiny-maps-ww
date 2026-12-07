@@ -67,8 +67,8 @@
     if (/^sr-(latn|me)/.test(l) || l === "sh") return "sr-Latn";
     var base = l.split("-")[0];
     var alias = { zh: "zh-CN", nb: "no", nn: "no", es: "es-MX", tl: "fil", iw: "he", "in": "id" };
-    if (alias[base]) return alias[base];
-    return TEXT[base] ? base : "en";
+    if (alias.hasOwnProperty(base)) return alias[base];
+    return TEXT.hasOwnProperty(base) ? base : "en";
   }
   var q = /[?&]lang=([A-Za-z_-]+)/.exec(location.search);
   var lang = pick(q ? q[1] : (navigator.languages && navigator.languages[0]) || navigator.language || navigator.userLanguage || "de");

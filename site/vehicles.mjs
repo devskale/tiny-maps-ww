@@ -1,12 +1,11 @@
 // Trams, buses and the U-Bahn moving over the map, where the timetable says they are right now. Each trip runs from
-// stop to stop along its line's real course (data/<city>/transit.json, cut from the operator's GTFS by
+// stop to stop along its line's real course (data/<city>/transit2.json, cut from the operator's GTFS by
 // scripts/transit.py); between two stops it moves at an even pace. Drawn straight onto the map's own WebGL canvas, so
 // they glide at the screen's pace without the map placing its symbols again:
 // - at every distance: the line's badge riding along (71, D, U3), thinned out far away
 // - close up also: a model of the vehicle at its real size, every part following the track, so a tram bends in a curve
 
 const KIND = { 0: "tram", 1: "metro", 2: "rail", 3: "bus" };
-const KIND_I = { tram: 0, metro: 1, rail: 2, bus: 3 };
 const R = Math.PI / 180;
 const MODELS_FROM = 16.6, DETAIL_FROM = 17.4;   // (the models from here, their bogies, wheels and roof gear from there)
 // Austria's trains (site/trains.mjs: their models and which type runs where), with this deploy's version
@@ -2241,6 +2240,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     // the timetable has it, as late as it is known to run
     where(key) {
       const q = live.find((x) => x.key === key);
+      // (a bus where it is drawn: in its lane on its smoothed course, 1.6 m beside its line (q.x, q.y), or pulled out
+      // to pass one that stands; followed, its middle there stays in the middle of the screen as the map zooms)
+      if (q && P[q.pi].kind === "bus") { const [x, y, hx, hy] = courseAt(P[q.pi], q.along), s = q.side || 0; return [x - (hy * s) / kxAt(y), y + (hx * s) / ky]; }
       if (q) return [q.x, q.y];
       const pi = piOf(key), j = Math.floor((key % 1e6) / 8), d = key % 8, p = P[pi];
       if (!p || j >= p.starts.length) return null;

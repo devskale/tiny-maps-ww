@@ -105,7 +105,6 @@ function zoneAt(p) {
   if (p[0] >= 9.5 && p[0] < 13.9 && p[1] > 46.6 && p[1] < 47.75) return "west";
   return "land";
 }
-const townZone = (zone) => zone === "guertel" || zone === "wien" || zone === "stadt";
 // (the pavements: in a layer's filter "distance" works, so each street knows whether it is in a town)
 const inTown = ["any", ["<", ["distance", { type: "Point", coordinates: WIEN }], 12000], ["<", ["distance", { type: "MultiPoint", coordinates: TOWNS }], 2500]];
 

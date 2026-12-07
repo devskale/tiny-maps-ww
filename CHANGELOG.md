@@ -47,6 +47,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
+  up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
   traction dials, the ETCS display and the distance to the next stop live; the Railjet's passenger room car by car
   (Economy, restaurant, First)
@@ -100,6 +102,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigation names a far destination's town when it isn't the one you start in: "Route gestartet. 2 Stunden bis zu
+  deinem Ziel in Linz"
+- Getting off an aircraft keeps it in sight: the view goes as far out as its height needs
 - Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
   Japanese, Chinese, Vietnamese, Arabic and Filipino. It is recognised on the device; the speech model (about 30 MB)
   loads only after you agree, and the recording is never sent
@@ -116,6 +121,28 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   order, and the price when paying directly, from E-Control's register of Austria's charge points; the "free charger
   nearby" list shows only the free ones and their price. It switches on once our own relay for it is running;
   until then the status says it is not available
+- Many more chargers get their live status: E-Control's stations are matched to the map's by where they are (the
+  nearest within 40 to 50 metres, the operator taken into account), not only by the charge point's id, which only a
+  quarter of the map's chargers knew; the card names the E-Control station the status comes from
+- Chargers show their live status on the map itself: a green closed ring round the blip when a point is free, a
+  yellow dashed ring when all are occupied, a red ring with a slash when out of order (shape and colour, so it reads
+  without telling the colours apart), from the zoom the chargers appear; the card has the key
+- Chargers in E-Control's register that OpenStreetMap does not have yet show on the map too, with their status, price
+  and "Datenquelle: E-Control"
+- A charger's card is calmer: one large line says how it is ("3 von 5 frei", "Alle besetzt", "Kein Live-Status"), one
+  short row per plug, one price line, operator and address small; every point, every fee and the map's key are under
+  "Details"; the source and E-Control's notice sit small at the bottom. The free-charger list shows the shorter price
+
+**Everywhere**
+- Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
+  first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
+  daily limit is reached
+
+**Run it yourself**
+- The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
+  your own server for routes and search instead (see its README)
+- The wanted level is counted in Würstel now: five Wiener Würstel with mustard instead of stars, and the newest one
+  wobbles when the police step it up
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
@@ -127,6 +154,19 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A phone or computer whose clock is off (by an hour, or a few minutes) sees Vienna's live trams, buses and U-Bahn
   again: the map now goes by the server's time, not the device's (only when the two differ by more than half a minute)
 - Charging stations brought up to date
+- In the cockpits with wide screens (787, 737 MAX, A350, A220, E-Jets) the flight display no longer has a squeezed
+  copy of the navigation display beside it, its figures written over each other; the strip there shows the route,
+  the transponder code and the time, as on the 787, in the 3D and the drawn cockpit
+- In the drawn (2D) cockpits the navigation display's top line (ground speed, track, destination) no longer runs
+  together on the narrower screens (Q400, ATR, CRJ and others)
+- Following a vehicle or an aircraft, a zoom step no longer makes the camera jump: after the mouse wheel's zoom the
+  map stood still for a fifth of a second while the vehicle went on, then caught up with it, and the + and - keys and
+  buttons first paused and then jumped half the way; a moment after the step the vehicle no longer shifts a little
+  either, and a followed bus stays in the middle as drawn in its lane, not 1.6 m beside it
+- Following an aircraft up high, zooming in now stops before the camera reaches it: it used to swell over the screen
+  and vanish behind the camera; as it climbs the camera eases back
+- After following ended, a tilted camera could again go down between the houses: following switched off the rule
+  that keeps the camera above the roofs for the rest of the visit
 
 ## 2026-12-06
 

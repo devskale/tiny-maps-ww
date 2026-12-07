@@ -166,6 +166,10 @@ list pages per kind, town and district under `/orte/` and `/en/places/`.
 - **One Worker.** The world, every country and every city live under maps.nenaj.at (`/`, `/oesterreich`, `/wien` ...).
   The pages and all other files are served as they are; `worker.js` asks the route, trip and address services, each behind a per-IP rate limit and a short cache. It all fits the free plan of
   Cloudflare Workers, and when its daily limit is reached the maps still open and say what is paused.
+- **The same Worker on my own server, asked first.** `relay/api.mjs` (Deno) runs `worker.js` unchanged as
+  `api.nenaj.at`, with one cache and one polite pace towards the open services for every visitor together. The maps
+  ask it first, the Worker only when it does not answer, and come back to it when the Worker's daily limit is reached
+  ([docs/api-relay.md](docs/api-relay.md)).
 - **One relay for the aircraft.** `relay/air.mjs` (Deno) runs on a small server of mine and asks adsb.fi, at most once
   every two seconds for everyone together, about the areas maps are looking at; every open map reads from it.
 - **One relay for the chargers.** `relay/charge.mjs` (Deno) holds the E-Control key on the same server, reads the
@@ -186,7 +190,8 @@ Unzip the download and start `tiny-maps`. Your browser opens the world over Aust
 `/wien`; `COUNTRY=DE` opens it over another country); closing the window stops it. The program is not signed with a paid certificate,
 so Windows and macOS ask once before the first start (Windows: More info, Run anyway; macOS: System Settings,
 Privacy & Security, Open Anyway). The map tiles, departures, routes and the address search still
-need the internet: they come from the same open services as online.
+need the internet: they come from the same open services as online, asked by the program itself (`API_ONLINE=1`
+asks [api.nenaj.at](docs/api-relay.md) first instead, `API=<address>` your own server running `relay/api.mjs`).
 
 ## Run it from the source
 
@@ -198,7 +203,9 @@ npx wrangler@4.169.1 dev --port 8790      # then open http://localhost:8790/linz
 deno run -A local/serve.mjs               # or this: the same Worker on http://localhost:8787 (the world, over Austria)
 ```
 
-`/` is the world, `/oesterreich` Austria, every city has its own path, and the APIs run through the local Worker too.
+`/` is the world, `/oesterreich` Austria, every city has its own path, and the APIs run through the local Worker too
+(`API=http://127.0.0.1:8796` with `API_ALLOW_LOCAL=1 deno run -A relay/api.mjs` beside it: the pages ask that relay
+first, as online).
 The local server also runs the aircraft relay (`AIR=off` turns it off, `AIR_REPLAY=<file>` plays a recording).
 `local/serve.mjs` is what the portable app runs; `.github/workflows/portable.yml` compiles it for every system.
 The Android and iOS apps carry the site as a bundle (`scripts/app_bundle.py`) and run `worker.js` inside the page,
@@ -238,6 +245,7 @@ renders the sound effects. The browser scripts use Playwright's Chromium, or the
 
 ```
 worker.js        the Worker: hosts, APIs, rate limits, link previews
+relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), aircraft, trains, charging
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
@@ -253,9 +261,15 @@ docs/img/        the pictures in this file
 ## Privacy
 
 No cookies, no ads, no accounts. Settings live in the link, and the voice switch and the preloaded data stay in the
-browser's own storage. Route and search requests go through the Worker to the services named below. The voice search
+browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
+does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
 or stored, and what was heard goes into the search like typed text.
+
+## Not affiliated
+
+tiny maps (maps.nenaj.at) is a free, open-source project by Marsel Nenaj. It is not affiliated with tinymaps.eu,
+Tiny Prague or any other service with a similar name.
 
 ## Contributing
 

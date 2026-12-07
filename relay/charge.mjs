@@ -35,7 +35,10 @@
 // or null, "wait": 1 when a newer reading of a cell asked for is under way, "s": {"<EVSE id>": {"p": [["type2", 11,
 // "AVAILABLE"]], "ct": 49, "cm": 5, "cs": 100, "cb": 10, "free": false}}}: per point its plug(s), power and status
 // exactly as E-Control gave them, and its ad-hoc price in cent per kWh, per minute, start fee and blocking fee per
-// minute, unchanged. GET /health: counts only, no data.
+// minute, unchanged. With near=1 (bbox or at=, which may then come without evse=: the points within 60 m of each
+// place) the answer also has "st": [[lon, lat, name, operator, address, [EVSE ids]], ...], one per E-Control station
+// and place, as E-Control gave them: the map matches them to its own stations by position (docs/charging.md). Still
+// per view or card, for our two pages only. GET /health: counts only, no data.
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
 const UA = "tiny-maps-charge-relay/1 (+https://github.com/marselnenaj/tiny-maps)";
@@ -95,6 +98,23 @@ export function pointOf(p, stationPos) {
   if (typeof p.freeOfCharge === "boolean") rec.free = p.freeOfCharge;
   return { evse, pos: where(p) || stationPos || null, rec };
 }
+// what E-Control says about a station besides its points, each field as given (null when it has none): its id, its
+// name ("label" in their own map), its operator ("operatorName", else "owner") and its address ("street, postCode
+// city", as their map writes it). Only for matching the points to the map's own stations by position and for naming
+// the station on the card; nothing is changed
+const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : null);
+export function metaOf(st) {
+  if (!st || typeof st !== "object") return { id: null, name: null, op: null, addr: null };
+  const a = st.address && typeof st.address === "object" ? st.address : st;
+  const street = [text(a.street ?? a.streetName), text(a.houseNumber ?? a.streetNumber)].filter(Boolean).join(" ");
+  const town = [text(a.postCode ?? a.postalCode ?? a.zip), text(a.city ?? a.town)].filter(Boolean).join(" ");
+  return {
+    id: text(st.id ?? st.stationId ?? st.locationId),
+    name: text(st.label) ?? text(st.name) ?? text(st.title),
+    op: text(st.operatorName) ?? text(st.operator?.name) ?? text(st.operator) ?? text(st.owner),
+    addr: typeof st.address === "string" ? text(st.address) : [street, town].filter(Boolean).join(", ") || null,
+  };
+}
 // the stations of an answer: an array of them, or an object holding one; a flat list of points works too
 export function stationsOf(j) {
   let list = Array.isArray(j) ? j : null;
@@ -106,8 +126,8 @@ export function stationsOf(j) {
     if (!st || typeof st !== "object") continue;
     const pts = st.points ?? st.chargePoints ?? st.chargingPoints ?? st.evses ?? st.refills;
     const pos = where(st);
-    if (Array.isArray(pts)) out.push({ pos, points: pts.map((p) => pointOf(p, pos)).filter(Boolean) });
-    else if (evseOf(st)) { const p = pointOf(st, null); if (p) out.push({ pos: p.pos, points: [p] }); }
+    if (Array.isArray(pts)) out.push({ pos, meta: metaOf(st), points: pts.map((p) => pointOf(p, pos)).filter(Boolean) });
+    else if (evseOf(st)) { const p = pointOf(st, null); if (p) out.push({ pos: p.pos, meta: metaOf(null), points: [p] }); }
   }
   return out;
 }
@@ -177,8 +197,42 @@ export function createChargeRelay(opts = {}) {
   }
   const leavesIn = (b) => [...leaves.values()].filter((c) => meets(c.box, b));
 
-  // the points: EVSE id -> { pos, rec, at }
-  const points = new Map();
+  // the points: EVSE id -> { pos, rec, at, sk (its station's key) }; their stations: key -> { pos, name, op, addr, at };
+  // and the points by where they are (cells of 0.002 degrees, about 150 by 220 m), for the questions by position
+  const points = new Map(), stations = new Map(), idx = new Map();
+  const cellOf = (p) => Math.floor(p[0] * 500) + "," + Math.floor(p[1] * 500);
+  function unindex(id, q) { const k = q?.pos && cellOf(q.pos), set = k && idx.get(k); if (set) { set.delete(id); if (!set.size) idx.delete(k); } }
+  function setPoint(id, q) {
+    const old = points.get(id);
+    if (old) unindex(id, old);
+    points.set(id, q);
+    if (q.pos) { const k = cellOf(q.pos); (idx.get(k) || idx.set(k, new Set()).get(k)).add(id); }
+  }
+  function dropPoint(id) { unindex(id, points.get(id)); points.delete(id); }
+  // a station's key: E-Control's id when it gives one, else where it is and its name
+  const keyOf = (st) => (st.meta?.id ? "i" + st.meta.id : st.pos ? "p" + st.pos[0].toFixed(5) + "," + st.pos[1].toFixed(5) + "|" + (st.meta?.name || "") : st.points[0] ? "e" + st.points[0].evse : "");
+  // the points within NEAR metres of a place (the map's own station there, matched to E-Control's by position)
+  const NEAR = 60;
+  function pointsNear(pos) {
+    const out = [], cx = Math.floor(pos[0] * 500), cy = Math.floor(pos[1] * 500);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const id of idx.get((cx + dx) + "," + (cy + dy)) || []) { const q = points.get(id); if (q?.pos && dist(q.pos, pos) <= NEAR) out.push([id, q]); }
+    }
+    return out;
+  }
+  // the E-Control stations of these points, each as [lon, lat, name, operator, address, [EVSE ids]], one per station
+  // and place (points of one station more than about 10 m apart are two entries), the fields as E-Control gave them
+  function groupsOf(found) {
+    const g = new Map();
+    for (const [id, q] of found) {
+      if (!q?.pos) continue;
+      const k = (q.sk || "") + "@" + q.pos[0].toFixed(4) + "," + q.pos[1].toFixed(4);
+      let e = g.get(k);
+      if (!e) { const m = stations.get(q.sk) || {}; e = [q.pos[0], q.pos[1], m.name || "", m.op || "", m.addr || "", []]; g.set(k, e); }
+      if (!e[5].includes(id)) e[5].push(id);
+    }
+    return [...g.values()];
+  }
   const stats = { reads: 0, fails: 0, refused: 0, lastStatus: 0, capSeen: 0, bulkAt: 0 };
   const sent = [];             // when each request to E-Control went out, the last hour
   let busy = 0, pausedUntil = 0, lastStart = -1e15;
@@ -198,9 +252,13 @@ export function createChargeRelay(opts = {}) {
     if (e.status === 429 || e.status === 503) { pausedUntil = clock() + 5 * MINUTE; log("asked to slow down (" + e.status + "), pausing 5 min"); return true; }
     return false;
   }
-  function take(stations, now) {
+  function take(list, now) {
     let n = 0;
-    for (const st of stations) for (const p of st.points) { points.set(p.evse, { pos: p.pos, rec: p.rec, at: now }); n++; }
+    for (const st of list) {
+      const sk = keyOf(st), m = st.meta || {};
+      if (sk) stations.set(sk, { pos: st.pos, name: m.name || null, op: m.op || null, addr: m.addr || null, at: now });
+      for (const p of st.points) { setPoint(p.evse, { pos: p.pos, rec: p.rec, at: now, sk }); n++; }
+    }
     return n;
   }
   async function readCell(cell) {
@@ -221,7 +279,7 @@ export function createChargeRelay(opts = {}) {
       // (points in this cell that the search no longer names are gone)
       if (got.length < stats.capSeen || far >= half) {
         const seen = new Set(got.flatMap((st) => st.points.map((p) => p.evse)));
-        for (const [id, q] of points) if (!seen.has(id) && inBox(q.pos, cell.box) && q.at < now) points.delete(id);
+        for (const [id, q] of points) if (!seen.has(id) && inBox(q.pos, cell.box) && q.at < now) dropPoint(id);
       }
     } catch (e) {
       stats.fails++;
@@ -265,9 +323,14 @@ export function createChargeRelay(opts = {}) {
   async function save() {
     if (!stateFile) return;
     const now = clock();
+    // (a station nobody has named for six hours goes; the points keep their station's key as a fifth field, which an
+    // older relay reading this file ignores)
+    for (const [k, m] of stations) if (now - m.at > 6 * HOUR) stations.delete(k);
+    const fresh = [...points].filter(([, q]) => now - q.at < HOUR), keys = new Set(fresh.map(([, q]) => q.sk));
     const data = { v: 1, at: now, capSeen: stats.capSeen,
       cells: [...leaves.values()].map((c) => [c.id, c.at, c.empty ? 1 : 0]),
-      points: [...points].filter(([, q]) => now - q.at < HOUR).map(([id, q]) => [id, q.pos, q.at, q.rec]) };
+      points: fresh.map(([id, q]) => [id, q.pos, q.at, q.rec, q.sk || ""]),
+      stations: [...stations].filter(([k]) => keys.has(k)).map(([k, m]) => [k, m.pos, m.at, m.name, m.op, m.addr]) };
     try {
       await Deno.writeTextFile(stateFile + ".new", JSON.stringify(data));
       await Deno.rename(stateFile + ".new", stateFile);
@@ -286,7 +349,8 @@ export function createChargeRelay(opts = {}) {
         for (const q of parts.slice(1)) { if (!cell) break; if (!cell.kids) split(cell); cell = cell.kids[+q]; }
         if (cell && !cell.kids) { cell.at = Math.min(at, now); cell.empty = !!empty; }
       }
-      for (const [id, pos, at, rec] of d.points || []) if (now - at < HOUR && rec?.p) points.set(id, { pos, rec, at });
+      for (const [id, pos, at, rec, sk] of d.points || []) if (now - at < HOUR && rec?.p) setPoint(id, { pos, rec, at, sk: sk || "" });
+      for (const [k, pos, at, name, op, addr] of d.stations || []) stations.set(k, { pos, at, name, op, addr });
     } catch (e) { if (e?.name !== "NotFound") log("state not read:", e.message); }
   }
   const loaded = load();
@@ -330,21 +394,36 @@ export function createChargeRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     const now = clock();
     const proxied = O.trustProxy && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?";
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
     if (limited(ip, now)) return reply(req, { error: "busy" }, 0, 429);
     if (path === "/health") {
       await keyReady;
       const ages = [...leaves.values()].filter((c) => c.at && !c.empty).map((c) => now - c.at);
+      const count = (f) => [...stations.values()].filter(f).length;
       return reply(req, { ok: true, key: !!key, mode: O.bulk ? "bulk" : "grid", reads: stats.reads, fails: stats.fails, refused: stats.refused, lastStatus: stats.lastStatus,
         hour: sent.length, perHour: O.perHour, paused: now < pausedUntil ? Math.round((pausedUntil - now) / 1000) : 0, points: points.size,
         cells: leaves.size, read: ages.length, oldest: ages.length ? Math.round(Math.max(...ages) / 1000) : null, newest: ages.length ? Math.round(Math.min(...ages) / 1000) : null,
-        wanted: [...leaves.values()].filter((c) => now - c.wanted < 3 * MINUTE).length }, 0);
+        wanted: [...leaves.values()].filter((c) => now - c.wanted < 3 * MINUTE).length,
+        // (how many stations E-Control gave with a name, an operator, an address: what the matching by position has)
+        stations: stations.size, named: count((m) => m.name), withOperator: count((m) => m.op), withAddress: count((m) => m.addr),
+        withId: [...stations.keys()].filter((k) => k[0] === "i").length }, 0);
     }
     if (path !== "/charge") return reply(req, { error: "not here" }, 60, 404);
     // (only our own map pages: a request without their Origin is not answered; local/serve.mjs, same-origin, sets none)
     if (O.origins.length && !allowed(req)) return reply(req, { error: "only for maps.nenaj.at" }, 0, 403);
     await loaded;
     const q = url.searchParams;
+    // (near=1: the map matches E-Control's stations to its own by position, so the answer also names, per E-Control
+    // station, where it is, its name, operator and address and its points ("st"), and at= alone asks for the points
+    // within NEAR metres of each place. Without near=1 the answer is exactly what it was before)
+    const near = q.get("near") === "1";
+    const out = (found, used) => {
+      const a = answer(found, used, now);
+      if (near) a.st = groupsOf(found);
+      return reply(req, a, a.wait ? 5 : 30);
+    };
     if (q.has("bbox")) {
       const b = q.get("bbox").split(",").map(Number);
       if (b.length !== 4 || !b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1]) return reply(req, { error: "bbox=west,south,east,north" }, 60, 400);
@@ -352,31 +431,40 @@ export function createChargeRelay(opts = {}) {
       const used = leavesIn(b);
       for (const c of used) c.wanted = now;
       const found = [...points].filter(([, p]) => inBox(p.pos, b));
-      { const a = answer(found, used, now); return reply(req, a, a.wait ? 5 : 30); }
+      return out(found, used);
     }
-    if (q.has("evse")) {
-      const ids = q.get("evse").split(",").map((s) => s.trim()).filter(Boolean);
-      if (!ids.length || ids.length > 30 || ids.some((s) => s.length > 64)) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
-      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1")
-      const found = [];
+    if (q.has("evse") || (near && q.has("at"))) {
+      const ids = (q.get("evse") || "").split(",").map((s) => s.trim()).filter(Boolean);
+      // (an id as a station has it: country, operator and the station's own part, "AT*VNA*E1120570008", as the page
+      // sends them (site/charging.mjs). A shorter one, "AT" or "AT*VNA", would be the beginning of a whole operator's
+      // or the whole country's points, far more than the view a map may ask for)
+      const whole = (s) => { const parts = s.split("*"); return parts.length >= 3 && parts.every(Boolean); };
+      if ((!ids.length && !near) || ids.length > 30 || ids.some((s) => s.length > 64 || !whole(s))) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
+      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1";
+      // at most 60 of those per id, a station's points and no more)
+      const found = new Map();
       for (const id of ids) {
         const own = points.get(id);
-        if (own) found.push([id, own]);
+        if (own) found.set(id, own);
         const pre = id + "*";
-        for (const [k, p] of points) if (k.startsWith(pre)) found.push([k, p]);
+        let n = 0;
+        for (const [k, p] of points) if (k.startsWith(pre)) { found.set(k, p); if (++n >= 60) break; }
       }
-      const used = new Set();
-      for (const [, p] of found) { const c = p.pos && leafAt(p.pos); if (c) used.add(c); }
+      const used = new Set(), at = [];
       for (const pair of (q.get("at") || "").split(";").slice(0, 30)) {
         const p = pair.split(",").map(Number);
-        if (p.length === 2 && p.every(Number.isFinite)) { const c = leafAt(p); if (c) used.add(c); }
+        if (p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90) at.push(p);
       }
+      if (!ids.length && !at.length) return reply(req, { error: "evse=id,id or at=lon,lat;lon,lat with near=1" }, 60, 400);
+      if (near) for (const p of at) for (const [k, v] of pointsNear(p)) found.set(k, v);
+      for (const p of found.values()) { const c = p.pos && leafAt(p.pos); if (c) used.add(c); }
+      for (const p of at) { const c = leafAt(p); if (c) used.add(c); }
       for (const c of used) c.wanted = now;
-      { const a = answer(found, [...used], now); return reply(req, a, a.wait ? 5 : 30); }
+      return out([...found], [...used]);
     }
     return reply(req, { error: "bbox= or evse=" }, 60, 400);
   }
-  return { handle, tick, save, loaded, _busy: () => busy, close() { clearInterval(loop); clearInterval(saver); }, _points: points, _leaves: leaves, _stats: stats, _sent: sent };
+  return { handle, tick, save, loaded, _busy: () => busy, close() { clearInterval(loop); clearInterval(saver); }, _points: points, _stations: stations, _leaves: leaves, _stats: stats, _sent: sent };
 }
 
 /* ---------- --probe: the answer's structure, for adjusting the parser on the server (no key, no data beyond two records) ---------- */
@@ -442,6 +530,8 @@ export async function probe(paths, o = {}) {
     const st = stationsOf(j), pts = st.flatMap((s) => s.points);
     const count = (f) => { const m = {}; for (const p of pts) { const k = String(f(p)); m[k] = (m[k] || 0) + 1; } return m; };
     out(`parsed: ${st.length} stations (${st.filter((s) => s.pos).length} with a position), ${pts.length} points with an EVSE id (${pts.filter((p) => p.pos).length} with a position)`);
+    // (what the matching to the map's own stations by position has: E-Control's id, name, operator, address per station)
+    out(`station fields: id ${st.filter((s) => s.meta?.id).length}, name ${st.filter((s) => s.meta?.name).length}, operator ${st.filter((s) => s.meta?.op).length}, address ${st.filter((s) => s.meta?.addr).length} of ${st.length}`);
     // (how far the search reaches: the nearest N whatever the distance, or all within a radius; the grid's cells and
     // their split assume the first. Try a dense and a sparse place: the same count at different distances is a cap)
     const q = new URL("http://x" + path).searchParams, at = [Number(q.get("longitude")), Number(q.get("latitude"))];
