@@ -146,7 +146,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   radar, the legend, the cards and in link previews
 - Kebab shops have a new blip too, a döner spit in two colours: an orange cone of meat with two brown roasted
   grooves, the skewer's tip above it and its foot below. It replaces the sandwich, which never read as a kebab, on the
-  map, the radar, the legend, the cards, "In der Nähe", the list pages and in link previews
+  map, the radar, the legend, the cards, the list pages and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
