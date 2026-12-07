@@ -999,7 +999,7 @@ let introMoving = false;
 // box: [west, south, east, north] to load an area other than the screen (the landing spot of the start flight)
 async function loadCells(box) {
   // (none while flying along: the camera crosses a cell every few seconds, and the blips are hidden then anyway)
-  if (flying) return;
+  if (flying || inFlight()) return;
   if (introMoving && !box) return;
   if (!META || (!box && map.getZoom() < LEVELS[1] - 0.6)) return;
   const bb = map.getBounds();
@@ -9473,7 +9473,7 @@ function afterFlight() {
     if (fn) try { fn(); } catch (err) { console.warn(err); }
     if (flightWork.length) requestAnimationFrame(next); else afterFlight.on = false;
   };
-  requestAnimationFrame(next);
+  setTimeout(() => requestAnimationFrame(next), 400);
 }
 const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
   zoom: null, pitch: null, camH: null, blend: 1, from: null, cam: null, px: 0, hidden: true };
@@ -9639,7 +9639,12 @@ function navFrame(ts) {
     }
   }
   // (through the middle of the flight in the map asks for no new tiles: see navTiles)
-  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
+  // (held to the landing now, with short pulses from 40 to 65 % of the way: the tiles near the landing come in while
+  // the move is in its middle, spread over a few frames, and its last third has nothing new to work through. Released
+  // at 68 %, they all came in its slowest part, and with them the closer-than-the-tiles-go copies of every tile as the
+  // zoom passed 15: frames of 100 ms and more just before the end on a phone. The landing view's own come at rest)
+  const I = glide.intro, pulse = !!I && glide.blend > 0.4 && glide.blend < 0.65 && Math.floor(I.t / 0.12) % 2 === 0;
+  navTiles(!!I?.hold && I.t > 0.05 && !pulse);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
