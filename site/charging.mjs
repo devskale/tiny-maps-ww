@@ -136,8 +136,12 @@ function assign(groups) {
       for (const id of m.ids) m.st.ex.add(id);
       m.st.ec ??= [];
       if (!m.st.ec.some((e) => e[0] === g[0] && e[1] === g[1])) m.st.ec.push(g);
-    } else if (m.ids.length) only.set(key, { g });
+    } else if (m.ids.length) {
+      // (E-Control has it, OSM does not: a station of its own on the map, named and placed as E-Control gives it)
+      only.set(key, { g, key, st: { only: true, pos: [g[0], g[1]], name: g[2], op: g[3], addr: g[4], evse: [], ex: new Set(m.ids), ec: [g], sockets: [], points: m.ids.length, flag: "" } });
+    }
   }
+  ringsSoon();
 }
 export const title = (st) => st.name || st.addr.split(",")[0] || st.op || C.tr("Ladestation");
 // (a point with two plugs comes from the relay as "ccs+chademo")
@@ -279,6 +283,7 @@ export function cardOff() {
   clearInterval(card.timer); card.timer = 0; card.st = null; card.place = null;
   document.getElementById("cardCharge")?.remove();
   document.getElementById("card")?.classList.remove("has-charge");
+  if (onlyPanel) onlyPanel.hidden = true;
 }
 async function refreshCard() {
   if (!card.st || document.hidden) return;
@@ -349,9 +354,9 @@ function renderCard(s, loading) {
   const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
   if (where) parts.push(el("p", "card-row", where));
   // (the status matched by position: the E-Control station(s) it comes from, named as E-Control names them)
-  if (s && !s.none && st.ec?.length) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")));
+  if (s && !s.none && st.ec?.length && !st.only) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")));
   // (E-Control's data on the card, the current reading or one too old: their logo, the source and the disclaimers)
-  if (s && !s.none) parts.push(source(s.at));
+  if ((s && !s.none) || st.only) parts.push(source(s && !s.none ? s.at : 0));
   box.replaceChildren(...parts);
 }
 
@@ -706,6 +711,14 @@ function ringLayer() {
   if (map.getSource("ev-ring")) return map.getSource("ev-ring");
   for (const k of ["free", "busy", "out"]) if (!map.hasImage("ev-ring-" + k)) map.addImage("ev-ring-" + k, ringImage(k), { pixelRatio: 2 });
   map.addSource("ev-ring", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  // (E-Control's stations that none of ours matches: a charger blip of their own, from zoom 12, tapped for their card)
+  map.addSource("ev-only", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: "ev-only", type: "symbol", source: "ev-only", minzoom: 12,
+    layout: { "icon-image": "cat-laden", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78], "icon-allow-overlap": true } },
+  map.getLayer("pois-hover") ? "pois-hover" : undefined);
+  map.on("click", "ev-only", (e) => { const k = e.features?.[0]?.properties?.k; if (k && only.has(k)) openOnly(only.get(k)); });
+  map.on("mouseenter", "ev-only", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "ev-only", () => { map.getCanvas().style.cursor = ""; });
   // (the blips' own size; over the blips, under the hover copy of a blip; never pushing a blip aside)
   map.addLayer({ id: "ev-ring", type: "symbol", source: "ev-ring",
     layout: { "icon-image": ["concat", "ev-ring-", ["get", "s"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
@@ -734,8 +747,52 @@ async function paintRings() {
     const s = stateOf(seenStatus(st));
     if (s !== "unknown") features.push({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { s, h: f.properties.h || 0 } });
   }
+  // (E-Control's own stations in view, with their rings; while the charging kind is picked or all kinds are shown)
+  const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], ours = [];
+  // (chargers shown: the charging kind picked, or the map draws charger blips in this view)
+  if (picked || drawn.length) {
+    for (const o of only.values()) {
+      const [x, y] = o.st.pos;
+      if (x < view[0] || x > view[2] || y < view[1] || y > view[3]) continue;
+      ours.push({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { k: o.key } });
+      const s = stateOf(seenStatus(o.st));
+      if (s !== "unknown" && map.getZoom() >= 12) features.push({ type: "Feature", geometry: { type: "Point", coordinates: [x, y] }, properties: { s, h: 0 } });
+    }
+  }
+  map.getSource("ev-only").setData({ type: "FeatureCollection", features: ours });
   src.setData({ type: "FeatureCollection", features });
-  mapCredit(features.length > 0);
+  mapCredit(features.length > 0 || (ours.length > 0 && map.getZoom() >= 12));
+}
+
+/* ---------- an E-Control station OSM does not have: its card in a panel of its own (the map's card is app.js's) ---------- */
+let onlyPanel = null;
+function openOnly(o) {
+  cardOff();
+  if (!onlyPanel) {
+    onlyPanel = el("section", "charge-sheet charge-only"); onlyPanel.id = "chargeOnly";
+    onlyPanel.setAttribute("role", "dialog"); onlyPanel.setAttribute("aria-labelledby", "chargeOnlyTitle");
+    document.body.append(onlyPanel);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && !onlyPanel.hidden) closeOnly(); });
+  }
+  const head = el("header", "charge-head"), titles = el("div");
+  const h = el("h2", "", o.st.name || o.st.addr || C.tr("Ladestation")); h.id = "chargeOnlyTitle";
+  titles.append(el("span", "charge-label", [C.tr("Ladestation"), o.st.op].filter(Boolean).join(", ")), h);
+  const close = el("button", "charge-close"); close.type = "button"; close.innerHTML = CLOSE;
+  close.setAttribute("aria-label", C.tr("Schließen")); close.title = C.tr("Schließen");
+  close.addEventListener("click", closeOnly);
+  head.append(titles, close);
+  const body = el("div", "charge-card");
+  const go = el("button", "charge-stop", C.tr(C.navOn() ? "Als neues Ziel" : "Hinfahren")); go.type = "button";
+  go.addEventListener("click", async () => { closeOnly(); if (C.navOn()) await C.navGoal(o.st.pos, title(o.st)); else C.setGoal(o.st.pos, title(o.st)); });
+  onlyPanel.replaceChildren(head, body, go);
+  onlyPanel.hidden = false;
+  card.st = o.st; card.box = body; card.place = null; card.named = true; card.quick = 0;
+  renderCard(null, !!C.live);
+  if (C.live) { refreshCard(); card.timer = setInterval(refreshCard, EVERY); }
+}
+function closeOnly() {
+  if (onlyPanel) onlyPanel.hidden = true;
+  if (card.st?.only) { clearInterval(card.timer); card.timer = 0; card.st = null; card.box = null; }
 }
 // on, the charging kind picked: the view asked for (see above); off: nothing asked, the rings from what is read
 export async function showBlips(on, force) {

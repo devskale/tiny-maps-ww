@@ -310,6 +310,12 @@ name, operator and address, and matches them to its own in `makeMatcher` (`site/
   brought the station: the page holds all of `laden.json`.
 - The card of a station matched by position names the E-Control station(s) it got the status from, as E-Control
   names them ("E-Control: label, operator, address"), so a wrong match is easy to see and report.
+- **E-Control's stations that none of ours matches** get a charger blip of their own (layer `ev-only`, from zoom 12,
+  only where the map shows chargers: the charging kind picked, or charger blips drawn in the view), with their ring.
+  Tapped, a panel like the card: E-Control's name, "Ladestation, operator", status, plugs, price, address, E-Control's
+  logo, "Datenquelle: E-Control" (always, as the station itself is their data) and the disclaimers, and "Hinfahren".
+  They come only from what the relay answered for a view, card or list (nothing kept in a file). The map's own card
+  belongs to `app.js`, so this is a panel of `charging.mjs`; opening another card closes it.
 
 **Coverage.** `scripts/charge_coverage.mjs <state.json>` counts, with the same matcher, the share of our public
 stations with a live status by EVSE id only and with the matching by position, for Austria and Vienna (bounding
