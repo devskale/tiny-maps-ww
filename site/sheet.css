@@ -3,6 +3,8 @@
    grip above it the handle), .sheet-body (the only part that scrolls) and .sheet-foot (its action, a row of its own
    under the body: nothing scrolls past below it). Each surface's look stays in its own stylesheet */
 
+/* the full stop: every sheet ends there at its tallest, under the title bar */
+:root { --sheet-full: calc(100% - 70px - env(safe-area-inset-top, 0px)); }
 /* a sheet on top of the others (a question, the report, the share menu): on a phone a scrim lies right under it */
 .sheet-scrim { display: none; }
 /* a computer: a panel moved by its head follows the pointer at once */
