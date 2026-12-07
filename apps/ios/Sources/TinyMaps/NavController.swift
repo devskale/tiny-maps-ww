@@ -42,6 +42,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private var queue: [(text: String, url: URL?, cue: Bool, why: String)] = []
     /// sentences waiting for the page's clip (asked for when the move came up without one), until their deadline
     private var awaiting: [String: (cue: Bool, task: Task<Void, Never>)] = [:]
+    /// every sentence goes once: when one was started (with either voice) in the last two minutes, the same sentence
+    /// again, its clip coming late or the page saying it as well, is dropped
+    private var started: [String: Date] = [:]
     private var speaking = false
     private let clipDir = FileManager.default.temporaryDirectory.appendingPathComponent("nav-clips", isDirectory: true)
 
@@ -103,6 +106,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         lang = m["lang"] as? String ?? "de-AT"
         rerouted = nil
         muted = false
+        started.removeAll()
         location.activityType = profile == .car ? .automotiveNavigation : profile == .bike ? .fitness : .otherNavigation
         startLocation()
         toPage?(["kind": "nav.started"])
@@ -222,6 +226,15 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     private func say(_ text: String, url: URL?, cue: Bool, why: String) {
         guard !muted else { return }
+        let now = Date()
+        started = started.filter { now.timeIntervalSince($0.value) < 120 }
+        if started[text] != nil {
+            NSLog("tiny maps voice: dropped (said already): %@", text)
+            return
+        }
+        started[text] = now
+        // (a sentence waiting for its clip is not said twice either)
+        awaiting.removeValue(forKey: text)?.task.cancel()
         queue.append((text, url, cue, why))
         if !speaking { playNext() }
     }

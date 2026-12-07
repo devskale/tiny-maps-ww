@@ -17,7 +17,8 @@ struct TinyMapsApp: App {
             MapView(page: page)
                 .ignoresSafeArea()
                 .background(Color(uiColor: WebCoordinator.sea).ignoresSafeArea())
-                .preferredColorScheme(page.night ? .dark : .light)
+                // the clock in white: in the app the page lays a dark veil under the status bar (app.css .top-tint)
+                .preferredColorScheme(.dark)
                 // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
                 .onOpenURL { page.link = $0 }
                 .sheet(item: Bindable(page).sheet) { SheetView(sheet: $0) }
