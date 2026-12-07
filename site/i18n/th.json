@@ -652,7 +652,10 @@
   "Als Navigations-App": "เป็นแอปนำทาง",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "การนำทางและการโดยสารยังพูดต่อ แม้ iPhone อยู่ในกระเป๋า เพลงจะเบาลงครู่หนึ่ง",
   "iPhone-Stimme verwenden": "ใช้เสียงของ iPhone",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "เสียงของ Apple จะพูดแทน tiny voca ฟังดูต่างออกไปและออกเสียงชื่อสถานที่และถนนบางชื่อผิด"
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "เสียงของ Apple จะพูดแทน tiny voca ฟังดูต่างออกไปและออกเสียงชื่อสถานที่และถนนบางชื่อผิด",
+  "Nur Aussicht": "ดูวิวอย่างเดียว",
+  "Alles wieder zeigen": "แสดงทั้งหมดอีกครั้ง",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "ดูวิวอย่างเดียว แตะที่ภาพเพื่อแสดงทั้งหมดอีกครั้ง"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

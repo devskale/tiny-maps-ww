@@ -651,7 +651,10 @@
   "Als Navigations-App": "Kao aplikacija za navigaciju",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija i vožnja nastavljaju da govore i sa iPhone-om u džepu. Muzika se na trenutak utiša.",
   "iPhone-Stimme verwenden": "Koristi glas iPhone-a",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Umesto tiny voca govori Apple-ov glas. Zvuči drugačije i neka imena mesta i ulica izgovara pogrešno."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Umesto tiny voca govori Apple-ov glas. Zvuči drugačije i neka imena mesta i ulica izgovara pogrešno.",
+  "Nur Aussicht": "Samo pogled",
+  "Alles wieder zeigen": "Prikaži sve ponovo",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo pogled. Dodirni pogled da ponovo prikažeš sve."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

@@ -1049,7 +1049,7 @@ export function createRoom(gl, { family, parts }) {
 // the field of view in the cab: about 58 degrees high on a wide screen, wider on an upright one so the windscreen keeps
 // some 75 degrees across, at most 84 (as the cockpit: wider costs the map more than it shows)
 const cabFov = (k) => Math.min(84, Math.max(58, (2 * Math.atan(Math.tan(37.5 * R) / k)) / R));
-export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
+export function attach({ map, ride, vehicles, tr = (s) => s, test = false, onMode = () => {} }) {
   const r0 = ride(), V0 = vehicles();
   const probe = V0?.cabAt?.(r0.key, { part: 0, back: 1, h: 2 });
   // (a family only for Wien's own vehicles (local): not for another city's tram that runs as a ULF B)
@@ -1075,7 +1075,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       const f = famOf(p);
       // (the vehicle turned at its terminus into a trip of a type without a cab: the view as before)
       if (!f) return null;
-      if (f !== fam) { fam = f; st.rebuild = true; }
+      if (f !== fam) { fam = f; st.rebuild = true; if (ctl.mode === "inside" && !FAMILIES[fam].inside) ctl.mode = "cab"; tell(); }
       st.at = p;
       return p;
     },
@@ -1130,13 +1130,11 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
     setMode(m) {
       if (m === ctl.mode || (m === "inside" && !FAMILIES[fam].inside)) return;
       ctl.mode = m;
-      for (const b of chip.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
-      paintChip();
+      tell();
       map.triggerRepaint();
     },
     detach() {
       turn(false);
-      chip.remove(); removeEventListener("resize", paintChip);
       try { if (map.getLayer(LAYER)) map.removeLayer(LAYER); } catch {}
       map.off("styledata", top);
       box.removeEventListener("wheel", wheel, true);
@@ -1153,41 +1151,14 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       st.hiddenKey = null;
       try { map.setVerticalFieldOfView(st.fov0); } catch {}
     }
-    fold(on);
-    chip.hidden = !on || !FAMILIES[fam].inside; paintChip();
+    tell();
     map.triggerRepaint();
   }
-  // the switch between the driver's cab and the passenger room (designed in Bogen, "Fahrerstände und Innenräume"):
-  // two pressed-or-not buttons under the ride's sign, in the app's own type and dark glass, shown while the cab is on.
-  // Styled through the CSSOM (the pages' content security policy allows no style elements of their own); on a phone
-  // at the left under the sign, else in the middle under it
-  const chip = document.createElement("div");
-  chip.className = "cab-switch"; chip.hidden = true; chip.setAttribute("role", "group");
-  Object.assign(chip.style, { position: "absolute", zIndex: "6", display: "flex", background: "var(--hud-solid, rgb(9 15 26 / .94))", boxShadow: "0 6px 18px rgb(10 18 30 / .4)" });
-  const paintChip = () => {
-    const phone = innerWidth <= 700;
-    Object.assign(chip.style, phone ? { top: "calc(env(safe-area-inset-top, 0px) + 196px)", left: "12px", transform: "none" } : { top: "calc(max(14px, env(safe-area-inset-top, 0px)) + 84px)", left: "50%", transform: "translateX(-50%)" });
-    chip.style.display = chip.hidden ? "none" : "flex";
-    for (const b of chip.children) Object.assign(b.style, { border: "0", margin: "0", padding: phone ? "10px 12px" : "11px 16px", color: "var(--fg, #E8ECF0)", font: `700 ${phone ? 14 : 15}px/1 var(--font-ui, "Barlow Condensed", sans-serif)`, letterSpacing: ".08em", textTransform: "uppercase", cursor: "pointer", background: b.getAttribute("aria-pressed") === "true" ? "rgb(255 255 255 / .16)" : "transparent" });
-  };
-  for (const [m, label] of [["cab", "Führerstand"], ["inside", "Fahrgastraum"]]) {
-    const b = document.createElement("button");
-    b.type = "button"; b.dataset.mode = m; b.textContent = tr(label); b.setAttribute("aria-pressed", String(m === ctl.mode));
-    b.addEventListener("click", (e) => { e.stopPropagation(); ctl.setMode(m); });
-    chip.append(b);
-  }
-  paintChip();
-  addEventListener("resize", paintChip);
-  (document.getElementById("app") || document.body).append(chip);
-  // on a phone the ride's card folds to its head while the cab is on, as the cockpit's strip does (the desk is in the
-  // screen's lower half), and unfolds after; the person's own choice for the card is kept as it was
-  function fold(on) {
-    const b = document.getElementById("cardFold"), card = document.getElementById("card");
-    if (!b || !card) return;
-    const keep = () => { const was = localStorage.getItem("tv-ride-fold"); b.click(); if (was == null) localStorage.removeItem("tv-ride-fold"); else localStorage.setItem("tv-ride-fold", was); };
-    if (on && innerWidth < 700 && !card.classList.contains("ride-fold")) { keep(); st.folded = true; }
-    else if (!on && st.folded) { if (card.classList.contains("ride-fold")) keep(); st.folded = false; }
-  }
+  // the switch between the driver's cab and the passenger room lives in the ride's card (app.js, the ride row's
+  // square with a seat, Bogen "Mitfahren: Fahrersicht und nur Aussicht"): told whether the cab is on, whether this
+  // family has a passenger room and which of the two is shown. The ride's card folding to its head in the driver's
+  // view is app.js's too (for every vehicle, with a cab or without)
+  const tell = () => onMode({ on: st.on, inside: !!FAMILIES[fam].inside, mode: ctl.mode });
   // the layer: made in its first frame inside the map's drawing (the map puts its state back after a layer's frame)
   const LAYER = "cab3d";
   map.addLayer({ id: LAYER, type: "custom", renderingMode: "3d",
