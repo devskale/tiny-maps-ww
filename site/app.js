@@ -9291,6 +9291,13 @@ document.addEventListener("visibilitychange", () => {
   for (const c of allAudio()) (document.hidden ? c.suspend() : c.resume())?.catch?.(() => {});
   if (document.hidden) try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
 });
+// (back on the page after the phone was locked: iOS keeps the audio "interrupted" or suspended and lets it start again only
+// inside a touch, so the resume above may be refused. The first touch back on the page resumes every context that is not
+// running; without it the voice, the sirens and the cabin stayed silent until a reload)
+for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, () => {
+  if (document.hidden) return;
+  for (const c of allAudio()) if (c.state !== "running") c.resume()?.catch?.(() => {});
+}, { capture: true, passive: true });
 addEventListener("pagehide", () => {
   try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
   for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
@@ -9659,7 +9666,9 @@ async function playQueue() {
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
         if (!voice.on || (voice.gen || 0) !== gen) break;
         if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
-        if (voice.ctx.state === "suspended") await voice.ctx.resume();
+        // (a context iOS still holds "interrupted" after the lock screen can leave resume() unsettled for good, and the
+        // queue stayed busy with it: no sentence was ever said again. Given a second, then on; the next touch resumes it)
+        if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
         // a navigation cue rings first: two short bell notes, the voice comes in as the second one fades
