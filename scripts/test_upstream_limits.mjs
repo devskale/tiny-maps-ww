@@ -5,6 +5,9 @@
 //    never a 502 that would send the map to the Worker; a 429 of a service pauses it for as long as it says, and its
 //    load does not move onto another service; the Wiener Linien's "Abfragelimit erreicht" (316) counts as one; a
 //    failing service is asked once more, a refusing one is not.
+// 2. The Worker on Cloudflare (MODE edge): every question to the relay first, whatever the relay answers is the
+//    answer (also 429 and 502); the services only while the relay cannot be reached, then wide apart and never
+//    Nominatim.
 import { createApiRelay, upstreamFetch, memoryCache, SERVICES } from "../relay/api.mjs";
 
 let fails = 0;
@@ -74,6 +77,78 @@ async function service(u) {
   r = await ask("/api/live2?rbl=1,2"); await r.body?.cancel();
   ok(r.status === 429 && of("www.wienerlinien.at", n0).length === 1, "then the Wiener Linien rest: asked once in all, not retried", `(${of("www.wienerlinien.at", n0).length})`);
   relay.close();
+}
+
+/* ---------- 2. the Worker on Cloudflare ---------- */
+{
+  const store = new Map();
+  const cache = {
+    async match(r) { const e = store.get(r.url); return e && e.until > Date.now() ? new Response(e.body, e.init) : undefined; },
+    async put(r, res) { const age = Number(/max-age=(\d+)/.exec(res.headers.get("Cache-Control") || "")?.[1] || 0); if (age) store.set(r.url, { body: await res.text(), init: { status: res.status, headers: [...res.headers] }, until: Date.now() + age * 1000 }); },
+  };
+  Object.defineProperty(globalThis.caches, "default", { value: cache, configurable: true });
+  let relayMode = "up";
+  const relayAsked = [];
+  globalThis.fetch = async (input, init) => {
+    const u = new URL(input instanceof Request ? input.url : String(input));
+    if (u.hostname === "relay.test") {
+      relayAsked.push({ path: u.pathname + u.search, origin: new Headers(init?.headers).get("Origin") });
+      if (relayMode === "gone") throw new TypeError("connection refused");
+      if (relayMode === "tunnel") return new Response("<html>error 1033</html>", { status: 530 });
+      if (relayMode === "busy") return json({ error: "busy" }, 429, { "X-Api": "relay", "Cache-Control": "no-store", "Retry-After": "10" });
+      if (relayMode === "502") return json([], 502, { "X-Api": "relay", "Cache-Control": "no-store" });
+      return json([{ name: "from the relay", pos: [16.37, 48.2] }], 200, { "X-Api": "relay", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" });
+    }
+    return service(u);
+  };
+  const { default: worker } = await import("../worker.js?edge");
+  const env = { API_GATE: "edge", API_RELAY: "https://relay.test" };
+  const waits = [];
+  const ctx = { waitUntil(p) { waits.push(p); } };
+  let ipN = 0;
+  const ask = async (path) => {
+    const res = await worker.fetch(new Request("https://maps.nenaj.at" + path, { headers: { "Sec-Fetch-Site": "same-origin", "CF-Connecting-IP": `203.0.113.${++ipN}` } }), env, ctx);
+    await Promise.all(waits.splice(0));
+    return res;
+  };
+  const direct = (from) => asked.slice(from);
+
+  let n0 = asked.length;
+  let r = await ask("/api/geocode?q=Graben&lang=de");
+  let j = await r.json();
+  ok(r.status === 200 && j[0]?.name === "from the relay" && direct(n0).length === 0, "a question goes to the relay, no service asked from the Worker");
+  ok(relayAsked[0]?.origin === "https://maps.nenaj.at" && !r.headers.get("Access-Control-Allow-Origin"), "asked as the map, its CORS header not passed on");
+  r = await ask("/api/geocode?q=Graben&lang=de"); await r.body?.cancel();
+  ok(relayAsked.length === 1, "the same question again: from this data centre's cache");
+  // world.nenaj.at's tabs: the relay hears scope=world
+  await (await worker.fetch(new Request("https://world.nenaj.at/api/geocode?q=Times&lang=en", { headers: { "Sec-Fetch-Site": "same-origin" } }), env, ctx)).body?.cancel();
+  ok(/scope=world/.test(relayAsked.at(-1).path), "a question from world.nenaj.at reaches the relay with scope=world", relayAsked.at(-1).path);
+
+  relayMode = "busy";
+  r = await ask("/api/geocode?q=Stephansplatz&lang=de"); await r.body?.cancel();
+  ok(r.status === 429 && direct(n0).length === 0, "the relay says busy: busy, the services are not asked instead", `(${r.status})`);
+  relayMode = "502";
+  r = await ask("/api/geocode?q=Karlsplatz&lang=de"); await r.body?.cancel();
+  ok(r.status === 502 && direct(n0).length === 0, "the relay's service fails: that answer, the services are not asked instead", `(${r.status})`);
+
+  // the tunnel's own error page: the relay cannot be reached; the Worker asks Photon itself, and not the relay for a minute
+  relayMode = "tunnel";
+  const rk = relayAsked.length;
+  r = await ask("/api/geocode?q=Schwedenplatz&lang=de"); j = await r.json();
+  ok(r.status === 200 && j[0]?.name === "Schwedenplatz" && direct(n0).some((a) => a.host === "photon.komoot.io"), "the relay unreachable (tunnel error): Photon asked from the Worker");
+  relayMode = "gone";
+  n0 = asked.length;
+  r = await ask("/api/geocode?q=nomisearch&lang=de"); await r.body?.cancel();
+  ok(r.status === 429 && !direct(n0).some((a) => a.host === "nominatim.openstreetmap.org"), "Photon failing on the Worker: busy, never Nominatim from Cloudflare", `(${r.status})`);
+  ok(relayAsked.length === rk + 1, "the relay not asked again within the minute", `(${relayAsked.length - rk})`);
+
+  // asking Photon itself: a second apart at least, a queue of more than 2.5 s is busy
+  n0 = asked.length;
+  const many = await Promise.all(["Aa", "Bb", "Cc", "Dd", "Ee"].map((q) => ask(`/api/geocode?q=${q}rstrasse&lang=de`)));
+  const pt = direct(n0).filter((a) => a.host === "photon.komoot.io").map((a) => a.t), pg = pt.slice(1).map((t, i) => t - pt[i]);
+  const ms = many.map((x) => x.status);
+  ok(pg.every((g) => g >= 990) && ms.includes(429) && !ms.includes(502), "Photon from the Worker: a second apart, the rest busy", `(gaps ${pg.join(", ")} ms, ${JSON.stringify(ms)})`);
+  for (const x of many) await x.body?.cancel();
 }
 
 console.log(fails ? `${fails} failed` : "all passed");

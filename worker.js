@@ -92,6 +92,10 @@ export default {
       // where this runs (see "towards the services"): the relay says so, Cloudflare's runtime names itself
       MODE = env?.API_GATE === "relay" ? "relay"
         : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
+      if (MODE === "edge" && env?.API_RELAY) {
+        const relayed = await viaRelay(url, env, ctx);
+        if (relayed) return relayed;
+      }
     }
     // world.nenaj.at, the world's former address: everything but the interfaces (tabs still open there use them)
     // hands over to maps.nenaj.at. The page itself carries this browser's favourites and settings along (site/move.js);
@@ -259,9 +263,10 @@ async function trip(url, ctx) {
    How hard this file may ask depends on where it runs (MODE, set with every request):
    - "relay": relay/api.mjs on my own server (env.API_GATE=relay). One process for every visitor: its fetch
      (upstreamFetch) spaces and caps each service for everyone together, so here only the pauses a service asks for.
-   - "edge": the Cloudflare Worker. Its isolates share no memory, so no cap kept here holds for everyone: spaced
-     wider than anywhere else, and never Nominatim: its "absolute maximum of 1 request per second" is for the whole
-     application, which many isolates could not keep.
+   - "edge": the Cloudflare Worker. Its isolates share no memory, so no cap kept here holds for everyone: each /api/
+     question goes to the relay (env.API_RELAY, viaRelay below), and the services are asked from here only while the
+     relay cannot be reached. Then spaced wider than anywhere else, and never Nominatim: its "absolute maximum of 1
+     request per second" is for the whole application, which many isolates could not keep.
    - "own": the program on your own computer and the apps (worker.js in the page): one person, the spacing below.
    Each request books its own time slot, a set gap after the last one; when the queue is longer than `wait` ms it is
    turned away (Busy) instead of piling up. A service that answers 429 (or 503 with a Retry-After) is not asked again
@@ -327,6 +332,36 @@ async function wlJson(res, host = "www.wienerlinien.at") {
 const busyOr = (fallback) => (e) => { if (e instanceof Busy) throw e; return fallback; };
 // how long a live answer is kept: on Cloudflare, asking the services itself, a little longer
 const liveAge = (s) => (MODE === "edge" ? Math.max(s, 30) : s);
+
+/* The Worker's /api/ on Cloudflare: every question to the relay first (env.API_RELAY, api.nenaj.at: relay/api.mjs,
+   the same file with caps for everyone together), its answer kept in this data centre's cache as long as it says.
+   Whatever the relay answers is the answer, a refusal or a failing service too. Only when the relay cannot be reached
+   (no connection, no answer in time, or not the relay answering: the tunnel's own error page) the Worker asks the
+   services itself, and then does not try the relay again for a minute. */
+const RELAY = { downUntil: 0 };
+const RELAYED = new Set(["/api/departures", "/api/trip", "/api/route", "/api/geocode", "/api/reverse", "/api/stoerungen", "/api/raeder", "/api/baustellen", "/api/fahrzeug", "/api/live", "/api/live2"]);
+async function viaRelay(url, env, ctx) {
+  if (!RELAYED.has(url.pathname) || Date.now() < RELAY.downUntil) return null;
+  const q = new URLSearchParams(url.search);
+  // (world.nenaj.at's tabs ask without scope=world: the relay hears it from the address)
+  if (worldScope(url)) q.set("scope", "world");
+  q.sort();
+  const qs = q.toString() ? "?" + q : "";
+  const key = new Request(`https://cache.local/relay1${url.pathname.slice(4)}${qs}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const down = () => { RELAY.downUntil = Date.now() + 60000; return null; };
+  let r;
+  try {
+    r = await fetch(String(env.API_RELAY).replace(/\/+$/, "") + url.pathname + qs,
+      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(/^\/api\/(route|trip)$/.test(url.pathname) ? 12000 : 5000) });
+  } catch { return down(); }
+  if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
+  const out = new Response(r.body, r);
+  for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers", "X-Content-Type-Options"]) out.headers.delete(h);
+  if (r.ok && /max-age=[1-9]/.test(out.headers.get("Cache-Control") || "")) ctx.waitUntil(caches.default.put(key, out.clone()));
+  return out;
+}
 
 // Routes for all of Austria from the FOSSGIS OSRM servers (routing.openstreetmap.de): car, bike and foot.
 // Their policy: attribution, a real user agent and referrer, at most one request a second, no heavy use. So: only

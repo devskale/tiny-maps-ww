@@ -16,13 +16,15 @@ ask it first:
 
 - `relay/api.mjs` (Deno) imports `worker.js` unchanged and gives it what Cloudflare gives it: `caches.default`,
   `ctx.waitUntil`, `env` (`LIVE_EVERY`, `LIVE_FRESH` and `API_GATE=relay`: `worker.js` has no keys or other bindings
-  for `/api/`; `wrangler.jsonc` has `ASSETS` and these two vars, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
+  for `/api/`; `wrangler.jsonc` has `ASSETS`, these two vars and `API_RELAY`, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
   used by `/api/`), and a request as from the map itself (`maps.localhost`: `worker.js`'s own origin checks pass. Not
   `world.localhost` for world.nenaj.at, which `worker.js` would scope to the world by its host: one address must be one
   answer whichever page asks, since Cloudflare's cache keeps one copy; the world's pages say `scope=world` themselves).
 - `site/app.js` `apiFetch()` chooses where each question goes. Every `/api/` call of the page goes through it.
-- The Worker's `/api/` stays as it is and is the fallback: on Cloudflare it spaces the services wider and never asks
-  Nominatim (docs/upstream-limits.md). Nothing changes for the pages and files.
+- The Worker's `/api/` is the fallback, and since 2026-12-07 it hands every question on to the relay itself
+  (`worker.js` `viaRelay`, `API_RELAY` in `wrangler.jsonc`), so the relay's caps per service hold for every visitor,
+  whichever way they came. The Worker asks the services itself only while the relay cannot be reached, then wide
+  apart and never Nominatim (docs/upstream-limits.md). Nothing changes for the pages and files.
 
 ## Where a question goes (site/app.js apiFetch)
 

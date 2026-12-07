@@ -34,6 +34,8 @@
     { "pattern": "world.nenaj.at", "custom_domain": true }
   ],
   // the pace of the live readings, in seconds (see paced() in worker.js); LIVE_EVERY 0 stops them for every open page
-  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25" },
+  // API_RELAY: where the Worker's /api/ questions go first (relay/api.mjs, whose caps hold for every visitor together);
+  // the services are asked from here only while it cannot be reached (worker.js viaRelay, docs/upstream-limits.md)
+  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25", "API_RELAY": "https://api.nenaj.at" },
   "workers_dev": false
 }
