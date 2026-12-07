@@ -122,7 +122,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
   turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
 - Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
-  restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet
+  restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet.
+  The landing view's map is fetched as you tap, so the first blips show within a fraction of a second of arriving,
+  also when you tap a world city from a city page such as Vienna's
 - Voice commands while navigating, in German and English: tap the microphone in the navigation's bar and say what you
   need. "Stopp Tankstelle" (or supermarket, pharmacy, toilet, cash machine, charger) offers up to three places on the
   way with their detour in minutes, read out once and chosen with "eins", "zwei", "drei" or a tap; the destination
