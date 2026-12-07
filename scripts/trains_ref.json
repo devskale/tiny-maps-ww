@@ -840,5 +840,1732 @@
     "doors": []
    }
   ]
+ },
+ "rlICE1": {
+  "H": 3.84,
+  "floor": 1.21,
+  "cars": [
+   {
+    "label": "power car 401.0",
+    "len": 20.56,
+    "doors": []
+   },
+   {
+    "label": "2nd class 802 (1)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 802 (2)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 802 (3)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 802 (4)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 802 (5)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "service car 803.2 (2nd c",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "restaurant 804 (raised r",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "1st class 801 (1)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "1st class 801 (2)",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "power car 401.5",
+    "len": 20.56,
+    "doors": []
+   }
+  ]
+ },
+ "rlICE2": {
+  "H": 3.84,
+  "floor": 1.226,
+  "cars": [
+   {
+    "label": "power car 402",
+    "len": 20.56,
+    "doors": []
+   },
+   {
+    "label": "1st class 805.3",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "1st class 805.0",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "restaurant 807.0",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "2nd class 806.0",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 806.3",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "2nd class 806.6",
+    "len": 26.4,
+    "doors": [
+     1.36,
+     25.11
+    ]
+   },
+   {
+    "label": "cab car 808.0 (nose last",
+    "len": 26.4,
+    "doors": [
+     1.32
+    ]
+   }
+  ]
+ },
+ "rlICE2r": {
+  "H": 3.84,
+  "floor": 1.226,
+  "cars": [
+   {
+    "label": "cab car 808.0 (nose last",
+    "len": 26.4,
+    "doors": [
+     25.08
+    ]
+   },
+   {
+    "label": "2nd class 806.6",
+    "len": 26.4,
+    "doors": [
+     1.29,
+     25.04
+    ]
+   },
+   {
+    "label": "2nd class 806.3",
+    "len": 26.4,
+    "doors": [
+     1.29,
+     25.04
+    ]
+   },
+   {
+    "label": "2nd class 806.0",
+    "len": 26.4,
+    "doors": [
+     1.29,
+     25.04
+    ]
+   },
+   {
+    "label": "restaurant 807.0",
+    "len": 26.4,
+    "doors": []
+   },
+   {
+    "label": "1st class 805.0",
+    "len": 26.4,
+    "doors": [
+     1.29,
+     25.04
+    ]
+   },
+   {
+    "label": "1st class 805.3",
+    "len": 26.4,
+    "doors": [
+     1.29,
+     25.04
+    ]
+   },
+   {
+    "label": "power car 402",
+    "len": 20.56,
+    "doors": []
+   }
+  ]
+ },
+ "rlICE3": {
+  "H": 3.89,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "end car 403.0 (1st, driv",
+    "len": 25.835,
+    "doors": [
+     8.78
+    ]
+   },
+   {
+    "label": "transformer car 403.1 (1",
+    "len": 24.775,
+    "doors": [
+     1.07,
+     23.45
+    ]
+   },
+   {
+    "label": "converter car 403.2 (dri",
+    "len": 24.775,
+    "doors": [
+     1.27,
+     23.58
+    ]
+   },
+   {
+    "label": "middle car 403.3 (restau",
+    "len": 24.775,
+    "doors": [
+     10.9
+    ]
+   },
+   {
+    "label": "middle car 403.8",
+    "len": 24.775,
+    "doors": [
+     1.15,
+     23.6
+    ]
+   },
+   {
+    "label": "converter car 403.7 (dri",
+    "len": 24.775,
+    "doors": [
+     1.18,
+     23.42
+    ]
+   },
+   {
+    "label": "transformer car 403.6 (p",
+    "len": 24.775,
+    "doors": [
+     1.16,
+     23.36
+    ]
+   },
+   {
+    "label": "end car 403.5 (2nd, driv",
+    "len": 25.835,
+    "doors": [
+     17.065
+    ]
+   }
+  ]
+ },
+ "rlICE3D": {
+  "H": 4.343,
+  "floor": 1.24,
+  "cars": [
+   {
+    "label": "end car 407.0 (driven)",
+    "len": 26.035,
+    "doors": [
+     8.47
+    ]
+   },
+   {
+    "label": "transformer car 407.1 (D",
+    "len": 24.775,
+    "doors": [
+     1.29
+    ]
+   },
+   {
+    "label": "converter car 407.2 (dri",
+    "len": 24.775,
+    "doors": [
+     1.29,
+     23.61
+    ]
+   },
+   {
+    "label": "middle car 407.3 (AC pan",
+    "len": 24.775,
+    "doors": [
+     1.21
+    ]
+   },
+   {
+    "label": "middle car 407.8 (AC pan",
+    "len": 24.775,
+    "doors": [
+     1.0
+    ]
+   },
+   {
+    "label": "converter car 407.7 (dri",
+    "len": 24.775,
+    "doors": [
+     1.24,
+     23.55
+    ]
+   },
+   {
+    "label": "transformer car 407.6 (D",
+    "len": 24.775,
+    "doors": [
+     23.58
+    ]
+   },
+   {
+    "label": "end car 407.5 (driven, n",
+    "len": 26.035,
+    "doors": [
+     17.485
+    ]
+   }
+  ]
+ },
+ "rlICE3N": {
+  "H": 4.343,
+  "floor": 1.24,
+  "cars": [
+   {
+    "label": "Wagen 29 end car Apmzf 4",
+    "len": 26.035,
+    "doors": [
+     8.49
+    ]
+   },
+   {
+    "label": "Wagen 28 transformer car",
+    "len": 24.775,
+    "doors": [
+     1.2
+    ]
+   },
+   {
+    "label": "Wagen 26 converter car B",
+    "len": 24.775,
+    "doors": [
+     1.29,
+     23.63
+    ]
+   },
+   {
+    "label": "Wagen 25 service car Bpm",
+    "len": 24.775,
+    "doors": [
+     1.22
+    ]
+   },
+   {
+    "label": "Wagen 24 middle car Bpmz",
+    "len": 24.775,
+    "doors": [
+     1.37,
+     23.56
+    ]
+   },
+   {
+    "label": "Wagen 23 converter car B",
+    "len": 24.775,
+    "doors": [
+     1.14,
+     23.29
+    ]
+   },
+   {
+    "label": "Wagen 22 transformer car",
+    "len": 24.775,
+    "doors": [
+     1.3,
+     23.57
+    ]
+   },
+   {
+    "label": "Wagen 21 end car Bpmdzf ",
+    "len": 26.035,
+    "doors": [
+     17.615000000000002
+    ]
+   }
+  ]
+ },
+ "rlICE4": {
+  "H": 3.87,
+  "floor": 1.22,
+  "cars": [
+   {
+    "label": "x1 end car 7812.2 (cab)",
+    "len": 29.106,
+    "doors": [
+     8.48,
+     27.65
+    ]
+   },
+   {
+    "label": "x2 powercar 3412.7",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "x3 middle car 3812.2 (pa",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "x4 powercar 3412.2",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "x5 powercar 7412.2 servi",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "x6 restaurant 8812.2",
+    "len": 28.75,
+    "doors": []
+   },
+   {
+    "label": "x7 end car 6812.2 (cab, ",
+    "len": 29.106,
+    "doors": [
+     1.46,
+     20.63
+    ]
+   }
+  ]
+ },
+ "rlICE4x12": {
+  "H": 3.87,
+  "floor": 1.22,
+  "cars": [
+   {
+    "label": "1 end car 5812 (2nd, cab",
+    "len": 29.106,
+    "doors": [
+     8.48,
+     27.65
+    ]
+   },
+   {
+    "label": "2 powercar 2412.8",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "3 powercar 2412.5",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "5 middle car 4812 (panto",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "6 powercar 2412.3",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "7 powercar 2412.0",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "8 middle car 9812",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "9 powercar 6412 service ",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "10 restaurant/bistro 881",
+    "len": 28.75,
+    "doors": []
+   },
+   {
+    "label": "11 powercar 1412 (1st)",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "12 middle car 1812 (1st)",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "14 end car 0812 (1st, ca",
+    "len": 29.106,
+    "doors": [
+     1.46,
+     20.63
+    ]
+   }
+  ]
+ },
+ "rlICE4x13": {
+  "H": 3.87,
+  "floor": 1.22,
+  "cars": [
+   {
+    "label": "1 end car 5812 (2nd, cab",
+    "len": 29.106,
+    "doors": [
+     8.48,
+     27.65
+    ]
+   },
+   {
+    "label": "2 powercar 2412.8",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "3 powercar 2412.5",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "4 powercar 2412.7",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "5 middle car 4812 (panto",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "6 powercar 2412.3",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "7 powercar 2412.0",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "8 middle car 9812",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "9 powercar 6412 service ",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "10 restaurant/bistro 881",
+    "len": 28.75,
+    "doors": []
+   },
+   {
+    "label": "11 powercar 1412 (1st)",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "12 middle car 1812 (1st)",
+    "len": 28.75,
+    "doors": [
+     1.3,
+     27.3
+    ]
+   },
+   {
+    "label": "14 end car 0812 (1st, ca",
+    "len": 29.106,
+    "doors": [
+     1.46,
+     20.63
+    ]
+   }
+  ]
+ },
+ "rlICET": {
+  "H": 3.91,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "1 T1 411.0 (1st, cab, tr",
+    "len": 27.45,
+    "doors": [
+     7.95
+    ]
+   },
+   {
+    "label": "2 SR1 411.1 (1st/2nd, co",
+    "len": 25.9,
+    "doors": [
+     6.13,
+     24.92
+    ]
+   },
+   {
+    "label": "3 FM(R) 411.2 (restauran",
+    "len": 25.9,
+    "doors": [
+     1.0,
+     19.54
+    ]
+   },
+   {
+    "label": "4 M 411.8 (2nd)",
+    "len": 25.9,
+    "doors": [
+     1.0,
+     19.1
+    ]
+   },
+   {
+    "label": "5 FM 411.7 (2nd, tractio",
+    "len": 25.9,
+    "doors": [
+     0.7,
+     19.5
+    ]
+   },
+   {
+    "label": "6 SR 411.6 (2nd, convert",
+    "len": 25.9,
+    "doors": [
+     0.9,
+     19.68
+    ]
+   },
+   {
+    "label": "7 T 411.5 (2nd, cab, pan",
+    "len": 27.45,
+    "doors": [
+     19.5
+    ]
+   }
+  ]
+ },
+ "rlIC2": {
+  "H": 4.632,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "locomotive 146.5 TRAXX P",
+    "len": 18.9,
+    "doors": []
+   },
+   {
+    "label": "DApza 687.2 (1st/2nd)",
+    "len": 26.8,
+    "doors": [
+     3.52,
+     23.31
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.52,
+     23.31
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.52,
+     23.31
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.52,
+     23.31
+    ]
+   },
+   {
+    "label": "cab car DBpbzfa 668.2 (2",
+    "len": 27.27,
+    "doors": [
+     6.92,
+     20.19
+    ]
+   }
+  ]
+ },
+ "rlIC2p": {
+  "H": 4.632,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "cab car DBpbzfa 668.2 (2",
+    "len": 27.27,
+    "doors": [
+     7.08,
+     20.35
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.49,
+     23.28
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.49,
+     23.28
+    ]
+   },
+   {
+    "label": "DBpza 682.2 (2nd)",
+    "len": 26.8,
+    "doors": [
+     3.49,
+     23.28
+    ]
+   },
+   {
+    "label": "DApza 687.2 (1st/2nd)",
+    "len": 26.8,
+    "doors": [
+     3.49,
+     23.28
+    ]
+   },
+   {
+    "label": "locomotive 146.5 TRAXX P",
+    "len": 18.9,
+    "doors": []
+   }
+  ]
+ },
+ "rlKISSDB": {
+  "H": 4.595,
+  "floor": 0.57,
+  "cars": [
+   {
+    "label": "end car 1 (cab)",
+    "len": 25.36,
+    "doors": [
+     8.85,
+     18.5
+    ]
+   },
+   {
+    "label": "middle car 2",
+    "len": 24.82,
+    "doors": [
+     6.9,
+     18.1
+    ]
+   },
+   {
+    "label": "middle car 3",
+    "len": 24.82,
+    "doors": [
+     6.9,
+     18.1
+    ]
+   },
+   {
+    "label": "end car 4 (cab, nose las",
+    "len": 25.36,
+    "doors": [
+     6.86,
+     16.51
+    ]
+   }
+  ]
+ },
+ "rlKISSCFL": {
+  "H": 4.595,
+  "floor": 0.57,
+  "cars": [
+   {
+    "label": "end car 1 (cab)",
+    "len": 25.36,
+    "doors": [
+     8.85,
+     18.5
+    ]
+   },
+   {
+    "label": "middle car 2",
+    "len": 24.82,
+    "doors": [
+     6.9,
+     18.1
+    ]
+   },
+   {
+    "label": "middle car 3",
+    "len": 24.82,
+    "doors": [
+     6.9,
+     18.1
+    ]
+   },
+   {
+    "label": "end car 4 (cab, nose las",
+    "len": 25.36,
+    "doors": [
+     6.86,
+     16.51
+    ]
+   }
+  ]
+ },
+ "rlIC1": {
+  "H": 4.05,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "BR 101",
+    "len": 19.1,
+    "doors": []
+   },
+   {
+    "label": "Apmz 1st",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "Bpmz 294 2nd",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "Bpmz 294 2nd",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "Bpmz 294 2nd",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "Bpmz 294 2nd",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "Bpmz 294 2nd",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   },
+   {
+    "label": "cab car Bpmbdzf 297",
+    "len": 26.4,
+    "doors": [
+     1.0,
+     25.4
+    ]
+   }
+  ]
+ },
+ "rlICEL": {
+  "H": 3.6,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "locomotive (2026: rented",
+    "len": 18.98,
+    "doors": []
+   },
+   {
+    "label": "Wagen 1 Bpdz 891 end car",
+    "len": 18.3,
+    "doors": [
+     8.6
+    ]
+   },
+   {
+    "label": "Wagen 2 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 3 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 4 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 5 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 6 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 7 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 8 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 9 Talgo middle car",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 10 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 11 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 12 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 13 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 14 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 15 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 16 Talgo middle ca",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Wagen 17 Apzf 896 cab ca",
+    "len": 18.3,
+    "doors": []
+   }
+  ]
+ },
+ "rlGIR": {
+  "H": 4.255,
+  "floor": 0.94,
+  "cars": [
+   {
+    "label": "L At2 1st cl. cab",
+    "len": 22.25,
+    "doors": [
+     14.8
+    ]
+   },
+   {
+    "label": "K A3 1st cl. business",
+    "len": 17.5,
+    "doors": [
+     11.2
+    ]
+   },
+   {
+    "label": "J A4 1st cl.",
+    "len": 17.5,
+    "doors": [
+     11.35
+    ]
+   },
+   {
+    "label": "H A5 1st cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     6.1,
+     10.5
+    ]
+   },
+   {
+    "label": "G WR6 restaurant",
+    "len": 17.5,
+    "doors": []
+   },
+   {
+    "label": "F B7 2nd cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     7.4,
+     11.8
+    ]
+   },
+   {
+    "label": "E B8 2nd cl. family",
+    "len": 17.5,
+    "doors": [
+     7.0
+    ]
+   },
+   {
+    "label": "D B9 2nd cl. (pantograph",
+    "len": 17.5,
+    "doors": [
+     6.9
+    ]
+   },
+   {
+    "label": "C B10 2nd cl. bikes",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "B B11 2nd cl. (pantograp",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "A Bt1 2nd cl. cab",
+    "len": 22.25,
+    "doors": [
+     7.9
+    ]
+   }
+  ]
+ },
+ "rlAST": {
+  "H": 4.1,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "1 end car 1st (cab, powe",
+    "len": 28.2,
+    "doors": [
+     6.5
+    ]
+   },
+   {
+    "label": "2 1st cl. (powered)",
+    "len": 26.2,
+    "doors": [
+     1.3,
+     24.9
+    ]
+   },
+   {
+    "label": "3 1st cl. + restaurant",
+    "len": 26.2,
+    "doors": [
+     1.3
+    ]
+   },
+   {
+    "label": "4 2nd cl. (transformer)",
+    "len": 26.2,
+    "doors": [
+     1.3,
+     24.9
+    ]
+   },
+   {
+    "label": "5 2nd cl. (transformer)",
+    "len": 26.2,
+    "doors": [
+     1.3,
+     24.9
+    ]
+   },
+   {
+    "label": "6 2nd cl. + bikes (power",
+    "len": 26.2,
+    "doors": [
+     1.3,
+     24.9
+    ]
+   },
+   {
+    "label": "7 end car 2nd (cab, powe",
+    "len": 28.2,
+    "doors": [
+     21.7
+    ]
+   }
+  ]
+ },
+ "rlCJT": {
+  "H": 4.05,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "Vectron MS (loco, ČD 384",
+    "len": 18.98,
+    "doors": []
+   },
+   {
+    "label": "Bdmpz 2nd cl. + 12 bikes",
+    "len": 26.45,
+    "doors": [
+     1.41,
+     25.26
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bbmpz 2nd cl. multi-purp",
+    "len": 26.5,
+    "doors": [
+     19.99
+    ]
+   },
+   {
+    "label": "BRmpz bistro + 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.24
+    ]
+   },
+   {
+    "label": "Ampz 1st cl.",
+    "len": 26.5,
+    "doors": [
+     1.2,
+     25.35
+    ]
+   },
+   {
+    "label": "Afmpz 1st cl. cab car",
+    "len": 26.85,
+    "doors": [
+     1.26,
+     20.01
+    ]
+   }
+  ]
+ },
+ "rlCJTp": {
+  "H": 4.05,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "Afmpz 1st cl. cab car",
+    "len": 26.85,
+    "doors": [
+     6.84,
+     25.59
+    ]
+   },
+   {
+    "label": "Ampz 1st cl.",
+    "len": 26.5,
+    "doors": [
+     1.15,
+     25.3
+    ]
+   },
+   {
+    "label": "BRmpz bistro + 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     25.26
+    ]
+   },
+   {
+    "label": "Bbmpz 2nd cl. multi-purp",
+    "len": 26.5,
+    "doors": [
+     6.51
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bmpz 2nd cl.",
+    "len": 26.5,
+    "doors": [
+     1.21,
+     25.29
+    ]
+   },
+   {
+    "label": "Bdmpz 2nd cl. + 12 bikes",
+    "len": 26.45,
+    "doors": [
+     1.19,
+     25.04
+    ]
+   },
+   {
+    "label": "Vectron MS (loco, ČD 384",
+    "len": 18.98,
+    "doors": []
+   }
+  ]
+ },
+ "rlDSBT": {
+  "H": 3.8,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "DSB EB Vectron (Vectron ",
+    "len": 18.98,
+    "doors": []
+   },
+   {
+    "label": "Bpd end car",
+    "len": 18.3,
+    "doors": [
+     8.6
+    ]
+   },
+   {
+    "label": "Apt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Ap",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bph (PRM)",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bp",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bp",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bp",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bp",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bp",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpt",
+    "len": 13.3,
+    "doors": [
+     11.93
+    ]
+   },
+   {
+    "label": "Bpd end car",
+    "len": 18.3,
+    "doors": [
+     9.7
+    ]
+   }
+  ]
+ },
+ "rlPKP": {
+  "H": null,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "EU44 Husarz (ES64U4)",
+    "len": 19.58,
+    "doors": []
+   },
+   {
+    "label": "267 B9mnopuz",
+    "len": 24.5,
+    "doors": []
+   },
+   {
+    "label": "268 B10bmnouz",
+    "len": 24.5,
+    "doors": []
+   },
+   {
+    "label": "269 B11mnouz",
+    "len": 24.5,
+    "doors": []
+   },
+   {
+    "label": "270 B11mnouz",
+    "len": 24.5,
+    "doors": []
+   },
+   {
+    "label": "271 WRmnouz",
+    "len": 24.5,
+    "doors": []
+   },
+   {
+    "label": "272 A9mnouz",
+    "len": 24.5,
+    "doors": []
+   }
+  ]
+ },
+ "rlGIRx2": {
+  "H": 4.255,
+  "floor": 0.94,
+  "cars": [
+   {
+    "label": "L At2 1st cl. cab",
+    "len": 22.25,
+    "doors": [
+     14.8
+    ]
+   },
+   {
+    "label": "K A3 1st cl. business",
+    "len": 17.5,
+    "doors": [
+     11.2
+    ]
+   },
+   {
+    "label": "J A4 1st cl.",
+    "len": 17.5,
+    "doors": [
+     11.35
+    ]
+   },
+   {
+    "label": "H A5 1st cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     6.1,
+     10.5
+    ]
+   },
+   {
+    "label": "G WR6 restaurant",
+    "len": 17.5,
+    "doors": []
+   },
+   {
+    "label": "F B7 2nd cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     7.4,
+     11.8
+    ]
+   },
+   {
+    "label": "E B8 2nd cl. family",
+    "len": 17.5,
+    "doors": [
+     7.0
+    ]
+   },
+   {
+    "label": "D B9 2nd cl. (pantograph",
+    "len": 17.5,
+    "doors": [
+     6.9
+    ]
+   },
+   {
+    "label": "C B10 2nd cl. bikes",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "B B11 2nd cl. (pantograp",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "A Bt1 2nd cl. cab",
+    "len": 22.25,
+    "doors": [
+     7.9
+    ]
+   },
+   {
+    "label": "L At2 1st cl. cab",
+    "len": 22.25,
+    "doors": [
+     14.8
+    ]
+   },
+   {
+    "label": "K A3 1st cl. business",
+    "len": 17.5,
+    "doors": [
+     11.2
+    ]
+   },
+   {
+    "label": "J A4 1st cl.",
+    "len": 17.5,
+    "doors": [
+     11.35
+    ]
+   },
+   {
+    "label": "H A5 1st cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     6.1,
+     10.5
+    ]
+   },
+   {
+    "label": "G WR6 restaurant",
+    "len": 17.5,
+    "doors": []
+   },
+   {
+    "label": "F B7 2nd cl. + PRM (pant",
+    "len": 17.5,
+    "doors": [
+     7.4,
+     11.8
+    ]
+   },
+   {
+    "label": "E B8 2nd cl. family",
+    "len": 17.5,
+    "doors": [
+     7.0
+    ]
+   },
+   {
+    "label": "D B9 2nd cl. (pantograph",
+    "len": 17.5,
+    "doors": [
+     6.9
+    ]
+   },
+   {
+    "label": "C B10 2nd cl. bikes",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "B B11 2nd cl. (pantograp",
+    "len": 17.5,
+    "doors": [
+     10.5
+    ]
+   },
+   {
+    "label": "A Bt1 2nd cl. cab",
+    "len": 22.25,
+    "doors": [
+     7.9
+    ]
+   }
+  ]
  }
 }

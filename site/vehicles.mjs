@@ -3176,8 +3176,10 @@ function pickType(p, key) {
   const fleet = globalThis.__noLivery ? null : p.fleet;
   const c = pickCache.get(key);
   if (c && c.line === p.line && c.fleet === fleet) return c.T;
-  // (a train's type by its category, line and route, and its own number where the timetable gives one)
-  const list = (p.cat && TRAINS.railTypes(p, p.nums?.[Math.floor((key % 1e6) / 8)])) || (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
+  // (a train's type by its category, line and route, its own number where the timetable gives one, and the trip itself:
+  // a portion of a coupled train)
+  const tj = Math.floor((key % 1e6) / 8);
+  const list = (p.cat && TRAINS.railTypes(p, p.nums?.[tj], tj)) || (!p.anyLine && LINE_TYPES[p.line]) || fleet?.types || KIND_TYPES[p.kind] || KIND_TYPES.bus;
   let h = Math.imul(key | 0, 2654435761) >>> 0;
   h = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 4294967296;
   let T = TYPES[list[list.length - 1][0]];

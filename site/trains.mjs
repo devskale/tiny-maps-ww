@@ -234,9 +234,223 @@ export function define(K) {
   const ICE_E = car("rlIceE", { ...ICE, len: 26.8, strips: iceStrips, front: ICE_NOSE, doors: [door(6.0, 0.9, 1.1, 3.0)], roof: [[3.0, 9.0, 0.9, 0.2]], bogies: [3.4, 22.4], base: 2.6 });
   const ICE_M = car("rlIceM", { ...ICE, len: 25.3, strips: iceStrips, doors: [door(1.6, 0.9, 1.1, 3.0), door(23.7, 0.9, 1.1, 3.0)], roof: [[3.0, 6.0, 0.85, 0.2]], bogies: [3.3, 22.0], base: 2.6 });
   T.ICE = { kind: "rail", label: "DB ICE (7 cars)", w: ICE.w, h: ICE.H + 0.5, parts: unit([[ICE_E, 26.8, { axle: 0.13 }], ...Array.from({ length: 5 }, () => [ICE_M, 25.3, { axle: 0.13 }]), [ICE_E, 26.8, { axle: 0.13 }]], true, true, 0), ...ICEL };
+
+  /* ---------- Germany's long-distance trains (docs/vehicles.md, "Germany's long-distance trains"; Bogen file "tiny
+     vienna", page "Züge Europa"), from DB's rescue data sheets (Rettungsdatenblätter, dimensioned type drawings) and
+     the makers' figures. DB's livery: light grey (RAL 7035) with a traffic red stripe under the black window band, a
+     lighter grey roof; doors in the body's grey with a dark outline (here a lighter grey) ---------- */
+  const DBL = { c1: L("#D9DDDA"), c2: L("#BCC1C4"), c3: L("#C9CDCC") };
+  // a DB car: o as car(), doors given from the car's leading end (the nose of an end car), as the drawings count them
+  const dbDoor = (len, d, w, fl) => door(len - d, w, fl, fl + 2.0);
+  const dbStrips = (zb, red0, red1, win0, win1, H, r) => [[red0, MT.PAINT], [red1, MT.REDL], [win0, MT.PAINT], [win1, MT.WIN], [H - r, MT.PAINT]].filter(([z]) => z > zb);
+  // a loco-hauled or power-car train: the cars from the front, each [mesh, length, options]
+  const train = (parts) => parts.map(([m, len, o = {}], i) => part(m, len, { gap: i === parts.length - 1 ? 0 : (o.gap ?? 0.6), axle: o.axle ?? 0.14, sign: o.sign, rev: o.rev, joint: i ? (o.joint ?? GANG) : null, inner: o.inner }));
+
+  /* the ICE 1 (BR 401, 9 cars since the redesign) and ICE 2 (BR 402 half-sets): power cars 20.56 m, 3.02 m wide, a
+     3.2 m nose; intermediate cars 26.40 m, 3.02 m wide, 3.84 m high, floor 1.21 m, bogies 18.9 m apart, plug doors
+     1.12 m wide 1.36 and 25.11 m from the car's end; the restaurant car's raised roof (+0.45 m), no doors; the ICE 2's
+     cab car 808 with its 3.8 m nose, doors 7.81 m from the tip and 1.32 m from the coupled end; window band 2.00 to
+     2.82 m, red stripe 1.41 to 1.73 m over the rail */
+  const I1 = { w: 3.02, H: 3.84, zb: 0.95, r: 0.5 };
+  const i1Strips = dbStrips(I1.zb, 1.41, 1.73, 2.0, 2.82, I1.H, I1.r);
+  const PC_NOSE = nose({ len: 3.2, plan: 0.22, drop: 0.36, rake: 1.9, zw: 1.55, chin: 0.35, curve: 1.05, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 2.35, 3.15, MT.GLASS, 0.012], [0.62, 1.05, 1.42, 1.58, MT.LAMP, 0.02], [-1.25, 1.25, 0.75, 1.1, MT.MASK, 0.06]] });
+  const PC = (name) => car(name, { ...I1, zb: 0.75, len: 19.96, strips: dbStrips(0.75, 1.41, 1.73, 2.0, 2.82, I1.H, I1.r).map(([z, m]) => [z, m === MT.WIN ? MT.PAINT : m]), front: PC_NOSE,
+    doors: [door(19.96 - 7.0, 0.7, 1.25, 3.1)], roof: [[2.0, 7.5, 0.95, 0.28], [9.0, 13.0, 0.9, 0.22]], bogies: [19.96 / 2 - 5.73, 19.96 / 2 + 5.73], base: 3.0, wr: 0.52, panto: [3.4], pantoZ: 0.25, under: [4.5, 15.5, 0.5] });
+  const I1_PC = PC("rlIce1Pc");
+  const i1Mid = (name, doors = [1.36, 25.11], o = {}) => car(name, { ...I1, len: 25.8, strips: i1Strips, doors: doors.map((d) => dbDoor(25.8, d - 0.3, 1.12, 1.21)),
+    roof: [[2.2, 4.6, 0.9, 0.18]], bogies: [25.8 / 2 - 9.45, 25.8 / 2 + 9.45], base: 2.5, wr: 0.46, under: [6.0, 19.8, 0.55], ...o });
+  const I1_M = i1Mid("rlIce1M"), I1_R = i1Mid("rlIce1R", [], { roof: [[3.0, 22.8, 1.25, 0.45]] });
+  const I2_CAB_NOSE = nose({ len: 3.8, plan: 0.24, drop: 0.38, rake: 2.3, zw: 1.5, chin: 0.3, curve: 1.0, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.98, 0.98, 2.3, 3.1, MT.GLASS, 0.012], [0.6, 1.02, 1.4, 1.56, MT.LAMP, 0.02], [-1.2, 1.2, 0.75, 1.1, MT.MASK, 0.06]] });
+  const I2_CAB = car("rlIce2Cab", { ...I1, len: 25.8, strips: i1Strips, front: I2_CAB_NOSE, doors: [dbDoor(25.8, 7.81, 1.07, 1.21), dbDoor(25.8, 25.8 - 1.32, 1.07, 1.21)],
+    bogies: [25.8 / 2 - 8.95, 25.8 / 2 + 8.95], base: 2.5, wr: 0.46, sign: [25.8 - 6.4, 25.8 - 4.9, 2.86, 3.08], under: [6.0, 19.8, 0.55] });
+  const ice1 = () => train([[I1_PC, 19.96, { gap: 0.6, axle: 0.2 }], [I1_M, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I1_R, 25.8], [I1_M, 25.8], [I1_M, 25.8],
+    [I1_PC, 19.96, { rev: true, axle: 0.2 }]]);
+  T.ICE1 = { kind: "rail", label: "ICE 1 (BR 401, 9 cars)", short: "ICE 1", w: I1.w, h: I1.H + 0.6, parts: ice1(), ...DBL };
+  const ice2 = [[I1_PC, 19.96, { axle: 0.2 }], [I1_M, 25.8], [I1_M, 25.8], [I1_R, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I1_M, 25.8], [I2_CAB, 25.8, { rev: true, sign: true }]];
+  T.ICE2 = { kind: "rail", label: "ICE 2 (BR 402, half-set)", short: "ICE 2", w: I1.w, h: I1.H + 0.6, parts: train(ice2), ...DBL };
+  // (the half-set behind another, coupled cab car to cab car: its cab car first)
+  T.ICE2r = { ...T.ICE2, label: "ICE 2 (BR 402, half-set, cab car first)", parts: train(ice2.slice().reverse().map(([m, len, o = {}]) => [m, len, { ...o, rev: !o.rev }])) };
+
+  /* the ICE 3 (BR 403, Siemens Velaro predecessor; and BR 406), the Velaro D (BR 407) and the ICE 3neo (BR 408):
+     8 cars, end cars 25.835 m (407 / 408: 26.035 m), middle cars 24.775 m, 2.95 m (2.924 m) wide, 3.89 m high, floor
+     1.25 m, bogies 17.375 m apart; the 6.5 m nose; doors 1.0 m wide, the end car's one 8.8 m from the tip, the middle
+     cars' 1.1 and 23.5 m from their front; pantographs on the transformer cars 2 and 7, at their inner ends; window
+     band 1.95 to 2.75 m, red stripe 1.55 to 1.70 m */
+  const I3 = { w: 2.95, H: 3.89, zb: 0.9, r: 0.62 };
+  const i3Strips = dbStrips(I3.zb, 1.55, 1.7, 1.95, 2.75, I3.H, I3.r);
+  const I3_NOSE = nose({ len: 6.5, plan: 0.34, drop: 0.5, rake: 3.9, zw: 1.25, chin: 0.3, curve: 0.85, pow: 1.6, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 1.95, 2.95, MT.GLASS, 0.012], [0.55, 0.95, 1.3, 1.44, MT.LAMP, 0.02]] });
+  const i3End = (name, len, d, w = I3.w) => car(name, { ...I3, w, len: len - 0.3, strips: i3Strips, front: I3_NOSE, doors: [dbDoor(len - 0.3, d, 1.0, 1.25)], roof: [[2.5, 8.0, 0.85, 0.22]],
+    bogies: [(len - 0.3) / 2 - 8.69, (len - 0.3) / 2 + 8.69], base: 2.5, wr: 0.46, sign: [len - 9.8, len - 8.3, 2.78, 2.98], under: [6.5, len - 9.0, 0.55] });
+  const i3Mid = (name, doors, o = {}) => car(name, { ...I3, len: 24.175, strips: i3Strips, doors: doors.map((d) => dbDoor(24.175, d - 0.3, 1.0, 1.25)), roof: [[2.2, 5.0, 0.85, 0.2]],
+    bogies: [24.175 / 2 - 8.69, 24.175 / 2 + 8.69], base: 2.5, wr: 0.46, under: [5.5, 18.6, 0.55], ...o });
+  const I3_E = i3End("rlIce3E", 25.835, 8.78), I3_T = i3Mid("rlIce3T", [1.07, 23.45], { panto: [3.6], roof: [[2.0, 7.0, 0.9, 0.3]] }), I3_M = i3Mid("rlIce3M", [1.15, 23.6]), I3_B = i3Mid("rlIce3B", [10.9]);
+  const I7_E = i3End("rlIce7E", 26.035, 8.47, 2.924);
+  const ice3 = (E, len) => train([[E, len - 0.3, { axle: 0.16 }], [I3_T, 24.175], [I3_M, 24.175], [I3_B, 24.175], [I3_M, 24.175], [I3_M, 24.175], [I3_T, 24.175, { rev: true }], [E, len - 0.3, { rev: true, sign: true, axle: 0.16 }]]);
+  T.ICE3 = { kind: "rail", label: "ICE 3 (BR 403)", short: "ICE 3", w: I3.w, h: I3.H + 0.6, parts: ice3(I3_E, 25.835), ...DBL };
+  T.ICE3D = { kind: "rail", label: "ICE 3 Velaro D (BR 407)", short: "ICE 3 (Velaro D)", w: 2.924, h: I3.H + 0.6, parts: ice3(I7_E, 26.035), ...DBL };
+  T.ICE3N = { kind: "rail", label: "ICE 3neo (BR 408)", short: "ICE 3neo", w: 2.924, h: I3.H + 0.6, parts: ice3(I7_E, 26.035), ...DBL };
+
+  /* the ICE 4 (BR 412, Siemens): end cars 29.106 m, middle cars 28.75 m, 2.852 m wide, 3.87 m high, floor 1.22 m,
+     bogies 19.5 m apart; the 5.5 m nose, flatter than the ICE 3's; doors 1.15 m wide, the end car's 8.48 and 27.65 m
+     from the tip, the middle cars' 1.3 and 27.3 m; no doors on the restaurant car; the pantographs on cars 3 and 5
+     (and the long ones' third and third-last); 7 cars 201.96 m, 12 cars 345.71 m, 13 cars 374.46 m */
+  const I4 = { w: 2.852, H: 3.87, zb: 0.9, r: 0.55 };
+  const i4Strips = dbStrips(I4.zb, 1.55, 1.7, 1.95, 2.75, I4.H, I4.r);
+  const I4_NOSE = nose({ len: 5.5, plan: 0.3, drop: 0.42, rake: 3.1, zw: 1.3, chin: 0.28, curve: 1.0, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.98, 0.98, 2.0, 2.98, MT.GLASS, 0.012], [0.55, 0.98, 1.32, 1.46, MT.LAMP, 0.02], [-1.1, 1.1, 0.9, 1.2, MT.REDL, 0.04]] });
+  const I4_E = car("rlIce4E", { ...I4, len: 28.806, strips: i4Strips, front: I4_NOSE, doors: [dbDoor(28.806, 8.48, 1.15, 1.22), dbDoor(28.806, 27.65 - 0.3, 1.15, 1.22)], roof: [[2.5, 9.0, 0.85, 0.22]],
+    bogies: [28.806 / 2 - 9.75, 28.806 / 2 + 9.75], base: 2.5, wr: 0.46, sign: [28.806 - 10.2, 28.806 - 8.7, 2.78, 2.98], under: [7.0, 21.0, 0.55] });
+  const i4Mid = (name, doors, o = {}) => car(name, { ...I4, len: 28.15, strips: i4Strips, doors: doors.map((d) => dbDoor(28.15, d - 0.3, 1.15, 1.22)), roof: [[2.2, 5.0, 0.85, 0.2]],
+    bogies: [28.15 / 2 - 9.75, 28.15 / 2 + 9.75], base: 2.5, wr: 0.46, under: [6.5, 21.6, 0.55], ...o });
+  const I4_M = i4Mid("rlIce4M", [1.3, 27.3]), I4_P = i4Mid("rlIce4P", [1.3, 27.3], { panto: [4.0], roof: [[2.2, 9.0, 0.9, 0.3]] }), I4_R = i4Mid("rlIce4R", []);
+  const ice4 = (n) => {
+    const mids = Array.from({ length: n - 2 }, (_, i) => (i === 1 || i === n - 4 ? I4_P : i === Math.floor((n - 2) / 2) ? I4_R : I4_M));
+    return train([[I4_E, 28.806, { axle: 0.16 }], ...mids.map((m) => [m, 28.15]), [I4_E, 28.806, { rev: true, sign: true, axle: 0.16 }]]);
+  };
+  T.ICE4 = { kind: "rail", label: "ICE 4 (BR 412, 7 cars)", short: "ICE 4", w: I4.w, h: I4.H + 0.6, parts: ice4(7), ...DBL };
+  T.ICE4x12 = { kind: "rail", label: "ICE 4 (BR 412, 12 cars)", short: "ICE 4", w: I4.w, h: I4.H + 0.6, parts: ice4(12), ...DBL };
+  T.ICE4x13 = { kind: "rail", label: "ICE 4 (BR 412, 13 cars)", short: "ICE 4", w: I4.w, h: I4.H + 0.6, parts: ice4(13), ...DBL };
+
+  /* the ICE T (BR 411, 7 cars, tilting): end cars 27.45 m, middle cars 25.90 m, 2.85 m wide, 3.91 m high, floor
+     1.25 m, bogies 19.0 m apart; the 5.0 m nose; doors 1.0 m, the end car's 7.95 m from the tip, the middle cars' near
+     their ends; a pantograph on each end car at its inner end; 184.40 m */
+  const IT = { w: 2.85, H: 3.84, zb: 0.9, r: 0.62 };
+  const itStrips = dbStrips(IT.zb, 1.55, 1.7, 1.95, 2.75, IT.H, IT.r);
+  const IT_NOSE = nose({ len: 5.0, plan: 0.3, drop: 0.42, rake: 2.8, zw: 1.3, chin: 0.25, curve: 0.95, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 1.98, 3.05, MT.GLASS, 0.012], [0.55, 0.95, 1.3, 1.44, MT.LAMP, 0.02]] });
+  const IT_E = car("rlIceTE", { ...IT, len: 27.15, strips: itStrips, front: IT_NOSE, doors: [dbDoor(27.15, 7.95, 1.0, 1.25)], roof: [[3.0, 8.0, 0.85, 0.22]], panto: [2.6],
+    bogies: [27.15 / 2 - 9.5, 27.15 / 2 + 9.5], base: 2.5, wr: 0.45, sign: [27.15 - 9.4, 27.15 - 7.9, 2.78, 2.98], under: [7.0, 20.0, 0.55] });
+  const itMid = (name, doors) => car(name, { ...IT, len: 25.3, strips: itStrips, doors: doors.map((d) => dbDoor(25.3, d - 0.3, 1.0, 1.25)), roof: [[2.2, 5.0, 0.85, 0.2]],
+    bogies: [25.3 / 2 - 9.5, 25.3 / 2 + 9.5], base: 2.5, wr: 0.45, under: [6.0, 19.3, 0.55] });
+  const IT_M1 = itMid("rlIceTM1", [6.13, 24.92]), IT_M = itMid("rlIceTM", [1.0, 19.3]);
+  T.ICET = { kind: "rail", label: "ICE T (BR 411, 7 cars)", short: "ICE T", w: IT.w, h: IT.H + 0.6, ...DBL,
+    parts: train([[IT_E, 27.15, { axle: 0.16 }], [IT_M1, 25.3], [IT_M, 25.3], [IT_M, 25.3], [IT_M, 25.3], [IT_M1, 25.3, { rev: true }], [IT_E, 27.15, { rev: true, sign: true, axle: 0.16 }]]) };
+
+  /* the locomotives of the IC and EC trains: the TRAXX (BR 146.5, 147: 18.9 m, a flat cab), the BR 101 (19.1 m) and
+     the Vectron (BR 193 and its kin: 18.98 m); 3.0 m wide, about 4.3 m high, bogies about 10.4 m apart */
+  const LOKF = (len) => nose({ len, plan: 0.1, drop: 0.12, rake: 0.55, zw: 2.0, chin: 0.15, mats: {}, cap: { [MT.PAINT]: MT.PAINT },
+    items: [[-1.1, 1.1, 2.45, 3.35, MT.GLASS, 0.012], [0.82, 1.2, 1.5, 1.66, MT.LAMP, 0.02], [-0.22, 0.22, 3.5, 3.6, MT.LAMP, 0.02], [-1.2, 1.2, 1.0, 1.4, MT.MASK, 0.08]] });
+  const loco = (name, len, strips, front, bog = 10.4) => car(name, { ...LOK, len, strips, front, back: front, doors: [door(len - 2.4, 0.7, 1.3, 3.2), door(2.4, 0.7, 1.3, 3.2)],
+    roof: [[4.0, len - 4.0, 0.85, 0.16]], bogies: [len / 2 - bog / 2, len / 2 + bog / 2], base: 2.6, wr: 0.625, panto: [3.6, len - 3.6], pantoZ: 0.16, under: [6.0, len - 6.0, 0.6] });
+  const dbLokStrips = [[1.45, MT.DARK], [1.62, MT.REDL], [LOK.H - LOK.r, MT.PAINT]];
+  const TRAXX_DB = loco("rlTraxxDb", 18.6, dbLokStrips, LOKF(1.0));
+  const VECTRON_DB = loco("rlVectronDb", 18.68, dbLokStrips, LOKF(1.3));
+  const L101 = loco("rl101", 18.8, [[1.45, MT.DARK], [3.3, MT.REDL], [LOK.H - LOK.r, MT.REDL]], LOKF(0.9));
+
+  /* the IC2 (Bombardier Twindexx Vario): a BR 146.5 and five double-deck cars, the cab car DBpbzfa 27.27 m, the
+     others 26.80 m; 2.784 m wide, 4.632 m high; doors 1.8 m in the low middle (the cab car's 1.3 m); light grey with
+     a red band along the lower deck's windows */
+  const TW = { w: 2.784, H: 4.632, zb: 0.38, r: 0.55 };
+  const twStrips = [[0.5, MT.DARK], [0.95, MT.PAINT], [1.1, MT.REDL], [1.25, MT.PAINT], [2.15, MT.WIN], [2.75, MT.PAINT], [3.75, MT.WIN], [TW.H - TW.r, MT.PAINT]];
+  const TW_NOSE = nose({ len: 2.0, plan: 0.2, drop: 0.16, rake: 1.0, zw: 2.6, chin: 0.1, mats: { [MT.WIN]: MT.GLASS, [MT.REDL]: MT.REDL }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.02, 1.02, 2.75, 3.75, MT.GLASS, 0.012], [-0.75, 0.75, 3.82, 4.0, MT.SIGN, 0.03], [0.74, 1.1, 1.0, 1.14, MT.LAMP, 0.02], [-1.15, 1.15, 0.42, 0.74, MT.MASK, 0.05]] });
+  const twDoor = (len, d, w) => door(len - d, w, 0.6, 2.6, MT.DOOR);
+  const TW_M = car("rlTwM", { ...TW, len: 26.2, strips: twStrips, doors: [twDoor(26.2, 3.49, 1.8), twDoor(26.2, 23.28 - 0.3, 1.8)], roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [26.2 / 2 - 10, 26.2 / 2 + 10], base: 2.5 });
+  const TW_CAB = car("rlTwCab", { ...TW, len: 26.67, strips: twStrips, front: TW_NOSE, doors: [twDoor(26.67, 7.08, 1.3), twDoor(26.67, 20.35, 1.3)], sign: [26.67 - 5.6, 26.67 - 4.1, 3.82, 4.05],
+    roof: [[1.0, 2.6, 0.8, 0.12]], bogies: [26.67 / 2 - 10, 26.67 / 2 + 10], base: 2.5 });
+  const ic2 = (cabFirst) => {
+    const p = [[TRAXX_DB, 18.6, { gap: 0.9, axle: 0.24 }], ...Array.from({ length: 4 }, () => [TW_M, 26.2, { joint: GANG_DD }]), [TW_CAB, 26.67, { rev: true, sign: true, joint: GANG_DD }]];
+    const t = train(p);
+    t[1].joint = BUFFER;
+    return cabFirst ? t.reverse().map((q, i, a) => ({ ...q, rev: !q.rev, gap: i === a.length - 1 ? 0 : a[i + 1].gap, joint: i === 0 ? null : a[i - 1].joint })) : t;
+  };
+  T.IC2 = { kind: "rail", label: "IC2 (Twindexx, BR 146.5)", short: "IC2", w: TW.w, h: TW.H + 0.5, parts: ic2(false), ...DBL };
+  T.IC2p = { ...T.IC2, label: "IC2 (Twindexx), cab car in front", parts: ic2(true) };
+
+  /* the IC2 KISS (Stadler, BR 4110: four cars, 100.36 m, end cars 25.36 m, middle 24.82 m, 2.8 m wide, 4.595 m high,
+     floor 570 mm; sold to ÖBB in 2025) and the CFL's KISS on IC 37 (same body, CFL's livery), on the KISS meshes above */
+  T.KISSDB = { kind: "rail", label: "IC2 KISS (Stadler, BR 4110)", short: "IC2 KISS", w: KS.w, h: KS.H + 0.5, parts: kiss(KI_E, KI_M, 25.0, 24.25, 2), ...DBL };
+  T.KISSCFL = { kind: "rail", label: "CFL KISS (Stadler, IC 37)", short: "KISS", w: KS.w, h: KS.H + 0.5, parts: kiss(KW_E, KW_M, 25.0, 24.25, 2), c1: L("#E9ECEE"), c2: L("#C4C8CB"), c3: L("#0A6CB5") };
+
+  /* the IC1: a BR 101 (or a Vectron) and IC coaches, 26.40 m, 2.825 m wide, 4.05 m high, bogies 19.0 m apart, single
+     doors 0.8 m near the car ends; light grey with the red stripe under the windows; the cab car Bpmbdzf last */
+  const icStrips = [[1.15, MT.DARK], [1.55, MT.PAINT], [1.72, MT.REDL], [1.95, MT.PAINT], [2.9, MT.WIN], [CS.H - CS.r, MT.PAINT]];
+  const IC_M = car("rlIcM", { ...CS, len: 25.8, strips: icStrips, doors: [door(1.0 - 0.3 + 0.0, 0.8, 1.22, 3.15), door(25.8 - 0.7, 0.8, 1.22, 3.15)], bogies: [25.8 / 2 - 9.5, 25.8 / 2 + 9.5], base: 2.5, under: [6.5, 19.3, 0.6] });
+  const IC_CAB = car("rlIcCab", { ...CS, len: 26.15, strips: icStrips, front: LOKF(0.6), doors: [door(2.2, 0.8, 1.22, 3.15), door(26.15 - 3.4, 0.8, 1.22, 3.15)], bogies: [26.15 / 2 - 9.5, 26.15 / 2 + 9.5], base: 2.5,
+    sign: [26.15 - 5.4, 26.15 - 3.9, 3.0, 3.2] });
+  T.IC1 = { kind: "rail", label: "IC (BR 101 and IC coaches)", short: "IC", w: CS.w, h: CS.H + 0.5, ...DBL,
+    parts: lokFirst(L101, 18.8, [...Array.from({ length: 6 }, () => [IC_M, 25.8]), [IC_CAB, 26.15, { rev: true, sign: true }]]) };
+  T.IC1v = { ...T.IC1, label: "IC (Vectron BR 193 and IC coaches)", parts: lokFirst(VECTRON_DB, 18.68, [...Array.from({ length: 6 }, () => [IC_M, 25.8]), [IC_CAB, 26.15, { rev: true, sign: true }]]) };
+
+  /* the ICE L (Talgo 230 cars behind a Vectron, BR 105 to follow): 17 cars, end cars 18.3 m, middle cars 13.3 m on
+     single axles shared between them, 2.9 m wide, 3.6 m high (the end cars 3.8 m), floor 760 mm; a door each side
+     per car; light grey with the red stripe along the sill, dark grey below */
+  const TG = { w: 2.9, H: 3.6, zb: 0.32, r: 0.55 };
+  const tgStrips = [[0.6, MT.DARK], [1.3, MT.PAINT], [1.4, MT.REDL], [1.55, MT.PAINT], [2.55, MT.WIN], [TG.H - TG.r, MT.PAINT]];
+  const TG_M = car("rlTalgoM", { ...TG, len: 12.7, strips: tgStrips, doors: [door(12.7 - 11.93 + 0.3, 0.9, 0.78, 2.78)], bogies: [0], base: 0.01, wr: 0.44, roof: [[4.0, 9.0, 0.8, 0.14]] });
+  const TG_E = car("rlTalgoE", { ...TG, H: 3.8, len: 17.7, strips: tgStrips, doors: [door(17.7 - 8.6, 0.9, 0.78, 2.78)], bogies: [3.2, 17.7], base: 2.4, wr: 0.44, roof: [[4.0, 12.0, 0.85, 0.18]] });
+  const TG_CAB = car("rlTalgoCab", { ...TG, H: 3.8, len: 17.7, strips: tgStrips, front: LOKF(1.2), bogies: [17.7 - 3.2, 0], base: 2.4, wr: 0.44, sign: [17.7 - 4.8, 17.7 - 3.3, 2.7, 2.9] });
+  const talgo = (lok, lokLen, n) => lokFirst(lok, lokLen, [[TG_E, 17.7, { joint: GANG_LOW }], ...Array.from({ length: n }, () => [TG_M, 12.7, { joint: GANG_LOW, axle: 0 }]), [TG_CAB, 17.7, { rev: true, sign: true, joint: GANG_LOW }]]);
+  T.ICEL = { kind: "rail", label: "ICE L (Talgo 230 with a Vectron)", short: "ICE L", w: TG.w, h: 4.3, parts: talgo(VECTRON_DB, 18.68, 15), ...DBL };
+
+  /* the EC and ECE stock on Germany's lines. SBB's red is close enough to the shader's fixed red line colour to be
+     drawn with it (the noses, the thin line); SBB white c1 */
+  const SBBL = { c1: L("#F2F3F3"), c2: L("#C7CBCE"), c3: L("#9AA1A8") };
+  /* the Giruno (Stadler SMILE, SBB RABe 501, ECE Frankfurt and Hamburg to Basel and Milano): 11 cars, 202.0 m, cab
+     cars 22.25 m, middle cars 17.5 m, 2.90 m wide, 4.255 m high, low floor 0.94 m (1.20 m over the bogies); a door
+     each side per car (the cab cars' 14.8 and 7.9 m from the tip), none on the restaurant car; pantographs on cars B,
+     D, F and H; white, a dark window band, the red nose */
+  const GI = { w: 2.9, H: 4.15, zb: 0.4, r: 0.6 };
+  const giStrips = [[0.62, MT.DARK], [1.6, MT.PAINT], [2.5, MT.WIN], [GI.H - GI.r, MT.PAINT]];
+  const GI_NOSE = nose({ len: 4.5, plan: 0.3, drop: 0.42, rake: 2.6, zw: 1.0, chin: 0.25, curve: 1.0, mats: { [MT.WIN]: MT.GLASS, [MT.PAINT]: MT.REDL, [MT.DARK]: MT.REDL }, cap: { [MT.PAINT]: MT.REDL, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 1.75, 2.85, MT.GLASS, 0.012], [0.6, 1.0, 1.0, 1.14, MT.LAMP, 0.02]] });
+  const giDoor = (len, d) => door(len - d, 0.9, 0.96, 2.96, MT.DOOR);
+  const giEnd = (name, d) => car(name, { ...GI, len: 21.95, strips: giStrips, front: GI_NOSE, doors: [giDoor(21.95, d)], roof: [[2.0, 7.0, 0.9, 0.25]], bogies: [21.95 / 2 - 8.55, 21.95 / 2 + 8.55], base: 2.6, wr: 0.46,
+    sign: [21.95 - 6.8, 21.95 - 5.3, 2.62, 2.82] });
+  const giMid = (name, doors, panto = false) => car(name, { ...GI, len: 16.9, strips: giStrips, doors: doors.map((d) => giDoor(16.9, d)), roof: [[2.0, 5.0, 0.85, 0.22]], bogies: [16.9 / 2 - 6.0, 16.9 / 2 + 6.0], base: 2.4, wr: 0.43, panto: panto ? [3.0] : [] });
+  const GI_L = giEnd("rlGiL", 14.8), GI_A = giEnd("rlGiA", 7.9), GI_1 = giMid("rlGi1", [11.3]), GI_P = giMid("rlGiP", [6.9], true), GI_R = giMid("rlGiR", []);
+  const giruno = (first = true, last = true) => unit([[GI_L, 21.95, { axle: 0.15 }], [GI_1, 16.9], [GI_1, 16.9], [GI_P, 16.9], [GI_R, 16.9], [GI_P, 16.9], [GI_1, 16.9], [GI_P, 16.9], [GI_1, 16.9], [GI_P, 16.9], [GI_A, 21.95, { axle: 0.15 }]], first, last, first && !last ? 1.0 : 0);
+  T.GIR = { kind: "rail", label: "Giruno (SBB RABe 501)", short: "Giruno", w: GI.w, h: GI.H + 0.6, parts: giruno(), ...SBBL };
+  T.GIRx2 = { kind: "rail", label: "Giruno, two units (SBB RABe 501)", short: "Giruno", w: GI.w, h: GI.H + 0.6, parts: [...giruno(true, false), ...giruno(false, true)], ...SBBL };
+
+  /* the Astoro (Alstom ETR 610, SBB RABe 503; ECE München to Zürich, EC to Milano): 7 cars, 187.4 m, end cars 28.2 m,
+     middle cars 26.2 m, 2.83 m wide, tilting; the end car's door 6.5 m from the tip, the middle cars' 1.3 and 24.9 m;
+     the long Pendolino nose with its red cap; white, a dark window band with a thin red line over it */
+  const AS = { w: 2.83, H: 3.95, zb: 0.55, r: 0.65 };
+  const asStrips = [[0.95, MT.DARK], [1.9, MT.PAINT], [2.6, MT.WIN], [2.68, MT.REDL], [AS.H - AS.r, MT.PAINT]];
+  const AS_NOSE = nose({ len: 4.5, plan: 0.36, drop: 0.48, rake: 2.4, zw: 1.1, chin: 0.3, curve: 1.0, pow: 1.7, mats: { [MT.WIN]: MT.GLASS, [MT.PAINT]: MT.REDL, [MT.DARK]: MT.REDL }, cap: { [MT.PAINT]: MT.REDL, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 1.95, 2.95, MT.GLASS, 0.012], [0.55, 0.95, 1.15, 1.3, MT.LAMP, 0.02]] });
+  const asDoor = (len, d) => door(len - d, 0.85, 1.25, 3.2, MT.DOOR);
+  const AS_E = car("rlAsE", { ...AS, len: 27.9, strips: asStrips, front: AS_NOSE, doors: [asDoor(27.9, 6.5)], roof: [[3.0, 9.0, 0.85, 0.25]], bogies: [27.9 / 2 - 9.5, 27.9 / 2 + 9.5], base: 2.7, wr: 0.45,
+    sign: [27.9 - 8.4, 27.9 - 6.9, 2.7, 2.9] });
+  const asMid = (name, doors, panto = 0) => car(name, { ...AS, len: 25.6, strips: asStrips, doors: doors.map((d) => asDoor(25.6, d - 0.3)), roof: [[2.0, 5.0, 0.85, 0.22]], bogies: [25.6 / 2 - 9.5, 25.6 / 2 + 9.5], base: 2.7, wr: 0.45,
+    panto: panto ? [4.0, ...(panto > 1 ? [21.6] : [])] : [] });
+  const AS_M = asMid("rlAsM", [1.3, 24.9]), AS_P1 = asMid("rlAsP1", [1.3], 1), AS_P2 = asMid("rlAsP2", [1.3, 24.9], 2);
+  T.AST = { kind: "rail", label: "Astoro (SBB RABe 503, ETR 610)", short: "Astoro", w: AS.w, h: AS.H + 0.6, ...SBBL,
+    parts: unit([[AS_E, 27.9, { axle: 0.15 }], [AS_M, 25.6], [AS_P1, 25.6], [AS_P2, 25.6], [AS_P2, 25.6, { rev: true }], [AS_P1, 25.6, { rev: true }], [AS_E, 27.9, { axle: 0.15 }]], true, true, 0) };
+
+  /* the ČD ComfortJet (Siemens Viaggio Comfort, as the new Railjet; RJ Hamburg, Berlin, Praha, Wien, Budapest, and to
+     København): a Vectron and nine cars, the bike car at the loco 26.45 m, seven of 26.50 m, the cab car 26.85 m;
+     2.825 m wide, 4.05 m high, floor 1.25 m; ČD's dark blue with a light blue line along the sill */
+  const CDL = { c1: L("#1E3F66"), c2: L("#C9CDD2"), c3: L("#4FB3E8") };
+  const cjtStrips = [[1.15, MT.DARK], [1.25, MT.PAINT3], [1.86, MT.PAINT], [2.98, MT.WIN], [RJ.H - RJ.r, MT.PAINT]];
+  const cjtCar = (name, len, doors, o = {}) => car(name, { ...RJ, len, strips: cjtStrips, doors: doors.map((d) => door(len - d, 0.85, 1.25, 3.2, MT.DOOR)), roof: [[2.5, 5.0, 0.8, 0.22]],
+    bogies: [len / 2 - 9.5, len / 2 + 9.5], base: 2.5, under: [7.0, len - 7.0, 0.55], ...o });
+  const CJT_M = cjtCar("rlCjtM", 25.9, [1.21, 25.29 - 0.6]), CJT_E = cjtCar("rlCjtE", 25.85, [1.19, 25.04 - 0.6]);
+  const CJT_CAB = cjtCar("rlCjtCab", 26.25, [6.84, 25.59 - 0.6], { front: NG_CAB_NOSE, sign: [21.8, 23.4, 3.05, 3.25] });
+  const VECTRON_CD = loco("rlVectronCd", 18.68, [[1.45, MT.DARK], [1.55, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], LOKF(1.3));
+  T.CJT = { kind: "rail", label: "ČD ComfortJet (Vectron and 9 cars)", short: "ComfortJet", w: RJ.w, h: RJ.H + 0.5, ...CDL,
+    parts: lokFirst(VECTRON_CD, 18.68, [[CJT_E, 25.85], ...Array.from({ length: 7 }, () => [CJT_M, 25.9]), [CJT_CAB, 26.25, { rev: true, sign: true }]]) };
+  T.CJTp = { ...T.CJT, label: "ČD ComfortJet, cab car in front", parts: cabFirst(VECTRON_CD, 18.68, [[CJT_E, 25.85], ...Array.from({ length: 7 }, () => [CJT_M, 25.9]), [CJT_CAB, 26.25, { rev: true, sign: true }]]) };
+
+  /* DSB's EC Hamburg to København: Talgo 230 cars (as the ICE L's) behind a DSB Vectron (EB), 15 cars; light grey
+     with DSB's red line; the Vectron red */
+  const VECTRON_DSB = loco("rlVectronDsb", 18.68, [[1.45, MT.DARK], [LOK.H - LOK.r, MT.REDL]], LOKF(1.3));
+  T.DSBT = { kind: "rail", label: "DSB Talgo 230 with a Vectron", short: "Talgo", w: TG.w, h: 4.3, parts: talgo(VECTRON_DSB, 18.68, 13), c1: L("#E9EAEC"), c2: L("#C4C8CB"), c3: L("#B41730") };
+
+  /* PKP Intercity's EC Berlin to Warszawa, Kraków, Przemyśl: a Taurus (EU44 Husarz, 19.58 m) and six coaches about
+     24.5 m (not found in a source: estimated), light grey with PKP's navy band below */
+  const PKPL = { c1: L("#E8E8E8"), c2: L("#C9CDCF"), c3: L("#1E2C5A") };
+  const pkpStrips = [[1.15, MT.DARK], [1.7, MT.PAINT3], [1.95, MT.PAINT], [2.9, MT.WIN], [CS.H - CS.r, MT.PAINT]];
+  const PKP_M = car("rlPkpM", { ...CS, len: 23.9, strips: pkpStrips, doors: [door(1.2, 0.85, 1.22, 3.15), door(23.9 - 1.2, 0.85, 1.22, 3.15)], bogies: [23.9 / 2 - 8.5, 23.9 / 2 + 8.5], base: 2.5, under: [6.0, 17.9, 0.6] });
+  const TAURUS_PKP = taurus("rlTaurusPkp", [[1.5, MT.DARK], [1.8, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], 19.3);
+  T.PKP = { kind: "rail", label: "PKP Intercity coaches with a Taurus (EU44)", short: "PKP Intercity", w: CS.w, h: CS.H + 0.5, parts: lokFirst(TAURUS_PKP, 19.3, Array.from({ length: 6 }, () => [PKP_M, 23.9])), ...PKPL };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
-  for (const [k, t] of Object.entries(T)) t.short = SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
+  for (const [k, t] of Object.entries(T)) t.short ??= SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
   // (named rl...: apart from the city fleets' types)
   return Object.fromEntries(Object.entries(T).map(([k, v]) => ["rl" + k, v]));
 }
@@ -245,10 +459,87 @@ export function define(K) {
 // fleet and the lines' tables, late 2026 (docs/vehicles.md, "Trains: which type where"). p: the pattern (cat, line,
 // dest, diesel, box); a list of [type, share]
 const near = (p, w, s, e, n) => { const x = (p.box[0] + p.box[2]) / 2, y = (p.box[1] + p.box[3]) / 2; return x >= w && x <= e && y >= s && y <= n; };
-export const railTypes = (p) => pick(p).map(([name, share]) => ["rl" + name, share]);
-function pick(p) {
+export const railTypes = (p, num, j) => pick(p, num, j).map(([name, share]) => ["rl" + name, share]);
+// Germany's long-distance trains (docs/vehicles.md, "Germany's long-distance trains: which type where"): gtfs.de gives
+// DB's line (ICE 25) but no train numbers, ÖBB gives the numbers. By the end state of timetable 2026 per train number
+// (fernbahn.de) and the changes announced for 2027; the share by the trip where only the rotation decides
+const inRange = (n, list) => list.some(([a, b]) => n >= a && n <= b);
+const ICE_T_NUMS = [[20, 29], [90, 95], [228, 229], [1185, 1185], [1200, 1206], [1211, 1215], [1220, 1229]];
+const ICE4_7_NUMS = [[116, 119], [210, 211], [216, 219]];
+function pickDb(p, n, j) {
+  const c = p.cat, line = String(p.line || ""), stops = (p.sr || []).map((s) => String(s[0])), ends = [stops[0] || "", stops[stops.length - 1] || "", String(p.dest || "")].join("|"), all = stops.join("|") + "|" + ends;
+  const has = (re) => re.test(all), at = (re) => re.test(ends);
+  const no = Number((line.match(/^[A-Z]+ (\d+)$/) || [])[1]);
+  if (has(/Westerland|Oberstdorf/)) return [["ICEL", 1]];
+  if (c === "ICE") {
+    if (n && inRange(n, ICE4_7_NUMS)) return [["ICE4", 1]];
+    if (n && inRange(n, ICE_T_NUMS)) return [["ICET", 1]];
+    const only = (a, b) => (a.test(stops[0] || "") && b.test(stops[stops.length - 1] || "")) || (b.test(stops[0] || "") && a.test(stops[stops.length - 1] || ""));
+    switch (no) {
+      case 1: return at(/Rostock/) ? [["ICET", 1]] : [["ICE1", 1]];
+      case 15: return has(/Paris/) ? [["ICE3D", 1]] : [["ICE1", 1]];
+      case 3: case 13: case 27: case 50: return [["ICE1", 1]];
+      case 4: return at(/Flensburg|Padborg|Saarbrücken|Stuttgart/) ? [["ICET", 1]] : [["ICE1", 0.5], ["ICE4x12", 0.5]];
+      case 22: return only(/Hamburg/, /Hannover/) ? [["ICET", 1]] : [["ICE4x12", 1]];
+      case 28: return has(/Jena/) ? [["ICET", 1]] : [["ICE4x12", 1]];
+      case 5: case 11: case 25: return [["ICE4x12", 1]];
+      case 12: case 20: case 42: case 43: return [["ICE4x13", 1]];
+      // (line 10: two trips with the same times to Hamm that part there are the two halves of an ICE 2, drawn coupled;
+      // the one behind with its cab car first, coupled cab to cab)
+      case 10: return p.pt?.[j] ? [[p.cp?.[j]?.length ? "ICE2r" : "ICE2", 1]] : [["ICE4", 1]];
+      case 62: return only(/Frankfurt/, /Stuttgart/) ? [["ICET", 1]] : [["ICE4", 1]];
+      case 23: return [["ICET", 0.5], ["ICE4x12", 0.5]];
+      case 14: case 16: case 19: case 24: case 26: case 33: case 51: case 90: case 91: return [["ICET", 1]];
+      case 18: return only(/München/, /Nürnberg/) ? [["ICET", 1]] : [["ICE1", 1]];
+      case 6: case 29: return [["ICE3", 1]];
+      case 60: return has(/Saarbrücken/) ? [["ICE4", 1]] : [["ICE3", 1]];
+      case 40: case 41: return [["ICE3", 0.45], ["ICE3N", 0.35], ["ICE3D", 0.2]];
+      case 45: return [["ICE3D", 1]];
+      case 49: return [["ICE3N", 0.6], ["ICE3D", 0.4]];
+      case 77: return /Münster/.test(stops[0] || "") ? [["ICE4", 1]] : [["ICE3N", 1]];
+      case 47: case 78: case 79: return [["ICE3N", 1]];
+      // (Paris: a share of these is SNCF's TGV Euroduplex, not drawn yet: as the Velaro D)
+      case 82: case 83: return [["ICE3D", 1]];
+      case 55: return [["ICEL", 1]];
+    }
+    // (no line: a segment abroad or ÖBB's own listing, by where it runs)
+    if (has(/Amsterdam|Hengelo|Arnhem|Bruxelles|Antwerpen/)) return [["ICE3N", 1]];
+    if (has(/Chur|Interlaken|Brig|Zürich|Basel/)) return [["ICE4x13", 1]];
+    if (has(/Graz|Klagenfurt|Villach|Bregenz|Feldkirch|Lindau/)) return [["ICE4", 1]];
+    if (has(/Wien|Passau|Linz|Kufstein|Innsbruck|Zell am See|Salzburg/)) return [["ICET", 1]];
+    return [["ICE4x12", 1]];
+  }
+  if (c === "ECE") {
+    if (no === 88 || has(/Lindau/)) return [["AST", 1]];
+    if (no === 75 || has(/København|Koebenhavn|Padborg/)) return [["DSBT", 1]];
+    return no === 20 ? [["GIRx2", 1]] : [["GIR", 1]];
+  }
+  if (c === "EC") {
+    if (line === "EC 12N") return [["NJC", 1]];
+    if (no === 85 || line === "EC ECM" || has(/Milano|Chiasso/)) return [["GIR", 1]];
+    if (no === 88 || has(/St\. Margrethen/) || (has(/Zürich/) && has(/München|Lindau/))) return [["AST", 1]];
+    if (no === 95 || no === 96 || no === 97 || has(/Warszawa|Krak|Przemy|Rzepin|Wroc|Gdynia|Horka|Węgliniec|Wegliniec/)) return [["PKP", 1]];
+    return null;
+  }
+  if (c === "RJ" || c === "RJX") {
+    // (ČD's ComfortJet: Hamburg, Berlin, Dresden, Praha, Brno, Budapest, København; ÖBB's Railjets elsewhere)
+    if (has(/Hamburg|Berlin|Dresden|Praha|Děčín|Decin|København|Koebenhavn|Padborg|Brno/)) return [["CJT", 0.5], ["CJTp", 0.5]];
+    return null;
+  }
+  if (c === "IC") {
+    if (line === "IC RE1") return [["KISSCFL", 1]];
+    if ([14, 17, 35, 55, 56, 57, 60, 61, 87].includes(no) || (line === "IC IC" && has(/Schaffhausen/))) return [["IC2", 0.5], ["IC2p", 0.5]];
+    // (gtfs.de's "IC" over night from Basel to Arnhem, Berlin and Hamburg: ÖBB's Nightjets)
+    if (line === "IC" && (p.src || [0]).some((s) => s > 0) && has(/Basel|Zürich|Arnhem/)) return [["NJ", 0.5], ["NJC", 0.5]];
+    if (no) return [["IC1", 0.5], ["IC1v", 0.5]];
+    return null;
+  }
+  return null;
+}
+function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  // (the EuroCity-Express, ECE, from gtfs.de: as the ICE until its own models are drawn)
+  const db = pickDb(p, Number(num) || 0, j);
+  if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {
     // (the new Railjet on the Brenner line: to and from Italy)
