@@ -117,6 +117,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   nearby" list shows only the free ones and their price. It switches on once our own relay for it is running;
   until then the status says it is not available
 
+**Everywhere**
+- Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
+  first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
+  daily limit is reached
+
+**Run it yourself**
+- The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
+  your own server for routes and search instead (see its README)
+
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
   away and back as it passed over the roofs below, in the side, chase and cockpit views)
