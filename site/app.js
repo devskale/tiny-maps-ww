@@ -8878,7 +8878,7 @@ const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "f
 const modeLabel = (m) => tr(m === "rad" ? "Rad" : m === "fuss" ? "Zu Fuß" : "Auto");
 const modeName = () => modeLabel(tripMode);
 // how close the camera is while you go: further out the faster you drive
-const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
+const navZoom = () => (navView.v === "route" ? routeFit()?.z ?? 15 : (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6) + viewAim().dz);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
   const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -8961,6 +8961,7 @@ function navFit(fresh) {
 }
 // "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
 function navMenu(open) {
+  if (open) navViews(false);
   $("navBottom").classList.toggle("more-open", open);
   $("navMore").setAttribute("aria-expanded", String(open));
 }
@@ -9188,19 +9189,24 @@ function navFrame(ts) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    glide.zoom += (Math.max(13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
-    glide.pitch += (58 - glide.pitch) * k(0.5);
-    glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
-    let c = p;
+    // (the view chosen with the button over the bar sets the targets: see "the camera's views")
+    const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null;
+    glide.zoom += (Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
+    glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
+    glide.camH = (glide.camH + angleTo(glide.camH, aim.north ? 0 : glide.h) * k(0.6) + 360) % 360;
+    glide.padTop ??= navPad().top;
+    glide.padTop += (navPad().top + aim.lift - glide.padTop) * k(0.6);
+    const to = fit ? fit.c : p;
+    let c = to;
     if (glide.blend < 1) {
       glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
       const e = 1 - (1 - glide.blend) ** 3;
-      c = [glide.from[0] + (p[0] - glide.from[0]) * e, glide.from[1] + (p[1] - glide.from[1]) * e];
+      c = [glide.from[0] + (to[0] - glide.from[0]) * e, glide.from[1] + (to[1] - glide.from[1]) * e];
     }
     const o = glide.cam;
-    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
-      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch];
-      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: navPad() });
+    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01 || Math.abs(o[5] - glide.padTop) > 0.5) {
+      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch, glide.padTop];
+      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: { ...navPad(), top: Math.round(glide.padTop) } });
       drew = true;
     }
   }
@@ -9384,7 +9390,7 @@ function stopNav(arrived = false, fromApp = false) {
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
+  navKinds = null; applyFilters(); navMenu(false); navViews(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
@@ -9537,6 +9543,106 @@ $("navRecenter").addEventListener("click", () => {
   nav.follow = true; $("navRecenter").hidden = true;
   Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
 });
+/* ---------- the camera's views while navigating (Bogen "tiny vienna", page Navigation, "Ansichten"): 3D behind you as
+   before, closer and steeper, from above turned the way you go or with north up, the whole way still to go, or
+   automatic (further out on a long straight, closer before the next turn). A view only sets the targets the camera
+   already glides to in every frame (navFrame): no flight of its own, the same jumpTo as always. Kept in this browser ---------- */
+const NAV_VIEWS = [
+  ["auto", "Automatisch", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.2 16l2.8-7 2.8 7M10.2 13.6h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["3d", "3D folgen", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5l3 6.5-3-1.6-3 1.6z" fill="currentColor"/>'],
+  ["nah", "Nah", '<path d="M9.5 4h5L22 20H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9l4 9-4-2.2L8 18z" fill="currentColor"/>'],
+  ["2d", "2D in Fahrtrichtung", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7l4 10-4-2.2L8 17z" fill="currentColor"/>'],
+  ["nord", "2D Norden oben", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10.5V5.5l4 5v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 12.6l1.6 6.2-3.3-1.4-2.8 2.2z" fill="currentColor"/>'],
+  ["route", "Ganze Route", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18v-5h6V8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/>'],
+];
+const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitS: 0, fitAt: 0, t: 0 };
+// what a view asks of the camera: zoom steps from the one for this speed (dz), tilt, north up, and how much lower on
+// the screen the dot sits (lift: px more padding at the top)
+function viewAim() {
+  const v = navView.v;
+  if (v === "nah") return { dz: 1, pitch: 62, north: false, lift: innerWidth <= 640 ? 220 : 160 };
+  if (v === "2d") return { dz: -0.5, pitch: 0, north: false, lift: 0 };
+  if (v === "nord" || v === "route") return { dz: -0.5, pitch: 0, north: true, lift: 0 };
+  if (v === "auto") {
+    // the way to the next turn: far (a long straight) up to 1.2 steps further out and flatter, near it 0.6 closer and
+    // steeper; smoothly in between, so the zoom never swings a whole step back and forth (and the tiles with it)
+    const s = glide.mode === "route" ? glide.s : nav.done ?? 0, d = nav.next ? nav.next.at - s : 1e9;
+    const [near, far] = nav.profile === "car" ? [180, 1000] : nav.profile === "bike" ? [70, 400] : [35, 200];
+    const t = Math.max(0, Math.min(1, (d - near) / (far - near)));
+    return { dz: 0.6 - 1.8 * t, pitch: 60 - 15 * t, north: false, lift: 0 };
+  }
+  return { dz: 0, pitch: 58, north: false, lift: 0 };
+}
+// the whole way still to go, between the bars: worked out again every 200 m of it (at most every 2 s), not in every
+// frame; the camera glides to a new frame (the centre over 0.9 s, the zoom as always)
+function routeFit() {
+  if (!nav.route || !glide.pos || nav.cum?.length !== nav.route.line.length) return navView.fit;
+  const s = glide.mode === "route" ? glide.s : nav.done ?? 0, now = performance.now();
+  if (navView.fit && (Math.abs(s - navView.fitS) < 200 || now - navView.fitAt < 2000)) return navView.fit;
+  const L = nav.route.line, from = routeAt(s, glide.i).i + 1, rad = Math.PI / 180;
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (let i = from - 1; i < L.length; i++) {
+    const q = i < from ? glide.pos : L[i], x = (q[0] + 180) / 360, y = 0.5 - Math.log(Math.tan(Math.PI / 4 + (q[1] * rad) / 2)) / (2 * Math.PI);
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cv = map.getCanvas(), pad = navPad(), m = 36;
+  const w = Math.max(80, cv.clientWidth - 2 * m), h = Math.max(80, cv.clientHeight - pad.top - pad.bottom - 2 * m);
+  const z = Math.log2(Math.min(w / Math.max(1e-9, (x1 - x0) * 512), h / Math.max(1e-9, (y1 - y0) * 512)));
+  const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+  const had = navView.fit;
+  navView.fit = { c: [xm * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * ym))) / rad], z: Math.max(3, Math.min(17.5, z)) };
+  navView.fitS = s; navView.fitAt = now;
+  // (a pinch in this view holds until the next frame of the route)
+  if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, from: [glide.cam[0], glide.cam[1]] }); }
+  return navView.fit;
+}
+// the button over the bar's right end (the speed is on its left), its list above it, and the chosen view's name
+// beside it for a moment
+const navViewBtn = document.createElement("button"), navViewMenu = document.createElement("div"), navViewName = document.createElement("span");
+navViewBtn.type = "button"; navViewBtn.className = "nav-view"; navViewBtn.setAttribute("aria-haspopup", "menu"); navViewBtn.setAttribute("aria-expanded", "false");
+navViewMenu.className = "nav-views"; navViewMenu.setAttribute("role", "menu"); navViewMenu.hidden = true;
+navViewMenu.innerHTML = `<span class="nav-views-head"></span>` + NAV_VIEWS.map(([k, , icon]) => `<button type="button" role="menuitemradio" data-view="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span></span></button>`).join("");
+navViewMenu.querySelector(".nav-views-head").textContent = tr("Ansicht");
+navViewMenu.setAttribute("aria-label", tr("Ansicht"));
+for (const b of navViewMenu.querySelectorAll("[data-view]")) b.querySelector("span").textContent = tr(NAV_VIEWS.find(([k]) => k === b.dataset.view)[1]);
+navViewName.className = "nav-view-name"; navViewName.setAttribute("role", "status"); navViewName.hidden = true;
+$("navBottom").append(navViewBtn, navViewMenu, navViewName);
+function showNavView() {
+  const [, name, icon] = NAV_VIEWS.find(([k]) => k === navView.v);
+  navViewBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  navViewBtn.setAttribute("aria-label", `${tr("Ansicht")}: ${tr(name)}`); navViewBtn.title = tr(name);
+  for (const b of navViewMenu.querySelectorAll("[data-view]")) b.setAttribute("aria-checked", String(b.dataset.view === navView.v));
+}
+function navViews(open) {
+  navViewMenu.hidden = !open; navViewBtn.setAttribute("aria-expanded", String(open));
+  if (open) { navMenu(false); (navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button"))?.focus({ preventScroll: true }); }
+}
+function setNavView(v) {
+  navView.v = v; navView.fit = null;
+  try { localStorage.setItem("tv-navview", v); } catch {}
+  showNavView();
+  // a pinch's own zoom belonged to the old view; the camera glides on from where it is (and back onto you, if you
+  // had been looking around)
+  nav.zoomOff = 0;
+  if (nav.on) {
+    nav.follow = true; $("navRecenter").hidden = true;
+    Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
+  }
+  navViewName.textContent = tr(NAV_VIEWS.find(([k]) => k === v)[1]); navViewName.hidden = false;
+  clearTimeout(navView.t); navView.t = setTimeout(() => { navViewName.hidden = true; }, 1500);
+}
+showNavView();
+navViewBtn.addEventListener("click", () => navViews(navViewMenu.hidden));
+navViewMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (!b) return; navViews(false); setNavView(b.dataset.view); navViewBtn.focus({ preventScroll: true }); });
+// (it closes with a tap beside it or Escape, as "Mehr" does; the arrow keys walk the list)
+addEventListener("pointerdown", (e) => { if (!navViewMenu.hidden && !navViewMenu.contains(e.target) && !navViewBtn.contains(e.target)) navViews(false); }, true);
+addEventListener("keydown", (e) => {
+  if (navViewMenu.hidden) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); navViews(false); navViewBtn.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const list = [...navViewMenu.querySelectorAll("[data-view]")], i = list.indexOf(document.activeElement);
+  e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+}, true);
 document.addEventListener("visibilitychange", async () => {
   if (!nav.on || document.hidden) return;
   navLoop();

@@ -408,6 +408,22 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom > .nav-gps { position: absolute; right: 12px; bottom: calc(100% + var(--above)); margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .nav-bottom > .nav-recenter { bottom: calc(100% + var(--above) + 72px); white-space: nowrap; }
 .nav-speed[hidden], .nav-gps[hidden] { display: none; }
+/* the camera's view (app.js "the camera's views"): a square over the bar's right end, as tall as the speed signs on its
+   left; its list above it, the chosen one inverted; the chosen view's name beside it for a moment. "GPS schwach" and
+   the voice's note move left of it */
+.nav-bottom > .nav-view { position: absolute; right: 12px; bottom: calc(100% + var(--above)); width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; background: var(--hud-solid); color: var(--fg); box-shadow: 0 3px 10px rgb(10 18 30 / .35); }
+.nav-bottom > .nav-view svg { width: 30px; height: 30px; }
+.nav-bottom > .nav-view[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
+.nav-bottom > .nav-views { position: absolute; right: 12px; bottom: calc(100% + var(--above) + 64px); z-index: 3; width: min(260px, calc(100% - 24px)); display: flex; flex-direction: column; padding: 4px 0; background: rgb(9 15 26); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.nav-bottom > .nav-views[hidden] { display: none; }
+.nav-views-head { padding: 8px 16px 4px; font: 600 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.nav-views > button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--fg); font: 700 19px/1.1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; text-align: start; }
+.nav-views > button svg { flex: none; width: 26px; height: 26px; }
+.nav-views > button[aria-checked="true"] { background: var(--fg); color: var(--ink); }
+.nav-bottom > .nav-view-name { position: absolute; right: 76px; bottom: calc(100% + var(--above) + 12px); height: 32px; display: flex; align-items: center; padding: 0 12px; background: var(--hud-solid); color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 3px 10px rgb(10 18 30 / .35); pointer-events: none; }
+.nav-bottom > .nav-view-name[hidden] { display: none; }
+.nav-bottom > .nav-gps { right: 76px; }
+.nav-bottom[data-fit="narrow"] .nav-voice::after { right: 76px; }
 .nav-limit { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #C8102E, 0 3px 10px rgb(10 18 30 / .35); color: #0A121E; font: 700 24px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .nav-limit.section { box-shadow: inset 0 0 0 6px #C8102E, 0 0 0 3px #FFC233, 0 3px 10px rgb(10 18 30 / .35); }
 .nav-kmh { width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--hud-solid); color: var(--fg); box-shadow: 0 3px 10px rgb(10 18 30 / .35); }
