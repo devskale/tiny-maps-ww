@@ -3610,7 +3610,8 @@ function dayFit(only = -1) {
   let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
   for (const f of lines.features) if (only < 0 || f.properties.i === only) for (const [x, y] of f.geometry.coordinates) { w = Math.min(w, x); e = Math.max(e, x); so = Math.min(so, y); n = Math.max(n, y); }
   if (!Number.isFinite(w) || !s.hex) return;
-  const phone = innerWidth <= 640, pad = { top: phone ? 70 : 90, left: 50, right: 50 + deskPad(), bottom: (phone ? cardPad() : 0) + 50 };
+  // (room for the labels under the dots and, on a phone, the map's buttons on the right)
+  const phone = innerWidth <= 640, pad = { top: phone ? 80 : 90, left: 60, right: (phone ? 80 : 60) + deskPad(), bottom: (phone ? cardPad() : 0) + 70 };
   try { map.fitBounds([[w, so], [e, n]], { padding: pad, maxZoom: 10, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1200, essential: true }); } catch { /* the card too high for the map: stays */ }
 }
 function dayDur(a, b) { return a && b && b > a ? fmtTime(b - a) : ""; }
@@ -3633,8 +3634,8 @@ function dayLive() {
 function dayCard() {
   const s = dayView(), box = $("cardAir"), legs = s.legs, live = legs.find((l) => l.now);
   const flown = legs.reduce((t, l) => t + Math.max(0, (l.on || (l.now ? Date.now() / 1000 : l.t1)) - (l.off || l.t0)), 0);
-  const sum = el("p", "day-sum", tr("Tagesverlauf") + (legs.length ? " · " + tr(legs.length === 1 ? "1 Flug, {time} in der Luft" : "{n} Flüge, {time} in der Luft", { n: legs.length, time: fmtTime(flown) }) : ""));
-  const parts = [sum];
+  const parts = [];
+  if (legs.length) parts.push(el("p", "day-sum", tr(legs.length === 1 ? "1 Flug, {time} in der Luft" : "{n} Flüge, {time} in der Luft", { n: legs.length, time: fmtTime(flown) })));
   const sel = legs[s.sel];
   if (sel) {
     const d = el("div", "day-detail"), route = el("div", "day-route"), times = el("div", "day-times");
@@ -3701,6 +3702,9 @@ async function showDay(hex, o = {}) {
     return;
   }
   s.legs = dayLegs(j); s.info = { ...s.info, last: j.last || null };
+  // (the flight under way: its destination from the route the map knows, when the trace cannot know it yet)
+  const rt = a?.route, live = s.legs.find((l) => l.now);
+  if (live && !live.to && rt?.to && (!live.from || !rt.from || rt.from.icao === live.from.icao)) live.to = rt.to;
   const name = j.r || o.name || hex.toUpperCase();
   $("cardName").textContent = name; cardPlace.name = name;
   const kind = [a?.airline, typeName(j.desc, j.t, a?.model) || j.t].filter(Boolean).join(" · ");

@@ -1358,6 +1358,7 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .day-sum.is-wait { color: var(--dim); min-height: 160px; }
 .day-detail { display: flex; flex-direction: column; gap: 12px; margin: 0 0 10px; padding: 14px 16px; background: rgb(255 255 255 / .08); font-family: var(--font-ui); }
 .day-route, .day-times { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.day-times { align-items: flex-start; }
 .day-route > div, .day-times > div { display: flex; flex-direction: column; min-width: 0; }
 .day-route .is-end, .day-times .is-end { align-items: flex-end; text-align: end; }
 .day-route b { font: 700 32px/1 var(--font-ui); }
