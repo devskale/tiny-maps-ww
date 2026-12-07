@@ -146,7 +146,7 @@ const PAL = { rasen: "#8DB255", tanne: "#3F7A3A", terra: "#C8643C", alt: "#8E4A3
 // the water's key colours: the map's water areas and streams are drawn in magenta between a copy of the ground
 // ("mini-ground") and the paint pass, its bridges and piers over them in cyan; the pass paints its own water where the
 // magenta is and the photo everywhere else (see PAINT, K). The photo's water under a 50 % blue fill, as it was, showed
-// the paint box's roof patches through it in blocks, and the overlaps of the map's water polygons twice as blue
+// the paint box's roof patches through it in blocks, and the rivers' centre lines ran across the lakes
 const WATER_KEY = "#FF00FF", BRIDGE_KEY = "#00FFFF";
 // the water's ripples in units of the map (0 to 1 around the world) times this: about a metre at Hamburg's latitude.
 // Their lengths (10, 25, 40, 50) all divide 1000, so the view's middle comes in as its place modulo 1000 (see wave)
@@ -167,7 +167,8 @@ float L(vec3 c) { return dot(c, LUMA); }
 // src: the ground as the photos left it; key: the screen a moment later, with the map's water drawn over it in the key
 // colour (magenta) and its bridges and piers over that (see WATER_KEY). How much of a pixel is water: nothing in a
 // photo is that magenta, and a smoothed edge (MSAA) mixes it with the ground and gives a part
-float K(vec2 p) { vec3 c = texture(key, p).rgb; return smoothstep(0.35, 0.85, min(c.r, c.b) - c.g); }
+float Kc(vec3 c) { return smoothstep(0.35, 0.85, min(c.r, c.b) - c.g); }
+float K(vec2 p) { return Kc(texture(key, p).rgb); }
 float R;   // (the brush here: r far off, growing to rn at the bottom of the screen, see hz)
 // the brush's samples. A wide brush that picks single pixels so far apart lays copies of the photo's spots side by
 // side, a mosaic as if blurred out for privacy (the driver's view, at the bottom of the screen): there it reads the
@@ -187,12 +188,12 @@ void main() {
   vec3 a = T(vec2(1, 0)), b = T(vec2(-1, 0)), d = T(vec2(0, 1)), e = T(vec2(0, -1));
   // (a soft bank: the pixel is water by its own share and its brush's, a few pixels of blend instead of a hard step)
   vec2 rs = px * R;
-  float k0 = K(uv), kn = (K(uv + vec2(rs.x, 0.0)) + K(uv - vec2(rs.x, 0.0)) + K(uv + vec2(0.0, rs.y)) + K(uv - vec2(0.0, rs.y))) * 0.25;
+  vec3 kc = texture(key, uv).rgb;
+  float k0 = Kc(kc), kn = (K(uv + vec2(rs.x, 0.0)) + K(uv - vec2(rs.x, 0.0)) + K(uv + vec2(0.0, rs.y)) + K(uv - vec2(0.0, rs.y))) * 0.25;
   float wet = clamp((2.0 * k0 + 4.0 * kn) / 6.0 * 1.4, 0.0, 1.0);
   // a bridge's key is a line about its width: where the photo under it is the colour of the water around it (the
   // photo's water at the water's key a little way off), it is the water beside the bridge or its shadow, and painted
   // as water; the bridge itself stays the photo's
-  vec3 kc = texture(key, uv).rgb;
   if (min(kc.g, kc.b) - kc.r > 0.5) {
     vec3 ref = vec3(0.0); float n = 0.0;
     for (int i = 0; i < 12; i++) {
@@ -898,7 +899,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // layer is drawn before everything else)
     const keyed = (id, of, type, paint, o = {}) => {
       const l = map.getLayer(of);
-      if (!l || map.getLayer(id)) return;
+      if (!l) return;
+      // (already there, as after a lost WebGL context: kept right under the paint pass, over the ground's copy)
+      if (map.getLayer(id)) { map.moveLayer(id, "mini-paint"); return; }
       map.addLayer({ id, type, source: l.source, "source-layer": o.layer || l.sourceLayer, filter: o.filter || map.getFilter(of) || true,
         minzoom: o.minzoom ?? (world ? 0 : 8), ...(type === "line" ? { layout: { "line-join": "round", "line-cap": o.cap || "round" } } : {}), paint }, "mini-paint");
     };
