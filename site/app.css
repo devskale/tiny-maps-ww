@@ -253,7 +253,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
    so nothing can pass or flash below them */
 .card-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; margin: 0 -14px; padding: 0 14px; }
 .card-foot { flex: none; display: flow-root; }
-.card-foot:not(:has(> #cardRoute:not([hidden]), #cardRide:not([hidden]))) { display: none; }
+.card-foot:not(:has(> #cardRoute:not([hidden]), #cardRide:not([hidden]), #cardReport:not([hidden])))) { display: none; }
+/* ("Stimmt etwas nicht?" under the route button, small and centred on it: the action first, the report after it) */
+.card-foot > .card-report { margin-top: 6px; min-height: 32px; }
 .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
 /* the name keeps room for a word: with large text on a narrow phone the buttons move under it together,
    right-aligned, instead of the name breaking inside a word */
@@ -303,7 +305,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-report:hover, .card-report[aria-expanded="true"] { color: var(--fg); }
 .card-report svg { width: 16px; height: 16px; flex: none; }
 /* (on a phone the route button stays at the bottom while the card scrolls; under it this keeps clear of the home bar) */
-@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; } }
+@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; } .card-foot > .card-report { min-height: 40px; margin-top: 2px; } }
 
 /* the trip to the waypoint, top centre */
 .trip { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); display: flex; flex-direction: column; width: min(480px, calc(100% - 140px)); background: var(--hud-solid); z-index: 4; }

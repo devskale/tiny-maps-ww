@@ -210,6 +210,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
+- On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
   OpenStreetMap records it.
 - For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys
