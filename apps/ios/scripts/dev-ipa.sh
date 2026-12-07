@@ -26,6 +26,9 @@ DATA=${DATA:-$HOME/Work/tiny-vienna/site}
 CONFIG=${CONFIG:-debug}
 # (rcodesign lives in the toolkit's own home; last on the path, so its older xtool is not the one that builds)
 export PATH="$HOME/.local/share/swiftly/bin:$PATH:$HOME/.local/share/tomacco/apple-dev/home/.local/bin"
+# (the signed copies are some hundred MB each: next to the build, not in /tmp. sign-dev.sh leaves its own there)
+export TMPDIR=$WORK/tmp
+mkdir -p "$TMPDIR"
 app_id=at.nenaj.tinymaps
 live_id=at.nenaj.tinymaps.LiveActivity
 
@@ -89,4 +92,5 @@ a, e = (plistlib.load(open(b + "/Info.plist", "rb")) for b in (app, app + "/Plug
 assert (a["CFBundleShortVersionString"], a["CFBundleVersion"]) == (e["CFBundleShortVersionString"], e["CFBundleVersion"]), "the extension's version differs from the app's"
 print("signed:", sys.argv[1])
 PY
+rm -r "$check"
 echo "wrote $out"
