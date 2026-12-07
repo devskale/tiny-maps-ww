@@ -5190,6 +5190,8 @@ function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
   cancelAnimationFrame(f.raf);
+  // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
+  let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
   flying = null;
   f.ctlSize?.disconnect();
   f.over?.remove();
@@ -5206,7 +5208,16 @@ function stopFly(quiet = false, note = "") {
   map.setCenterClampedToGround?.(f.clamp);
   camLimits();
   map.setPadding(f.pad || { top: 0, bottom: 0, left: 0, right: 0 });
-  if (!quiet) map.easeTo({ pitch: Math.min(60, map.getPitch()), zoom: Math.min(map.getZoom(), 14), bearing: map.getBearing(), duration: reduceMotion ? 0 : 900 });
+  // (getting off: the aircraft stays in sight. Its drawn height sets how far out the view goes (zoom 14 near the ground,
+  // about 10 at cruise height, where a view at 14 had it far above the top of the screen), and the middle is put where
+  // the aircraft is seen, as following it does)
+  if (!quiet) {
+    const pitch = Math.min(50, map.getPitch()), bearing = map.getBearing();
+    const h = pose && Number.isFinite(pose.lat) ? Math.max(0, pose.drawnH ?? pose.h ?? 0) : 0;
+    const zoom = Math.min(map.getZoom(), 14, Math.max(8.5, 14 - Math.log2(Math.max(1, h / 500))));
+    const center = pose && Number.isFinite(pose.lat) ? followSight(pose.lon, pose.lat, h, pitch, bearing) : map.getCenter();
+    map.easeTo({ center, pitch, zoom, bearing, duration: reduceMotion ? 0 : 900 });
+  }
   if (note) flash(note);
 }
 // the flight's details for the strip: the route and the times (/flight, now and every 30 s), and the route on the map
