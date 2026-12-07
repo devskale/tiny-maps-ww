@@ -1037,7 +1037,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // same pace before, during and after, never ahead of the clock. Its box reaches a quarter of the view further out
   // on every side, so zooming out stays inside it
   const ROUND = 250, MOVING_ROUND = 1000, lastDrawn = new Map();   // (per vehicle where it was drawn last)
-  let fromAt = 0, lastFrame = 0;
+  let fromAt = 0, lastFrame = 0, fastest = 0;
   let round = [], roundAt = -1e9, roundLen = ROUND, targetAt = -1e9, roundBox = [0, 0, 0, 0];
   function glide(t) {
     const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
@@ -1075,7 +1075,10 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     }
     const f = Math.min(1, Math.max(0, (t - fromAt) / Math.max(1, roundAt + roundLen - fromAt)));
     lastFrame = t;
+    let far = 0;
     for (const q of round) {
+      // (the fastest one in view, in metres a second, for the frames' pace: see the badges' render)
+      if (q.to - q.from > far && (!q.under || q.key === xrayKey) && q.x > w - 0.001 && q.x < e + 0.001 && q.y > s - 0.0007 && q.y < n + 0.0007) far = q.to - q.from;
       if (q.from !== q.to) q.along = q.from + (q.to - q.from) * f;
       // never backwards: a vehicle is never drawn behind where it was drawn last on the same course (it stands a
       // moment instead); only a place more than 60 m back (another place altogether) is taken as it is
@@ -1085,6 +1088,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (was) { was.pi = q.pi; was.along = q.along; was.t = t; } else lastDrawn.set(q.key, { pi: q.pi, along: q.along, t });
     }
     if (lastDrawn.size > 2000) for (const [k, v] of lastDrawn) if (t - v.t > 60000) lastDrawn.delete(k);
+    fastest = Math.min(60, (far * 1000) / Math.max(1, roundAt + roundLen - fromAt));
     return round;
   }
   const solidLayer = {
@@ -1140,7 +1144,15 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       // from then on every frame asked for the next at once, sixty a second for good instead of thirty. Two frames
       // drawn closer together than that say what the screen can really do)
       if (framePer && lastDrawAt - drawnBefore > 2 && lastDrawAt - drawnBefore < framePer - 4) framePer = lastDrawAt - drawnBefore;
-      const target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      let target = fpsMode === "60" ? 1000 / 60 : 1000 / 30;
+      // (and never more often than the fastest of them moves one pixel of the drawn picture, ten a second at least so
+      // they still glide: over the whole inner city a tram takes a tenth of a second for a pixel, and thirty frames a
+      // second drew the same picture two or three times. Close up, where they cross several pixels a frame, as before.
+      // A tilted view shows what is near up to twice as large; a fading badge keeps the full pace)
+      if (!badgeFading) {
+        const dpx = (fastest / (40075016.7 * Math.cos(map.getCenter().lat * R) / (512 * 2 ** z))) * map.getPixelRatio() * (1 + map.getPitch() / 60);
+        target = Math.max(target, Math.min(100, 1000 / Math.max(1, dpx)));
+      }
       // (far out, below the city's Öffis, the trains move a pixel in a second or more: drawn only as often as that, as
       // in the power saving mode, so a view of all Austria does not redraw the map 30 times a second)
       const eco = (fpsMode === "eco" || calm.matches || z < 13) && !badgeFading;
